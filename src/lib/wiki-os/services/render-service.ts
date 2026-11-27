@@ -171,11 +171,16 @@ async function persistRenderMetadata(
     },
     { maxWait: 10_000, timeout: 30_000 }
   );
+}
 
-  // The page's canon tier is read from its newest revision (a no-op for one already read); a failure here never costs
-  // the page its render.
+/**
+ * Reads the page's newest revision for the canon tier it declares (a no-op for one already read). Runs after every
+ * stored render, whatever MediaWiki reported, so a revision that removes the last marker from a plain page counts;
+ * a failure here never costs the page its render.
+ */
+async function recordCanonTier(articleId: string, title: string): Promise<void> {
   await evaluateTier(articleId).catch((error) =>
-    console.warn(`[WikiOS:render] Recording the canon tier of "${article.title}" failed:`, error)
+    console.warn(`[WikiOS:render] Recording the canon tier of "${title}" failed:`, error)
   );
 }
 
@@ -236,6 +241,7 @@ export async function renderArticle(articleId: string): Promise<RenderResult> {
             )
         );
       }
+      await recordCanonTier(articleId, article.title);
       return { ok: true };
     }
   }

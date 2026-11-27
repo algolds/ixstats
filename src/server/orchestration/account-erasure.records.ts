@@ -202,6 +202,22 @@ async function eraseMiscRows(tx: Tx, ids: ErasureIds): Promise<void> {
   await tx.loreCardRequest.updateMany({ where, data: { adminNotes: null } });
 }
 
+/**
+ * Canon tier history is a canon record, so its rows stay on the tombstoned User id; the free text that names a person
+ * goes: the note and the wiki author name on the user's tier events, and the wiki author name on a pending change
+ * the user declared.
+ */
+async function eraseLoreTierText(tx: Tx, ids: ErasureIds): Promise<void> {
+  await tx.loreTierEvent.updateMany({
+    where: { actorUserId: both(ids) },
+    data: { note: null, mwAuthor: null },
+  });
+  await tx.lorePageTier.updateMany({
+    where: { pendingById: both(ids) },
+    data: { pendingMwAuthor: null },
+  });
+}
+
 async function eraseLogs(tx: Tx, ids: ErasureIds): Promise<void> {
   await tx.systemLog.deleteMany({ where: { userId: both(ids) } });
   await tx.auditLog.deleteMany({ where: { userId: both(ids) } });
@@ -222,6 +238,7 @@ export async function eraseRecords(
   );
   await erasePrivateRows(tx, ids);
   await eraseMiscRows(tx, ids);
+  await eraseLoreTierText(tx, ids);
   await eraseLogs(tx, ids);
 }
 

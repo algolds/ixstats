@@ -3,10 +3,15 @@
  * and holds the owner and steward actions on a change that is not yet in force
  * (docs/superpowers/specs/2026-11-20-lore-groundwork-design.md, "Canon tiers").
  *
- * Every new revision reaches `evaluateTier` through a render (render-service `persistRenderMetadata`): a classic
- * revision applied by `syncLatestRevision` goes through `importPageRevisions`, which marks the page stale and calls
- * `enqueueRender`; a WikiOS save calls `enqueueRender` from `saveArticle`; the `wiki-render-stale` cron catches
- * anything only marked stale. The rules themselves are pure (`~/lib/lore/canon-tiers`); this file reads and writes.
+ * Every new revision reaches `evaluateTier` through a render (`renderArticle` calls it after every stored render,
+ * whatever MediaWiki reported): a classic revision applied by `syncLatestRevision` goes through `importPageRevisions`,
+ * which marks the page stale and calls `enqueueRender`; a WikiOS save calls `enqueueRender` from `saveArticle`; the
+ * `wiki-render-stale` cron catches anything only marked stale. The rules themselves are pure
+ * (`~/lib/lore/canon-tiers`); this file reads and writes.
+ *
+ * A page with no record yet takes the markers its previous revision declared as its baseline, which is what the
+ * first-run grandfather backfill would write, so an edit before the backfill runs is not made pending by mistake.
+ * A page's first revision has no baseline: its declared base tier is in force at once.
  */
 import { TRPCError } from "@trpc/server";
 import type { Prisma } from "@prisma/client";
