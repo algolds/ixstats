@@ -78,3 +78,78 @@ export function declaredTier(
 export function effectiveTier(row: { baseTier: BaseTier; commonCoreRatified: boolean }): CanonTier {
   return row.commonCoreRatified ? "common_core" : row.baseTier;
 }
+
+export interface TierEditor {
+  /** Null when the wiki author can't be mapped to a user. */
+  userId: string | null;
+  isSteward: boolean;
+  /** Ids of the nations this user owns (their country, or a nation whose lore team they are on). */
+  ownedNations: readonly string[];
+}
+
+/** What the page's record holds before the edit. */
+export interface TierState {
+  baseTier: BaseTier;
+  commonCoreRatified: boolean;
+}
+
+export type CommonCoreChange = "none" | "ratification_needed" | "removed" | "removal_pending";
+
+export interface TierDecision {
+  base: {
+    tier: BaseTier;
+    status: "unchanged" | "in_force" | "pending";
+    /** Nation ids that still have to accept; empty while pending means the stewards' queue. */
+    awaiting: string[];
+  };
+  commonCore: CommonCoreChange;
+}
+
+type Authority = "steward" | "sole_owner" | { awaiting: string[] };
+
+/**
+ * What the editor may do with the page's tier. `pageNations` are read from the revision before the edit.
+ * An owner of every nation on the page has no one left to wait for, so counts as a sole owner.
+ */
+function authority(editor: TierEditor, pageNations: readonly string[]): Authority {
+  if (editor.isSteward) return "steward";
+  if (editor.userId === null || pageNations.length === 0) return { awaiting: [] };
+  const others = pageNations.filter((nation) => !editor.ownedNations.includes(nation));
+  if (others.length === pageNations.length) return { awaiting: [] };
+  return others.length === 0 ? "sole_owner" : { awaiting: others };
+}
+
+function commonCoreChange(
+  current: TierState | null,
+  declaresCommonCore: boolean,
+  isSteward: boolean
+): CommonCoreChange {
+  const ratified = current?.commonCoreRatified ?? false;
+  if (declaresCommonCore) return ratified ? "none" : "ratification_needed";
+  if (!ratified) return "none";
+  return isSteward ? "removed" : "removal_pending";
+}
+
+/**
+ * Whether a revision's declared tier takes effect, waits for the page's other nations, or goes to the stewards
+ * (docs/superpowers/specs/2026-11-20-lore-groundwork-design.md, "Effective tier"). `current` is null on a page's
+ * first revision. Pure.
+ */
+export function decideTierChange(input: {
+  current: TierState | null;
+  declared: DeclaredTier;
+  editor: TierEditor;
+  pageNations: readonly string[];
+}): TierDecision {
+  const { current, declared, editor, pageNations } = input;
+  const commonCore = commonCoreChange(current, declared.commonCore, editor.isSteward);
+  const tier = declared.base;
+  if (current === null) return { base: { tier, status: "in_force", awaiting: [] }, commonCore };
+  if (current.baseTier === tier)
+    return { base: { tier, status: "unchanged", awaiting: [] }, commonCore };
+
+  const who = authority(editor, pageNations);
+  if (typeof who === "string")
+    return { base: { tier, status: "in_force", awaiting: [] }, commonCore };
+  return { base: { tier, status: "pending", awaiting: who.awaiting }, commonCore };
+}
