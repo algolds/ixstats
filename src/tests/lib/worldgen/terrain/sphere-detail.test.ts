@@ -62,20 +62,30 @@ describe("addSphereDetail", () => {
   });
 
   it("is seamless at the antimeridian", () => {
-    const bands = stripedBands();
-    const grid = midBandGrid(bands);
-    addSphereDetail(grid, bands, OPTS);
+    // One band over the whole land, so the wrap pair differs only through the detail: it must be an ordinary step.
+    const zoneGrid = new Uint8Array(W * H).fill(1);
+    for (let i = 0; i < 30 * W; i++) zoneGrid[i] = 0;
+    const bands: BandLimits = { zoneGrid, zones: [{ min: 0, max: 10_000 }] };
+    const grid: HeightGrid = { width: W, height: H, metres: new Float32Array(W * H) };
+    for (let i = 30 * W; i < W * H; i++) grid.metres[i] = 5000;
+    addSphereDetail(grid, bands, { seed: 7, minWavelengthKm: 3000, maxWavelengthKm: 3000 });
     const { metres } = grid;
-    for (let y = 40; y < H - 40; y += 7) {
-      if (bands.zoneGrid[y * W]! === 0 || bands.zoneGrid[y * W + W - 1]! === 0) continue;
-      let steepest = 0;
+    const interior: number[] = [];
+    for (let y = 40; y < H - 40; y++) {
       for (let x = 0; x < W - 1; x++) {
-        const a = y * W + x;
-        steepest = Math.max(steepest, Math.abs(metres[a + 1]! - metres[a]!));
+        interior.push(Math.abs(metres[y * W + x + 1]! - metres[y * W + x]!));
       }
-      // The wrap pair is the same step as any other neighbouring pair (bands equal on both sides here).
-      expect(Math.abs(metres[y * W]! - metres[y * W + W - 1]!)).toBeLessThanOrEqual(steepest);
     }
+    interior.sort((p, q) => p - q);
+    const p99 = interior[Math.floor(interior.length * 0.99)]!;
+    let rows = 0;
+    let steeper = 0;
+    for (let y = 40; y < H - 40; y++) {
+      rows++;
+      if (Math.abs(metres[y * W]! - metres[y * W + W - 1]!) > p99) steeper++;
+    }
+    // A seam would make the wrap pair an arbitrary pair of heights (most rows far above p99); allow 5% by chance.
+    expect(steeper / rows).toBeLessThanOrEqual(0.05);
   });
 
   it("is the same for the same seed and different for another", () => {
@@ -90,41 +100,71 @@ describe("addSphereDetail", () => {
     expect(Array.from(c.metres)).not.toEqual(Array.from(a.metres));
   });
 
-  it("adds no detail finer than minWavelengthKm", () => {
+  describe("wavelength", () => {
     // One band 0..10000 m on a 1024 px grid, every pixel at its middle: the amplitude is the full 0.35 of the span.
     const w = 1024;
     const h = 512;
+    const pixelKm = CIRCUMFERENCE_KM / w;
     const bands: BandLimits = {
       zoneGrid: new Uint8Array(w * h).fill(1),
       zones: [{ min: 0, max: 10_000 }],
     };
-    /** The largest step between horizontal neighbours near the equator, as a share of the band span. */
-    const stepShare = (wavelengthKm: number): number => {
+
+    /** The detail over the equatorial rows: mean period (km) between zero crossings, and the p99 step as a span share. */
+    function measure(seed: number, minKm: number, maxKm: number) {
       const grid: HeightGrid = { width: w, height: h, metres: new Float32Array(w * h).fill(5000) };
-      addSphereDetail(grid, bands, {
-        seed: 3,
-        minWavelengthKm: wavelengthKm,
-        maxWavelengthKm: wavelengthKm,
-      });
-      let worst = 0;
-      for (let y = 240; y < 272; y++) {
-        for (let x = 0; x < w - 1; x++) {
-          const i = y * w + x;
-          worst = Math.max(worst, Math.abs(grid.metres[i + 1]! - grid.metres[i]!));
+      addSphereDetail(grid, bands, { seed, minWavelengthKm: minKm, maxWavelengthKm: maxKm });
+      let crossings = 0;
+      let rows = 0;
+      const steps: number[] = [];
+      for (let y = 240; y < 272; y++, rows++) {
+        for (let x = 0; x < w; x++) {
+          const a = grid.metres[y * w + x]! - 5000;
+          const b = grid.metres[y * w + ((x + 1) % w)]! - 5000;
+          if (a * b < 0) crossings++;
+          steps.push(Math.abs(b - a) / 10_000);
         }
       }
-      return worst / 10_000;
-    };
-    const pixelKm = CIRCUMFERENCE_KM / w;
-    // The detail is 2 x three crossed sines (steepest slope 2 sqrt(3) x phase rate, 2π·pixel/λ per pixel) bent by a
-    // warp that stretches it by under 1.5 here, at 0.35 of the span.
-    const bound = (wavelengthKm: number) =>
-      0.35 * 2 * Math.sqrt(3) * 1.5 * ((2 * Math.PI * pixelKm) / wavelengthKm);
-    const coarse = stepShare(4000);
-    const fine = stepShare(1000);
-    expect(coarse).toBeLessThanOrEqual(bound(4000));
-    expect(fine).toBeLessThanOrEqual(bound(1000));
-    // Real wavelengths: four times longer changes about four times more slowly.
-    expect(fine).toBeGreaterThan(2.5 * coarse);
+      steps.sort((p, q) => p - q);
+      return {
+        periodKm: (2 * rows * CIRCUMFERENCE_KM) / crossings,
+        p99: steps[Math.floor(steps.length * 0.99)]!,
+      };
+    }
+
+    /** The steepest step in span shares: 0.35 x 2 x three crossed sines (slope sqrt(3) per phase rate 2π·pixel/λ). */
+    const analytic = (wavelengthKm: number) =>
+      0.35 * 2 * Math.sqrt(3) * ((2 * Math.PI * pixelKm) / wavelengthKm);
+
+    it.each([1000, 2000, 4000])("a single %i km octave has that wavelength", (lambda) => {
+      for (const seed of [3, 11]) {
+        const { periodKm, p99 } = measure(seed, lambda, lambda);
+        // Three crossed sines beat to a mean period of about 0.7 lambda; twice the frequency would give 0.35.
+        expect(periodKm / lambda).toBeGreaterThan(0.55);
+        expect(periodKm / lambda).toBeLessThan(0.9);
+        expect(p99).toBeGreaterThan(0.3 * analytic(lambda));
+        expect(p99).toBeLessThan(0.75 * analytic(lambda));
+      }
+    });
+
+    it("adds nothing finer than min when it runs several octaves", () => {
+      // 4000 down to 1000 km: two octaves (4000 and 1905 km); a third would be finer than 1000 km.
+      const { p99 } = measure(3, 1000, 4000);
+      expect(p99).toBeLessThan(0.75 * analytic(1000));
+      expect(p99).toBeGreaterThan(measure(3, 4000, 4000).p99);
+    });
+  });
+
+  it("rejects a minimum wavelength that is not positive and finite", () => {
+    const bands = stripedBands();
+    for (const minWavelengthKm of [0, -5, NaN]) {
+      expect(() =>
+        addSphereDetail(midBandGrid(bands), bands, {
+          seed: 1,
+          minWavelengthKm,
+          maxWavelengthKm: 3000,
+        })
+      ).toThrow(RangeError);
+    }
   });
 });

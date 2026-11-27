@@ -70,6 +70,9 @@ export function addSphereDetail(
   opts: { seed: number; minWavelengthKm: number; maxWavelengthKm: number }
 ): void {
   const { width, height, metres } = grid;
+  if (!(opts.minWavelengthKm > 0) || !Number.isFinite(opts.maxWavelengthKm)) {
+    throw new RangeError("Detail wavelengths must be positive and finite");
+  }
   const octaves = octavesBetween(opts.minWavelengthKm, opts.maxWavelengthKm);
   const detail = buildNoiseConfig(
     opts.seed,
