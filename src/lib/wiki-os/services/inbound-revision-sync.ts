@@ -43,9 +43,11 @@ import {
 } from "./inbound-decision";
 import {
   fetchLatestRevision,
+  fetchRedirectTitlesPage,
   fetchRevision,
   fetchRevisionHash,
   plainTitle,
+  type ListPage,
   type MediaWikiRevision,
 } from "./inbound-mediawiki";
 import { buildsOnHeadPastQuarantine } from "./inbound-quarantined-parents";
@@ -684,4 +686,14 @@ export async function syncLatestRevision(
     judgeCollisions: options.judgeCollisions ?? false,
     effectiveAt: options.effectiveAt,
   });
+}
+
+/** The titles of classic IxWiki's redirects in `namespace` (the main namespace or Template), in the order it lists them. */
+export async function* listClassicRedirects(namespace: 0 | 10): AsyncGenerator<string> {
+  let next: Record<string, string> | null = {};
+  while (next) {
+    const page: ListPage<string> = await fetchRedirectTitlesPage(namespace, next);
+    yield* page.entries;
+    next = page.next;
+  }
 }

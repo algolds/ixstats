@@ -24,6 +24,7 @@
 
 import { Prisma } from "@prisma/client";
 import { db } from "~/server/db";
+import { proseTargets } from "~/lib/lore/prose-links";
 import { sanitizeWikiArticleHtml } from "~/lib/utils/sanitize-html";
 import { renderArticleViaMediaWiki, type RenderMetadata } from "../adapters/mediawiki/parsoid";
 import { CategoryService } from "../core/category-service";
@@ -136,7 +137,7 @@ function reportsAnything(metadata: RenderMetadata): boolean {
  * it is.
  */
 async function persistRenderMetadata(
-  article: { id: string; title: string; source: string; status: string },
+  article: { id: string; title: string; source: string; status: string; wikitext: string },
   metadata: RenderMetadata
 ): Promise<void> {
   const { id: articleId, source } = article;
@@ -150,8 +151,10 @@ async function persistRenderMetadata(
 
   await db.$transaction(
     async (tx) => {
-      if (metadata.links)
-        await LinkGraphService.replaceLinks(tx, articleId, source, metadata.links);
+      if (metadata.links) {
+        const prose = proseTargets(article.wikitext, source);
+        await LinkGraphService.replaceLinks(tx, articleId, source, metadata.links, prose);
+      }
       if (metadata.templates) {
         await LinkGraphService.replaceTemplateLinks(tx, articleId, metadata.templates);
       }

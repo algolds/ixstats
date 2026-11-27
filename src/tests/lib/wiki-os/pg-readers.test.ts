@@ -937,7 +937,13 @@ describe("lists never show a deleted page", () => {
         ...listsDb,
         wikiLink: { ...listsDb.wikiLink, deleteMany: jest.fn(), createMany: jest.fn() },
       };
-      await LinkGraphService.replaceLinks(tx as never, "a1", "ixwiki", [{ title: "Caphiria" }]);
+      await LinkGraphService.replaceLinks(
+        tx as never,
+        "a1",
+        "ixwiki",
+        [{ title: "Caphiria" }],
+        new Set()
+      );
       expect(listsDb.wikiArticle.findMany.mock.calls[0]?.[0].where).toMatchObject(published);
     });
 
