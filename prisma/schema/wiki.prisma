@@ -87,6 +87,7 @@ model WikiArticle {
   logs                WikiLog[]            @relation("ArticleLogs")
   templateLinks       WikiTemplateLink[]   @relation("ArticleTemplateLinks")
   imageLinks          WikiImageLink[]      @relation("ArticleImageLinks")
+  loreTier            LorePageTier?        @relation("ArticleLoreTier")
 
   @@unique([source, title])
   @@unique([source, pageId])
@@ -426,6 +427,8 @@ model WikiLink {
   anchorText      String?      // Label displayed on the link
   sectionAnchor   String?      // #Heading anchor
   isExternal      Boolean      @default(false)
+  /// True when the link sits in running prose, not in an infobox, navbox, list or template; only prose links carry a why-chain.
+  isProse         Boolean      @default(false)
   createdAt       DateTime     @default(now())
 
   @@unique([sourceArticleId, targetSlug, sectionAnchor])
@@ -854,4 +857,46 @@ model CountryLorePage {
   @@unique([countryId, title])
   @@index([countryId])
   @@map("country_lore_pages")
+}
+
+/// The canon tier of an IxWiki page (`common_core`, `canon`, `draft`, `future`, `non_canon`), one row per page that has ever
+/// declared a tier. `baseTier` is the tier in force; a declared change that needs someone's say sits in the `pending*` columns
+/// until the owners (`pendingAwaiting`) or a steward accept it. `commonCoreRatified` is separate: a steward ratifies Common Core.
+/// A page with no row is `canon`.
+model LorePageTier {
+  articleId          String      @id
+  article            WikiArticle @relation("ArticleLoreTier", fields: [articleId], references: [id], onDelete: Cascade)
+  baseTier           String
+  commonCoreRatified Boolean     @default(false)
+  ratifiedById       String?
+  ratifiedAt         DateTime?
+  pendingBaseTier    String?     // the tier a revision declared that is not yet in force
+  pendingAwaiting    String[]    // country ids whose owners have yet to accept the pending change
+  pendingCommonCore  String?     // "add" | "remove": a pending change to the Common Core marker
+  pendingRevisionId  String?     // the revision that declared the pending change
+  pendingById        String?     // the user who made that revision
+  pendingMwAuthor    String?     // its MediaWiki author name when no user matches
+  lastRevisionId     String?     // the last revision whose markers were read
+  updatedAt          DateTime    @updatedAt
+
+  @@index([pendingBaseTier])
+  @@map("lore_page_tiers")
+}
+
+/// Audit trail of every canon tier change: declared, put in force, accepted or rejected by owners, ratified or removed
+/// (Common Core), grandfathered at the first scan, or ruled on by a steward.
+model LoreTierEvent {
+  id          String   @id @default(cuid())
+  articleId   String
+  kind        String   // declared | in_force | accepted | rejected | ratified | removed | grandfathered | steward_ruled
+  fromTier    String?
+  toTier      String?
+  revisionId  String?
+  actorUserId String?
+  mwAuthor    String?
+  note        String?  @db.VarChar(500)
+  createdAt   DateTime @default(now())
+
+  @@index([articleId, createdAt])
+  @@map("lore_tier_events")
 }
