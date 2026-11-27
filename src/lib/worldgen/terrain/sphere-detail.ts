@@ -41,10 +41,14 @@ function frequencyOf(wavelengthKm: number): number {
   return CIRCUMFERENCE_KM / wavelengthKm;
 }
 
-/** Octaves from `maxKm` down by `LACUNARITY` that stay at or above `minKm` (always at least one). */
-function octavesBetween(minKm: number, maxKm: number): number {
-  if (!(maxKm > minKm)) return 1;
-  return 1 + Math.floor(Math.log(maxKm / minKm) / Math.log(LACUNARITY) + 1e-9);
+/**
+ * The detail's octave frequencies (radians⁻¹): the first repeats every `maxKm`, each next one `LACUNARITY` times
+ * finer, and the last still repeats no more often than every `minKm` (always at least one octave).
+ */
+export function octaveFrequencies(minKm: number, maxKm: number): number[] {
+  const count =
+    maxKm > minKm ? 1 + Math.floor(Math.log(maxKm / minKm) / Math.log(LACUNARITY) + 1e-9) : 1;
+  return Array.from({ length: count }, (_, k) => frequencyOf(maxKm) * LACUNARITY ** k);
 }
 
 /** Detail in [-1, 1] at the point held in `scratch`: fractal below the ridged altitude, ridged above, blended. */
@@ -70,14 +74,18 @@ export function addSphereDetail(
   opts: { seed: number; minWavelengthKm: number; maxWavelengthKm: number }
 ): void {
   const { width, height, metres } = grid;
-  if (!(opts.minWavelengthKm > 0) || !Number.isFinite(opts.maxWavelengthKm)) {
+  if (
+    !(opts.minWavelengthKm > 0) ||
+    !Number.isFinite(opts.minWavelengthKm) ||
+    !Number.isFinite(opts.maxWavelengthKm)
+  ) {
     throw new RangeError("Detail wavelengths must be positive and finite");
   }
-  const octaves = octavesBetween(opts.minWavelengthKm, opts.maxWavelengthKm);
+  const frequencies = octaveFrequencies(opts.minWavelengthKm, opts.maxWavelengthKm);
   const detail = buildNoiseConfig(
     opts.seed,
-    octaves,
-    frequencyOf(opts.maxWavelengthKm),
+    frequencies.length,
+    frequencies[0]!,
     LACUNARITY,
     PERSISTENCE
   );

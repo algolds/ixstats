@@ -6,7 +6,7 @@
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
 import { kmPerDegree } from "~/lib/maps/planet";
 import { bandBaseField, bandLimitsAt } from "~/lib/worldgen/terrain/band-field";
-import { addSphereDetail } from "~/lib/worldgen/terrain/sphere-detail";
+import { addSphereDetail, octaveFrequencies } from "~/lib/worldgen/terrain/sphere-detail";
 
 const W = 512;
 const H = 256;
@@ -155,9 +155,35 @@ describe("addSphereDetail", () => {
     });
   });
 
+  describe("octaveFrequencies", () => {
+    it.each([
+      [1000, 4000, 2],
+      [1000, 1000, 1],
+      [1000, 2100, 2],
+      [1000, 2099, 1],
+      [150, 3000, 5],
+      [1000, 500, 1],
+    ])("%i to %i km gives %i octaves", (min, max, count) => {
+      expect(octaveFrequencies(min, max)).toHaveLength(count);
+    });
+
+    it.each([
+      [1000, 4000],
+      [150, 3000],
+      [2000, 2000],
+    ])("%i to %i km: coarsest repeats at max, finest no finer than min", (min, max) => {
+      const frequencies = octaveFrequencies(min, max);
+      expect(CIRCUMFERENCE_KM / frequencies[0]!).toBeCloseTo(max, 6);
+      const finest = CIRCUMFERENCE_KM / frequencies[frequencies.length - 1]!;
+      expect(finest).toBeGreaterThanOrEqual(min - 1e-6);
+      // One more octave would be finer than min, so the finest is within one lacunarity step of it.
+      expect(finest).toBeLessThan(min * 2.1 + 1e-6);
+    });
+  });
+
   it("rejects a minimum wavelength that is not positive and finite", () => {
     const bands = stripedBands();
-    for (const minWavelengthKm of [0, -5, NaN]) {
+    for (const minWavelengthKm of [0, -5, NaN, Infinity]) {
       expect(() =>
         addSphereDetail(midBandGrid(bands), bands, {
           seed: 1,
