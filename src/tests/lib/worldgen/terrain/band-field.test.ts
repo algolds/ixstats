@@ -80,24 +80,24 @@ describe("bandBaseField", () => {
   });
 
   it("wraps across the antimeridian", () => {
-    const zoneGrid = new Uint8Array(W * H);
-    fill(zoneGrid, -60, 80, 59, 180, 1);
-    fill(zoneGrid, -30, 110, 29, 149, 2);
-    const grid = bandBaseField({ zoneGrid, zones: ZONES }, W);
-    for (let y = 115; y <= 145; y++) {
-      let steepest = 0;
-      for (let x = 1; x < W; x++) {
-        if (zoneGrid[y * W + x] === 0 || zoneGrid[y * W + x - 1] === 0) continue;
-        steepest = Math.max(
-          steepest,
-          Math.abs(grid.metres[y * W + x]! - grid.metres[y * W + x - 1]!)
-        );
+    // An asymmetric two-band block, once straddling x = 0 and once shifted half the world away from the seam: the
+    // field is the same shape either way only if x wraps. A seam treated as an edge changes the first one.
+    const shape = (offset: number): BandLimits => {
+      const zoneGrid = new Uint8Array(W * H);
+      fill(zoneGrid, offset - 60, 80, offset + 30, 180, 1);
+      fill(zoneGrid, offset - 30, 110, offset, 149, 2);
+      return { zoneGrid, zones: ZONES };
+    };
+    const atSeam = bandBaseField(shape(0), W).metres;
+    const away = bandBaseField(shape(W / 2), W).metres;
+    let worst = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        worst = Math.max(worst, Math.abs(atSeam[y * W + x]! - away[y * W + ((x + W / 2) % W)]!));
       }
-      const seam = Math.abs(grid.metres[y * W]! - grid.metres[y * W + W - 1]!);
-      expect(seam).toBeLessThanOrEqual(steepest);
     }
-    // The block is symmetric about the seam, so the field is too: a seam treated as an edge would break this.
-    expect(grid.metres[130 * W + 1]!).toBeCloseTo(grid.metres[130 * W + W - 2]!, 3);
+    expect(worst).toBeLessThan(0.01);
+    expect(atSeam[130 * W + W - 15]!).toBeGreaterThan(200);
   });
 });
 

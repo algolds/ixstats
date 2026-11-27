@@ -62,28 +62,49 @@ function laplacian(field: Float32Array, w: number, h: number): Float32Array<Arra
   return out;
 }
 
-/** One box-blur pass along rows (`horizontal`, wrapping) or columns (stopping at the poles), over land pixels only. */
-function blurPass(
+/** One box-blur pass along rows, wrapping round the world, over land pixels only. */
+function blurRows(
   src: Float32Array,
   dst: Float32Array,
   land: Uint8Array,
   w: number,
-  h: number,
-  horizontal: boolean
+  h: number
 ): void {
-  const along = horizontal ? w : h;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       if (land[i] === 0) continue;
-      const here = horizontal ? x : y;
       let sum = 0;
       let count = 0;
       for (let d = -BLUR_RADIUS; d <= BLUR_RADIUS; d++) {
-        let at = here + d;
-        if (horizontal) at = (at + w) % w;
-        else if (at < 0 || at >= along) continue;
-        const j = horizontal ? y * w + at : at * w + x;
+        const j = y * w + ((x + d + w) % w);
+        if (land[j] === 0) continue;
+        sum += src[j]!;
+        count++;
+      }
+      dst[i] = sum / count;
+    }
+  }
+}
+
+/** One box-blur pass along columns, stopping at the poles, over land pixels only. */
+function blurColumns(
+  src: Float32Array,
+  dst: Float32Array,
+  land: Uint8Array,
+  w: number,
+  h: number
+): void {
+  for (let y = 0; y < h; y++) {
+    const first = Math.max(-BLUR_RADIUS, -y);
+    const last = Math.min(BLUR_RADIUS, h - 1 - y);
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (land[i] === 0) continue;
+      let sum = 0;
+      let count = 0;
+      for (let d = first; d <= last; d++) {
+        const j = i + d * w;
         if (land[j] === 0) continue;
         sum += src[j]!;
         count++;
@@ -103,7 +124,8 @@ function blurLand(
   let a: Float32Array<ArrayBuffer> = field;
   let b = new Float32Array(field.length);
   for (let pass = 0; pass < BLUR_PASSES * 2; pass++) {
-    blurPass(a, b, land, w, h, pass % 2 === 0);
+    if (pass % 2 === 0) blurRows(a, b, land, w, h);
+    else blurColumns(a, b, land, w, h);
     [a, b] = [b, a];
   }
   return a;
