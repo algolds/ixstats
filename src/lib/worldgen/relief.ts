@@ -429,14 +429,27 @@ function sampleTile(tile: Float32Array, u: number, v: number): number {
   return top * (1 - fv) + bottom * fv;
 }
 
+/** The altitude bands a band-made grid came from (`heightsFromBands`' `zoneGrid` and `zones`). */
+export type BandLimits = { zoneGrid: Uint8Array; zones: ReadonlyArray<{ min: number; max: number }> };
+
+/** How far height `m` at pixel `i` may move and stay inside its band; unlimited off the bands. */
+function bandHeadroom({ zoneGrid, zones }: BandLimits, i: number, m: number): number {
+  const level = zoneGrid[i]!;
+  if (level === 0) return Infinity;
+  const zone = zones[Math.min(level, zones.length) - 1]!;
+  return Math.max(0, Math.min(m - zone.min, zone.max - m));
+}
+
 /**
  * Add fractal detail to the land of `grid` in place. `ruggedness` scales it: 0 adds nothing, 1 is the full amount.
  * The amplitude grows with altitude: lowland (under ~100 m) gets a few metres, so it stays flat under the
  * hillshade, while hills and mountains get a texture the shading can show. The tile is placed in world space and
  * sampled bilinearly, so a 1024 px preview, the 2048 px relief and the 8192 px elevation model show the same hills
- * (the large grid smooth, not in blocks). Sea is untouched and land stays above sea level.
+ * (the large grid smooth, not in blocks). Sea is untouched and land stays above sea level. With `bands`, the
+ * amplitude never exceeds a pixel's distance to its band's floor or ceiling, so every height stays in its band
+ * (fading to none at the band edges, no clipped flats).
  */
-export function addDetail(grid: HeightGrid, ruggedness: number): void {
+export function addDetail(grid: HeightGrid, ruggedness: number, bands?: BandLimits): void {
   if (!(ruggedness > 0)) return;
   const { width, height, metres } = grid;
   const tile = detailTexture();
@@ -452,7 +465,9 @@ export function addDetail(grid: HeightGrid, ruggedness: number): void {
         (sampleTile(tile, x * fine, y * fine) +
           DETAIL_COARSE_SHARE * sampleTile(tile, x * coarse, y * coarse + DETAIL_COARSE_OFFSET)) *
         norm;
-      metres[row + x] = Math.max(1, m + texel * ruggedness * detailAmplitude(m));
+      const amplitude = ruggedness * detailAmplitude(m);
+      const limit = bands ? Math.min(amplitude, bandHeadroom(bands, row + x, m)) : amplitude;
+      metres[row + x] = Math.max(1, m + texel * limit);
     }
   }
 }

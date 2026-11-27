@@ -36,7 +36,20 @@ it("samples a north-south ramp into Mercator tiles, upsampling past the grid", (
   expect(Math.abs(decodeAt(equator, 0, 0) - (1000 - 127.5 * 8))).toBeLessThan(10);
 });
 
-it("finds the z6 pixel holding a point", () => {
-  expect(demPixelAt(-180, 0)).toMatchObject({ x: 0, y: 32, col: 0, row: 0 });
-  expect(demPixelAt(179.999, -85.06)).toMatchObject({ x: 63, y: 63, col: 255, row: 255 });
+it("cuts flat-map tiles straight from the grid, the poles' rows repeating past them", () => {
+  const width = 512;
+  const height = 256;
+  const metres = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) metres.fill(1000 - y * 8, y * width, (y + 1) * width);
+  // z0 reads the 256 px level, each row the mean of two: 996 - 16k; the world is rows 64 to 191 of the tile
+  const flat = demTile(demLevels({ width, height, metres }), 0, 0, 0, true);
+  expect(decodeAt(flat, 64, 10)).toBeCloseTo(996, 1);
+  expect(decodeAt(flat, 0, 10)).toBeCloseTo(996, 1);
+  expect(decodeAt(flat, 191, 10)).toBeCloseTo(996 - 16 * 127, 1);
+  expect(decodeAt(flat, 255, 10)).toBeCloseTo(996 - 16 * 127, 1);
+});
+
+it("finds the z5 pixel holding a point", () => {
+  expect(demPixelAt(-180, 0)).toMatchObject({ x: 0, y: 16, col: 0, row: 0 });
+  expect(demPixelAt(179.999, -85.06)).toMatchObject({ x: 31, y: 31, col: 255, row: 255 });
 });

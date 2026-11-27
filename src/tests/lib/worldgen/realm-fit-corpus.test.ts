@@ -430,13 +430,20 @@ describe("the relief", () => {
         const r = Math.hypot(x - 128, y - height / 2);
         for (let k = 0; k < radii.length; k++) if (r <= radii[k]!) discs[y * width + x] = k + 1;
       }
-    const { metres } = heightsFromBands(discs, width, 128, zones);
-    const outside = Array.from(discs.keys()).filter((i) => {
-      const band = discs[i]!;
-      const [lo, hi] = band === 0 ? [0, 0] : [zones[band - 1]!.min, zones[band - 1]!.max];
-      return metres[i]! < lo || metres[i]! > hi;
-    });
-    expect(outside).toEqual([]);
+    const banded = heightsFromBands(discs, width, 128, zones);
+    const { metres } = banded;
+    const outside = () =>
+      Array.from(discs.keys()).filter((i) => {
+        const band = discs[i]!;
+        const [lo, hi] = band === 0 ? [0, 0] : [zones[band - 1]!.min, zones[band - 1]!.max];
+        return metres[i]! < lo || metres[i]! > hi;
+      });
+    expect(outside()).toEqual([]);
+    // Detail given the bands moves the heights but keeps every one in its band
+    const before = metres.slice();
+    addDetail(banded, 1, { zoneGrid: discs, zones });
+    expect(outside()).toEqual([]);
+    expect(metres.filter((m, i) => m !== before[i]).length).toBeGreaterThan(metres.length / 10);
 
     // A higher block just west of the seam: the pixel just east of it is as close to the block, through the wrap, as
     // the pixel just west of the block

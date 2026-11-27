@@ -1,6 +1,6 @@
 /**
  * A realm's elevation model: the raster layer `dem` (kind `dem`), Terrarium-encoded heights as lossless WebP tiles
- * z0 to 6 (src/lib/maps/dem.ts), recorded in `settings.map.rasterLayers`. The viewer reads it with a `raster-dem`
+ * z0 to 5, Web Mercator and flat (src/lib/maps/dem.ts), recorded in `settings.map.rasterLayers`. The viewer reads it with a `raster-dem`
  * source for its hillshade, colour relief and 3D terrain.
  *
  * Heights come from the same sources as the relief (realm-relief.ts): a generated world's cells (ocean depths
@@ -39,12 +39,17 @@ import {
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { pruneRasterVersions } from "./realm-rasters.build";
-import { rasterTileFile, rasterVersionDir, rasterVersionExists } from "./realm-rasters.storage";
+import {
+  flatRasterTileFile,
+  rasterTileFile,
+  rasterVersionDir,
+  rasterVersionExists,
+} from "./realm-rasters.storage";
 import { loadAltitudeBands, rasterizeBands } from "./realm-relief.bands";
 import type { ReliefSource } from "./realm-relief";
 
 /** Bump when the heights or tiles this code makes change, so every realm gets a new version on rebuild. */
-const DEM_REVISION = "dem-1";
+const DEM_REVISION = "dem-2";
 const LAYER = { id: DEM_LAYER_ID, label: "Elevation", kind: "dem" } as const;
 
 type DemDb = Pick<PrismaClient, "realm" | "mapLayer" | "$queryRaw">;
@@ -79,7 +84,7 @@ export async function demGrid(
   );
   if (!bands) return null;
   const grid = heightsFromBands(bands.zoneGrid, DEM_GRID_WIDTH, DEM_GRID_WIDTH / 2, bands.zones);
-  addDetail(grid, 1);
+  addDetail(grid, 1, bands);
   addSeaFloor(grid, bands.zoneGrid);
   return grid;
 }
@@ -123,7 +128,7 @@ export async function planRealmDem(
   };
 }
 
-/** Write every tile z0..DEM_MAX_ZOOM into `dir` (built beside it and moved in whole). */
+/** Write every tile z0..DEM_MAX_ZOOM, Web Mercator and flat, into `dir` (built beside it and moved in whole). */
 async function writeDemTiles(grid: HeightGrid, dir: string): Promise<number> {
   const sharp = (await import("sharp")).default;
   const levels = demLevels(grid);
@@ -136,15 +141,17 @@ async function writeDemTiles(grid: HeightGrid, dir: string): Promise<number> {
     for (let ty = 0; ty < size; ty++) {
       await Promise.all(
         Array.from({ length: size }, async (_, tx) => {
-          const file = rasterTileFile(temporary, z, tx, ty)!;
-          const webp = await sharp(demTile(levels, z, tx, ty), { raw })
-            .webp({ lossless: true, effort: 2 })
-            .toBuffer();
-          await mkdir(path.dirname(file), { recursive: true });
-          await writeFile(file, webp);
+          for (const flat of [false, true]) {
+            const file = (flat ? flatRasterTileFile : rasterTileFile)(temporary, z, tx, ty)!;
+            const webp = await sharp(demTile(levels, z, tx, ty, flat), { raw })
+              .webp({ lossless: true, effort: 2 })
+              .toBuffer();
+            await mkdir(path.dirname(file), { recursive: true });
+            await writeFile(file, webp);
+          }
         })
       );
-      tiles += size;
+      tiles += 2 * size;
     }
   }
   await rm(dir, { recursive: true, force: true });

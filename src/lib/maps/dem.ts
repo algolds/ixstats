@@ -2,7 +2,8 @@
  * A realm's elevation model (DEM) as Web Mercator raster tiles MapLibre reads with a `raster-dem` source:
  * Terrarium-encoded RGB (`h = R·256 + G + B/256 − 32768` metres), stored lossless so every value comes back exact.
  * The height grid is equirectangular and 2:1 (src/lib/worldgen/relief.ts `HeightGrid`); each zoom samples the mip
- * level at least as wide as the zoom's world, so z6 (16,384 px) upsamples an 8,192 px grid and z0 averages it.
+ * level at least as wide as the zoom's world, so z5 (8,192 px) reads an 8,192 px grid as it is and z0 averages it.
+ * Flat maps get their own tiles cut from the same grid (`demTile`'s `flat`), so they are exact up to the poles.
  * Pure, client-safe; the tiles are built by src/server/modules/maps/realm-dem.ts.
  */
 import type { HeightGrid } from "~/lib/worldgen/relief";
@@ -10,8 +11,9 @@ import { RASTER_TILE_SIZE, tileSourceRows } from "./raster-tiles";
 
 /** The raster layer holding a realm's DEM (`Realm.settings.map.rasterLayers`, kind `dem`). */
 export const DEM_LAYER_ID = "dem";
-/** The zoom the DEM is built to; MapLibre overzooms past it. */
-export const DEM_MAX_ZOOM = 6;
+/** The zoom the DEM is built to, the first as wide as the grid: a deeper one would only upsample it, which MapLibre's
+ * overzoom does as well. Raise it with DEM_GRID_WIDTH. */
+export const DEM_MAX_ZOOM = 5;
 /** Width of the height grid the DEM is built from (about 4.9 km a pixel at the equator). */
 export const DEM_GRID_WIDTH = 8192;
 
@@ -70,20 +72,35 @@ function levelFor(levels: readonly HeightGrid[], z: number): HeightGrid {
 }
 
 /**
+ * A flat map's tile rows (Plate Carrée in its Mercator carrier, src/lib/maps/flat-projection.ts: a carrier row's
+ * Mercator y is its latitude in radians) as rows of an equirectangular grid `world / 2` tall: the grid is the middle
+ * half of the carrier's rows, so a row is the tile row less a quarter of the world. Rows past the poles repeat them.
+ */
+function flatSourceRows(z: number, ty: number): Float64Array {
+  const world = RASTER_TILE_SIZE * 2 ** z;
+  const rows = new Float64Array(RASTER_TILE_SIZE);
+  for (let r = 0; r < RASTER_TILE_SIZE; r++)
+    rows[r] = Math.min(world / 2 - 1, Math.max(0, ty * RASTER_TILE_SIZE + r - world / 4));
+  return rows;
+}
+
+/**
  * Tile z/x/y as Terrarium RGB (256 × 256 × 3 bytes): each pixel bilinear between the level's pixels at its latitude
- * and longitude, longitudes wrapping across the antimeridian.
+ * and longitude, longitudes wrapping across the antimeridian. `flat`: the flat map's tile z/x/y instead of the Web
+ * Mercator one.
  */
 export function demTile(
   levels: readonly HeightGrid[],
   z: number,
   tx: number,
-  ty: number
+  ty: number,
+  flat = false
 ): Uint8Array {
   const level = levelFor(levels, z);
   const { width: w, height: h, metres } = level;
   const world = RASTER_TILE_SIZE * 2 ** z;
   const scale = w / world;
-  const rows = tileSourceRows(z, ty, world / 2);
+  const rows = flat ? flatSourceRows(z, ty) : tileSourceRows(z, ty, world / 2);
   const out = new Uint8Array(RASTER_TILE_SIZE * RASTER_TILE_SIZE * 3);
   const xs = new Int32Array(RASTER_TILE_SIZE * 2);
   const fx = new Float32Array(RASTER_TILE_SIZE);

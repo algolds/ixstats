@@ -12,8 +12,10 @@ import {
  * One raster tile (256 px WebP) of a realm's map art layer, by version. The relief layer is built without its fully
  * transparent tiles, so a tile of it that is not there is a transparent one, not a 404 (up to its zoom, z5: above
  * that no tile exists). `?projection=flat` asks for the Plate Carrée tile (flat maps), composed from the Mercator
- * ones on first ask (the elevation model's exact, see composeFlatRasterTile).
+ * ones on first ask. The elevation model builds its flat tiles with the Mercator ones (realm-dem.ts).
  */
+// ponytail: DEM versions built before dem-2 have no flat tiles and still compose them; drop the `dem` flag of
+// composeFlatRasterTile once every realm's DEM is rebuilt
 export async function GET(
   request: NextRequest,
   {
