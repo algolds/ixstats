@@ -51,6 +51,16 @@ export function octaveFrequencies(minKm: number, maxKm: number): number[] {
   return Array.from({ length: count }, (_, k) => frequencyOf(maxKm) * LACUNARITY ** k);
 }
 
+/** The noise configuration of the detail: one octave per `octaveFrequencies` entry. The only place it is built. */
+export function detailNoiseConfig(
+  seed: number,
+  minKm: number,
+  maxKm: number
+): ReturnType<typeof buildNoiseConfig> {
+  const frequencies = octaveFrequencies(minKm, maxKm);
+  return buildNoiseConfig(seed, frequencies.length, frequencies[0]!, LACUNARITY, PERSISTENCE);
+}
+
 /** Detail in [-1, 1] at the point held in `scratch`: fractal below the ridged altitude, ridged above, blended. */
 function detailAt(
   scratch: Float64Array,
@@ -81,14 +91,7 @@ export function addSphereDetail(
   ) {
     throw new RangeError("Detail wavelengths must be positive and finite");
   }
-  const frequencies = octaveFrequencies(opts.minWavelengthKm, opts.maxWavelengthKm);
-  const detail = buildNoiseConfig(
-    opts.seed,
-    frequencies.length,
-    frequencies[0]!,
-    LACUNARITY,
-    PERSISTENCE
-  );
+  const detail = detailNoiseConfig(opts.seed, opts.minWavelengthKm, opts.maxWavelengthKm);
   const warps = [1, 2, 3].map((k) =>
     buildNoiseConfig(opts.seed + k * 7919, WARP_OCTAVES, WARP_FREQUENCY, LACUNARITY, PERSISTENCE)
   );

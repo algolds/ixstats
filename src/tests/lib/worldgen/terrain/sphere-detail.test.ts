@@ -6,7 +6,11 @@
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
 import { kmPerDegree } from "~/lib/maps/planet";
 import { bandBaseField, bandLimitsAt } from "~/lib/worldgen/terrain/band-field";
-import { addSphereDetail, octaveFrequencies } from "~/lib/worldgen/terrain/sphere-detail";
+import {
+  addSphereDetail,
+  detailNoiseConfig,
+  octaveFrequencies,
+} from "~/lib/worldgen/terrain/sphere-detail";
 
 const W = 512;
 const H = 256;
@@ -152,6 +156,19 @@ describe("addSphereDetail", () => {
       const { p99 } = measure(3, 1000, 4000);
       expect(p99).toBeLessThan(0.75 * analytic(1000));
       expect(p99).toBeGreaterThan(measure(3, 4000, 4000).p99);
+    });
+  });
+
+  describe("detailNoiseConfig", () => {
+    it.each([
+      [1000, 4000],
+      [150, 3000],
+      [2000, 2000],
+    ])("%i to %i km: the config the solver uses has the octave frequencies", (min, max) => {
+      const expected = octaveFrequencies(min, max);
+      const { frequencies } = detailNoiseConfig(7, min, max);
+      expect(frequencies).toHaveLength(expected.length);
+      expected.forEach((f, k) => expect(frequencies[k]).toBeCloseTo(f, 9));
     });
   });
 
