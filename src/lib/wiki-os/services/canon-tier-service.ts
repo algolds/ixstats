@@ -256,6 +256,14 @@ interface Plan {
 function clearBasePending(fields: TierFields): void {
   fields.pendingBaseTier = null;
   fields.pendingAwaiting = [];
+  if (fields.pendingCommonCore === null) clearPendingSource(fields);
+}
+
+/** Forgets who declared the pending change, once nothing is pending. */
+function clearPendingSource(fields: TierFields): void {
+  fields.pendingRevisionId = null;
+  fields.pendingById = null;
+  fields.pendingMwAuthor = null;
 }
 
 function planBase(
@@ -341,9 +349,7 @@ function planRevision(
   const anyPending = next.pendingBaseTier !== null || next.pendingCommonCore !== null;
   if (!anyPending) {
     next.pendingAwaiting = [];
-    next.pendingRevisionId = null;
-    next.pendingById = null;
-    next.pendingMwAuthor = null;
+    clearPendingSource(next);
   } else if (baseDeclared || coreDeclared) {
     next.pendingRevisionId = who.revisionId;
     next.pendingById = who.editor.userId;
@@ -365,18 +371,94 @@ function eventRows(articleId: string, events: PendingEvent[], who: RevisionConte
   }));
 }
 
-/** The page's state before the edit: its record, or what its previous revision declared when it has no record yet. */
-function stateBefore(row: TierRow | null, parentDeclared: DeclaredTier | null): TierState | null {
+/**
+ * The page's state before the edit: its record; else what its previous revision declared (the markers already in force
+ * before the first-run scan); else nothing for a page's first revision. A previous revision that is named but missing
+ * has declared nothing we can read, so the page counts as canon and any change waits for the stewards.
+ */
+function stateBefore(
+  row: TierRow | null,
+  parentDeclared: DeclaredTier | null,
+  firstRevision: boolean
+): TierState | null {
   if (row)
     return { baseTier: asBaseTier(row.baseTier), commonCoreRatified: row.commonCoreRatified };
   if (parentDeclared) return { baseTier: parentDeclared.base, commonCoreRatified: false };
-  return null;
+  return firstRevision ? null : { baseTier: "canon", commonCoreRatified: false };
+}
+
+/** Everything a revision's evaluation reads without the page's record: no writes, no lock. */
+interface RevisionInputs {
+  who: RevisionContext;
+  declared: DeclaredTier;
+  /** What the previous revision declared; null for a first revision or one whose previous revision is missing. */
+  parentDeclared: DeclaredTier | null;
+  /** The page has no previous revision at all (`parentRevisionId` unset). */
+  firstRevision: boolean;
+  pageNations: string[];
+}
+
+interface CurrentRevision {
+  id: string;
+  wikitext: string;
+  author: string | null;
+  authorId: string | null;
+  parentRevisionId: string | null;
+}
+
+async function loadInputs(title: string, current: CurrentRevision): Promise<RevisionInputs> {
+  const parent = current.parentRevisionId
+    ? await db.wikiRevision.findUnique({
+        where: { id: current.parentRevisionId },
+        select: { wikitext: true },
+      })
+    : null;
+  const resolve = await templateResolver();
+  // Ownership comes from the revision before the edit: adding your nation's category in the same edit gives no rights.
+  const pageNations = nationsOf(parent?.wikitext ?? "", title, await defaultRealmCountries());
+  const editor = await tierEditor(await editorUserId(current));
+  return {
+    who: { revisionId: current.id, editor, mwAuthor: current.author },
+    declared: declaredTier(current.wikitext, resolve),
+    parentDeclared: parent ? declaredTier(parent.wikitext, resolve) : null,
+    firstRevision: current.parentRevisionId === null,
+    pageNations,
+  };
+}
+
+/** What the revision does to the page's record as it stands now (`row` null: the page has no record yet). */
+function planForRevision(inputs: RevisionInputs, row: TierRow | null): Plan {
+  const { who, declared, parentDeclared, firstRevision, pageNations } = inputs;
+  const before = stateBefore(row, parentDeclared, firstRevision);
+  const decision = decideTierChange({ current: before, declared, editor: who.editor, pageNations });
+  const prev = row ? fieldsOf(row) : { ...NO_RECORD, baseTier: before?.baseTier ?? "canon" };
+  const plan = planRevision(prev, decision, firstRevision && !row, who);
+  // A page with no record yet whose tier did not change: its markers were already in force before this scan.
+  if (!row && parentDeclared && plan.events.length === 0 && decision.base.status === "unchanged") {
+    plan.events.push({ kind: "grandfathered", fromTier: null, toTier: plan.next.baseTier });
+  }
+  return plan;
+}
+
+/**
+ * Locks the page's record for the transaction, creating it first when there is none (`ON CONFLICT DO NOTHING`, so two
+ * first evaluations cannot collide). `row` is null when this call created it: the page had no record before.
+ */
+async function lockOrCreateRow(tx: Tx, articleId: string): Promise<TierRow | null> {
+  const created = await tx.lorePageTier.createMany({
+    data: [{ articleId, baseTier: "canon" }],
+    skipDuplicates: true,
+  });
+  const row = await lockedRow(tx, articleId);
+  return created.count > 0 ? null : row;
 }
 
 /**
  * Records the tier the page's newest revision declares: in force, or pending for its owners or the stewards
  * (rules in `decideTierChange`). A page not on ixwiki or not in the main namespace is skipped; a revision already read
  * (`lastRevisionId`) writes nothing, so a re-render, a template edit or a reader opening the page never changes a tier.
+ * What the revision says is read first; the page's record is then locked, re-read and re-checked before the write, so
+ * two processes evaluating one revision write one set of events and an owner's acceptance in between is never undone.
  */
 export async function evaluateTier(articleId: string): Promise<EvaluateOutcome> {
   const article = await db.wikiArticle.findUnique({
@@ -391,49 +473,26 @@ export async function evaluateTier(articleId: string): Promise<EvaluateOutcome> 
     select: { id: true, wikitext: true, author: true, authorId: true, parentRevisionId: true },
   });
   if (!current) return "skipped";
-  const [parent, row] = await Promise.all([
-    current.parentRevisionId
-      ? db.wikiRevision.findUnique({
-          where: { id: current.parentRevisionId },
-          select: { wikitext: true },
-        })
-      : null,
-    db.lorePageTier.findUnique({ where: { articleId } }),
-  ]);
-  if (row?.lastRevisionId === current.id) return "unchanged";
+  const seen = await db.lorePageTier.findUnique({
+    where: { articleId },
+    select: { lastRevisionId: true },
+  });
+  if (seen?.lastRevisionId === current.id) return "unchanged";
 
-  const resolve = await templateResolver();
-  const declared = declaredTier(current.wikitext, resolve);
-  const parentDeclared = parent ? declaredTier(parent.wikitext, resolve) : null;
-  // Ownership comes from the revision before the edit: adding your nation's category in the same edit gives no rights.
-  const pageNations = nationsOf(
-    parent?.wikitext ?? "",
-    article.title,
-    await defaultRealmCountries()
-  );
-  const editor = await tierEditor(await editorUserId(current));
-
-  const before = stateBefore(row, parentDeclared);
-  const decision = decideTierChange({ current: before, declared, editor, pageNations });
-  const who: RevisionContext = { revisionId: current.id, editor, mwAuthor: current.author };
-  const prev = row ? fieldsOf(row) : { ...NO_RECORD, baseTier: before?.baseTier ?? "canon" };
-  const plan = planRevision(prev, decision, !row && !parent, who);
-  // A page with no record yet whose tier did not change: its markers were already in force before this scan.
-  if (!row && parent && plan.events.length === 0 && decision.base.status === "unchanged") {
-    plan.events.push({ kind: "grandfathered", fromTier: null, toTier: plan.next.baseTier });
-  }
-
-  await db.$transaction(async (tx) => {
-    await tx.lorePageTier.upsert({
+  const inputs = await loadInputs(article.title, current);
+  return db.$transaction(async (tx) => {
+    const row = await lockOrCreateRow(tx, articleId);
+    if (row?.lastRevisionId === current.id) return "unchanged";
+    const plan = planForRevision(inputs, row);
+    await tx.lorePageTier.update({
       where: { articleId },
-      create: { articleId, ...plan.next, lastRevisionId: current.id },
-      update: { ...plan.next, lastRevisionId: current.id },
+      data: { ...plan.next, lastRevisionId: current.id },
     });
     if (plan.events.length > 0) {
-      await tx.loreTierEvent.createMany({ data: eventRows(articleId, plan.events, who) });
+      await tx.loreTierEvent.createMany({ data: eventRows(articleId, plan.events, inputs.who) });
     }
+    return "recorded";
   });
-  return "recorded";
 }
 
 // ---------------------------------------------------------------------------

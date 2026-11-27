@@ -76,6 +76,10 @@ const store = {
   countries: [] as CountryRow[],
   claims: [] as Array<{ source: string; name: string; status: string; userId: string }>,
   lore: [] as Array<{ userId: string; countryId: string }>,
+  /** Runs once, the first time the evaluation reads the nations: between its read half and its write half. */
+  afterRead: null as (() => Promise<void>) | null,
+  /** Transactions run one at a time, as the row locks make them for the code under test. */
+  queue: Promise.resolve() as Promise<unknown>,
 };
 
 jest.mock("~/server/db", () => {
@@ -94,12 +98,16 @@ jest.mock("~/server/db", () => {
         store.revisions.find((r) => r.id === where.id) ?? null,
     },
     country: {
-      findMany: async ({ where }: { where: { id?: { in: string[] }; realmId?: string } }) =>
-        store.countries.filter(
+      findMany: async ({ where }: { where: { id?: { in: string[] }; realmId?: string } }) => {
+        const hook = store.afterRead;
+        store.afterRead = null;
+        await hook?.();
+        return store.countries.filter(
           (c) =>
             (!where.realmId || c.realmId === where.realmId) &&
             (!where.id || where.id.in.includes(c.id))
-        ),
+        );
+      },
     },
     countryLoreAuthor: {
       findMany: async ({ where }: { where: { userId: string } }) =>
@@ -120,19 +128,27 @@ jest.mock("~/server/db", () => {
     lorePageTier: {
       findUnique: async ({ where }: { where: { articleId: string } }) =>
         store.tiers.get(where.articleId) ?? null,
-      upsert: async ({
-        where,
-        create,
-        update,
-      }: {
-        where: { articleId: string };
-        create: Tier;
-        update: Partial<Tier>;
-      }) => {
-        const existing = store.tiers.get(where.articleId);
-        const next = existing ? { ...existing, ...update } : { ...create };
-        store.tiers.set(where.articleId, next);
-        return next;
+      createMany: async ({ data }: { data: Array<{ articleId: string; baseTier: string }> }) => {
+        let count = 0;
+        for (const { articleId, baseTier } of data) {
+          if (store.tiers.has(articleId)) continue;
+          store.tiers.set(articleId, {
+            articleId,
+            baseTier,
+            commonCoreRatified: false,
+            ratifiedById: null,
+            ratifiedAt: null,
+            pendingBaseTier: null,
+            pendingAwaiting: [],
+            pendingCommonCore: null,
+            pendingRevisionId: null,
+            pendingById: null,
+            pendingMwAuthor: null,
+            lastRevisionId: null,
+          });
+          count += 1;
+        }
+        return { count };
       },
       update: async ({ where, data }: { where: { articleId: string }; data: Partial<Tier> }) => {
         const next = { ...store.tiers.get(where.articleId)!, ...data };
@@ -158,7 +174,11 @@ jest.mock("~/server/db", () => {
       },
     },
     $queryRaw: async () => [],
-    $transaction: async (cb: (tx: unknown) => Promise<unknown>) => cb(fake),
+    $transaction: (cb: (tx: unknown) => Promise<unknown>) => {
+      const run = store.queue.then(() => cb(fake));
+      store.queue = run.catch(() => undefined);
+      return run;
+    },
   };
   return { db: fake };
 });
@@ -232,6 +252,8 @@ beforeEach(() => {
   store.events = [];
   store.claims = [];
   store.lore = [];
+  store.afterRead = null;
+  store.queue = Promise.resolve();
   revCounter = 0;
   store.countries = [
     { id: "a", name: "Aland", wikiPageTitle: "Aland", realmId: "default", wikiSource: "ixwiki" },
@@ -445,6 +467,97 @@ describe("evaluateTier", () => {
       ratifiedById: null,
     });
     expect(eventKinds()).toContain("removed");
+  });
+
+  it("writes one set of events when two evaluations of one revision run at once", async () => {
+    seedTier();
+    addRevision("Text. [[Category:Aland]] [[Category:Cland]]");
+    addRevision("{{WIP}} Text. [[Category:Aland]] [[Category:Cland]]", { authorId: "uA" });
+
+    const outcomes = await Promise.all([evaluateTier(ARTICLE), evaluateTier(ARTICLE)]);
+
+    expect([...outcomes].sort()).toEqual(["recorded", "unchanged"]);
+    expect(eventKinds()).toEqual(["declared"]);
+  });
+
+  it("writes one row and one event set when two first evaluations of a new page run at once", async () => {
+    addRevision("{{WIP}} first");
+
+    const outcomes = await Promise.all([evaluateTier(ARTICLE), evaluateTier(ARTICLE)]);
+
+    expect([...outcomes].sort()).toEqual(["recorded", "unchanged"]);
+    expect(eventKinds()).toEqual(["in_force"]);
+    expect(store.tiers.get(ARTICLE)).toMatchObject({ baseTier: "draft", pendingBaseTier: null });
+  });
+
+  it("does not undo an owner's acceptance that lands between the read and the write", async () => {
+    seedTier({
+      lastRevisionId: "r2",
+      pendingBaseTier: "draft",
+      pendingAwaiting: ["c"],
+      pendingRevisionId: "r2",
+      pendingById: "uA",
+    });
+    addRevision("Text. [[Category:Aland]] [[Category:Cland]]");
+    addRevision("{{WIP}} Text. [[Category:Aland]] [[Category:Cland]]", { authorId: "uA" });
+    // lastRevisionId r2 is not the revision below (r3), so the evaluation reads it
+    addRevision("{{WIP}} Text again. [[Category:Aland]] [[Category:Cland]]", {
+      author: "Stranger",
+    });
+    store.tiers.get(ARTICLE)!.lastRevisionId = "r2";
+    store.afterRead = () => acceptPendingTier(ARTICLE, "uC");
+
+    await expect(evaluateTier(ARTICLE)).resolves.toBe("recorded");
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "draft",
+      pendingBaseTier: null,
+      pendingAwaiting: [],
+      pendingRevisionId: null,
+      pendingById: null,
+      lastRevisionId: "r3",
+    });
+  });
+
+  it("sends a change to the stewards when the previous revision is named but missing, never in force", async () => {
+    seedTier();
+    store.revisions.push({
+      id: "r-orphan",
+      articleId: ARTICLE,
+      wikitext: "{{WIP}} Text. [[Category:Aland]]",
+      author: null,
+      authorId: "uA",
+      parentRevisionId: "gone",
+      parked: false,
+    });
+
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "canon",
+      pendingBaseTier: "draft",
+      pendingAwaiting: [],
+    });
+  });
+
+  it("does not put a new page's tier in force when its previous revision is missing", async () => {
+    store.revisions.push({
+      id: "r-orphan",
+      articleId: ARTICLE,
+      wikitext: "{{WIP}} text",
+      author: "Newcomer",
+      authorId: null,
+      parentRevisionId: "gone",
+      parked: false,
+    });
+
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "canon",
+      pendingBaseTier: "draft",
+      pendingAwaiting: [],
+    });
   });
 });
 
