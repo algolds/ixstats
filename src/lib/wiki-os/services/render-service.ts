@@ -30,6 +30,7 @@ import { CategoryService } from "../core/category-service";
 import { LinkGraphService } from "../core/link-graph-service";
 import { canonicalizeTitle } from "../core/title";
 import { isWikiosV1Enabled } from "~/lib/wiki-os/v1-switch";
+import { evaluateTier } from "./canon-tier-service";
 import { loopbackRendererMissing } from "~/lib/wiki-os/config";
 import {
   CURRENT_REVISION,
@@ -169,6 +170,12 @@ async function persistRenderMetadata(
       });
     },
     { maxWait: 10_000, timeout: 30_000 }
+  );
+
+  // The page's canon tier is read from its newest revision (a no-op for one already read); a failure here never costs
+  // the page its render.
+  await evaluateTier(articleId).catch((error) =>
+    console.warn(`[WikiOS:render] Recording the canon tier of "${article.title}" failed:`, error)
   );
 }
 
