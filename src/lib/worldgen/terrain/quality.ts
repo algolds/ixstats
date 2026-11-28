@@ -13,11 +13,18 @@ import { neighbours } from "./flow";
 export interface TerrainQuality {
   /** Land pixels of the grid: every pixel in a band, excluded ones included. */
   landPixels: number;
-  /** Share of land pixels (not excluded) within their band's limits, give or take `CEILING_TOLERANCE`; 1 with none. */
+  /** Land pixels the band match was scored on: those not excluded. Acceptance needs this above 0. */
+  scoredLandPixels: number;
+  /** Share of scored land pixels within their band's limits, give or take `CEILING_TOLERANCE`; 1 when none were scored. */
   bandMatch: number;
   /** Land pixels that are not outlets and have no strictly lower neighbour. */
   pitsOutsideOutlets: number;
-  /** Share of channel pixels lower than the mean of the land at Chebyshev distance 3; null without channels. */
+  /** Channel pixels with land at Chebyshev distance 3, the ones `riverInValley` was scored on; 0 without channels. */
+  scoredRiverPixels: number;
+  /**
+   * Share of scored channel pixels lower than the mean of the land at Chebyshev distance 3. Null without channels or
+   * when no channel pixel could be scored, so an empty or wiped mask cannot pass.
+   */
   riverInValley: number | null;
 }
 
@@ -35,7 +42,7 @@ function measureBands(
   grid: HeightGrid,
   bands: BandLimits,
   excluded: Uint8Array | undefined
-): { landPixels: number; bandMatch: number } {
+): { landPixels: number; scoredLandPixels: number; bandMatch: number } {
   let landPixels = 0;
   let scored = 0;
   let matching = 0;
@@ -46,7 +53,7 @@ function measureBands(
     scored++;
     if (inBand(bands, i, grid.metres[i]!)) matching++;
   }
-  return { landPixels, bandMatch: scored === 0 ? 1 : matching / scored };
+  return { landPixels, scoredLandPixels: scored, bandMatch: scored === 0 ? 1 : matching / scored };
 }
 
 /** Land pixels that are not outlets and have no strictly lower neighbour. */
@@ -87,8 +94,12 @@ function ringLand(
   }
 }
 
-/** The share of channel pixels lower than the mean land around them; pixels with no land in the ring are skipped. */
-function measureValleys(grid: HeightGrid, bands: BandLimits, mask: Uint8Array): number {
+/** The channel pixels scored (those with land in the ring) and the share of them lower than the mean land around them. */
+function measureValleys(
+  grid: HeightGrid,
+  bands: BandLimits,
+  mask: Uint8Array
+): { scoredRiverPixels: number; riverInValley: number | null } {
   const w = grid.width;
   const ring = { sum: 0, count: 0 };
   let scored = 0;
@@ -103,7 +114,7 @@ function measureValleys(grid: HeightGrid, bands: BandLimits, mask: Uint8Array): 
     scored++;
     if (grid.metres[i]! < ring.sum / ring.count) lower++;
   }
-  return scored === 0 ? 1 : lower / scored;
+  return { scoredRiverPixels: scored, riverInValley: scored === 0 ? null : lower / scored };
 }
 
 /**
@@ -120,6 +131,8 @@ export function measureTerrain(
   return {
     ...measureBands(grid, bands, excluded),
     pitsOutsideOutlets: countPits(grid, bands, outlet),
-    riverInValley: channels ? measureValleys(grid, bands, channels.mask) : null,
+    ...(channels
+      ? measureValleys(grid, bands, channels.mask)
+      : { scoredRiverPixels: 0, riverInValley: null }),
   };
 }

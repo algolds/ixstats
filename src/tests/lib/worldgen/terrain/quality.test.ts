@@ -31,10 +31,10 @@ function world(height: number): { bands: BandLimits; grid: HeightGrid; outlet: U
 /** A grid sloping up from the sea column, so that no land pixel is a pit. */
 function slope(): { bands: BandLimits; grid: HeightGrid; outlet: Uint8Array } {
   const w = world(0);
+  // The far side of the world drains back to the sea column across the antimeridian.
   for (let y = 0; y < H; y++) {
     for (let x = 1; x < W; x++) w.grid.metres[y * W + x] = x <= 16 ? x : 32 - x;
   }
-  // The far side of the world drains back to the sea column across the antimeridian.
   return w;
 }
 
@@ -115,11 +115,52 @@ describe("measureTerrain", () => {
         if (Math.max(Math.abs(dx), Math.abs(dy)) === 3) bands.zoneGrid[(8 + dy) * W + 10 + dx] = 0;
       }
     }
-    expect(measureTerrain(grid, bands, outlet, channels).riverInValley).toBe(1);
+    const unscored = measureTerrain(grid, bands, outlet, channels);
+    expect(unscored.riverInValley).toBeNull();
+    expect(unscored.scoredRiverPixels).toBe(0);
     bands.zoneGrid[5 * W + 10] = 1;
     grid.metres[5 * W + 10] = 60;
-    expect(measureTerrain(grid, bands, outlet, channels).riverInValley).toBe(1);
+    const scored = measureTerrain(grid, bands, outlet, channels);
+    expect(scored.riverInValley).toBe(1);
+    expect(scored.scoredRiverPixels).toBe(1);
     grid.metres[5 * W + 10] = 40;
     expect(measureTerrain(grid, bands, outlet, channels).riverInValley).toBe(0);
+  });
+
+  it("reports no scored pixels when every land pixel is excluded or the mask is empty", () => {
+    const { bands, grid, outlet } = slope();
+    const excluded = new Uint8Array(W * H).fill(1);
+    const all = measureTerrain(grid, bands, outlet, null, excluded);
+    expect(all.landPixels).toBe((W - 1) * H);
+    expect(all.scoredLandPixels).toBe(0);
+    const empty: Channels = { mask: new Uint8Array(W * H), order: [], conflicts: [] };
+    const none = measureTerrain(grid, bands, outlet, empty);
+    expect(none.riverInValley).toBeNull();
+    expect(none.scoredRiverPixels).toBe(0);
+    expect(none.scoredLandPixels).toBe((W - 1) * H);
+  });
+
+  it("counts every pixel of a flat of equal heights as a pit", () => {
+    const { bands, grid, outlet } = world(50);
+    // A field rising eastward from the sea column drains everywhere, except a 4x4 plateau sunk into it.
+    for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) grid.metres[y * W + x] = 60 + x;
+    expect(measureTerrain(grid, bands, outlet, null).pitsOutsideOutlets).toBe(0);
+    for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) grid.metres[y * W + x] = 50;
+    expect(measureTerrain(grid, bands, outlet, null).pitsOutsideOutlets).toBe(16);
+  });
+
+  it("clips the ring at the pole and wraps it across the seam", () => {
+    const { bands, grid, outlet } = world(50);
+    const mask = new Uint8Array(W * H);
+    const channels: Channels = { mask, order: [], conflicts: [] };
+    // The river pixel (1, 0) has no rows above it. Its ring is 12 land pixels: (4, 0..2) and (30, 0..2) at dx = +-3
+    // (x = -2 wraps to 30), and row 3 from x = 30 to 4 (column 0 is sea). The wrapped column 30 is high, so a ring that
+    // missed the wrap would average 50 and one that crossed the pole would take in extra low pixels.
+    mask[1] = 1;
+    grid.metres[1] = 90;
+    for (let y = 0; y <= 3; y++) grid.metres[y * W + 30] = 200;
+    const result = measureTerrain(grid, bands, outlet, channels);
+    expect(result.scoredRiverPixels).toBe(1);
+    expect(result.riverInValley).toBe(1);
   });
 });
