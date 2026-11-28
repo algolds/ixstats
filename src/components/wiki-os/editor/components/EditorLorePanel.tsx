@@ -19,7 +19,7 @@ import { useWikiAuth } from "~/lib/wiki-os/use-wiki-auth";
 import { api } from "~/trpc/react";
 import { ChainLinks } from "~/components/wiki-os/reader/WhyChainLine";
 import { TIER_LABELS } from "~/components/wiki-os/reader/CanonTierBadge";
-import { useLoreContext } from "~/components/wiki-os/reader/use-lore-context";
+import { loreTitle, useLoreContext } from "~/components/wiki-os/reader/use-lore-context";
 
 const MAX_NOTE = 500;
 
@@ -49,13 +49,15 @@ function PendingTier({ articleId, title, from, to }: PendingTierProps) {
     staleTime: 60_000,
   });
   const row = queue?.find((item) => item.articleId === articleId);
-  const canRule = row?.viewerOwnsAwaiting === true;
+  // Accept and Reject act on the base tier change; a Common Core change is the stewards' to rule on
+  const describesBaseChange = from !== "common_core" && to !== "common_core";
+  const canRule = describesBaseChange && row?.viewerOwnsAwaiting === true;
 
   const done = {
     onSuccess: () => {
       setRejecting(false);
       setNote("");
-      void utils.wikios.loreContext.invalidate({ title });
+      void utils.wikios.loreContext.invalidate({ title: loreTitle(title) });
       void utils.wikios.tierQueue.invalidate();
     },
     onError: (error: { message: string }) => notify.error("Tier change not saved", error.message),
@@ -63,6 +65,7 @@ function PendingTier({ articleId, title, from, to }: PendingTierProps) {
   const accept = api.wikios.acceptTier.useMutation(done);
   const reject = api.wikios.rejectTier.useMutation(done);
   const reason = note.trim();
+  const busy = accept.isPending || reject.isPending;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -71,14 +74,10 @@ function PendingTier({ articleId, title, from, to }: PendingTierProps) {
       </span>
       {canRule && (
         <>
-          <Button
-            size="sm"
-            disabled={accept.isPending}
-            onClick={() => accept.mutate({ articleId })}
-          >
+          <Button size="sm" disabled={busy} onClick={() => accept.mutate({ articleId })}>
             Accept
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setRejecting(true)}>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>
             Reject
           </Button>
           <Dialog open={rejecting} onOpenChange={setRejecting}>
@@ -97,7 +96,7 @@ function PendingTier({ articleId, title, from, to }: PendingTierProps) {
               />
               <DialogFooter>
                 <Button
-                  disabled={reason === "" || reject.isPending}
+                  disabled={reason === "" || busy}
                   onClick={() => reject.mutate({ articleId, note: reason })}
                 >
                   Send rejection

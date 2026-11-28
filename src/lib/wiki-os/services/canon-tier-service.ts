@@ -44,13 +44,20 @@ export type EvaluateOutcome = "skipped" | "unchanged" | "recorded";
 export interface TierQueueItem {
   articleId: string;
   title: string;
+  /** The tier in force now. */
   currentTier: CanonTier;
+  /** The tier the row asks for: its base tier change, else Common Core being added, else the base tier. */
   requested: CanonTier;
   awaitingNations: string[];
   byName: string | null;
   revisionId: string | null;
   forSteward: boolean;
-  /** The change the pending line describes (`pendingChange`); null only for a row with nothing pending. */
+  /**
+   * The one change to display for the row (`pendingChange`): a Common Core add or removal outranks a base tier
+   * change, and a base change is base to base even when Common Core is in force. Unlike `currentTier` (the tier in
+   * force) and `requested`, these never read "Common Core to Common Core". Use them for display.
+   * Null only for a row with nothing pending.
+   */
   pendingFrom: CanonTier | null;
   pendingTo: CanonTier | null;
   /** The viewer owns a nation this change is waiting on, so they can accept or reject it. */
