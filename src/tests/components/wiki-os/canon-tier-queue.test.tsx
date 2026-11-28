@@ -13,6 +13,7 @@ interface QueueRow {
   pendingFrom: Tier | null;
   pendingTo: Tier | null;
   awaitingNations: string[];
+  awaitingNationNames: string[];
   byName: string | null;
   revisionId: string | null;
   forSteward: boolean;
@@ -92,6 +93,7 @@ const row = (over: Partial<QueueRow> = {}): QueueRow => ({
   pendingFrom: "draft",
   pendingTo: "canon",
   awaitingNations: ["n1"],
+  awaitingNationNames: ["Urcea"],
   byName: "Ada",
   revisionId: "r1",
   forSteward: false,
@@ -116,7 +118,9 @@ describe("CanonTierQueue", () => {
   });
 
   it("lists a row with its title link, the change, who asked and how many nations wait", () => {
-    mockQueue = [row({ awaitingNations: ["n1", "n2"] })];
+    mockQueue = [
+      row({ awaitingNations: ["n1", "n2"], awaitingNationNames: ["Urcea", "Zaclaria"] }),
+    ];
     render(<CanonTierQueue />);
 
     expect(screen.getByRole("link", { name: "Saffron Festival" })).toHaveAttribute(
@@ -125,7 +129,7 @@ describe("CanonTierQueue", () => {
     );
     expect(screen.getByText(/Draft to Canon/)).toBeInTheDocument();
     expect(screen.getByText(/Ada/)).toBeInTheDocument();
-    expect(screen.getByText(/2 nations/)).toBeInTheDocument();
+    expect(screen.getByText(/Waiting on Urcea, Zaclaria/)).toBeInTheDocument();
   });
 
   it("gives an owner Accept and Reject, and Reject needs a reason", async () => {
@@ -146,7 +150,14 @@ describe("CanonTierQueue", () => {
   });
 
   it("gives a steward row Approve and Decline with an optional note", async () => {
-    mockQueue = [row({ forSteward: true, viewerOwnsAwaiting: false, awaitingNations: [] })];
+    mockQueue = [
+      row({
+        forSteward: true,
+        viewerOwnsAwaiting: false,
+        awaitingNations: [],
+        awaitingNationNames: [],
+      }),
+    ];
     render(<CanonTierQueue />);
 
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
@@ -158,7 +169,14 @@ describe("CanonTierQueue", () => {
   });
 
   it("sends a steward's decline with its note", async () => {
-    mockQueue = [row({ forSteward: true, viewerOwnsAwaiting: false, awaitingNations: [] })];
+    mockQueue = [
+      row({
+        forSteward: true,
+        viewerOwnsAwaiting: false,
+        awaitingNations: [],
+        awaitingNationNames: [],
+      }),
+    ];
     render(<CanonTierQueue />);
 
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));

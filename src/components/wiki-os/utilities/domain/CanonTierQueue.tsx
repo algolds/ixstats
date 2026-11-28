@@ -44,8 +44,9 @@ const DIALOGS: Record<Mode, { title: string; description: string; confirm: strin
 function describeRow(item: TierQueueItem, from: string, to: string): string {
   const parts = [`${from} to ${to}`];
   if (item.byName) parts.push(`Requested by ${item.byName}`);
-  const waiting = item.awaitingNations.length;
-  if (waiting > 0) parts.push(`Waiting on ${waiting} ${waiting === 1 ? "nation" : "nations"}`);
+  if (item.awaitingNationNames.length > 0) {
+    parts.push(`Waiting on ${item.awaitingNationNames.join(", ")}`);
+  }
   return `${parts.join(". ")}.`;
 }
 

@@ -6,6 +6,7 @@
  * The database is an in-memory fake of just the tables the service touches.
  */
 import { TRPCError } from "@trpc/server";
+import { db } from "~/server/db";
 
 interface Article {
   id: string;
@@ -627,6 +628,7 @@ describe("owner and steward actions", () => {
     expect(await listTierQueue("uC")).toEqual([
       expect.objectContaining({
         awaitingNations: ["c"],
+        awaitingNationNames: ["Cland"],
         forSteward: false,
         revisionId: "r2",
         viewerOwnsAwaiting: true,
@@ -638,6 +640,18 @@ describe("owner and steward actions", () => {
       expect.objectContaining({ awaitingNations: ["c"], viewerOwnsAwaiting: false }),
     ]);
     expect(await listTierQueue("uX")).toEqual([]);
+  });
+
+  it("names the awaited nations in order, falling back to the id for a missing row, in one query", async () => {
+    await sharedPending();
+    store.tiers.get(ARTICLE)!.pendingAwaiting = ["c", "gone", "a"];
+    const spy = jest.spyOn(db.country, "findMany");
+
+    const [row] = await listTierQueue("uS");
+
+    expect(row?.awaitingNationNames).toEqual(["Cland", "gone", "Aland"]);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 
   it("reads the tier a pending change would put in force, for any viewer", async () => {

@@ -49,6 +49,8 @@ export interface TierQueueItem {
   /** The tier the row asks for: its base tier change, else Common Core being added, else the base tier. */
   requested: CanonTier;
   awaitingNations: string[];
+  /** The names of `awaitingNations`, same order; a nation with no default-realm row reads as its id. */
+  awaitingNationNames: string[];
   byName: string | null;
   revisionId: string | null;
   forSteward: boolean;
@@ -727,9 +729,10 @@ export async function listTierQueue(userId: string): Promise<TierQueueItem[]> {
       steward ||
       (row.pendingBaseTier !== null && row.pendingAwaiting.some((nation) => owned.includes(nation)))
   );
-  const names = await declarerNames(
-    visible.flatMap((row) => (row.pendingById ? [row.pendingById] : []))
-  );
+  const [names, nationNames] = await Promise.all([
+    declarerNames(visible.flatMap((row) => (row.pendingById ? [row.pendingById] : []))),
+    nationNamesById(visible.flatMap((row) => row.pendingAwaiting)),
+  ]);
   return visible.map((row) => {
     const fields = fieldsOf(row);
     const change = pendingChange(fields);
@@ -739,6 +742,7 @@ export async function listTierQueue(userId: string): Promise<TierQueueItem[]> {
       currentTier: effectiveTier(fields),
       requested: requestedTier(fields),
       awaitingNations: row.pendingAwaiting,
+      awaitingNationNames: row.pendingAwaiting.map((id) => nationNames.get(id) ?? id),
       byName: row.pendingById ? (names.get(row.pendingById) ?? null) : row.pendingMwAuthor,
       revisionId: row.pendingRevisionId,
       forSteward: row.pendingAwaiting.length === 0,
@@ -747,6 +751,16 @@ export async function listTierQueue(userId: string): Promise<TierQueueItem[]> {
       viewerOwnsAwaiting: row.pendingAwaiting.some((nation) => owned.includes(nation)),
     };
   });
+}
+
+/** The names of default-realm nations, one query for all of them. */
+async function nationNamesById(nationIds: string[]): Promise<Map<string, string>> {
+  if (nationIds.length === 0) return new Map();
+  const countries = await db.country.findMany({
+    where: { id: { in: [...new Set(nationIds)] }, realmId: DEFAULT_REALM_ID },
+    select: { id: true, name: true },
+  });
+  return new Map(countries.map((country) => [country.id, country.name]));
 }
 
 async function declarerNames(userIds: string[]): Promise<Map<string, string>> {
