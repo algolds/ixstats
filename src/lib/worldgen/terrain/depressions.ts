@@ -15,6 +15,7 @@
  * mask) with no recursion and no per-pixel allocation, for grids of tens of millions of pixels.
  */
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
+import { levelAt } from "./band-field";
 import { buildFlow, neighbours } from "./flow";
 
 /** Metres by which a pixel may end above its band's ceiling: the margin the band-match metric counts as in-band. */
@@ -134,8 +135,8 @@ interface Flood {
 }
 
 /** The ceiling in metres of land pixel `i` (levels above the zone count are the top zone); no allocation. */
-function ceilingAt({ zoneGrid, zones }: BandLimits, i: number): number {
-  return zones[Math.min(zoneGrid[i]!, zones.length) - 1]!.max;
+function ceilingAt(bands: BandLimits, i: number): number {
+  return bands.zones[levelAt(bands, i) - 1]!.max;
 }
 
 /** Marks every outlet and sea pixel settled, then puts those next to unsettled land on the heap. */

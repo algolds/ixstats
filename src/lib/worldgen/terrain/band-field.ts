@@ -22,8 +22,13 @@ const FREE = 1;
 const FIXED = 2;
 
 /** The band level of pixel `i`: 0 for sea, and levels above the zone count count as the top zone. */
-function levelAt({ zoneGrid, zones }: BandLimits, i: number): number {
+export function levelAt({ zoneGrid, zones }: BandLimits, i: number): number {
   return Math.min(zoneGrid[i]!, zones.length);
+}
+
+/** The lowest a land pixel of a band with this floor may be: the floor, and at least `MIN_LAND`. */
+export function landFloor(floor: number): number {
+  return Math.max(floor, MIN_LAND);
 }
 
 /** The floor and ceiling in metres of the band at pixel `i`, or null for sea. */
@@ -214,7 +219,7 @@ function clampToBands(bands: BandLimits, u: Float32Array): void {
   for (let i = 0; i < u.length; i++) {
     const limits = bandLimitsAt(bands, i);
     if (limits === null) continue;
-    const lo = Math.max(limits.floor, MIN_LAND);
+    const lo = landFloor(limits.floor);
     const hi = Math.max(limits.ceiling, lo);
     u[i] = Math.min(Math.max(u[i]!, lo), hi);
   }

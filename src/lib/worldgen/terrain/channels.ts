@@ -7,7 +7,7 @@
  * to carve it. The rest of each river is carved as a monotone channel inside its band.
  */
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
-import { bandLimitsAt } from "./band-field";
+import { bandLimitsAt, landFloor, levelAt } from "./band-field";
 
 /** One LineString part of a drawn river: `[lng, lat]` vertices, with the id of the river row it belongs to. */
 export interface RiverLine {
@@ -36,8 +36,6 @@ export interface Channels {
 
 /** A carved channel falls by this much from one pixel to the next, in metres. */
 const CHANNEL_DROP = 0.5;
-/** Land is never lower than this, in metres. */
-const MIN_LAND = 1;
 
 /** The pixel (x unwrapped, y clamped) a longitude and latitude fall in. */
 function toPixel(lng: number, lat: number, width: number, height: number): [number, number] {
@@ -100,11 +98,6 @@ function rasterize(
     from = [x, y];
   }
   return path;
-}
-
-/** The band level of pixel `i`: 0 for sea, and levels above the zone count are the top zone. */
-function levelAt({ zoneGrid, zones }: BandLimits, i: number): number {
-  return Math.min(zoneGrid[i]!, zones.length);
 }
 
 /** `path` ordered source to mouth: reversed when its first pixel is in a lower band (or the sea) than its last. */
@@ -180,20 +173,29 @@ export function traceRivers(
 }
 
 /**
- * Carve each channel in place, source to mouth: a pixel becomes `max(floor, min(h, previous - 0.5))`, so the bed only
- * falls and stays inside its band. A pixel is never raised. Run after the base field and detail, which it reads.
+ * Carve each channel in place, source to mouth: a pixel becomes `min(h, max(floor, previous - 0.5))`, so the bed never
+ * rises and stays inside its band: it is non-increasing, falling 0.5 m a pixel and flat at the floor where it would
+ * otherwise leave the band. A pixel is never raised. A step up to a higher band can only follow a sea gap (conflicts are
+ * not in `order`), where `splitRiver` starts a new stretch, so the profile starts afresh there. Run after the base
+ * field and detail, which it reads.
  */
 export function carveChannels(grid: HeightGrid, bands: BandLimits, channels: Channels): void {
   const { metres } = grid;
   for (const pixels of channels.order) {
     let previous = Infinity;
+    let previousLevel = 0;
     for (const pixel of pixels) {
       const limits = bandLimitsAt(bands, pixel);
       if (limits === null) continue;
-      const floor = Math.max(limits.floor, MIN_LAND);
-      const bed = Math.min(metres[pixel]!, Math.max(floor, previous - CHANNEL_DROP));
+      const level = levelAt(bands, pixel);
+      if (level > previousLevel) previous = Infinity;
+      const bed = Math.min(
+        metres[pixel]!,
+        Math.max(landFloor(limits.floor), previous - CHANNEL_DROP)
+      );
       metres[pixel] = bed;
       previous = bed;
+      previousLevel = level;
     }
   }
 }

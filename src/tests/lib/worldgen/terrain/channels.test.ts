@@ -217,6 +217,42 @@ describe("carveChannels", () => {
     }
   });
 
+  it("starts the profile afresh after a sea gap, even into a higher band", () => {
+    // Band 2, sea, band 3 (the river rises across the gap), sea, band 1 at the mouth.
+    const zoneGrid = new Uint8Array(W * H);
+    fill(zoneGrid, 10, 19, 10, 30, 2);
+    fill(zoneGrid, 25, 34, 10, 30, 3);
+    fill(zoneGrid, 40, 49, 10, 30, 1);
+    const bands = bandsOf(zoneGrid);
+    const channels = traceRivers([line("r1", [12, 20], [47, 20])], bands, W);
+    expect(channels.conflicts).toHaveLength(0);
+    const grid = midGrid(bands);
+    for (let x = 25; x <= 34; x++) grid.metres[20 * W + x] = 1000;
+    carveChannels(grid, bands, channels);
+    // The band 3 stretch starts at its own height and falls from there, not pinned at its 600 m floor.
+    expect(grid.metres[20 * W + 25]).toBe(1000);
+    expect(grid.metres[20 * W + 26]).toBe(999.5);
+    expect(grid.metres[20 * W + 34]).toBe(995.5);
+  });
+
+  it("plateaus a long low-band channel at the floor without ever rising", () => {
+    const zoneGrid = new Uint8Array(W * H);
+    fill(zoneGrid, 10, 100, 10, 30, 1); // 0..200: floor 0, so land stops at 1 m
+    const bands = bandsOf(zoneGrid);
+    const channels = traceRivers([line("r1", [11, 20], [55, 20], [99, 20])], bands, W);
+    const grid = midGrid(bands);
+    for (let x = 10; x <= 100; x++) grid.metres[20 * W + x] = 40;
+    carveChannels(grid, bands, channels);
+    const heights = Array.from(channels.order[0]!, (p) => grid.metres[p]!);
+    expect(heights).toHaveLength(89);
+    expect(Math.min(...heights)).toBe(1);
+    for (let k = 0; k < heights.length; k++) {
+      expect(heights[k]).toBeGreaterThanOrEqual(1);
+      if (k > 0) expect(heights[k]).toBeLessThanOrEqual(heights[k - 1]!);
+    }
+    expect(heights[heights.length - 1]).toBe(1);
+  });
+
   it("never raises a pixel", () => {
     const zoneGrid = new Uint8Array(W * H);
     fill(zoneGrid, 10, 40, 10, 30, 2);
