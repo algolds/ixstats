@@ -10,9 +10,21 @@ export type LoreContext = WhyChainResult & PageTier;
 const NO_CHAIN: WhyChainResult = { articleId: null, isHub: false, nations: [], chain: null };
 const CANON: PageTier = { tier: "canon", pending: false };
 
+function errorMessage(err: Error | string): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export async function loreContext(title: string): Promise<LoreContext> {
-  const chain = await whyChain(title).catch(() => NO_CHAIN);
+  const chain = await whyChain(title).catch((err: Error) => {
+    console.error("[LoreContext] why-chain failed for", title, errorMessage(err));
+    return NO_CHAIN;
+  });
   const tier =
-    chain.articleId === null ? CANON : await pageTier(chain.articleId).catch(() => CANON);
+    chain.articleId === null
+      ? CANON
+      : await pageTier(chain.articleId).catch((err: Error) => {
+          console.error("[LoreContext] tier read failed for", title, errorMessage(err));
+          return CANON;
+        });
   return { ...chain, ...tier };
 }

@@ -27,7 +27,7 @@ jest.mock("~/lib/wiki-os/services/why-chain-service", () => ({
   whyChain: jest.fn(),
 }));
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
+import { describe, it, expect, beforeEach, afterEach } from "@jest/globals";
 import { createCallerFactory } from "~/server/api/trpc";
 import { wikiosCanonRouter } from "~/server/api/routers/wikios/canon";
 import { createMockRouterContext } from "~/tests/helpers/router-context";
@@ -57,8 +57,11 @@ const FOUND = {
   chain: [{ title: "Caphiria" }, { title: "Culture of Caphiria" }],
 };
 
+let errorLog: jest.SpyInstance;
+afterEach(() => errorLog.mockRestore());
 beforeEach(() => {
   jest.clearAllMocks();
+  errorLog = jest.spyOn(console, "error").mockImplementation(() => undefined);
   mocked.whyChain.mockResolvedValue(FOUND);
   mocked.tierFind.mockResolvedValue(null);
 });
@@ -85,6 +88,11 @@ describe("loreContext", () => {
   it("degrades to no chain and canon when the why-chain search fails", async () => {
     mocked.whyChain.mockRejectedValue(new Error("search failed"));
     const result = await anonymous().loreContext({ title: "Culture of Caphiria" });
+    expect(errorLog).toHaveBeenCalledWith(
+      "[LoreContext] why-chain failed for",
+      "Culture of Caphiria",
+      "search failed"
+    );
     expect(result).toEqual({
       articleId: null,
       isHub: false,
@@ -98,6 +106,11 @@ describe("loreContext", () => {
   it("degrades to canon when the tier read fails", async () => {
     mocked.tierFind.mockRejectedValue(new Error("db down"));
     const result = await anonymous().loreContext({ title: "Culture of Caphiria" });
+    expect(errorLog).toHaveBeenCalledWith(
+      "[LoreContext] tier read failed for",
+      "Culture of Caphiria",
+      "db down"
+    );
     expect(result).toEqual({ ...FOUND, tier: "canon", pending: false });
   });
 
