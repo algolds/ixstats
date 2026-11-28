@@ -69,7 +69,13 @@ beforeEach(() => {
 describe("loreContext", () => {
   it("is canon and not pending for a page with no tier row, and passes the why-chain through", async () => {
     const result = await anonymous().loreContext({ title: "Culture of Caphiria" });
-    expect(result).toEqual({ ...FOUND, tier: "canon", pending: false, requested: null });
+    expect(result).toEqual({
+      ...FOUND,
+      tier: "canon",
+      pending: false,
+      pendingFrom: null,
+      pendingTo: null,
+    });
     expect(mocked.whyChain).toHaveBeenCalledWith("Culture of Caphiria");
   });
 
@@ -83,7 +89,7 @@ describe("loreContext", () => {
     const result = await anonymous().loreContext({ title: "Culture of Caphiria" });
     expect(result.tier).toBe("common_core");
     expect(result.pending).toBe(true);
-    expect(result.requested).toBe("common_core");
+    expect(result).toMatchObject({ pendingFrom: "draft", pendingTo: "canon" });
   });
 
   it("says what a pending change would put in force", async () => {
@@ -94,7 +100,12 @@ describe("loreContext", () => {
       pendingCommonCore: null,
     });
     const result = await anonymous().loreContext({ title: "Culture of Caphiria" });
-    expect(result).toMatchObject({ tier: "canon", pending: true, requested: "draft" });
+    expect(result).toMatchObject({
+      tier: "canon",
+      pending: true,
+      pendingFrom: "canon",
+      pendingTo: "draft",
+    });
   });
 
   it("degrades to no chain and canon when the why-chain search fails", async () => {
@@ -112,7 +123,8 @@ describe("loreContext", () => {
       chain: null,
       tier: "canon",
       pending: false,
-      requested: null,
+      pendingFrom: null,
+      pendingTo: null,
     });
   });
 
@@ -124,7 +136,13 @@ describe("loreContext", () => {
       "Culture of Caphiria",
       "db down"
     );
-    expect(result).toEqual({ ...FOUND, tier: "canon", pending: false, requested: null });
+    expect(result).toEqual({
+      ...FOUND,
+      tier: "canon",
+      pending: false,
+      pendingFrom: null,
+      pendingTo: null,
+    });
   });
 
   it("validates the title length", async () => {

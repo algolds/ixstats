@@ -11,7 +11,8 @@ interface LoreContextData {
   chain: { title: string }[] | null;
   tier: "common_core" | "canon" | "draft" | "future" | "non_canon";
   pending: boolean;
-  requested: LoreContextData["tier"] | null;
+  pendingFrom: LoreContextData["tier"] | null;
+  pendingTo: LoreContextData["tier"] | null;
 }
 interface QueueRow {
   articleId: string;
@@ -74,7 +75,8 @@ const lore = (over: Partial<LoreContextData> = {}): LoreContextData => ({
   chain: [{ title: "Urcea" }, { title: "Culture of Urcea" }, { title: "Saffron Festival" }],
   tier: "canon",
   pending: false,
-  requested: null,
+  pendingFrom: null,
+  pendingTo: null,
   ...over,
 });
 
@@ -176,7 +178,7 @@ describe("EditorLorePanel", () => {
   });
 
   it("shows the full pending line alone to a viewer who owns no awaiting nation", () => {
-    mockLore = lore({ pending: true, tier: "draft", requested: "canon" });
+    mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
     render(<EditorLorePanel title="Saffron Festival" />);
 
     expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
@@ -184,7 +186,7 @@ describe("EditorLorePanel", () => {
   });
 
   it("gives an owner of an awaiting nation Accept and Reject with a reason", async () => {
-    mockLore = lore({ pending: true, tier: "draft", requested: "canon" });
+    mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
     mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true }];
     render(<EditorLorePanel title="Saffron Festival" />);
 
@@ -202,7 +204,7 @@ describe("EditorLorePanel", () => {
   });
 
   it("gives a steward who owns no awaiting nation the line without buttons", () => {
-    mockLore = lore({ pending: true, tier: "draft", requested: "canon" });
+    mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
     mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: false }];
     render(<EditorLorePanel title="Saffron Festival" />);
 

@@ -630,6 +630,8 @@ describe("owner and steward actions", () => {
         forSteward: false,
         revisionId: "r2",
         viewerOwnsAwaiting: true,
+        pendingFrom: "canon",
+        pendingTo: "draft",
       }),
     ]);
     expect(await listTierQueue("uS")).toEqual([
@@ -639,20 +641,31 @@ describe("owner and steward actions", () => {
   });
 
   it("reads the tier a pending change would put in force, for any viewer", async () => {
-    expect(await pageTier(ARTICLE)).toEqual({ tier: "canon", pending: false, requested: null });
+    expect(await pageTier(ARTICLE)).toEqual({
+      tier: "canon",
+      pending: false,
+      pendingFrom: null,
+      pendingTo: null,
+    });
     await sharedPending();
 
-    expect(await pageTier(ARTICLE)).toEqual({ tier: "canon", pending: true, requested: "draft" });
+    expect(await pageTier(ARTICLE)).toEqual({
+      tier: "canon",
+      pending: true,
+      pendingFrom: "canon",
+      pendingTo: "draft",
+    });
   });
 
-  it("reads Common Core as the requested tier while its ratification is pending", async () => {
+  it("reads Common Core as the change while its ratification is pending", async () => {
     addRevision("[[Category:Common Core]] text");
     await evaluateTier(ARTICLE);
 
     expect(await pageTier(ARTICLE)).toEqual({
       tier: "canon",
       pending: true,
-      requested: "common_core",
+      pendingFrom: "canon",
+      pendingTo: "common_core",
     });
   });
 

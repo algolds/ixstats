@@ -24,6 +24,7 @@ import {
   declaredTier,
   decideTierChange,
   effectiveTier,
+  pendingChange,
   type BaseTier,
   type CanonTier,
   type DeclaredTier,
@@ -49,6 +50,9 @@ export interface TierQueueItem {
   byName: string | null;
   revisionId: string | null;
   forSteward: boolean;
+  /** The change the pending line describes (`pendingChange`); null only for a row with nothing pending. */
+  pendingFrom: CanonTier | null;
+  pendingTo: CanonTier | null;
   /** The viewer owns a nation this change is waiting on, so they can accept or reject it. */
   viewerOwnsAwaiting: boolean;
 }
@@ -670,20 +674,22 @@ export interface PageTier {
   tier: CanonTier;
   /** True when a tier change on the page is waiting on its owners or the stewards. */
   pending: boolean;
-  /** The tier the pending change would put in force (Common Core add or removal included); null when nothing is pending. */
-  requested: CanonTier | null;
+  /** The change the pending line describes, from `pendingChange`; both null when nothing is pending. */
+  pendingFrom: CanonTier | null;
+  pendingTo: CanonTier | null;
 }
 
 /** The tier in force on a page and whether a change is pending; a page with no record is canon. */
 export async function pageTier(articleId: string): Promise<PageTier> {
   const row = await db.lorePageTier.findUnique({ where: { articleId } });
-  if (!row) return { tier: "canon", pending: false, requested: null };
+  if (!row) return { tier: "canon", pending: false, pendingFrom: null, pendingTo: null };
   const fields = fieldsOf(row);
-  const pending = fields.pendingBaseTier !== null || fields.pendingCommonCore !== null;
+  const change = pendingChange(fields);
   return {
     tier: effectiveTier(fields),
-    pending,
-    requested: pending ? requestedTier(fields) : null,
+    pending: change !== null,
+    pendingFrom: change?.from ?? null,
+    pendingTo: change?.to ?? null,
   };
 }
 
@@ -691,14 +697,10 @@ export async function pageTier(articleId: string): Promise<PageTier> {
 // The queue
 // ---------------------------------------------------------------------------
 
-/** The tier in force once everything pending is accepted: the new base tier, with Common Core added or removed. */
+/** The tier a pending row asks for: its base tier change, else Common Core being added, else what removal leaves. */
 function requestedTier(fields: TierFields): CanonTier {
-  return effectiveTier({
-    baseTier: fields.pendingBaseTier ?? fields.baseTier,
-    commonCoreRatified: fields.pendingCommonCore
-      ? fields.pendingCommonCore === "add"
-      : fields.commonCoreRatified,
-  });
+  if (fields.pendingBaseTier !== null) return fields.pendingBaseTier;
+  return fields.pendingCommonCore === "add" ? "common_core" : fields.baseTier;
 }
 
 /**
@@ -723,6 +725,7 @@ export async function listTierQueue(userId: string): Promise<TierQueueItem[]> {
   );
   return visible.map((row) => {
     const fields = fieldsOf(row);
+    const change = pendingChange(fields);
     return {
       articleId: row.articleId,
       title: row.article.title,
@@ -732,6 +735,8 @@ export async function listTierQueue(userId: string): Promise<TierQueueItem[]> {
       byName: row.pendingById ? (names.get(row.pendingById) ?? null) : row.pendingMwAuthor,
       revisionId: row.pendingRevisionId,
       forSteward: row.pendingAwaiting.length === 0,
+      pendingFrom: change?.from ?? null,
+      pendingTo: change?.to ?? null,
       viewerOwnsAwaiting: row.pendingAwaiting.some((nation) => owned.includes(nation)),
     };
   });

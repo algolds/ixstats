@@ -1,4 +1,4 @@
-import { declaredTier, effectiveTier } from "~/lib/lore/canon-tiers";
+import { declaredTier, effectiveTier, pendingChange } from "~/lib/lore/canon-tiers";
 
 describe("declaredTier", () => {
   it("is canon with no marker", () => {
@@ -65,5 +65,57 @@ describe("effectiveTier", () => {
   it("is common_core only once ratified", () => {
     expect(effectiveTier({ baseTier: "draft", commonCoreRatified: true })).toBe("common_core");
     expect(effectiveTier({ baseTier: "draft", commonCoreRatified: false })).toBe("draft");
+  });
+});
+
+describe("pendingChange", () => {
+  const record = (over: object) => ({
+    baseTier: "canon" as const,
+    commonCoreRatified: false,
+    pendingBaseTier: null,
+    pendingCommonCore: null,
+    ...over,
+  });
+
+  it("is null when nothing is pending", () => {
+    expect(pendingChange(record({}))).toBeNull();
+  });
+
+  it("describes a base tier change as base to base, even when Common Core is ratified", () => {
+    expect(pendingChange(record({ pendingBaseTier: "draft" }))).toEqual({
+      from: "canon",
+      to: "draft",
+    });
+    expect(pendingChange(record({ commonCoreRatified: true, pendingBaseTier: "future" }))).toEqual({
+      from: "canon",
+      to: "future",
+    });
+  });
+
+  it("describes a Common Core add as the effective tier to Common Core", () => {
+    expect(pendingChange(record({ baseTier: "draft", pendingCommonCore: "add" }))).toEqual({
+      from: "draft",
+      to: "common_core",
+    });
+  });
+
+  it("describes a Common Core removal as Common Core to the base tier", () => {
+    expect(
+      pendingChange(
+        record({ baseTier: "future", commonCoreRatified: true, pendingCommonCore: "remove" })
+      )
+    ).toEqual({ from: "common_core", to: "future" });
+  });
+
+  it("shows the Common Core change when a base change is pending with it", () => {
+    expect(pendingChange(record({ pendingBaseTier: "draft", pendingCommonCore: "add" }))).toEqual({
+      from: "canon",
+      to: "common_core",
+    });
+    expect(
+      pendingChange(
+        record({ commonCoreRatified: true, pendingBaseTier: "draft", pendingCommonCore: "remove" })
+      )
+    ).toEqual({ from: "common_core", to: "draft" });
   });
 });

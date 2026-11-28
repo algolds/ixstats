@@ -79,6 +79,31 @@ export function effectiveTier(row: { baseTier: BaseTier; commonCoreRatified: boo
   return row.commonCoreRatified ? "common_core" : row.baseTier;
 }
 
+/** A page's record as far as its pending change goes. */
+export interface PendingTierRecord extends TierState {
+  pendingBaseTier: BaseTier | null;
+  pendingCommonCore: "add" | "remove" | null;
+}
+
+/** The one change a pending line describes: what the page is now and what the change would make it. */
+export interface PendingChange {
+  from: CanonTier;
+  to: CanonTier;
+}
+
+/**
+ * The change a page's pending line describes, or null when nothing is pending. A Common Core add or removal
+ * outranks a base tier change (one line has room for one): "now to Common Core", "Common Core to the base tier".
+ * A base tier change alone is base to base, even when Common Core is ratified.
+ */
+export function pendingChange(record: PendingTierRecord): PendingChange | null {
+  const base = record.pendingBaseTier ?? record.baseTier;
+  if (record.pendingCommonCore === "add") return { from: effectiveTier(record), to: "common_core" };
+  if (record.pendingCommonCore === "remove") return { from: "common_core", to: base };
+  if (record.pendingBaseTier === null) return null;
+  return { from: record.baseTier, to: record.pendingBaseTier };
+}
+
 export interface TierEditor {
   /** Null when the wiki author can't be mapped to a user. */
   userId: string | null;

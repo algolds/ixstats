@@ -32,12 +32,12 @@ function notConnectedText(nations: { name: string }[]): string {
 interface PendingTierProps {
   articleId: string;
   title: string;
-  current: CanonTier;
-  requested: CanonTier | null;
+  from: CanonTier;
+  to: CanonTier;
 }
 
 /** The pending change's line for everyone, with Accept and Reject for an owner of an awaiting nation. */
-function PendingTier({ articleId, title, current, requested }: PendingTierProps) {
+function PendingTier({ articleId, title, from, to }: PendingTierProps) {
   const notify = useNotify();
   const { isSignedIn } = useWikiAuth();
   const utils = api.useUtils();
@@ -67,9 +67,7 @@ function PendingTier({ articleId, title, current, requested }: PendingTierProps)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span>
-        {requested
-          ? `Tier change waiting: ${TIER_LABELS[current]} to ${TIER_LABELS[requested]}`
-          : "Tier change waiting."}
+        Tier change waiting: {TIER_LABELS[from]} to {TIER_LABELS[to]}
       </span>
       {canRule && (
         <>
@@ -118,19 +116,16 @@ export function EditorLorePanel({ title }: { title: string }) {
   if (!data || data.articleId === null) return null;
   const showChain = !data.isHub && data.chain !== null;
   const showNotice = !data.isHub && data.chain === null;
-  if (!showChain && !showNotice && !data.pending) return null;
+  const { pendingFrom, pendingTo } = data;
+  const showPending = pendingFrom !== null && pendingTo !== null;
+  if (!showChain && !showNotice && !showPending) return null;
 
   return (
     <div className="border-separator text-label-secondary text-footnote flex flex-col gap-1 border-b px-4 py-2">
       {showChain && data.chain && <ChainLinks chain={data.chain} />}
       {showNotice && <p className="m-0">{notConnectedText(data.nations)}</p>}
-      {data.pending && (
-        <PendingTier
-          articleId={data.articleId}
-          title={title}
-          current={data.tier}
-          requested={data.requested}
-        />
+      {showPending && (
+        <PendingTier articleId={data.articleId} title={title} from={pendingFrom} to={pendingTo} />
       )}
     </div>
   );
