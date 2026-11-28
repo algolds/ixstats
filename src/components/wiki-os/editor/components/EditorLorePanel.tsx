@@ -4,24 +4,14 @@
 
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
-import { Textarea } from "~/components/ui/textarea";
 import { useNotify } from "~/hooks/useNotify";
 import type { CanonTier } from "~/lib/lore/canon-tiers";
 import { useWikiAuth } from "~/lib/wiki-os/use-wiki-auth";
 import { api } from "~/trpc/react";
 import { ChainLinks } from "~/components/wiki-os/reader/WhyChainLine";
 import { TIER_LABELS } from "~/components/wiki-os/reader/CanonTierBadge";
+import { TierNoteDialog } from "~/components/wiki-os/reader/TierNoteDialog";
 import { loreTitle, useLoreContext } from "~/components/wiki-os/reader/use-lore-context";
-
-const MAX_NOTE = 500;
 
 function notConnectedText(nations: { name: string }[]): string {
   if (nations.length === 0) return "This page isn't linked from any nation's main page yet.";
@@ -80,30 +70,17 @@ function PendingTier({ articleId, title, from, to }: PendingTierProps) {
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>
             Reject
           </Button>
-          <Dialog open={rejecting} onOpenChange={setRejecting}>
-            <DialogContent className="max-w-md gap-4 p-5">
-              <DialogHeader>
-                <DialogTitle className="text-headline">Reject this tier change</DialogTitle>
-                <DialogDescription>
-                  Say why in a few words. The stewards will see it.
-                </DialogDescription>
-              </DialogHeader>
-              <Textarea
-                value={note}
-                maxLength={MAX_NOTE}
-                onChange={(event) => setNote(event.target.value)}
-                aria-label="Reason"
-              />
-              <DialogFooter>
-                <Button
-                  disabled={reason === "" || busy}
-                  onClick={() => reject.mutate({ articleId, note: reason })}
-                >
-                  Send rejection
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <TierNoteDialog
+            open={rejecting}
+            onOpenChange={setRejecting}
+            title="Reject this tier change"
+            description="Say why in a few words. The stewards will see it."
+            note={note}
+            onNoteChange={setNote}
+            confirmLabel="Send rejection"
+            confirmDisabled={reason === "" || busy}
+            onConfirm={() => reject.mutate({ articleId, note: reason })}
+          />
         </>
       )}
     </div>

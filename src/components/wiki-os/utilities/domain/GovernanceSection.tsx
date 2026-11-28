@@ -2,10 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Shield, Archive, Book, Clock } from "iconoir-react";
+import { Shield, Archive, Book, Clock, BadgeCheck } from "iconoir-react";
 import { api } from "~/trpc/react";
 import { ixstatesLinkHref } from "~/lib/system/wikios-standalone";
 import { Button } from "~/components/ui/button";
+import { useWikiAuth } from "~/lib/wiki-os/use-wiki-auth";
+import { CanonTierQueue } from "./CanonTierQueue";
 import {
   InspectorEmpty,
   InspectorList,
@@ -19,6 +21,7 @@ const PANEL_TITLES: Record<string, string> = {
   archive: "Archived Articles (Soft-Delete)",
   logs: "Audit log ledger",
   protection: "Content protection & permissions",
+  "canon-tiers": "Canon tier changes",
 };
 
 const TOOLS: Omit<InspectorTool, "badge">[] = [
@@ -47,6 +50,15 @@ const TOOLS: Omit<InspectorTool, "badge">[] = [
     icon: Shield,
     color: "border-green/20 bg-green/10 text-green",
   },
+  {
+    id: "canon-tiers",
+    title: "Canon tier changes",
+    description:
+      "Accept or reject the canon tier of pages your nation shares, or rule on the rest.",
+    legacyAlias: "WikiOS only",
+    icon: BadgeCheck,
+    color: "border-tint/20 bg-tint/10 text-tint",
+  },
 ];
 
 export const GOVERNANCE_TOOL_COUNT = TOOLS.length;
@@ -59,6 +71,12 @@ export function GovernanceSection({ searchFilter }: { searchFilter: string }) {
     api.wikios.getArchivedArticles.useQuery({ limit: 50 });
   const { data: auditData, isLoading: loadingLogs } = api.wikios.getAuditLogs.useQuery({
     limit: 50,
+  });
+
+  const { isSignedIn } = useWikiAuth();
+  const { data: tierQueue } = api.wikios.tierQueue.useQuery(undefined, {
+    enabled: isSignedIn,
+    staleTime: 60_000,
   });
 
   const restoreMutation = api.wikios.restoreArticle.useMutation({
@@ -79,6 +97,7 @@ export function GovernanceSection({ searchFilter }: { searchFilter: string }) {
     { ...TOOLS[0]!, badge: `${archivedArticles?.length ?? 0} Archived` },
     { ...TOOLS[1]!, badge: `${auditData?.total ?? 0} Events` },
     { ...TOOLS[2]!, badge: "Sysop protected" },
+    { ...TOOLS[3]!, badge: `${tierQueue?.length ?? 0} waiting` },
   ];
 
   const archivePanel = () => {
@@ -157,6 +176,7 @@ export function GovernanceSection({ searchFilter }: { searchFilter: string }) {
     archive: archivePanel,
     logs: logsPanel,
     protection: protectionPanel,
+    "canon-tiers": () => <CanonTierQueue />,
   };
 
   return (
@@ -166,7 +186,7 @@ export function GovernanceSection({ searchFilter }: { searchFilter: string }) {
       headingIcon={<Shield className="text-yellow h-4 w-4" />}
       ariaLabel="Governance tools"
       tools={tools}
-      gridClass="sm:grid-cols-3"
+      gridClass="sm:grid-cols-2 lg:grid-cols-4"
       roomy
       panelLabel="Active Governance Console"
       panelCaption="Authoritative PostgreSQL transaction layer"
