@@ -1,0 +1,225 @@
+/**
+ * Lore groundwork Task 8: the reader's path line and tier badge, and the editor's lore panel. tRPC is mocked at
+ * `~/trpc/react`; the line is nothing for a hub, a sister wiki and a loading query.
+ */
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+interface LoreContextData {
+  articleId: string | null;
+  isHub: boolean;
+  nations: { id: string; name: string }[];
+  chain: { title: string }[] | null;
+  tier: "common_core" | "canon" | "draft" | "future" | "non_canon";
+  pending: boolean;
+}
+interface QueueRow {
+  articleId: string;
+  currentTier: LoreContextData["tier"];
+  requested: LoreContextData["tier"];
+  forSteward: boolean;
+}
+
+let mockLore: LoreContextData | undefined;
+let mockQueue: QueueRow[] = [];
+let mockSignedIn = true;
+const mockLoreQuery = jest.fn();
+const mockAccept = jest.fn();
+const mockReject = jest.fn();
+const invalidate = jest.fn();
+
+jest.mock("~/trpc/react", () => ({
+  api: {
+    useUtils: () => ({
+      wikios: {
+        loreContext: { invalidate },
+        tierQueue: { invalidate },
+      },
+    }),
+    wikios: {
+      loreContext: {
+        useQuery: (input: object, options: object) => {
+          mockLoreQuery(input, options);
+          const enabled = (options as { enabled?: boolean }).enabled !== false;
+          return { data: enabled ? mockLore : undefined };
+        },
+      },
+      tierQueue: { useQuery: () => ({ data: mockQueue }) },
+      acceptTier: { useMutation: () => ({ mutate: mockAccept, isPending: false }) },
+      rejectTier: { useMutation: () => ({ mutate: mockReject, isPending: false }) },
+    },
+  },
+}));
+jest.mock("~/lib/wiki-os/use-wiki-auth", () => ({
+  useWikiAuth: () => ({ isSignedIn: mockSignedIn, isLoaded: true, user: null }),
+}));
+jest.mock("~/hooks/useNotify", () => ({
+  useNotify: () => ({ success: jest.fn(), error: jest.fn(), info: jest.fn() }),
+}));
+jest.mock("next/link", () => ({
+  __esModule: true,
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+import { WhyChainLine } from "~/components/wiki-os/reader/WhyChainLine";
+import { CanonTierBadge } from "~/components/wiki-os/reader/CanonTierBadge";
+import { EditorLorePanel } from "~/components/wiki-os/editor/components/EditorLorePanel";
+
+const lore = (over: Partial<LoreContextData> = {}): LoreContextData => ({
+  articleId: "a1",
+  isHub: false,
+  nations: [{ id: "n1", name: "Urcea" }],
+  chain: [{ title: "Urcea" }, { title: "Culture of Urcea" }, { title: "Saffron Festival" }],
+  tier: "canon",
+  pending: false,
+  ...over,
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockLore = lore();
+  mockQueue = [];
+  mockSignedIn = true;
+});
+
+describe("WhyChainLine", () => {
+  it("renders a chain of three steps as three links joined by two separators", () => {
+    render(<WhyChainLine title="Saffron Festival" source="ixwiki" />);
+
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByText("›")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Culture of Urcea" })).toHaveAttribute(
+      "href",
+      "/wiki/Culture_of_Urcea"
+    );
+  });
+
+  it("renders nothing for a hub", () => {
+    mockLore = lore({ isHub: true, chain: [{ title: "Urcea" }] });
+    const { container } = render(<WhyChainLine title="Urcea" source="ixwiki" />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("says plainly that a page with no chain is not connected", () => {
+    mockLore = lore({ chain: null });
+    render(<WhyChainLine title="Orphan" source="ixwiki" />);
+
+    expect(screen.getByText("Not yet connected to a nation's main page")).toBeInTheDocument();
+  });
+
+  it("renders nothing while loading", () => {
+    mockLore = undefined;
+    const { container } = render(<WhyChainLine title="Saffron Festival" source="ixwiki" />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing, and does not ask, for a sister wiki", () => {
+    const { container } = render(<WhyChainLine title="Saffron Festival" source="iiwiki" />);
+
+    expect(container).toBeEmptyDOMElement();
+    expect(mockLoreQuery).toHaveBeenCalledWith(expect.anything(), {
+      enabled: false,
+      staleTime: 300_000,
+    });
+  });
+});
+
+describe("CanonTierBadge", () => {
+  it("renders nothing for canon", () => {
+    const { container } = render(<CanonTierBadge tier="canon" />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it.each([
+    ["draft", "Draft"],
+    ["future", "Future"],
+    ["non_canon", "Non-canon"],
+    ["common_core", "Common Core"],
+  ] as const)("labels %s as %s", (tier, label) => {
+    render(<CanonTierBadge tier={tier} />);
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+});
+
+describe("EditorLorePanel", () => {
+  it("names the nations when the page has no chain", () => {
+    mockLore = lore({
+      chain: null,
+      nations: [
+        { id: "n1", name: "Urcea" },
+        { id: "n2", name: "Kir" },
+      ],
+    });
+    render(<EditorLorePanel title="Orphan" />);
+
+    expect(
+      screen.getByText(
+        "This page isn't linked from Urcea or Kir's main page yet. Link to it from a page on the chain."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("says so when the page has no chain and no nations", () => {
+    mockLore = lore({ chain: null, nations: [] });
+    render(<EditorLorePanel title="Orphan" />);
+
+    expect(
+      screen.getByText("This page isn't linked from any nation's main page yet.")
+    ).toBeInTheDocument();
+  });
+
+  it("shows the pending line alone to a viewer who owns no awaiting nation", () => {
+    mockLore = lore({ pending: true, tier: "draft" });
+    render(<EditorLorePanel title="Saffron Festival" />);
+
+    expect(screen.getByText(/Tier change waiting/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("gives an owner of an awaiting nation Accept and Reject with a reason", async () => {
+    mockLore = lore({ pending: true, tier: "draft" });
+    mockQueue = [{ articleId: "a1", currentTier: "draft", requested: "canon", forSteward: false }];
+    render(<EditorLorePanel title="Saffron Festival" />);
+
+    expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(mockAccept).toHaveBeenCalledWith({ articleId: "a1" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const send = await screen.findByRole("button", { name: "Send rejection" });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Not our canon" } });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+    expect(mockReject).toHaveBeenCalledWith({ articleId: "a1", note: "Not our canon" });
+  });
+
+  it("gives no buttons for a row only the stewards can rule on", () => {
+    mockLore = lore({ pending: true, tier: "draft" });
+    mockQueue = [{ articleId: "a1", currentTier: "draft", requested: "canon", forSteward: true }];
+    render(<EditorLorePanel title="Saffron Festival" />);
+
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("shows the chain of a connected page with nothing pending", () => {
+    render(<EditorLorePanel title="Saffron Festival" />);
+
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.queryByText(/Tier change waiting/)).toBeNull();
+  });
+
+  it("renders nothing for a hub with nothing pending", () => {
+    mockLore = lore({ isHub: true, chain: [{ title: "Urcea" }] });
+    const { container } = render(<EditorLorePanel title="Urcea" />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});
