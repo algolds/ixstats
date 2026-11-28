@@ -189,6 +189,7 @@ import {
   isLoreSteward,
   listTierQueue,
   ownedNationIds,
+  pageTier,
   rejectPendingTier,
   stewardRule,
 } from "~/lib/wiki-os/services/canon-tier-service";
@@ -614,6 +615,7 @@ describe("owner and steward actions", () => {
         awaitingNations: [],
         byName: "alice",
         forSteward: true,
+        viewerOwnsAwaiting: false,
       }),
     ]);
     expect(await listTierQueue("uC")).toEqual([]);
@@ -623,10 +625,35 @@ describe("owner and steward actions", () => {
     await sharedPending();
 
     expect(await listTierQueue("uC")).toEqual([
-      expect.objectContaining({ awaitingNations: ["c"], forSteward: false, revisionId: "r2" }),
+      expect.objectContaining({
+        awaitingNations: ["c"],
+        forSteward: false,
+        revisionId: "r2",
+        viewerOwnsAwaiting: true,
+      }),
     ]);
-    expect(await listTierQueue("uS")).toHaveLength(1);
+    expect(await listTierQueue("uS")).toEqual([
+      expect.objectContaining({ awaitingNations: ["c"], viewerOwnsAwaiting: false }),
+    ]);
     expect(await listTierQueue("uX")).toEqual([]);
+  });
+
+  it("reads the tier a pending change would put in force, for any viewer", async () => {
+    expect(await pageTier(ARTICLE)).toEqual({ tier: "canon", pending: false, requested: null });
+    await sharedPending();
+
+    expect(await pageTier(ARTICLE)).toEqual({ tier: "canon", pending: true, requested: "draft" });
+  });
+
+  it("reads Common Core as the requested tier while its ratification is pending", async () => {
+    addRevision("[[Category:Common Core]] text");
+    await evaluateTier(ARTICLE);
+
+    expect(await pageTier(ARTICLE)).toEqual({
+      tier: "canon",
+      pending: true,
+      requested: "common_core",
+    });
   });
 
   it("lets a steward ratify a Common Core declaration", async () => {

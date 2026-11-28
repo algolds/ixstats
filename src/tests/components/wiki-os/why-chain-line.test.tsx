@@ -11,12 +11,11 @@ interface LoreContextData {
   chain: { title: string }[] | null;
   tier: "common_core" | "canon" | "draft" | "future" | "non_canon";
   pending: boolean;
+  requested: LoreContextData["tier"] | null;
 }
 interface QueueRow {
   articleId: string;
-  currentTier: LoreContextData["tier"];
-  requested: LoreContextData["tier"];
-  forSteward: boolean;
+  viewerOwnsAwaiting: boolean;
 }
 
 let mockLore: LoreContextData | undefined;
@@ -75,6 +74,7 @@ const lore = (over: Partial<LoreContextData> = {}): LoreContextData => ({
   chain: [{ title: "Urcea" }, { title: "Culture of Urcea" }, { title: "Saffron Festival" }],
   tier: "canon",
   pending: false,
+  requested: null,
   ...over,
 });
 
@@ -175,17 +175,17 @@ describe("EditorLorePanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the pending line alone to a viewer who owns no awaiting nation", () => {
-    mockLore = lore({ pending: true, tier: "draft" });
+  it("shows the full pending line alone to a viewer who owns no awaiting nation", () => {
+    mockLore = lore({ pending: true, tier: "draft", requested: "canon" });
     render(<EditorLorePanel title="Saffron Festival" />);
 
-    expect(screen.getByText(/Tier change waiting/)).toBeInTheDocument();
+    expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 
   it("gives an owner of an awaiting nation Accept and Reject with a reason", async () => {
-    mockLore = lore({ pending: true, tier: "draft" });
-    mockQueue = [{ articleId: "a1", currentTier: "draft", requested: "canon", forSteward: false }];
+    mockLore = lore({ pending: true, tier: "draft", requested: "canon" });
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true }];
     render(<EditorLorePanel title="Saffron Festival" />);
 
     expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
@@ -201,11 +201,12 @@ describe("EditorLorePanel", () => {
     expect(mockReject).toHaveBeenCalledWith({ articleId: "a1", note: "Not our canon" });
   });
 
-  it("gives no buttons for a row only the stewards can rule on", () => {
-    mockLore = lore({ pending: true, tier: "draft" });
-    mockQueue = [{ articleId: "a1", currentTier: "draft", requested: "canon", forSteward: true }];
+  it("gives a steward who owns no awaiting nation the line without buttons", () => {
+    mockLore = lore({ pending: true, tier: "draft", requested: "canon" });
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: false }];
     render(<EditorLorePanel title="Saffron Festival" />);
 
+    expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 

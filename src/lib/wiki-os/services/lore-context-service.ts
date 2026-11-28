@@ -8,7 +8,7 @@ import { whyChain, type WhyChainResult } from "~/lib/wiki-os/services/why-chain-
 export type LoreContext = WhyChainResult & PageTier;
 
 const NO_CHAIN: WhyChainResult = { articleId: null, isHub: false, nations: [], chain: null };
-const CANON: PageTier = { tier: "canon", pending: false };
+const CANON: PageTier = { tier: "canon", pending: false, requested: null };
 
 function errorMessage(err: Error | string): string {
   return err instanceof Error ? err.message : String(err);

@@ -14,6 +14,7 @@ import {
 } from "~/components/ui/dialog";
 import { Textarea } from "~/components/ui/textarea";
 import { useNotify } from "~/hooks/useNotify";
+import type { CanonTier } from "~/lib/lore/canon-tiers";
 import { useWikiAuth } from "~/lib/wiki-os/use-wiki-auth";
 import { api } from "~/trpc/react";
 import { ChainLinks } from "~/components/wiki-os/reader/WhyChainLine";
@@ -31,22 +32,24 @@ function notConnectedText(nations: { name: string }[]): string {
 interface PendingTierProps {
   articleId: string;
   title: string;
+  current: CanonTier;
+  requested: CanonTier | null;
 }
 
-/** The pending change's line, with Accept and Reject for an owner of an awaiting nation. */
-function PendingTier({ articleId, title }: PendingTierProps) {
+/** The pending change's line for everyone, with Accept and Reject for an owner of an awaiting nation. */
+function PendingTier({ articleId, title, current, requested }: PendingTierProps) {
   const notify = useNotify();
   const { isSignedIn } = useWikiAuth();
   const utils = api.useUtils();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
-  // The queue holds exactly the changes waiting on the viewer's nations (and, for a steward, every other one)
+  // The queue says whether the viewer owns an awaiting nation (a steward's queue holds other rows too)
   const { data: queue } = api.wikios.tierQueue.useQuery(undefined, {
     enabled: isSignedIn,
     staleTime: 60_000,
   });
   const row = queue?.find((item) => item.articleId === articleId);
-  const canRule = row !== undefined && !row.forSteward;
+  const canRule = row?.viewerOwnsAwaiting === true;
 
   const done = {
     onSuccess: () => {
@@ -64,8 +67,8 @@ function PendingTier({ articleId, title }: PendingTierProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span>
-        {row
-          ? `Tier change waiting: ${TIER_LABELS[row.currentTier]} to ${TIER_LABELS[row.requested]}`
+        {requested
+          ? `Tier change waiting: ${TIER_LABELS[current]} to ${TIER_LABELS[requested]}`
           : "Tier change waiting."}
       </span>
       {canRule && (
@@ -121,7 +124,14 @@ export function EditorLorePanel({ title }: { title: string }) {
     <div className="border-separator text-label-secondary text-footnote flex flex-col gap-1 border-b px-4 py-2">
       {showChain && data.chain && <ChainLinks chain={data.chain} />}
       {showNotice && <p className="m-0">{notConnectedText(data.nations)}</p>}
-      {data.pending && <PendingTier articleId={data.articleId} title={title} />}
+      {data.pending && (
+        <PendingTier
+          articleId={data.articleId}
+          title={title}
+          current={data.tier}
+          requested={data.requested}
+        />
+      )}
     </div>
   );
 }

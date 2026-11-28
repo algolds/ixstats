@@ -5,7 +5,12 @@
  * owner and steward actions on a pending tier change. The rules live in the services.
  */
 import { z } from "zod/v4";
-import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
+import {
+  createTRPCRouter,
+  lightMutationProcedure,
+  protectedProcedure,
+  publicProcedure,
+} from "~/server/api/trpc";
 import { requireWikiUserId } from "~/lib/wiki-os/auth";
 import {
   acceptPendingTier,
@@ -25,17 +30,17 @@ export const wikiosCanonRouter = createTRPCRouter({
 
   tierQueue: protectedProcedure.query(({ ctx }) => listTierQueue(requireWikiUserId(ctx))),
 
-  acceptTier: protectedProcedure
+  acceptTier: lightMutationProcedure
     .input(articleInput)
     .mutation(({ input, ctx }) => acceptPendingTier(input.articleId, requireWikiUserId(ctx))),
 
-  rejectTier: protectedProcedure
+  rejectTier: lightMutationProcedure
     .input(articleInput.extend({ note: noteSchema }))
     .mutation(({ input, ctx }) =>
       rejectPendingTier(input.articleId, requireWikiUserId(ctx), input.note)
     ),
 
-  stewardRuleTier: protectedProcedure
+  stewardRuleTier: lightMutationProcedure
     .input(articleInput.extend({ accept: z.boolean(), note: noteSchema.optional() }))
     .mutation(({ input, ctx }) =>
       stewardRule(input.articleId, requireWikiUserId(ctx), input.accept, input.note)
