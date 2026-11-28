@@ -16,6 +16,9 @@ import { canonicalizeTitle } from "~/lib/wiki-os/core/title";
 
 const SOURCE = "ixwiki";
 const MAX_DEPTH = 6;
+/** Ids bound in one query: well inside PostgreSQL's bind-parameter limit. */
+const CHUNK = 2_000;
+const MAX_VISITED = 50_000;
 
 export interface WhyChainResult {
   articleId: string | null;
@@ -42,6 +45,10 @@ interface Country {
 }
 
 const NOT_FOUND: WhyChainResult = { articleId: null, isHub: false, nations: [], chain: null };
+
+function compare(a: string, b: string): number {
+  return Number(a > b) - Number(a < b);
+}
 
 function canonical(raw: string): string | null {
   return canonicalizeTitle(raw)?.title ?? null;
@@ -99,43 +106,70 @@ interface Edge {
   frontierId: string;
 }
 
-/** One level: the prose links into the frontier, as edges from new main-namespace articles. */
-async function edgesInto(frontier: ReadonlyMap<string, string>): Promise<Edge[]> {
+function chunked<T>(items: readonly T[]): T[][] {
+  const chunks: T[][] = [];
+  for (let at = 0; at < items.length; at += CHUNK) chunks.push(items.slice(at, at + CHUNK));
+  return chunks;
+}
+
+/**
+ * The redirects into the frontier, as redirect article id to the frontier article id it redirects to. A separate
+ * step so the link query below is a plain `targetArticleId IN (...)` that the index serves. `redirectTargetSlug`
+ * holds the target's canonical title, the form `title` has (every write path stores `canonicalizeTitle(...).title`).
+ */
+async function redirectsInto(frontier: ReadonlyMap<string, string>): Promise<Map<string, string>> {
   const idByTitle = new Map([...frontier].map(([id, title]) => [title, id]));
-  const rows = await db.wikiLink.findMany({
-    where: {
-      isProse: true,
-      sourceArticle: {
+  const redirects = new Map<string, string>();
+  for (const titles of chunked([...idByTitle.keys()])) {
+    const rows = await db.wikiArticle.findMany({
+      where: {
         source: SOURCE,
         namespace: 0,
         status: "PUBLISHED",
-        redirectTargetSlug: null,
+        redirectTargetSlug: { in: titles },
       },
-      OR: [
-        { targetArticleId: { in: [...frontier.keys()] } },
-        {
-          targetArticle: {
-            source: SOURCE,
-            redirectTargetSlug: { in: [...idByTitle.keys()] },
-          },
-        },
-      ],
-    },
-    select: {
-      targetArticleId: true,
-      targetArticle: { select: { redirectTargetSlug: true } },
-      sourceArticle: { select: { id: true, title: true } },
-    },
-  });
-  const edges: Edge[] = [];
-  for (const row of rows) {
-    const redirect = row.targetArticleId !== null ? row.targetArticle?.redirectTargetSlug : null;
-    const frontierId = redirect == null ? row.targetArticleId : idByTitle.get(redirect);
-    if (frontierId != null && frontier.has(frontierId)) {
-      edges.push({ source: row.sourceArticle, frontierId });
+      select: { id: true, redirectTargetSlug: true },
+    });
+    for (const row of rows) {
+      const frontierId =
+        row.redirectTargetSlug === null ? undefined : idByTitle.get(row.redirectTargetSlug);
+      if (frontierId !== undefined) redirects.set(row.id, frontierId);
     }
   }
-  return edges.sort((a, b) => a.source.title.localeCompare(b.source.title));
+  return redirects;
+}
+
+/** One level: the prose links into the frontier, as edges from main-namespace articles, in a fixed order. */
+async function edgesInto(frontier: ReadonlyMap<string, string>): Promise<Edge[]> {
+  const toFrontier = await redirectsInto(frontier);
+  for (const id of frontier.keys()) toFrontier.set(id, id);
+  const edges: Edge[] = [];
+  for (const targets of chunked([...toFrontier.keys()])) {
+    const rows = await db.wikiLink.findMany({
+      where: {
+        isProse: true,
+        targetArticleId: { in: targets },
+        sourceArticle: {
+          source: SOURCE,
+          namespace: 0,
+          status: "PUBLISHED",
+          redirectTargetSlug: null,
+        },
+      },
+      select: { targetArticleId: true, sourceArticle: { select: { id: true, title: true } } },
+    });
+    for (const row of rows) {
+      const frontierId =
+        row.targetArticleId === null ? undefined : toFrontier.get(row.targetArticleId);
+      if (frontierId !== undefined) edges.push({ source: row.sourceArticle, frontierId });
+    }
+  }
+  return edges.sort(
+    (a, b) =>
+      compare(a.source.title, b.source.title) ||
+      compare(a.source.id, b.source.id) ||
+      compare(a.frontierId, b.frontierId)
+  );
 }
 
 interface Reach {
@@ -144,8 +178,34 @@ interface Reach {
   titles: Map<string, string>;
 }
 
-/** The backward search; every article reached is in `parent`, with the step it takes toward the page. */
-async function searchBackward(page: Node): Promise<Reach> {
+/**
+ * Whether the levels searched so far settle the answer. Search is breadth first, so the first level to reach a hub of
+ * the page's own nations holds the shortest such path, and own nations outrank everything; a page with no reachable
+ * own-nation hub is settled by the first level that reaches any hub (that level is finished, so ties among its hubs
+ * still go by title).
+ */
+function settled(
+  reached: Iterable<string>,
+  hubs: ReadonlyMap<string, Hub>,
+  pageNations: ReadonlySet<string>
+): boolean {
+  const own = [...hubs.values()].some((hub) => pageNations.has(hub.nationId));
+  for (const id of reached) {
+    const hub = hubs.get(id);
+    if (hub !== undefined && (!own || pageNations.has(hub.nationId))) return true;
+  }
+  return false;
+}
+
+/**
+ * The backward search; every article reached is in `parent`, with the step it takes toward the page. Null when the
+ * search reached more than `MAX_VISITED` articles.
+ */
+async function searchBackward(
+  page: Node,
+  hubs: ReadonlyMap<string, Hub>,
+  pageNations: ReadonlySet<string>
+): Promise<Reach | null> {
   const parent = new Map<string, string>();
   const titles = new Map([[page.id, page.title]]);
   const visited = new Set([page.id]);
@@ -159,6 +219,9 @@ async function searchBackward(page: Node): Promise<Reach> {
       titles.set(source.id, source.title);
       next.set(source.id, source.title);
     }
+    // ponytail: a hard ceiling on the articles one search may touch; a page that reaches this many has nothing a short chain would tell.
+    if (visited.size > MAX_VISITED) return null;
+    if (settled(next.keys(), hubs, pageNations)) break;
     frontier = next;
   }
   return { parent, titles };
@@ -166,7 +229,7 @@ async function searchBackward(page: Node): Promise<Reach> {
 
 function pathFrom(hubId: string, pageId: string, parent: ReadonlyMap<string, string>): string[] {
   const path = [hubId];
-  for (let id = hubId; id !== pageId; ) {
+  for (let id = hubId; id !== pageId;) {
     id = parent.get(id) ?? pageId;
     path.push(id);
   }
@@ -204,11 +267,11 @@ export async function whyChain(title: string): Promise<WhyChainResult> {
     .map(({ id, name }) => ({ id, name }));
   const hubs = await loadHubs(countries);
   if (hubs.has(page.id)) return { articleId: page.id, isHub: true, nations, chain: null };
-  const reach = await searchBackward(page);
+  const reach = await searchBackward(page, hubs, nationIds);
   return {
     articleId: page.id,
     isHub: false,
     nations,
-    chain: chainOf(page, reach, hubs, nationIds),
+    chain: reach === null ? null : chainOf(page, reach, hubs, nationIds),
   };
 }

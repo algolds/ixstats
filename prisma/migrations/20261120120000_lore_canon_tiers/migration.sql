@@ -57,3 +57,6 @@ END $$;
 INSERT INTO "Permission" ("id", "name", "displayName", "description", "category", "isSystem", "createdAt", "updatedAt")
 VALUES ('perm_lore_steward', 'lore.steward', 'Lore steward', 'Ratifies Common Core and rules on canon tier changes', 'wiki', false, now(), now())
 ON CONFLICT ("name") DO NOTHING;
+
+-- Why-chains find the redirects into a page by the title they point at
+CREATE INDEX IF NOT EXISTS "wiki_articles_source_redirectTargetSlug_idx" ON "wiki_articles"("source", "redirectTargetSlug");

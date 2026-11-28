@@ -94,6 +94,7 @@ model WikiArticle {
   @@index([source, slug])
   @@index([source, status])
   @@index([source, namespace])
+  @@index([source, redirectTargetSlug])
   @@index([slug])
   @@index([namespace])
   @@index([authorId])

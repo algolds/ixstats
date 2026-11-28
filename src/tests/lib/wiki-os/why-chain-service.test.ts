@@ -29,15 +29,22 @@ const store = {
   links: [] as Link[],
   countries: [] as CountryRow[],
   linkQueries: 0,
+  /** The most ids or titles any one query bound. */
+  widest: 0,
 };
+
+function byId(): Map<string, Article> {
+  return new Map(store.articles.map((a) => [a.id, a]));
+}
 
 interface LinkWhere {
   isProse: boolean;
+  targetArticleId: { in: string[] };
   sourceArticle: { namespace: number; redirectTargetSlug: null };
-  OR: [
-    { targetArticleId: { in: string[] } },
-    { targetArticle: { redirectTargetSlug: { in: string[] } } },
-  ];
+}
+interface RedirectWhere {
+  namespace: number;
+  redirectTargetSlug: { in: string[] };
 }
 
 jest.mock("~/server/db", () => ({
@@ -48,34 +55,46 @@ jest.mock("~/server/db", () => ({
     wikiArticle: {
       findFirst: async ({ where }: { where: { title: string } }) =>
         store.articles.find((a) => a.title === where.title && a.namespace === 0) ?? null,
-      findMany: async ({ where }: { where: { title: { in: string[] } } }) =>
-        store.articles.filter(
+      findMany: async ({
+        where,
+      }: {
+        where: { title?: { in: string[] } } & Partial<RedirectWhere>;
+      }) => {
+        const wanted = where.title?.in ?? where.redirectTargetSlug?.in ?? [];
+        store.widest = Math.max(store.widest, wanted.length);
+        if (where.title) {
+          return store.articles.filter(
+            (a) => wanted.includes(a.title) && a.namespace === 0 && a.redirectTargetSlug === null
+          );
+        }
+        const titles = new Set(wanted);
+        return store.articles.filter(
           (a) =>
-            where.title.in.includes(a.title) && a.namespace === 0 && a.redirectTargetSlug === null
-        ),
+            a.namespace === where.namespace &&
+            a.redirectTargetSlug !== null &&
+            titles.has(a.redirectTargetSlug)
+        );
+      },
     },
     wikiLink: {
       findMany: async ({ where }: { where: LinkWhere }) => {
         store.linkQueries += 1;
-        const [byId, byRedirect] = where.OR;
-        const byKey = (id: string): Article => store.articles.find((a) => a.id === id)!;
+        store.widest = Math.max(store.widest, where.targetArticleId.in.length);
+        const articles = byId();
+        const targets = new Set(where.targetArticleId.in);
         return store.links
           .filter((link) => {
-            const source = byKey(link.from);
-            const target = byKey(link.to);
-            if (where.isProse && !link.isProse) return false;
-            if (source.namespace !== where.sourceArticle.namespace) return false;
-            if (source.redirectTargetSlug !== where.sourceArticle.redirectTargetSlug) return false;
+            const source = articles.get(link.from)!;
             return (
-              byId.targetArticleId.in.includes(target.id) ||
-              (target.redirectTargetSlug !== null &&
-                byRedirect.targetArticle.redirectTargetSlug.in.includes(target.redirectTargetSlug))
+              targets.has(link.to) &&
+              (!where.isProse || link.isProse) &&
+              source.namespace === where.sourceArticle.namespace &&
+              source.redirectTargetSlug === where.sourceArticle.redirectTargetSlug
             );
           })
           .map((link) => ({
             targetArticleId: link.to,
-            targetArticle: { redirectTargetSlug: byKey(link.to).redirectTargetSlug },
-            sourceArticle: { id: link.from, title: byKey(link.from).title },
+            sourceArticle: { id: link.from, title: articles.get(link.from)!.title },
           }));
       },
     },
@@ -115,6 +134,7 @@ beforeEach(() => {
   store.links = [];
   store.countries = [];
   store.linkQueries = 0;
+  store.widest = 0;
   country("c-urcea", "Urcea", "Urcea");
   page("Urcea");
 });
@@ -228,6 +248,72 @@ describe("whyChain", () => {
     const result = await whyChain("Shared Page");
     expect(titles(result)).toEqual(["Urcea", "Hub Road", "Shared Page"]);
     expect(result.nations).toEqual([{ id: "c-urcea", name: "Urcea" }]);
+    // The nearer foreign hub does not end the search: the own-nation hub is found on level 2.
+    expect(store.linkQueries).toBe(2);
+  });
+
+  it("stops at the first level that reaches a hub of the page's own nation", async () => {
+    page("Child", { wikitext: "[[Category:Urcea]]" });
+    page("Deep");
+    link("Urcea", "Child");
+    link("Deep", "Urcea");
+    expect(titles(await whyChain("Child"))).toEqual(["Urcea", "Child"]);
+    expect(store.linkQueries).toBe(1);
+  });
+
+  it("stops at the first hub when the page has no nation", async () => {
+    country("c-aurelia", "Aurelia", "Aurelia");
+    page("Aurelia");
+    page("Middle");
+    page("Plain");
+    link("Aurelia", "Plain");
+    link("Middle", "Aurelia");
+    expect(titles(await whyChain("Plain"))).toEqual(["Aurelia", "Plain"]);
+    expect(store.linkQueries).toBe(1);
+  });
+
+  it("stops at the first hub when the page's own nation has no hub page", async () => {
+    country("c-nohub", "Nohub", null);
+    country("c-aurelia", "Aurelia", "Aurelia");
+    page("Aurelia");
+    page("Plain", { wikitext: "[[Category:Nohub]]" });
+    link("Aurelia", "Plain");
+    expect(titles(await whyChain("Plain"))).toEqual(["Aurelia", "Plain"]);
+    expect(store.linkQueries).toBe(1);
+  });
+
+  it("keeps searching for an own-nation hub that never appears, until nothing is left", async () => {
+    country("c-aurelia", "Aurelia", "Aurelia");
+    page("Aurelia");
+    page("Plain", { wikitext: "[[Category:Urcea]]" });
+    link("Aurelia", "Plain");
+    expect(titles(await whyChain("Plain"))).toEqual(["Aurelia", "Plain"]);
+    expect(store.linkQueries).toBe(2);
+  });
+
+  it("splits a wide frontier into queries of at most 2000 ids", async () => {
+    page("Target");
+    for (let i = 0; i < 2100; i += 1) {
+      page(`Fan ${i}`);
+      link(`Fan ${i}`, "Target");
+    }
+    link("Urcea", "Fan 2099");
+    expect(titles(await whyChain("Target"))).toEqual(["Urcea", "Fan 2099", "Target"]);
+    expect(store.linkQueries).toBe(3);
+    expect(store.widest).toBeLessThanOrEqual(2000);
+  });
+
+  it("gives up with no chain once a search has touched more than 50000 articles", async () => {
+    page("Target");
+    for (let i = 0; i < 50_001; i += 1) {
+      page(`Fan ${i}`);
+      link(`Fan ${i}`, "Target");
+    }
+    link("Urcea", "Fan 0");
+    const result = await whyChain("Target");
+    expect(result.chain).toBeNull();
+    expect(result.articleId).toBe("Target");
+    expect(store.linkQueries).toBe(1);
   });
 
   it("reports a missing page without a chain", async () => {

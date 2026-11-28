@@ -21,7 +21,7 @@ export function pickChain(
     (a, b) =>
       Number(pageNations.has(b.hubNation)) - Number(pageNations.has(a.hubNation)) ||
       a.path.length - b.path.length ||
-      a.hubTitle.localeCompare(b.hubTitle)
+      Number(a.hubTitle > b.hubTitle) - Number(a.hubTitle < b.hubTitle)
   );
   return ranked[0]?.path ?? null;
 }
