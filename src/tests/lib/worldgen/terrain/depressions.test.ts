@@ -4,7 +4,7 @@
  * endorheic basin, and a band's ceiling is never exceeded to make it so.
  */
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
-import { fillDepressions } from "~/lib/worldgen/terrain/depressions";
+import { CEILING_TOLERANCE, fillDepressions } from "~/lib/worldgen/terrain/depressions";
 import { buildFlow, neighbours } from "~/lib/worldgen/terrain/flow";
 
 const W = 64;
@@ -63,6 +63,21 @@ function stranded({ grid, bands, outlet }: Scene): number[] {
     if (bands.zoneGrid[i] !== 0 && outlet[rootOf(receiver, i)] !== 1) lost.push(i);
   }
   return lost;
+}
+
+/** Land pixels ending more than the tolerance above their band's ceiling. */
+function aboveCeiling({ grid, bands }: Pick<Scene, "grid" | "bands">): number {
+  let over = 0;
+  for (let i = 0; i < grid.metres.length; i++) {
+    const level = bands.zoneGrid[i]!;
+    if (
+      level !== 0 &&
+      grid.metres[i]! >
+        bands.zones[Math.min(level, bands.zones.length) - 1]!.max + CEILING_TOLERANCE
+    )
+      over++;
+  }
+  return over;
 }
 
 /** The shortest way between columns `a` and `b` round the world. */
@@ -132,6 +147,7 @@ describe("fillDepressions", () => {
     for (let y = 14; y <= 18; y++) {
       for (let x = 30; x <= 34; x++) expect(rootOf(receiver, y * W + x)).toBe(basin!.pixel);
     }
+    expect(aboveCeiling(s)).toBe(0);
     expect(basin!.pixels).toBeGreaterThanOrEqual(25);
     expect(basin!.pixels).toBeLessThanOrEqual(49);
   });
@@ -179,6 +195,61 @@ describe("fillDepressions", () => {
       for (let x = 30; x <= 34; x++) expect(s.grid.metres[y * W + x]).toBe(bowl(x, y));
     }
     expect(stranded(s)).toEqual([]);
+  });
+
+  it("lets a 5x5 plateau at its band's ceiling on a slope drain without any basin", () => {
+    const sea = (x: number) => x >= SEA_FROM && x < SEA_TO;
+    const plateau = (x: number, y: number) => x >= 30 && x <= 34 && y >= 14 && y <= 18;
+    const toSea = (x: number) => {
+      let d = W;
+      for (let c = SEA_FROM; c < SEA_TO; c++) d = Math.min(d, circular(x, c));
+      return d;
+    };
+    const s = scene(
+      [{ min: 1, max: 100 }],
+      () => 1,
+      (x, y) => (plateau(x, y) && !sea(x) ? 100 : 40 + toSea(x))
+    );
+    const basins = fillDepressions(s.grid, s.bands, s.outlet);
+    expect(basins).toEqual([]);
+    expect(stranded(s)).toEqual([]);
+    expect(aboveCeiling(s)).toBe(0);
+  });
+
+  it("drains a land mass at exactly its ceiling next to the sea, in time proportional to its size", () => {
+    const w = 256;
+    const h = 128;
+    const metres = new Float32Array(w * h);
+    const zoneGrid = new Uint8Array(w * h);
+    const outlet = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      if (i % w < 2 || (i % w) % 64 < 2) outlet[i] = 1;
+      else {
+        zoneGrid[i] = 1;
+        metres[i] = 100;
+      }
+    }
+    const grid = { width: w, height: h, metres };
+    const bands = { zoneGrid, zones: [{ min: 1, max: 100 }] };
+    const started = performance.now();
+    const basins = fillDepressions(grid, bands, outlet);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(basins).toEqual([]);
+    const { receiver } = buildFlow(grid, outlet);
+    for (let i = 0; i < w * h; i++)
+      if (zoneGrid[i] !== 0) expect(outlet[rootOf(receiver, i)]).toBe(1);
+    expect(aboveCeiling({ grid, bands })).toBe(0);
+  });
+
+  it("throws when there is nothing to drain to", () => {
+    const s = scene(
+      [{ min: 1, max: 100 }],
+      () => 1,
+      () => 50
+    );
+    s.outlet.fill(0);
+    s.bands.zoneGrid.fill(1);
+    expect(() => fillDepressions(s.grid, s.bands, s.outlet)).toThrow(/sea or outlet/);
   });
 
   it("treats lake pixels as outlets", () => {

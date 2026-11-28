@@ -3,18 +3,22 @@
  *
  * The flood grows from the outlets (sea, lakes) inwards, always taking the lowest pixel on its frontier. A pixel the
  * flood reaches from a higher pixel is lifted to that pixel's height plus epsilon, so every pixel has a strictly lower
- * neighbour on the way to an outlet and flats drain. A band's ceiling is never exceeded to achieve this: a pixel that
- * would have to be lifted past its ceiling is left where it is and becomes an outlet of its own (an endorheic basin),
- * which is listed with the pixels that drain to it. A pixel that cannot be lifted waits as a candidate; only when the
- * flood has nothing left is the region of unreached land around the lowest candidate scanned and its deepest pixel
- * made the outlet, so one lowland is one basin (not one per pixel of its rim) and keeps its depression: the flood
- * continues from the bottom and only flats get the epsilon gradient. A flat longer than (ceiling - floor) / epsilon
- * pixels cannot hold the gradient inside its band, so it can split into several listed basins. Everything is typed arrays (binary heaps over Float32 keys, a state mask) with no recursion and no
- * per-pixel allocation, for grids of tens of millions of pixels.
+ * neighbour on the way to an outlet and flats drain. A band's ceiling is not exceeded to achieve this, except by
+ * `CEILING_TOLERANCE` (the margin the band-match metric allows, so a flat sitting at its ceiling still drains): a pixel
+ * that would have to be lifted past ceiling + tolerance is left where it is and becomes, with the rest of its enclosed
+ * lowland, an endorheic basin, which is listed with the pixels that drain to it. Such a pixel waits as a candidate;
+ * only when the flood has nothing left is the region of unreached land around the lowest candidate scanned and its
+ * deepest pixel made the outlet, so one lowland is one basin (not one per pixel of its rim) and keeps its depression:
+ * the flood continues from the bottom and only flats get the epsilon gradient. A flat cannot hold the gradient for more
+ * than (room under the ceiling + tolerance) / epsilon pixels from its donor (50 pixels for a flat at its ceiling), so
+ * a longer one splits into several listed basins. Everything is typed arrays (binary heaps over Float32 keys, a state
+ * mask) with no recursion and no per-pixel allocation, for grids of tens of millions of pixels.
  */
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
-import { bandLimitsAt } from "./band-field";
 import { buildFlow, neighbours } from "./flow";
+
+/** Metres by which a pixel may end above its band's ceiling: the margin the band-match metric counts as in-band. */
+export const CEILING_TOLERANCE = 0.5;
 
 /** An endorheic basin: an enclosed lowland that drains nowhere but has to stay inside its band. */
 export interface Basin {
@@ -129,13 +133,24 @@ interface Flood {
   nb: Int32Array;
 }
 
+/** The ceiling in metres of land pixel `i` (levels above the zone count are the top zone); no allocation. */
+function ceilingAt({ zoneGrid, zones }: BandLimits, i: number): number {
+  return zones[Math.min(zoneGrid[i]!, zones.length) - 1]!.max;
+}
+
 /** Marks every outlet and sea pixel settled, then puts those next to unsettled land on the heap. */
 function seedFlood(f: Flood): void {
   const { metres, width: w, height: h } = f.grid;
   const count = w * h;
+  let settled = 0;
   for (let i = 0; i < count; i++) {
-    if (f.outlet[i] === 1 || bandLimitsAt(f.bands, i) === null) f.state[i] = SETTLED;
+    if (f.outlet[i] === 1 || f.bands.zoneGrid[i] === 0) {
+      f.state[i] = SETTLED;
+      settled++;
+    }
   }
+  if (settled === 0)
+    throw new Error("fillDepressions needs at least one sea or outlet pixel to drain to");
   for (let i = 0; i < count; i++) {
     if (f.state[i] !== SETTLED || !touchesLand(f, i)) continue;
     f.heap.push(metres[i]!, i);
@@ -158,7 +173,7 @@ function settle(f: Flood, n: number, c: number): void {
   const { metres } = f.grid;
   const lifted = Math.fround(metres[c]! + f.epsilon);
   if (metres[n]! < lifted) {
-    if (lifted > bandLimitsAt(f.bands, n)!.ceiling) {
+    if (lifted > ceilingAt(f.bands, n) + CEILING_TOLERANCE) {
       if (f.state[n] === UNSEEN) {
         f.state[n] = PENDING;
         f.pending.push(metres[n]!, n);
@@ -281,8 +296,9 @@ function describeBasins(f: Flood): Basin[] {
 
 /**
  * Fills the depressions of `grid` in place so that every land pixel drains to an outlet, and returns the endorheic
- * basins. `outlet[i] = 1` marks the pixels that are already base level (lakes); sea pixels (no band) always are. Land
- * is raised only as far as its band's ceiling allows: where the flood would have to go past a ceiling the enclosed
+ * basins. `outlet[i] = 1` marks the pixels that are already base level (lakes); sea pixels (no band) always are, and
+ * at least one pixel of one kind is required (the call throws otherwise). Land
+ * is raised only as far as its band's ceiling (plus `CEILING_TOLERANCE`) allows: where the flood would have to go past a ceiling the enclosed
  * lowland stays a basin, its outlet pixel is marked in `outlet` and it is listed with its catchment on the flow graph
  * (`buildFlow` of the filled grid). Heights on every path the flood found fall by at least `epsilon` per step.
  */
