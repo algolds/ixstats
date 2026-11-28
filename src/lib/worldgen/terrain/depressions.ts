@@ -6,8 +6,10 @@
  * neighbour on the way to an outlet and flats drain. A band's ceiling is never exceeded to achieve this: a pixel that
  * would have to be lifted past its ceiling is left where it is and becomes an outlet of its own (an endorheic basin),
  * which is listed with the pixels that drain to it. A pixel that cannot be lifted waits as a candidate; only when the
- * flood has nothing left does the lowest candidate become an outlet, so one lowland is one basin, not one per pixel
- * of its rim. Everything is typed arrays (binary heaps over Float32 keys, a state mask) with no recursion and no
+ * flood has nothing left is the region of unreached land around the lowest candidate scanned and its deepest pixel
+ * made the outlet, so one lowland is one basin (not one per pixel of its rim) and keeps its depression: the flood
+ * continues from the bottom and only flats get the epsilon gradient. A flat longer than (ceiling - floor) / epsilon
+ * pixels cannot hold the gradient inside its band, so it can split into several listed basins. Everything is typed arrays (binary heaps over Float32 keys, a state mask) with no recursion and no
  * per-pixel allocation, for grids of tens of millions of pixels.
  */
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
@@ -16,7 +18,7 @@ import { buildFlow, neighbours } from "./flow";
 
 /** An endorheic basin: an enclosed lowland that drains nowhere but has to stay inside its band. */
 export interface Basin {
-  /** The basin's outlet pixel: its lowest pixel on the edge the flood reached (it keeps its own height). */
+  /** The basin's outlet pixel: the deepest pixel of the enclosed lowland (it keeps its own height). */
   pixel: number;
   /**
    * Extent in degrees, from pixel centres (lng `-180 + (x + 0.5)·360/w`, lat `90 - (y + 0.5)·180/h`). A basin that
@@ -26,6 +28,25 @@ export interface Basin {
   bbox: { west: number; south: number; east: number; north: number };
   /** Pixels that drain to the outlet along the flow graph (its catchment), itself included. */
   pixels: number;
+}
+
+/** A growing stack of pixels on a typed array. */
+class PixelList {
+  size = 0;
+  private items = new Int32Array(1024);
+
+  push(pixel: number): void {
+    if (this.size === this.items.length) {
+      const grown = new Int32Array(this.items.length * 2);
+      grown.set(this.items);
+      this.items = grown;
+    }
+    this.items[this.size++] = pixel;
+  }
+
+  at(k: number): number {
+    return this.items[k]!;
+  }
 }
 
 /** A binary min-heap of pixels keyed by height, on typed arrays, doubling its arrays when it is full. */
@@ -87,6 +108,8 @@ class PixelHeap {
 const UNSEEN = 0;
 const PENDING = 1;
 const SETTLED = 2;
+/** Set on a pixel's state while a region scan has seen it; always cleared before the flood goes on. */
+const SCANNED = 4;
 
 interface Flood {
   grid: HeightGrid;
@@ -99,6 +122,8 @@ interface Flood {
   pending: PixelHeap;
   /** Per pixel: UNSEEN, PENDING (a basin candidate) or SETTLED (outlet, or reached by the flood). */
   state: Uint8Array;
+  /** Scratch for `deepestOf`: the pixels of the region being scanned. */
+  region: PixelList;
   /** The outlet pixel of each basin found, in discovery order. */
   seeds: number[];
   nb: Int32Array;
@@ -159,12 +184,39 @@ function drain(f: Flood): void {
   }
 }
 
-/** Floods from the outlets, then from each lowest unreached candidate in turn, which becomes a basin's outlet. */
+/**
+ * The lowest pixel of the unreached land connected to `start` (flood fill over pixels not yet settled). The scan marks
+ * pixels with SCANNED and clears them again before it returns.
+ */
+function deepestOf(f: Flood, start: number): number {
+  const { metres, width: w, height: h } = f.grid;
+  const { region } = f;
+  region.size = 0;
+  f.state[start] |= SCANNED;
+  region.push(start);
+  let deepest = start;
+  for (let k = 0; k < region.size; k++) {
+    const c = region.at(k);
+    if (metres[c]! < metres[deepest]!) deepest = c;
+    const count = neighbours(c, w, h, f.nb);
+    for (let s = 0; s < count; s++) {
+      const n = f.nb[s]!;
+      if (f.state[n]! >= SETTLED) continue;
+      f.state[n] |= SCANNED;
+      region.push(n);
+    }
+  }
+  for (let k = 0; k < region.size; k++) f.state[region.at(k)]! &= ~SCANNED;
+  return deepest;
+}
+
+/** Floods from the outlets, then from the deepest pixel of each enclosed lowland left over, which becomes its outlet. */
 function flood(f: Flood): void {
   drain(f);
   while (f.pending.size > 0) {
-    const n = f.pending.pop();
-    if (f.state[n] === SETTLED) continue;
+    const candidate = f.pending.pop();
+    if (f.state[candidate] === SETTLED) continue;
+    const n = deepestOf(f, candidate);
     f.state[n] = SETTLED;
     f.seeds.push(n);
     f.outlet[n] = 1;
@@ -249,6 +301,7 @@ export function fillDepressions(
     heap: new PixelHeap(count),
     state: new Uint8Array(count),
     pending: new PixelHeap(1024),
+    region: new PixelList(),
     seeds: [],
     nb: new Int32Array(8),
   };

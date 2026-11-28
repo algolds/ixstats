@@ -165,6 +165,22 @@ describe("fillDepressions", () => {
     expect(bbox.west).toBeGreaterThan(bbox.east);
   });
 
+  it("keeps the bowl of an enclosed basin: the outlet is its deepest pixel and the interior is not flattened", () => {
+    const bowl = (x: number, y: number) => 20 + 4 * Math.max(Math.abs(x - 32), Math.abs(y - 16));
+    const s = scene(
+      ZONES,
+      (x, y) => (inLowland(MIDDLE, x, y) ? 1 : 3),
+      (x, y) => (inLowland(MIDDLE, x, y) ? bowl(x, y) : 1000 - 4 * distanceTo(MIDDLE, x, y))
+    );
+    const basins = fillDepressions(s.grid, s.bands, s.outlet);
+    expect(basins).toHaveLength(1);
+    expect(basins[0]!.pixel).toBe(16 * W + 32);
+    for (let y = 14; y <= 18; y++) {
+      for (let x = 30; x <= 34; x++) expect(s.grid.metres[y * W + x]).toBe(bowl(x, y));
+    }
+    expect(stranded(s)).toEqual([]);
+  });
+
   it("treats lake pixels as outlets", () => {
     const s = enclosedLowland(MIDDLE);
     s.outlet[16 * W + 32] = 1;
