@@ -661,6 +661,27 @@ function ruleCommonCore(
 }
 
 // ---------------------------------------------------------------------------
+// One page's tier
+// ---------------------------------------------------------------------------
+
+export interface PageTier {
+  tier: CanonTier;
+  /** True when a tier change on the page is waiting on its owners or the stewards. */
+  pending: boolean;
+}
+
+/** The tier in force on a page and whether a change is pending; a page with no record is canon. */
+export async function pageTier(articleId: string): Promise<PageTier> {
+  const row = await db.lorePageTier.findUnique({ where: { articleId } });
+  if (!row) return { tier: "canon", pending: false };
+  const fields = fieldsOf(row);
+  return {
+    tier: effectiveTier(fields),
+    pending: fields.pendingBaseTier !== null || fields.pendingCommonCore !== null,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // The queue
 // ---------------------------------------------------------------------------
 

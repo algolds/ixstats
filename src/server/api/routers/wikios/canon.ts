@@ -1,0 +1,43 @@
+/**
+ * canon.ts: WikiOS canon tiers and why-chains.
+ *
+ * `loreContext` is the reader's view of a page's lore (public, never throws on a lore failure); the rest are the
+ * owner and steward actions on a pending tier change. The rules live in the services.
+ */
+import { z } from "zod/v4";
+import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
+import { requireWikiUserId } from "~/lib/wiki-os/auth";
+import {
+  acceptPendingTier,
+  listTierQueue,
+  rejectPendingTier,
+  stewardRule,
+} from "~/lib/wiki-os/services/canon-tier-service";
+import { loreContext } from "~/lib/wiki-os/services/lore-context-service";
+
+const articleInput = z.object({ articleId: z.string().min(1) });
+const noteSchema = z.string().max(500);
+
+export const wikiosCanonRouter = createTRPCRouter({
+  loreContext: publicProcedure
+    .input(z.object({ title: z.string().min(1).max(255) }))
+    .query(({ input }) => loreContext(input.title)),
+
+  tierQueue: protectedProcedure.query(({ ctx }) => listTierQueue(requireWikiUserId(ctx))),
+
+  acceptTier: protectedProcedure
+    .input(articleInput)
+    .mutation(({ input, ctx }) => acceptPendingTier(input.articleId, requireWikiUserId(ctx))),
+
+  rejectTier: protectedProcedure
+    .input(articleInput.extend({ note: noteSchema }))
+    .mutation(({ input, ctx }) =>
+      rejectPendingTier(input.articleId, requireWikiUserId(ctx), input.note)
+    ),
+
+  stewardRuleTier: protectedProcedure
+    .input(articleInput.extend({ accept: z.boolean(), note: noteSchema.optional() }))
+    .mutation(({ input, ctx }) =>
+      stewardRule(input.articleId, requireWikiUserId(ctx), input.accept, input.note)
+    ),
+});
