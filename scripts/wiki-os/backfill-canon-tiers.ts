@@ -2,7 +2,7 @@
  * Grandfather every IxWiki main-namespace page that has no canon tier record yet: the tier its newest revision
  * declares goes in force as it stands (no page's banner changes meaning), with one `grandfathered` event. A page
  * that declares Common Core also gets `pendingCommonCore = "add"`, so it waits in the stewards' queue and stays
- * canon until a steward ratifies it (docs/systems/lore-canon-tiers.md, runbook step 6).
+ * canon until a steward ratifies it (docs/systems/lore-canon-tiers.md, runbook step 5).
  *   bun scripts/wiki-os/backfill-canon-tiers.ts [--dry-run]
  * Idempotent: a page with a record is left alone, so a second run writes nothing, and a page the render path
  * recorded meanwhile is skipped. `--dry-run` reads and counts, writing nothing. Pages with no live revision have

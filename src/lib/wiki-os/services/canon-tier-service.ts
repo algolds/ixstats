@@ -9,9 +9,14 @@
  * `wiki-render-stale` cron catches anything only marked stale. The rules themselves are pure
  * (`~/lib/lore/canon-tiers`); this file reads and writes.
  *
- * A page with no record yet takes the markers its previous revision declared as its baseline, which is what the
- * first-run grandfather backfill would write, so an edit before the backfill runs is not made pending by mistake.
- * A page's first revision has no baseline: its declared base tier is in force at once.
+ * A page with no record yet takes the markers its previous revision declared as its baseline, so an edit before the
+ * backfill runs is not made pending by mistake. That is not what the grandfather backfill writes (it takes the newest
+ * revision's markers as they stand): the two differ when the newest revision changed a marker, which is why the
+ * backfill runs first (docs/systems/lore-canon-tiers.md, runbook). A page's first revision has no baseline: its
+ * declared base tier is in force at once.
+ *
+ * A revision declares a change only when its markers differ from the previous revision's (`lastDeclaredBase`,
+ * `lastDeclaredCommonCore`), so a rejected or still pending marker is not declared again by a later edit.
  */
 import { TRPCError } from "@trpc/server";
 import type { Prisma } from "@prisma/client";

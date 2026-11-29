@@ -1,7 +1,7 @@
 /**
  * Render the IxWiki pages whose link rows are missing or predate the prose flag, so `wiki_links` carries every
  * page's links with `isProse` set and why-chains and the orphan count have a graph to read
- * (docs/systems/lore-canon-tiers.md, runbook step 5). `renderArticle` stores what MediaWiki reports about the page
+ * (docs/systems/lore-canon-tiers.md, runbook step 6). `renderArticle` stores what MediaWiki reports about the page
  * (links, templates, images, categories) and records its canon tier.
  *   bun scripts/wiki-os/backfill-render-links.ts [--all] [--limit N] [--dry-run] [--since ISO]
  * Pages: published ixwiki pages whose wikitext contains `[[` and that have no prose link row: no `wiki_links` row
@@ -10,7 +10,7 @@
  * so a page the cron got to meanwhile costs nothing; to resume an `--all` run after a stop, pass the start time it
  * printed as `--since`.
  * `--dry-run` counts the pages and renders nothing. Needs the loopback renderer in production
- * (`WIKIOS_MEDIAWIKI_INTERNAL_URL`); without it the script says so and stops. Run it after `backfill-redirects.ts`.
+ * (`WIKIOS_MEDIAWIKI_INTERNAL_URL`); without it the script says so and stops. Run it after `backfill-redirects.ts` and `backfill-canon-tiers.ts`.
  */
 import { db } from "~/server/db";
 import { loopbackRendererMissing } from "~/lib/wiki-os/config";
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
   if (loopbackRendererMissing()) {
     console.error(
       "WIKIOS_MEDIAWIKI_INTERNAL_URL is not set to the private render engine: this backfill renders every page through " +
-        "MediaWiki and refuses to go through the public wiki. Set it (runbook step 5) and run again."
+        "MediaWiki and refuses to go through the public wiki. Set it (runbook step 6) and run again."
     );
     process.exitCode = 1;
     return;
