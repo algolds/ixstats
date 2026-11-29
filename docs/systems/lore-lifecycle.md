@@ -145,6 +145,8 @@ stateDiagram-v2
   2. **IxVault Lore Cards**: Wiki articles can be turned into collectible **Lore Cards** (`lore-cards` router) that are collected and traded in IxVault. *(Slotting cards into government portfolios for passive boosts is not implemented.)* Cards come from server-side imports and free player suggestions, and wait for admin review (see [cards.md](cards.md)).
   3. **Continuous Revision History**: Revisions are tracked with visual diffs (`/util/diff`), allowing rollbacks and transparent audit trails as world lore evolves.
 
+**Canon tiers and why-chains.** Each IxWiki page also has a canon tier (Common Core, Canon, Draft, Future or Non-canon), declared by the markers already on the page (`{{WIP}}`, `{{FutureLore}}`, `{{NonCanon}}`, `Category:Common Core`) and set by the page's owner nations, with stewards ratifying Common Core. Readers see the page's why-chain, the shortest path of prose links from a nation's main page, under the title. How tiers, the queue, the backfills and the health report work is in [lore-canon-tiers.md](lore-canon-tiers.md).
+
 ---
 
 ## 4. Apple Design & Design Engineering Touchpoints

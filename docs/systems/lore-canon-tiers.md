@@ -1,0 +1,122 @@
+# Lore Canon Tiers, Link Graph and Why-Chains
+
+**Status:** groundwork for AI-assisted lore (design: [`docs/superpowers/specs/2026-11-20-lore-groundwork-design.md`](../superpowers/specs/2026-11-20-lore-groundwork-design.md)). Nothing here calls a model: it is the non-AI foundation the later features read. The text the IxWiki community reads is [`lore-ai-rfc-draft.md`](lore-ai-rfc-draft.md). Where tiers sit in the wider lore flow: [`lore-lifecycle.md`](lore-lifecycle.md).
+
+Scope is IxWiki only (`source = 'ixwiki'`), main namespace (0) for tiers and chains. Hubs and owners come from `Country` rows with `realmId = DEFAULT_REALM_ID` and `wikiSource` `'ixwiki'` or null.
+
+## 1. How a tier is declared
+
+The tiers, highest first: `common_core`, `canon`, `draft`, `future`, `non_canon`. A page declares its tier with markers **written in its own wikitext**: its own top-level template calls (resolved through template redirects) and its own `[[Category:...]]` links. A template nested in another template or a category a template adds does not count, so a page's tier changes only when that page gets a new revision and every change has an author. Editing `Template:NonCanon`, or a re-render after a renderer upgrade, never changes a tier.
+
+| On the page | Declared tier |
+|---|---|
+| In `Category:Common Core` | Common Core (only once ratified, below) |
+| `{{NonCanon}}` or `{{AbandonLore}}` | `non_canon` |
+| `{{FutureLore}}` | `future` |
+| `{{WIP}}`, or a nation variant such as `{{Urcea WIP}}` | `draft` |
+| None of these | `canon` |
+
+With several markers the lowest tier wins (WIP plus NonCanon is `non_canon`). Common Core is the exception: once a steward ratifies it the page is Common Core whatever else it carries, and a WIP banner on it means "still being expanded". The marker list is data in `src/lib/lore/canon-tiers.ts` (`TEMPLATE_MARKERS`, `WIP_SUFFIX`); a new variant is a one-line change. The effective tier is `effectiveTier(row)`: Common Core when ratified, else the base tier.
+
+A tier is recorded when a page is rendered (`renderArticle` calls `evaluateTier` after every stored render), so classic edits (auto-sync then render) and WikiOS saves share one path. A revision already read (`lastRevisionId`) writes nothing.
+
+## 2. Who may change a tier
+
+A page's nations are the default-realm countries whose name matches one of its categories, plus the country whose `wikiPageTitle` is the page. They are read from the revision **before** the edit, so adding your own nation's category in the same edit that changes the tier gives you no rights over it. The editor is the revision's MediaWiki author, mapped through an approved `wiki_name_claims` row to a user (a WikiOS save already knows the user). An owner holds the page's nation as `User.countryId` or through the nation's `country_lore_authors` team. A steward holds the `lore.steward` permission (admins count as stewards).
+
+| Who made the edit | Result |
+|---|---|
+| A steward | The new tier takes effect. |
+| The owner of the page's only nation | The new tier takes effect. |
+| An owner of one nation on a page shared by several | Pending until an owner of every other nation on the page accepts, or a steward rules. A rejection sends it to the stewards. |
+| Anyone else, or an editor who cannot be mapped to a user | Pending; the effective tier stays as it was. |
+| A page with no nation | Only a steward's change takes effect; anyone else's is pending. |
+| Common Core declared | Pending until a steward ratifies; until then the other markers decide. A steward removing it takes effect at once. |
+
+The rules are pure and tested in `src/lib/lore/canon-tiers.ts` (`decideTierChange`); reads and writes are in `src/lib/wiki-os/services/canon-tier-service.ts`. Every change is an event in `lore_tier_events` (`declared`, `in_force`, `accepted`, `rejected`, `ratified`, `removed`, `grandfathered`, `steward_ruled`).
+
+## 3. The queue
+
+A pending change lives on the page's `lore_page_tiers` row (`pendingBaseTier`, `pendingAwaiting`, `pendingCommonCore`). A row waiting on nations (`pendingAwaiting` not empty) is the owners' queue; a row waiting on no nation, and every Common Core add, is the stewards' queue. WikiOS shows it under Governance, "Canon tier changes", in the page tools (`wikios.tierQueue`), and the editor margin shows a pending line for the page being edited. Owners accept or reject a base tier change on a page their nation shares; stewards approve or decline the rest. A rejection edits no page: the declared marker simply stays not in force. Classic writers see the queue only in WikiOS.
+
+## 4. Why-chains
+
+The why-chain of a page is the shortest path along blue **prose** links, with redirects resolved, from a nation's main page (a hub) to the page. A link is prose when the page's own wikitext contains it (`wiki_links.isProse`); links a navbox or template adds still count for backlinks and red links but never for a chain or the orphan measure. Chains run through the main namespace only, pass through pages of any tier, and are capped at depth 6. Ties go to a hub of the page's own nations, then the shortest, then hub title alphabetically. A page with no chain says "Not yet connected to a nation's main page" and names its nations. The search is `src/lib/wiki-os/services/why-chain-service.ts`, shown on the reader's article header and the editor margin.
+
+## 5. Scripts
+
+| Script | Purpose |
+|---|---|
+| `scripts/wiki-os/backfill-redirects.ts` | Imports classic IxWiki's redirects so chains and red links can step through them. |
+| `scripts/wiki-os/backfill-render-links.ts` | Renders pages whose link rows are missing or have no prose link, filling `wiki_links` with `isProse` set. `[--all] [--limit N] [--dry-run] [--since ISO]`. |
+| `scripts/wiki-os/backfill-canon-tiers.ts` | Grandfathers every main-namespace page with no tier record. `[--dry-run]`. |
+| `scripts/audit/lore-health.ts` | Read-only health report. `[--json]`. |
+
+### `backfill-render-links.ts`
+
+Selects published ixwiki pages whose wikitext contains `[[` and that have **no prose link row**: either no `wiki_links` row at all, or only rows written before the prose flag existed (`isProse = false`). Without the second case, links stored by older renders would never gain the flag and why-chains would find nothing. `--all` takes every published page. Pages go one at a time through `renderArticle`, oldest `updatedAt` first, and a page rendered after the run's start is skipped. It prints progress every 100 pages and the run's start time; to resume an `--all` run after a stop, pass that time as `--since`. In production it needs the private render engine (`WIKIOS_MEDIAWIKI_INTERNAL_URL`); when `loopbackRendererMissing()` is true it prints why and exits 1, and never goes through the public wiki. `--dry-run` counts the pages and renders nothing. Rendering also records each page's tier through `evaluateTier`, exactly as the grandfather backfill would.
+
+### `backfill-canon-tiers.ts`
+
+For every main-namespace ixwiki page with no tier record, writes `baseTier = declaredTier(...).base` in force from the newest live revision, sets `lastRevisionId` to that revision and records a `grandfathered` event. No banner changes meaning. A page that declares Common Core also gets `pendingCommonCore = "add"` (and a note on its event): it stays Canon and waits for a steward, which gives the stewards a ready queue. Idempotent; a page already recorded, including one the render path recorded meanwhile, is left alone. `--dry-run` prints the counts it would write. A page with no live revision has nothing to read and is reported as `no revision`.
+
+### `lore-health.ts`
+
+Read-only `$queryRaw`. Prints each metric with its count, or JSON with `--json`:
+
+- link coverage: published non-redirect pages with `[[` that have at least one link row, as a percentage;
+- orphans: published non-redirect main-namespace pages with no inbound **prose** link from another page (a link to a redirect counts for the redirect's target);
+- hubs: the nations' main pages, how many have fewer than 5 inbound prose links and how many have none;
+- effective tier counts, plus pages with no tier record yet;
+- pending counts, split into owners (waiting on nations) and stewards;
+- the 20 most-linked red titles, with the number of pages linking each (a title that is a page or a redirect is not red).
+
+## 6. Owner's production runbook
+
+Production is the owner's; each step is run by hand, in order. Steps 5 and 6 are safe to stop and run again.
+
+1. **Migration SQL.** Apply `prisma/migrations/20261120120000_lore_canon_tiers/migration.sql` to the production database. It is additive and idempotent. It creates `lore_page_tiers` and `lore_tier_events`, adds `wiki_links.isProse`, creates the `lore.steward` permission (it does not grant it), and builds the index `wiki_articles(source, redirectTargetSlug)` that why-chains use to find the redirects into a page. The index build takes a short write lock on `wiki_articles`; run it when nobody is saving.
+2. **Grant `lore.steward`** to the steward role in `/admin` roles. Admins count as stewards without it.
+3. **Deploy** the release that carries the canon tier, why-chain and queue code.
+4. **`bun scripts/wiki-os/backfill-redirects.ts`** (`--dry-run` first). Brings classic's redirects in so the next step resolves them.
+5. **`bun scripts/wiki-os/backfill-render-links.ts`** (`--dry-run` first for the count). Needs the loopback renderer (`WIKIOS_MEDIAWIKI_INTERNAL_URL`). Expect hours: run it in tmux, one page at a time. If it stops, run it again; the default selection skips pages that already have a prose link.
+6. **`bun scripts/wiki-os/backfill-canon-tiers.ts --dry-run`**, check the counts against the table below, then run it without `--dry-run`. Pages step 5 already recorded are skipped.
+7. **`bun scripts/audit/lore-health.ts`** for the baseline; save the output next to the "before" numbers here.
+
+## 7. Before numbers
+
+Local development, 2026-11-28, before any backfill. The local `ixstats` database is the nearest thing to the mirror the audit measured (4,779 main-namespace pages); its links were never rendered, so coverage and orphans are the starting line, not a result. The small `ixstats_wv1` clone is what a worktree's `.env` points at.
+
+`bun scripts/audit/lore-health.ts` on local `ixstats`:
+
+```
+Link coverage: 0.5% (46 of 10001 pages with links have link rows)
+Orphans: 4779
+Hubs: 132
+Hubs with fewer than 5 inbound prose links: 132
+Hubs with no inbound prose links: 132
+Common Core: 0
+Canon: 0
+Draft: 0
+Future: 0
+Non-canon: 0
+No tier record: 4779
+Pending for owners: 0
+Pending for stewards: 0
+Most-linked red titles (pages linking):
+      8  Conscription around the world
+      8  Electoral system
+      8  Fossil fuels in the World
+      ...
+```
+
+`bun scripts/wiki-os/backfill-canon-tiers.ts --dry-run`:
+
+| Database | canon | draft | future | non_canon | Common Core pending | no revision |
+|---|---|---|---|---|---|---|
+| local `ixstats` | 3491 | 1041 | 4 | 241 | 55 | 2 |
+| local `ixstats_wv1` | 137 | 86 | 0 | 5 | 5 | 2 |
+
+The audit expected about 771 draft pages and 58 Common Core pending. The local `ixstats` database is a different sync of the wiki and includes redirect pages and later edits, so it differs; compare production's own dry run to the audit, not this table.
+
+The render backfill was not run for real locally: in development a render goes to the public wiki's parser, and nothing here points at it. `--dry-run` was checked on both databases, and with `NODE_ENV=production` and no private renderer it prints its message and exits 1.

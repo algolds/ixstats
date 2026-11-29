@@ -219,9 +219,9 @@ async function tierEditor(userId: string | null): Promise<TierEditor> {
 
 /**
  * Template names as the marker list reads them: a leading `Template:` is dropped, then a redirect from a template
- * page (namespace 10) is followed one hop. Loaded once per evaluation.
+ * page (namespace 10) is followed one hop. Loaded once per evaluation (the grandfather backfill loads it once per run).
  */
-async function templateResolver(): Promise<(name: string) => string> {
+export async function templateResolver(): Promise<(name: string) => string> {
   const rows = await db.wikiArticle.findMany({
     where: { source: "ixwiki", namespace: 10, redirectTargetSlug: { not: null } },
     select: { title: true, redirectTargetSlug: true },

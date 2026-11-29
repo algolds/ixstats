@@ -53,7 +53,7 @@ BEGIN
     END IF;
 END $$;
 
--- The steward permission, granted to admins through the role system
+-- The steward permission. This only creates it: granting it to the steward role is a separate step (/admin roles)
 INSERT INTO "Permission" ("id", "name", "displayName", "description", "category", "isSystem", "createdAt", "updatedAt")
 VALUES ('perm_lore_steward', 'lore.steward', 'Lore steward', 'Ratifies Common Core and rules on canon tier changes', 'wiki', false, now(), now())
 ON CONFLICT ("name") DO NOTHING;
