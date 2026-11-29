@@ -4,7 +4,14 @@
  * and carved as monotone channels that never leave their band.
  */
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
-import { carveChannels, traceRivers, type RiverLine } from "~/lib/worldgen/terrain/channels";
+import {
+  BLIP_KM,
+  carveChannels,
+  ringCentreline,
+  traceRivers,
+  type RiverLine,
+} from "~/lib/worldgen/terrain/channels";
+import { IXNAY_RING } from "./ixnay-ring-fixture";
 
 const W = 128;
 const H = 64;
@@ -265,5 +272,176 @@ describe("carveChannels", () => {
     carveChannels(grid, bands, channels);
     for (let i = 0; i < grid.metres.length; i++)
       expect(grid.metres[i]).toBeLessThanOrEqual(before[i]!);
+  });
+});
+
+/** A closed outline of a river along `lat` 10 from `lng0` to `lng1`: a lens 0.3° wide, up one bank and down the other. */
+function lensRing(lng0: number, lng1: number, wrap: boolean): Array<[number, number]> {
+  const steps = 40;
+  const at = (s: number, side: 1 | -1): [number, number] => {
+    const lng = lng0 + (lng1 - lng0) * s;
+    return [wrap && lng > 180 ? lng - 360 : lng, 10 + side * 0.3 * Math.sin(Math.PI * s)];
+  };
+  const top = Array.from({ length: steps + 1 }, (_, k) => at(k / steps, 1));
+  const bottom = Array.from({ length: steps + 1 }, (_, k) => at(1 - k / steps, -1));
+  return [...top, ...bottom.slice(1)];
+}
+
+describe("ringCentreline", () => {
+  it("gives the line a ring was drawn around, end to end", () => {
+    const centre = ringCentreline(lensRing(-20, 20, false));
+    for (const [, lat] of centre) expect(Math.abs(lat - 10)).toBeLessThan(0.01);
+    const ends = [centre[0]![0], centre[centre.length - 1]![0]].sort((a, b) => a - b);
+    expect(ends[0]).toBeCloseTo(-20, 1);
+    expect(ends[1]).toBeCloseTo(20, 1);
+    const lngs = centre.map(([lng]) => lng);
+    const steps = lngs.slice(1).map((lng, k) => lng - lngs[k]!);
+    expect(steps.every((d) => d > 0) || steps.every((d) => d < 0)).toBe(true);
+  });
+
+  it("is right across ±180°", () => {
+    const ring = lensRing(160, 200, true);
+    expect(ring.some(([lng]) => lng < -160)).toBe(true);
+    const centre = ringCentreline(ring);
+    for (const [, lat] of centre) expect(Math.abs(lat - 10)).toBeLessThan(0.01);
+    for (let k = 1; k < centre.length; k++) {
+      let d = Math.abs(centre[k]![0] - centre[k - 1]![0]);
+      if (d > 180) d = 360 - d;
+      expect(d).toBeLessThan(2);
+    }
+    const ends = [centre[0]![0], centre[centre.length - 1]![0]].map((lng) => (lng + 360) % 360);
+    expect(ends.sort((a, b) => a - b).map(Math.round)).toEqual([160, 200]);
+  });
+
+  it("leaves an open line, and a closed part of fewer than four points, as drawn", () => {
+    const open: Array<[number, number]> = [
+      [0, 0],
+      [1, 1],
+      [2, 0],
+      [3, 1],
+    ];
+    expect(ringCentreline(open)).toBe(open);
+    const triangle: Array<[number, number]> = [
+      [0, 0],
+      [1, 1],
+      [0, 0],
+    ];
+    expect(ringCentreline(triangle)).toBe(triangle);
+  });
+});
+
+/** Zone grid at 8192 wide (about 4.9 km a pixel on the equator). */
+const BW = 8192;
+const BH = BW / 2;
+
+describe("blips", () => {
+  const ROW = BH / 2;
+  /** Band 2 on x 1000..1099 with `k` pixels of band 3 from x 1050, band 1 beyond: a river drawn east to the mouth. */
+  function blipWorld(k: number): { bands: BandLimits; river: RiverLine } {
+    const zoneGrid = new Uint8Array(BW * BH);
+    const set = (x0: number, x1: number, level: number) => {
+      for (let y = ROW - 3; y <= ROW + 3; y++) zoneGrid.fill(level, y * BW + x0, y * BW + x1 + 1);
+    };
+    set(1000, 1099, 2);
+    set(1050, 1050 + k - 1, 3);
+    set(1100, 1130, 1);
+    const lng = (x: number) => -180 + ((x + 0.5) * 360) / BW;
+    const lat = 90 - ((ROW + 0.5) * 180) / BH;
+    return {
+      bands: { zoneGrid, zones: ZONES },
+      river: {
+        id: "blip",
+        coordinates: [
+          [lng(1005), lat],
+          [lng(1125), lat],
+        ],
+      },
+    };
+  }
+
+  it("keeps a blip shorter than BLIP_KM in the channel, and a longer run is a conflict", () => {
+    expect(BLIP_KM).toBe(15);
+    for (const [k, conflicts] of [
+      [1, 0],
+      [2, 0],
+      [3, 0],
+      [4, 1],
+    ] as const) {
+      const { bands, river } = blipWorld(k);
+      const channels = traceRivers([river], bands, BW);
+      expect(channels.conflicts).toHaveLength(conflicts);
+      for (let x = 1050; x < 1050 + k; x++) {
+        expect(channels.mask[ROW * BW + x]).toBe(conflicts === 0 ? 1 : 0);
+        expect(channels.flat[ROW * BW + x]).toBe(conflicts === 0 ? 1 : 0);
+      }
+      expect(channels.mask[ROW * BW + 1049]).toBe(1);
+      expect(channels.flat[ROW * BW + 1049]).toBe(0);
+      expect(channels.mask[ROW * BW + 1110]).toBe(1);
+    }
+  });
+
+  it("carves a blip flat at its band's floor and never leaves a band", () => {
+    const { bands, river } = blipWorld(2);
+    const channels = traceRivers([river], bands, BW);
+    const metres = new Float32Array(BW * BH);
+    const mid = [0, 100, 400, 900, 1800];
+    for (let x = 1000; x <= 1130; x++) {
+      metres[ROW * BW + x] = mid[Math.min(bands.zoneGrid[ROW * BW + x]!, 4)]!;
+    }
+    const before = metres.slice();
+    carveChannels({ width: BW, height: BH, metres }, bands, channels);
+    for (let x = 1000; x <= 1130; x++) {
+      const level = bands.zoneGrid[ROW * BW + x]!;
+      const zone = ZONES[level - 1]!;
+      const h = metres[ROW * BW + x]!;
+      expect(h).toBeGreaterThanOrEqual(Math.max(zone.min, 1));
+      expect(h).toBeLessThanOrEqual(zone.max);
+      expect(h).toBeLessThanOrEqual(before[ROW * BW + x]!);
+    }
+    expect(metres[ROW * BW + 1050]).toBe(600);
+    expect(metres[ROW * BW + 1051]).toBe(600);
+  });
+});
+
+describe("a river drawn as a closed outline", () => {
+  /** Bands in four stripes across the ring's extent, the highest at its first end, so its centreline runs downhill. */
+  function stripeWorld(ring: Array<[number, number]>): { bands: BandLimits; river: RiverLine } {
+    const centre = ringCentreline(ring);
+    const a = centre[0]!;
+    const b = centre[centre.length - 1]!;
+    const lngs = ring.map(([lng]) => lng);
+    const lats = ring.map(([, lat]) => lat);
+    const west = Math.min(...lngs) - 2;
+    const east = Math.max(...lngs) + 2;
+    const south = Math.min(...lats) - 2;
+    const north = Math.max(...lats) + 2;
+    const [ax, ay, bx, by] = [a[0], a[1], b[0], b[1]];
+    const axis = Math.hypot(bx - ax, by - ay);
+    const zoneGrid = new Uint8Array(BW * BH);
+    const y0 = Math.floor(((90 - north) * BH) / 180);
+    const y1 = Math.ceil(((90 - south) * BH) / 180);
+    const x0 = Math.floor(((west + 180) * BW) / 360);
+    const x1 = Math.ceil(((east + 180) * BW) / 360);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const lng = -180 + ((x + 0.5) * 360) / BW;
+        const lat = 90 - ((y + 0.5) * 180) / BH;
+        const t = ((lng - ax) * (bx - ax) + (lat - ay) * (by - ay)) / (axis * axis);
+        zoneGrid[y * BW + x] = 4 - Math.min(3, Math.max(0, Math.floor(t * 4)));
+      }
+    }
+    return { bands: { zoneGrid, zones: ZONES }, river: { id: "ixnay-ring", coordinates: ring } };
+  }
+
+  it("has no long conflict for the real Ixnay ring cmm8fvxt1092lrpve0meblpa9", () => {
+    expect(IXNAY_RING).toHaveLength(468);
+    expect(IXNAY_RING[0]).toEqual(IXNAY_RING[IXNAY_RING.length - 1]);
+    const { bands, river } = stripeWorld(IXNAY_RING);
+    const channels = traceRivers([river], bands, BW);
+    const longest = Math.max(0, ...channels.conflicts.map((c) => c.segment.length));
+    expect(longest).toBeLessThanOrEqual(5);
+    let carved = 0;
+    for (const m of channels.mask) carved += m;
+    expect(carved).toBeGreaterThan(300);
   });
 });

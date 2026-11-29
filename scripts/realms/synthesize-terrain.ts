@@ -132,6 +132,7 @@ async function run(db: PrismaClient): Promise<void> {
   );
   console.log(`bands ${fingerprint}, ${rivers} river lines, ${lakes} lakes, seed ${seed}`);
 
+  console.log(`RSS ${(process.memoryUsage().rss / 1024 ** 2).toFixed(0)} MB before synthesis`);
   let last = "";
   const result = synthesizeTerrain(input, {
     coarseWidth: coarse,

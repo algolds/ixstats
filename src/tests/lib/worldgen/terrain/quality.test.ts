@@ -78,7 +78,12 @@ describe("measureTerrain", () => {
       for (let x = 21; x <= 27; x++) grid.metres[y * W + x] = 90 - Math.abs(x - 24) * 4;
     }
     for (let y = 6; y <= 9; y++) ridge[y * W + 24] = 1;
-    const channels = (mask: Uint8Array): Channels => ({ mask, order: [], conflicts: [] });
+    const channels = (mask: Uint8Array): Channels => ({
+      mask,
+      order: [],
+      flat: new Uint8Array(mask.length),
+      conflicts: [],
+    });
     expect(
       measureTerrain(grid, bands, outlet, channels(valley)).riverInValley
     ).toBeGreaterThanOrEqual(0.99);
@@ -101,7 +106,12 @@ describe("measureTerrain", () => {
   it("compares a river pixel with the ring at exactly distance 3, land only, and skips a pixel with no land there", () => {
     const { bands, grid, outlet } = world(50);
     const mask = new Uint8Array(W * H);
-    const channels: Channels = { mask, order: [], conflicts: [] };
+    const channels: Channels = {
+      mask,
+      order: [],
+      flat: new Uint8Array(mask.length),
+      conflicts: [],
+    };
     mask[8 * W + 10] = 1;
     // Pixels nearer than 3 are high, the ring is level with the river: not lower than the ring mean.
     for (let dy = -2; dy <= 2; dy++) {
@@ -133,7 +143,12 @@ describe("measureTerrain", () => {
     const all = measureTerrain(grid, bands, outlet, null, excluded);
     expect(all.landPixels).toBe((W - 1) * H);
     expect(all.scoredLandPixels).toBe(0);
-    const empty: Channels = { mask: new Uint8Array(W * H), order: [], conflicts: [] };
+    const empty: Channels = {
+      mask: new Uint8Array(W * H),
+      order: [],
+      flat: new Uint8Array(W * H),
+      conflicts: [],
+    };
     const none = measureTerrain(grid, bands, outlet, empty);
     expect(none.riverInValley).toBeNull();
     expect(none.scoredRiverPixels).toBe(0);
@@ -152,7 +167,12 @@ describe("measureTerrain", () => {
   it("clips the ring at the pole and wraps it across the seam", () => {
     const { bands, grid, outlet } = world(50);
     const mask = new Uint8Array(W * H);
-    const channels: Channels = { mask, order: [], conflicts: [] };
+    const channels: Channels = {
+      mask,
+      order: [],
+      flat: new Uint8Array(mask.length),
+      conflicts: [],
+    };
     // The river pixel (1, 0) has no rows above it. Its ring is 12 land pixels: (4, 0..2) and (30, 0..2) at dx = +-3
     // (x = -2 wraps to 30), and row 3 from x = 30 to 4 (column 0 is sea). The wrapped column 30 is high, so a ring that
     // missed the wrap would average 50 and one that crossed the pole would take in extra low pixels.

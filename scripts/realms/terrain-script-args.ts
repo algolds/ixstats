@@ -82,9 +82,10 @@ export type UploadCheck =
   { ok: true; fingerprint: string; grid: HeightGrid } | { ok: false; reason: string };
 
 /**
- * Whether a grid file can be stored for the realm: its name says the realm and the bands it was made from, the
- * realm's bands must still be those (`currentFingerprint`, recomputed on the target database), and the bytes must
- * decode to a 2:1 grid. Returns the reason when not; nothing is written either way.
+ * Whether a grid file can be stored for the realm: the bytes must decode (a bad file is refused with the decoder's
+ * message, whatever its name says) to a 2:1 grid, its name says the realm and the bands it was made from, and the
+ * realm's bands must still be those (`currentFingerprint`, recomputed on the target database). Returns the reason
+ * when not; nothing is written either way.
  */
 export function checkTerrainUpload(input: {
   realmId: string;
@@ -92,6 +93,15 @@ export function checkTerrainUpload(input: {
   bytes: Uint8Array;
   currentFingerprint: string;
 }): UploadCheck {
+  let grid: HeightGrid;
+  try {
+    grid = parseTerrainFile(input.bytes);
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message };
+  }
+  if (grid.width !== grid.height * 2) {
+    return { ok: false, reason: `the grid is ${grid.width}×${grid.height}, not 2:1` };
+  }
   const base = path.basename(input.fileName);
   const match = FILE_NAME.exec(base);
   if (!match) {
@@ -109,15 +119,6 @@ export function checkTerrainUpload(input: {
         "the bands changed since this grid was made; rerun the synthesis on a fresh copy" +
         ` (file ${fingerprint}, realm now ${input.currentFingerprint})`,
     };
-  }
-  let grid: HeightGrid;
-  try {
-    grid = parseTerrainFile(input.bytes);
-  } catch (error) {
-    return { ok: false, reason: (error as Error).message };
-  }
-  if (grid.width !== grid.height * 2) {
-    return { ok: false, reason: `the grid is ${grid.width}×${grid.height}, not 2:1` };
   }
   return { ok: true, fingerprint, grid };
 }

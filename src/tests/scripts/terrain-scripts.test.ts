@@ -104,6 +104,14 @@ describe("checkTerrainUpload", () => {
     expect(result.ok === false && result.reason).toMatch(/^Terrain file is truncated or corrupt/);
   });
 
+  it("reports the decoder's message for a truncated file even when its fingerprint is stale", () => {
+    const result = check({
+      bytes: bytes.slice(0, 20),
+      currentFingerprint: "fedcba9876543210",
+    });
+    expect(result.ok === false && result.reason).toMatch(/^Terrain file is truncated or corrupt/);
+  });
+
   it("refuses a grid that is not twice as wide as it is high", () => {
     const square = encodeTerrainFile({ width: 2, height: 2, metres: new Float32Array(4) });
     const result = check({ bytes: square });
