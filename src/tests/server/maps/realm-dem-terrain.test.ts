@@ -1,8 +1,9 @@
 /**
  * @jest-environment node
  *
- * The DEM of a hand-drawn realm uses its synthesized grid only while the altitude bands are the ones the grid was
- * made from: edit a band and the DEM is the band ramp again, never the stale grid.
+ * The heights of a hand-drawn realm use its synthesized grid only while the altitude bands are the ones the grid was
+ * made from: edit a band and they are the band ramp again, never the stale grid; a damaged file also gives the ramp
+ * (and a logged error) instead of failing the build. Run at 512 wide: the logic does not depend on the width.
  */
 jest.mock("~/env", () => ({
   env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
@@ -13,21 +14,22 @@ jest.mock("~/lib/cache", () => ({
   invalidateCache: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { DEM_GRID_WIDTH } from "~/lib/maps/dem";
-import { demGrid } from "~/server/modules/maps/realm-dem";
-import { loadAltitudeBands } from "~/server/modules/maps/realm-relief.bands";
+import type { Feature, Geometry } from "geojson";
+import { bandHeights } from "~/server/modules/maps/realm-dem";
 import {
   bandsFingerprint,
   saveSynthesizedTerrain,
 } from "~/server/modules/maps/realm-terrain-store";
 
+const WIDTH = 512;
 const SENTINEL = 777;
 
-const rows = (east: number) => [
+const bandTo = (east: number): Feature<Geometry | null>[] => [
   {
+    type: "Feature",
     geometry: {
       type: "Polygon",
       coordinates: [
@@ -43,17 +45,15 @@ const rows = (east: number) => [
     properties: { "ixmap-subgroup": "Altitude-2", elevationMin: 200, elevationMax: 600 },
   },
 ];
-const fakeDb = (east: number) =>
-  ({ mapLayer: { findMany: async () => rows(east) } }) as unknown as Parameters<typeof demGrid>[0];
 
-/** The pixel at lng 20, lat 15: inside the band for either width. */
+/** The pixel at lng 20, lat 15: inside the band for either extent. */
 const inside = (g: { metres: Float32Array }) => {
-  const x = Math.floor(((20 + 180) / 360) * DEM_GRID_WIDTH);
-  const y = Math.floor(((90 - 15) / 180) * (DEM_GRID_WIDTH / 2));
-  return g.metres[y * DEM_GRID_WIDTH + x]!;
+  const x = Math.floor(((20 + 180) / 360) * WIDTH);
+  const y = Math.floor(((90 - 15) / 180) * (WIDTH / 2));
+  return g.metres[y * WIDTH + x]!;
 };
 
-describe("demGrid with a synthesized terrain grid", () => {
+describe("bandHeights with a synthesized terrain grid", () => {
   let dir: string;
   const previous = process.env.MAP_RASTER_DIR;
   beforeEach(() => {
@@ -61,37 +61,54 @@ describe("demGrid with a synthesized terrain grid", () => {
     process.env.MAP_RASTER_DIR = dir;
   });
   afterEach(() => {
+    jest.restoreAllMocks();
     if (previous === undefined) delete process.env.MAP_RASTER_DIR;
     else process.env.MAP_RASTER_DIR = previous;
     rmSync(dir, { recursive: true, force: true });
   });
 
-  async function store(east: number) {
-    const features = await loadAltitudeBands(fakeDb(east) as never, "r1");
-    const metres = new Float32Array(DEM_GRID_WIDTH * (DEM_GRID_WIDTH / 2)).fill(SENTINEL);
-    await saveSynthesizedTerrain("r1", bandsFingerprint(features), {
-      width: DEM_GRID_WIDTH,
-      height: DEM_GRID_WIDTH / 2,
-      metres,
+  const store = (east: number, width = WIDTH) =>
+    saveSynthesizedTerrain("r1", bandsFingerprint(bandTo(east)), {
+      width,
+      height: width / 2,
+      metres: new Float32Array(width * (width / 2)).fill(SENTINEL),
     });
-  }
+
+  const expectRamp = (value: number) => {
+    expect(value).not.toBe(SENTINEL);
+    expect(value).toBeGreaterThanOrEqual(200);
+    expect(value).toBeLessThanOrEqual(600);
+  };
 
   it("serves the stored grid while the bands are unchanged", async () => {
     await store(40);
-    expect(inside((await demGrid(fakeDb(40), "r1", { bands: true }))!)).toBe(SENTINEL);
-  }, 60_000);
+    expect(inside((await bandHeights("r1", bandTo(40), WIDTH))!)).toBe(SENTINEL);
+  });
 
   it("falls back to the band ramp once the bands are edited, never serving the stale grid", async () => {
     await store(40);
-    const ramp = inside((await demGrid(fakeDb(50), "r1", { bands: true }))!);
-    expect(ramp).not.toBe(SENTINEL);
-    expect(ramp).toBeGreaterThanOrEqual(200);
-    expect(ramp).toBeLessThanOrEqual(600);
-  }, 60_000);
+    expectRamp(inside((await bandHeights("r1", bandTo(50), WIDTH))!));
+  });
 
   it("is the band ramp when no grid was ever stored", async () => {
-    const ramp = inside((await demGrid(fakeDb(40), "r1", { bands: true }))!);
-    expect(ramp).toBeGreaterThanOrEqual(200);
-    expect(ramp).toBeLessThanOrEqual(600);
-  }, 60_000);
+    expectRamp(inside((await bandHeights("r1", bandTo(40), WIDTH))!));
+  });
+
+  it("ignores a stored grid of another size", async () => {
+    await store(40, 256);
+    expectRamp(inside((await bandHeights("r1", bandTo(40), WIDTH))!));
+  });
+
+  it("uses the ramp and logs an error for a damaged file, instead of failing", async () => {
+    const file = await store(40);
+    writeFileSync(file, Buffer.from("not gzip at all"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    expectRamp(inside((await bandHeights("r1", bandTo(40), WIDTH))!));
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(String(log.mock.calls[0]![0])).toMatch(/realm r1.*truncated or corrupt/);
+  });
+
+  it("has no heights when the features hold no bands", async () => {
+    expect(await bandHeights("r1", [], WIDTH)).toBeNull();
+  });
 });

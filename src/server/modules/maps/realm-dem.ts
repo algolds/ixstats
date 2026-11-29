@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Feature, Geometry } from "geojson";
 import {
   decodeTerrarium,
   DEM_GRID_WIDTH,
@@ -68,9 +69,44 @@ export interface DemPlan {
 export type DemEntry = RealmRasterLayer & { built: boolean; tiles: number };
 
 /** The band ramp with its detail: heights interpolated between band limits, never past a band's headroom. */
-function bandRamp(bands: BandsGrid): HeightGrid {
-  const grid = heightsFromBands(bands.zoneGrid, DEM_GRID_WIDTH, DEM_GRID_WIDTH / 2, bands.zones);
+function bandRamp(bands: BandsGrid, width: number): HeightGrid {
+  const grid = heightsFromBands(bands.zoneGrid, width, width / 2, bands.zones);
   addDetail(grid, 1, bands);
+  return grid;
+}
+
+/** The realm's stored synthesized grid for these bands, or null when there is none or the file is damaged. */
+async function usableTerrain(
+  realmId: string,
+  features: readonly Feature<Geometry | null>[],
+  width: number
+): Promise<HeightGrid | null> {
+  try {
+    const stored = await loadSynthesizedTerrain(realmId, bandsFingerprint(features));
+    return stored?.width === width && stored.height === width / 2 ? stored : null;
+  } catch (error) {
+    // A damaged file must not stop the realm's DEM from building: the ramp stands in until it is uploaded again
+    console.error(
+      `Synthesized terrain of realm ${realmId} is unusable, using the band ramp: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return null;
+  }
+}
+
+/**
+ * Heights from a realm's altitude bands on a `width` x `width/2` grid: its synthesized grid while the bands are the
+ * ones it was made from (edited bands fall back to the ramp, so a stale grid is never served), else the band ramp;
+ * the sea floor either way. Null when the features hold no bands.
+ */
+export async function bandHeights(
+  realmId: string,
+  features: readonly Feature<Geometry | null>[],
+  width: number
+): Promise<HeightGrid | null> {
+  const bands = await rasterizeBands(features, width, width / 2);
+  if (!bands) return null;
+  const grid = (await usableTerrain(realmId, features, width)) ?? bandRamp(bands, width);
+  addSeaFloor(grid, bands.zoneGrid);
   return grid;
 }
 
@@ -85,17 +121,7 @@ export async function demGrid(
     addDetail(grid, 1);
     return grid;
   }
-  const features = await loadAltitudeBands(db, realmId);
-  const bands = await rasterizeBands(features, DEM_GRID_WIDTH, DEM_GRID_WIDTH / 2);
-  if (!bands) return null;
-  // A synthesized grid is valid only for the bands it was made from; edited bands fall back to the ramp
-  const stored = await loadSynthesizedTerrain(realmId, bandsFingerprint(features));
-  const grid =
-    stored?.width === DEM_GRID_WIDTH && stored.height === DEM_GRID_WIDTH / 2
-      ? stored
-      : bandRamp(bands);
-  addSeaFloor(grid, bands.zoneGrid);
-  return grid;
+  return bandHeights(realmId, await loadAltitudeBands(db, realmId), DEM_GRID_WIDTH);
 }
 
 function demVersion(grid: HeightGrid): string {
