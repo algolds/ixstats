@@ -119,4 +119,40 @@ Most-linked red titles (pages linking):
 
 The audit's about 771 counts exact `{{WIP}}` pages only (767 on local `ixstats`). Nation WIP variants (`{{Urcea WIP}}` 255, `{{Caphiria WIP}}` 10, `{{Kir WIP}}` 4, about 270 in all) are Draft by design, so production's Draft count should be about 771 plus the variants (about 1,040 on this mirror), not 771. Common Core pending is 55 here against the audit's 58.
 
-The render backfill was not run for real locally: in development a render goes to the public wiki's parser, and nothing here points at it. `--dry-run` was checked on both databases, and with `NODE_ENV=production` and no private renderer it prints its message and exits 1.
+The render backfill was not run on local `ixstats` (see section 8 for the run on `ixstats_wv1`). `--dry-run` was checked on both databases, and with `NODE_ENV=production` and no private renderer it prints its message and exits 1.
+
+## 8. After numbers (local `ixstats_wv1`)
+
+Local development, 2026-11-28. In development `backfill-render-links.ts` does not need the private renderer (`loopbackRendererMissing()` is only true in production), so it ran for real against the local wiki parser. Order: `backfill-render-links.ts --limit 300` (252 pages selected: rendered 251, failed 1, "Zaclaria" timed out at 6000 ms), then `backfill-canon-tiers.ts` (a second run wrote nothing), then `lore-health.ts`.
+
+| Measure | Before | After |
+|---|---|---|
+| Link coverage | not captured | 97.2% (243 of 250 pages with links) |
+| Orphans | not captured | 54 |
+| Hubs | not captured (22 in the wiki) | 22 |
+| Hubs with fewer than 5 inbound prose links | not captured | 6 |
+| Hubs with no inbound prose links | 20 | 0 |
+| Canon / Draft / Future / Non-canon / Common Core | 2 / 2 / 0 / 0 / 0 | 139 / 88 / 0 / 5 / 0 |
+| No tier record | 230 | 2 (pages with no live revision) |
+| Pending for stewards | 0 | 5 (Common Core adds, waiting for ratification) |
+| Prose links stored | 306 of 2,910 link rows | 12,279 of 19,703 link rows |
+
+The "before" column is the head of the first report only; the coverage, orphan and hub-total lines of that report were not kept. The tier counts moved as the dry-run table above predicts: rendering recorded 225 pages through `evaluateTier`, so the grandfather run found only 5 (canon 4, draft 1) and the Common Core pending count (5) is the one the render path wrote. The `ixstats` figures in section 7 still stand as the mirror's starting line.
+
+### `whyChain` timing on `ixstats_wv1`
+
+After the render backfill (22 hubs, hundreds of prose links per large hub), median of 5 warm calls on this machine:
+
+| Page | Kind | Median | Chain |
+|---|---|---|---|
+| Urcea | hub | 20.3 ms | hub |
+| Welfare in Galata | spoke | 20.2 ms | Galata > Welfare in Galata |
+| Union for National Solidarity (Urcea) | spoke | 19.0 ms | Urcea > page |
+| Culture of Urcea | two hops | 26.5 ms | Urcea > Housing in Urcea > Culture of Urcea |
+| E2E Story Chain Test | orphan | 21.1 ms | none |
+
+The clone has about 250 pages, so these are a floor: each call's cost is mostly the fixed lookups (page, countries, hubs), and the backward search grows with the real corpus's 4,779 pages and its link density. The design's ceiling is 150 ms at p95; re-measure on the mirror after the production backfill.
+
+### Smoke of the tier service on Postgres
+
+The owner and steward actions were run against `ixstats_wv1` through the real SQL (`FOR UPDATE`, `ON CONFLICT DO NOTHING` via `createMany skipDuplicates`): `evaluateTier` (recorded, then unchanged), three concurrent first evaluations of one page (one recorded, two unchanged, no unique violation), an owner accept putting a tier in force, an owner reject sending it to the stewards, a steward ruling on a base tier change and on a Common Core add, and two concurrent accepts of one pending change (one succeeded, the other got "no pending tier change" after the lock). The rows and events the smoke made were deleted afterwards and the table counts matched.
