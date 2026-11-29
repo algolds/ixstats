@@ -14,7 +14,7 @@ jest.mock("~/lib/cache", () => ({
   invalidateCache: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Feature, Geometry } from "geojson";
@@ -106,6 +106,15 @@ describe("bandHeights with a synthesized terrain grid", () => {
     expectRamp(inside((await bandHeights("r1", bandTo(40), WIDTH))!));
     expect(log).toHaveBeenCalledTimes(1);
     expect(String(log.mock.calls[0]![0])).toMatch(/realm r1.*truncated or corrupt/);
+  });
+
+  it("uses the ramp and logs a read error other than a missing file", async () => {
+    const file = await store(40);
+    rmSync(file);
+    mkdirSync(file);
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    expectRamp(inside((await bandHeights("r1", bandTo(40), WIDTH))!));
+    expect(String(log.mock.calls[0]![0])).toMatch(/realm r1.*EISDIR/);
   });
 
   it("has no heights when the features hold no bands", async () => {

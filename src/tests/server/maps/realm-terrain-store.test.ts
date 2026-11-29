@@ -10,7 +10,7 @@ jest.mock("~/env", () => ({
 jest.mock("~/server/db", () => ({ db: {} }));
 
 import { gzipSync } from "node:zlib";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Feature, Geometry } from "geojson";
@@ -84,9 +84,50 @@ describe("bandsFingerprint", () => {
     expect(bandsFingerprint([shuffled])).toBe(bandsFingerprint([base]));
   });
 
-  it("is stable across machines: a fixed value for fixed features", () => {
-    expect(bandsFingerprint([square(0)])).toMatch(HASH);
-    expect(bandsFingerprint([])).toBe(bandsFingerprint([]));
+  /**
+   * Golden values. A grid is stored under the fingerprint of the bands it was made from, on the dev box, and checked
+   * by production: changing the canonical form (key order, number text, which properties count) changes these
+   * values and silently invalidates every stored grid. Change them only on purpose, and re-upload the grids.
+   */
+  it("is stable across machines: pinned values for fixed features", () => {
+    const multi: Feature<Geometry | null> = {
+      type: "Feature",
+      properties: { zone: "zone_3", elevationMin: 600.5, elevationMax: 1200, name: "ignored" },
+      geometry: {
+        type: "MultiPolygon",
+        coordinates: [
+          [
+            [
+              [-170, -10],
+              [-160.25, -10],
+              [-160.25, 5e-7],
+              [-170, -10],
+            ],
+          ],
+          [
+            [
+              [170, 20],
+              [180, 20],
+              [180, 30],
+              [170, 20],
+            ],
+          ],
+        ],
+      },
+    };
+    const nullGeometry: Feature<Geometry | null> = {
+      type: "Feature",
+      properties: { "ixmap-subgroup": "Altitude-4" },
+      geometry: null,
+    };
+    const notABand: Feature<Geometry | null> = {
+      type: "Feature",
+      properties: { name: "Capital", kind: "city" },
+      geometry: { type: "Point", coordinates: [1, 2] },
+    };
+    expect(bandsFingerprint([square(0)])).toBe("8afce354aab697bb");
+    expect(bandsFingerprint([multi, nullGeometry, square(0)])).toBe("2729c1f0bd89fc35");
+    expect(bandsFingerprint([notABand, nullGeometry, square(0), multi])).toBe("2729c1f0bd89fc35");
   });
 });
 
@@ -111,6 +152,11 @@ describe("terrain file", () => {
     body.writeUInt32LE(8, 4);
     body.writeUInt32LE(4, 8);
     expect(() => parseTerrainFile(gzipSync(body))).toThrow(/8.*4.*(size|bytes)/i);
+  });
+
+  it("refuses a body over the limit by saying so, not as corrupt", () => {
+    const bytes = encodeTerrainFile(grid(64));
+    expect(() => parseTerrainFile(bytes, 1000)).toThrow(/larger than the limit of 1000 bytes/);
   });
 
   it("refuses a truncated file", () => {
@@ -165,6 +211,19 @@ describe("store", () => {
     expect(readdirSync(path.join(dir, "realm1", "terrain"))).toEqual(["bbbbbbbbbbbbbbbb.f32.gz"]);
     expect(readdirSync(path.join(dir, "realm2", "terrain"))).toEqual(["cccccccccccccccc.f32.gz"]);
     expect(await loadSynthesizedTerrain("realm1", "aaaaaaaaaaaaaaaa")).toBeNull();
+  });
+
+  it("removes the temporary files of interrupted saves", async () => {
+    const terrain = path.join(dir, "realm1", "terrain");
+    mkdirSync(terrain, { recursive: true });
+    writeFileSync(path.join(terrain, "aaaaaaaaaaaaaaaa.f32.gz.4242.tmp"), "half");
+    await saveSynthesizedTerrain("realm1", "bbbbbbbbbbbbbbbb", grid());
+    expect(readdirSync(terrain)).toEqual(["bbbbbbbbbbbbbbbb.f32.gz"]);
+  });
+
+  it("reports a read error other than a missing file, so it reaches the log", async () => {
+    mkdirSync(path.join(dir, "realm1", "terrain", "0123456789abcdef.f32.gz"), { recursive: true });
+    await expect(loadSynthesizedTerrain("realm1", "0123456789abcdef")).rejects.toThrow(/EISDIR/);
   });
 
   it("throws a message naming the problem for a file that is corrupt on disk", async () => {

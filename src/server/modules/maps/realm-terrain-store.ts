@@ -26,6 +26,8 @@ const MAX_BODY_BYTES = 512 * 1024 * 1024;
 const FINGERPRINT = /^[a-f0-9]{16}$/;
 const FILE_SUFFIX = ".f32.gz";
 const TERRAIN_DIR = "terrain";
+/** A temporary file of an interrupted save: `<fingerprint>.f32.gz.<pid>.tmp`. */
+const STALE_TEMPORARY = /\.f32\.gz\.\d+\.tmp$/;
 
 /** The properties that decide a band's zone and limits (`bandZone`, `zoneLimits`); names and ids never matter. */
 const BAND_PROPERTIES = [
@@ -83,18 +85,24 @@ export function encodeTerrainFile(grid: HeightGrid): Uint8Array {
   return gzipSync(body);
 }
 
-function inflate(bytes: Uint8Array): Buffer {
+function inflate(bytes: Uint8Array, limit: number): Buffer {
   try {
-    return gunzipSync(bytes, { maxOutputLength: MAX_BODY_BYTES });
+    return gunzipSync(bytes, { maxOutputLength: limit });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "unreadable";
-    throw new Error(`Terrain file is truncated or corrupt (${reason})`, { cause: error });
+    // Read by shape, not instanceof: an error from node:zlib can come from another realm (a test sandbox)
+    const { code, message } = error as NodeJS.ErrnoException;
+    if (code === "ERR_BUFFER_TOO_LARGE") {
+      throw new Error(`Terrain file is larger than the limit of ${limit} bytes`, { cause: error });
+    }
+    throw new Error(`Terrain file is truncated or corrupt (${message ?? "unreadable"})`, {
+      cause: error,
+    });
   }
 }
 
 /** The grid in a terrain file's bytes; throws an Error naming the problem for a bad magic, size or truncation. */
-export function parseTerrainFile(bytes: Uint8Array): HeightGrid {
-  const body = inflate(bytes);
+export function parseTerrainFile(bytes: Uint8Array, limit = MAX_BODY_BYTES): HeightGrid {
+  const body = inflate(bytes, limit);
   if (body.length < HEADER_BYTES) {
     throw new Error(
       `Terrain file is truncated: ${body.length} bytes, its header needs ${HEADER_BYTES}`
@@ -143,11 +151,18 @@ export async function saveSynthesizedTerrain(
   await writeFile(temporary, encodeTerrainFile(grid));
   await rename(temporary, file);
   for (const name of await readdir(dir)) {
-    if (name.endsWith(FILE_SUFFIX) && name !== path.basename(file)) {
+    const older = name.endsWith(FILE_SUFFIX) && name !== path.basename(file);
+    if (older || STALE_TEMPORARY.test(name)) {
       await rm(path.join(/*turbopackIgnore: true*/ dir, name), { force: true });
     }
   }
   return file;
+}
+
+/** A missing file is no grid; any other read error (permissions, a directory in its place) is a problem to report. */
+function missingAsNull(error: NodeJS.ErrnoException): null {
+  if (error.code === "ENOENT") return null;
+  throw error;
 }
 
 /** The realm's grid for the bands with this fingerprint; null when there is none. Throws for a damaged file. */
@@ -156,6 +171,6 @@ export async function loadSynthesizedTerrain(
   fingerprint: string
 ): Promise<HeightGrid | null> {
   const file = terrainFile(realmId, fingerprint);
-  const bytes = file && (await readFile(file).catch(() => null));
+  const bytes = file && (await readFile(file).catch(missingAsNull));
   return bytes ? parseTerrainFile(bytes) : null;
 }
