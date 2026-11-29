@@ -134,13 +134,14 @@ type Authority = "steward" | "sole_owner" | { awaiting: string[] };
 
 /**
  * What the editor may do with the page's tier. `pageNations` are read from the revision before the edit.
- * An owner of every nation on the page has no one left to wait for, so counts as a sole owner.
+ * An owner of every nation on the page has no one left to wait for, so counts as a sole owner. Anyone else, a
+ * stranger or an editor who maps to no user, waits on every nation of the page; a page with no nation has no owner
+ * to ask, so only the stewards can rule on it.
  */
 function authority(editor: TierEditor, pageNations: readonly string[]): Authority {
   if (editor.isSteward) return "steward";
-  if (editor.userId === null || pageNations.length === 0) return { awaiting: [] };
+  if (pageNations.length === 0) return { awaiting: [] };
   const others = pageNations.filter((nation) => !editor.ownedNations.includes(nation));
-  if (others.length === pageNations.length) return { awaiting: [] };
   return others.length === 0 ? "sole_owner" : { awaiting: others };
 }
 

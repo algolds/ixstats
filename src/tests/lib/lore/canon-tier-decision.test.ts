@@ -68,9 +68,28 @@ describe("decideTierChange base tier", () => {
     ).toEqual({ tier: "draft", status: "in_force", awaiting: [] });
   });
 
-  it("goes to the stewards' queue for a stranger, an unmapped editor, or a page with no nation", () => {
+  it("awaits every nation on the page for a stranger or an unmapped editor", () => {
     expect(
       decideTierChange({ current: canon, declared: draft(), editor: ed(), pageNations: ["u"] }).base
+    ).toEqual({ tier: "draft", status: "pending", awaiting: ["u"] });
+    expect(
+      decideTierChange({
+        current: canon,
+        declared: draft(),
+        editor: ed({ userId: null }),
+        pageNations: ["u", "c"],
+      }).base
+    ).toEqual({ tier: "draft", status: "pending", awaiting: ["u", "c"] });
+  });
+
+  it("goes to the stewards' queue alone on a page with no nation", () => {
+    expect(
+      decideTierChange({
+        current: canon,
+        declared: draft(),
+        editor: ed({ ownedNations: ["u"] }),
+        pageNations: [],
+      }).base
     ).toEqual({ tier: "draft", status: "pending", awaiting: [] });
     expect(
       decideTierChange({
@@ -78,16 +97,8 @@ describe("decideTierChange base tier", () => {
         declared: draft(),
         editor: ed({ userId: null }),
         pageNations: [],
-      }).base.status
-    ).toBe("pending");
-    expect(
-      decideTierChange({
-        current: canon,
-        declared: draft(),
-        editor: ed({ ownedNations: ["u"] }),
-        pageNations: [],
-      }).base.status
-    ).toBe("pending");
+      }).base
+    ).toEqual({ tier: "draft", status: "pending", awaiting: [] });
   });
 
   it("ignores owned nations that are not on the page", () => {
@@ -98,7 +109,7 @@ describe("decideTierChange base tier", () => {
         editor: ed({ ownedNations: ["z"] }),
         pageNations: ["u"],
       }).base
-    ).toEqual({ tier: "draft", status: "pending", awaiting: [] });
+    ).toEqual({ tier: "draft", status: "pending", awaiting: ["u"] });
   });
 
   it("is unchanged when the tier is the same", () => {

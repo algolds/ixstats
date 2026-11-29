@@ -29,8 +29,8 @@ A page's nations are the default-realm countries whose name matches one of its c
 | A steward | The new tier takes effect. |
 | The owner of the page's only nation | The new tier takes effect. |
 | An owner of one nation on a page shared by several | Pending until an owner of every other nation on the page accepts, or a steward rules. A rejection sends it to the stewards. |
-| Anyone else, or an editor who cannot be mapped to a user | Pending; the effective tier stays as it was. |
-| A page with no nation | Only a steward's change takes effect; anyone else's is pending. |
+| Anyone else on a page with nations, or an editor who cannot be mapped to a user | Pending on every nation of the page: an owner of each accepts, or a steward rules, so the owners see it. The effective tier stays as it was meanwhile. |
+| A page with no nation | Only a steward's change takes effect; anyone else's is pending for the stewards alone. |
 | Common Core declared | Pending until a steward ratifies; until then the other markers decide. A steward removing it takes effect at once. |
 
 The rules are pure and tested in `src/lib/lore/canon-tiers.ts` (`decideTierChange`); reads and writes are in `src/lib/wiki-os/services/canon-tier-service.ts`. Every change is an event in `lore_tier_events` (`declared`, `in_force`, `accepted`, `rejected`, `ratified`, `removed`, `grandfathered`, `steward_ruled`).

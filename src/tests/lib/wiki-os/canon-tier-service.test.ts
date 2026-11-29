@@ -321,7 +321,7 @@ describe("evaluateTier", () => {
     const row = store.tiers.get(ARTICLE)!;
     expect(row.baseTier).toBe("canon");
     expect(row.pendingBaseTier).toBe("draft");
-    expect(row.pendingAwaiting).toEqual([]);
+    expect(row.pendingAwaiting).toEqual(["a"]);
     expect(row.pendingMwAuthor).toBe("Stranger");
     expect(row.pendingById).toBeNull();
     expect(eventKinds()).toEqual(["declared"]);
@@ -620,6 +620,40 @@ describe("owner and steward actions", () => {
       }),
     ]);
     expect(await listTierQueue("uC")).toEqual([]);
+  });
+
+  it("awaits all the page's nations for a stranger, so an owner sees the change and can accept it", async () => {
+    seedTier();
+    addRevision("Text. [[Category:Aland]] [[Category:Cland]]");
+    addRevision("{{WIP}} Text. [[Category:Aland]] [[Category:Cland]]", { authorId: "uX" });
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "canon",
+      pendingBaseTier: "draft",
+      pendingAwaiting: ["a", "c"],
+    });
+    expect(await listTierQueue("uA")).toEqual([
+      expect.objectContaining({ awaitingNations: ["a", "c"], viewerOwnsAwaiting: true }),
+    ]);
+    await acceptPendingTier(ARTICLE, "uA");
+    expect(store.tiers.get(ARTICLE)).toMatchObject({ baseTier: "canon", pendingAwaiting: ["c"] });
+    await acceptPendingTier(ARTICLE, "uC");
+    expect(store.tiers.get(ARTICLE)).toMatchObject({ baseTier: "draft", pendingBaseTier: null });
+  });
+
+  it("awaits the page's nations for an editor who maps to no user, and the stewards alone on a nation-less page", async () => {
+    seedTier();
+    addRevision("Text. [[Category:Aland]]");
+    addRevision("{{WIP}} Text. [[Category:Aland]]", { author: "Nobody" });
+    await evaluateTier(ARTICLE);
+    expect(store.tiers.get(ARTICLE)).toMatchObject({ pendingAwaiting: ["a"] });
+
+    addArticle({ id: "p2", title: "Bare page" });
+    addRevision("Text.", {}, "p2");
+    addRevision("{{WIP}} Text.", { authorId: "uX" }, "p2");
+    await evaluateTier("p2");
+    expect(store.tiers.get("p2")).toMatchObject({ pendingBaseTier: "draft", pendingAwaiting: [] });
   });
 
   it("lists a pending row to the owners it awaits and to stewards", async () => {
