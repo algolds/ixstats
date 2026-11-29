@@ -5,8 +5,8 @@
  * email and username, since email is not stored here), linked accounts, nations, personas and all
  * their ThinkPages posts, forum threads and posts, the ThinkShare and ThinkTank messages they sent,
  * Onoma work, cards, trades, realm claims, Vault, stashes, wiki discussion comments, polls, sports
- * predictions, blurb responses, collaborative documents, lore team memberships, achievements and
- * preferences. Polls on nations the user owns that nothing ties to them are listed apart as
+ * predictions, blurb responses, collaborative documents, lore team memberships, the canon tier changes they
+ * made, ruled on or have pending on wiki pages, achievements and preferences. Polls on nations the user owns that nothing ties to them are listed apart as
  * `pollsOnYourNations`, and a collaborative document they only last edited is listed without its text.
  *
  * Never in it: link tokens and verification codes, other users' messages, and other users' ids
@@ -523,6 +523,43 @@ function loreTeamsSection(db: PrismaClient, user: AccountRow, clerkUserId: strin
   });
 }
 
+/**
+ * The user's part of the canon tier history: the events they are the actor of (declared, accepted, rejected, ruled,
+ * ratified), and the pending changes they declared. Other people's events on the same pages are not here.
+ */
+async function loreTiersSection(db: PrismaClient, user: AccountRow) {
+  const [events, pending] = await Promise.all([
+    db.loreTierEvent.findMany({
+      where: { actorUserId: user.id },
+      select: {
+        id: true,
+        kind: true,
+        fromTier: true,
+        toTier: true,
+        revisionId: true,
+        note: true,
+        createdAt: true,
+        articleId: true,
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    db.lorePageTier.findMany({
+      where: { pendingById: user.id },
+      select: {
+        articleId: true,
+        pendingBaseTier: true,
+        pendingCommonCore: true,
+        pendingRevisionId: true,
+        article: { select: { title: true } },
+      },
+    }),
+  ]);
+  return {
+    events,
+    pending: pending.map(({ article, ...row }) => ({ ...row, title: article.title })),
+  };
+}
+
 async function accountContent(db: PrismaClient, user: AccountRow, clerkUserId: string) {
   const [
     linkedAccounts,
@@ -541,6 +578,7 @@ async function accountContent(db: PrismaClient, user: AccountRow, clerkUserId: s
     blurbs,
     documents,
     loreTeams,
+    loreTiers,
   ] = await Promise.all([
     linkedAccountsSection(db, user),
     nationsSection(db, user),
@@ -558,6 +596,7 @@ async function accountContent(db: PrismaClient, user: AccountRow, clerkUserId: s
     blurbsSection(db, user, clerkUserId),
     documentsSection(db, user, clerkUserId),
     loreTeamsSection(db, user, clerkUserId),
+    loreTiersSection(db, user),
   ]);
   return {
     linkedAccounts,
@@ -576,6 +615,7 @@ async function accountContent(db: PrismaClient, user: AccountRow, clerkUserId: s
     blurbs,
     documents,
     loreTeams,
+    loreTiers,
   };
 }
 
@@ -610,6 +650,7 @@ function emptyContent(): Awaited<ReturnType<typeof accountContent>> {
     blurbs: [],
     documents: [],
     loreTeams: [],
+    loreTiers: { events: [], pending: [] },
   };
 }
 
