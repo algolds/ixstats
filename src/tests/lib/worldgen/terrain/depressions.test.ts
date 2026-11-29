@@ -6,6 +6,7 @@
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
 import { CEILING_TOLERANCE, fillDepressions } from "~/lib/worldgen/terrain/depressions";
 import { buildFlow, neighbours } from "~/lib/worldgen/terrain/flow";
+import { measureTerrain } from "~/lib/worldgen/terrain/quality";
 
 const W = 64;
 const H = 32;
@@ -305,5 +306,51 @@ describe("fillDepressions", () => {
     );
     fillDepressions(s.grid, s.bands, s.outlet);
     expect(s.grid.metres[16 * W + 20]).toBe(300);
+  });
+
+  it("settles the pixel a lowland's outlet was chosen over: a low band pit reachable only through a higher pixel", () => {
+    // Sea in columns 0-1, band 4 (700-900 m) elsewhere. A band-1 pocket (5,3) next to a band-3 ridge (6-7,3) that
+    // cannot be lifted to, and a band-1 patch (8-10, 2-4) whose deepest pixel (9,3) is the lowland's outlet: the
+    // pocket is a candidate popped first, a different pixel becomes the outlet, and the drain cannot reach the pocket.
+    const w = 16;
+    const h = 8;
+    const zones = [
+      { min: 0, max: 100 },
+      { min: 100, max: 200 },
+      { min: 400, max: 600 },
+      { min: 700, max: 900 },
+    ];
+    const zoneGrid = new Uint8Array(w * h).fill(4);
+    const metres = new Float32Array(w * h).fill(800);
+    const outlet = new Uint8Array(w * h);
+    const set = (x: number, y: number, level: number, m: number) => {
+      zoneGrid[y * w + x] = level;
+      metres[y * w + x] = m;
+    };
+    for (let y = 0; y < h; y++) {
+      for (const x of [0, 1]) {
+        set(x, y, 0, 0);
+        outlet[y * w + x] = 1;
+      }
+    }
+    set(5, 3, 1, 90);
+    set(6, 3, 3, 500);
+    set(7, 3, 3, 500);
+    for (let y = 2; y <= 4; y++) {
+      for (let x = 8; x <= 10; x++) set(x, y, 1, 95);
+    }
+    set(9, 3, 1, 10);
+    const grid = { width: w, height: h, metres };
+    const bands = { zoneGrid, zones };
+    const basins = fillDepressions(grid, bands, outlet);
+    expect(measureTerrain(grid, bands, outlet, null).pitsOutsideOutlets).toBe(0);
+    const { receiver } = buildFlow(grid, outlet);
+    const listed = new Set(basins.map((b) => b.pixel));
+    for (let i = 0; i < w * h; i++) {
+      if (zoneGrid[i] === 0) continue;
+      let at = i;
+      while (receiver[at] !== at) at = receiver[at]!;
+      expect(outlet[at] === 1 || listed.has(at)).toBe(true);
+    }
   });
 });

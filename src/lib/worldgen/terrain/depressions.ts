@@ -4,15 +4,16 @@
  * The flood grows from the outlets (sea, lakes) inwards, always taking the lowest pixel on its frontier. A pixel the
  * flood reaches from a higher pixel is lifted to that pixel's height plus epsilon, so every pixel has a strictly lower
  * neighbour on the way to an outlet and flats drain. A band's ceiling is not exceeded to achieve this, except by
- * `CEILING_TOLERANCE` (the margin the band-match metric allows, so a flat sitting at its ceiling still drains): a pixel
- * that would have to be lifted past ceiling + tolerance is left where it is and becomes, with the rest of its enclosed
- * lowland, an endorheic basin, which is listed with the pixels that drain to it. Such a pixel waits as a candidate;
- * only when the flood has nothing left is the region of unreached land around the lowest candidate scanned and its
- * deepest pixel made the outlet, so one lowland is one basin (not one per pixel of its rim) and keeps its depression:
- * the flood continues from the bottom and only flats get the epsilon gradient. A flat cannot hold the gradient for more
- * than (room under the ceiling + tolerance) / epsilon pixels from its donor (50 pixels for a flat at its ceiling), so
- * a longer one splits into several listed basins. Everything is typed arrays (binary heaps over Float32 keys, a state
- * mask) with no recursion and no per-pixel allocation, for grids of tens of millions of pixels.
+ * `CEILING_TOLERANCE` (the margin the band-match metric allows, so a flat sitting at its ceiling still drains): a
+ * pixel that would have to be lifted past ceiling + tolerance is left where it is and becomes, with the rest of its
+ * enclosed lowland, an endorheic basin, which is listed with the pixels that drain to it. Such a pixel waits as a
+ * candidate; only when the flood has nothing left is the region of unreached land around the lowest candidate scanned
+ * and its deepest pixel made the outlet, so one lowland is one basin (not one per pixel of its rim) and keeps its
+ * depression: the flood continues from the bottom and only flats get the epsilon gradient. A candidate the drain from
+ * that outlet does not reach waits again for its own region. A flat cannot hold the gradient for more than (room under
+ * the ceiling + tolerance) / epsilon pixels from its donor (50 pixels for a flat at its ceiling), so a longer one
+ * splits into several listed basins. Everything is typed arrays (binary heaps over Float32 keys, a state mask) with no
+ * recursion and no per-pixel allocation, for grids of tens of millions of pixels.
  */
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
 import { levelAt } from "./band-field";
@@ -238,6 +239,9 @@ function flood(f: Flood): void {
     f.outlet[n] = 1;
     f.heap.push(f.grid.metres[n]!, n);
     drain(f);
+    // The candidate is not always the outlet, and the drain may not reach it (a lower band lying behind a higher
+    // pixel): it waits again, and the next pass settles at least the deepest pixel of its region
+    if (f.state[candidate] !== SETTLED) f.pending.push(f.grid.metres[candidate]!, candidate);
   }
 }
 
@@ -298,9 +302,9 @@ function describeBasins(f: Flood): Basin[] {
 /**
  * Fills the depressions of `grid` in place so that every land pixel drains to an outlet, and returns the endorheic
  * basins. `outlet[i] = 1` marks the pixels that are already base level (lakes); sea pixels (no band) always are, and
- * at least one pixel of one kind is required (the call throws otherwise). Land
- * is raised only as far as its band's ceiling (plus `CEILING_TOLERANCE`) allows: where the flood would have to go past a ceiling the enclosed
- * lowland stays a basin, its outlet pixel is marked in `outlet` and it is listed with its catchment on the flow graph
+ * at least one pixel of one kind is required (the call throws otherwise). Land is raised only as far as its band's
+ * ceiling (plus `CEILING_TOLERANCE`) allows: where the flood would have to go past a ceiling the enclosed lowland
+ * stays a basin, its outlet pixel is marked in `outlet` and it is listed with its catchment on the flow graph
  * (`buildFlow` of the filled grid). Heights on every path the flood found fall by at least `epsilon` per step.
  */
 export function fillDepressions(
