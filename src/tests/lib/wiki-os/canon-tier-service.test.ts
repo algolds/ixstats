@@ -624,7 +624,10 @@ describe("a declaration is a change from what the previous revision declared", (
     addRevision("{{NonCanon}} More text. [[Category:Aland]]", { authorId: "uX" });
     await evaluateTier(ARTICLE);
 
-    expect(store.tiers.get(ARTICLE)).toMatchObject({ pendingBaseTier: "non_canon", pendingAwaiting: [] });
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      pendingBaseTier: "non_canon",
+      pendingAwaiting: [],
+    });
     expect(store.events).toHaveLength(events);
     expect(await listTierQueue("uA")).toEqual([]);
   });

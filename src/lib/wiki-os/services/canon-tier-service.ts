@@ -107,8 +107,10 @@ interface TierFields {
   lastDeclaredCommonCore: boolean | null;
 }
 
-interface TierRow
-  extends Omit<TierFields, "baseTier" | "pendingBaseTier" | "pendingCommonCore" | "lastDeclaredBase"> {
+interface TierRow extends Omit<
+  TierFields,
+  "baseTier" | "pendingBaseTier" | "pendingCommonCore" | "lastDeclaredBase"
+> {
   articleId: string;
   baseTier: string;
   pendingBaseTier: string | null;

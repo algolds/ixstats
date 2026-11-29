@@ -124,11 +124,7 @@ export interface TierState {
 
 /** `carried`: the revision keeps the Common Core marker the previous one declared, so nothing is decided again. */
 export type CommonCoreChange =
-  | "carried"
-  | "none"
-  | "ratification_needed"
-  | "removed"
-  | "removal_pending";
+  "carried" | "none" | "ratification_needed" | "removed" | "removal_pending";
 
 export interface TierDecision {
   base: {

@@ -132,12 +132,12 @@ describe("decideTierChange base tier", () => {
   });
 
   it("is in force on a page's first revision, whoever wrote it", () => {
-    expect(
-      decide({ current: null, declared: draft(true), editor: ed(), pageNations: [] })
-    ).toEqual({
-      base: { tier: "draft", status: "in_force", awaiting: [] },
-      commonCore: "ratification_needed",
-    });
+    expect(decide({ current: null, declared: draft(true), editor: ed(), pageNations: [] })).toEqual(
+      {
+        base: { tier: "draft", status: "in_force", awaiting: [] },
+        commonCore: "ratification_needed",
+      }
+    );
   });
 });
 

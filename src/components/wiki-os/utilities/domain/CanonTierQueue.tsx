@@ -12,7 +12,11 @@ import { readerLinkPath } from "~/lib/wiki-os/wiki-link-target";
 import { useWikiAuth } from "~/lib/wiki-os/use-wiki-auth";
 import { api } from "~/trpc/react";
 import { TIER_LABELS } from "~/components/wiki-os/reader/CanonTierBadge";
-import { TIER_DIALOGS, TierNoteDialog, type TierRulingMode } from "~/components/wiki-os/reader/TierNoteDialog";
+import {
+  TIER_DIALOGS,
+  TierNoteDialog,
+  type TierRulingMode,
+} from "~/components/wiki-os/reader/TierNoteDialog";
 import { loreTitle } from "~/components/wiki-os/reader/use-lore-context";
 import { InspectorEmpty, InspectorLoading } from "./InspectorSection";
 
