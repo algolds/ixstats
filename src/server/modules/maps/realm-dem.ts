@@ -45,11 +45,12 @@ import {
   rasterVersionDir,
   rasterVersionExists,
 } from "./realm-rasters.storage";
-import { loadAltitudeBands, rasterizeBands } from "./realm-relief.bands";
+import { loadAltitudeBands, rasterizeBands, type BandsGrid } from "./realm-relief.bands";
 import type { ReliefSource } from "./realm-relief";
+import { bandsFingerprint, loadSynthesizedTerrain } from "./realm-terrain-store";
 
 /** Bump when the heights or tiles this code makes change, so every realm gets a new version on rebuild. */
-const DEM_REVISION = "dem-2";
+const DEM_REVISION = "dem-3";
 const LAYER = { id: DEM_LAYER_ID, label: "Elevation", kind: "dem" } as const;
 
 type DemDb = Pick<PrismaClient, "realm" | "mapLayer" | "$queryRaw">;
@@ -66,6 +67,13 @@ export interface DemPlan {
 
 export type DemEntry = RealmRasterLayer & { built: boolean; tiles: number };
 
+/** The band ramp with its detail: heights interpolated between band limits, never past a band's headroom. */
+function bandRamp(bands: BandsGrid): HeightGrid {
+  const grid = heightsFromBands(bands.zoneGrid, DEM_GRID_WIDTH, DEM_GRID_WIDTH / 2, bands.zones);
+  addDetail(grid, 1, bands);
+  return grid;
+}
+
 /** The realm's heights on the DEM grid, or null when the source holds none (no altitude bands). */
 export async function demGrid(
   db: DemDb,
@@ -77,14 +85,15 @@ export async function demGrid(
     addDetail(grid, 1);
     return grid;
   }
-  const bands = await rasterizeBands(
-    await loadAltitudeBands(db, realmId),
-    DEM_GRID_WIDTH,
-    DEM_GRID_WIDTH / 2
-  );
+  const features = await loadAltitudeBands(db, realmId);
+  const bands = await rasterizeBands(features, DEM_GRID_WIDTH, DEM_GRID_WIDTH / 2);
   if (!bands) return null;
-  const grid = heightsFromBands(bands.zoneGrid, DEM_GRID_WIDTH, DEM_GRID_WIDTH / 2, bands.zones);
-  addDetail(grid, 1, bands);
+  // A synthesized grid is valid only for the bands it was made from; edited bands fall back to the ramp
+  const stored = await loadSynthesizedTerrain(realmId, bandsFingerprint(features));
+  const grid =
+    stored?.width === DEM_GRID_WIDTH && stored.height === DEM_GRID_WIDTH / 2
+      ? stored
+      : bandRamp(bands);
   addSeaFloor(grid, bands.zoneGrid);
   return grid;
 }
@@ -116,7 +125,13 @@ export async function planRealmDem(
   const version = demVersion(grid);
   const dir = rasterVersionDir(realmId, DEM_LAYER_ID, version);
   if (!dir) throw new Error(`Not a valid realm id: ${realmId}`);
-  const entry = RealmRasterLayerSchema.parse({ ...LAYER, version, maxZoom: DEM_MAX_ZOOM });
+  const entry = RealmRasterLayerSchema.parse({
+    ...LAYER,
+    version,
+    maxZoom: DEM_MAX_ZOOM,
+    // Heights from bands (ramp or synthesized) are approximate; a generated world's cells are not
+    approximate: "cells" in source ? undefined : true,
+  });
   const current = stored.find((l) => l.id === DEM_LAYER_ID);
   const built = await rasterVersionExists(dir);
   return {
