@@ -2086,7 +2086,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
     - **Resting state**: Translucent acrylic (`65%/48%` light, `58%/48%` dark) with `blur(20px) saturate(180%)`, allowing background textures, auroras, and maps to blur through.
     - **Interactive state** (`:hover`, `:focus-within`, `:active`, `[data-expanded="true"]`): Solid frosted acrylic (`94%/88%` light, `92%/95%` dark) with sharpened specular rim lights, `blur(28px) saturate(200%)`, and elevated shadows.
     - Fluid Apple cubic-bezier timing curve (`cubic-bezier(0.16, 1, 0.3, 1)` over `350ms`).
-  - Updated `src/components/ui/dynamic-island.tsx` and [src/components/maps/core/MapDynamicIsland.tsx](src/components/maps/core/MapDynamicIsland.tsx) to attach `.dynamic-island-shell` and sync `data-expanded`.
+  - Updated `src/components/ui/dynamic-island.tsx` and `src/components/maps/core/MapDynamicIsland.tsx` to attach `.dynamic-island-shell` and sync `data-expanded`.
 - **Verification**:
   - Ran Jest unit test suite: **38 / 38 test suites passed (331 tests)**.
 
@@ -3788,16 +3788,16 @@ We refactored `MapDynamicIsland.tsx` (~824 lines) into a cleaner layout consisti
 
 ##### 2. Extracted Subcomponents
 
-- **[AuthSection.tsx](src/components/maps/core/components/AuthSection.tsx)**: Manages Clerk auth states, greeting prompts, and redirect mappings.
+- **`AuthSection.tsx`**: Manages Clerk auth states, greeting prompts, and redirect mappings.
 - **[MapSettingsPopover.tsx](src/components/maps/core/components/MapSettingsPopover.tsx)**: Renders options popover containing theme switches and projection dropdown controls.
 
 ##### 3. Extracted Utilities and Constants
 
-- **[dynamic-island-helpers.tsx](src/components/maps/core/utils/dynamic-island-helpers.tsx)**: Standardized animations springs (`SPRING`, `SPRING_SOFT`), type metadata representations (`TYPE_META`), greeting and clock formatters (`getGreeting`, `getTimeDisplay`), and a unified `FlagIcon` component.
+- **`dynamic-island-helpers.tsx`**: Standardized animations springs (`SPRING`, `SPRING_SOFT`), type metadata representations (`TYPE_META`), greeting and clock formatters (`getGreeting`, `getTimeDisplay`), and a unified `FlagIcon` component.
 
 ##### 4. Refactored Coordinator
 
-- Simplified [MapDynamicIsland.tsx](src/components/maps/core/MapDynamicIsland.tsx) to delegate all state and sub-render trees, reducing size to a clean ~250 lines focusing on outer glassmorphism transitions and layout placements.
+- Simplified `MapDynamicIsland.tsx` to delegate all state and sub-render trees, reducing size to a clean ~250 lines focusing on outer glassmorphism transitions and layout placements.
 
 ---
 
@@ -4040,7 +4040,7 @@ We resolved the following final list of bugs reported in the latest iteration:
 
 ##### Key Actions
 
-- **Layout Modification**: Hid/removed the Time and Date toggle button along with its adjacent vertical separator from the compact layout view inside [MapDynamicIsland.tsx](src/components/maps/core/MapDynamicIsland.tsx).
+- **Layout Modification**: Hid/removed the Time and Date toggle button along with its adjacent vertical separator from the compact layout view inside `MapDynamicIsland.tsx`.
 - **Pruned Unused Variables**: Removed `Clock` and `Calendar` imports from `lucide-react` and pruned all unused time-related fields (`timeDisplayMode`, `setTimeDisplayMode`, `ixTimeTimestamp`, `timeDisplay`) from the state destructuring block in the component.
 - **Verification**: Verified clean ESLint status and single-file compilation.
 
