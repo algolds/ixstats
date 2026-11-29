@@ -4,7 +4,8 @@
  * The chamfer ramp climbs linearly from each band's lower edge and so folds into a ridge line (a crease) wherever the
  * distances to the band below and above meet. Here the ramp's Laplacian is blurred, which turns each crease into a
  * smooth bump of curvature, and Poisson's equation is solved against it: the result keeps the ramp's overall rise but
- * its ridges are rounded. Band edges are held at the limit they share, so every band still ends where it must.
+ * its ridges are rounded. Where two bands meet each edge is held at its own limit (the lower band's ceiling and the
+ * higher band's floor, which canonical zones put 1 m apart), so every band still ends where it must.
  */
 import { heightsFromBands, type BandLimits, type HeightGrid } from "~/lib/worldgen/relief";
 
@@ -15,7 +16,7 @@ const BLUR_PASSES = 3;
 const OMEGA = 1.8;
 const ITERATIONS = 200;
 /** Land is never lower than this, in metres. */
-const MIN_LAND = 1;
+export const MIN_LAND = 1;
 
 /** Pixel roles in the solve (a sea pixel keeps the zero it starts with). */
 const FREE = 1;
@@ -227,8 +228,8 @@ export function clampToBands(bands: BandLimits, u: Float32Array): void {
 
 /**
  * Heights from altitude bands without the ramp's creases: the ramp's smoothed curvature solved for, each band edge
- * held at its shared limit, every land pixel inside its band and at least 1 m. Sea is 0. The grid is `width` wide
- * and `width / 2` high; x wraps across the antimeridian.
+ * held at its own band limit (floor or ceiling), every land pixel inside its band and at least 1 m. Sea is 0. The grid
+ * is `width` wide and `width / 2` high; x wraps across the antimeridian.
  */
 export function bandBaseField(bands: BandLimits, width: number): HeightGrid {
   const height = width / 2;

@@ -8,7 +8,7 @@
 import { kmPerDegree } from "~/lib/maps/planet";
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
 import { buildNoiseConfig, fractalNoise, ridgedNoise } from "~/lib/worldgen/v2/helpers/noise";
-import { bandLimitsAt } from "./band-field";
+import { bandLimitsAt, MIN_LAND } from "./band-field";
 
 /** Strength of the domain warp, in unit-sphere radians. */
 const WARP = 0.15;
@@ -25,8 +25,6 @@ const RIDGE_BLEND_METRES = 300;
 const SPAN_SHARE = 0.35;
 const LACUNARITY = 2.1;
 const PERSISTENCE = 0.5;
-/** Land is never lower than this, in metres. */
-const MIN_LAND = 1;
 const DEG = Math.PI / 180;
 
 /** The planet's circumference in km. */

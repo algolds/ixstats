@@ -41,7 +41,7 @@ export interface Channels {
 
 /**
  * A run into a higher band shorter than this, in km along the river, that comes back to the level it left is a blip
- * of the drawing and not a conflict: it stays in the channel and is carved flat at the band limit it shares.
+ * of the drawing and not a conflict: it stays in the channel and is carved flat at the floor of its own band.
  */
 export const BLIP_KM = 15;
 
@@ -306,7 +306,8 @@ export function traceRivers(
  * inside its band: it is non-increasing, falling 0.5 m a pixel and flat at the floor where it would otherwise leave the
  * band. A pixel is never raised. A step up to a higher band follows a sea gap (conflicts are not in `order`), where
  * `splitRiver` starts a new stretch, so the profile starts afresh there; or it is a blip (`flat`), carved flat at its
- * band's floor, which is the bed's one rise: the lower band's ceiling is below it, so a blip cannot be crossed lower.
+ * band's floor, which is the bed's one rise: the lower band's ceiling is below that floor (canonical zones leave 1 m
+ * between them), so a blip cannot be crossed lower.
  * Run after the base field and detail, which it reads.
  */
 export function carveChannels(grid: HeightGrid, bands: BandLimits, channels: Channels): void {
@@ -319,7 +320,7 @@ export function carveChannels(grid: HeightGrid, bands: BandLimits, channels: Cha
       if (limits === null) continue;
       const level = levelAt(bands, pixel);
       if (level > previousLevel && channels.flat[pixel] === 0) previous = Infinity;
-      // A blip is carved flat at its band's floor: the lower band's ceiling, the limit it shares with the river's level
+      // A blip is carved flat at its own band's floor, the lowest the river's level allows there
       const bed =
         channels.flat[pixel] === 1
           ? Math.min(metres[pixel]!, landFloor(limits.floor))
