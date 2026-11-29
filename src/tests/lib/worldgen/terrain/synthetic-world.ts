@@ -17,7 +17,8 @@ const WEST = { lng: -90, lat: 10 };
 const EAST = { lng: 70, lat: -10 };
 /** The lowland that no band lets drain: band 1 inside band 3, on the east continent. */
 export const POND = { lng: 70, lat: 12, radius: 6 };
-const LAKE = { lng: -90 - 44, lat: 10, radius: 3 };
+/** A lake: band 1 inside band 3 on the west continent, so without `lakes` it would be a basin like the pond. */
+export const LAKE = { lng: -90 - 19, lat: 10, radius: 3 };
 
 /** Longitude and latitude of the centre of pixel `i` on a grid `width` wide. */
 export function centreOf(i: number, width: number): { lng: number; lat: number } {
@@ -38,7 +39,8 @@ function levelAt(p: { lng: number; lat: number }): number {
   const r = Math.min(degrees(p, WEST), degrees(p, EAST)) / RADIUS;
   if (r >= 1) return 0;
   const level = r < 0.25 ? 4 : r < 0.5 ? 3 : r < 0.75 ? 2 : 1;
-  return degrees(p, POND) < POND.radius ? 1 : level;
+  const lowland = degrees(p, POND) < POND.radius || degrees(p, LAKE) < LAKE.radius;
+  return lowland ? 1 : level;
 }
 
 export function bandsAt(width: number): BandLimits {
