@@ -37,6 +37,8 @@ interface Tier {
   pendingById: string | null;
   pendingMwAuthor: string | null;
   lastRevisionId: string | null;
+  lastDeclaredBase: string | null;
+  lastDeclaredCommonCore: boolean | null;
 }
 interface TierEvent {
   articleId: string;
@@ -146,6 +148,8 @@ jest.mock("~/server/db", () => {
             pendingById: null,
             pendingMwAuthor: null,
             lastRevisionId: null,
+            lastDeclaredBase: null,
+            lastDeclaredCommonCore: null,
           });
           count += 1;
         }
@@ -241,6 +245,8 @@ function seedTier(overrides: Partial<Tier> = {}): void {
     pendingById: null,
     pendingMwAuthor: null,
     lastRevisionId: null,
+    lastDeclaredBase: null,
+    lastDeclaredCommonCore: null,
     ...overrides,
   });
 }
@@ -460,8 +466,11 @@ describe("evaluateTier", () => {
       pendingCommonCore: "remove",
     });
 
-    store.tiers.get(ARTICLE)!.lastRevisionId = null;
-    store.revisions.at(-1)!.authorId = "uS";
+    store.tiers.clear();
+    store.revisions = [];
+    seedTier({ commonCoreRatified: true, ratifiedById: "uS", ratifiedAt: new Date() });
+    addRevision("[[Category:Common Core]] text");
+    addRevision("text", { authorId: "uS" });
     await evaluateTier(ARTICLE);
     expect(store.tiers.get(ARTICLE)).toMatchObject({
       commonCoreRatified: false,
@@ -559,6 +568,125 @@ describe("evaluateTier", () => {
       baseTier: "canon",
       pendingBaseTier: "draft",
       pendingAwaiting: [],
+    });
+  });
+});
+
+describe("a declaration is a change from what the previous revision declared", () => {
+  /** A sole-owner page (Aland) where a stranger tags it Non-canon and the owner rejects the tag. */
+  async function rejectedStrangerTag(): Promise<void> {
+    seedTier();
+    addRevision("Text. [[Category:Aland]]");
+    addRevision("{{NonCanon}} Text. [[Category:Aland]]", { authorId: "uX" });
+    await evaluateTier(ARTICLE);
+    await rejectPendingTier(ARTICLE, "uA", "Not canon-breaking");
+  }
+
+  it("keeps a stranger's pending tag pending through the owner's typo fix, which does not adopt it", async () => {
+    seedTier();
+    addRevision("Text. [[Category:Aland]]");
+    addRevision("{{NonCanon}} Text. [[Category:Aland]]", { authorId: "uX" });
+    await evaluateTier(ARTICLE);
+    const before = { ...store.tiers.get(ARTICLE)! };
+
+    addRevision("{{NonCanon}} Text, typo fixed. [[Category:Aland]]", { authorId: "uA" });
+    await expect(evaluateTier(ARTICLE)).resolves.toBe("recorded");
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "canon",
+      pendingBaseTier: "non_canon",
+      pendingAwaiting: ["a"],
+      pendingById: "uX",
+      pendingRevisionId: before.pendingRevisionId,
+    });
+    expect(eventKinds()).toEqual(["declared"]);
+  });
+
+  it("does not put a rejected tag in force when the sole owner edits the page next", async () => {
+    await rejectedStrangerTag();
+    const events = store.events.length;
+
+    addRevision("{{NonCanon}} Text, typo fixed. [[Category:Aland]]", { authorId: "uA" });
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "canon",
+      pendingBaseTier: "non_canon",
+      pendingAwaiting: [],
+    });
+    expect(store.events).toHaveLength(events);
+  });
+
+  it("does not queue a rejected tag again when a stranger edits the page next", async () => {
+    await rejectedStrangerTag();
+    const events = store.events.length;
+
+    addRevision("{{NonCanon}} More text. [[Category:Aland]]", { authorId: "uX" });
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({ pendingBaseTier: "non_canon", pendingAwaiting: [] });
+    expect(store.events).toHaveLength(events);
+    expect(await listTierQueue("uA")).toEqual([]);
+  });
+
+  it("treats a changed tag after a rejection as a new declaration", async () => {
+    await rejectedStrangerTag();
+
+    addRevision("{{FutureLore}} Text. [[Category:Aland]]", { authorId: "uX" });
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "canon",
+      pendingBaseTier: "future",
+      pendingAwaiting: ["a"],
+      lastDeclaredBase: "future",
+    });
+    expect(store.events.at(-1)).toMatchObject({ kind: "declared", toTier: "future" });
+  });
+
+  it("lets the owner put a different tier in force after a rejection, and withdraws the old pending tag", async () => {
+    await rejectedStrangerTag();
+
+    addRevision("{{WIP}} Text. [[Category:Aland]]", { authorId: "uA" });
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "draft",
+      pendingBaseTier: null,
+      lastDeclaredBase: "draft",
+    });
+  });
+
+  it("remembers a Common Core marker a steward declined, so the next edit does not queue it again", async () => {
+    seedTier();
+    addRevision("Text.");
+    addRevision("[[Category:Common Core]] Text.", { authorId: "uX" });
+    await evaluateTier(ARTICLE);
+    await stewardRule(ARTICLE, "uS", false, "Not yet");
+    const events = store.events.length;
+
+    addRevision("[[Category:Common Core]] Text, typo fixed.", { authorId: "uX" });
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      pendingCommonCore: null,
+      commonCoreRatified: false,
+      lastDeclaredCommonCore: true,
+    });
+    expect(store.events).toHaveLength(events);
+  });
+
+  it("falls back to the pending tier for a row older than the remembered declaration", async () => {
+    seedTier({ pendingBaseTier: "non_canon", pendingAwaiting: ["a"], lastRevisionId: "r0" });
+    addRevision("{{NonCanon}} Text. [[Category:Aland]]");
+    addRevision("{{NonCanon}} Text, typo fixed. [[Category:Aland]]", { authorId: "uA" });
+
+    await evaluateTier(ARTICLE);
+
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "canon",
+      pendingBaseTier: "non_canon",
+      lastDeclaredBase: "non_canon",
     });
   });
 });

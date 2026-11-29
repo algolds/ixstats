@@ -428,7 +428,8 @@ model WikiLink {
   anchorText      String?      // Label displayed on the link
   sectionAnchor   String?      // #Heading anchor
   isExternal      Boolean      @default(false)
-  /// True when the link sits in running prose, not in an infobox, navbox, list or template; only prose links carry a why-chain.
+  /// True when the link is written in the page's own wikitext, including one in an infobox parameter on the page itself (the
+  /// page's own `linkTargets`); only links a template adds (a navbox, a list template) are not prose. Only prose links carry a why-chain.
   isProse         Boolean      @default(false)
   createdAt       DateTime     @default(now())
 
@@ -878,6 +879,12 @@ model LorePageTier {
   pendingById        String?     // the user who made that revision
   pendingMwAuthor    String?     // its MediaWiki author name when no user matches
   lastRevisionId     String?     // the last revision whose markers were read
+  /// The base tier and Common Core flag the last revision read declared, whatever was decided about them. A revision is a
+  /// declaration (and can put a change in force or pending) only when it differs from these: a rejected or still pending
+  /// marker that later edits merely keep is not declared again. Null on a row older than the columns; the service then reads
+  /// the pending tier, else the tier in force.
+  lastDeclaredBase       String?
+  lastDeclaredCommonCore Boolean?
   updatedAt          DateTime    @updatedAt
 
   @@index([pendingBaseTier])

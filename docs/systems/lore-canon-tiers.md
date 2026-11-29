@@ -20,6 +20,8 @@ With several markers the lowest tier wins (WIP plus NonCanon is `non_canon`). Co
 
 A tier is recorded when a page is rendered (`renderArticle` calls `evaluateTier` after every stored render), so classic edits (auto-sync then render) and WikiOS saves share one path. A revision already read (`lastRevisionId`) writes nothing.
 
+A revision only *declares a change* when its base tier, or its Common Core flag, differs from what the previous revision declared (`lastDeclaredBase`, `lastDeclaredCommonCore` on `lore_page_tiers`; for a row older than those columns the pending tier, else the tier in force). The remembered declaration is updated by every revision whatever was decided. So a marker an owner rejected stays on the page without being declared again: the next edit, by anyone, neither puts it in force nor queues it a second time, and an owner's typo fix does not adopt a stranger's pending tag. A real change (the tag removed, or a different tag) is a new declaration. Several revisions that land before one render are read as one: the newest is compared with the last one read, and its editor is the one whose rights apply.
+
 ## 2. Who may change a tier
 
 A page's nations are the default-realm countries whose name matches one of its categories, plus the country whose `wikiPageTitle` is the page. They are read from the revision **before** the edit, so adding your own nation's category in the same edit that changes the tier gives you no rights over it. The editor is the revision's MediaWiki author, mapped through an approved `wiki_name_claims` row to a user (a WikiOS save already knows the user). An owner holds the page's nation as `User.countryId` or through the nation's `country_lore_authors` team. A steward holds the `lore.steward` permission (admins count as stewards).
@@ -58,7 +60,7 @@ Selects published ixwiki pages whose wikitext contains `[[` and that have **no p
 
 ### `backfill-canon-tiers.ts`
 
-For every main-namespace ixwiki page with no tier record, writes `baseTier = declaredTier(...).base` in force from the newest live revision, sets `lastRevisionId` to that revision and records a `grandfathered` event. No banner changes meaning. A page that declares Common Core also gets `pendingCommonCore = "add"` (and a note on its event): it stays Canon and waits for a steward, which gives the stewards a ready queue. Idempotent; a page already recorded, including one the render path recorded meanwhile, is left alone. `--dry-run` prints the counts it would write. A page with no live revision has nothing to read and is reported as `no revision`.
+For every main-namespace ixwiki page with no tier record, writes `baseTier = declaredTier(...).base` in force from the newest live revision, sets `lastRevisionId` and the remembered declaration (`lastDeclaredBase`, `lastDeclaredCommonCore`) from that revision and records a `grandfathered` event. No banner changes meaning. A page that declares Common Core also gets `pendingCommonCore = "add"` (and a note on its event): it stays Canon and waits for a steward, which gives the stewards a ready queue. Idempotent; a page already recorded, including one the render path recorded meanwhile, is left alone. `--dry-run` prints the counts it would write. A page with no live revision has nothing to read and is reported as `no revision`.
 
 ### `lore-health.ts`
 
@@ -75,7 +77,7 @@ Read-only `$queryRaw`. Prints each metric with its count, or JSON with `--json`:
 
 Production is the owner's; each step is run by hand, in order. Steps 5 and 6 are safe to stop and run again.
 
-1. **Migration SQL.** Apply `prisma/migrations/20261120120000_lore_canon_tiers/migration.sql` to the production database. It is additive and idempotent. It creates `lore_page_tiers` and `lore_tier_events`, adds `wiki_links.isProse`, creates the `lore.steward` permission (it does not grant it), and builds the index `wiki_articles(source, redirectTargetSlug)` that why-chains use to find the redirects into a page. The index build takes a short write lock on `wiki_articles`; run it when nobody is saving.
+1. **Migration SQL.** Apply `prisma/migrations/20261120120000_lore_canon_tiers/migration.sql` to the production database. It is additive and idempotent. It creates `lore_page_tiers` (with its `lastDeclaredBase` and `lastDeclaredCommonCore` columns; a database that has the table from an earlier run gets them by `ADD COLUMN IF NOT EXISTS`) and `lore_tier_events`, adds `wiki_links.isProse`, creates the `lore.steward` permission (it does not grant it), and builds the index `wiki_articles(source, redirectTargetSlug)` that why-chains use to find the redirects into a page. The index build takes a short write lock on `wiki_articles`; run it when nobody is saving.
 2. **Grant `lore.steward`** to the steward role in `/admin` roles. Admins count as stewards without it.
 3. **Deploy** the release that carries the canon tier, why-chain and queue code.
 4. **`bun scripts/wiki-os/backfill-redirects.ts`** (`--dry-run` first). Brings classic's redirects in so the next step resolves them.

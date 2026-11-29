@@ -18,10 +18,16 @@ CREATE TABLE IF NOT EXISTS "lore_page_tiers" (
     "pendingById" TEXT,
     "pendingMwAuthor" TEXT,
     "lastRevisionId" TEXT,
+    "lastDeclaredBase" TEXT,
+    "lastDeclaredCommonCore" BOOLEAN,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "lore_page_tiers_pkey" PRIMARY KEY ("articleId")
 );
+
+-- A database that already has the table from an earlier run of this file gets the declaration columns here
+ALTER TABLE "lore_page_tiers" ADD COLUMN IF NOT EXISTS "lastDeclaredBase" TEXT;
+ALTER TABLE "lore_page_tiers" ADD COLUMN IF NOT EXISTS "lastDeclaredCommonCore" BOOLEAN;
 
 -- CreateTable
 CREATE TABLE IF NOT EXISTS "lore_tier_events" (

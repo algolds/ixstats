@@ -27,6 +27,7 @@ import {
   pendingChange,
   type BaseTier,
   type CanonTier,
+  type Declaration,
   type DeclaredTier,
   type TierDecision,
   type TierEditor,
@@ -95,14 +96,19 @@ interface TierFields {
   pendingRevisionId: string | null;
   pendingById: string | null;
   pendingMwAuthor: string | null;
+  /** What the last revision read declared, whatever was decided about it (see `LorePageTier.lastDeclaredBase`). */
+  lastDeclaredBase: BaseTier | null;
+  lastDeclaredCommonCore: boolean | null;
 }
 
-interface TierRow extends Omit<TierFields, "baseTier" | "pendingBaseTier" | "pendingCommonCore"> {
+interface TierRow
+  extends Omit<TierFields, "baseTier" | "pendingBaseTier" | "pendingCommonCore" | "lastDeclaredBase"> {
   articleId: string;
   baseTier: string;
   pendingBaseTier: string | null;
   pendingCommonCore: string | null;
   lastRevisionId: string | null;
+  lastDeclaredBase: string | null;
 }
 
 function asBaseTier(value: string): BaseTier {
@@ -124,6 +130,8 @@ function fieldsOf(row: TierRow): TierFields {
     pendingRevisionId: row.pendingRevisionId,
     pendingById: row.pendingById,
     pendingMwAuthor: row.pendingMwAuthor,
+    lastDeclaredBase: row.lastDeclaredBase === null ? null : asBaseTier(row.lastDeclaredBase),
+    lastDeclaredCommonCore: row.lastDeclaredCommonCore,
   };
 }
 
@@ -138,6 +146,8 @@ const NO_RECORD: TierFields = {
   pendingRevisionId: null,
   pendingById: null,
   pendingMwAuthor: null,
+  lastDeclaredBase: null,
+  lastDeclaredCommonCore: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -289,6 +299,7 @@ function planBase(
   events: PendingEvent[]
 ): boolean {
   const { tier, status, awaiting } = decision;
+  if (status === "carried") return false;
   if (status === "unchanged") {
     if (prev.pendingBaseTier !== null) {
       clearBasePending(next);
@@ -322,6 +333,7 @@ function planCommonCore(
   change: TierDecision["commonCore"],
   events: PendingEvent[]
 ): boolean {
+  if (change === "carried") return false;
   if (change === "none") {
     // The declaration this pending change answered is gone.
     if (prev.pendingCommonCore !== null) {
@@ -441,15 +453,42 @@ async function loadInputs(title: string, current: CurrentRevision): Promise<Revi
   };
 }
 
+/**
+ * What the previous revision declared, which the new revision is compared with: the row's remembered declaration; for
+ * a row older than that column, the pending change (it is what the last declaring revision asked for), else the tier in
+ * force; for a page with no record yet, its previous revision's base tier (the markers already in force before the
+ * first-run scan) and no Common Core, which is what the grandfather backfill would put in the stewards' queue.
+ */
+function rememberedDeclaration(row: TierRow | null, before: TierState | null): Declaration {
+  if (!row) return { base: before?.baseTier ?? "canon", commonCore: false };
+  const fields = fieldsOf(row);
+  const pendingCore = fields.pendingCommonCore;
+  return {
+    base: fields.lastDeclaredBase ?? fields.pendingBaseTier ?? fields.baseTier,
+    commonCore:
+      fields.lastDeclaredCommonCore ??
+      (pendingCore === null ? fields.commonCoreRatified : pendingCore === "add"),
+  };
+}
+
 /** What the revision does to the page's record as it stands now (`row` null: the page has no record yet). */
 function planForRevision(inputs: RevisionInputs, row: TierRow | null): Plan {
   const { who, declared, parentDeclared, firstRevision, pageNations } = inputs;
   const before = stateBefore(row, parentDeclared, firstRevision);
-  const decision = decideTierChange({ current: before, declared, editor: who.editor, pageNations });
+  const remembered = rememberedDeclaration(row, before);
+  const decision = decideTierChange({
+    current: before,
+    declared,
+    remembered,
+    editor: who.editor,
+    pageNations,
+  });
   const prev = row ? fieldsOf(row) : { ...NO_RECORD, baseTier: before?.baseTier ?? "canon" };
   const plan = planRevision(prev, decision, firstRevision && !row, who);
+  plan.next.lastDeclaredBase = declared.base;
+  plan.next.lastDeclaredCommonCore = declared.commonCore;
   // A page with no record yet whose tier did not change: its markers were already in force before this scan.
-  if (!row && parentDeclared && plan.events.length === 0 && decision.base.status === "unchanged") {
+  if (!row && parentDeclared && plan.events.length === 0 && decision.base.status === "carried") {
     plan.events.push({ kind: "grandfathered", fromTier: null, toTier: plan.next.baseTier });
   }
   return plan;

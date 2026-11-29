@@ -9,10 +9,14 @@ import { scanTemplates } from "~/lib/wiki-os/wikitext/template-parser";
 export type CanonTier = "common_core" | "canon" | "draft" | "future" | "non_canon";
 export type BaseTier = Exclude<CanonTier, "common_core">;
 
-export interface DeclaredTier {
+/** What a revision's markers say, without the markers themselves. */
+export interface Declaration {
   base: BaseTier;
   /** The page is in the Common Core category; it counts only once a steward ratifies it. */
   commonCore: boolean;
+}
+
+export interface DeclaredTier extends Declaration {
   /** The markers found, as written (template names, then categories), in page order. */
   markers: string[];
 }
@@ -118,12 +122,23 @@ export interface TierState {
   commonCoreRatified: boolean;
 }
 
-export type CommonCoreChange = "none" | "ratification_needed" | "removed" | "removal_pending";
+/** `carried`: the revision keeps the Common Core marker the previous one declared, so nothing is decided again. */
+export type CommonCoreChange =
+  | "carried"
+  | "none"
+  | "ratification_needed"
+  | "removed"
+  | "removal_pending";
 
 export interface TierDecision {
   base: {
     tier: BaseTier;
-    status: "unchanged" | "in_force" | "pending";
+    /**
+     * `carried`: the revision keeps the tier the previous one declared, so nothing is decided again (a marker that
+     * was rejected, or is still pending, stays exactly as it is). `unchanged`: a new declaration of the tier already in
+     * force, which withdraws a pending change.
+     */
+    status: "carried" | "unchanged" | "in_force" | "pending";
     /** Nation ids that still have to accept; empty while pending means the stewards' queue. */
     awaiting: string[];
   };
@@ -148,8 +163,10 @@ function authority(editor: TierEditor, pageNations: readonly string[]): Authorit
 function commonCoreChange(
   current: TierState | null,
   declaresCommonCore: boolean,
+  remembered: boolean,
   isSteward: boolean
 ): CommonCoreChange {
+  if (declaresCommonCore === remembered) return "carried";
   const ratified = current?.commonCoreRatified ?? false;
   if (declaresCommonCore) return ratified ? "none" : "ratification_needed";
   if (!ratified) return "none";
@@ -159,18 +176,28 @@ function commonCoreChange(
 /**
  * Whether a revision's declared tier takes effect, waits for the page's other nations, or goes to the stewards
  * (docs/superpowers/specs/2026-11-20-lore-groundwork-design.md, "Effective tier"). `current` is null on a page's
- * first revision. Pure.
+ * first revision. `remembered` is what the previous revision declared: a revision only *changes* the declared tier
+ * when it differs from that, so a marker an owner rejected, or one still waiting, is not declared again by the next edit
+ * (and an owner's typo fix does not adopt a stranger's pending tag). Pure.
  */
 export function decideTierChange(input: {
   current: TierState | null;
   declared: DeclaredTier;
+  remembered: Declaration;
   editor: TierEditor;
   pageNations: readonly string[];
 }): TierDecision {
-  const { current, declared, editor, pageNations } = input;
-  const commonCore = commonCoreChange(current, declared.commonCore, editor.isSteward);
+  const { current, declared, remembered, editor, pageNations } = input;
+  const commonCore = commonCoreChange(
+    current,
+    declared.commonCore,
+    remembered.commonCore,
+    editor.isSteward
+  );
   const tier = declared.base;
   if (current === null) return { base: { tier, status: "in_force", awaiting: [] }, commonCore };
+  if (remembered.base === tier)
+    return { base: { tier, status: "carried", awaiting: [] }, commonCore };
   if (current.baseTier === tier)
     return { base: { tier, status: "unchanged", awaiting: [] }, commonCore };
 

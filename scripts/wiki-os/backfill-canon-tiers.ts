@@ -65,6 +65,9 @@ async function writeBatch(plans: readonly Plan[]): Promise<Plan[]> {
         pendingAwaiting: [],
         pendingCommonCore: plan.commonCore ? "add" : null,
         lastRevisionId: plan.revisionId,
+        // What this revision declares is the page's remembered declaration, so the next edit is compared with it
+        lastDeclaredBase: plan.baseTier,
+        lastDeclaredCommonCore: plan.commonCore,
       })),
       skipDuplicates: true,
     });
@@ -88,7 +91,7 @@ function tally(counts: Counts, plans: readonly Plan[]): void {
   }
 }
 
-async function grandfather(dryRun: boolean): Promise<Counts> {
+export async function grandfather(dryRun: boolean): Promise<Counts> {
   const resolve = await templateResolver();
   const counts: Counts = {
     canon: 0,
