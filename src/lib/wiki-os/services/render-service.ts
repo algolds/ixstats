@@ -24,12 +24,14 @@
 
 import { Prisma } from "@prisma/client";
 import { db } from "~/server/db";
+import { proseTargets } from "~/lib/lore/prose-links";
 import { sanitizeWikiArticleHtml } from "~/lib/utils/sanitize-html";
 import { renderArticleViaMediaWiki, type RenderMetadata } from "../adapters/mediawiki/parsoid";
 import { CategoryService } from "../core/category-service";
 import { LinkGraphService } from "../core/link-graph-service";
 import { canonicalizeTitle } from "../core/title";
 import { isWikiosV1Enabled } from "~/lib/wiki-os/v1-switch";
+import { evaluateTier } from "./canon-tier-service";
 import { loopbackRendererMissing } from "~/lib/wiki-os/config";
 import {
   CURRENT_REVISION,
@@ -135,7 +137,7 @@ function reportsAnything(metadata: RenderMetadata): boolean {
  * it is.
  */
 async function persistRenderMetadata(
-  article: { id: string; title: string; source: string; status: string },
+  article: { id: string; title: string; source: string; status: string; wikitext: string },
   metadata: RenderMetadata
 ): Promise<void> {
   const { id: articleId, source } = article;
@@ -149,8 +151,10 @@ async function persistRenderMetadata(
 
   await db.$transaction(
     async (tx) => {
-      if (metadata.links)
-        await LinkGraphService.replaceLinks(tx, articleId, source, metadata.links);
+      if (metadata.links) {
+        const prose = proseTargets(article.wikitext, source);
+        await LinkGraphService.replaceLinks(tx, articleId, source, metadata.links, prose);
+      }
       if (metadata.templates) {
         await LinkGraphService.replaceTemplateLinks(tx, articleId, metadata.templates);
       }
@@ -169,6 +173,17 @@ async function persistRenderMetadata(
       });
     },
     { maxWait: 10_000, timeout: 30_000 }
+  );
+}
+
+/**
+ * Reads the page's newest revision for the canon tier it declares (a no-op for one already read). Runs after every
+ * stored render, whatever MediaWiki reported, so a revision that removes the last marker from a plain page counts;
+ * a failure here never costs the page its render.
+ */
+async function recordCanonTier(articleId: string, title: string): Promise<void> {
+  await evaluateTier(articleId).catch((error) =>
+    console.warn(`[WikiOS:render] Recording the canon tier of "${title}" failed:`, error)
   );
 }
 
@@ -229,6 +244,7 @@ export async function renderArticle(articleId: string): Promise<RenderResult> {
             )
         );
       }
+      await recordCanonTier(articleId, article.title);
       return { ok: true };
     }
   }

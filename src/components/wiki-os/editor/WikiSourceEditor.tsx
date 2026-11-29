@@ -41,6 +41,7 @@ import { useWikiEditorState } from "./hooks/useWikiEditorState";
 import { EditorModalProvider } from "./context/EditorModalContext";
 import { WikiSourceToolbar } from "./components/WikiSourceToolbar";
 import { WikiEditorSavePanel } from "./components/WikiEditorSavePanel";
+import { EditorLorePanel } from "./components/EditorLorePanel";
 import { WikiEditorModalHost } from "./components/WikiEditorModalHost";
 import { WikiEditorStatusBar } from "./components/WikiEditorStatusBar";
 
@@ -422,6 +423,8 @@ export function WikiSourceEditor({
           insertAtLine={insertAtLine}
           handleInsertStashedImage={(filename) => insertAtCursor(`[[File:${filename}|thumb|]]`)}
         />
+
+        <EditorLorePanel title={title} />
 
         <WikiEditorSavePanel
           showSavePanel={state.showSavePanel}

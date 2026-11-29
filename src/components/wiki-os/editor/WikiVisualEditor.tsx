@@ -13,6 +13,7 @@ import { useWikiEditorState } from "./hooks/useWikiEditorState";
 import { useWikiVisualFormatting } from "./hooks/useWikiVisualFormatting";
 import { WikiVisualToolbar } from "./components/WikiVisualToolbar";
 import { WikiEditorSavePanel } from "./components/WikiEditorSavePanel";
+import { EditorLorePanel } from "./components/EditorLorePanel";
 import { WikiEditorModalHost } from "./components/WikiEditorModalHost";
 import { WikiEditorStatusBar } from "./components/WikiEditorStatusBar";
 import { EditorModalProvider } from "./context/EditorModalContext";
@@ -319,6 +320,7 @@ export function WikiVisualEditor({
           compact={compactToolbar}
         />
 
+        {bare ? null : <EditorLorePanel title={title} />}
         {bare ? null : (
           <WikiEditorSavePanel
             showSavePanel={state.showSavePanel}

@@ -373,6 +373,8 @@ describe("a member edits Caphiria and readers see the new page", () => {
 
     await editing().saveWikitext({ title: "caphiria", wikitext: V2, baseRevisionRef: "5001" });
     expect(tables.wikiArticle.rows.map((row) => row.title)).toEqual(["Caphiria"]);
+    // the save's background render reads revisions too (the canon tier), so it ends before the one-shot failure is armed
+    await settle();
 
     // a head that cannot be read still leaves the editor the text, with no reference to save against
     const down = jest

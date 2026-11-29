@@ -22,6 +22,8 @@ import { TocButton } from "./ArticleToc";
 import { EditorialMastheadHeader } from "./headers/EditorialMastheadHeader";
 import { WatchButton } from "./WatchButton";
 import { AwardTrophyLinks } from "./AwardTrophyLinks";
+import { WhyChainLine } from "./WhyChainLine";
+import { PageTierBadge } from "./CanonTierBadge";
 import { focusRing } from "~/components/ui/button";
 
 type ArticleThemeColors =
@@ -437,6 +439,12 @@ export function WikiOSHeader({
                 </PopoverContent>
               </Popover>
             )}
+          </div>
+
+          {/* Where the page sits on a nation's chain, and its canon tier when it is not plain canon */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+            <WhyChainLine title={title} source={wikiSource} />
+            <PageTierBadge title={title} source={wikiSource} />
           </div>
         </div>
       </div>

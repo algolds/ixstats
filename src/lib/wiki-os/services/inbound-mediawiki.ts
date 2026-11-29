@@ -277,6 +277,33 @@ export async function fetchRecentChangesPage(
   };
 }
 
+const redirectTitlesSchema = z.object({
+  query: z.object({ allpages: z.array(z.looseObject({ title: z.string() })) }).optional(),
+  continue: continueSchema.optional(),
+});
+
+/** One `list=allpages` request over the redirects of one namespace (500 titles at most). */
+export async function fetchRedirectTitlesPage(
+  namespace: number,
+  params: Record<string, string>
+): Promise<ListPage<string>> {
+  const data = await mediaWikiGet(
+    {
+      action: "query",
+      list: "allpages",
+      apnamespace: String(namespace),
+      apfilterredir: "redirects",
+      aplimit: "500",
+      ...params,
+    },
+    redirectTitlesSchema
+  );
+  return {
+    entries: (data.query?.allpages ?? []).map((page) => plainTitle(page.title)),
+    next: data.continue ?? null,
+  };
+}
+
 const logEventsSchema = z.object({
   query: z
     .object({

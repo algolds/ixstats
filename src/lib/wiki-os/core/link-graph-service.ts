@@ -4,7 +4,8 @@
  * Maintains the directed graph in `wiki_links` and the transclusion and file-use tables, and
  * delivers O(1) indexed backlink lookups. The data is MediaWiki's own: the render service hands over
  * what `action=parse` reported for an article's links, templates and images, and each `replace*` call
- * swaps that article's whole set inside the transaction it is given. Nothing here reads wikitext.
+ * swaps that article's whole set inside the transaction it is given. Nothing here reads wikitext (the render
+ * service tells `replaceLinks` which of the links the page's own text contains).
  */
 
 import type { Prisma } from "@prisma/client";
@@ -56,13 +57,15 @@ export class LinkGraphService {
    * Replace the article's outgoing links with the ones the render reported (`links` of `action=parse`:
    * title with its namespace prefix). A link to a page that is not an article (a file, a category, a
    * special page) is not a link between articles; a target that does not exist is a red link
-   * (`targetArticleId` null). Resolves to the number of links stored.
+   * (`targetArticleId` null). `proseTitles`: the canonical titles the page's own wikitext links to; those links
+   * are stored with `isProse`. Resolves to the number of links stored.
    */
   static async replaceLinks(
     tx: Prisma.TransactionClient,
     articleId: string,
     source: string,
-    links: ReadonlyArray<{ title: string }>
+    links: ReadonlyArray<{ title: string }>,
+    proseTitles: ReadonlySet<string>
   ): Promise<number> {
     const targets = new Map<string, CanonicalTitle>();
     for (const link of links) {
@@ -82,6 +85,7 @@ export class LinkGraphService {
       targetTitle: target.title,
       targetArticleId: ids.get(target.title) ?? null,
       isExternal: false,
+      isProse: proseTitles.has(target.title),
     }));
     for (const batch of inBatches(rows)) {
       await tx.wikiLink.createMany({ data: batch, skipDuplicates: true });

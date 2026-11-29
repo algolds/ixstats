@@ -9,6 +9,8 @@ import type { ArticleHeaderProps } from "../ArticleHeader";
 import { Popover, PopoverTrigger, PopoverContent } from "~/components/ui/popover";
 import { WatchButton } from "../WatchButton";
 import { TocButton } from "../ArticleToc";
+import { WhyChainLine } from "../WhyChainLine";
+import { PageTierBadge } from "../CanonTierBadge";
 import { AwardTrophyLinks } from "../AwardTrophyLinks";
 import { assetUrl } from "~/lib/base-path";
 
@@ -168,6 +170,12 @@ export function EditorialMastheadHeader({
         <h1 className="text-large-title text-label lg:text-display">{title.replace(/_/g, " ")}</h1>
         <WatchButton title={title} wikiSource={wikiSource} />
         <TocButton tocLength={tocLength} onClick={onTocClick} />
+      </div>
+
+      {/* Where the page sits on a nation's chain, and its canon tier when it is not plain canon */}
+      <div className="-mt-2 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+        <WhyChainLine title={title} source={wikiSource} />
+        <PageTierBadge title={title} source={wikiSource} />
       </div>
 
       {/* Metadata & Awards Ledger */}

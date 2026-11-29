@@ -22,6 +22,7 @@
  *  - repository-files:      image repository file browser (paged wiki, forum and own-upload files)
  *  - sister:                live Template:Sister embeds of IIWiki and AltHistory pages (sisterEmbed)
  *  - iiwiki:                the IIWiki admin panel (switch, breaker reset, live test)
+ *  - canon:                 canon tiers and why-chains (loreContext, tier queue, owner and steward actions)
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { wikiosPageContentRouter } from "./page-content";
@@ -41,6 +42,7 @@ import { wikiosBotPasswordsRouter } from "./bot-passwords";
 import { wikiosRepositoryFilesRouter } from "./repository-files";
 import { wikiosSisterRouter } from "./sister";
 import { wikiosIiwikiRouter } from "./iiwiki";
+import { wikiosCanonRouter } from "./canon";
 
 export const wikiosRouter = mergeRouters(
   wikiosPageContentRouter,
@@ -59,5 +61,6 @@ export const wikiosRouter = mergeRouters(
   wikiosBotPasswordsRouter,
   wikiosRepositoryFilesRouter,
   wikiosSisterRouter,
-  wikiosIiwikiRouter
+  wikiosIiwikiRouter,
+  wikiosCanonRouter
 );

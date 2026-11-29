@@ -22,10 +22,13 @@ describe("LinkGraphService.replaceLinks", () => {
   it("stores each target's canonical title beside its slug", async () => {
     const tx = makeTx([{ id: "a-cap", title: "Caphiria" }]);
 
-    await LinkGraphService.replaceLinks(tx as never, "src", "ixwiki", [
-      { title: "caphiria" },
-      { title: "Treaty_of_Oakhaven" },
-    ]);
+    await LinkGraphService.replaceLinks(
+      tx as never,
+      "src",
+      "ixwiki",
+      [{ title: "caphiria" }, { title: "Treaty_of_Oakhaven" }],
+      new Set()
+    );
 
     expect(tx.wikiLink.createMany).toHaveBeenCalledWith({
       data: [
@@ -39,6 +42,28 @@ describe("LinkGraphService.replaceLinks", () => {
           targetTitle: "Treaty of Oakhaven",
           targetArticleId: null,
         }),
+      ],
+      skipDuplicates: true,
+    });
+  });
+});
+
+describe("LinkGraphService.replaceLinks prose flag", () => {
+  it("marks the links the page's own wikitext contains as prose", async () => {
+    const tx = makeTx();
+
+    await LinkGraphService.replaceLinks(
+      tx as never,
+      "src",
+      "ixwiki",
+      [{ title: "Urcea" }, { title: "Kiravia" }],
+      new Set(["Urcea"])
+    );
+
+    expect(tx.wikiLink.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ targetTitle: "Urcea", isProse: true }),
+        expect.objectContaining({ targetTitle: "Kiravia", isProse: false }),
       ],
       skipDuplicates: true,
     });

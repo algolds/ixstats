@@ -207,6 +207,7 @@ describe("buildAccountExport", () => {
     expect(out.blurbs).toEqual([]);
     expect(out.documents).toEqual([]);
     expect(out.loreTeams).toEqual([]);
+    expect(out.loreTiers).toEqual({ events: [], pending: [] });
     expect(db.forumPost.findMany).not.toHaveBeenCalled();
     expect(db.cardOwnership.findMany).not.toHaveBeenCalled();
   });
@@ -421,8 +422,62 @@ describe("buildAccountExport", () => {
       data: { id: "cla-bob", countryId: "n1", userId: bob.id, addedById: alice.id },
     });
 
+    await mem.wikiArticle.create({
+      data: {
+        id: "wa-fest",
+        title: "Festival",
+        slug: "festival",
+        source: "ixwiki",
+        namespace: 0,
+        wikitext: "",
+      },
+    });
+    await mem.lorePageTier.create({
+      data: {
+        articleId: "wa-fest",
+        baseTier: "canon",
+        pendingBaseTier: "draft",
+        pendingRevisionId: "rev-1",
+        pendingById: alice.id,
+        pendingAwaiting: ["n2"],
+      },
+    });
+    await mem.loreTierEvent.create({
+      data: {
+        id: "lte-alice",
+        articleId: "wa-fest",
+        kind: "declared",
+        fromTier: "canon",
+        toTier: "draft",
+        revisionId: "rev-1",
+        actorUserId: alice.id,
+        note: "Alice's note",
+      },
+    });
+    await mem.loreTierEvent.create({
+      data: {
+        id: "lte-bob",
+        articleId: "wa-fest",
+        kind: "rejected",
+        actorUserId: bob.id,
+        note: "Bob's",
+      },
+    });
+
     const out = await buildAccountExport(mem as never, alice.clerkUserId, identity);
 
+    expect(out.loreTiers.events.map((e) => [e.id, e.kind, e.note])).toEqual([
+      ["lte-alice", "declared", "Alice's note"],
+    ]);
+    expect(out.loreTiers.pending).toEqual([
+      expect.objectContaining({
+        title: "Festival",
+        pendingBaseTier: "draft",
+        pendingRevisionId: "rev-1",
+      }),
+    ]);
+    expect(JSON.stringify(out.loreTiers)).not.toContain("Bob");
+    expect(out.loreTiers.events[0]).not.toHaveProperty("actorUserId");
     expect(out.stashes.map((s) => s.id)).toEqual(["st-alice"]);
     expect(out.stashes[0]?.items[0]?.annotations[0]?.selectedText).toBe("quote");
     expect(out.comments.map((c) => c.id)).toEqual(["wdc-alice"]);

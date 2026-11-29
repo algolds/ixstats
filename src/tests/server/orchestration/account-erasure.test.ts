@@ -329,6 +329,27 @@ async function seedMiscRows(aliceClerk: string): Promise<void> {
       },
     });
   }
+  await db.wikiArticle.create({ data: { id: "lore-art", title: "Festival", wikitext: "{{WIP}}" } });
+  for (const uid of ["alice", "bob"]) {
+    await db.loreTierEvent.create({
+      data: {
+        articleId: "lore-art",
+        kind: "declared",
+        actorUserId: uid,
+        mwAuthor: `mw-${uid}`,
+        note: `note-${uid}`,
+      },
+    });
+  }
+  await db.lorePageTier.create({
+    data: {
+      articleId: "lore-art",
+      baseTier: "canon",
+      pendingBaseTier: "draft",
+      pendingById: "alice",
+      pendingMwAuthor: "mw-alice",
+    },
+  });
   await db.forumPostReaction.create({ data: { postId: "fp-a", userId: "alice", type: "like" } });
   await db.forumPostReaction.create({ data: { postId: "fp-b", userId: "alice", type: "like" } });
   await db.forumPostReaction.create({ data: { postId: "fp-a", userId: "bob", type: "like" } });
@@ -556,6 +577,23 @@ describe("eraseAccount", () => {
       ["alice-clerk", "GENERATED", null],
       ["bob", "PENDING", null],
       ["bob", "GENERATED", "admin-bob"],
+    ]);
+  });
+
+  it("keeps canon tier history on the tombstoned user but nulls its free text, and leaves other users' rows", async () => {
+    await eraseAccount(db, "alice", deps, NOW);
+    expect(
+      (await db.loreTierEvent.findMany({})).map((r) => [r.actorUserId, r.kind, r.note, r.mwAuthor])
+    ).toEqual([
+      ["alice", "declared", null, null],
+      ["bob", "declared", "note-bob", "mw-bob"],
+    ]);
+    expect(await db.lorePageTier.findMany({})).toEqual([
+      expect.objectContaining({
+        pendingById: "alice",
+        pendingBaseTier: "draft",
+        pendingMwAuthor: null,
+      }),
     ]);
   });
 
