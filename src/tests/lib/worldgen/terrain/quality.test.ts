@@ -53,6 +53,22 @@ describe("measureTerrain", () => {
     expect(out.bandMatch).toBeCloseTo(1 - 5 / ((W - 1) * H), 10);
   });
 
+  it("reports how far land stands above its ceiling and how many pixels do, tolerance included", () => {
+    const { bands, grid, outlet } = slope();
+    expect(measureTerrain(grid, bands, outlet, null)).toMatchObject({
+      pixelsAboveCeiling: 0,
+      maxCeilingOvershoot: 0,
+    });
+    grid.metres[6 * W + 8] = 100.4; // inside the tolerance, still above the ceiling
+    grid.metres[6 * W + 9] = 100.6;
+    grid.metres[7 * W + 9] = 130;
+    const excluded = new Uint8Array(W * H);
+    excluded[7 * W + 9] = 1; // a listed conflict is not scored
+    const q = measureTerrain(grid, bands, outlet, null, excluded);
+    expect(q.pixelsAboveCeiling).toBe(2);
+    expect(q.maxCeilingOvershoot).toBeCloseTo(0.6, 4);
+  });
+
   it("counts a single pit and ignores outlets", () => {
     const { bands, grid, outlet } = slope();
     grid.metres[8 * W + 10] = 1; // a hole in the slope, 1 m

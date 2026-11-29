@@ -94,6 +94,13 @@ describe("demElevationAt", () => {
     });
   });
 
+  it("reads a height just under 0 m of an exact DEM as 0, never negative zero", async () => {
+    await store(-0.2);
+    const height = await demElevationAt([layer()], REALM, 10, 10);
+    expect(height?.metres).toBe(0);
+    expect(Object.is(height?.metres, 0)).toBe(true);
+  });
+
   it("is null without a DEM or without its tile", async () => {
     expect(await demElevationAt([], REALM, 10, 10)).toBeNull();
     expect(await demElevationAt([layer(true)], REALM, 10, 10)).toBeNull();

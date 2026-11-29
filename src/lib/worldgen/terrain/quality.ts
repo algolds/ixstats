@@ -17,6 +17,13 @@ export interface TerrainQuality {
   scoredLandPixels: number;
   /** Share of scored land pixels within their band's limits, give or take `CEILING_TOLERANCE`; 1 when none were scored. */
   bandMatch: number;
+  /**
+   * Scored land pixels above their band's ceiling, however little: `bandMatch` forgives `CEILING_TOLERANCE` (0.5 m),
+   * so a 100% match can still count some here.
+   */
+  pixelsAboveCeiling: number;
+  /** The most, in metres, a scored land pixel stands above its band's ceiling; 0 when none does. */
+  maxCeilingOvershoot: number;
   /** Land pixels that are not outlets and have no strictly lower neighbour. */
   pitsOutsideOutlets: number;
   /** Channel pixels with land at Chebyshev distance 3, the ones `riverInValley` was scored on; 0 without channels. */
@@ -37,23 +44,41 @@ function inBand(bands: BandLimits, i: number, m: number): boolean {
   return m >= landFloor(zone.min) - CEILING_TOLERANCE && m <= zone.max + CEILING_TOLERANCE;
 }
 
-/** The land pixels, and the share of the non-excluded ones that are inside their bands. */
+/** The land pixels, the share of the non-excluded ones that are inside their bands, and how far they pass the ceiling. */
 function measureBands(
   grid: HeightGrid,
   bands: BandLimits,
   excluded: Uint8Array | undefined
-): { landPixels: number; scoredLandPixels: number; bandMatch: number } {
+): Pick<
+  TerrainQuality,
+  "landPixels" | "scoredLandPixels" | "bandMatch" | "pixelsAboveCeiling" | "maxCeilingOvershoot"
+> {
   let landPixels = 0;
   let scored = 0;
   let matching = 0;
+  let above = 0;
+  let overshoot = 0;
   for (let i = 0; i < grid.metres.length; i++) {
-    if (levelAt(bands, i) === 0) continue;
+    const level = levelAt(bands, i);
+    if (level === 0) continue;
     landPixels++;
     if (excluded?.[i]) continue;
     scored++;
-    if (inBand(bands, i, grid.metres[i]!)) matching++;
+    const m = grid.metres[i]!;
+    if (inBand(bands, i, m)) matching++;
+    const over = m - bands.zones[level - 1]!.max;
+    if (over > 0) {
+      above++;
+      if (over > overshoot) overshoot = over;
+    }
   }
-  return { landPixels, scoredLandPixels: scored, bandMatch: scored === 0 ? 1 : matching / scored };
+  return {
+    landPixels,
+    scoredLandPixels: scored,
+    bandMatch: scored === 0 ? 1 : matching / scored,
+    pixelsAboveCeiling: above,
+    maxCeilingOvershoot: overshoot,
+  };
 }
 
 /** Land pixels that are not outlets and have no strictly lower neighbour. */

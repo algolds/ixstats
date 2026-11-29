@@ -67,6 +67,7 @@ function main(): void {
   console.log(`wall time ${seconds.toFixed(1)} s (synthesis only, bands drawn beforehand)`);
   console.log(
     `quality: bandMatch ${(q.bandMatch * 100).toFixed(3)}% of ${q.scoredLandPixels} scored land pixels, ` +
+      `${q.pixelsAboveCeiling} land pixels above their ceiling (max overshoot ${q.maxCeilingOvershoot.toFixed(2)} m), ` +
       `${q.pitsOutsideOutlets} pits outside outlets, river-in-valley ${q.riverInValley === null ? "n/a (no rivers)" : q.riverInValley.toFixed(3)}`
   );
   console.log(

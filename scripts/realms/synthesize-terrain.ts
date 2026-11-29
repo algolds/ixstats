@@ -165,6 +165,7 @@ async function run(db: PrismaClient): Promise<void> {
   const q = result.quality;
   console.log(
     `quality: bandMatch ${(q.bandMatch * 100).toFixed(2)}% of ${q.scoredLandPixels} scored land pixels, ` +
+      `${q.pixelsAboveCeiling} above their ceiling (max overshoot ${q.maxCeilingOvershoot.toFixed(2)} m), ` +
       `${q.pitsOutsideOutlets} pits outside outlets, river-in-valley ${q.riverInValley === null ? "n/a" : q.riverInValley.toFixed(3)}`
   );
   console.log(

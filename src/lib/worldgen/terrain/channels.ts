@@ -21,7 +21,10 @@ export interface RiverLine {
 /** A stretch of a river drawn uphill across bands, listed and not carved. */
 export interface RiverConflict {
   riverId: string;
-  /** Pixel centres `[lng, lat]` of the conflicting stretch, source side first. */
+  /**
+   * Pixel centres `[lng, lat]` of the conflicting stretch, source side first. A stretch that crosses ±180° jumps from
+   * about +179 to −179 between two consecutive points: a consumer drawing it as a line must split it at the seam.
+   */
   segment: Array<[number, number]>;
   reason: "uphill_band";
 }

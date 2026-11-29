@@ -271,8 +271,8 @@ export async function demElevationAt(
   const raw = Math.round(decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!));
   if (!Number.isFinite(raw)) return null;
   const approximate = dem.approximate === true;
-  // `+ 0` turns the -0 of a shallow sea (-30 m) into 0, which would otherwise read "about -0 m"
-  const metres = approximate ? Math.round(raw / 100) * 100 + 0 : raw;
+  // `+ 0` turns a -0 (a shallow sea of -30 m rounded to 100 m, or an exact -0.2 m) into 0, which would read "-0 m"
+  const metres = (approximate ? Math.round(raw / 100) * 100 : raw) + 0;
   return { metres, approximate, belowSea: raw < 0 };
 }
 
