@@ -6,7 +6,7 @@
  * realm-terrain-store.ts) and `<out>/<realmId>-<fingerprint>.report.json` (quality, timings, conflicts, basins). The
  * fingerprint is the one apply-terrain.ts recomputes on the target database. Writes nothing to the database. Refuses
  * when NODE_ENV is production: synthesis takes minutes and about 2 GB, so it never runs on the production box.
- * --out defaults to data/terrain-synthesis/ (git-ignored). Run it under `flock /tmp/claude-1000/ixstats-heavy.lock`.
+ * --fine other than 8192 is for experiments: apply-terrain.ts refuses it. --out defaults to data/terrain-synthesis/ (git-ignored). Run it under `flock /tmp/claude-1000/ixstats-heavy.lock`.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";

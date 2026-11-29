@@ -3,6 +3,7 @@
  * arguments, the name of a grid file, and the checks apply-terrain.ts makes on a file before it writes anything.
  */
 import path from "node:path";
+import { DEM_GRID_WIDTH } from "~/lib/maps/dem";
 import type { HeightGrid } from "~/lib/worldgen/relief";
 import { parseTerrainFile } from "~/server/modules/maps/realm-terrain-store";
 
@@ -83,7 +84,9 @@ export type UploadCheck =
 
 /**
  * Whether a grid file can be stored for the realm: the bytes must decode (a bad file is refused with the decoder's
- * message, whatever its name says) to a 2:1 grid, its name says the realm and the bands it was made from, and the
+ * message, whatever its name says) to a 2:1 grid as wide as the DEM's (`demWidth`, `DEM_GRID_WIDTH` unless a test
+ * says otherwise: the DEM ignores any other size, so storing one would delete the good grid and change nothing), its
+ * name says the realm and the bands it was made from, and the
  * realm's bands must still be those (`currentFingerprint`, recomputed on the target database). Returns the reason
  * when not; nothing is written either way.
  */
@@ -92,6 +95,7 @@ export function checkTerrainUpload(input: {
   fileName: string;
   bytes: Uint8Array;
   currentFingerprint: string;
+  demWidth?: number;
 }): UploadCheck {
   let grid: HeightGrid;
   try {
@@ -101,6 +105,15 @@ export function checkTerrainUpload(input: {
   }
   if (grid.width !== grid.height * 2) {
     return { ok: false, reason: `the grid is ${grid.width}×${grid.height}, not 2:1` };
+  }
+  const demWidth = input.demWidth ?? DEM_GRID_WIDTH;
+  if (grid.width !== demWidth) {
+    return {
+      ok: false,
+      reason:
+        `the grid is ${grid.width}×${grid.height}, the DEM grid is ${demWidth}×${demWidth / 2}:` +
+        ` synthesize it with --fine ${demWidth}`,
+    };
   }
   const base = path.basename(input.fileName);
   const match = FILE_NAME.exec(base);

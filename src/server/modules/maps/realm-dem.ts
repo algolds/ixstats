@@ -83,7 +83,12 @@ async function usableTerrain(
 ): Promise<HeightGrid | null> {
   try {
     const stored = await loadSynthesizedTerrain(realmId, bandsFingerprint(features));
-    return stored?.width === width && stored.height === width / 2 ? stored : null;
+    if (!stored) return null;
+    if (stored.width === width && stored.height === width / 2) return stored;
+    console.warn(
+      `Synthesized terrain of realm ${realmId} is ${stored.width}×${stored.height}, the DEM grid is ${width}×${width / 2}: using the band ramp`
+    );
+    return null;
   } catch (error) {
     // A damaged file must not stop the realm's DEM from building: the ramp stands in until it is uploaded again
     console.error(

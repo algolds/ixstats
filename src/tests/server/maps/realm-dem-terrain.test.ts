@@ -94,9 +94,12 @@ describe("bandHeights with a synthesized terrain grid", () => {
     expectRamp(inside((await bandHeights("r1", bandTo(40), WIDTH))!));
   });
 
-  it("ignores a stored grid of another size", async () => {
+  it("ignores a stored grid of another size and says so, naming the realm and both widths", async () => {
     await store(40, 256);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     expectRamp(inside((await bandHeights("r1", bandTo(40), WIDTH))!));
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toMatch(/realm r1.*256×128.*512×256/);
   });
 
   it("uses the ramp and logs an error for a damaged file, instead of failing", async () => {

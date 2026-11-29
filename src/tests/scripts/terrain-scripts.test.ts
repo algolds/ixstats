@@ -3,6 +3,7 @@
  * The pure helpers of the terrain scripts (scripts/realms/synthesize-terrain.ts, apply-terrain.ts): their arguments
  * and the checks apply-terrain.ts makes on an uploaded grid file before it writes anything.
  */
+import { DEM_GRID_WIDTH } from "~/lib/maps/dem";
 import { encodeTerrainFile } from "~/server/modules/maps/realm-terrain-store";
 import {
   checkTerrainUpload,
@@ -76,6 +77,7 @@ describe("checkTerrainUpload", () => {
       fileName: `data/terrain-synthesis/${name}`,
       bytes,
       currentFingerprint: FINGERPRINT,
+      demWidth: 4,
       ...over,
     });
 
@@ -116,6 +118,26 @@ describe("checkTerrainUpload", () => {
     const square = encodeTerrainFile({ width: 2, height: 2, metres: new Float32Array(4) });
     const result = check({ bytes: square });
     expect(result.ok === false && result.reason).toMatch(/2:1/);
+  });
+
+  it("refuses a 2:1 grid that is not the DEM's width, naming both, so nothing is stored or deleted", () => {
+    const wide = encodeTerrainFile({ width: 8, height: 4, metres: new Float32Array(32) });
+    const result = check({ bytes: wide });
+    expect(result).toEqual({
+      ok: false,
+      reason: "the grid is 8×4, the DEM grid is 4×2: synthesize it with --fine 4",
+    });
+  });
+
+  it("checks against the DEM grid width of the app unless told another", () => {
+    expect(DEM_GRID_WIDTH).toBe(8192);
+    const result = checkTerrainUpload({
+      realmId: "r1",
+      fileName: name,
+      bytes,
+      currentFingerprint: FINGERPRINT,
+    });
+    expect(result.ok === false && result.reason).toMatch(/4×2.*8192×4096/);
   });
 
   it("refuses a name that is not <realm>-<fingerprint>.f32.gz, and another realm's file", () => {

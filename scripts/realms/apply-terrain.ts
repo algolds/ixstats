@@ -2,7 +2,8 @@
  * Store a synthesized height grid for a realm and rebuild its DEM (the owner runs this where the realm lives).
  *   bun scripts/realms/apply-terrain.ts --realm <id|slug> --file <path> [--dry-run]
  * The file comes from synthesize-terrain.ts (`<realmId>-<fingerprint>.f32.gz`). Checks before anything is written:
- * the file decodes (a bad one is refused with the decoder's message), it is this realm's, and the fingerprint of the
+ * the file decodes (a bad one is refused with the decoder's message), it is 8192 wide like the DEM grid (any other
+ * width is refused: the DEM would ignore it), it is this realm's, and the fingerprint of the
  * realm's altitude bands on this database is the one in its name (otherwise: the bands changed since the grid was
  * made, rerun the synthesis on a fresh copy). Then saves the grid (realm-terrain-store.ts) and runs
  * `buildRealmDem(db, realmId, { bands: true })`, which reads it, and prints the DEM's new version. --dry-run stops
