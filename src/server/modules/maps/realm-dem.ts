@@ -48,7 +48,11 @@ import {
 } from "./realm-rasters.storage";
 import { loadAltitudeBands, rasterizeBands, type BandsGrid } from "./realm-relief.bands";
 import type { ReliefSource } from "./realm-relief";
-import { bandsFingerprint, loadSynthesizedTerrain } from "./realm-terrain-store";
+import {
+  bandsFingerprint,
+  hasSynthesizedTerrain,
+  loadSynthesizedTerrain,
+} from "./realm-terrain-store";
 
 /** Bump when the heights or tiles this code makes change, so every realm gets a new version on rebuild. */
 const DEM_REVISION = "dem-3";
@@ -82,6 +86,8 @@ async function usableTerrain(
   width: number
 ): Promise<HeightGrid | null> {
   try {
+    // The fingerprint draws every band again: only worth it when the realm has a grid at all
+    if (!(await hasSynthesizedTerrain(realmId))) return null;
     const stored = await loadSynthesizedTerrain(realmId, bandsFingerprint(features));
     if (!stored) return null;
     if (stored.width === width && stored.height === width / 2) return stored;

@@ -4,10 +4,18 @@
  * bands: when the bands are edited the fingerprint no longer matches, nothing is loaded, and the DEM falls back to
  * the band ramp (realm-dem.ts) instead of serving a stale grid.
  *
- * File: `<MAP_RASTER_DIR>/<realmId>/terrain/<fingerprint>.f32.gz`, gzip of a 16-byte header ("IXT1", uint32 width,
+ * File: `<MAP_RASTER_DIR>/<realmId>/_terrain/<fingerprint>.f32.gz`, gzip of a 16-byte header ("IXT1", uint32 width,
  * uint32 height, uint32 reserved 0, little-endian) then width x height Float32 metres, row-major from the north
- * (copied as the host holds them: every host this runs on is little-endian).
+ * (copied as the host holds them: every host this runs on is little-endian). The folder starts with an underscore,
+ * which no raster layer id can (`RealmRasterLayerSchema`), so it never collides with a layer's tiles.
  * One file per realm. Server only.
+ *
+ * What the fingerprint covers: the bands' shapes and band properties, the zone limits they resolve to (a feature
+ * without its own limits takes the canonical ones, `ELEVATION_ZONES`) and `TERRAIN_FORMAT_VERSION`. What it does not:
+ * the `sharp` build that drew the bands. A production `sharp` that differs from the dev machine's could shift a pixel
+ * on a band edge; that pixel stays within the band tolerance (the quality metric's +-0.5 m), so a difference of that
+ * kind is harmless and cannot be detected here. Rivers and lakes are not covered either (spec ruling 6): a grid is
+ * about the bands, and moving a river does not invalidate it.
  */
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -16,7 +24,8 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import type { Feature, Geometry } from "geojson";
 import { bandZone } from "~/lib/worldgen/land-mask";
 import type { HeightGrid } from "~/lib/worldgen/relief";
-import { rasterLayerDir } from "./realm-rasters.storage";
+import { realmRasterDir } from "./realm-rasters.storage";
+import { resolvedZoneLimits } from "./realm-relief.bands";
 
 const MAGIC = "IXT1";
 const HEADER_BYTES = 16;
@@ -25,9 +34,15 @@ const BYTES_PER_PIXEL = 4;
 const MAX_BODY_BYTES = 512 * 1024 * 1024;
 const FINGERPRINT = /^[a-f0-9]{16}$/;
 const FILE_SUFFIX = ".f32.gz";
-const TERRAIN_DIR = "terrain";
+const TERRAIN_DIR = "_terrain";
 /** A temporary file of an interrupted save: `<fingerprint>.f32.gz.<pid>.tmp`. */
 const STALE_TEMPORARY = /\.f32\.gz\.\d+\.tmp$/;
+
+/**
+ * Bump on any change to the synthesis, the file format or the way bands are drawn that makes a stored grid wrong for
+ * the same bands: every stored grid then stops matching and the DEM goes back to the ramp until grids are made again.
+ */
+export const TERRAIN_FORMAT_VERSION = "terrain-1";
 
 /** The properties that decide a band's zone and limits (`bandZone`, `zoneLimits`); names and ids never matter. */
 const BAND_PROPERTIES = [
@@ -62,13 +77,20 @@ function bandRecord(feature: Feature<Geometry | null>): string {
 }
 
 /**
- * A fingerprint (16 hex) of the bands a realm's relief is drawn from: each band feature's geometry and band
- * properties, sorted so row order does not matter. Features that are not bands are left out, as the rasteriser does.
+ * A fingerprint (16 hex) of the bands a realm's relief is drawn from: `TERRAIN_FORMAT_VERSION`, the limits of the
+ * nine zones as `rasterizeBands` resolves them (these can come from the canonical zones or from the first feature of
+ * a zone that carries its own, so they follow the order of `features`, which loaders keep stable by feature id), and
+ * each band feature's geometry and band properties, sorted so row order does not matter for those. Features that are
+ * not bands are left out, as the rasteriser does.
  */
 export function bandsFingerprint(features: readonly Feature<Geometry | null>[]): string {
   const records = features.filter((f) => bandZone(f) !== null).map(bandRecord);
   records.sort();
-  return createHash("sha256").update(records.join("\n")).digest("hex").slice(0, 16);
+  const zones = resolvedZoneLimits(features).map((z) => `${z.min}:${z.max}`);
+  return createHash("sha256")
+    .update([TERRAIN_FORMAT_VERSION, zones.join(","), ...records].join("\n"))
+    .digest("hex")
+    .slice(0, 16);
 }
 
 /** The file's bytes for a grid: gzip of the header and the Float32 metres. */
@@ -125,7 +147,8 @@ export function parseTerrainFile(bytes: Uint8Array, limit = MAX_BODY_BYTES): Hei
 }
 
 function terrainDir(realmId: string): string | null {
-  return rasterLayerDir(realmId, TERRAIN_DIR);
+  const dir = realmRasterDir(realmId);
+  return dir && path.join(/*turbopackIgnore: true*/ dir, TERRAIN_DIR);
 }
 
 /** The path a realm's grid for these bands is stored at, or null for an invalid realm id or fingerprint. */
@@ -163,6 +186,13 @@ export async function saveSynthesizedTerrain(
 function missingAsNull(error: NodeJS.ErrnoException): null {
   if (error.code === "ENOENT") return null;
   throw error;
+}
+
+/** Whether the realm has a stored grid for any bands: a cheap look, so realms without one never need a fingerprint. */
+export async function hasSynthesizedTerrain(realmId: string): Promise<boolean> {
+  const dir = terrainDir(realmId);
+  const names = dir ? await readdir(dir).catch(() => [] as string[]) : [];
+  return names.some((name) => name.endsWith(FILE_SUFFIX));
 }
 
 /** The realm's grid for the bands with this fingerprint; null when there is none. Throws for a damaged file. */

@@ -15,9 +15,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Feature, Geometry } from "geojson";
 import type { HeightGrid } from "~/lib/worldgen/relief";
+import { RealmRasterLayerSchema } from "~/lib/maps/realm-map-settings";
 import {
   bandsFingerprint,
   encodeTerrainFile,
+  hasSynthesizedTerrain,
   loadSynthesizedTerrain,
   parseTerrainFile,
   saveSynthesizedTerrain,
@@ -84,10 +86,18 @@ describe("bandsFingerprint", () => {
     expect(bandsFingerprint([shuffled])).toBe(bandsFingerprint([base]));
   });
 
+  it("changes with the zone limits the bands resolve to, which the first feature of a zone with limits decides", () => {
+    const a = { ...square(0), properties: { ...square(0).properties, elevationMax: 650 } };
+    const b = { ...square(20), properties: { ...square(20).properties, elevationMax: 700 } };
+    // Same two features, but which one carries zone 2's limits depends on the order given
+    expect(bandsFingerprint([a, b])).not.toBe(bandsFingerprint([b, a]));
+  });
+
   /**
    * Golden values. A grid is stored under the fingerprint of the bands it was made from, on the dev box, and checked
    * by production: changing the canonical form (key order, number text, which properties count) changes these
-   * values and silently invalidates every stored grid. Change them only on purpose, and re-upload the grids.
+   * values (or `TERRAIN_FORMAT_VERSION`, or the zone limits that enter the hash) and silently invalidates every
+   * stored grid. Change them only on purpose, and re-upload the grids.
    */
   it("is stable across machines: pinned values for fixed features", () => {
     const multi: Feature<Geometry | null> = {
@@ -125,9 +135,15 @@ describe("bandsFingerprint", () => {
       properties: { name: "Capital", kind: "city" },
       geometry: { type: "Point", coordinates: [1, 2] },
     };
-    expect(bandsFingerprint([square(0)])).toBe("8afce354aab697bb");
-    expect(bandsFingerprint([multi, nullGeometry, square(0)])).toBe("2729c1f0bd89fc35");
-    expect(bandsFingerprint([notABand, nullGeometry, square(0), multi])).toBe("2729c1f0bd89fc35");
+    expect(bandsFingerprint([square(0)])).toBe("4b169e4e4ea90bb1");
+    expect(bandsFingerprint([multi, nullGeometry, square(0)])).toBe("b7e790b299d53883");
+    expect(bandsFingerprint([notABand, nullGeometry, square(0), multi])).toBe("b7e790b299d53883");
+  });
+});
+
+describe("terrain directory", () => {
+  it("is not a name a raster layer can have, so it never meets a layer's tiles", () => {
+    expect(RealmRasterLayerSchema.shape.id.safeParse("_terrain").success).toBe(false);
   });
 });
 
@@ -184,10 +200,18 @@ describe("store", () => {
   it("round-trips a grid through save and load", async () => {
     const g = grid();
     const file = await saveSynthesizedTerrain("realm1", "0123456789abcdef", g);
-    expect(file).toBe(path.join(dir, "realm1", "terrain", "0123456789abcdef.f32.gz"));
+    expect(file).toBe(path.join(dir, "realm1", "_terrain", "0123456789abcdef.f32.gz"));
     const back = await loadSynthesizedTerrain("realm1", "0123456789abcdef");
     expect(back?.width).toBe(8);
     expect(Array.from(back!.metres)).toEqual(Array.from(g.metres));
+  });
+
+  it("says whether a realm has a grid, without a fingerprint", async () => {
+    expect(await hasSynthesizedTerrain("realm1")).toBe(false);
+    expect(await hasSynthesizedTerrain("../x")).toBe(false);
+    await saveSynthesizedTerrain("realm1", "0123456789abcdef", grid());
+    expect(await hasSynthesizedTerrain("realm1")).toBe(true);
+    expect(await hasSynthesizedTerrain("realm2")).toBe(false);
   });
 
   it("returns null for another fingerprint, so edited bands fall back to the ramp", async () => {
@@ -208,13 +232,13 @@ describe("store", () => {
     await saveSynthesizedTerrain("realm1", "aaaaaaaaaaaaaaaa", grid());
     await saveSynthesizedTerrain("realm1", "bbbbbbbbbbbbbbbb", grid());
     await saveSynthesizedTerrain("realm2", "cccccccccccccccc", grid());
-    expect(readdirSync(path.join(dir, "realm1", "terrain"))).toEqual(["bbbbbbbbbbbbbbbb.f32.gz"]);
-    expect(readdirSync(path.join(dir, "realm2", "terrain"))).toEqual(["cccccccccccccccc.f32.gz"]);
+    expect(readdirSync(path.join(dir, "realm1", "_terrain"))).toEqual(["bbbbbbbbbbbbbbbb.f32.gz"]);
+    expect(readdirSync(path.join(dir, "realm2", "_terrain"))).toEqual(["cccccccccccccccc.f32.gz"]);
     expect(await loadSynthesizedTerrain("realm1", "aaaaaaaaaaaaaaaa")).toBeNull();
   });
 
   it("removes the temporary files of interrupted saves", async () => {
-    const terrain = path.join(dir, "realm1", "terrain");
+    const terrain = path.join(dir, "realm1", "_terrain");
     mkdirSync(terrain, { recursive: true });
     writeFileSync(path.join(terrain, "aaaaaaaaaaaaaaaa.f32.gz.4242.tmp"), "half");
     await saveSynthesizedTerrain("realm1", "bbbbbbbbbbbbbbbb", grid());
@@ -222,7 +246,7 @@ describe("store", () => {
   });
 
   it("reports a read error other than a missing file, so it reaches the log", async () => {
-    mkdirSync(path.join(dir, "realm1", "terrain", "0123456789abcdef.f32.gz"), { recursive: true });
+    mkdirSync(path.join(dir, "realm1", "_terrain", "0123456789abcdef.f32.gz"), { recursive: true });
     await expect(loadSynthesizedTerrain("realm1", "0123456789abcdef")).rejects.toThrow(/EISDIR/);
   });
 

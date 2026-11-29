@@ -19,7 +19,11 @@ jest.mock("~/lib/cache", () => ({
 }));
 
 import type { Feature, Geometry, Position } from "geojson";
-import { loadAltitudeBands, rasterizeBands } from "~/server/modules/maps/realm-relief.bands";
+import {
+  loadAltitudeBands,
+  rasterizeBands,
+  resolvedZoneLimits,
+} from "~/server/modules/maps/realm-relief.bands";
 import { fakeDb } from "./map-import-fakes";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -128,6 +132,39 @@ describe("rasterizeBands", () => {
       expect(seen(179, 0)).toEqual([first, 0]); // the hole, east of the seam
       expect(seen(-179, 0)).toEqual([first, 0]); // and west of it
     }
+  });
+});
+
+describe("resolvedZoneLimits", () => {
+  const ring: Position[][] = [
+    [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [0, 10],
+      [0, 0],
+    ],
+  ];
+
+  it("is what rasterizeBands gives the zones, first feature with limits winning", async () => {
+    const features = [
+      band(2, ring, { elevationMin: 300, elevationMax: 650 }),
+      band(2, ring, { elevationMin: 310, elevationMax: 660 }),
+      band(4, ring),
+    ];
+    const resolved = resolvedZoneLimits(features);
+    expect(resolved).toEqual((await rasterizeBands(features, W, H))!.zones);
+    expect(resolved[2]).toEqual({ min: 300, max: 650 });
+    expect(resolved[4]).toEqual({ min: 1000, max: 1999 });
+  });
+
+  it("ignores a feature with limits but nothing to draw, as rasterizeBands does", () => {
+    const empty: Feature<Geometry | null> = {
+      type: "Feature",
+      properties: { zone: "zone_2", elevationMin: 1, elevationMax: 2 },
+      geometry: null,
+    };
+    expect(resolvedZoneLimits([empty])[2]).toEqual({ min: 350, max: 499 });
   });
 });
 
