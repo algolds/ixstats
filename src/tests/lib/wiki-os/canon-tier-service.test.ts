@@ -743,7 +743,7 @@ describe("owner and steward actions", () => {
         requested: "draft",
         awaitingNations: [],
         byName: "alice",
-        forSteward: true,
+        viewerIsSteward: true,
         viewerOwnsAwaiting: false,
       }),
     ]);
@@ -791,7 +791,7 @@ describe("owner and steward actions", () => {
       expect.objectContaining({
         awaitingNations: ["c"],
         awaitingNationNames: ["Cland"],
-        forSteward: false,
+        viewerIsSteward: false,
         revisionId: "r2",
         viewerOwnsAwaiting: true,
         pendingFrom: "canon",
@@ -799,9 +799,39 @@ describe("owner and steward actions", () => {
       }),
     ]);
     expect(await listTierQueue("uS")).toEqual([
-      expect.objectContaining({ awaitingNations: ["c"], viewerOwnsAwaiting: false }),
+      expect.objectContaining({
+        awaitingNations: ["c"],
+        viewerOwnsAwaiting: false,
+        viewerIsSteward: true,
+      }),
     ]);
     expect(await listTierQueue("uX")).toEqual([]);
+  });
+
+  it("lets a steward rule on a row that still waits on owners, and on a base change with Common Core added in one edit", async () => {
+    seedTier();
+    addRevision("Text. [[Category:Aland]] [[Category:Cland]]");
+    addRevision("{{WIP}} [[Category:Common Core]] Text. [[Category:Aland]] [[Category:Cland]]", {
+      authorId: "uA",
+    });
+    await evaluateTier(ARTICLE);
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      pendingBaseTier: "draft",
+      pendingAwaiting: ["c"],
+      pendingCommonCore: "add",
+    });
+
+    expect(await listTierQueue("uS")).toEqual([
+      expect.objectContaining({ awaitingNations: ["c"], viewerIsSteward: true }),
+    ]);
+    await stewardRule(ARTICLE, "uS", true, "Both");
+    expect(store.tiers.get(ARTICLE)).toMatchObject({
+      baseTier: "draft",
+      commonCoreRatified: true,
+      pendingBaseTier: null,
+      pendingCommonCore: null,
+      pendingAwaiting: [],
+    });
   });
 
   it("names the awaited nations in order, falling back to the id for a missing row, in one query", async () => {

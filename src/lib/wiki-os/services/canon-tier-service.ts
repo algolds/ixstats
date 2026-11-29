@@ -54,7 +54,8 @@ export interface TierQueueItem {
   awaitingNationNames: string[];
   byName: string | null;
   revisionId: string | null;
-  forSteward: boolean;
+  /** The viewer is a lore steward: they can approve or decline this row whoever it still waits on. */
+  viewerIsSteward: boolean;
   /**
    * The one change to display for the row (`pendingChange`): a Common Core add or removal outranks a base tier
    * change, and a base change is base to base even when Common Core is in force. Unlike `currentTier` (the tier in
@@ -752,8 +753,8 @@ function requestedTier(fields: TierFields): CanonTier {
 }
 
 /**
- * The pending changes a user can act on: a steward sees every one, an owner the changes waiting on their nations.
- * `forSteward` is true for a row no nation is still waiting on (the stewards' queue).
+ * The pending changes a user can act on: a steward sees every one and can rule on each (`viewerIsSteward`), even one
+ * still waiting on nations; an owner sees the changes waiting on their nations.
  */
 export async function listTierQueue(userId: string): Promise<TierQueueItem[]> {
   const [steward, owned] = await Promise.all([isLoreSteward(userId), ownedNationIds(userId)]);
@@ -784,7 +785,7 @@ export async function listTierQueue(userId: string): Promise<TierQueueItem[]> {
       awaitingNationNames: row.pendingAwaiting.map((id) => nationNames.get(id) ?? id),
       byName: row.pendingById ? (names.get(row.pendingById) ?? null) : row.pendingMwAuthor,
       revisionId: row.pendingRevisionId,
-      forSteward: row.pendingAwaiting.length === 0,
+      viewerIsSteward: steward,
       pendingFrom: change?.from ?? null,
       pendingTo: change?.to ?? null,
       viewerOwnsAwaiting: row.pendingAwaiting.some((nation) => owned.includes(nation)),

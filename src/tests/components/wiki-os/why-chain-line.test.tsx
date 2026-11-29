@@ -17,6 +17,7 @@ interface LoreContextData {
 interface QueueRow {
   articleId: string;
   viewerOwnsAwaiting: boolean;
+  viewerIsSteward: boolean;
 }
 
 let mockLore: LoreContextData | undefined;
@@ -25,6 +26,7 @@ let mockSignedIn = true;
 const mockLoreQuery = jest.fn();
 const mockAccept = jest.fn();
 const mockReject = jest.fn();
+const mockRule = jest.fn();
 const invalidate = jest.fn();
 const notifyError = jest.fn();
 let mutationOptions: Record<string, { onSuccess: () => void; onError: (e: Error) => void }> = {};
@@ -57,6 +59,12 @@ jest.mock("~/trpc/react", () => ({
         useMutation: (options: (typeof mutationOptions)[string]) => {
           mutationOptions.reject = options;
           return { mutate: mockReject, isPending: false };
+        },
+      },
+      stewardRuleTier: {
+        useMutation: (options: (typeof mutationOptions)[string]) => {
+          mutationOptions.rule = options;
+          return { mutate: mockRule, isPending: false };
         },
       },
     },
@@ -202,7 +210,7 @@ describe("EditorLorePanel", () => {
 
   it("gives an owner of an awaiting nation Accept and Reject with a reason", async () => {
     mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
-    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true }];
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true, viewerIsSteward: false }];
     render(<EditorLorePanel title="Saffron Festival" />);
 
     expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
@@ -218,13 +226,50 @@ describe("EditorLorePanel", () => {
     expect(mockReject).toHaveBeenCalledWith({ articleId: "a1", note: "Not our canon" });
   });
 
-  it("gives a steward who owns no awaiting nation the line without buttons", () => {
+  it("gives a steward who owns no awaiting nation Approve and Decline, not Accept and Reject", async () => {
     mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
-    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: false }];
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: false, viewerIsSteward: true }];
     render(<EditorLorePanel title="Saffron Festival" />);
 
     expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve change" }));
+    expect(mockRule).toHaveBeenCalledWith({ articleId: "a1", accept: true, note: undefined });
+  });
+
+  it("sends a steward's decline with its note", async () => {
+    mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: false, viewerIsSteward: true }];
+    render(<EditorLorePanel title="Saffron Festival" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: " Too early " } });
+    fireEvent.click(screen.getByRole("button", { name: "Decline change" }));
+    expect(mockRule).toHaveBeenCalledWith({ articleId: "a1", accept: false, note: "Too early" });
+  });
+
+  it("gives a viewer who is neither owner nor steward the line without buttons", () => {
+    mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: false, viewerIsSteward: false }];
+    render(<EditorLorePanel title="Saffron Festival" />);
+
+    expect(screen.getByText("Tier change waiting: Draft to Canon")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("lets a steward rule on a Common Core change", () => {
+    mockLore = lore({
+      pending: true,
+      tier: "canon",
+      pendingFrom: "canon",
+      pendingTo: "common_core",
+    });
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: false, viewerIsSteward: true }];
+    render(<EditorLorePanel title="Saffron Festival" />);
+
+    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
   });
 
   it("gives no buttons when a Common Core change is pending, which the stewards rule on", () => {
@@ -234,7 +279,7 @@ describe("EditorLorePanel", () => {
       pendingFrom: "canon",
       pendingTo: "common_core",
     });
-    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true }];
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true, viewerIsSteward: false }];
     render(<EditorLorePanel title="Saffron Festival" />);
 
     expect(screen.getByText("Tier change waiting: Canon to Common Core")).toBeInTheDocument();
@@ -244,7 +289,7 @@ describe("EditorLorePanel", () => {
 
   it("disables both buttons while a decision is being saved", () => {
     mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
-    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true }];
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true, viewerIsSteward: false }];
     mutationPending = true;
     render(<EditorLorePanel title="Saffron Festival" />);
 
@@ -254,7 +299,7 @@ describe("EditorLorePanel", () => {
 
   async function openRejectDialog() {
     mockLore = lore({ pending: true, tier: "draft", pendingFrom: "draft", pendingTo: "canon" });
-    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true }];
+    mockQueue = [{ articleId: "a1", viewerOwnsAwaiting: true, viewerIsSteward: false }];
     render(<EditorLorePanel title="Saffron_Festival" />);
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     await screen.findByRole("button", { name: "Send rejection" });

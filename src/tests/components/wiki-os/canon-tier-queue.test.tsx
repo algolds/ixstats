@@ -16,7 +16,7 @@ interface QueueRow {
   awaitingNationNames: string[];
   byName: string | null;
   revisionId: string | null;
-  forSteward: boolean;
+  viewerIsSteward: boolean;
   viewerOwnsAwaiting: boolean;
 }
 
@@ -96,7 +96,7 @@ const row = (over: Partial<QueueRow> = {}): QueueRow => ({
   awaitingNationNames: ["Urcea"],
   byName: "Ada",
   revisionId: "r1",
-  forSteward: false,
+  viewerIsSteward: false,
   viewerOwnsAwaiting: true,
   ...over,
 });
@@ -152,7 +152,7 @@ describe("CanonTierQueue", () => {
   it("gives a steward row Approve and Decline with an optional note", async () => {
     mockQueue = [
       row({
-        forSteward: true,
+        viewerIsSteward: true,
         viewerOwnsAwaiting: false,
         awaitingNations: [],
         awaitingNationNames: [],
@@ -168,10 +168,43 @@ describe("CanonTierQueue", () => {
     expect(mockRule).toHaveBeenCalledWith({ articleId: "a1", accept: true, note: undefined });
   });
 
+  it("gives a steward Approve and Decline on a row still waiting on owners, and no owner pair", async () => {
+    mockQueue = [row({ viewerIsSteward: true, viewerOwnsAwaiting: false })];
+    render(<CanonTierQueue />);
+
+    expect(screen.getByText(/Waiting on Urcea/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve change" }));
+    expect(mockRule).toHaveBeenCalledWith({ articleId: "a1", accept: true, note: undefined });
+  });
+
+  it("makes the row an owner cannot act on (a base change with Common Core added) actionable for a steward", () => {
+    mockQueue = [
+      row({
+        viewerIsSteward: true,
+        viewerOwnsAwaiting: false,
+        pendingFrom: "canon",
+        pendingTo: "common_core",
+      }),
+    ];
+    render(<CanonTierQueue />);
+
+    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
+  });
+
+  it("gives an owner who is no steward no Approve or Decline", () => {
+    mockQueue = [row()];
+    render(<CanonTierQueue />);
+
+    expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
+  });
+
   it("sends a steward's decline with its note", async () => {
     mockQueue = [
       row({
-        forSteward: true,
+        viewerIsSteward: true,
         viewerOwnsAwaiting: false,
         awaitingNations: [],
         awaitingNationNames: [],
@@ -188,7 +221,7 @@ describe("CanonTierQueue", () => {
   it("shows no owner pair for a Common Core change, only the steward pair", () => {
     mockQueue = [
       row({
-        forSteward: true,
+        viewerIsSteward: true,
         viewerOwnsAwaiting: true,
         pendingFrom: "canon",
         pendingTo: "common_core",
@@ -203,14 +236,14 @@ describe("CanonTierQueue", () => {
   });
 
   it("shows both pairs for a steward who also owns an awaiting nation on a base change", () => {
-    mockQueue = [row({ forSteward: true, viewerOwnsAwaiting: true })];
+    mockQueue = [row({ viewerIsSteward: true, viewerOwnsAwaiting: true })];
     render(<CanonTierQueue />);
 
     expect(screen.getAllByRole("button")).toHaveLength(4);
   });
 
   it("disables every button while a decision is being saved", () => {
-    mockQueue = [row({ forSteward: true })];
+    mockQueue = [row({ viewerIsSteward: true })];
     mockPending = true;
     render(<CanonTierQueue />);
 
@@ -227,7 +260,7 @@ describe("CanonTierQueue", () => {
   });
 
   it("does not carry a cancelled note into the next decision", async () => {
-    mockQueue = [row({ forSteward: true })];
+    mockQueue = [row({ viewerIsSteward: true })];
     render(<CanonTierQueue />);
 
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));

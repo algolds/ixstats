@@ -15,6 +15,31 @@ import { Textarea } from "~/components/ui/textarea";
 
 export const MAX_TIER_NOTE = 500;
 
+/** The three decisions a note goes with: an owner's rejection, and a steward's approval or decline. */
+export type TierRulingMode = "reject" | "approve" | "decline";
+
+/** The wording of each decision's dialog, shared by the queue and the editor margin. */
+export const TIER_DIALOGS: Record<
+  TierRulingMode,
+  { title: string; description: string; confirm: string }
+> = {
+  reject: {
+    title: "Reject this tier change",
+    description: "Say why in a few words. The stewards will see it.",
+    confirm: "Send rejection",
+  },
+  approve: {
+    title: "Approve this tier change",
+    description: "Add a note if it helps. It is optional.",
+    confirm: "Approve change",
+  },
+  decline: {
+    title: "Decline this tier change",
+    description: "Add a note if it helps. It is optional.",
+    confirm: "Decline change",
+  },
+};
+
 interface TierNoteDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;

@@ -1,6 +1,6 @@
 "use client";
 // The canon tier changes waiting on the viewer: owners accept or reject a base tier change on a page their nation
-// shares, and lore stewards approve or decline the rest (a Common Core change, or one no nation is waiting on).
+// shares, and lore stewards approve or decline any row, whether or not nations are still waiting on it.
 
 import { useState } from "react";
 import Link from "next/link";
@@ -12,34 +12,16 @@ import { readerLinkPath } from "~/lib/wiki-os/wiki-link-target";
 import { useWikiAuth } from "~/lib/wiki-os/use-wiki-auth";
 import { api } from "~/trpc/react";
 import { TIER_LABELS } from "~/components/wiki-os/reader/CanonTierBadge";
-import { TierNoteDialog } from "~/components/wiki-os/reader/TierNoteDialog";
+import { TIER_DIALOGS, TierNoteDialog, type TierRulingMode } from "~/components/wiki-os/reader/TierNoteDialog";
 import { loreTitle } from "~/components/wiki-os/reader/use-lore-context";
 import { InspectorEmpty, InspectorLoading } from "./InspectorSection";
 
-type Mode = "reject" | "approve" | "decline";
+type Mode = TierRulingMode;
 
 interface Ruling {
   item: TierQueueItem;
   mode: Mode;
 }
-
-const DIALOGS: Record<Mode, { title: string; description: string; confirm: string }> = {
-  reject: {
-    title: "Reject this tier change",
-    description: "Say why in a few words. The stewards will see it.",
-    confirm: "Send rejection",
-  },
-  approve: {
-    title: "Approve this tier change",
-    description: "Add a note if it helps. It is optional.",
-    confirm: "Approve change",
-  },
-  decline: {
-    title: "Decline this tier change",
-    description: "Add a note if it helps. It is optional.",
-    confirm: "Decline change",
-  },
-};
 
 function describeRow(item: TierQueueItem, from: string, to: string): string {
   const parts = [`${from} to ${to}`];
@@ -89,7 +71,7 @@ function QueueRow({ item, from, to, busy, onAccept, onOpen }: QueueRowProps) {
               </Button>
             </>
           )}
-          {item.forSteward && (
+          {item.viewerIsSteward && (
             <>
               <Button size="sm" disabled={busy} onClick={() => onOpen("approve")}>
                 Approve
@@ -155,7 +137,7 @@ export function CanonTierQueue() {
     if (ruling.mode === "reject") reject.mutate({ articleId, note: reason });
     else rule.mutate({ articleId, accept: ruling.mode === "approve", note: reason || undefined });
   };
-  const copy = ruling ? DIALOGS[ruling.mode] : DIALOGS.reject;
+  const copy = ruling ? TIER_DIALOGS[ruling.mode] : TIER_DIALOGS.reject;
 
   return (
     <>
