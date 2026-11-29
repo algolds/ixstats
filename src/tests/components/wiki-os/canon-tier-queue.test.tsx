@@ -226,6 +226,21 @@ describe("CanonTierQueue", () => {
     expect(invalidateLore).toHaveBeenCalledWith({ title: "Saffron Festival" });
   });
 
+  it("does not carry a cancelled note into the next decision", async () => {
+    mockQueue = [row({ forSteward: true })];
+    render(<CanonTierQueue />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Too early" } });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("textbox")).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Approve change" }));
+    expect(mockRule).toHaveBeenCalledWith({ articleId: "a1", accept: true, note: undefined });
+  });
+
   it("keeps the dialog open and notifies when the rejection fails", async () => {
     mockQueue = [row()];
     render(<CanonTierQueue />);
@@ -246,6 +261,15 @@ describe("CanonTierQueue", () => {
 });
 
 describe("GovernanceSection canon tier card", () => {
+  it("shows a neutral badge instead of a count when signed out", () => {
+    mockSignedIn = false;
+    render(<GovernanceSection searchFilter="" />);
+
+    const card = screen.getByRole("radio", { name: /Canon tier changes/ });
+    expect(within(card).queryByText(/waiting/)).toBeNull();
+    expect(within(card).getByText("Sign in")).toBeInTheDocument();
+  });
+
   it("shows a Canon tier changes card with the waiting count that opens the queue", () => {
     mockQueue = [row(), row({ articleId: "a2", title: "Other" })];
     render(<GovernanceSection searchFilter="" />);

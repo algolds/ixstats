@@ -116,10 +116,19 @@ export function CanonTierQueue() {
     staleTime: 60_000,
   });
 
+  // The note belongs to one decision: it is cleared when a dialog opens and when it closes
+  const openRuling = (next: Ruling) => {
+    setNote("");
+    setRuling(next);
+  };
+  const closeRuling = () => {
+    setNote("");
+    setRuling(null);
+  };
+
   const done = {
-    onSuccess: (_result: unknown, variables: { articleId: string }) => {
-      setRuling(null);
-      setNote("");
+    onSuccess: (_result: void, variables: { articleId: string }) => {
+      closeRuling();
       const title = queue?.find((item) => item.articleId === variables.articleId)?.title;
       if (title) void utils.wikios.loreContext.invalidate({ title: loreTitle(title) });
       void utils.wikios.tierQueue.invalidate();
@@ -160,14 +169,14 @@ export function CanonTierQueue() {
               to={to}
               busy={busy}
               onAccept={() => accept.mutate({ articleId: item.articleId })}
-              onOpen={(mode) => setRuling({ item, mode })}
+              onOpen={(mode) => openRuling({ item, mode })}
             />
           ))}
         </FacetListSection>
       </FacetList>
       <TierNoteDialog
         open={ruling !== null}
-        onOpenChange={(open) => !open && setRuling(null)}
+        onOpenChange={(open) => !open && closeRuling()}
         title={copy.title}
         description={copy.description}
         note={note}

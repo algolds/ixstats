@@ -97,7 +97,7 @@ export function GovernanceSection({ searchFilter }: { searchFilter: string }) {
     { ...TOOLS[0]!, badge: `${archivedArticles?.length ?? 0} Archived` },
     { ...TOOLS[1]!, badge: `${auditData?.total ?? 0} Events` },
     { ...TOOLS[2]!, badge: "Sysop protected" },
-    { ...TOOLS[3]!, badge: `${tierQueue?.length ?? 0} waiting` },
+    { ...TOOLS[3]!, badge: isSignedIn ? `${tierQueue?.length ?? 0} waiting` : "Sign in" },
   ];
 
   const archivePanel = () => {
