@@ -94,7 +94,28 @@ A hand-drawn realm (Ixnay) has altitude bands, rivers and lakes but no heights. 
 
 **Bench** (`flock /tmp/claude-1000/ixstats-heavy.lock bun scripts/perf/terrain-bench.ts`, no database): bands from a generated Eurth-preset world (seed 7) banded by `ELEVATION_ZONES`, no rivers or lakes (clean input), 2048 then 8192. One run on the dev machine: 17.6 s wall (coarse 4.2 s, fine 10.0 s, finish 3.4 s; the limit is 10 minutes), band match 100.000% of 10,180,981 scored land pixels (acceptance 99.5%), 0 pits outside outlets, 0 conflicts, 43 endorheic basins, RSS 446 MB before synthesis (the generated world and the drawn bands) and 2,509 MB peak. Memory varies a few hundred MB between runs.
 
-**Ixnay** (4,068 bands, 1,429 river lines, 350 lakes; one run, `synthesize-terrain.ts --realm ixnay`): 23 s including the database read and drawing the bands; band match 100%, 0 pits, river-in-valley 0.972, 323 basins, RSS 614 MB before synthesis and 3,006 MB peak. 447 river conflicts, by length: under 10 km 28, 10 to 30 km 225, 30 to 100 km 138, 100 km and over 56 (2,276 before rivers drawn as outlines were read as centrelines), on 226 rivers. These are the editor's fix list.
+**Ixnay and Eurth** (local dev, `synthesize-terrain.ts --realm <slug>`, seed 1, one run each, with the whole-branch gate). Eurth's drawn layers are in the local `ixstats` database; the `ixstats_wv1` clone has none, so the Eurth run read `ixstats` (`DATABASE_URL` pointed at it; the script only reads).
+
+| | Ixnay | Eurth |
+| :-- | :-- | :-- |
+| Input | 4,068 bands, 1,429 river lines, 350 lakes | 1,078 bands, 872 river lines, 62 lakes |
+| Land pixels scored (8192 wide) | 5,977,068 | 9,113,065 |
+| Band match | 100% | 100% |
+| Pits outside outlets | 0 | 0 |
+| River in valley | 0.972 | 0.930 |
+| Timings (coarse, fine, finish) | 4.8 s, 11.5 s, 2.9 s (19.2 s) | 4.1 s, 9.8 s, 3.5 s (17.4 s) |
+| Finish fill | 2.6 s | 3.2 s |
+| Peak RSS (before synthesis) | 3,006 MB (614 MB) | 3,130 MB (589 MB) |
+| River conflicts (rivers) | 447 (226) | 30 (25) |
+| Conflicts under 10 km, 10 to 30, 30 to 100, 100 and over | 28, 226, 138, 55 | 5, 11, 8, 6 |
+| Endorheic basins | 323 | 6 |
+| Basins under 100 px, 100 to 1,000, 1,000 to 10,000, 10,000 and over | 99, 179, 44, 1 | 0, 2, 3, 1 |
+
+Conflict length is measured along the reported segment (pixel centres, metres per degree from `kmPerDegreeLat/Lng`); every conflict is `uphill_band`. Ixnay's longest are 972, 782 and 550 km, Eurth's 446, 358 and 347 km. The largest basin is 14,955 px on Ixnay and 14,105 px on Eurth (the median is 214 and 1,905). These are the editor's fix lists.
+
+**Finish fill cost.** The finish fill (the last depression fill, which can split a solid ceiling-flat region into many basins) takes 2.6 s on Ixnay with 323 basins, 3.2 s on Eurth with 6 and 3.0 s on the bench with 43. It does not grow with the basin count (the realm with 54 times fewer basins is slower) and tracks the land area instead (about 0.35 to 0.43 microseconds per land pixel), so there is no sign of a quadratic rescan.
+
+**Applied.** `apply-terrain.ts --realm ixnay` on local dev (`ixstats_wv1`): the dry run passed, the real apply stored the grid and moved the realm's DEM from `33fd5bbcbc3f4d74` (the first, pre-fix grid) to `a8ce38c605190383` (2,730 tiles, 17.6 s). Eurth was synthesized only; its file is `data/terrain-synthesis/cmumwf1oo0000f9jzf3scbcw9-01beb7b7eaafad11.f32.gz`.
 
 ## Atlas and World Studio
 
