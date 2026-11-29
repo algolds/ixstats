@@ -1,7 +1,7 @@
 /**
  * canon.ts: WikiOS canon tiers and why-chains.
  *
- * `loreContext` is the reader's view of a page's lore (public, never throws on a lore failure); the rest are the
+ * `loreContext` is the reader's view of a page's lore (public, on the wiki read rate limit, never throws on a lore failure); the rest are the
  * owner and steward actions on a pending tier change. The rules live in the services.
  */
 import { z } from "zod/v4";
@@ -9,7 +9,7 @@ import {
   createTRPCRouter,
   lightMutationProcedure,
   protectedProcedure,
-  publicProcedure,
+  wikiReadProcedure,
 } from "~/server/api/trpc";
 import { requireWikiUserId } from "~/lib/wiki-os/auth";
 import {
@@ -24,7 +24,7 @@ const articleInput = z.object({ articleId: z.string().min(1) });
 const noteSchema = z.string().max(500);
 
 export const wikiosCanonRouter = createTRPCRouter({
-  loreContext: publicProcedure
+  loreContext: wikiReadProcedure
     .input(z.object({ title: z.string().min(1).max(255) }))
     .query(({ input }) => loreContext(input.title)),
 

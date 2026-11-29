@@ -24,7 +24,7 @@ jest.mock("~/lib/auth/system-owner-constants", () => ({
 }));
 jest.mock("~/lib/wiki-os/services/why-chain-service", () => ({
   __esModule: true,
-  whyChain: jest.fn(),
+  cachedWhyChain: jest.fn(),
 }));
 
 import { describe, it, expect, beforeEach, afterEach } from "@jest/globals";
@@ -32,12 +32,12 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { wikiosCanonRouter } from "~/server/api/routers/wikios/canon";
 import { createMockRouterContext } from "~/tests/helpers/router-context";
 import { db } from "~/server/db";
-import { whyChain } from "~/lib/wiki-os/services/why-chain-service";
+import { cachedWhyChain } from "~/lib/wiki-os/services/why-chain-service";
 
 const mocked = {
   tierFind: db.lorePageTier.findUnique as unknown as jest.Mock,
   userFind: db.user.findUnique as unknown as jest.Mock,
-  whyChain: whyChain as unknown as jest.Mock,
+  whyChain: cachedWhyChain as unknown as jest.Mock,
 };
 
 const createCaller = createCallerFactory(wikiosCanonRouter);

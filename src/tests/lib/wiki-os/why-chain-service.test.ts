@@ -101,7 +101,7 @@ jest.mock("~/server/db", () => ({
   },
 }));
 
-import { whyChain } from "~/lib/wiki-os/services/why-chain-service";
+import { cachedWhyChain, whyChain } from "~/lib/wiki-os/services/why-chain-service";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 
 function page(title: string, extra: Partial<Article> = {}): void {
@@ -323,5 +323,31 @@ describe("whyChain", () => {
       nations: [],
       chain: null,
     });
+  });
+});
+
+describe("cachedWhyChain", () => {
+  it("runs one search for repeated and concurrent reads of a page, keyed by its canonical title, until the TTL passes", async () => {
+    page("Culture of Urcea");
+    link("Urcea", "Culture of Urcea");
+    const clock = jest.spyOn(Date, "now");
+    clock.mockReturnValue(10_000_000);
+
+    const [a, b] = await Promise.all([
+      cachedWhyChain("Culture of Urcea"),
+      cachedWhyChain("Culture_of_Urcea"),
+    ]);
+    const queries = store.linkQueries;
+    expect(titles(a)).toEqual(["Urcea", "Culture of Urcea"]);
+    expect(b).toBe(a);
+    expect(queries).toBeGreaterThan(0);
+
+    await cachedWhyChain("Culture of Urcea");
+    expect(store.linkQueries).toBe(queries);
+
+    clock.mockReturnValue(10_000_000 + 60_001);
+    await cachedWhyChain("Culture of Urcea");
+    expect(store.linkQueries).toBe(queries * 2);
+    clock.mockRestore();
   });
 });

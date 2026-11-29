@@ -1,9 +1,10 @@
 /**
  * lore-context-service.ts: what a reader sees of a page's lore, its why-chain and its canon tier.
  * It runs on every page view, so a failure in either part degrades that part (no chain, canon) and never throws.
+ * The why-chain is cached for a minute; the tier is read every time (a primary-key lookup).
  */
 import { pageTier, type PageTier } from "~/lib/wiki-os/services/canon-tier-service";
-import { whyChain, type WhyChainResult } from "~/lib/wiki-os/services/why-chain-service";
+import { cachedWhyChain, type WhyChainResult } from "~/lib/wiki-os/services/why-chain-service";
 
 export type LoreContext = WhyChainResult & PageTier;
 
@@ -15,7 +16,7 @@ function errorMessage(err: Error | string): string {
 }
 
 export async function loreContext(title: string): Promise<LoreContext> {
-  const chain = await whyChain(title).catch((err: Error) => {
+  const chain = await cachedWhyChain(title).catch((err: Error) => {
     console.error("[LoreContext] why-chain failed for", title, errorMessage(err));
     return NO_CHAIN;
   });

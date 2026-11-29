@@ -13,6 +13,7 @@ import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { nationsOf } from "~/lib/lore/page-nations";
 import { pickChain, type FoundChain } from "~/lib/lore/why-chain";
 import { canonicalizeTitle } from "~/lib/wiki-os/core/title";
+import { ttlSingleFlight } from "~/lib/wiki-os/services/ttl-single-flight";
 
 const SOURCE = "ixwiki";
 const MAX_DEPTH = 6;
@@ -256,7 +257,6 @@ function chainOf(
   return ids === null ? null : ids.map((id) => ({ title: reach.titles.get(id) ?? "" }));
 }
 
-// ponytail: no cache. If p95 passes 150 ms, key one on the page and drop it when the page's or a hub's links change on render.
 export async function whyChain(title: string): Promise<WhyChainResult> {
   const page = await resolvePage(title);
   if (page === null) return NOT_FOUND;
@@ -275,3 +275,21 @@ export async function whyChain(title: string): Promise<WhyChainResult> {
     chain: reach === null ? null : chainOf(page, reach, hubs, nationIds),
   };
 }
+
+const CHAIN_TTL_MS = 60_000;
+const CHAIN_CACHE_ENTRIES = 500;
+
+/**
+ * `whyChain` for the reader's page view, which is public: kept 60 s per page and shared by concurrent calls, so a
+ * burst of views (or a crawler) runs one search per page a minute. Keyed by the canonical title.
+ * ponytail: per process and never invalidated, so a render or a link edit shows up within a minute, and two
+ * processes may each hold a copy. If that staleness matters, drop an entry when the page's or a hub's links change on
+ * render, or move the cache to Redis. The tier is not cached (`lore-context-service`), so accept and reject show at once.
+ */
+export const cachedWhyChain: (title: string) => Promise<WhyChainResult> = (() => {
+  const cached = ttlSingleFlight(whyChain, {
+    ttlMs: CHAIN_TTL_MS,
+    maxEntries: CHAIN_CACHE_ENTRIES,
+  });
+  return (title) => cached(canonical(title) ?? title.trim());
+})();
