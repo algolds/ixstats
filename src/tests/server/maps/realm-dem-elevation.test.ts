@@ -60,6 +60,7 @@ describe("demElevationAt", () => {
     expect(await demElevationAt([layer(true)], REALM, 10, 10)).toEqual({
       metres: 2300,
       approximate: true,
+      belowSea: false,
     });
   });
 
@@ -68,6 +69,7 @@ describe("demElevationAt", () => {
     expect(await demElevationAt([layer(true)], REALM, 10, 10)).toEqual({
       metres: -4600,
       approximate: true,
+      belowSea: true,
     });
   });
 
@@ -76,9 +78,10 @@ describe("demElevationAt", () => {
     expect((await demElevationAt([layer(true)], REALM, 10, 10))?.metres).toBe(2400);
   });
 
-  it("never reads negative zero", async () => {
+  it("keeps a shallow sea below sea level when it rounds to 0 m, never as negative zero", async () => {
     await store(-30);
     const height = await demElevationAt([layer(true)], REALM, 10, 10);
+    expect(height).toEqual({ metres: 0, approximate: true, belowSea: true });
     expect(Object.is(height?.metres, 0)).toBe(true);
   });
 
@@ -87,6 +90,7 @@ describe("demElevationAt", () => {
     expect(await demElevationAt([layer()], REALM, 10, 10)).toEqual({
       metres: 2347,
       approximate: false,
+      belowSea: false,
     });
   });
 
@@ -107,6 +111,7 @@ describe("demElevationAt", () => {
     expect(await realmDemElevation(db as never, REALM, 10, 10)).toEqual({
       metres: 2300,
       approximate: true,
+      belowSea: false,
     });
   });
 });

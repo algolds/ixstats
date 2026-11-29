@@ -48,6 +48,20 @@ describe("MapPinInfoPanel height", () => {
     expect(screen.getAllByText("Sea floor (about -4,600 m)").length).toBeGreaterThan(0);
   });
 
+  it("keeps Sea floor for a shallow sea that rounds to 0 m", () => {
+    renderWith({
+      elevationMetres: 0,
+      elevationApproximate: true,
+      elevationBelowSea: true,
+    });
+    expect(screen.getAllByText("Sea floor (about 0 m)").length).toBeGreaterThan(0);
+  });
+
+  it("falls back to the sign of the metres when the server does not say", () => {
+    renderWith({ elevation: null, elevationMetres: -30 });
+    expect(screen.getAllByText("Sea floor (-30 m)").length).toBeGreaterThan(0);
+  });
+
   it("prints an exact height as it always did", () => {
     renderWith({ elevationMetres: 2347, elevationApproximate: false });
     expect(screen.getAllByText("Highlands (2,347 m)").length).toBeGreaterThan(0);

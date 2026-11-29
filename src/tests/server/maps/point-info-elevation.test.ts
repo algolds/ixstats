@@ -37,21 +37,34 @@ const at = (realm = "eurth") => caller(ctx()).getPointInfo({ lng: 10, lat: 10, r
 
 describe("getPointInfo height", () => {
   it("carries the server-rounded metres and marks them approximate", async () => {
-    dem.mockResolvedValue({ metres: 2300, approximate: true });
+    dem.mockResolvedValue({ metres: 2300, approximate: true, belowSea: false });
     const info = await at();
     expect(info).toMatchObject({ elevationMetres: 2300, elevationApproximate: true });
   });
 
+  it("passes belowSea through", async () => {
+    dem.mockResolvedValue({ metres: 0, approximate: true, belowSea: true });
+    expect(await at()).toMatchObject({ elevationMetres: 0, elevationBelowSea: true });
+  });
+
   it("keeps exact metres exact", async () => {
-    dem.mockResolvedValue({ metres: 2347, approximate: false });
+    dem.mockResolvedValue({ metres: 2347, approximate: false, belowSea: false });
     const info = await at();
     expect(info).toMatchObject({ elevationMetres: 2347, elevationApproximate: false });
   });
 
   it("has neither without a DEM, or when reading it fails", async () => {
     dem.mockResolvedValue(null);
-    expect(await at()).toMatchObject({ elevationMetres: null, elevationApproximate: false });
+    expect(await at()).toMatchObject({
+      elevationMetres: null,
+      elevationApproximate: false,
+      elevationBelowSea: false,
+    });
     dem.mockRejectedValue(new Error("tile unreadable"));
-    expect(await at()).toMatchObject({ elevationMetres: null, elevationApproximate: false });
+    expect(await at()).toMatchObject({
+      elevationMetres: null,
+      elevationApproximate: false,
+      elevationBelowSea: false,
+    });
   });
 });

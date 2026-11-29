@@ -232,6 +232,8 @@ export async function buildRealmDem(
 export interface DemHeight {
   metres: number;
   approximate: boolean;
+  /** The unrounded height is below sea level: rounding can read 0 m for a shallow sea (-30 m). */
+  belowSea: boolean;
 }
 
 /**
@@ -255,10 +257,12 @@ export async function demElevationAt(
   const sharp = (await import("sharp")).default;
   const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
   const i = (at.row * info.width + at.col) * info.channels;
-  const metres = Math.round(decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!));
+  const raw = Math.round(decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!));
+  if (!Number.isFinite(raw)) return null;
   const approximate = dem.approximate === true;
-  // `|| 0` turns the -0 of a shallow sea (-30 m) into 0, which would otherwise read "about -0 m"
-  return { metres: approximate ? Math.round(metres / 100) * 100 || 0 : metres, approximate };
+  // `+ 0` turns the -0 of a shallow sea (-30 m) into 0, which would otherwise read "about -0 m"
+  const metres = approximate ? Math.round(raw / 100) * 100 + 0 : raw;
+  return { metres, approximate, belowSea: raw < 0 };
 }
 
 /** `demElevationAt` for a realm, reading its raster layers from its settings. */

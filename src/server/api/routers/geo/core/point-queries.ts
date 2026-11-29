@@ -168,6 +168,8 @@ export const pointQueryProcedures = {
           elevationMetres: height?.metres ?? null,
           /** The server rounded `elevationMetres` to 100 m: the realm's heights come from bands. */
           elevationApproximate: height?.approximate ?? false,
+          /** The unrounded height is below sea level (a shallow sea can round to 0 m). */
+          elevationBelowSea: height?.belowSea ?? false,
           climate: climateInfo(climate, climateKey),
           country: political
             ? {
