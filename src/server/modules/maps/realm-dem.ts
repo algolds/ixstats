@@ -228,16 +228,23 @@ export async function buildRealmDem(
   return plan && applyRealmDem(db, realmId, plan);
 }
 
+/** A height read from a DEM: metres (negative under the sea), rounded to 100 m when the DEM is approximate. */
+export interface DemHeight {
+  metres: number;
+  approximate: boolean;
+}
+
 /**
- * The height (metres; negative under the sea) at a point, read from the realm's DEM at its finest zoom; null when
- * the realm has none or its tile is missing.
+ * The height at a point, read from the realm's DEM at its finest zoom; null when the realm has none or its tile is
+ * missing. A DEM made from bands is approximate: its height is rounded here, to the nearest 100 m (halves toward the
+ * higher number, so -4,650 reads -4,600), so the API never carries precision the bands do not hold.
  */
 export async function demElevationAt(
   layers: readonly RealmRasterLayer[] | undefined,
   realmId: string,
   lng: number,
   lat: number
-): Promise<number | null> {
+): Promise<DemHeight | null> {
   const dem = layers?.find((l) => l.kind === "dem");
   const dir = dem && rasterVersionDir(realmId, dem.id, dem.version);
   if (!dir) return null;
@@ -248,7 +255,10 @@ export async function demElevationAt(
   const sharp = (await import("sharp")).default;
   const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
   const i = (at.row * info.width + at.col) * info.channels;
-  return Math.round(decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!));
+  const metres = Math.round(decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!));
+  const approximate = dem.approximate === true;
+  // `|| 0` turns the -0 of a shallow sea (-30 m) into 0, which would otherwise read "about -0 m"
+  return { metres: approximate ? Math.round(metres / 100) * 100 || 0 : metres, approximate };
 }
 
 /** `demElevationAt` for a realm, reading its raster layers from its settings. */
@@ -257,7 +267,7 @@ export async function realmDemElevation(
   realmId: string,
   lng: number,
   lat: number
-): Promise<number | null> {
+): Promise<DemHeight | null> {
   const realm = await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } });
   const layers = parseRealmMapSettings(realm?.settings as Prisma.JsonValue).rasterLayers;
   return demElevationAt(layers, realmId, lng, lat);
