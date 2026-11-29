@@ -249,6 +249,8 @@ scripts/reports/
 data/political-audit/
 # Realm raster map tiles (scripts/realms/build-realm-rasters.ts; MAP_RASTER_DIR)
 data/map-rasters/
+# Offline terrain synthesis output (scripts/realms/synthesize-terrain.ts)
+data/terrain-synthesis/
 scripts/*.json
 scripts/*_report.md
 
