@@ -94,6 +94,8 @@ export const RealmRasterLayerSchema = z.object({
   order: z.number().int().min(0).max(99).optional(),
   /** A legend image was built with the tiles. */
   legend: z.boolean().optional(),
+  /** `dem`: the heights were made from altitude bands (ramp or synthesized), so a readout marks them approximate. */
+  approximate: z.boolean().optional(),
 });
 export type RealmRasterLayer = z.infer<typeof RealmRasterLayerSchema>;
 

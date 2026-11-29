@@ -28,6 +28,10 @@ interface PointInfoServerResult {
   } | null;
   /** Metres from the realm's elevation model (negative under the sea); absent or null without one. */
   elevationMetres?: number | null;
+  /** `elevationMetres` is rounded to 100 m (a hand-drawn realm's heights come from bands). */
+  elevationApproximate?: boolean;
+  /** The unrounded height is below sea level; absent in older responses, which fall back to the sign of the metres. */
+  elevationBelowSea?: boolean;
   climate: {
     climateId: string | null;
     climateName: string | null;
@@ -150,9 +154,11 @@ export default function MapPinInfoPanel({
   const subdivision = serverResult?.subdivision;
   const { zoneName, label } = elevation;
   const metres = serverResult?.elevationMetres;
-  const height = metres == null ? null : `${Math.round(metres).toLocaleString()} m`;
+  const approximate = serverResult?.elevationApproximate ? "about " : "";
+  const height = metres == null ? null : `${approximate}${Math.round(metres).toLocaleString()} m`;
+  const belowSea = serverResult?.elevationBelowSea ?? (metres != null && metres < 0);
   const elevationValue =
-    metres != null && metres < 0
+    metres != null && belowSea
       ? `Sea floor (${height})`
       : zoneName
         ? `${zoneName} (${height ?? label ?? ""})`.replace(" ()", "")

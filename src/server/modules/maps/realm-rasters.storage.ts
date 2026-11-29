@@ -19,6 +19,13 @@ export function mapRasterDir(): string {
 
 const shape = RealmRasterLayerSchema.shape;
 
+/** A realm's own folder under the raster root, or null for an invalid realm id. */
+export function realmRasterDir(realmId: string): string | null {
+  return REALM_ID.test(realmId)
+    ? path.join(/*turbopackIgnore: true*/ mapRasterDir(), realmId)
+    : null;
+}
+
 /** The folder holding every built version of a realm's raster layer, or null for an invalid name. */
 export function rasterLayerDir(realmId: string, layerId: string): string | null {
   if (!REALM_ID.test(realmId) || !shape.id.safeParse(layerId).success) return null;

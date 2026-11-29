@@ -158,13 +158,18 @@ export const pointQueryProcedures = {
           subdivision = await findSubdivisionAt(ctx.db, political.countryId, input.lng, input.lat);
         }
 
+        const height = await realmDemElevation(ctx.db, realmId, input.lng, input.lat).catch(
+          () => null
+        );
         return {
           coordinates: { lng: input.lng, lat: input.lat },
           elevation: elevationInfo(layerResults.find((r) => r.layerType === "altitudes")),
           /** Metres from the realm's elevation model (negative under the sea); null without one. */
-          elevationMetres: await realmDemElevation(ctx.db, realmId, input.lng, input.lat).catch(
-            () => null
-          ),
+          elevationMetres: height?.metres ?? null,
+          /** The server rounded `elevationMetres` to 100 m: the realm's heights come from bands. */
+          elevationApproximate: height?.approximate ?? false,
+          /** The unrounded height is below sea level (a shallow sea can round to 0 m). */
+          elevationBelowSea: height?.belowSea ?? false,
           climate: climateInfo(climate, climateKey),
           country: political
             ? {

@@ -143,6 +143,31 @@ function zoneLimits(bands: readonly DrawnBand[]): ZoneLimits[] {
   return zones;
 }
 
+/** The features that are bands with something to draw, in the order given. */
+function drawnBands(
+  features: readonly Feature<Geometry | null>[],
+  width: number,
+  height: number
+): DrawnBand[] {
+  const bands: DrawnBand[] = [];
+  for (const feature of features) {
+    const zone = bandZone(feature);
+    if (zone === null) continue;
+    const paths = featureElements(feature, width, height);
+    if (paths.length > 0) bands.push({ zone, paths, properties: feature.properties });
+  }
+  return bands;
+}
+
+/**
+ * The limits `rasterizeBands` gives each zone for these features, in the order given (the first feature of a zone
+ * that carries limits wins, so the order matters): what a grid made from the bands depends on besides their shapes.
+ * Which features count does not depend on the width, so none is drawn here beyond finding out what has geometry.
+ */
+export function resolvedZoneLimits(features: readonly Feature<Geometry | null>[]): ZoneLimits[] {
+  return zoneLimits(drawnBands(features, 2, 1));
+}
+
 /**
  * The bands as a zone grid `width` x `height`, or null when the features hold none (no features, land-only bands, no
  * geometry): a realm with no elevations has no relief.
@@ -152,13 +177,7 @@ export async function rasterizeBands(
   width: number,
   height: number
 ): Promise<BandsGrid | null> {
-  const bands: DrawnBand[] = [];
-  for (const feature of features) {
-    const zone = bandZone(feature);
-    if (zone === null) continue;
-    const paths = featureElements(feature, width, height);
-    if (paths.length > 0) bands.push({ zone, paths, properties: feature.properties });
-  }
+  const bands = drawnBands(features, width, height);
   if (bands.length === 0) return null;
 
   const groups = ELEVATION_ZONES.map((_, zone) => {

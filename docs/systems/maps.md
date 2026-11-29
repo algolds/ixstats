@@ -70,6 +70,69 @@ The **Ultra-Fidelity Unified Physical Geography (UPG v2)** vector engine (`src/l
 
 The raster layer `relief` (kind `overlay`: over elevation and climate, under the political fill), built by `src/server/modules/maps/realm-relief.ts` from generator cells (a generated world) or from a realm's stored altitude bands, z0 to 5 in lossy WebP, fully transparent tiles skipped, versioned by a hash of the picture (about 500 to 740 tiles, 3 MB). The `/api/map-rasters` route answers a missing relief tile with one cached transparent tile. It is built after a world apply (a failure leaves the world applied and the tab offers **Rebuild relief**, which reuses the world's own cells), by the `relief` step of the realm map pipeline, or by `bun scripts/realms/build-realm-map.ts --realm <slug> --steps relief --apply`, none of which needs a stored pipeline. A **Relief** row in the editor's Layers panel and the `/maps` layer toggles show it (on by default, off while a painted base map is shown unless chosen). Any realm with stored altitude bands (Ixnay among them) can have its relief built from them; the step reports a realm with none as skipped.
 
+### Constrained terrain synthesis
+
+A hand-drawn realm (Ixnay) has altitude bands, rivers and lakes but no heights. Left alone its DEM is the band ramp: heights interpolated between each band's limits. Synthesis replaces the ramp with an 8192×4096 grid shaped like a landscape (`src/lib/worldgen/terrain/`, pure): a smooth base field inside the bands, ridged and domain-warped detail on the sphere, the drawn rivers carved as channels, stream-power erosion on the D8 flow graph (coarse at 2048×1024, fine at 8192×4096), then a hard clamp to the bands and a depression fill. The result is stored per realm (`realm-terrain-store.ts`, `<MAP_RASTER_DIR>/<realmId>/_terrain/<fingerprint>.f32.gz`; the folder starts with an underscore so it can never be a raster layer id) and `buildRealmDem` uses it instead of the ramp (`DEM_REVISION` `dem-3`). It is named by a fingerprint of the realm's bands (`bandsFingerprint`: the bands' shapes and properties, the nine zone limits as `rasterizeBands` resolves them, and `TERRAIN_FORMAT_VERSION`): edit a band and the stored grid stops matching, the DEM falls back to the ramp, and nothing stale is ever served. Bump `TERRAIN_FORMAT_VERSION` (`realm-terrain-store.ts`) on any change to the synthesis or format that makes stored grids wrong for the same bands. Two things the fingerprint cannot see, on purpose: rivers and lakes (a grid is about the bands) and the `sharp` build that drew them (a production `sharp` that differs from the dev machine's could move a pixel on a band edge, which stays inside the band tolerance of 0.5 m).
+
+**Owner rulings:**
+
+- Priority is bands, then coast, then rivers. A band limit is never broken (except by listed conflicts); rivers bend to fit, and a river drawn uphill across bands is a listed conflict, not carved.
+- An enclosed lowland with no lake is an endorheic basin: it stays a basin, is listed, and is not carved open through a higher band.
+- Heights of a band-made DEM are approximate: the readout rounds to 100 m ("about 2,300 m") on the server.
+- No invented sea floor: the sea stays the shipped shelf, slope and abyss (`addSeaFloor`); synthesis shapes land only.
+- Synthesis runs offline on the dev machine, never on the production box. A full run is about 20 s but needs 2 to 3 GB of memory (measured peak RSS 2.5 GB on the bench world, 3.0 GB on Ixnay; the design spec estimated 1 GB), which is too much to take from the live server.
+
+**Runbook** (a realm's grid is made again whenever its bands change):
+
+1. If the bands changed in production, refresh the local database from production first, so the local bands and their fingerprint are the production ones.
+2. On the dev machine: `flock /tmp/claude-1000/ixstats-heavy.lock bun scripts/realms/synthesize-terrain.ts --realm <id|slug> [--out data/terrain-synthesis] [--seed N] [--coarse 2048] [--fine 8192]`. It writes `<realmId>-<fingerprint>.f32.gz` and `<realmId>-<fingerprint>.report.json` (quality, timings, every river conflict, every basin) to `data/terrain-synthesis/` (git-ignored) and prints the quality line, the conflict and basin counts and the peak RSS. It refuses to run with `NODE_ENV=production`. The report's conflicts and basins are the list to fix in the map editor.
+3. Copy the `.f32.gz` to the server (about 20 MB for Ixnay).
+4. On the server: `bun scripts/realms/apply-terrain.ts --realm <id|slug> --file <path> --dry-run`. It decodes the file (a bad file is refused with the decoder's message), checks it is 8192 wide like the DEM grid (a grid of another width, such as one made with `--fine 4096`, is refused: the DEM would ignore it), checks it is this realm's, and recomputes the fingerprint of the realm's bands on that database: when it differs from the file name's, it refuses ("the bands changed since this grid was made; rerun the synthesis on a fresh copy"). Nothing is written by a refusal or by `--dry-run`.
+5. Without `--dry-run` it stores the grid and rebuilds the DEM (`buildRealmDem(db, realmId, { bands: true })`), then prints the new DEM version and invalidates the realm's map. A deploy that brings `dem-3` also needs the relief step re-run once per realm (`bun scripts/realms/build-realm-map.ts --realm <slug> --steps relief --apply`) so every DEM is rebuilt at the new revision; a realm with no stored grid gets the band ramp until its upload.
+
+**Before running it in production.**
+
+- **Disk.** The `dem-3` bump rebuilds every realm's DEM (about 2,700 tiles each, Web Mercator and flat), and a realm keeps its current and previous version. Run `df -h /` first. Measured on Ixnay: one version directory is 97.3 MB (`du -sb`, 2,730 tiles), so a realm needs about 100 MB more while it builds (the new version is written beside the old, then moved in) and settles at about 200 MB with the previous version; multiply by the number of realms with bands or cells. A full root disk stops Postgres in recovery mode (`FATAL: the database system is in recovery mode`, the 2026-06 incident in the root `CLAUDE.md`, "Disk Space Monitoring & Server Alerts"), so keep the disk monitor's 85% warning in mind and free space before, not after.
+- **`MAP_RASTER_DIR`.** Export the same value the web process uses before running `apply-terrain.ts` or the relief step. Without it the scripts write under `./data/map-rasters`, where the web process does not read, and the realm keeps its old DEM. The files and folders must be readable by the web process's user (write the tree as that user, or `chown`/`chmod` afterwards).
+- **Rollback.** To go back to the band ramp for a realm: delete `<MAP_RASTER_DIR>/<realmId>/_terrain/*.f32.gz`, then re-run the relief step (`bun scripts/realms/build-realm-map.ts --realm <slug> --steps relief --apply`). The DEM plan finds no grid, builds the ramp and records its version.
+
+**How drawn rivers are read.** Ixnay's rivers are closed outlines, up one bank and down the other; each part whose last vertex is its first becomes its centreline (`ringCentreline`: split at the two farthest vertices, both banks resampled by arc length and averaged, seam-aware) before it is oriented and carved. A run into a higher band shorter than 15 km (`BLIP_KM`, along the river) that comes back to the level it left is a drawing blip, not a conflict: it stays in the channel and is carved flat at its band's floor. Any longer uphill run is a listed conflict.
+
+**Bench** (`flock /tmp/claude-1000/ixstats-heavy.lock bun scripts/perf/terrain-bench.ts`, no database): bands from a generated Eurth-preset world (seed 7) banded by `ELEVATION_ZONES`, no rivers or lakes (clean input), 2048 then 8192. One run on the dev machine: 17.6 s wall (coarse 4.2 s, fine 10.0 s, finish 3.4 s; the limit is 10 minutes), band match 100.000% of 10,180,981 scored land pixels (acceptance 99.5%), 0 pits outside outlets, 0 conflicts, 43 endorheic basins, RSS 446 MB before synthesis (the generated world and the drawn bands) and 2,509 MB peak. Memory varies a few hundred MB between runs.
+
+**Ixnay and Eurth** (local dev, `synthesize-terrain.ts --realm <slug>`, seed 1, one run each, with the whole-branch gate). Eurth's drawn layers are in the local `ixstats` database; the `ixstats_wv1` clone has none, so the Eurth run read `ixstats` (`DATABASE_URL` pointed at it; the script only reads).
+
+| | Ixnay | Eurth |
+| :-- | :-- | :-- |
+| Input | 4,068 bands, 1,429 river lines, 350 lakes | 1,078 bands, 872 river lines, 62 lakes |
+| Land pixels scored (8192 wide) | 5,977,068 | 9,113,065 |
+| Band match | 100% | 100% |
+| Land pixels above their ceiling (tolerance included), max overshoot | 29,206, 0.50 m | 20,257, 0.50 m |
+| Pits outside outlets | 0 | 0 |
+| River in valley | 0.972 | 0.930 |
+| Timings (coarse, fine, finish) | 4.8 s, 11.5 s, 2.9 s (19.2 s) | 4.1 s, 9.8 s, 3.5 s (17.4 s) |
+| Finish fill | 2.6 s | 3.2 s |
+| Peak RSS (before synthesis) | 3,006 MB (614 MB) | 3,130 MB (589 MB) |
+| River conflicts (rivers) | 447 (226) | 30 (25) |
+| Conflicts under 10 km, 10 to 30, 30 to 100, 100 and over | 28, 226, 138, 55 | 5, 11, 8, 6 |
+| Endorheic basins | 323 | 6 |
+| Basins under 100 px, 100 to 1,000, 1,000 to 10,000, 10,000 and over | 99, 179, 44, 1 | 0, 2, 3, 1 |
+
+Conflict length is measured along the reported segment (pixel centres, metres per degree from `kmPerDegreeLat/Lng`); every conflict is `uphill_band`. Ixnay's longest are 972, 782 and 550 km, Eurth's 446, 358 and 347 km. The largest basin is 14,955 px on Ixnay and 14,105 px on Eurth (the median is 214 and 1,905). These are the editor's fix lists.
+
+**Finish fill cost.** The finish fill (the last depression fill, which can split a solid ceiling-flat region into many basins) takes 2.6 s on Ixnay with 323 basins, 3.2 s on Eurth with 6 and 3.0 s on the bench with 43. It does not grow with the basin count (the realm with 54 times fewer basins is slower) and tracks the land area instead (about 0.35 to 0.43 microseconds per land pixel), so there is no sign of a quadratic rescan.
+
+**Applied.** `apply-terrain.ts --realm ixnay` on local dev (`ixstats_wv1`): the dry run passed, the real apply stored the grid and moved the realm's DEM from `a8ce38c605190383` to `1fd51f221731f523` (2,730 tiles), after the final-review fixes (the fingerprint now covers the format version and zone limits, so Ixnay's is `653245b2055eeaca`; the depression fix and the fingerprint change did not move the quality numbers above). "Band match 100%" forgives 0.5 m over a ceiling (`CEILING_TOLERANCE`, what lets a flat at its ceiling drain), so the report and the synthesize output also give the land pixels above their ceiling and the largest overshoot; it never passes 0.5 m. Eurth was synthesized again with the fixes and not applied; its file is `data/terrain-synthesis/cmumwf1oo0000f9jzf3scbcw9-231cfde4e79fb648.f32.gz`, with the same numbers as the table.
+
+**Phase 4 notes** (carried, not built):
+
+- Reuse one flow workspace across erosion iterations: each iteration allocates and frees about 1.1 GB of typed arrays at 8192×4096.
+- `describeBasins` needs only the receiver array and the stack of the flow graph, not the whole of `buildFlow`.
+- `PixelHeap` could be preallocated (the flood heap is sized to the pixel count already; the pending heap grows by doubling).
+- The terrain file decode copies the body into a new `Float32Array`; a zero-copy view over the inflated buffer would save 134 MB at 8192×4096.
+- Thermal erosion and stream power on the polar rows degenerate (a pixel is a sliver of a few metres across), which matters for generated worlds with polar land.
+- Rivers and lakes are not in the fingerprint (spec ruling 6): moving a river does not invalidate a stored grid.
+
 ## Atlas and World Studio
 
 Two admin surfaces, built on one `atlas` tRPC router (`src/server/api/routers/atlas/`: `studio`, `presets`, `jobs`, `realms`, `health`). Spec: [`docs/history/specs/2026-10-12-atlas-studio-design.md`](../history/specs/2026-10-12-atlas-studio-design.md). **Atlas** (`/admin/maps`) is the admin home for every realm's map. **World Studio** (`/admin/maps/studio`) is the full-screen tool for designing worlds. Both are for site admins only: the admin layout guard, the edge check in `src/proxy.ts` and `adminProcedure` on every `atlas.*` procedure. Founders reach presets only through `realms.map.worldPresets`.
