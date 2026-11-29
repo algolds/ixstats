@@ -49,7 +49,7 @@ Canon is tiered, from highest to lowest: Common Core, Canon, Draft, Future and N
 
 - **Existing banners keep working.** The tier comes from what pages already use. A page with {{WIP}} or a nation's WIP variant is Draft. {{FutureLore}} makes a page Future, and {{NonCanon}} or {{AbandonLore}} makes it Non-canon. A page with none of these is Canon. If a page has several, the lowest tier wins. Nobody has to retag anything, and no banner changes what it says on the first day.
 - **The owner sets it.** A page's nations are the ones named in its categories, plus the nation whose main page it is. The owner of the page's only nation can change its tier. On a page shared by several nations, a change waits until an owner of each of the other nations accepts it, or a steward rules. If anyone rejects it, it goes to the stewards. No nation can change shared lore alone.
-- **Anyone else's change waits.** If someone who is not an owner changes a tier, the old tier stays in force until an owner or steward accepts. Owners and stewards see waiting changes in WikiOS. Nothing about the banner on the page itself changes until then.
+- **Anyone else's change waits.** If someone who is not an owner changes a tier, the old tier stays in force until an owner or steward accepts. Owners and stewards see waiting changes in the wiki's editing tools. Nothing about the banner on the page itself changes until then.
 - **Common Core needs a steward.** Declaring a page Common Core does nothing until a steward ratifies it. Once ratified, it stays Common Core even if it still carries a WIP banner, which then means "still being expanded", not "not binding". The 58 pages in Common Core today start as waiting for that ratification.
 - **Every change is recorded**, with who made it and who accepted it.
 
@@ -61,7 +61,7 @@ Reading the wiki for these features means sending page text to a hosted AI provi
 
 ## Examples
 
-**An echo.** A writer drafts a page about a religious conflict and mentions a "Saint's War". The margin shows that the phrase already appears on 45 pages, lists them with the sentence from each, and stops there. The writer might link to the existing war, call theirs something different, or notice that four nations are already describing the same event and talk to the other authors.
+**An echo.** A writer drafts a page about a religious conflict and mentions a "Saint's War". The margin shows that the phrase already appears on 45 pages, lists them with the sentence from each, and stops there. The writer might link to the existing war, call theirs something different, or notice that other authors are already describing the same event and talk to them.
 
 **A why-chain.** Under a page called "Saffron Festival", a line reads: Urcea, Culture of Urcea, Saffron Festival. Each step is a link. A reader sees why the festival matters to the nation, and a writer sees which pages hold it up. (The page names here are only to show the format.) A page nothing connects to reads "Not yet connected to a nation's main page", with the nations it appears to belong to.
 

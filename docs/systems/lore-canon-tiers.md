@@ -80,7 +80,7 @@ Production is the owner's; each step is run by hand, in order. Steps 5 and 6 are
 3. **Deploy** the release that carries the canon tier, why-chain and queue code.
 4. **`bun scripts/wiki-os/backfill-redirects.ts`** (`--dry-run` first). Brings classic's redirects in so the next step resolves them.
 5. **`bun scripts/wiki-os/backfill-render-links.ts`** (`--dry-run` first for the count). Needs the loopback renderer (`WIKIOS_MEDIAWIKI_INTERNAL_URL`). Expect hours: run it in tmux, one page at a time. If it stops, run it again; the default selection skips pages that already have a prose link.
-6. **`bun scripts/wiki-os/backfill-canon-tiers.ts --dry-run`**, check the counts against the table below, then run it without `--dry-run`. Pages step 5 already recorded are skipped.
+6. **`bun scripts/wiki-os/backfill-canon-tiers.ts --dry-run`**, check the counts against the table below, then run it without `--dry-run`. Pages step 5 already recorded are skipped. Redirect pages imported in step 4 are recorded as Canon like any other main-namespace page, so the Canon total includes redirects, while the orphan and hub measures of `lore-health.ts` exclude them. A nation whose main page is missing does not appear in the hub metric.
 7. **`bun scripts/audit/lore-health.ts`** for the baseline; save the output next to the "before" numbers here.
 
 ## 7. Before numbers
@@ -117,6 +117,6 @@ Most-linked red titles (pages linking):
 | local `ixstats` | 3491 | 1041 | 4 | 241 | 55 | 2 |
 | local `ixstats_wv1` | 137 | 86 | 0 | 5 | 5 | 2 |
 
-The audit expected about 771 draft pages and 58 Common Core pending. The local `ixstats` database is a different sync of the wiki and includes redirect pages and later edits, so it differs; compare production's own dry run to the audit, not this table.
+The audit's about 771 counts exact `{{WIP}}` pages only (767 on local `ixstats`). Nation WIP variants (`{{Urcea WIP}}` 255, `{{Caphiria WIP}}` 10, `{{Kir WIP}}` 4, about 270 in all) are Draft by design, so production's Draft count should be about 771 plus the variants (about 1,040 on this mirror), not 771. Common Core pending is 55 here against the audit's 58.
 
 The render backfill was not run for real locally: in development a render goes to the public wiki's parser, and nothing here points at it. `--dry-run` was checked on both databases, and with `NODE_ENV=production` and no private renderer it prints its message and exits 1.

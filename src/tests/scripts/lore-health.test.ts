@@ -38,9 +38,23 @@ describe("formatHealthReport", () => {
     }
   });
 
-  it("prints every number", () => {
-    for (const value of [4210, 3157, 75, 1101, 207, 64, 30, 4, 3950, 771, 12, 33, 1, 7, 58]) {
-      expect(report).toContain(String(value));
+  it("prints every number against its metric", () => {
+    for (const line of [
+      "Link coverage: 75% (3157 of 4210 pages",
+      "Orphans: 1101",
+      "Hubs: 207",
+      "Hubs with fewer than 5 inbound prose links: 64",
+      "Hubs with no inbound prose links: 30",
+      "Common Core: 4",
+      "Canon: 3950",
+      "Draft: 771",
+      "Future: 12",
+      "Non-canon: 33",
+      "No tier record: 1",
+      "Pending for owners: 7",
+      "Pending for stewards: 58",
+    ]) {
+      expect(report.split("\n").some((row) => row.startsWith(line))).toBe(true);
     }
   });
 
