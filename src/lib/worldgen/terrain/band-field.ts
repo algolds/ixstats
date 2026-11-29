@@ -215,7 +215,7 @@ function solvePoisson(
 }
 
 /** Clamp every land pixel of `u` into its band, and to at least `MIN_LAND`. */
-function clampToBands(bands: BandLimits, u: Float32Array): void {
+export function clampToBands(bands: BandLimits, u: Float32Array): void {
   for (let i = 0; i < u.length; i++) {
     const limits = bandLimitsAt(bands, i);
     if (limits === null) continue;
