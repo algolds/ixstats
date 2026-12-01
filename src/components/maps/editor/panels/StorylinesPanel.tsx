@@ -14,7 +14,7 @@ import { StorylineTimeline } from "~/components/maps/core/components/StorylineTi
 import { useNotify } from "~/hooks/useNotify";
 import { STORY_CATEGORIES, type StoryCategory } from "~/hooks/map-editor/history-coercion";
 import type { EditorFeature } from "~/hooks/map-editor/editor-types";
-import { capitalizedOptions } from "../optionLists";
+import { capitalizedOptions } from "~/lib/maps/editor/option-lists";
 import { Field } from "../properties/fields";
 import { nextStorylineOrder, storyPlaceOptions } from "./storyline-helpers";
 

@@ -72,27 +72,16 @@ beforeEach(() => {
   idCounter = 0;
 });
 
-it("keeps unsaved property edits through a refetch of the same feature, and reloads for another", () => {
-  const selected = (featureId: string) =>
-    ({ featureId, displayName: featureId }) as SelectedCountry;
-  mockDetails = { wikiPageTitle: "A", properties: {} };
-  const { result, rerender } = renderHook(
-    ({ sel }: { sel: SelectedCountry }) =>
-      useEditorFeatureProperties({
-        mapSelectedCountry: sel,
-        realm: undefined as never,
-        refetchValidation: () => undefined,
-      }),
-    { initialProps: { sel: selected("f1") } }
+it("reads the selected shape's raw properties from its stored record", () => {
+  mockDetails = { wikiPageTitle: "A", properties: { colour: "red" } };
+  const { result } = renderHook(() =>
+    useEditorFeatureProperties({
+      mapSelectedCountry: { featureId: "f1", displayName: "f1" } as SelectedCountry,
+      realm: undefined as never,
+      refetchValidation: () => undefined,
+    })
   );
-  act(() => result.current.setWikiPageTitle("Edited"));
-  mockDetails = { wikiPageTitle: "A", properties: {} }; // a fresh object, as a window-focus refetch returns
-  rerender({ sel: selected("f1") });
-  expect(result.current.wikiPageTitle).toBe("Edited");
-
-  mockDetails = { wikiPageTitle: "Other", properties: {} };
-  rerender({ sel: selected("f2") });
-  expect(result.current.wikiPageTitle).toBe("Other");
+  expect(result.current.parsedProperties).toEqual({ colour: "red" });
 });
 
 it("undoes a city move with its coordinates only, never its name or capital flag", async () => {

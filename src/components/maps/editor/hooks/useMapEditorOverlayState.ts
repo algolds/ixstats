@@ -137,8 +137,6 @@ export function useMapEditorOverlayState({
     borderState,
     importer,
     editor,
-    geo,
-    mapSelectedCountry,
     vertexEditDirty,
   });
 

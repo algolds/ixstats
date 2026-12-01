@@ -242,15 +242,13 @@ interface UnsavedChangesInput {
   borderState: ReturnType<typeof useBorderEditor>[0];
   importer: ReturnType<typeof useProvinceImporter>;
   editor: Editor;
-  geo: ReturnType<typeof useEditorGeoDataState>;
-  mapSelectedCountry: SelectedCountry | null;
   vertexEditDirty: boolean;
 }
 
 /**
  * True when leaving would lose work: an unsaved border edit or import, an
  * in-progress drawing/placement, an unsaved region reshape, a write still in
- * flight, or unsaved world-mode attribute edits. Merely having a tool active
+ * flight. Inspector fields save themselves on blur. Merely having a tool active
  * does not count. Also arms the browser-level leave warning (tab close, reload,
  * external navigation).
  */
@@ -258,30 +256,8 @@ export function useUnsavedChanges({
   borderState,
   importer,
   editor,
-  geo,
-  mapSelectedCountry,
   vertexEditDirty,
 }: UnsavedChangesInput) {
-  const featureFormDirty = useMemo(() => {
-    if (!mapSelectedCountry) return false;
-    const dbPropsJson = geo.featureDetails?.properties
-      ? JSON.stringify(geo.featureDetails.properties, null, 2)
-      : "";
-    return (
-      geo.editableFeatureName !== (mapSelectedCountry.displayName || "") ||
-      geo.editableCountryLinkageId !== (mapSelectedCountry.countryId || "") ||
-      geo.wikiPageTitle !== (geo.featureDetails?.wikiPageTitle || "") ||
-      (!!geo.propertiesJsonString && geo.propertiesJsonString !== dbPropsJson)
-    );
-  }, [
-    mapSelectedCountry,
-    geo.editableFeatureName,
-    geo.editableCountryLinkageId,
-    geo.wikiPageTitle,
-    geo.propertiesJsonString,
-    geo.featureDetails,
-  ]);
-
   const hasUnsavedChanges =
     borderState.isDirty ||
     importer.step !== "upload" ||
@@ -292,8 +268,7 @@ export function useUnsavedChanges({
     editor.routeWaypoints.length > 0 ||
     editor.riverPath.length > 0 ||
     editor.splitLine.length > 0 ||
-    editor.mode === "edit-route" ||
-    featureFormDirty;
+    editor.mode === "edit-route";
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;

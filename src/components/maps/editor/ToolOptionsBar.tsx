@@ -25,7 +25,7 @@ import { FacetMaterial } from "~/components/ui/facet";
 import { ROUTE_STYLES, ROUTE_TYPE_KEYS } from "~/lib/maps/map-config";
 
 import { CityTransformationsPopover } from "./toolbars/options/ScatterToolOptions";
-import { CITY_TYPE_OPTIONS, POI_CATEGORY_OPTIONS } from "./optionLists";
+import { CITY_TYPE_OPTIONS, POI_CATEGORY_OPTIONS } from "~/lib/maps/editor/option-lists";
 import { SubdivisionOptions } from "./toolbars/options/SubdivisionOptions";
 import { RulerOptions } from "./toolbars/options/RulerOptions";
 import {

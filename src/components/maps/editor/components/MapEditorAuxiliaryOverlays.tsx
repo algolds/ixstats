@@ -1,16 +1,12 @@
 "use client";
 
-import { FacetMaterial } from "~/components/ui/facet";
 import { Button } from "~/components/ui/button";
-import React, { useMemo, useCallback, useState } from "react";
+import React, { useState } from "react";
 import { List } from "iconoir-react";
 import dynamic from "next/dynamic";
-import { useNotify } from "~/hooks/useNotify";
 import { useIsMobile } from "~/hooks/useIsMobile";
-import { BatchActionsBar, type EditableField } from "~/components/maps/editor/BatchActionsBar";
 import { EditorDialogs } from "./EditorDialogs";
 import { EditorContextMenuWrapper } from "./EditorContextMenuWrapper";
-import { PropertiesPanelContent } from "./PropertiesPanelContent";
 import { NationOutline } from "../outline/NationOutline";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import type { EditorContextMenuData } from "../types/editor-state";
@@ -44,8 +40,8 @@ interface MapEditorAuxiliaryOverlaysProps {
   setShowShortcuts: (show: boolean) => void;
   contextMenu: EditorContextMenuData | null;
   setContextMenu: React.Dispatch<React.SetStateAction<EditorContextMenuData | null>>;
-  brushTargetId: string | null;
-  setBrushTargetId: (id: string | null) => void;
+  /** The inspector, shown in the phone sheet */
+  inspector: React.ReactNode;
 }
 
 export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliaryOverlays({
@@ -55,19 +51,11 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
   setShowShortcuts,
   contextMenu,
   setContextMenu,
-  brushTargetId,
-  setBrushTargetId,
+  inspector,
 }: MapEditorAuxiliaryOverlaysProps) {
-  const notify = useNotify();
   const { editor, importer } = state;
 
 
-  const subdivisionCount = useMemo(
-    () =>
-      editor.allFeatures.filter((f) => editor.selectedIds.has(f.id) && f.type === "subdivision")
-        .length,
-    [editor.allFeatures, editor.selectedIds]
-  );
 
   const isMobile = useIsMobile();
   const [mobileListOpen, setMobileListOpen] = useState(false);
@@ -83,30 +71,8 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
   const showMobileSheet =
     isMobile && (mobileSheetForTool || (mobileListOpen && editor.mode === "view"));
 
-  const handleBatchDelete = useCallback(() => {
-    void state.requestDeleteSelection();
-  }, [state]);
 
-  const handleBulkEdit = useCallback(
-    async (field: EditableField, value: string | number) => {
-      const result = await editor.bulkEditSelected(field, value);
-      if (result.failCount > 0) {
-        notify.error(`Bulk edit: ${result.successCount} updated, ${result.failCount} failed.`);
-      } else if (result.successCount > 0) {
-        notify.success(`Updated ${result.successCount} features`);
-      }
-      return result;
-    },
-    [editor, notify]
-  );
 
-  const renderRightPanelContent = () => (
-    <PropertiesPanelContent
-      {...state}
-      brushTargetId={brushTargetId}
-      setBrushTargetId={setBrushTargetId}
-    />
-  );
 
   return (
     <>
@@ -143,23 +109,8 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
               <NationOutline state={state} filter="" />
             }
           >
-            {renderRightPanelContent()}
+            {inspector}
           </MobileEditorSheet>
-        </div>
-      )}
-
-      {editor.selectedIds.size > 1 && (
-        <div className="pointer-events-auto absolute bottom-10 left-1/2 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2">
-          <FacetMaterial layer="chrome" className="facet-chrome-subtle rounded-row overflow-hidden">
-            <BatchActionsBar
-              selectedCount={editor.selectedIds.size}
-              subdivisionCount={subdivisionCount}
-              onBatchDelete={handleBatchDelete}
-              onDeselectAll={editor.clearMultiSelect}
-              onBulkEdit={handleBulkEdit}
-              isMutating={editor.isMutating}
-            />
-          </FacetMaterial>
         </div>
       )}
 

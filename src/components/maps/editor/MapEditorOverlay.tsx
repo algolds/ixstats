@@ -13,7 +13,7 @@ import { useIsMobile } from "~/hooks/useIsMobile";
 import { EditorCanvas } from "./components/EditorCanvas";
 import { ConnectedToolOptionsBar } from "./components/ConnectedToolOptionsBar";
 import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
-import { PropertiesPanelContent } from "./components/PropertiesPanelContent";
+import { InspectorPanel } from "./inspector/InspectorPanel";
 import { RealmLabelsDialog } from "./components/RealmLabelsDialog";
 import { CursorTerrainProbe } from "./components/CursorTerrainProbe";
 import { EditorConfirmHost, confirmEditorAction } from "./components/EditorConfirmDialog";
@@ -159,6 +159,18 @@ export default function MapEditorOverlay({
     onToggleMergeTarget: borderActions.toggleMergeTarget,
   });
 
+  const inspector = (
+    <InspectorPanel
+      state={state}
+      brushTargetId={brushTargetId}
+      setBrushTargetId={setBrushTargetId}
+      enabled={rail.enabled}
+      onPickTool={rail.pickTool}
+      onEditShape={() => rail.pickTool("shape", "reshape")}
+      onFlyTo={flyTo}
+    />
+  );
+
   const showLoadingScreen = !state.countryInfo && !isWorldMode;
   const reusesParentMap = isWorldMode && !!initialMapInstance;
   const { actions, position } = editor.history;
@@ -265,16 +277,7 @@ export default function MapEditorOverlay({
               onFlyTo={flyTo}
             />
           }
-          inspector={
-            <div className="h-full overflow-y-auto">
-              <PropertiesPanelContent
-                {...state}
-                featureDetails={state.featureDetails ?? null}
-                brushTargetId={brushTargetId}
-                setBrushTargetId={setBrushTargetId}
-              />
-            </div>
-          }
+          inspector={<div className="h-full overflow-y-auto">{inspector}</div>}
           dock={
             hasVariants ? (
               <FloatingDock
@@ -308,8 +311,7 @@ export default function MapEditorOverlay({
           setShowShortcuts={state.setShowShortcuts}
           contextMenu={state.contextMenu}
           setContextMenu={state.setContextMenu}
-          brushTargetId={brushTargetId}
-          setBrushTargetId={setBrushTargetId}
+          inspector={inspector}
         />
 
         <input

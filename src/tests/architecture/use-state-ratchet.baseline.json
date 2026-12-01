@@ -72,7 +72,6 @@
   "src/components/halo/plugins/wiki/views/WikiView.tsx": 6,
   "src/components/maps/core/hooks/useMapState.ts": 16,
   "src/components/maps/editor/hooks/state/useEditorBorderOperations.ts": 6,
-  "src/components/maps/editor/hooks/state/useEditorFeatureProperties.ts": 6,
   "src/components/maps/editor/hooks/state/useEditorGeoDataState.ts": 6,
   "src/components/maps/editor/hooks/state/useEditorToolState.ts": 7,
   "src/components/maps/editor/panels/StorylinesPanel.tsx": 9,

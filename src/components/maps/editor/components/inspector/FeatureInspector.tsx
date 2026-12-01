@@ -1,8 +1,7 @@
 "use client";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import React, { useState } from "react";
-import { Xmark as Close, Check, OpenNewWindow as ExternalLink } from "iconoir-react";
+import { Xmark as Close, OpenNewWindow as ExternalLink } from "iconoir-react";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import { ScrubbableCoordinateInput } from "./ScrubbableCoordinateInput";
 import { GeometryActionsBar } from "./GeometryActionsBar";
@@ -12,14 +11,19 @@ import { LakeHydrologySection } from "./LakeHydrologySection";
 import { RouteInspectorSection } from "./RouteInspectorSection";
 import { InspectorSection, ReadoutRow } from "./InspectorPrimitives";
 import { getFeatureIcon } from "../featureTypeIcons";
-import { CITY_TYPES } from "../../optionLists";
+import {
+  FEATURE_FIELDS,
+  valuesFromProperties,
+  type FieldValue,
+  type FieldValues,
+  type FormKind,
+} from "~/lib/maps/editor/feature-fields";
+import { FeatureFields } from "../../inspector/FeatureFields";
 import { resolveRouteBaseSpeed } from "~/lib/economy/travel-time";
 import { createUrl } from "~/lib/utils/url-utils";
 import { parseWikiSource, wikiReaderPath } from "~/lib/wiki-os/config";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
-import { OptionSelect } from "~/components/maps/shared/OptionSelect";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Card } from "~/components/ui/card";
 
 export interface FeaturePropertyUpdates {
@@ -47,7 +51,6 @@ export interface FeaturePropertyUpdates {
 
 interface FeatureInspectorProps {
   feature: EditorFeature;
-  allFeatures?: EditorFeature[];
   onClose?: () => void;
   onUpdateFeature: (updates: FeaturePropertyUpdates) => Promise<void> | void;
   onUpdateCoordinates?: (coords: [number, number]) => void;
@@ -64,12 +67,6 @@ interface FeatureInspectorProps {
   isMutating?: boolean;
 }
 
-const SUBDIVISION_LEVEL_OPTIONS = [
-  { value: "1", label: "Province / State (Tier 1)" },
-  { value: "2", label: "Prefecture / District (Tier 2)" },
-  { value: "3", label: "County / Municipality (Tier 3)" },
-];
-
 const SPATIAL_TITLES: Partial<Record<EditorFeature["type"], string>> = {
   river: "Hydrology & Course",
   lake: "Hydrology & Limnology",
@@ -84,20 +81,30 @@ function readFields(feature: EditorFeature) {
   const p = feature.properties;
   const routeType = (p?.routeType as string) || "road";
   return {
-    name: feature.name || "",
     wikiPageTitle: (p?.wikiPageTitle as string) || undefined,
     wikiSource: (p?.wikiSource as string) || undefined,
-    subdivisionId: (p?.subdivisionId as string) || "",
-    cityType: (p?.cityType as string) || "city",
     routeType,
     routeStatus: (p?.status as string) || "operational",
     isInternational: Boolean(p?.isInternational),
     routeSpeed: resolveRouteBaseSpeed(routeType, p?.speedKmh as number | undefined, p),
-    subdivisionLevel: typeof p?.level === "number" ? p.level : 1,
   };
 }
 
 type Fields = ReturnType<typeof readFields>;
+
+const FORM_KINDS: ReadonlySet<FormKind> = new Set(["city", "subdivision", "poi", "peak", "river", "lake"]);
+const NAME_ONLY = FEATURE_FIELDS.river[0]!;
+
+/** The fields being typed into, reset to the stored values whenever another feature is selected. */
+function useFeatureValues(feature: EditorFeature, saved: FieldValues) {
+  const [values, setValues] = useState(saved);
+  const [syncedFeature, setSyncedFeature] = useState(feature);
+  if (syncedFeature !== feature) {
+    setSyncedFeature(feature);
+    setValues(saved);
+  }
+  return [values, setValues] as const;
+}
 
 /** Local editable copy of the feature's properties, re-read whenever the selected feature changes. */
 function useFeatureFields(feature: EditorFeature) {
@@ -113,12 +120,10 @@ function useFeatureFields(feature: EditorFeature) {
 function InspectorHeader({
   feature,
   name,
-  isMutating,
   onClose,
 }: {
   feature: EditorFeature;
   name: string;
-  isMutating: boolean;
   onClose?: () => void;
 }) {
   const Icon = getFeatureIcon(feature.type);
@@ -141,18 +146,6 @@ function InspectorHeader({
       </div>
 
       <div className="flex items-center gap-1">
-        {isMutating ? (
-          <div className="text-label-secondary text-footnote flex items-center gap-1 pr-1">
-            <div className="border-separator border-t-primary h-3 w-3 animate-spin rounded-full border-2" />
-            <span>Saving…</span>
-          </div>
-        ) : (
-          <span className="text-label-secondary text-footnote flex items-center gap-1 pr-1">
-            <Check className="text-green h-3 w-3" />
-            <span>Saved</span>
-          </span>
-        )}
-
         {onClose && (
           <Button
             variant="ghost"
@@ -229,7 +222,6 @@ function ElevationTerrainCard({
 
 export const FeatureInspector = React.memo(function FeatureInspector({
   feature,
-  allFeatures = [],
   onClose,
   onUpdateFeature,
   onUpdateCoordinates,
@@ -270,58 +262,33 @@ export const FeatureInspector = React.memo(function FeatureInspector({
     { enabled: !!coords && coords[0] !== 0 && coords[1] !== 0 }
   );
 
-  const handleNameBlur = () => {
-    if (fields.name.trim() !== (feature.name || "").trim()) {
-      void onUpdateFeature({ name: fields.name.trim() });
-    }
-  };
-
-  const subdivisions = allFeatures.filter((f) => f.type === "subdivision");
   const { type } = feature;
+  const kind = FORM_KINDS.has(type as FormKind) ? (type as FormKind) : null;
+  const fieldDefs = kind ? FEATURE_FIELDS[kind] : [NAME_ONLY];
+  const saved = kind ? valuesFromProperties(kind, feature.name, feature.properties) : { name: feature.name };
+  const [values, setValues] = useFeatureValues(feature, saved);
+  /** Saves one field when it differs from what is stored. */
+  const commitField = (key: string, value: FieldValue) => {
+    if (value === saved[key] || (key === "name" && !String(value ?? "").trim())) return;
+    void onUpdateFeature({ [key]: typeof value === "string" ? value.trim() : value });
+  };
 
   return (
     <div className="text-footnote space-y-3 select-none">
       <InspectorHeader
         feature={feature}
-        name={fields.name}
-        isMutating={isMutating}
+        name={String(values.name ?? "")}
         onClose={onClose}
       />
 
       <InspectorSection title="Details">
-        <LabeledField label="Name">
-          <Input
-            type="text"
-            value={fields.name}
-            onChange={(e) => setFields((f) => ({ ...f, name: e.target.value }))}
-            onBlur={handleNameBlur}
-            placeholder="e.g. Caphiria"
-            className="text-caption h-8 px-2.5"
-          />
-        </LabeledField>
-
-        {type === "city" && (
-          <LabeledField label="Type" id="inspector-city-type">
-            <ToggleGroup
-              type="single"
-              disallowEmpty
-              variant="outline"
-              size="sm"
-              aria-labelledby="inspector-city-type"
-              value={fields.cityType}
-              onValueChange={(cityType) =>
-                cityType &&
-                commit({ cityType }, { cityType, isNationalCapital: cityType === "capital" })
-              }
-            >
-              {CITY_TYPES.map((t) => (
-                <ToggleGroupItem key={t} value={t} className="capitalize">
-                  {t}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </LabeledField>
-        )}
+        <FeatureFields
+          fields={fieldDefs}
+          values={values}
+          onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
+          onCommit={commitField}
+          disabled={isMutating}
+        />
 
         {type === "route" && (
           <RouteInspectorSection
@@ -340,40 +307,6 @@ export const FeatureInspector = React.memo(function FeatureInspector({
             onSpeedChange={handleSpeedChange}
             onEditRoute={onEditRoute}
           />
-        )}
-
-        {type === "subdivision" && (
-          <LabeledField label="Level">
-            <OptionSelect
-              aria-label="Level"
-              value={String(fields.subdivisionLevel)}
-              onValueChange={(v) => {
-                const level = parseInt(v, 10);
-                commit({ subdivisionLevel: level }, { level });
-              }}
-              options={SUBDIVISION_LEVEL_OPTIONS}
-              size="sm"
-              className="w-full"
-            />
-          </LabeledField>
-        )}
-
-        {type !== "subdivision" && subdivisions.length > 0 && (
-          <LabeledField label="Region">
-            <OptionSelect
-              aria-label="Region"
-              value={fields.subdivisionId}
-              onValueChange={(subdivisionId) =>
-                commit({ subdivisionId }, { subdivisionId: subdivisionId || null })
-              }
-              options={[
-                { value: "", label: "None" },
-                ...subdivisions.map((s) => ({ value: s.id, label: s.name || s.id })),
-              ]}
-              size="sm"
-              className="w-full"
-            />
-          </LabeledField>
         )}
       </InspectorSection>
 

@@ -1,0 +1,62 @@
+"use client";
+
+import { Button } from "~/components/ui/button";
+import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
+import type { MapEditorInstance } from "../types/editor-state";
+
+const COMBINE = [
+  { op: "union", label: "Merge", title: "Merge the selected regions into one" },
+  { op: "subtract", label: "Subtract", title: "Take the later regions out of the first" },
+  { op: "intersect", label: "Keep overlap", title: "Keep only the ground they share" },
+] as const;
+
+interface MultiSelectionInspectorProps {
+  editor: MapEditorInstance;
+  /** Deletes the selection after a confirmation that names the count */
+  onDeleteAll: () => void;
+}
+
+/** Several features selected: what they are, combining regions, and deleting them all. */
+export function MultiSelectionInspector({ editor, onDeleteAll }: MultiSelectionInspectorProps) {
+  const selected = editor.allFeatures.filter((f) => editor.selectedIds.has(f.id));
+  const regionCount = selected.filter((f) => f.type === "subdivision").length;
+  return (
+    <div className="space-y-3 p-3">
+      <h2 className="text-headline text-label">{selected.length} selected</h2>
+      {regionCount > 1 && (
+        <section className="space-y-2">
+          <h3 className="text-subhead text-label">Combine regions</h3>
+          <div className="flex flex-wrap gap-2">
+            {COMBINE.map(({ op, label, title }) => (
+              <Button
+                key={op}
+                variant={op === "union" ? "default" : "outline"}
+                size="sm"
+                title={title}
+                disabled={editor.isMutating}
+                onClick={() => void editor.pathfinderOperation(op)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+      <FacetList variant="plain">
+        <FacetListSection variant="plain" header="Selection">
+          {selected.map((f) => (
+            <FacetRow
+              key={f.id}
+              title={f.name || "Untitled"}
+              trailing={f.type === "subdivision" ? "Region" : f.type}
+              onClick={() => editor.toggleSelectId(f.id)}
+            />
+          ))}
+        </FacetListSection>
+      </FacetList>
+      <Button variant="destructive" size="sm" onClick={onDeleteAll} disabled={editor.isMutating}>
+        Delete {selected.length}
+      </Button>
+    </div>
+  );
+}

@@ -94,6 +94,7 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
       return slot === "region" || slot === "place" || slot === "water" ? "Select a nation first" : undefined;
     },
     selectSlot: (slot: ToolSlotId) => void pick(slot),
+    pickTool: (slot: ToolSlotId, variant: ToolVariant) => void pick(slot, variant),
     selectVariant: (next: ToolVariant) => {
       if (active) void pick(active, next);
     },
