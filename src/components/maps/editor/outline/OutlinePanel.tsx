@@ -2,17 +2,12 @@
 
 import { useState } from "react";
 import { SegmentedControl } from "~/components/ui/segmented-control";
-import {
-  useRealmMapDisplay,
-  useRealmRelief,
-} from "~/components/maps/core/hooks/useRealmMapDisplay";
-import { RELIEF_LAYER_ID } from "~/lib/maps/raster-tiles";
-import { LayerPanel } from "../LayerPanel";
+import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { HistoryPanel } from "../components/HistoryPanel";
-import { useFeatureActionHandlers } from "../components/useFeatureActionHandlers";
-import { buildLayers, isMapSwitchedLayer } from "../utils/layer-rows";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
-import type { LayerStateRecord } from "../types/editor-state";
+import { LayersSection } from "./LayersSection";
+import { NationOutline } from "./NationOutline";
+import { RealmOutline } from "./RealmOutline";
 
 type OutlineView = "map" | "history";
 
@@ -21,9 +16,22 @@ const VIEWS = [
   { value: "history", label: "History" },
 ] as const;
 
-/** The left panel: what is on the map, and the History of edits. */
-export function OutlinePanel({ state }: { state: MapEditorOverlayReturnState }) {
+interface OutlinePanelProps {
+  state: MapEditorOverlayReturnState;
+  /** The top bar's search text */
+  filter: string;
+  labelsRealm: string | null;
+  onSelectNation: (nation: SelectedCountry) => void;
+  onFlyTo: (lng: number, lat: number) => void;
+}
+
+/**
+ * The left panel: the realm's nations (world editor) or one nation's contents, what needs attention, the layers,
+ * and the History of edits. Which level shows follows the active nation, so selecting one on the map drills in.
+ */
+export function OutlinePanel({ state, filter, labelsRealm, onSelectNation, onFlyTo }: OutlinePanelProps) {
   const [view, setView] = useState<OutlineView>("map");
+  const atRealm = state.isWorldMode && !state.activeCountryId;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-separator border-b p-2">
@@ -38,55 +46,29 @@ export function OutlinePanel({ state }: { state: MapEditorOverlayReturnState }) 
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {view === "map" ? (
-          <MapContents state={state} />
-        ) : (
+        {view === "history" ? (
           <HistoryPanel
             history={state.editor.history}
             jumpToHistoryPosition={state.editor.jumpToHistoryPosition}
             isMutating={state.editor.isMutating}
           />
+        ) : atRealm ? (
+          <RealmOutline
+            state={state}
+            filter={filter}
+            labelsRealm={labelsRealm}
+            onSelectNation={onSelectNation}
+            onFlyTo={onFlyTo}
+          />
+        ) : (
+          <NationOutline
+            state={state}
+            filter={filter}
+            onBack={state.isWorldMode ? () => state.handleMapSelect(null) : undefined}
+          />
         )}
       </div>
+      {view === "map" && <LayersSection state={state} />}
     </div>
-  );
-}
-
-function MapContents({ state }: { state: MapEditorOverlayReturnState }) {
-  const { editor, layerStates, setLayerStates, editorVisibleLayers, toggleEditorLayer } = state;
-  const relief = useRealmRelief(useRealmMapDisplay());
-  const handlers = useFeatureActionHandlers(state);
-  const updateLayer = (
-    id: string,
-    patch: (layer: LayerStateRecord | undefined) => Partial<LayerStateRecord>
-  ) => setLayerStates((prev) => ({ ...prev, [id]: { ...prev[id]!, ...patch(prev[id]) } }));
-
-  return (
-    <LayerPanel
-      layers={buildLayers(layerStates, editorVisibleLayers, relief)}
-      onToggleVisibility={(id) => {
-        if (id === "climate") toggleEditorLayer("climate");
-        else if (id === RELIEF_LAYER_ID) relief.toggle();
-        else updateLayer(id, (layer) => ({ visible: !(layer?.visible ?? true) }));
-      }}
-      onToggleLock={(id) => {
-        if (!isMapSwitchedLayer(id)) updateLayer(id, (layer) => ({ locked: !(layer?.locked ?? false) }));
-      }}
-      onOpacityChange={(id, opacity) => updateLayer(id, () => ({ opacity }))}
-      featureCounts={state.featureCounts}
-      features={editor.allFeatures}
-      selectedFeature={editor.selectedFeature}
-      onSelectFeature={handlers.onSelectFeature}
-      onEditFeature={handlers.onEditFeature}
-      onDeleteFeature={handlers.onDeleteFeature}
-      selectedIds={editor.selectedIds}
-      onToggleSelect={editor.toggleSelectId}
-      onSelectIds={(ids) => editor.setSelectedIds(new Set(ids))}
-      guides={editor.guides}
-      onClearGuides={() => editor.setGuides([])}
-      showGuides={state.showGuides}
-      onToggleGuidesVisibility={state.setShowGuides}
-      onDeleteGuide={(id: string) => editor.setGuides((prev) => prev.filter((g) => g.id !== id))}
-    />
   );
 }

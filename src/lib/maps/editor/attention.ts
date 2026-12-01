@@ -1,0 +1,183 @@
+/**
+ * "Needs attention": what a realm admin should look at. Realm-wide items (linking problems, player requests) come from
+ * the server's validation; a nation's items (overlaps, regions over the border, stray cities, gaps, missing wiki
+ * articles) are measured from the features the editor has loaded for it. Pure.
+ */
+import { area } from "@turf/area";
+import { bbox } from "@turf/bbox";
+import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
+import { difference } from "@turf/difference";
+import { featureCollection, feature as toFeature } from "@turf/helpers";
+import { intersect } from "@turf/intersect";
+import type { MultiPolygon, Polygon } from "geojson";
+import type { EditorFeature } from "~/hooks/map-editor/editor-types";
+
+export type AttentionKind =
+  | "request"
+  | "shapeless-nation"
+  | "broken-link"
+  | "name-mismatch"
+  | "overlap"
+  | "gap"
+  | "region-outside"
+  | "city-outside-region"
+  | "missing-wiki";
+
+export interface AttentionItem {
+  id: string;
+  kind: AttentionKind;
+  label: string;
+  featureId?: string;
+  countryId?: string;
+}
+
+interface ValidationIssue {
+  type: string;
+  countryId: string;
+  countryName: string;
+  featureId?: string;
+}
+
+interface LinkedPair {
+  countryId: string;
+  countryName: string;
+  featureId: string;
+  featureName: string;
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Linking problems across the realm (the server's linkage validation). */
+export function realmAttention(
+  validation: { issues: readonly ValidationIssue[]; linked: readonly LinkedPair[] } | undefined
+): AttentionItem[] {
+  if (!validation) return [];
+  const items: AttentionItem[] = [];
+  for (const issue of validation.issues) {
+    if (issue.type === "no_map_link" || issue.type === "orphan_geometry") {
+      items.push({
+        id: `shapeless:${issue.countryId}`,
+        kind: "shapeless-nation",
+        label: `${issue.countryName} has no shape on the map`,
+        countryId: issue.countryId,
+      });
+    } else if (issue.type === "stale_map_link" && issue.featureId) {
+      items.push({
+        id: `broken:${issue.featureId}`,
+        kind: "broken-link",
+        label: "A shape is linked to a nation that no longer exists",
+        featureId: issue.featureId,
+      });
+    }
+  }
+  for (const pair of validation.linked) {
+    if (!sameName(pair.countryName, pair.featureName)) {
+      items.push({
+        id: `mismatch:${pair.countryId}`,
+        kind: "name-mismatch",
+        label: `Shape “${pair.featureName}” is named differently from ${pair.countryName}`,
+        countryId: pair.countryId,
+        featureId: pair.featureId,
+      });
+    }
+  }
+  return items;
+}
+
+type Area = Polygon | MultiPolygon;
+
+/** Ground smaller than this (km²) is drawing noise, not a problem worth showing. */
+const NOISE_KM2 = 1;
+
+const areaKm2 = (geometry: Area | null | undefined) =>
+  geometry ? area(toFeature(geometry)) / 1_000_000 : 0;
+
+const boxesTouch = (a: number[], b: number[]) =>
+  a[0]! <= b[2]! && b[0]! <= a[2]! && a[1]! <= b[3]! && b[1]! <= a[3]!;
+
+const isArea = (geometry: unknown): geometry is Area => {
+  const type = (geometry as { type?: string } | null)?.type;
+  return type === "Polygon" || type === "MultiPolygon";
+};
+
+interface Region {
+  feature: EditorFeature;
+  geometry: Area;
+  box: number[];
+}
+
+function overlaps(regions: readonly Region[]): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  regions.forEach((a, i) => {
+    for (const b of regions.slice(i + 1)) {
+      if (!boxesTouch(a.box, b.box)) continue;
+      const shared = intersect(featureCollection([toFeature(a.geometry), toFeature(b.geometry)]));
+      if (areaKm2(shared?.geometry) > NOISE_KM2) {
+        items.push({
+          id: `overlap:${a.feature.id}:${b.feature.id}`,
+          kind: "overlap",
+          label: `${a.feature.name} overlaps ${b.feature.name}`,
+          featureId: a.feature.id,
+        });
+      }
+    }
+  });
+  return items;
+}
+
+function outsideBorder(regions: readonly Region[], outline: Area): AttentionItem[] {
+  return regions
+    .filter((r) => {
+      const outside = difference(featureCollection([toFeature(r.geometry), toFeature(outline)]));
+      return areaKm2(outside?.geometry) > NOISE_KM2;
+    })
+    .map((r) => ({
+      id: `outside:${r.feature.id}`,
+      kind: "region-outside" as const,
+      label: `${r.feature.name} reaches over the border`,
+      featureId: r.feature.id,
+    }));
+}
+
+function strayCities(features: readonly EditorFeature[], regions: readonly Region[]): AttentionItem[] {
+  if (regions.length === 0) return [];
+  return features
+    .filter((f) => f.type === "city" && f.coordinates)
+    .filter((f) => !regions.some((r) => booleanPointInPolygon(f.coordinates!, r.geometry)))
+    .map((f) => ({
+      id: `stray:${f.id}`,
+      kind: "city-outside-region" as const,
+      label: `${f.name} is outside every region`,
+      featureId: f.id,
+    }));
+}
+
+/** A nation's own problems, measured from its loaded features. */
+export function nationAttention(input: {
+  features: readonly EditorFeature[];
+  outline: Area | null;
+  gaps: readonly EditorFeature[];
+}): AttentionItem[] {
+  const regions: Region[] = input.features
+    .filter((f) => f.type === "subdivision" && isArea(f.geometry))
+    .map((f) => ({ feature: f, geometry: f.geometry as Area, box: bbox(f.geometry as Area) }));
+  return [
+    ...overlaps(regions),
+    ...(input.outline ? outsideBorder(regions, input.outline) : []),
+    ...strayCities(input.features, regions),
+    ...input.gaps.map((g) => ({
+      id: `gap:${g.id}`,
+      kind: "gap" as const,
+      label: "Ground not covered by any region",
+      featureId: g.id,
+    })),
+    ...regions
+      .filter((r) => !r.feature.properties.wikiPageTitle)
+      .map((r) => ({
+        id: `wiki:${r.feature.id}`,
+        kind: "missing-wiki" as const,
+        label: `${r.feature.name} has no wiki article`,
+        featureId: r.feature.id,
+      })),
+  ];
+}

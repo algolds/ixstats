@@ -35,6 +35,9 @@ import { EditorMoreMenu } from "./shell/EditorMoreMenu";
 import { useToolRail } from "./shell/useToolRail";
 import { useEditorMenuActions } from "./shell/useEditorMenuActions";
 import { OutlinePanel } from "./outline/OutlinePanel";
+import { SearchField } from "~/components/ui/search-field";
+import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
+import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 
 interface MapEditorOverlayProps {
   countryId?: string;
@@ -88,6 +91,7 @@ export default function MapEditorOverlay({
   const [sharedWorldMap, setSharedWorldMap] = useState<import("maplibre-gl").Map | null>(
     () => initialMapInstance ?? null
   );
+  const [search, setSearch] = useState("");
 
   const state = useMapEditorOverlayState({ countryId, onExit, isWorldMode, mapRef });
   const { editor, borderState, borderActions, activeEditorMode } = state;
@@ -103,6 +107,30 @@ export default function MapEditorOverlay({
   const leaveShape = async () => {
     if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
     state.handleExitBorderEdit();
+  };
+
+  const flyTo = (lng: number, lat: number) => mapRef.current?.flyTo(lng, lat, 5);
+
+  /** Drills into a nation (outline row, search); an unsaved shape draft is asked about first. */
+  const selectNation = async (nation: SelectedCountry) => {
+    if (activeEditorMode === "border_edit") {
+      if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
+      state.handleExitBorderEdit();
+    }
+    state.handleMapSelect(nation);
+    flyTo(nation.centroidLng, nation.centroidLat);
+  };
+
+  /** Enter in the search field: jump to the first nation (realm level) or feature (in a nation) that matches. */
+  const jumpToFirstMatch = () => {
+    if (isWorldMode && !state.activeCountryId) {
+      const { claimed, unclaimed } = splitNations(state.featureList ?? [], search);
+      const nation = claimed[0] ?? unclaimed[0];
+      if (nation) void selectNation(nation);
+      return;
+    }
+    const feature = featureSections(editor.allFeatures, search)[0]?.items[0];
+    if (feature) state.handleSelectFeature(feature);
   };
 
   useEditorKeyboardShortcuts({
@@ -153,6 +181,18 @@ export default function MapEditorOverlay({
         status={saveStatusOf(editor)}
         error={editor.mutationError}
         onDismissError={() => editor.setMutationError(null)}
+        search={
+          <SearchField
+            size="sm"
+            aria-label="Search the map"
+            placeholder={isWorldMode && !state.activeCountryId ? "Find a nation" : "Find a place"}
+            value={search}
+            onValueChange={setSearch}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") jumpToFirstMatch();
+            }}
+          />
+        }
         menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}
       />
       {/* The old option bars stay until the floating dock takes their controls over (plan Task 5) */}
@@ -216,7 +256,15 @@ export default function MapEditorOverlay({
               disabledHint={rail.disabledHint}
             />
           }
-          outline={<OutlinePanel state={state} />}
+          outline={
+            <OutlinePanel
+              state={state}
+              filter={search}
+              labelsRealm={labelsRealm}
+              onSelectNation={(nation) => void selectNation(nation)}
+              onFlyTo={flyTo}
+            />
+          }
           inspector={
             <div className="h-full overflow-y-auto">
               <PropertiesPanelContent

@@ -1,0 +1,91 @@
+import type { Polygon } from "geojson";
+import type { EditorFeature } from "~/hooks/map-editor/editor-types";
+import { nationAttention, realmAttention } from "~/lib/maps/editor/attention";
+
+const square = (x: number, y: number, size: number): Polygon => ({
+  type: "Polygon",
+  coordinates: [
+    [
+      [x, y],
+      [x + size, y],
+      [x + size, y + size],
+      [x, y + size],
+      [x, y],
+    ],
+  ],
+});
+
+const region = (id: string, name: string, geometry: Polygon, wiki?: string): EditorFeature => ({
+  id,
+  type: "subdivision",
+  name,
+  geometry,
+  properties: wiki ? { wikiPageTitle: wiki } : {},
+});
+
+const city = (id: string, name: string, coordinates: [number, number]): EditorFeature => ({
+  id,
+  type: "city",
+  name,
+  coordinates,
+  properties: {},
+});
+
+describe("realm attention", () => {
+  it("is empty without validation data", () => {
+    expect(realmAttention(undefined)).toEqual([]);
+  });
+
+  it("lists nations without a shape, broken links and name mismatches", () => {
+    const items = realmAttention({
+      issues: [
+        { type: "no_map_link", countryId: "n1", countryName: "Talahar" },
+        { type: "orphan_geometry", countryId: "n2", countryName: "Kirav" },
+        { type: "stale_map_link", countryId: "gone", countryName: "(deleted)", featureId: "f9" },
+        { type: "missing_area_sync", countryId: "n3", countryName: "Urcea", featureId: "f3" },
+      ],
+      linked: [
+        { countryId: "n4", countryName: "Caphiria", featureId: "f4", featureName: "Caphiria" },
+        { countryId: "n5", countryName: "Urcea", featureId: "f5", featureName: "Urceopolis" },
+      ],
+    });
+    expect(items.map((i) => [i.kind, i.countryId ?? i.featureId])).toEqual([
+      ["shapeless-nation", "n1"],
+      ["shapeless-nation", "n2"],
+      ["broken-link", "f9"],
+      ["name-mismatch", "n5"],
+    ]);
+    expect(items[3]!.label).toBe("Shape “Urceopolis” is named differently from Urcea");
+  });
+});
+
+describe("nation attention", () => {
+  const outline = square(0, 0, 10);
+
+  it("is empty for a clean nation", () => {
+    const features = [
+      region("a", "West", square(0, 0, 5), "West"),
+      region("b", "East", square(5, 0, 5), "East"),
+      city("c", "Aurelia", [2, 2]),
+    ];
+    expect(nationAttention({ features, outline, gaps: [] })).toEqual([]);
+  });
+
+  it("flags overlapping regions, regions outside the border, stray cities, gaps and missing wiki articles", () => {
+    const features = [
+      region("a", "West", square(0, 0, 6), "West"),
+      region("b", "East", square(5, 0, 5), "East"),
+      region("c", "Beyond", square(9, 9, 3)),
+      city("d", "Lost", [7, 8]),
+    ];
+    const gaps: EditorFeature[] = [{ id: "g1", type: "gap", name: "Gap", properties: {} }];
+    const kinds = nationAttention({ features, outline, gaps }).map((i) => [i.kind, i.featureId]);
+    expect(kinds).toEqual([
+      ["overlap", "a"],
+      ["region-outside", "c"],
+      ["city-outside-region", "d"],
+      ["gap", "g1"],
+      ["missing-wiki", "c"],
+    ]);
+  });
+});

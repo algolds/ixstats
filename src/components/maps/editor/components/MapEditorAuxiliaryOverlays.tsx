@@ -9,10 +9,9 @@ import { useNotify } from "~/hooks/useNotify";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { BatchActionsBar, type EditableField } from "~/components/maps/editor/BatchActionsBar";
 import { EditorDialogs } from "./EditorDialogs";
-import { useFeatureActionHandlers } from "./useFeatureActionHandlers";
 import { EditorContextMenuWrapper } from "./EditorContextMenuWrapper";
 import { PropertiesPanelContent } from "./PropertiesPanelContent";
-import { LayerPanel } from "~/components/maps/editor/LayerPanel";
+import { NationOutline } from "../outline/NationOutline";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import type { EditorContextMenuData } from "../types/editor-state";
 
@@ -62,11 +61,6 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
   const notify = useNotify();
   const { editor, importer } = state;
 
-  const {
-    onSelectFeature: handleSelectFeature,
-    onEditFeature: handleEditFeature,
-    onDeleteFeature: handleDeleteFeature,
-  } = useFeatureActionHandlers(state);
 
   const subdivisionCount = useMemo(
     () =>
@@ -146,16 +140,7 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
             title="Properties"
             isEditMode={mobileSheetForTool}
             featureListContent={
-              <LayerPanel
-                minimal
-                features={editor.allFeatures}
-                selectedFeature={editor.selectedFeature}
-                onSelectFeature={handleSelectFeature}
-                onEditFeature={handleEditFeature}
-                onDeleteFeature={handleDeleteFeature}
-                selectedIds={editor.selectedIds}
-                onToggleSelect={editor.toggleSelectId}
-              />
+              <NationOutline state={state} filter="" />
             }
           >
             {renderRightPanelContent()}
@@ -182,7 +167,7 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
         contextMenu={contextMenu}
         setContextMenu={setContextMenu}
         editor={editor}
-        onDeleteFeature={handleDeleteFeature}
+        onDeleteFeature={state.handleDeleteFeature}
         onZoomToFeature={state.zoomToFeature}
       />
 

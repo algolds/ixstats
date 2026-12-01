@@ -1,0 +1,83 @@
+"use client";
+
+import type { MultiPolygon, Polygon } from "geojson";
+import { NavArrowLeft } from "iconoir-react";
+import { Button } from "~/components/ui/button";
+import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
+import type { EditorFeature } from "~/hooks/map-editor/editor-types";
+import { nationAttention, type AttentionItem } from "~/lib/maps/editor/attention";
+import { featureSections } from "~/lib/maps/editor/outline-model";
+import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
+import { AttentionList } from "./AttentionList";
+
+interface NationOutlineProps {
+  state: MapEditorOverlayReturnState;
+  filter: string;
+  /** World editor: back to the realm's nations; absent in the country editor */
+  onBack?: () => void;
+}
+
+/** The gaps the editor measured (only while "Show gaps" is on), as features the map can zoom to. */
+function gapFeatures(editor: MapEditorOverlayReturnState["editor"]): EditorFeature[] {
+  return (editor.gapFeatures?.features ?? []).map((f, i) => ({
+    id: `gap-${i}`,
+    type: "gap",
+    name: "Gap",
+    geometry: f.geometry,
+    properties: {},
+  }));
+}
+
+/** One nation's contents: its own problems, then regions, cities, places, water, routes and labels. */
+export function NationOutline({ state, filter, onBack }: NationOutlineProps) {
+  const { editor } = state;
+  const gaps = gapFeatures(editor);
+  const outline = (editor.countryGeo?.geometry as Polygon | MultiPolygon | undefined) ?? null;
+  const attention = nationAttention({ features: editor.allFeatures, outline, gaps });
+  const subjectOf = (item: AttentionItem) =>
+    editor.allFeatures.find((f) => f.id === item.featureId) ?? gaps.find((g) => g.id === item.featureId);
+  const select = (feature: EditorFeature) =>
+    feature.type === "gap" ? state.zoomToFeature(feature) : state.handleSelectFeature(feature);
+
+  return (
+    <div>
+      {onBack && (
+        <Button variant="ghost" size="sm" className="mx-2 mt-2" onClick={onBack}>
+          <NavArrowLeft aria-hidden />
+          All nations
+        </Button>
+      )}
+      <FacetList variant="plain" className="py-2">
+        <AttentionList
+          items={attention}
+          canSelect={(item) => !!subjectOf(item)}
+          onSelect={(item) => {
+            const subject = subjectOf(item);
+            if (subject) select(subject);
+          }}
+          footer={
+            <Button variant="link" size="xs" onClick={() => editor.setShowGaps(!editor.showGaps)}>
+              {editor.showGaps ? "Hide gaps" : "Check for gaps"}
+            </Button>
+          }
+        />
+        {featureSections(editor.allFeatures, filter).map((section) => (
+          <FacetListSection key={section.id} variant="plain" header={`${section.label} · ${section.items.length}`}>
+            {section.items.map((feature) => (
+              <FacetRow
+                key={feature.id}
+                title={feature.name || "Untitled"}
+                selected={editor.selectedFeature?.id === feature.id || editor.selectedIds.has(feature.id)}
+                selectionStyle="tint"
+                onClick={() => select(feature)}
+              />
+            ))}
+          </FacetListSection>
+        ))}
+        {editor.featuresLoading && (
+          <p className="text-label-secondary text-footnote px-4 py-6">Loading the nation's map.</p>
+        )}
+      </FacetList>
+    </div>
+  );
+}
