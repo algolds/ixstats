@@ -84,12 +84,13 @@ export function useBorderDrag(
   /** Moves the vertex to the pointer and returns what to draw, without touching React state. */
   const handleVertexDrag = useCallback(
     (ref: VertexRef, pointer: Position): BorderDragFrame | null => {
-      const { featureId, geometry, neighborGeometries } = stateRef.current;
+      const { featureId, geometry, neighborGeometries, moveSharedEdges } = stateRef.current;
       if (!geometry || !featureId) return null;
       // The first frame captures the pre-drag shapes and the neighbour vertices on the dragged one,
       // matched on the vertex itself (not the pointer) and kept for the whole drag
       const start =
-        dragRef.current?.start ?? startBorderDrag(featureId, geometry, neighborGeometries, ref);
+        dragRef.current?.start ??
+        startBorderDrag(featureId, geometry, neighborGeometries, ref, { moveSharedEdges });
       const step = dragBorderVertex(start, pointer);
       dragRef.current = { start, to: step.to, geometry: step.geometry, moved: step.moved };
       transientMapStore.setBorderAreaKm2(calculateArea(step.geometry));

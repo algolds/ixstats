@@ -61,7 +61,11 @@ interface FeatureInspectorProps {
   onSnapCoastline?: () => void;
   onReverseRoute?: () => void;
   onEditRoute?: (routeId: string) => void;
-  onPathfinderOperation?: (op: "union" | "subtract" | "intersect") => void;
+  onSplitCity?: () => void;
+  onSnapBorder?: () => void;
+  onCopyCoords?: () => void;
+  onScatterCities?: (count: number, cityType: string, prefix: string) => void;
+  onTransformRegion?: (type: "rotate" | "scale", value: number) => void;
   isPickingLocation?: boolean;
   onTogglePickLocation?: () => void;
   isMutating?: boolean;
@@ -232,7 +236,11 @@ export const FeatureInspector = React.memo(function FeatureInspector({
   onSnapCoastline,
   onReverseRoute,
   onEditRoute,
-  onPathfinderOperation,
+  onSplitCity,
+  onSnapBorder,
+  onCopyCoords,
+  onScatterCities,
+  onTransformRegion,
   isPickingLocation = false,
   onTogglePickLocation,
   isMutating = false,
@@ -377,7 +385,11 @@ export const FeatureInspector = React.memo(function FeatureInspector({
           onPromoteCapital={onPromoteCapital}
           onSnapCoastline={onSnapCoastline}
           onReverseRoute={onReverseRoute}
-          onPathfinderOperation={onPathfinderOperation}
+          onSplitCity={onSplitCity}
+          onSnapBorder={onSnapBorder}
+          onCopyCoords={onCopyCoords}
+          onScatterCities={onScatterCities}
+          onTransformRegion={onTransformRegion}
           disabled={isMutating}
         />
       </InspectorSection>

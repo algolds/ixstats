@@ -7,6 +7,7 @@ import {
   slotForEditorMode,
   variantForBorderMode,
   variantForEditorMode,
+  variantsFor,
   type SlotContext,
 } from "~/lib/maps/editor/tool-slots";
 
@@ -96,5 +97,11 @@ describe("tool slots", () => {
     expect(slotEnabled("water", noNation)).toBe(false);
     expect(slotEnabled("select", noNation)).toBe(true);
     expect(slotEnabled("measure", noNation)).toBe(true);
+  });
+
+  it("offers regions only the shape tools that work on them", () => {
+    expect(variantsFor("shape", "region").map((v) => v.id)).toEqual(["reshape", "split"]);
+    expect(variantsFor("shape", "nation").map((v) => v.id)).toEqual(["reshape", "split", "merge", "brush", "trace"]);
+    expect(variantsFor("place", null).map((v) => v.id)).toEqual(["city", "place", "peak", "label"]);
   });
 });

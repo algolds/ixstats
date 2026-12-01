@@ -2,6 +2,8 @@
 
 import { Button } from "~/components/ui/button";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
+import { Popover, PopoverTrigger } from "~/components/ui/popover";
+import { CityTransformationsPopover } from "../toolbars/options/ScatterToolOptions";
 import type { MapEditorInstance } from "../types/editor-state";
 
 const COMBINE = [
@@ -20,6 +22,7 @@ interface MultiSelectionInspectorProps {
 export function MultiSelectionInspector({ editor, onDeleteAll }: MultiSelectionInspectorProps) {
   const selected = editor.allFeatures.filter((f) => editor.selectedIds.has(f.id));
   const regionCount = selected.filter((f) => f.type === "subdivision").length;
+  const cityCount = selected.filter((f) => f.type === "city").length;
   return (
     <div className="space-y-3 p-3">
       <h2 className="text-headline text-label">{selected.length} selected</h2>
@@ -39,6 +42,30 @@ export function MultiSelectionInspector({ editor, onDeleteAll }: MultiSelectionI
                 {label}
               </Button>
             ))}
+          </div>
+        </section>
+      )}
+      {cityCount > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-subhead text-label">Cities</h3>
+          <div className="flex flex-wrap gap-2">
+            {cityCount > 1 && (
+              <Button variant="outline" size="sm" disabled={editor.isMutating} onClick={() => void editor.mergeSelectedCities()}>
+                Merge cities
+              </Button>
+            )}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={editor.isMutating}>
+                  Scale or rotate…
+                </Button>
+              </PopoverTrigger>
+              <CityTransformationsPopover
+                selectedCitiesCount={cityCount}
+                onScalePopulation={(factor) => void editor.scaleSelectedCitiesPopulation(factor)}
+                onRotateCities={(degrees) => void editor.rotateSelectedCities(degrees)}
+              />
+            </Popover>
           </div>
         </section>
       )}

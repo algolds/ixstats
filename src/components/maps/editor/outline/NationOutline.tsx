@@ -32,6 +32,7 @@ function gapFeatures(editor: MapEditorOverlayReturnState["editor"]): EditorFeatu
 export function NationOutline({ state, filter, onBack }: NationOutlineProps) {
   const { editor } = state;
   const gaps = gapFeatures(editor);
+  const emptyRegions = editor.showGaps ? (editor.emptyRegionsFeatures?.features.length ?? 0) : 0;
   const outline = (editor.countryGeo?.geometry as Polygon | MultiPolygon | undefined) ?? null;
   const attention = nationAttention({ features: editor.allFeatures, outline, gaps });
   const subjectOf = (item: AttentionItem) =>
@@ -56,9 +57,16 @@ export function NationOutline({ state, filter, onBack }: NationOutlineProps) {
             if (subject) select(subject);
           }}
           footer={
-            <Button variant="link" size="xs" onClick={() => editor.setShowGaps(!editor.showGaps)}>
-              {editor.showGaps ? "Hide gaps" : "Check for gaps"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="link" size="xs" onClick={() => editor.setShowGaps(!editor.showGaps)}>
+                {editor.showGaps ? "Hide gaps" : "Check for gaps"}
+              </Button>
+              {emptyRegions > 0 && (
+                <Button variant="link" size="xs" onClick={() => void editor.createCentroidCities()}>
+                  Add a city to {emptyRegions} empty regions
+                </Button>
+              )}
+            </div>
           }
         />
         {featureSections(editor.allFeatures, filter).map((section) => (

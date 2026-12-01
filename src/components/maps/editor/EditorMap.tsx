@@ -343,6 +343,12 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
 
       {isLoaded && <EditorZoomControls map={map} className="absolute top-8 right-3 z-20" />}
 
+    </>
+  );
+
+  // The drawing tools' controls live in the editor's floating dock, inside the viewport
+  const dockItems = (
+    <>
       <DrawingToolbar {...draw} />
 
       <VertexEditingToolbar {...vertexEdit} />
@@ -365,6 +371,7 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
       />
     </>
   );
+  const dockTarget = portalTarget?.querySelector<HTMLElement>("[data-editor-dock]") ?? null;
 
   return (
     <div className="relative h-full w-full select-none" style={{ minHeight: 400 }}>
@@ -383,6 +390,7 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
       )}
 
       {viewportRef ? (portalTarget ? createPortal(hud, portalTarget) : null) : hud}
+      {dockTarget && createPortal(dockItems, dockTarget)}
     </div>
   );
 });

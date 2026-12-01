@@ -76,7 +76,7 @@
   "src/components/maps/editor/hooks/state/useEditorToolState.ts": 7,
   "src/components/maps/editor/panels/StorylinesPanel.tsx": 9,
   "src/components/maps/editor/properties/TransportPropertyForm.tsx": 9,
-  "src/components/maps/editor/toolbars/options/ScatterToolOptions.tsx": 8,
+  "src/components/maps/editor/toolbars/options/ScatterToolOptions.tsx": 7,
   "src/components/maps/studio/StudioNewRealmSection.tsx": 6,
   "src/components/maps/vexel/panels/CommonsBrowserPanel.tsx": 6,
   "src/components/media/MediaContext.tsx": 9,

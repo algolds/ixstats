@@ -1,4 +1,3 @@
-import { FacetMaterial } from "~/components/ui/facet";
 import React from "react";
 import type { EditorMode } from "~/hooks/useMapEditor";
 
@@ -20,7 +19,7 @@ const HINTS: Partial<Record<EditorMode, (n: number) => string>> = {
       : "Click cities or the map to add waypoints",
   "add-river": (n) =>
     n >= 2
-      ? "Keep clicking to extend the river · name it in the panel to save"
+      ? "Keep clicking to extend the river · name it in the inspector, then Add"
       : "Click along the river's course, source to mouth",
   "split-subdivision": (n) =>
     n >= 2
@@ -49,14 +48,5 @@ export function MapHintPill({
   }
   if (!text) return null;
 
-  return (
-    <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 max-w-[90%] -translate-x-1/2">
-      <FacetMaterial
-        layer="chrome"
-        className="facet-chrome-subtle text-label-secondary rounded-control text-footnote truncate px-3 py-1"
-      >
-        {text}
-      </FacetMaterial>
-    </div>
-  );
+  return <span className="text-footnote text-label-secondary">{text}</span>;
 }

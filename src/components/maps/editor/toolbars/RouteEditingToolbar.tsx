@@ -1,4 +1,3 @@
-import { FacetMaterial } from "~/components/ui/facet";
 import React, { useMemo } from "react";
 import { Button } from "~/components/ui/button";
 import type { EditorMode, EditorFeature } from "~/hooks/useMapEditor";
@@ -83,40 +82,22 @@ export function RouteEditingToolbar({
 
   if (mode === "add-route") {
     if (!estimate) return null;
-    return (
-      <div className="pointer-events-none absolute bottom-12 left-1/2 z-10 -translate-x-1/2">
-        <FacetMaterial layer="chrome" className="facet-chrome-subtle rounded-control py-1">
-          <EstimateText estimate={estimate} />
-        </FacetMaterial>
-      </div>
-    );
+    return <EstimateText estimate={estimate} />;
   }
 
   if (mode !== "edit-route") return null;
 
   return (
-    <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
-      <FacetMaterial
-        layer="chrome"
-        className="facet-chrome-subtle rounded-control flex items-center gap-2 px-2.5 py-1.5"
-      >
-        <span className="text-label-secondary text-caption hidden px-2 sm:inline">
-          Drag route vertices · Midpoints to add · Right-click to remove
-        </span>
-        <div className="bg-separator hidden h-4 w-px sm:block" />
-        {estimate && (
-          <>
-            <EstimateText estimate={estimate} />
-            <div className="bg-separator h-4 w-px" />
-          </>
-        )}
-        <Button size="xs" onClick={onRouteEditCommit}>
-          Save route path
-        </Button>
-        <Button variant="outline" size="xs" onClick={onRouteEditCancel}>
+    <>
+      {estimate && <EstimateText estimate={estimate} />}
+      <div className="order-last ml-auto flex gap-2">
+        <Button variant="ghost" size="sm" onClick={onRouteEditCancel}>
           Cancel
         </Button>
-      </FacetMaterial>
-    </div>
+        <Button size="sm" onClick={onRouteEditCommit}>
+          Save path
+        </Button>
+      </div>
+    </>
   );
 }

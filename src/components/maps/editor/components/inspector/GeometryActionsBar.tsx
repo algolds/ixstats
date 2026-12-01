@@ -10,7 +10,8 @@ import {
   RefreshDouble as Reverse,
 } from "iconoir-react";
 import type { EditorFeature } from "~/hooks/useMapEditor";
-import { Card } from "~/components/ui/card";
+import { Popover, PopoverTrigger } from "~/components/ui/popover";
+import { CityScatterPopover, TransformGeometryPopover } from "../../toolbars/options/ScatterToolOptions";
 
 interface GeometryActionsBarProps {
   feature: EditorFeature;
@@ -20,15 +21,14 @@ interface GeometryActionsBarProps {
   onPromoteCapital?: () => void;
   onSnapCoastline?: () => void;
   onReverseRoute?: () => void;
-  onPathfinderOperation?: (op: "union" | "subtract" | "intersect") => void;
+  onSplitCity?: () => void;
+  onSnapBorder?: () => void;
+  onCopyCoords?: () => void;
+  onScatterCities?: (count: number, cityType: string, prefix: string) => void;
+  onTransformRegion?: (type: "rotate" | "scale", value: number) => void;
   disabled?: boolean;
 }
 
-const PATHFINDER_OPS = [
-  { op: "union", label: "Union" },
-  { op: "subtract", label: "Subtract" },
-  { op: "intersect", label: "Intersect" },
-] as const;
 
 function ActionButton({
   icon,
@@ -54,7 +54,11 @@ export const GeometryActionsBar = React.memo(function GeometryActionsBar({
   onPromoteCapital,
   onSnapCoastline,
   onReverseRoute,
-  onPathfinderOperation,
+  onSplitCity,
+  onSnapBorder,
+  onCopyCoords,
+  onScatterCities,
+  onTransformRegion,
   disabled = false,
 }: GeometryActionsBarProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -99,6 +103,18 @@ export const GeometryActionsBar = React.memo(function GeometryActionsBar({
             onClick={onSnapCoastline}
             disabled={disabled}
           />
+        )}
+
+        {isCity && onSnapBorder && (
+          <ActionButton icon={null} label="Snap to region border" onClick={onSnapBorder} disabled={disabled} />
+        )}
+
+        {isCity && onSplitCity && (
+          <ActionButton icon={null} label="Split city" onClick={onSplitCity} disabled={disabled} />
+        )}
+
+        {feature.coordinates && onCopyCoords && (
+          <ActionButton icon={null} label="Copy coordinates" onClick={onCopyCoords} disabled={disabled} />
         )}
 
         {feature.type === "route" && onReverseRoute && (
@@ -154,26 +170,29 @@ export const GeometryActionsBar = React.memo(function GeometryActionsBar({
         )}
       </div>
 
-      {feature.type === "subdivision" && onPathfinderOperation && (
-        <Card className="space-y-2 p-2">
-          <span className="text-caption text-label-secondary block font-medium">
-            Combine regions
-          </span>
-          <div className="grid grid-cols-3 gap-1">
-            {PATHFINDER_OPS.map(({ op, label }) => (
-              <Button
-                key={op}
-                variant="outline"
-                size="xs"
-                type="button"
-                onClick={() => onPathfinderOperation(op)}
-                disabled={disabled}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-        </Card>
+      {feature.type === "subdivision" && (onScatterCities || onTransformRegion) && (
+        <div className="flex flex-wrap gap-2">
+          {onScatterCities && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={disabled}>
+                  Scatter cities…
+                </Button>
+              </PopoverTrigger>
+              <CityScatterPopover onScatter={onScatterCities} />
+            </Popover>
+          )}
+          {onTransformRegion && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={disabled}>
+                  Rotate or scale…
+                </Button>
+              </PopoverTrigger>
+              <TransformGeometryPopover onApply={onTransformRegion} />
+            </Popover>
+          )}
+        </div>
       )}
     </div>
   );

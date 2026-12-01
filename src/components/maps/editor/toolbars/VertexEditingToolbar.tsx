@@ -1,7 +1,5 @@
 import React from "react";
-import { Compress } from "iconoir-react";
 import { Button } from "~/components/ui/button";
-import { FacetMaterial } from "~/components/ui/facet";
 
 interface VertexEditingToolbarProps {
   isVertexEditing: boolean;
@@ -11,6 +9,7 @@ interface VertexEditingToolbarProps {
   cancelVertexEdit: () => void;
 }
 
+/** Reshaping a region: save, simplify, discard, done (rendered into the floating dock). */
 export function VertexEditingToolbar({
   isVertexEditing,
   handleSimplifyAndSave,
@@ -21,44 +20,24 @@ export function VertexEditingToolbar({
   if (!isVertexEditing) return null;
 
   return (
-    <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
-      <FacetMaterial
-        layer="chrome"
-        className="facet-chrome-subtle rounded-control flex items-center gap-2 px-2.5 py-1.5"
-      >
-        <span className="text-label-secondary text-caption hidden px-2 sm:inline">
-          Drag vertices · Midpoints to add · Right-click to remove
-        </span>
-        <div className="bg-separator hidden h-4 w-px sm:block" />
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={handleSimplifyAndSave}
-          title="Simplify vertices, snap to country border, and save"
-        >
-          <Compress className="h-3 w-3" aria-hidden />
-          <span className="hidden sm:inline">Simplify</span>
+    <>
+      <span className="text-footnote text-label-secondary hidden md:inline">
+        Drag points · click a midpoint to add one · right-click to remove
+      </span>
+      <Button variant="ghost" size="sm" onClick={handleSimplifyAndSave} title="Simplify, fit to the border, and save">
+        Simplify and save
+      </Button>
+      <div className="order-last ml-auto flex gap-2">
+        <Button variant="ghost" size="sm" onClick={cancelVertexEdit}>
+          Discard
         </Button>
-        <Button
-          variant="secondary"
-          size="xs"
-          onClick={handleSave}
-          title="Save the shape and keep reshaping (Ctrl+Z undoes the save)"
-        >
+        <Button variant="outline" size="sm" onClick={handleSave} title="Save and keep reshaping">
           Save
         </Button>
-        <Button size="xs" onClick={finishVertexEdit} title="Save any changes and stop reshaping">
+        <Button size="sm" onClick={finishVertexEdit} title="Save and stop reshaping">
           Done
         </Button>
-        <Button
-          variant="outline"
-          size="xs"
-          onClick={cancelVertexEdit}
-          title="Discard unsaved vertex changes"
-        >
-          Cancel
-        </Button>
-      </FacetMaterial>
-    </div>
+      </div>
+    </>
   );
 }

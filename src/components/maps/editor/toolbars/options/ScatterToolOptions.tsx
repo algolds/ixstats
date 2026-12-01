@@ -7,14 +7,8 @@ import { City } from "iconoir-react";
 import { PopoverContent } from "~/components/ui/popover";
 import { OptionSelect } from "~/components/maps/shared/OptionSelect";
 import { Slider } from "~/components/ui/slider";
+import { CITY_TYPE_OPTIONS } from "~/lib/maps/editor/option-lists";
 
-const CITY_TYPES = [
-  { value: "city", label: "City" },
-  { value: "capital", label: "Capital" },
-  { value: "town", label: "Town" },
-  { value: "village", label: "Village" },
-  { value: "port", label: "Port city" },
-];
 
 interface SliderRowProps {
   label: string;
@@ -101,7 +95,7 @@ export function CityScatterPopover({
           aria-label="City type"
           value={type}
           onValueChange={(v) => setType(v)}
-          options={CITY_TYPES}
+          options={CITY_TYPE_OPTIONS}
           size="sm"
           className="w-full"
         />
@@ -130,38 +124,15 @@ export function CityScatterPopover({
 export function TransformGeometryPopover({
   onApply,
 }: {
-  onApply: (type: "simplify" | "smooth" | "rotate" | "scale", value: number) => void;
+  onApply: (type: "rotate" | "scale", value: number) => void;
 }) {
-  const [simplifyVal, setSimplifyVal] = useState(0.001);
   const [rotateVal, setRotateVal] = useState(0);
   const [scaleVal, setScaleVal] = useState(1);
 
   return (
     <PopoverContent className="w-64 space-y-4 p-3">
       <SliderRow
-        label="Simplify tolerance"
-        min={0.0001}
-        max={0.01}
-        step={0.0001}
-        value={simplifyVal}
-        onChange={setSimplifyVal}
-        onApply={() => onApply("simplify", simplifyVal)}
-        applyVariant="secondary"
-      />
-      <div className="space-y-1">
-        <span className="text-caption text-label-secondary block font-medium">Smooth geometry</span>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-full"
-          type="button"
-          onClick={() => onApply("smooth", 1)}
-        >
-          Smooth Path (Chaikin)
-        </Button>
-      </div>
-      <SliderRow
-        label="Rotate (° degrees)"
+        label="Rotate (degrees)"
         min={-180}
         max={180}
         value={rotateVal}

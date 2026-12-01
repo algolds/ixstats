@@ -2,16 +2,14 @@
 
 import React, { useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BorderEditorToolOptions } from "~/components/maps/editor/toolbars/options/BorderEditorToolOptions";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
-import { TOOL_SLOTS } from "~/lib/maps/editor/tool-slots";
+import { variantsFor } from "~/lib/maps/editor/tool-slots";
 import { wantsRealmLabelsEditor } from "~/lib/maps/realm-labels";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { EditorCanvas } from "./components/EditorCanvas";
-import { ConnectedToolOptionsBar } from "./components/ConnectedToolOptionsBar";
 import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
 import { InspectorPanel } from "./inspector/InspectorPanel";
 import { RealmLabelsDialog } from "./components/RealmLabelsDialog";
@@ -25,12 +23,19 @@ import {
 import { useEditorKeyboardShortcuts } from "./hooks/useEditorKeyboardShortcuts";
 import { useBorderEditorLayers } from "./hooks/useBorderEditorLayers";
 import { MapEditorPluginProvider } from "./plugins/context";
-import { EditorLoadingScreen, EditorErrorBoundary } from "./utils/editor-overlay-helpers";
+import { EditorLoadingScreen } from "./utils/editor-overlay-helpers";
 import { EditorShell } from "./shell/EditorShell";
 import { EditorTopBar, type SaveStatus } from "./shell/EditorTopBar";
 import { ToolRail } from "./shell/ToolRail";
 import { FloatingDock } from "./shell/FloatingDock";
-import { ToolVariantControl } from "./shell/ToolOptionsDock";
+import {
+  LassoOptions,
+  RulerReadout,
+  SnapOptions,
+  SplitRegionOptions,
+  ToolVariantControl,
+} from "./shell/ToolOptionsDock";
+import { DraftBar, ShapeOptions } from "./shell/ShapeDock";
 import { EditorMoreMenu } from "./shell/EditorMoreMenu";
 import { useToolRail } from "./shell/useToolRail";
 import { useEditorMenuActions } from "./shell/useEditorMenuActions";
@@ -162,8 +167,6 @@ export default function MapEditorOverlay({
   const inspector = (
     <InspectorPanel
       state={state}
-      brushTargetId={brushTargetId}
-      setBrushTargetId={setBrushTargetId}
       enabled={rail.enabled}
       onPickTool={rail.pickTool}
       onEditShape={() => rail.pickTool("shape", "reshape")}
@@ -171,14 +174,70 @@ export default function MapEditorOverlay({
     />
   );
 
+  const hasVariants = !!rail.active && variantsFor(rail.active, rail.selectionKind).length > 1;
+  const inShape = activeEditorMode === "border_edit" && !!borderState.featureId;
+  const snaps = rail.active === "region" || rail.active === "water" || rail.active === "shape";
+  const selectedRegionId = editor.selectedFeature?.type === "subdivision" ? editor.selectedFeature.id : null;
+  const dock = (
+    <FloatingDock>
+      {hasVariants && (
+        <ToolVariantControl
+          slot={rail.active}
+          variant={rail.variant}
+          selectionKind={rail.selectionKind}
+          onVariantChange={rail.selectVariant}
+        />
+      )}
+      {editor.mode === "lasso-select" && <LassoOptions tool={editor.lassoTool} onTool={editor.setLassoTool} />}
+      {editor.mode === "ruler" && <RulerReadout points={editor.rulerPoints ?? []} onClear={editor.clearRuler} />}
+      {editor.mode === "split-subdivision" && (
+        <SplitRegionOptions
+          points={editor.splitLine.length}
+          onUndoPoint={editor.undoLastSplitPoint}
+          onCancel={() => editor.setMode(selectedRegionId ? "edit-subdivision" : "view")}
+          onSplit={() => {
+            if (selectedRegionId) void editor.executeSplitSubdivision(selectedRegionId);
+          }}
+        />
+      )}
+      {inShape && (
+        <ShapeOptions
+          state={borderState}
+          actions={borderActions}
+          brushRadius={brushRadius}
+          onBrushRadius={setBrushRadius}
+          brushTargetId={brushTargetId}
+          onBrushTarget={setBrushTargetId}
+          sharedEdgesLocked={!isWorldMode}
+        />
+      )}
+      {snaps && (
+        <SnapOptions
+          enabled={state.snapEnabled}
+          onEnabled={state.setSnapEnabled}
+          showGrid={state.showGrid}
+          onShowGrid={state.setShowGrid}
+        />
+      )}
+      {inShape && (
+        <DraftBar
+          state={borderState}
+          name={state.selectedCountryName || "This nation"}
+          busy={state.isSubmitting}
+          onDiscard={borderActions.revert}
+          onSave={state.handleBorderToolbarSubmit}
+          submitForApproval={!isWorldMode}
+        />
+      )}
+    </FloatingDock>
+  );
+
   const showLoadingScreen = !state.countryInfo && !isWorldMode;
   const reusesParentMap = isWorldMode && !!initialMapInstance;
   const { actions, position } = editor.history;
-  const hasVariants = (TOOL_SLOTS.find((s) => s.id === rail.active)?.variants.length ?? 0) > 1;
 
   const topBar = (
-    <>
-      <EditorTopBar
+    <EditorTopBar
         title={isWorldMode ? (display?.realmName ?? "World map") : countryTitle(state, countryId)}
         onDone={state.handleRequestExit}
         history={{
@@ -207,30 +266,6 @@ export default function MapEditorOverlay({
         }
         menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}
       />
-      {/* The old option bars stay until the floating dock takes their controls over (plan Task 5) */}
-      {activeEditorMode !== "border_edit" && (
-        <EditorErrorBoundary name="ToolOptions">
-          <ConnectedToolOptionsBar
-            editor={editor}
-            onDeleteSelection={() => void state.requestDeleteSelection()}
-          />
-        </EditorErrorBoundary>
-      )}
-      {activeEditorMode === "border_edit" && borderState.featureId && (
-        <EditorErrorBoundary name="BorderToolOptions">
-          <BorderEditorToolOptions
-            countryName={state.countryInfo?.name}
-            borderState={borderState}
-            borderActions={borderActions}
-            brushRadius={brushRadius}
-            setBrushRadius={setBrushRadius}
-            isSubmitting={state.isSubmitting}
-            onSubmit={state.handleBorderToolbarSubmit}
-            onExit={() => void leaveShape()}
-          />
-        </EditorErrorBoundary>
-      )}
-    </>
   );
 
   return (
@@ -278,19 +313,7 @@ export default function MapEditorOverlay({
             />
           }
           inspector={<div className="h-full overflow-y-auto">{inspector}</div>}
-          dock={
-            hasVariants ? (
-              <FloatingDock
-                left={
-                  <ToolVariantControl
-                    slot={rail.active}
-                    variant={rail.variant}
-                    onVariantChange={rail.selectVariant}
-                  />
-                }
-              />
-            ) : null
-          }
+          dock={dock}
         />
 
         <CursorTerrainProbe />

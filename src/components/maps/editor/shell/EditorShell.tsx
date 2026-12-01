@@ -13,8 +13,8 @@ interface EditorShellProps {
   rail: React.ReactNode;
   outline: React.ReactNode;
   inspector: React.ReactNode;
-  /** The floating bar at the bottom of the map; nothing renders when null */
-  dock?: React.ReactNode;
+  /** The floating bar at the bottom of the map (it hides itself when empty) */
+  dock: React.ReactNode;
   /** The map's own controls (zoom, rulers) portal into this area */
   viewportRef?: React.RefObject<HTMLDivElement | null>;
 }
@@ -45,11 +45,9 @@ export function EditorShell({ topBar, rail, outline, inspector, dock, viewportRe
           <EditorErrorBoundary name="Outline">{outline}</EditorErrorBoundary>
         </FacetMaterial>
         <div ref={viewportRef} data-map-container className="pointer-events-none relative min-w-0 flex-1">
-          {dock && (
-            <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
-              <EditorErrorBoundary name="Dock">{dock}</EditorErrorBoundary>
-            </div>
-          )}
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+            <EditorErrorBoundary name="Dock">{dock}</EditorErrorBoundary>
+          </div>
         </div>
         <FacetMaterial
           layer="chrome"

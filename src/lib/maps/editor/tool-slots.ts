@@ -170,3 +170,13 @@ export const variantForEditorMode = (mode: EditorMode): ToolVariant | null =>
 
 export const variantForBorderMode = (mode: BorderEditMode): ToolVariant | null =>
   mode === "freehand" ? null : (VARIANT_BY_BORDER_MODE[mode] ?? null);
+
+const REGION_SHAPE_VARIANTS: ReadonlySet<ToolVariant> = new Set(["reshape", "split"]);
+
+/** A slot's variants for what is selected: a region can only be reshaped or split (merge is Combine regions). */
+export function variantsFor(slot: ToolSlotId, selectionKind: SlotContext["selectionKind"]) {
+  const variants = TOOL_SLOTS.find((s) => s.id === slot)?.variants ?? [];
+  return slot === "shape" && selectionKind === "region"
+    ? variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id))
+    : variants;
+}

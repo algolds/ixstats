@@ -15,6 +15,7 @@ import {
 } from "~/lib/maps/editor/tool-slots";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
+import { hasUnsavedShapeWork } from "~/lib/maps/editor/draft-guard";
 
 const FIRST_VARIANTS = Object.fromEntries(
   TOOL_SLOTS.map((slot) => [slot.id, slot.variants[0]!.id])
@@ -34,7 +35,11 @@ function selectionKindOf(state: MapEditorOverlayReturnState): SlotContext["selec
 
 /** Asks before an unsaved shape draft is thrown away; true when it is safe to go on. */
 async function confirmDropDraft(state: MapEditorOverlayReturnState): Promise<boolean> {
-  if (state.activeEditorMode !== "border_edit" || !state.borderState.isDirty) return true;
+  const work = {
+    shapeDirty: state.activeEditorMode === "border_edit" && state.borderState.isDirty,
+    reshapeDirty: state.vertexEditDirty,
+  };
+  if (!hasUnsavedShapeWork(work)) return true;
   return confirmEditorAction({
     title: "Discard the unsaved shape changes?",
     description: "Save them first to keep them.",

@@ -45,7 +45,9 @@ export function startBorderDrag(
   featureId: string,
   geometry: Shape,
   neighborGeometries: Record<string, Shape>,
-  vertex: VertexRef
+  vertex: VertexRef,
+  /** Off: the drag moves only this shape, so it can carve into a neighbour (players never move shared edges) */
+  { moveSharedEdges = true }: { moveSharedEdges?: boolean } = {}
 ): BorderDragStart {
   const at = getAllRings(geometry)[vertex.ringIndex]?.[vertex.vertexIndex] ?? vertex.coord;
   const shapes = new Map(Object.entries(neighborGeometries));
@@ -58,7 +60,9 @@ export function startBorderDrag(
     geometry,
     neighborGeometries,
     shapes,
-    partners: Object.entries(neighborGeometries).flatMap(([id, g]) =>
+    partners: !moveSharedEdges
+      ? []
+      : Object.entries(neighborGeometries).flatMap(([id, g]) =>
       getAllRings(g).flatMap((ring, ringIndex) =>
         ring.flatMap((c, vertexIndex) =>
           distanceDeg(c, at) < SHARED_VERTEX_DEGREES

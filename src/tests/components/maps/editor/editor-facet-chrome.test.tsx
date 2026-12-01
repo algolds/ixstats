@@ -63,7 +63,7 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
           rail={<ToolRail active="place" onSelect={onSelect} enabled={(slot) => slot !== "shape"} />}
           outline={<div>Outline body</div>}
           inspector={<div>Inspector body</div>}
-          dock={<FloatingDock left={<span>Brush size</span>} />}
+          dock={<FloatingDock><span>Brush size</span></FloatingDock>}
         />
         <EditorZoomControls map={fakeMap} />
       </div>
@@ -97,9 +97,11 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     unmount();
   });
 
-  it("leaves the floating dock out when it has nothing to show", () => {
-    const { container } = render(<FloatingDock />);
-    expect(container).toBeEmptyDOMElement();
+  it("hides the floating dock while nothing is in it", () => {
+    render(<FloatingDock />);
+    const dock = screen.getByRole("toolbar", { name: "Tool options" });
+    expect(dock).toBeEmptyDOMElement();
+    expect(dock.className).toContain("empty:hidden");
   });
 
   it("ignores panel layouts saved by the old docking editor", () => {
@@ -107,7 +109,7 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     localStorage.setItem("ixworld-editor-panel-size-width", "9999");
     expect(() =>
       render(
-        <EditorShell topBar={null} rail={null} outline={null} inspector={null} />
+        <EditorShell topBar={null} rail={null} outline={null} inspector={null} dock={null} />
       )
     ).not.toThrow();
   });

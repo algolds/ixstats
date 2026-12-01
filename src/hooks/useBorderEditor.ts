@@ -64,11 +64,14 @@ export interface BorderEditorState {
   traceStart: [number, number] | null;
   /** An unsaved draft of this feature found on load, waiting to be restored or discarded. */
   pendingDraft: BorderDraft | null;
+  /** Dragging a vertex on a shared border moves the neighbour's matching vertex too (off: carve into it) */
+  moveSharedEdges: boolean;
 }
 
 export interface BorderEditorActions {
   loadFeature: (featureId: string) => void;
   setMode: (mode: BorderEditMode) => void;
+  setMoveSharedEdges: (on: boolean) => void;
   handleMapClick: (lng: number, lat: number) => void;
   /** Moves the dragged vertex to the pointer; returns what to draw, no React state changes. */
   handleVertexDrag: (ref: VertexRef, pointer: Position) => BorderDragFrame | null;
@@ -132,6 +135,7 @@ const INITIAL_STATE: BorderEditorState = {
   altitudeSnap: null,
   traceStart: null,
   pendingDraft: null,
+  moveSharedEdges: true,
 };
 
 /**
@@ -616,10 +620,16 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
     []
   );
 
+  const setMoveSharedEdges = useCallback(
+    (on: boolean) => setState((s) => (s.moveSharedEdges === on ? s : { ...s, moveSharedEdges: on })),
+    []
+  );
+
   const actions = useMemo<BorderEditorActions>(
     () => ({
       loadFeature,
       setMode,
+      setMoveSharedEdges,
       handleMapClick,
       handleVertexDrag,
       commitDrag,
@@ -646,6 +656,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
     [
       loadFeature,
       setMode,
+      setMoveSharedEdges,
       handleMapClick,
       handleVertexDrag,
       commitDrag,

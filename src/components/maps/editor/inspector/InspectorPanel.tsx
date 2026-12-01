@@ -5,7 +5,6 @@ import { api, type RouterInputs } from "~/trpc/react";
 import type { FeatureType } from "~/hooks/map-editor/editor-types";
 import { formKindForMode } from "~/lib/maps/editor/feature-fields";
 import type { ToolSlotId, ToolVariant } from "~/lib/maps/editor/tool-slots";
-import { BorderEditorPanel } from "../BorderEditorPanel";
 import { FeatureInspector, type FeaturePropertyUpdates } from "../components/inspector/FeatureInspector";
 import { useFeatureWikiLink } from "../hooks/useEditorOverlayServices";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
@@ -118,7 +117,23 @@ function SelectedFeature({ state, feature }: { state: MapEditorOverlayReturnStat
         onPromoteCapital={editor.promoteCapital}
         onReverseRoute={editor.reverseRoute}
         onEditRoute={state.handleEditRoute}
-        onPathfinderOperation={editor.pathfinderOperation}
+        onSplitCity={feature.type === "city" ? () => void editor.splitCity(feature.id) : undefined}
+        onSnapBorder={feature.type === "city" ? () => void editor.snapCityToSubdivisionBorder() : undefined}
+        onCopyCoords={
+          feature.coordinates
+            ? () => void navigator.clipboard.writeText(feature.coordinates!.map((c) => c.toFixed(5)).join(", "))
+            : undefined
+        }
+        onScatterCities={
+          feature.type === "subdivision"
+            ? (count, cityType, prefix) => void editor.scatterCities(count, cityType, prefix)
+            : undefined
+        }
+        onTransformRegion={
+          feature.type === "subdivision"
+            ? (type, factor) => void editor.applyGeometryTransformation(feature.id, { type, factor })
+            : undefined
+        }
         isPickingLocation={editor.isPickingLocation}
         onTogglePickLocation={() => editor.setIsPickingLocation(!editor.isPickingLocation)}
         isMutating={editor.isMutating}
@@ -151,8 +166,6 @@ function RouteTool({ state }: { state: MapEditorOverlayReturnState }) {
 
 interface InspectorPanelProps {
   state: MapEditorOverlayReturnState;
-  brushTargetId: string | null;
-  setBrushTargetId: (id: string | null) => void;
   enabled: (slot: ToolSlotId) => boolean;
   onPickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
   onEditShape: () => void;
@@ -162,7 +175,7 @@ interface InspectorPanelProps {
 /** The right panel: shows whatever is selected or being placed, and what to do when nothing is. */
 export function InspectorPanel(props: InspectorPanelProps) {
   const { state } = props;
-  const { editor, borderState } = state;
+  const { editor } = state;
   if (editor.selectedIds.size > 1) {
     return <MultiSelectionInspector editor={editor} onDeleteAll={() => void state.requestDeleteSelection()} />;
   }
@@ -170,23 +183,6 @@ export function InspectorPanel(props: InspectorPanelProps) {
   const placing = formKindForMode(editor.mode);
   if (placing) return <PlacementInspector key={placing} editor={editor} kind={placing} />;
   if (editor.selectedFeature) return <SelectedFeature state={state} feature={editor.selectedFeature} />;
-  if (state.isWorldMode && state.activeEditorMode === "border_edit") {
-    return (
-      <BorderEditorPanel
-        featureId={borderState.featureId}
-        displayName={state.selectedCountryName || borderState.featureId || ""}
-        geometry={borderState.geometry}
-        neighbors={borderState.neighbors}
-        mergeTargets={borderState.mergeTargets}
-        onToggleMergeTarget={state.borderActions.toggleMergeTarget}
-        mode={borderState.mode}
-        areaKm2={borderState.areaKm2}
-        isDirty={borderState.isDirty}
-        brushTargetId={props.brushTargetId}
-        onBrushTargetChange={props.setBrushTargetId}
-      />
-    );
-  }
   if (state.isWorldMode && state.mapSelectedCountry) {
     return (
       <NationInspector
