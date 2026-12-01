@@ -1,28 +1,8 @@
-import { Ruler } from "iconoir-react";
-import type { MapEditorPlugin, MapEditorContextType, ToolbarItem } from "./types";
-import { toolShortcuts } from "./shortcuts";
-
-const toolbarItems: ToolbarItem[] = [
-  {
-    id: "tool-ruler",
-    mode: "ruler",
-    icon: Ruler,
-    label: "Ruler (Measure)",
-    shortcut: "U",
-    group: 4,
-    order: 1,
-  },
-];
+import type { MapEditorPlugin, MapEditorContextType } from "./types";
 
 export const RulerGuidesPlugin: MapEditorPlugin = {
   id: "ruler-guides",
   name: "Rulers & Snapping Guides",
-  global: true,
-  modes: ["ruler"],
-
-  toolbarItems,
-  onKeyDown: toolShortcuts(toolbarItems),
-
   snapPoint(coords: [number, number], context: MapEditorContextType): [number, number] {
     const map = context.map;
     const guides = context.state.editor?.guides;

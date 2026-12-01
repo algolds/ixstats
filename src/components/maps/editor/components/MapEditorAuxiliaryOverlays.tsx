@@ -13,7 +13,7 @@ import { useFeatureActionHandlers } from "./useFeatureActionHandlers";
 import { EditorContextMenuWrapper } from "./EditorContextMenuWrapper";
 import { PropertiesPanelContent } from "./PropertiesPanelContent";
 import { LayerPanel } from "~/components/maps/editor/LayerPanel";
-import type { MapEditorOverlayReturnState } from "./MapEditorSidebarPanels";
+import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import type { EditorContextMenuData } from "../types/editor-state";
 
 const MobileEditorSheet = dynamic(
@@ -37,16 +37,10 @@ const ProvinceImportWizard = dynamic(
   { ssr: false }
 );
 
-const MapEditorWelcomeModal = dynamic(
-  () => import("./MapEditorWelcomeModal").then((m) => m.MapEditorWelcomeModal),
-  { ssr: false }
-);
 
 interface MapEditorAuxiliaryOverlaysProps {
   state: MapEditorOverlayReturnState;
   onExit: () => void;
-  showWelcomeModal: boolean;
-  setShowWelcomeModal: (show: boolean) => void;
   showShortcuts: boolean;
   setShowShortcuts: (show: boolean) => void;
   contextMenu: EditorContextMenuData | null;
@@ -58,8 +52,6 @@ interface MapEditorAuxiliaryOverlaysProps {
 export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliaryOverlays({
   state,
   onExit,
-  showWelcomeModal,
-  setShowWelcomeModal,
   showShortcuts,
   setShowShortcuts,
   contextMenu,
@@ -220,7 +212,6 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
 
       <EditorDialogs {...state} onExit={onExit} />
 
-      <MapEditorWelcomeModal isOpen={showWelcomeModal} onClose={() => setShowWelcomeModal(false)} />
     </>
   );
 });

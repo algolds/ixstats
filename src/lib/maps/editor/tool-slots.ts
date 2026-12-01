@@ -92,7 +92,10 @@ const EDITOR_MODES: Partial<Record<ToolVariant, EditorMode>> = {
   ruler: "ruler",
 };
 
-const BORDER_MODES: Partial<Record<ToolVariant, BorderEditMode>> = {
+/** The border editor modes a Shape variant starts (freehand is not offered). */
+export type ShapeBorderMode = "select" | "vertex_edit" | "split" | "merge" | "trace" | "brush";
+
+const BORDER_MODES: Partial<Record<ToolVariant, ShapeBorderMode>> = {
   reshape: "vertex_edit",
   split: "split",
   merge: "merge",
@@ -106,27 +109,29 @@ export const editorModeFor = (slot: ToolSlotId, variant: ToolVariant): EditorMod
     ? (EDITOR_MODES[variant] ?? null)
     : null;
 
-export const borderModeFor = (variant: ToolVariant): BorderEditMode | null => BORDER_MODES[variant] ?? null;
+export const borderModeFor = (variant: ToolVariant): ShapeBorderMode | null =>
+  BORDER_MODES[variant] ?? null;
 
+/** Edit modes mean "a placed feature is selected", so they belong to Select. */
 const MODE_SLOTS: Partial<Record<EditorMode, ToolSlotId>> = {
   view: "select",
   "lasso-select": "select",
   "add-subdivision": "region",
-  "edit-subdivision": "region",
+  "edit-subdivision": "select",
   "split-subdivision": "shape",
   paint: "shape",
   "add-city": "place",
-  "edit-city": "place",
+  "edit-city": "select",
   "add-poi": "place",
-  "edit-poi": "place",
+  "edit-poi": "select",
   "add-peak": "place",
-  "edit-peak": "place",
+  "edit-peak": "select",
   "add-river": "water",
-  "edit-river": "water",
+  "edit-river": "select",
   "add-lake": "water",
-  "edit-lake": "water",
+  "edit-lake": "select",
   "add-route": "water",
-  "edit-route": "water",
+  "edit-route": "select",
   ruler: "measure",
 };
 
@@ -134,17 +139,34 @@ export const slotForEditorMode = (mode: EditorMode): ToolSlotId | null => MODE_S
 
 export interface SlotContext {
   selectionKind: "nation" | "region" | "other" | null;
+  /** A nation is active to add cities, regions, places and routes to */
+  hasNation: boolean;
   isPhone: boolean;
   isCountryEditor: boolean;
 }
 
 const PHONE_SLOTS: ReadonlySet<ToolSlotId> = new Set(["select", "place", "measure"]);
+const NATION_SLOTS: ReadonlySet<ToolSlotId> = new Set(["region", "place", "water"]);
 
 export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
   if (ctx.isPhone && !PHONE_SLOTS.has(slot)) return false;
+  if (!ctx.hasNation && NATION_SLOTS.has(slot)) return false;
   if (slot === "shape") return ctx.selectionKind === "nation" || ctx.selectionKind === "region";
   return true;
 }
 
 export const shortcutTable = (): Record<string, ToolSlotId> =>
   Object.fromEntries(TOOL_SLOTS.map((s) => [s.shortcut, s.id]));
+
+const invert = <K extends string, V extends string>(record: Partial<Record<K, V>>) =>
+  Object.fromEntries(Object.entries(record).map(([k, v]) => [v, k])) as Partial<Record<V, K>>;
+
+const VARIANT_BY_EDITOR_MODE = invert(EDITOR_MODES);
+const VARIANT_BY_BORDER_MODE = invert(BORDER_MODES);
+
+/** The variant an editor mode was started from; null for modes no variant starts (edit modes, imports). */
+export const variantForEditorMode = (mode: EditorMode): ToolVariant | null =>
+  VARIANT_BY_EDITOR_MODE[mode] ?? null;
+
+export const variantForBorderMode = (mode: BorderEditMode): ToolVariant | null =>
+  mode === "freehand" ? null : (VARIANT_BY_BORDER_MODE[mode] ?? null);

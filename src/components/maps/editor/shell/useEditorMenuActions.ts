@@ -1,0 +1,126 @@
+"use client";
+
+import type { RefObject } from "react";
+import { api } from "~/trpc/react";
+import { useNotify } from "~/hooks/useNotify";
+import { describeQueuedGeoProfiles } from "~/lib/maps/geo-profile-queue";
+import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
+import type { EditorMapRef } from "../EditorMap";
+import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
+import { useGeoJsonTransfer } from "../components/useGeoJsonTransfer";
+import type { MenuAction } from "./EditorMoreMenu";
+
+interface MenuHandlers {
+  onImportGeoJSON: () => void;
+  onShowShortcuts: () => void;
+  onOpenLabels: () => void;
+}
+
+const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
+
+/** Saves the map's current centre and zoom as the realm's default view. */
+function useSaveDefaultView(mapRef: RefObject<EditorMapRef | null>) {
+  const notify = useNotify();
+  const utils = api.useUtils();
+  const save = api.realms.map.updateSettings.useMutation({
+    onSuccess: () => {
+      notify.success("Default view saved", "The realm's map now opens here.");
+      void utils.realms.map.display.invalidate();
+    },
+    onError: (error) => notify.error("Could not save the default view", error.message),
+  });
+  return (realm: string) => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const center = map.getCenter().wrap();
+    save.mutate({
+      realm,
+      defaultView: {
+        center: [round(center.lng, 4), Math.max(-85, Math.min(85, round(center.lat, 4)))],
+        zoom: round(map.getZoom(), 2),
+      },
+    });
+  };
+}
+
+/** Site-admin actions on the active nation; empty without one. */
+function useAdminActions(state: MapEditorOverlayReturnState): MenuAction[] {
+  const notify = useNotify();
+  const { isAdmin, activeCountryId: countryId, generateTransport, recalculateGeo, simplifyAll, editor } = state;
+  if (!isAdmin || !countryId) return [];
+  const run = (failTitle: string, task: () => Promise<string>) =>
+    void task().then(
+      (message) => notify.success(message),
+      (error: Error) => notify.error(failTitle, error.message)
+    );
+  const actions: MenuAction[] = [
+    {
+      id: "transport",
+      label: "Generate transport",
+      disabled: generateTransport.isPending,
+      onSelect: () =>
+        run("Could not generate transport", async () => {
+          const r = await generateTransport.mutateAsync({
+            countryId,
+            routeTypes: ["rail", "highway"],
+            clearExisting: true,
+          });
+          return `Generated ${r.routesCreated} routes (${r.totalLengthKm} km)`;
+        }),
+    },
+    {
+      id: "recalc",
+      label: "Recalculate geo profile",
+      disabled: recalculateGeo.isPending,
+      onSelect: () =>
+        run("Could not recalculate", async () =>
+          describeQueuedGeoProfiles(await recalculateGeo.mutateAsync({ countryId }))
+        ),
+    },
+  ];
+  if (editor.allFeatures.some((f) => f.type === "subdivision")) {
+    actions.push({
+      id: "simplify",
+      label: "Simplify all regions",
+      disabled: simplifyAll.isPending,
+      onSelect: () =>
+        run("Could not simplify", async () => {
+          const r = await simplifyAll.mutateAsync({ countryId, targetVerticesPerProvince: 100 });
+          return `Simplified ${r.updated} of ${r.total} regions (${r.reduction}% fewer points)`;
+        }),
+    });
+  }
+  return actions;
+}
+
+/** The ⋯ menu's items: import, export, realm labels and default view, shortcuts, and the site-admin group. */
+export function useEditorMenuActions(
+  state: MapEditorOverlayReturnState,
+  mapRef: RefObject<EditorMapRef | null>,
+  handlers: MenuHandlers
+): { items: MenuAction[]; adminItems: MenuAction[] } {
+  const { editor, isWorldMode, activeCountryId } = state;
+  const display = useRealmMapDisplay();
+  const saveView = useSaveDefaultView(mapRef);
+  const { exportGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
+  const adminItems = useAdminActions(state);
+  const hasNation = !isWorldMode || !!activeCountryId;
+  const realmSlug = display?.canEdit && !display.isIxnay ? display.realmSlug : null;
+
+  const items: MenuAction[] = [];
+  if (hasNation) {
+    items.push(
+      { id: "import-regions", label: "Import regions…", onSelect: () => editor.setMode("import-provinces") },
+      { id: "import-geojson", label: "Import GeoJSON…", onSelect: handlers.onImportGeoJSON },
+      { id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON }
+    );
+  }
+  if (isWorldMode && realmSlug) {
+    items.push(
+      { id: "labels", label: "Realm labels…", onSelect: handlers.onOpenLabels },
+      { id: "default-view", label: "Save current view as default", onSelect: () => saveView(realmSlug) }
+    );
+  }
+  items.push({ id: "shortcuts", label: "Keyboard shortcuts", onSelect: handlers.onShowShortcuts });
+  return { items, adminItems };
+}

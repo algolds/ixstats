@@ -4,7 +4,6 @@ import type { Geometry } from "geojson";
 import type { Prisma } from "@prisma/client";
 import type { useMapEditor, EditorFeature, FeatureType } from "~/hooks/useMapEditor";
 import type { BorderEditorState, BorderEditorActions } from "~/hooks/useBorderEditor";
-import type { TabId } from "~/components/maps/editor/EditorPanel";
 
 export type MapEditorInstance = ReturnType<typeof useMapEditor>;
 
@@ -24,14 +23,6 @@ export interface EditorContextMenuData {
   x: number;
   y: number;
   feature: ContextMenuFeature;
-}
-
-export type PanelPlacement = "left" | "right" | "bottom";
-
-export interface PanelConfig {
-  placement: PanelPlacement;
-  collapsed: boolean;
-  tabs: TabId[];
 }
 
 export interface LayerStateRecord {

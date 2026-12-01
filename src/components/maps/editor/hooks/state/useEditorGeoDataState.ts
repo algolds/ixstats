@@ -1,15 +1,11 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
 import { api } from "~/trpc/react";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { notifyFromStore } from "~/hooks/useNotify";
 import { confirmEditorAction } from "~/components/maps/editor/components/EditorConfirmDialog";
-import type { TabId } from "~/components/maps/editor/EditorPanel";
-import { initialSidebarTab } from "~/components/maps/editor/utils/world-tab";
-import { wantsRealmWorldEditor } from "~/lib/maps/realm-world-editor";
 import type { PropertiesPanelCountry } from "~/components/maps/editor/types/editor-state";
 import { invalidateMapViews, notifySuccess } from "./geo-invalidation";
 import { useEditorFeatureProperties } from "./useEditorFeatureProperties";
@@ -36,12 +32,6 @@ export function useEditorGeoDataState({
   const utils = api.useUtils();
   // The realm being edited: its features, and its nations to link them to.
   const realm = useMapRealm();
-
-  // `?editor=world` (the realm's Manage page) opens the World tab
-  const wantsWorldTab = wantsRealmWorldEditor(useSearchParams());
-  const [activeSidebarTab, setActiveSidebarTab] = useState<TabId>(() =>
-    initialSidebarTab({ isWorldMode, wantsWorldTab })
-  );
 
   // Linkage / assignment
   const [featureSearch, setFeatureSearch] = useState("");
@@ -163,8 +153,6 @@ export function useEditorGeoDataState({
   return {
     ...featureProps,
     ...sovereignty,
-    activeSidebarTab,
-    setActiveSidebarTab,
     featureSearch,
     setFeatureSearch,
     featureFilter,

@@ -5,11 +5,14 @@ import {
   shortcutTable,
   slotEnabled,
   slotForEditorMode,
+  variantForBorderMode,
+  variantForEditorMode,
   type SlotContext,
 } from "~/lib/maps/editor/tool-slots";
 
 const ctx = (patch: Partial<SlotContext> = {}): SlotContext => ({
   selectionKind: null,
+  hasNation: true,
   isPhone: false,
   isCountryEditor: false,
   ...patch,
@@ -54,9 +57,10 @@ describe("tool slots", () => {
     expect(borderModeFor("city")).toBeNull();
   });
 
-  it("finds the slot that owns an editor mode, including edit modes", () => {
+  it("finds the slot that owns an editor mode, where edit modes count as Select", () => {
     expect(slotForEditorMode("add-lake")).toBe("water");
-    expect(slotForEditorMode("edit-city")).toBe("place");
+    expect(slotForEditorMode("edit-city")).toBe("select");
+    expect(slotForEditorMode("edit-subdivision")).toBe("select");
     expect(slotForEditorMode("split-subdivision")).toBe("shape");
     expect(slotForEditorMode("view")).toBe("select");
   });
@@ -75,5 +79,22 @@ describe("tool slots", () => {
     expect(slotEnabled("water", phone)).toBe(false);
     expect(slotEnabled("select", phone)).toBe(true);
     expect(slotEnabled("place", phone)).toBe(true);
+  });
+
+  it("finds the variant behind an editor or border mode", () => {
+    expect(variantForEditorMode("add-peak")).toBe("peak");
+    expect(variantForEditorMode("lasso-select")).toBe("lasso");
+    expect(variantForEditorMode("edit-city")).toBeNull();
+    expect(variantForBorderMode("vertex_edit")).toBe("reshape");
+    expect(variantForBorderMode("select")).toBeNull();
+  });
+
+  it("needs a nation for the tools that add to one", () => {
+    const noNation = ctx({ hasNation: false });
+    expect(slotEnabled("region", noNation)).toBe(false);
+    expect(slotEnabled("place", noNation)).toBe(false);
+    expect(slotEnabled("water", noNation)).toBe(false);
+    expect(slotEnabled("select", noNation)).toBe(true);
+    expect(slotEnabled("measure", noNation)).toBe(true);
   });
 });

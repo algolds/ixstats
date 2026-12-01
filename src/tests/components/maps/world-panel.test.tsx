@@ -88,10 +88,9 @@ jest.mock("~/components/country-profile/CountryIdentityStrip", () => ({
 }));
 
 import { api } from "~/trpc/react";
-import type { TabId } from "~/components/maps/editor/EditorPanel";
 import { confirmEditorAction } from "~/components/maps/editor/components/EditorConfirmDialog";
 import { WorldSlotTools } from "~/components/maps/editor/components/WorldSlotTools";
-import { sidebarTabsFor } from "~/components/maps/editor/utils/world-tab";
+import { worldTabAvailable } from "~/components/maps/editor/utils/world-tab";
 import { UnifiedGlassCommandBar } from "~/components/mycountry/shell/headers/UnifiedGlassCommandBar";
 import { DEFAULT_PARAMS } from "~/lib/worldgen/v2/config";
 import { controlsForPreset } from "~/lib/worldgen/world-controls";
@@ -115,14 +114,12 @@ import {
 beforeAll(stubResizeObserver);
 
 describe("who is offered the world tools", () => {
-  it("offers the World tab to the realm's map editors where the layout put it, and to no viewer, on Ixnay or in the country editor", () => {
+  it("offers world generation to the realm's map editors, and to no viewer, on Ixnay or in the country editor", () => {
     const editor = { isWorldMode: true, canEdit: true, isIxnay: false };
-    const tabs: TabId[] = ["linkages", "sovereignty", "layers", "world"];
-    const rest = ["linkages", "sovereignty", "layers"];
-    expect(sidebarTabsFor(tabs, editor)).toEqual(tabs);
-    expect(sidebarTabsFor(tabs, { ...editor, isIxnay: true })).toEqual(rest);
-    expect(sidebarTabsFor(tabs, { ...editor, canEdit: false })).toEqual(rest);
-    expect(sidebarTabsFor(tabs, { ...editor, isWorldMode: false })).toEqual(rest);
+    expect(worldTabAvailable(editor)).toBe(true);
+    expect(worldTabAvailable({ ...editor, isIxnay: true })).toBe(false);
+    expect(worldTabAvailable({ ...editor, canEdit: false })).toBe(false);
+    expect(worldTabAvailable({ ...editor, isWorldMode: false })).toBe(false);
   });
 
   describe("the MyCountry header's map editor", () => {

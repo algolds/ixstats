@@ -14,7 +14,6 @@ import { routeVertices } from "~/components/maps/editor/utils/map-helpers";
 interface UseEditorSelectionStateProps {
   editor: MapEditorInstance;
   mapRef: React.RefObject<EditorMapRef | null>;
-  expandPropertiesPanel: () => void;
   transportRouteData?: FeatureCollection | null;
 }
 
@@ -59,7 +58,6 @@ function frameRoute(mapRef: UseEditorSelectionStateProps["mapRef"], coords: [num
 export function useEditorSelectionState({
   editor,
   mapRef,
-  expandPropertiesPanel,
   transportRouteData,
 }: UseEditorSelectionStateProps) {
   const [contextMenu, setContextMenu] = useState<EditorContextMenuData | null>(null);
@@ -98,7 +96,6 @@ export function useEditorSelectionState({
           routeType: String(props.routeType || "road"),
         },
       });
-      expandPropertiesPanel();
 
       const coords = routeVertices(routeFeature.geometry);
       if (coords.length > 0) {
@@ -107,7 +104,7 @@ export function useEditorSelectionState({
         frameRoute(mapRef, coords);
       }
     },
-    [editor, expandPropertiesPanel, mapRef, transportRouteData]
+    [editor, mapRef, transportRouteData]
   );
 
   const handleRouteClick = useCallback(
@@ -169,20 +166,18 @@ export function useEditorSelectionState({
         return;
       }
       editor.startEditing(feature);
-      expandPropertiesPanel();
       zoomToFeature(feature);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editor, zoomToFeature, expandPropertiesPanel]
+    [editor, zoomToFeature]
   );
 
   const handleEditFeature = useCallback(
     (feature: EditorFeature) => {
       editor.startEditing(feature);
-      expandPropertiesPanel();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editor, expandPropertiesPanel]
+    [editor]
   );
 
   const handleDeleteFeature = useCallback(

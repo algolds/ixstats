@@ -1,0 +1,101 @@
+"use client";
+
+import { useState } from "react";
+import {
+  TOOL_SLOTS,
+  borderModeFor,
+  editorModeFor,
+  slotEnabled,
+  slotForEditorMode,
+  variantForBorderMode,
+  variantForEditorMode,
+  type SlotContext,
+  type ToolSlotId,
+  type ToolVariant,
+} from "~/lib/maps/editor/tool-slots";
+import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
+import { confirmEditorAction } from "../components/EditorConfirmDialog";
+
+const FIRST_VARIANTS = Object.fromEntries(
+  TOOL_SLOTS.map((slot) => [slot.id, slot.variants[0]!.id])
+) as Record<ToolSlotId, ToolVariant>;
+
+/** Region shape variants: the region editor's own modes (merge is Combine regions in the inspector). */
+const REGION_SHAPE_MODES: Partial<Record<ToolVariant, "edit-subdivision" | "split-subdivision">> = {
+  reshape: "edit-subdivision",
+  split: "split-subdivision",
+};
+
+function selectionKindOf(state: MapEditorOverlayReturnState): SlotContext["selectionKind"] {
+  const feature = state.editor.selectedFeature;
+  if (feature) return feature.type === "subdivision" ? "region" : "other";
+  return state.isWorldMode && state.mapSelectedCountry ? "nation" : null;
+}
+
+/** Asks before an unsaved shape draft is thrown away; true when it is safe to go on. */
+async function confirmDropDraft(state: MapEditorOverlayReturnState): Promise<boolean> {
+  if (state.activeEditorMode !== "border_edit" || !state.borderState.isDirty) return true;
+  return confirmEditorAction({
+    title: "Discard the unsaved shape changes?",
+    description: "Save them first to keep them.",
+    confirmLabel: "Discard",
+    destructive: true,
+  });
+}
+
+/** The rail's active slot and variant, derived from the editor's modes, and what picking a slot or variant does. */
+export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean) {
+  const { editor, borderState, borderActions } = state;
+  const [lastVariant, setLastVariant] = useState(FIRST_VARIANTS);
+  const inShape = state.activeEditorMode === "border_edit";
+  const selectionKind = selectionKindOf(state);
+  const hasNation = state.isWorldMode
+    ? !!state.mapSelectedCountry && state.hasGeometry
+    : !state.toolsDisabled;
+  const ctx: SlotContext = { selectionKind, hasNation, isPhone, isCountryEditor: !state.isWorldMode };
+
+  const active: ToolSlotId | null = inShape ? "shape" : slotForEditorMode(editor.mode);
+  const variant: ToolVariant | null = active
+    ? ((inShape ? variantForBorderMode(borderState.mode) : variantForEditorMode(editor.mode)) ??
+      lastVariant[active])
+    : null;
+
+  const startShape = (next: ToolVariant) => {
+    if (selectionKind === "region") {
+      const mode = REGION_SHAPE_MODES[next];
+      if (mode) editor.setMode(mode);
+      return;
+    }
+    const borderMode = borderModeFor(next);
+    if (!borderMode) return;
+    if (inShape) borderActions.setMode(borderMode);
+    else state.enterBorderEdit(borderMode);
+  };
+
+  const pick = async (slot: ToolSlotId, chosen?: ToolVariant) => {
+    if (!slotEnabled(slot, ctx)) return;
+    const next = chosen ?? lastVariant[slot];
+    setLastVariant((prev) => ({ ...prev, [slot]: next }));
+    if (slot === "shape") return startShape(next);
+    if (!(await confirmDropDraft(state))) return;
+    if (inShape) state.handleExitBorderEdit();
+    const mode = editorModeFor(slot, next);
+    if (mode) editor.setMode(mode);
+  };
+
+  return {
+    active,
+    variant,
+    selectionKind,
+    enabled: (slot: ToolSlotId) => slotEnabled(slot, ctx),
+    disabledHint: (slot: ToolSlotId) => {
+      if (isPhone && slot !== "select" && slot !== "place") return "Use a larger screen to edit shapes";
+      if (slot === "shape") return "Select a nation or region first";
+      return slot === "region" || slot === "place" || slot === "water" ? "Select a nation first" : undefined;
+    },
+    selectSlot: (slot: ToolSlotId) => void pick(slot),
+    selectVariant: (next: ToolVariant) => {
+      if (active) void pick(active, next);
+    },
+  };
+}

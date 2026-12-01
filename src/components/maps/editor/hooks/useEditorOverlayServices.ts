@@ -13,7 +13,6 @@ import { notifyFromStore } from "~/hooks/useNotify";
 import { confirmEditorAction } from "~/components/maps/editor/components/EditorConfirmDialog";
 import { routeVertices } from "~/components/maps/editor/utils/map-helpers";
 import { transientMapStore } from "~/components/maps/editor/utils/transientStore";
-import type { EditorMode } from "~/hooks/map-editor/editor-types";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { useBorderEditor } from "~/hooks/useBorderEditor";
 import type { useProvinceImporter } from "~/hooks/useProvinceImporter";
@@ -79,7 +78,7 @@ export function useEditorServerMutations(editor: Editor) {
   // resource data has changed yet.
   const recalculateGeo = api.geoCore.recalculateGeoProfiles.useMutation({ onError });
 
-  // Success/failure toasts are raised by the caller (EditorHeader) with the result counts.
+  // Success/failure toasts are raised by the caller (the editor menu) with the result counts.
   const simplifyAll = api.geoFeatures.simplifySubdivisions.useMutation({
     onSuccess: () => {
       editor.refetchFeatures();
@@ -352,18 +351,6 @@ export function useAutoShowRouteLayer(
       };
     });
   }, [mode, selectedRouteId, setLayerStates]);
-}
-
-export function getDisabledTools(
-  isWorldMode: boolean,
-  mapSelectedCountry: SelectedCountry | null,
-  hasGeometry: boolean
-): EditorMode[] {
-  if (!isWorldMode) return [];
-  if (!mapSelectedCountry) {
-    return ["add-city", "add-subdivision", "add-poi", "add-route", "import-provinces"];
-  }
-  return hasGeometry ? [] : ["add-city", "add-poi", "add-route"];
 }
 
 interface AutoSelectInput {

@@ -14,7 +14,7 @@ import { HypsometricElevationHUD } from "~/components/maps/editor/components/Hyp
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { EditorErrorBoundary } from "~/components/maps/editor/utils/editor-overlay-helpers";
 import type { EditorFeature } from "~/hooks/useMapEditor";
-import type { MapEditorOverlayReturnState } from "./MapEditorSidebarPanels";
+import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 
 const MapContainer = dynamic(
   () => import("~/components/maps/core/MapContainer").then((m) => m.MapContainer),

@@ -2,11 +2,11 @@ import fs from "fs";
 import path from "path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { BorderToolRail } from "~/components/maps/editor/components/BorderToolRail";
 import { EditorZoomControls } from "~/components/maps/editor/components/EditorZoomControls";
-import { EditorPanel } from "~/components/maps/editor/EditorPanel";
-import { EditorStatusBar } from "~/components/maps/editor/EditorStatusBar";
-import { MapEditorToolbar } from "~/components/maps/editor/MapEditorToolbar";
+import { EditorShell } from "~/components/maps/editor/shell/EditorShell";
+import { EditorTopBar } from "~/components/maps/editor/shell/EditorTopBar";
+import { FloatingDock } from "~/components/maps/editor/shell/FloatingDock";
+import { ToolRail } from "~/components/maps/editor/shell/ToolRail";
 import { StudioCountryCard } from "~/components/maps/studio/StudioCountryCard";
 import { StudioInspector } from "~/components/maps/studio/StudioInspector";
 import { StudioPhoneNotice } from "~/components/maps/studio/StudioPhoneNotice";
@@ -49,44 +49,42 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     );
   });
 
-  it("renders Map Editor status bar, tool rails, panel frame, and zoom controls on facet-chrome-subtle", () => {
+  it("renders the Map Editor top bar, tool rail, outline, inspector, dock and zoom controls on facet-chrome-subtle", () => {
     const zoomIn = jest.fn();
     const zoomOut = jest.fn();
     const fakeMap = { zoomIn, zoomOut } as unknown as MapLibreMap;
+    const onSelect = jest.fn();
+    const history = { canUndo: true, canRedo: false, onUndo: jest.fn(), onRedo: jest.fn() };
 
     const { unmount } = render(
       <div data-app="maps">
-        <EditorStatusBar mode="view" zoom={4.5} featureCount={12} />
-        <MapEditorToolbar mode="add-city" onModeChange={jest.fn()} />
-        <BorderToolRail mode="split" onModeChange={jest.fn()} />
-        <EditorZoomControls map={fakeMap} />
-        <EditorPanel
-          mode="view"
-          collapsed={false}
-          onToggleCollapse={jest.fn()}
-          tabs={["layers", "properties"]}
-          layersContent={<div>Layers body</div>}
+        <EditorShell
+          topBar={<EditorTopBar title="Ostrava" onDone={jest.fn()} history={history} status="saved" />}
+          rail={<ToolRail active="place" onSelect={onSelect} enabled={(slot) => slot !== "shape"} />}
+          outline={<div>Outline body</div>}
+          inspector={<div>Inspector body</div>}
+          dock={<FloatingDock left={<span>Brush size</span>} />}
         />
+        <EditorZoomControls map={fakeMap} />
       </div>
     );
 
-    const statusBar = screen.getByRole("status");
-    expect(statusBar).toHaveAttribute("data-layer", "chrome");
-    expect(statusBar.className).toContain("facet-chrome-subtle");
-    expect(statusBar.textContent).toContain("–, –");
-    expect(statusBar.textContent).not.toContain("—");
+    for (const name of ["Tools", "Outline", "Inspector", "Tool options"]) {
+      const region = screen.getByLabelText(name);
+      expect(region).toHaveAttribute("data-layer", "chrome");
+      expect(region.className).toContain("facet-chrome-subtle");
+    }
+    expect(screen.getByRole("heading", { name: "Ostrava" })).toBeInTheDocument();
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
 
-    const editorTools = screen.getByRole("toolbar", { name: "Editor tools" });
-    expect(editorTools).toHaveAttribute("data-layer", "chrome");
-    expect(editorTools.className).toContain("facet-chrome-subtle");
-
-    const borderTools = screen.getByRole("toolbar", { name: "Border tools" });
-    expect(borderTools).toHaveAttribute("data-layer", "chrome");
-    expect(borderTools.className).toContain("facet-chrome-subtle");
-    const activeBorderTool = screen.getByRole("button", { name: "Split borders (X)" });
-    expect(activeBorderTool).toHaveAttribute("aria-pressed", "true");
-    expect(activeBorderTool.className).toContain("bg-tint");
-    expect(activeBorderTool.className).toContain("text-on-tint");
+    const place = screen.getByRole("button", { name: "Place" });
+    expect(place).toHaveAttribute("aria-pressed", "true");
+    expect(place).toHaveAttribute("aria-keyshortcuts", "C");
+    expect(screen.getByRole("button", { name: "Shape" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Draw region" }));
+    expect(onSelect).toHaveBeenCalledWith("region");
 
     const zoomGroup = screen.getByRole("group", { name: "Map zoom" });
     expect(zoomGroup).toHaveAttribute("data-layer", "chrome");
@@ -96,10 +94,22 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     expect(zoomIn).toHaveBeenCalledTimes(1);
     expect(zoomOut).toHaveBeenCalledTimes(1);
 
-    const tablist = screen.getByRole("tablist", { name: "Editor panels" });
-    expect(tablist.closest("[data-layer='chrome']")?.className).toContain("facet-chrome-subtle");
-
     unmount();
+  });
+
+  it("leaves the floating dock out when it has nothing to show", () => {
+    const { container } = render(<FloatingDock />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("ignores panel layouts saved by the old docking editor", () => {
+    localStorage.setItem("ixworld-editor-panels-config-v4", "{not json");
+    localStorage.setItem("ixworld-editor-panel-size-width", "9999");
+    expect(() =>
+      render(
+        <EditorShell topBar={null} rail={null} outline={null} inspector={null} />
+      )
+    ).not.toThrow();
   });
 
   it("renders World Studio top bar, rail, inspector, country card, and phone notice in Maps-tinted subtle chrome", () => {

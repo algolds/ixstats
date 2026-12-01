@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import type { EditorFeature } from "../types/editor-state";
-import type { MapEditorOverlayReturnState } from "./MapEditorSidebarPanels";
+import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 
 /** Stable select / edit / delete callbacks that forward to the overlay state when it provides them. */
 export function useFeatureActionHandlers(state: MapEditorOverlayReturnState) {

@@ -1,30 +1,40 @@
 "use client";
 
-import React, { useCallback, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { BorderEditorToolOptions } from "~/components/maps/editor/toolbars/options/BorderEditorToolOptions";
-
-import { MapEditorToolbar } from "~/components/maps/editor/MapEditorToolbar";
-import { EditorStatusBar } from "~/components/maps/editor/EditorStatusBar";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
-import { EditorCanvas } from "./components/EditorCanvas";
-import { EditorWorkspaceLayout } from "./components/EditorWorkspaceLayout";
-import { BorderToolRail } from "./components/BorderToolRail";
-import { ConnectedToolOptionsBar } from "./components/ConnectedToolOptionsBar";
-import { MapEditorSidebarPanels } from "./components/MapEditorSidebarPanels";
-import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
-
-import { useMapEditorOverlayState } from "~/components/maps/editor/hooks/useMapEditorOverlayState";
-import { useBorderEditorLayers } from "~/components/maps/editor/hooks/useBorderEditorLayers";
-import { EditorHeader } from "~/components/maps/editor/components/EditorHeader";
-import { CursorTerrainProbe } from "~/components/maps/editor/components/CursorTerrainProbe";
-import { EditorConfirmHost } from "~/components/maps/editor/components/EditorConfirmDialog";
+import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
+import { TOOL_SLOTS } from "~/lib/maps/editor/tool-slots";
+import { wantsRealmLabelsEditor } from "~/lib/maps/realm-labels";
+import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { useIsMobile } from "~/hooks/useIsMobile";
-import { MapEditorPluginProvider } from "~/components/maps/editor/plugins/context";
+import { EditorCanvas } from "./components/EditorCanvas";
+import { ConnectedToolOptionsBar } from "./components/ConnectedToolOptionsBar";
+import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
+import { PropertiesPanelContent } from "./components/PropertiesPanelContent";
+import { RealmLabelsDialog } from "./components/RealmLabelsDialog";
+import { CursorTerrainProbe } from "./components/CursorTerrainProbe";
+import { EditorConfirmHost, confirmEditorAction } from "./components/EditorConfirmDialog";
+import { useGeoJsonTransfer } from "./components/useGeoJsonTransfer";
 import {
-  EditorLoadingScreen,
-  EditorErrorBoundary,
-} from "~/components/maps/editor/utils/editor-overlay-helpers";
+  useMapEditorOverlayState,
+  type MapEditorOverlayReturnState,
+} from "./hooks/useMapEditorOverlayState";
+import { useEditorKeyboardShortcuts } from "./hooks/useEditorKeyboardShortcuts";
+import { useBorderEditorLayers } from "./hooks/useBorderEditorLayers";
+import { MapEditorPluginProvider } from "./plugins/context";
+import { EditorLoadingScreen, EditorErrorBoundary } from "./utils/editor-overlay-helpers";
+import { EditorShell } from "./shell/EditorShell";
+import { EditorTopBar, type SaveStatus } from "./shell/EditorTopBar";
+import { ToolRail } from "./shell/ToolRail";
+import { FloatingDock } from "./shell/FloatingDock";
+import { ToolVariantControl } from "./shell/ToolOptionsDock";
+import { EditorMoreMenu } from "./shell/EditorMoreMenu";
+import { useToolRail } from "./shell/useToolRail";
+import { useEditorMenuActions } from "./shell/useEditorMenuActions";
+import { OutlinePanel } from "./outline/OutlinePanel";
 
 interface MapEditorOverlayProps {
   countryId?: string;
@@ -35,6 +45,28 @@ interface MapEditorOverlayProps {
   mapInstance?: import("maplibre-gl").Map | null;
 }
 
+function saveStatusOf(editor: MapEditorOverlayReturnState["editor"]): SaveStatus {
+  if (editor.mutationError) return "error";
+  if (editor.isMutating) return "saving";
+  return editor.lastSavedAt ? "saved" : "idle";
+}
+
+function countryTitle(state: MapEditorOverlayReturnState, countryId: string | undefined) {
+  return (
+    state.countryInfo?.name ||
+    state.editor.countryGeo?.country?.name ||
+    state.editor.countryGeo?.displayName ||
+    (countryId ? featureIdToDisplayName(countryId) : "Map editor")
+  );
+}
+
+const DISCARD_SHAPE = {
+  title: "Discard the unsaved shape changes?",
+  description: "Save them first to keep them.",
+  confirmLabel: "Discard",
+  destructive: true,
+} as const;
+
 export default function MapEditorOverlay({
   countryId,
   onExit,
@@ -44,59 +76,40 @@ export default function MapEditorOverlay({
 }: MapEditorOverlayProps) {
   const mapRef = useRef<EditorMapRef>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  // Phones use the bottom sheet; the docked side panels are not mounted there at all.
+  const importInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
-
-  const [showWelcomeModal, setShowWelcomeModal] = useState(false);
+  const display = useRealmMapDisplay();
   const [brushRadius, setBrushRadius] = useState(20);
   const [brushTargetId, setBrushTargetId] = useState<string | null>(null);
-  // Shared world-map instance — stays mounted across view ↔ border_edit so the
-  // border editor attaches to it rather than spinning up a second map.
+  const searchParams = useSearchParams();
+  // Opened straight from the admin panel's link (`/maps?…&editor=labels`)
+  const [labelsOpen, setLabelsOpen] = useState(() => wantsRealmLabelsEditor(searchParams));
+  // Shared world-map instance: stays mounted across shape editing so the border editor attaches to it.
   const [sharedWorldMap, setSharedWorldMap] = useState<import("maplibre-gl").Map | null>(
     () => initialMapInstance ?? null
   );
 
-  const state = useMapEditorOverlayState({
-    countryId,
-    onExit,
-    isWorldMode,
-    mapRef,
+  const state = useMapEditorOverlayState({ countryId, onExit, isWorldMode, mapRef });
+  const { editor, borderState, borderActions, activeEditorMode } = state;
+  const rail = useToolRail(state, isMobile);
+  const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
+  const menu = useEditorMenuActions(state, mapRef, {
+    onImportGeoJSON: () => importInputRef.current?.click(),
+    onShowShortcuts: () => state.setShowShortcuts(true),
+    onOpenLabels: () => setLabelsOpen(true),
   });
+  const labelsRealm = display?.canEdit && !display.isIxnay ? display.realmSlug : null;
 
-  const {
-    activeCountryId,
-    activeEditorMode,
-    borderState,
-    borderActions,
-    editor,
-    disabledTools,
-    isAdmin,
-    generateTransport,
-    recalculateGeo,
-    handleRequestExit,
-    isSubmitting,
-    panelConfigs,
-    showGrid,
-    setShowGrid,
-    snapEnabled,
-    setSnapEnabled,
-    snapTolerance,
-    setSnapTolerance,
-    showShortcuts,
-    setShowShortcuts,
-    contextMenu,
-    setContextMenu,
-    requestDeleteSelection,
-    handleBorderToolbarSubmit,
-    handleExitBorderEdit,
-    simplifyAll,
-    countryInfo,
-    editorVisibleLayers,
-    toggleEditorLayer,
-    toolsDisabled,
-    panelsLocked,
-    setPanelsLocked,
-  } = state;
+  const leaveShape = async () => {
+    if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
+    state.handleExitBorderEdit();
+  };
+
+  useEditorKeyboardShortcuts({
+    ...state,
+    selectSlot: rail.selectSlot,
+    leaveShape: () => void leaveShape(),
+  });
 
   // Attach border-editing layers/handlers to the shared world map when active.
   useBorderEditorLayers({
@@ -118,25 +131,55 @@ export default function MapEditorOverlay({
     onToggleMergeTarget: borderActions.toggleMergeTarget,
   });
 
-  const showHelp = useCallback(() => setShowWelcomeModal(true), []);
-  const deleteSelection = useCallback(
-    () => void requestDeleteSelection(),
-    [requestDeleteSelection]
-  );
-  const openShortcuts = useCallback(() => setShowShortcuts(true), [setShowShortcuts]);
-
-  const renderPanel = (panelId: "panelA" | "panelB") => (
-    <MapEditorSidebarPanels
-      panelId={panelId}
-      state={state}
-      brushTargetId={brushTargetId}
-      setBrushTargetId={setBrushTargetId}
-      worldMap={sharedWorldMap}
-    />
-  );
-
-  const showLoadingScreen = !countryInfo && !isWorldMode;
+  const showLoadingScreen = !state.countryInfo && !isWorldMode;
   const reusesParentMap = isWorldMode && !!initialMapInstance;
+  const { actions, position } = editor.history;
+  const hasVariants = (TOOL_SLOTS.find((s) => s.id === rail.active)?.variants.length ?? 0) > 1;
+
+  const topBar = (
+    <>
+      <EditorTopBar
+        title={isWorldMode ? (display?.realmName ?? "World map") : countryTitle(state, countryId)}
+        onDone={state.handleRequestExit}
+        history={{
+          canUndo: editor.historyCanUndo,
+          canRedo: editor.historyCanRedo,
+          undoLabel: actions[position]?.description,
+          redoLabel: actions[position + 1]?.description,
+          onUndo: () => void editor.undo(),
+          onRedo: () => void editor.redo(),
+          busy: editor.isMutating,
+        }}
+        status={saveStatusOf(editor)}
+        error={editor.mutationError}
+        onDismissError={() => editor.setMutationError(null)}
+        menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}
+      />
+      {/* The old option bars stay until the floating dock takes their controls over (plan Task 5) */}
+      {activeEditorMode !== "border_edit" && (
+        <EditorErrorBoundary name="ToolOptions">
+          <ConnectedToolOptionsBar
+            editor={editor}
+            onDeleteSelection={() => void state.requestDeleteSelection()}
+          />
+        </EditorErrorBoundary>
+      )}
+      {activeEditorMode === "border_edit" && borderState.featureId && (
+        <EditorErrorBoundary name="BorderToolOptions">
+          <BorderEditorToolOptions
+            countryName={state.countryInfo?.name}
+            borderState={borderState}
+            borderActions={borderActions}
+            brushRadius={brushRadius}
+            setBrushRadius={setBrushRadius}
+            isSubmitting={state.isSubmitting}
+            onSubmit={state.handleBorderToolbarSubmit}
+            onExit={() => void leaveShape()}
+          />
+        </EditorErrorBoundary>
+      )}
+    </>
+  );
 
   return (
     <MapEditorPluginProvider state={state}>
@@ -147,9 +190,7 @@ export default function MapEditorOverlay({
         } absolute inset-0 z-30 overflow-hidden`}
       >
         <div
-          className={`${
-            reusesParentMap ? "pointer-events-none" : "pointer-events-auto"
-          } absolute inset-0 z-0`}
+          className={`${reusesParentMap ? "pointer-events-none" : "pointer-events-auto"} absolute inset-0 z-0`}
         >
           <EditorCanvas
             state={state}
@@ -162,121 +203,77 @@ export default function MapEditorOverlay({
           />
         </div>
 
-        <div className="pointer-events-none relative z-10 flex h-full w-full flex-col">
-          {showLoadingScreen && <EditorLoadingScreen />}
+        {showLoadingScreen && <EditorLoadingScreen />}
 
-          <EditorHeader
-            countryInfo={countryInfo}
-            activeEditorMode={activeEditorMode}
-            isWorldMode={isWorldMode}
-            activeCountryId={activeCountryId}
-            editor={editor}
-            showGrid={showGrid}
-            setShowGrid={setShowGrid}
-            mapRef={mapRef}
-            isAdmin={isAdmin}
-            editorVisibleLayers={editorVisibleLayers}
-            toggleEditorLayer={toggleEditorLayer}
-            generateTransport={generateTransport}
-            recalculateGeo={recalculateGeo}
-            simplifyAll={simplifyAll}
-            handleRequestExit={handleRequestExit}
-            onShowHelp={showHelp}
-            countryId={countryId}
-            snapEnabled={snapEnabled}
-            setSnapEnabled={setSnapEnabled}
-            snapTolerance={snapTolerance}
-            setSnapTolerance={setSnapTolerance}
-            panelsLocked={panelsLocked}
-            setPanelsLocked={setPanelsLocked}
-            onDeleteSelection={deleteSelection}
-            onShowShortcuts={openShortcuts}
-          />
-
-          {activeEditorMode !== "border_edit" && (
-            <EditorErrorBoundary name="ToolOptions">
-              <ConnectedToolOptionsBar editor={editor} onDeleteSelection={deleteSelection} />
-            </EditorErrorBoundary>
-          )}
-
-          {activeEditorMode === "border_edit" && borderState.featureId && (
-            <EditorErrorBoundary name="BorderToolOptions">
-              <BorderEditorToolOptions
-                countryName={countryInfo?.name}
-                borderState={borderState}
-                borderActions={borderActions}
-                brushRadius={brushRadius}
-                setBrushRadius={setBrushRadius}
-                isSubmitting={isSubmitting}
-                onSubmit={handleBorderToolbarSubmit}
-                onExit={handleExitBorderEdit}
+        <EditorShell
+          viewportRef={viewportRef}
+          topBar={topBar}
+          rail={
+            <ToolRail
+              active={rail.active}
+              onSelect={rail.selectSlot}
+              enabled={rail.enabled}
+              disabledHint={rail.disabledHint}
+            />
+          }
+          outline={<OutlinePanel state={state} />}
+          inspector={
+            <div className="h-full overflow-y-auto">
+              <PropertiesPanelContent
+                {...state}
+                featureDetails={state.featureDetails ?? null}
+                brushTargetId={brushTargetId}
+                setBrushTargetId={setBrushTargetId}
               />
-            </EditorErrorBoundary>
-          )}
-
-          <div className="pointer-events-none flex min-h-0 flex-1">
-            <div className="pointer-events-auto hidden shrink-0 sm:block">
-              {isWorldMode && activeEditorMode === "border_edit" ? (
-                <BorderToolRail mode={borderState.mode} onModeChange={borderActions.setMode} />
-              ) : (
-                <MapEditorToolbar
-                  mode={editor.mode}
-                  onModeChange={editor.setMode}
-                  disabled={isWorldMode ? false : toolsDisabled}
-                  disabledTools={disabledTools}
-                />
-              )}
             </div>
+          }
+          dock={
+            hasVariants ? (
+              <FloatingDock
+                left={
+                  <ToolVariantControl
+                    slot={rail.active}
+                    variant={rail.variant}
+                    onVariantChange={rail.selectVariant}
+                  />
+                }
+              />
+            ) : null
+          }
+        />
 
-            <EditorWorkspaceLayout
-              panelConfigs={panelConfigs}
-              panelsLocked={panelsLocked}
-              toolsDisabled={toolsDisabled}
-              isWorldMode={isWorldMode}
-              panelA={isMobile ? null : renderPanel("panelA")}
-              panelB={isMobile ? null : renderPanel("panelB")}
-              viewportRef={viewportRef}
-            />
-          </div>
-
-          <div className="pointer-events-auto sm:hidden">
-            <MapEditorToolbar
-              mode={editor.mode}
-              onModeChange={editor.setMode}
-              disabled={isWorldMode ? false : toolsDisabled}
-              disabledTools={disabledTools}
-              horizontal
-            />
-          </div>
-
-          <EditorStatusBar
-            mode={editor.mode}
-            featureCount={editor.allFeatures.length}
-            selectedCount={editor.selectedIds.size}
-            isSaving={editor.isMutating}
-            lastSavedAt={editor.lastSavedAt}
-            hasUnsavedChanges={state.hasUnsavedChanges}
-            error={editor.mutationError}
-            onDismissError={() => editor.setMutationError(null)}
-            onShowShortcuts={openShortcuts}
-          />
-        </div>
-
-        {/* Leaf-only helpers: terrain lookup under the cursor and the confirm dialog host */}
         <CursorTerrainProbe />
         <EditorConfirmHost />
+        {labelsOpen && labelsRealm && (
+          <RealmLabelsDialog
+            realm={labelsRealm}
+            mapRef={mapRef}
+            open={labelsOpen}
+            onOpenChange={setLabelsOpen}
+          />
+        )}
 
         <MapEditorAuxiliaryOverlays
           state={state}
           onExit={onExit}
-          showWelcomeModal={showWelcomeModal}
-          setShowWelcomeModal={setShowWelcomeModal}
-          showShortcuts={showShortcuts}
-          setShowShortcuts={setShowShortcuts}
-          contextMenu={contextMenu}
-          setContextMenu={setContextMenu}
+          showShortcuts={state.showShortcuts}
+          setShowShortcuts={state.setShowShortcuts}
+          contextMenu={state.contextMenu}
+          setContextMenu={state.setContextMenu}
           brushTargetId={brushTargetId}
           setBrushTargetId={setBrushTargetId}
+        />
+
+        <input
+          ref={importInputRef}
+          type="file"
+          accept=".geojson,.json,application/geo+json,application/json"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void importGeoJSON(file);
+          }}
         />
       </div>
     </MapEditorPluginProvider>

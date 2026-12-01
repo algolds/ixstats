@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useMapEditor } from "~/hooks/useMapEditor";
 import { useMapData } from "~/hooks/useMapData";
 import { useMapLiveSync } from "~/hooks/useMapLiveSync";
@@ -13,10 +13,8 @@ import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { EditorMode } from "~/hooks/map-editor/editor-types";
 import { useEditorDraft } from "./useEditorDraft";
-import { useEditorKeyboardShortcuts } from "./useEditorKeyboardShortcuts";
 import { useBorderDraftPrompt } from "./useBorderDraftPrompt";
 import {
-  getDisabledTools,
   useAutoSelectLinkedFeature,
   useAutoShowRouteLayer,
   useEditorMapInstance,
@@ -30,7 +28,6 @@ import {
   useWikiLinking,
 } from "./useEditorOverlayServices";
 import {
-  useEditorLayoutState,
   useEditorToolState,
   useEditorSelectionState,
   useEditorGeoDataState,
@@ -90,19 +87,7 @@ export function useMapEditorOverlayState({
   // True when a shape is selected but has no linked Country record
   const isUnclaimed = !!mapSelectedCountry && !mapSelectedCountry.countryId;
 
-  const disabledTools = useMemo(
-    () => getDisabledTools(isWorldMode, mapSelectedCountry, hasGeometry),
-    [isWorldMode, mapSelectedCountry, hasGeometry]
-  );
-
   // Sub-hooks for decomposed concerns
-  const layout = useEditorLayoutState({
-    isWorldMode,
-    activeEditorMode,
-    editorMode: editor.mode,
-    mapSelectedCountry,
-  });
-
   const tools = useEditorToolState();
 
   const transportRouteData = useTransportRouteData(activeCountryId, isWorldMode);
@@ -110,7 +95,6 @@ export function useMapEditorOverlayState({
   const selection = useEditorSelectionState({
     editor,
     mapRef,
-    expandPropertiesPanel: layout.expandPropertiesPanel,
     transportRouteData,
   });
 
@@ -214,41 +198,11 @@ export function useMapEditorOverlayState({
 
   const requestDeleteSelection = useRequestDeleteSelection(editor, selection.handleDeleteFeature);
 
-  const toggleAllPanels = useCallback(() => {
-    layout.setPanelConfigs((prev) => {
-      const collapse = !(prev.panelA.collapsed && prev.panelB.collapsed);
-      return {
-        panelA: { ...prev.panelA, collapsed: collapse },
-        panelB: { ...prev.panelB, collapsed: collapse },
-      };
-    });
-  }, [layout]);
-
-  useEditorKeyboardShortcuts({
-    editor,
-    importer,
-    handleSubmit,
-    handleRequestExit,
-    activeEditorMode,
-    borderActions,
-    handleExitBorderEdit: borderOps.handleExitBorderEdit,
-    contextMenu: selection.contextMenu,
-    setContextMenu: selection.setContextMenu,
-    requestDeleteSelection,
-    toggleAllPanels,
-    setShowGrid: tools.setShowGrid,
-    setShowShortcuts: tools.setShowShortcuts,
-    showShortcuts: tools.showShortcuts,
-    toolsDisabled,
-    vertexEditDirty,
-  });
-
   const featureCounts = useFeatureCounts(editor.allFeatures);
 
   return useShallowStable({
     ...geo,
     ...borderOps,
-    ...layout,
     ...tools,
     ...selection,
     isWorldMode,
@@ -266,7 +220,6 @@ export function useMapEditorOverlayState({
     linkageLoading,
     hasGeometry,
     toolsDisabled,
-    disabledTools,
     isUnclaimed,
     createCountryFromShapePending: geo.createCountryFromShapeMutation.isPending,
     isAdmin,
@@ -277,9 +230,6 @@ export function useMapEditorOverlayState({
     setShowExitConfirm,
     hasUnsavedChanges,
     handleRequestExit,
-    showRightPanel: isWorldMode
-      ? true
-      : editor.mode !== "view" && editor.mode !== "import-provinces",
     selectedCountryName:
       countryInfo?.name ||
       editor.countryGeo?.country?.name ||
@@ -297,7 +247,6 @@ export function useMapEditorOverlayState({
     toggleEditorLayer,
     transportRouteData,
     requestDeleteSelection,
-    toggleAllPanels,
     vertexEditDirty,
     setVertexEditDirty,
     handleEditRoute,
@@ -305,3 +254,5 @@ export function useMapEditorOverlayState({
     featureCounts,
   });
 }
+
+export type MapEditorOverlayReturnState = ReturnType<typeof useMapEditorOverlayState>;

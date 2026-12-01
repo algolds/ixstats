@@ -5,6 +5,7 @@ import type { useMapEditor } from "~/hooks/useMapEditor";
 import type { useBorderEditor } from "~/hooks/useBorderEditor";
 import type { useProvinceImporter } from "~/hooks/useProvinceImporter";
 import type { EditorMode } from "~/hooks/map-editor/editor-types";
+import { shortcutTable, type ToolSlotId } from "~/lib/maps/editor/tool-slots";
 import { isEditorConfirmOpen } from "~/components/maps/editor/components/EditorConfirmDialog";
 import { isKeyboardInputTarget } from "~/components/maps/editor/hooks/drag-utils";
 import type { useEditorSelectionState, useEditorToolState } from "./state";
@@ -16,39 +17,35 @@ export interface EditorKeyState {
   handleRequestExit: () => void;
   activeEditorMode: "view" | "border_edit";
   borderActions: ReturnType<typeof useBorderEditor>[1];
-  handleExitBorderEdit: () => void;
   contextMenu: ReturnType<typeof useEditorSelectionState>["contextMenu"];
   setContextMenu: ReturnType<typeof useEditorSelectionState>["setContextMenu"];
   requestDeleteSelection: () => Promise<void>;
-  toggleAllPanels: () => void;
+  /** Picks a rail slot (its shortcut letter); the rail decides whether the slot is open */
+  selectSlot: (slot: ToolSlotId) => void;
+  /** Leaves shape editing, asking first when there are unsaved shape changes */
+  leaveShape: () => void;
   setShowGrid: ReturnType<typeof useEditorToolState>["setShowGrid"];
   setShowShortcuts: ReturnType<typeof useEditorToolState>["setShowShortcuts"];
   showShortcuts: boolean;
-  toolsDisabled: boolean;
   vertexEditDirty: boolean;
 }
 
 type StateRef = { readonly current: EditorKeyState };
 
-const BORDER_TOOL_KEYS = {
-  v: "select",
-  p: "vertex_edit",
-  x: "split",
-  m: "merge",
-  t: "trace",
-  b: "brush",
-} as const;
+const SLOT_KEYS = shortcutTable();
+
+/** A rail slot's letter (no modifier); true when the key was consumed. */
+function handleSlotKey(e: KeyboardEvent, k: EditorKeyState, mod: boolean) {
+  const slot = !mod && !e.altKey ? SLOT_KEYS[e.key.toUpperCase()] : undefined;
+  if (!slot) return false;
+  e.preventDefault();
+  k.selectSlot(slot);
+  return true;
+}
 
 // Drawing tools remove their own last vertex on Ctrl+Z (edit-subdivision is handled separately).
 const LOCAL_UNDO_MODES = new Set<EditorMode>(["add-subdivision", "add-lake"]);
 
-const QUICK_MODES: Partial<Record<string, EditorMode>> = {
-  i: "import-provinces",
-  "1": "add-city",
-  "2": "add-subdivision",
-  "3": "add-poi",
-  "4": "add-route",
-};
 
 function handleEscape(k: EditorKeyState) {
   const ed = k.editor;
@@ -86,14 +83,10 @@ function handleBorderEditKey(e: KeyboardEvent, k: EditorKeyState, key: string, m
     else k.borderActions.undo();
     return;
   }
-  const borderTool =
-    !mod && !e.altKey ? BORDER_TOOL_KEYS[key as keyof typeof BORDER_TOOL_KEYS] : undefined;
-  if (borderTool) {
+  if (handleSlotKey(e, k, mod)) return;
+  if (e.key === "Escape") {
     e.preventDefault();
-    k.borderActions.setMode(borderTool);
-  } else if (e.key === "Escape") {
-    e.preventDefault();
-    k.handleExitBorderEdit();
+    k.leaveShape();
   }
 }
 
@@ -163,13 +156,12 @@ function handleEscapeKey(e: KeyboardEvent, ref: StateRef) {
   }, 0);
 }
 
-/** View toggles and quick tool letters/digits. */
+/** View toggles and the rail's slot letters. */
 function handleQuickKey(e: KeyboardEvent, k: EditorKeyState, key: string) {
   const ed = k.editor;
   const viewActions: Partial<Record<string, () => void>> = {
     "?": () => k.setShowShortcuts(true),
     g: () => k.setShowGrid((v) => !v),
-    f: k.toggleAllPanels,
     h: () => ed.setShowGaps(!ed.showGaps),
   };
   const viewAction = viewActions[key];
@@ -178,11 +170,7 @@ function handleQuickKey(e: KeyboardEvent, k: EditorKeyState, key: string) {
     viewAction();
     return;
   }
-  const mode = k.toolsDisabled ? undefined : QUICK_MODES[key];
-  if (mode) {
-    e.preventDefault();
-    ed.setMode(mode);
-  }
+  handleSlotKey(e, k, false);
 }
 
 function handleEditKey(e: KeyboardEvent, ref: StateRef, key: string, mod: boolean) {
@@ -228,9 +216,7 @@ function handleKeyDown(e: KeyboardEvent, ref: StateRef) {
 
 /**
  * One window listener, registered once; it reads the latest state through a ref.
- * Tool letters (V M C P K T Y R J U) are routed by the plugin provider; this
- * handler owns undo/redo, selection, delete, save, escape, view toggles and the
- * world editor's border-edit tools.
+ * It owns the rail's slot letters, undo/redo, selection, delete, save, escape and view toggles.
  */
 export function useEditorKeyboardShortcuts(state: EditorKeyState) {
   const stateRef = useRef(state);
