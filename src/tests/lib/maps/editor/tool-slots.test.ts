@@ -1,0 +1,79 @@
+import {
+  TOOL_SLOTS,
+  borderModeFor,
+  editorModeFor,
+  shortcutTable,
+  slotEnabled,
+  slotForEditorMode,
+  type SlotContext,
+} from "~/lib/maps/editor/tool-slots";
+
+const ctx = (patch: Partial<SlotContext> = {}): SlotContext => ({
+  selectionKind: null,
+  isPhone: false,
+  isCountryEditor: false,
+  ...patch,
+});
+
+describe("tool slots", () => {
+  it("has six slots in rail order", () => {
+    expect(TOOL_SLOTS.map((s) => s.id)).toEqual([
+      "select",
+      "shape",
+      "region",
+      "place",
+      "water",
+      "measure",
+    ]);
+  });
+
+  it("gives every slot a unique shortcut that clashes with no editing key", () => {
+    const keys = TOOL_SLOTS.map((s) => s.shortcut);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const reserved of ["Z", "Y", "A", "D", "J", "G", "H", "F", "?"]) {
+      expect(keys).not.toContain(reserved);
+    }
+    expect(shortcutTable()).toEqual({ V: "select", E: "shape", R: "region", C: "place", W: "water", U: "measure" });
+  });
+
+  it("maps slot variants to editor modes", () => {
+    expect(editorModeFor("select", "click")).toBe("view");
+    expect(editorModeFor("select", "lasso")).toBe("lasso-select");
+    expect(editorModeFor("region", "draw")).toBe("add-subdivision");
+    expect(editorModeFor("place", "city")).toBe("add-city");
+    expect(editorModeFor("place", "place")).toBe("add-poi");
+    expect(editorModeFor("place", "peak")).toBe("add-peak");
+    expect(editorModeFor("water", "route")).toBe("add-route");
+    expect(editorModeFor("measure", "ruler")).toBe("ruler");
+    expect(editorModeFor("shape", "reshape")).toBeNull();
+  });
+
+  it("maps shape variants to border editor modes", () => {
+    expect(borderModeFor("reshape")).toBe("vertex_edit");
+    expect(borderModeFor("brush")).toBe("brush");
+    expect(borderModeFor("city")).toBeNull();
+  });
+
+  it("finds the slot that owns an editor mode, including edit modes", () => {
+    expect(slotForEditorMode("add-lake")).toBe("water");
+    expect(slotForEditorMode("edit-city")).toBe("place");
+    expect(slotForEditorMode("split-subdivision")).toBe("shape");
+    expect(slotForEditorMode("view")).toBe("select");
+  });
+
+  it("enables Shape only with a nation or region selected", () => {
+    expect(slotEnabled("shape", ctx())).toBe(false);
+    expect(slotEnabled("shape", ctx({ selectionKind: "other" }))).toBe(false);
+    expect(slotEnabled("shape", ctx({ selectionKind: "nation" }))).toBe(true);
+    expect(slotEnabled("shape", ctx({ selectionKind: "region" }))).toBe(true);
+  });
+
+  it("keeps phones to small edits", () => {
+    const phone = ctx({ isPhone: true, selectionKind: "nation" });
+    expect(slotEnabled("shape", phone)).toBe(false);
+    expect(slotEnabled("region", phone)).toBe(false);
+    expect(slotEnabled("water", phone)).toBe(false);
+    expect(slotEnabled("select", phone)).toBe(true);
+    expect(slotEnabled("place", phone)).toBe(true);
+  });
+});
