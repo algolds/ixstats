@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { EditorZoomControls } from "~/components/maps/editor/components/EditorZoomControls";
 import { EditorShell } from "~/components/maps/editor/shell/EditorShell";
@@ -79,11 +79,13 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
 
-    const place = screen.getByRole("button", { name: "Place" });
+    // The rail renders on desktop and in the phone bar, so query the desktop toolbar.
+    const tools = within(screen.getByRole("toolbar", { name: "Tools" }));
+    const place = tools.getByRole("button", { name: "Place" });
     expect(place).toHaveAttribute("aria-pressed", "true");
     expect(place).toHaveAttribute("aria-keyshortcuts", "C");
-    expect(screen.getByRole("button", { name: "Shape" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Draw region" }));
+    expect(tools.getByRole("button", { name: "Shape" })).toBeDisabled();
+    fireEvent.click(tools.getByRole("button", { name: "Draw region" }));
     expect(onSelect).toHaveBeenCalledWith("region");
 
     const zoomGroup = screen.getByRole("group", { name: "Map zoom" });

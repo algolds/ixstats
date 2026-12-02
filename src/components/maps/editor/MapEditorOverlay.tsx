@@ -359,7 +359,6 @@ export default function MapEditorOverlay({
           setShowShortcuts={state.setShowShortcuts}
           contextMenu={state.contextMenu}
           setContextMenu={state.setContextMenu}
-          inspector={inspector}
         />
 
         <input

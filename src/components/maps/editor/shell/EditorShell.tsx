@@ -1,7 +1,10 @@
 "use client";
 
 import type React from "react";
+import { useState } from "react";
 import { FacetMaterial } from "~/components/ui/facet";
+import { Button } from "~/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { cn } from "~/lib/utils/cn";
 import { EditorErrorBoundary } from "../utils/editor-overlay-helpers";
 
@@ -19,11 +22,19 @@ interface EditorShellProps {
   viewportRef?: React.RefObject<HTMLDivElement | null>;
 }
 
+type PhonePanel = "outline" | "details";
+
 /**
  * The map editor's fixed layout over the live map: top bar, then tool rail, outline, the map, and the inspector.
- * Panels are docked, never moved; on phones the side panels are left to sheets.
+ * Panels are docked, never moved. On phones the rail becomes a bottom bar, and the outline and
+ * inspector open as bottom sheets from it.
  */
 export function EditorShell({ topBar, rail, outline, inspector, dock, viewportRef }: EditorShellProps) {
+  const [phonePanel, setPhonePanel] = useState<PhonePanel | null>(null);
+  const closePhonePanel = (open: boolean) => {
+    if (!open) setPhonePanel(null);
+  };
+
   return (
     <div className="pointer-events-none relative z-10 flex h-full w-full flex-col">
       {topBar}
@@ -45,7 +56,7 @@ export function EditorShell({ topBar, rail, outline, inspector, dock, viewportRe
           <EditorErrorBoundary name="Outline">{outline}</EditorErrorBoundary>
         </FacetMaterial>
         <div ref={viewportRef} data-map-container className="pointer-events-none relative min-w-0 flex-1">
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+          <div className="pointer-events-none absolute inset-x-0 bottom-20 z-10 flex justify-center px-4 sm:bottom-4">
             <EditorErrorBoundary name="Dock">{dock}</EditorErrorBoundary>
           </div>
         </div>
@@ -57,6 +68,48 @@ export function EditorShell({ topBar, rail, outline, inspector, dock, viewportRe
           <EditorErrorBoundary name="Inspector">{inspector}</EditorErrorBoundary>
         </FacetMaterial>
       </div>
+      <FacetMaterial
+        layer="chrome"
+        aria-label="Phone tools"
+        className={cn(
+          EDGE,
+          "flex shrink-0 flex-row items-center gap-1 border-x-0 border-b-0 px-2 pt-2 pb-[env(safe-area-inset-bottom)] sm:hidden"
+        )}
+      >
+        <div className="flex min-w-0 flex-1 flex-row items-center gap-1 overflow-x-auto">{rail}</div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-h-11 shrink-0"
+          onClick={() => setPhonePanel("outline")}
+        >
+          Outline
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-h-11 shrink-0"
+          onClick={() => setPhonePanel("details")}
+        >
+          Details
+        </Button>
+      </FacetMaterial>
+      <Sheet open={phonePanel === "outline"} onOpenChange={closePhonePanel}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Outline</SheetTitle>
+          </SheetHeader>
+          <EditorErrorBoundary name="Outline">{outline}</EditorErrorBoundary>
+        </SheetContent>
+      </Sheet>
+      <Sheet open={phonePanel === "details"} onOpenChange={closePhonePanel}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Details</SheetTitle>
+          </SheetHeader>
+          <EditorErrorBoundary name="Inspector">{inspector}</EditorErrorBoundary>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
