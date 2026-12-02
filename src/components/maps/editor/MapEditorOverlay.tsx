@@ -39,6 +39,7 @@ import { useToolRail } from "./shell/useToolRail";
 import { useShapeUndo } from "./shell/useShapeUndo";
 import { useEditorMenuActions } from "./shell/useEditorMenuActions";
 import { OutlinePanel } from "./outline/OutlinePanel";
+import { ImportSheet, useImportParam } from "./import/ImportSheet";
 import { SearchField } from "~/components/ui/search-field";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
@@ -110,8 +111,9 @@ export default function MapEditorOverlay({
   });
   const shapeUndo = useShapeUndo(state);
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
+  const importParam = useImportParam();
   const menu = useEditorMenuActions(state, mapRef, {
-    onImportGeoJSON: () => importInputRef.current?.click(),
+    onImport: importParam.show,
     onShowShortcuts: () => state.setShowShortcuts(true),
   });
 
@@ -341,6 +343,12 @@ export default function MapEditorOverlay({
           dock={dock}
         />
 
+        <ImportSheet
+          realmId={display?.canEdit ? display.realmId : null}
+          nationName={state.activeCountryId ? (state.countryInfo?.name ?? state.selectedCountryName ?? "this nation") : null}
+          onImportRegions={() => editor.setMode("import-provinces")}
+          onImportGeoJSON={() => importInputRef.current?.click()}
+        />
         <CursorTerrainProbe />
         <EditorConfirmHost />
 

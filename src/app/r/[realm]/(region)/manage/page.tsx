@@ -155,7 +155,7 @@ export default function RealmManagePage({ params }: { params: Promise<{ realm: s
         {
           id: "map-import",
           label: "Map import",
-          node: can("map") && editable && <MapImportSection realmId={manage.realm.id} />,
+          node: can("map") && editable && <MapImportSection slug={slug} />,
         },
         {
           id: "map-pipeline",

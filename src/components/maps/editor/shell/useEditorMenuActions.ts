@@ -11,7 +11,7 @@ import { useGeoJsonTransfer } from "../components/useGeoJsonTransfer";
 import type { MenuAction } from "./EditorMoreMenu";
 
 interface MenuHandlers {
-  onImportGeoJSON: () => void;
+  onImport: () => void;
   onShowShortcuts: () => void;
 }
 
@@ -107,13 +107,8 @@ export function useEditorMenuActions(
   const realmSlug = display?.canEdit && !display.isIxnay ? display.realmSlug : null;
 
   const items: MenuAction[] = [];
-  if (hasNation) {
-    items.push(
-      { id: "import-regions", label: "Import regions…", onSelect: () => editor.setMode("import-provinces") },
-      { id: "import-geojson", label: "Import GeoJSON…", onSelect: handlers.onImportGeoJSON },
-      { id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON }
-    );
-  }
+  if (hasNation || realmSlug) items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
+  if (hasNation) items.push({ id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON });
   if (isWorldMode && realmSlug) {
     items.push({ id: "default-view", label: "Save current view as default", onSelect: () => saveView(realmSlug) });
   }
