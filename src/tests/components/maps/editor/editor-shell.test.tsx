@@ -40,3 +40,37 @@ describe("EditorShell phone bar", () => {
     expect(within(outline).getByText("Outline body")).toBeInTheDocument();
   });
 });
+
+describe("EditorShell outline column", () => {
+  it("collapses to a strip whose button shows the outline again", () => {
+    const onToggleOutline = jest.fn();
+    render(
+      <EditorShell
+        topBar={null}
+        rail={null}
+        outline={<div>Outline body</div>}
+        inspector={null}
+        dock={null}
+        outlineCollapsed
+        onToggleOutline={onToggleOutline}
+      />
+    );
+    expect(screen.queryByText("Outline body")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show outline" }));
+    expect(onToggleOutline).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the outline when it is not collapsed", () => {
+    render(
+      <EditorShell
+        topBar={null}
+        rail={null}
+        outline={<div>Outline body</div>}
+        inspector={null}
+        dock={null}
+      />
+    );
+    expect(screen.getByText("Outline body")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show outline" })).not.toBeInTheDocument();
+  });
+});

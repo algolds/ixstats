@@ -6,10 +6,18 @@ import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { centroidLngLat, computeVisualCenter } from "~/server/modules/maps/layer-geometry";
 import { getColorForFeature } from "~/server/modules/maps/layer-loader";
 
+/** A map feature as the editor lists it, with its linked country's stats */
+type CountryListItem = LayerInfoItemDto & {
+  /** The linked country's current population, null for unclaimed shapes */
+  population: number | null;
+  /** Approved regions (subdivisions) of the linked country */
+  regionCount: number;
+};
+
 export const discoveryProcedures = {
   listCountries: cachedPublicProcedure
     .input(realmScopeInput.optional())
-    .query(async ({ ctx, input }): Promise<LayerInfoItemDto[]> => {
+    .query(async ({ ctx, input }): Promise<CountryListItem[]> => {
       const layers = await ctx.db.mapLayer.findMany({
         where: {
           layerType: "political",
@@ -23,32 +31,38 @@ export const discoveryProcedures = {
           countryId: true,
           areaSqKm: true,
           centroid: true,
+          country: { select: { currentPopulation: true } },
         },
         orderBy: { displayName: "asc" },
       });
 
-      return layers.map(
-        (l: {
-          featureId: string;
-          displayName: string | null;
-          properties: unknown;
-          countryId: string | null;
-          areaSqKm: number | null;
-          centroid: unknown;
-        }) => {
-          const [cLng, cLat] = centroidLngLat(l.centroid);
-          return {
-            featureId: l.featureId,
-            displayName: l.displayName || featureIdToDisplayName(l.featureId),
-            fillColor: getColorForFeature(l.featureId, l.properties as Record<string, unknown>),
-            countryId: l.countryId,
-            areaSqKm: l.areaSqKm,
-            centroidLng: cLng,
-            centroidLat: cLat,
-            isClaimed: !!l.countryId,
-          };
-        }
-      );
+      // One grouped count for every linked country's approved regions, not one query per nation
+      const countryIds = layers.flatMap((l) => (l.countryId ? [l.countryId] : []));
+      const regionCounts =
+        countryIds.length === 0
+          ? []
+          : await ctx.db.subdivision.groupBy({
+              by: ["countryId"],
+              where: { status: "approved", countryId: { in: countryIds } },
+              _count: { _all: true },
+            });
+      const regionsByCountry = new Map(regionCounts.map((r) => [r.countryId, r._count._all]));
+
+      return layers.map((l) => {
+        const [cLng, cLat] = centroidLngLat(l.centroid);
+        return {
+          featureId: l.featureId,
+          displayName: l.displayName || featureIdToDisplayName(l.featureId),
+          fillColor: getColorForFeature(l.featureId, l.properties as Record<string, unknown>),
+          countryId: l.countryId,
+          areaSqKm: l.areaSqKm,
+          centroidLng: cLng,
+          centroidLat: cLat,
+          isClaimed: !!l.countryId,
+          population: l.country?.currentPopulation ?? null,
+          regionCount: (l.countryId && regionsByCountry.get(l.countryId)) || 0,
+        };
+      });
     }),
 
   /**

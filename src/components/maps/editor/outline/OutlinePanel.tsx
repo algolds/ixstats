@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { SidebarCollapse } from "iconoir-react";
+import { Button } from "~/components/ui/button";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { HistoryList } from "./HistoryList";
@@ -8,6 +10,7 @@ import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlaySt
 import { LayersSection } from "./LayersSection";
 import { NationOutline } from "./NationOutline";
 import { RealmOutline } from "./RealmOutline";
+import { outlineRowId, type OutlineHover } from "./outline-hover";
 
 type OutlineView = "map" | "history";
 
@@ -16,7 +19,7 @@ const VIEWS = [
   { value: "history", label: "History" },
 ] as const;
 
-interface OutlinePanelProps {
+export interface OutlinePanelProps {
   state: MapEditorOverlayReturnState;
   /** The top bar's search text */
   filter: string;
@@ -27,6 +30,10 @@ interface OutlinePanelProps {
   onSelectRequest: (id: string) => void;
   /** Back to the realm's nations, asking first about an unsaved shape draft */
   onLeaveNation: () => void;
+  /** Collapses the whole outline to its strip (the Hide outline button) */
+  onCollapse?: () => void;
+  /** Reports the row under the pointer or keyboard focus, for the map to highlight */
+  onHover?: OutlineHover;
 }
 
 /**
@@ -34,21 +41,50 @@ interface OutlinePanelProps {
  * and the History of edits. Which level shows follows the active nation, so selecting one on the map drills in.
  */
 export function OutlinePanel(props: OutlinePanelProps) {
-  const { state, filter, labelsRealm, onSelectNation, onFlyTo, onSelectLabel, onSelectRequest, onLeaveNation } = props;
+  const {
+    state,
+    filter,
+    labelsRealm,
+    onSelectNation,
+    onFlyTo,
+    onSelectLabel,
+    onSelectRequest,
+    onLeaveNation,
+    onCollapse,
+    onHover,
+  } = props;
   const [view, setView] = useState<OutlineView>("map");
   const atRealm = state.isWorldMode && !state.activeCountryId;
+  const selectedId = atRealm
+    ? state.mapSelectedCountry?.featureId
+    : state.editor.selectedFeature?.id;
+
+  // Keep the selected row in view when the selection changes from the map or the list
+  useEffect(() => {
+    if (!selectedId) return;
+    const row =
+      document.getElementById(outlineRowId({ kind: "nation", featureId: selectedId })) ??
+      document.getElementById(outlineRowId({ kind: "feature", featureId: selectedId }));
+    row?.scrollIntoView({ block: "nearest" });
+  }, [selectedId]);
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-separator border-b p-2">
-        <SegmentedControl
-          aria-label="Outline view"
-          size="sm"
-          fullWidth
-          asTabs
-          options={VIEWS}
-          value={view}
-          onValueChange={setView}
-        />
+      <div className="border-separator flex items-center gap-2 border-b p-2">
+        <div className="min-w-0 flex-1">
+          <SegmentedControl
+            aria-label="Outline view"
+            size="sm"
+            fullWidth
+            asTabs
+            options={VIEWS}
+            value={view}
+            onValueChange={setView}
+          />
+        </div>
+        <Button variant="ghost" size="icon-sm" aria-label="Hide outline" onClick={onCollapse}>
+          <SidebarCollapse aria-hidden />
+        </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view === "history" ? (
@@ -62,12 +98,14 @@ export function OutlinePanel(props: OutlinePanelProps) {
             onFlyTo={onFlyTo}
             onSelectLabel={onSelectLabel}
             onSelectRequest={onSelectRequest}
+            onHover={onHover}
           />
         ) : (
           <NationOutline
             state={state}
             filter={filter}
             onBack={state.isWorldMode ? onLeaveNation : undefined}
+            onHover={onHover}
           />
         )}
       </div>
