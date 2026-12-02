@@ -13,38 +13,6 @@ import {
   type SnapLayerType,
 } from "~/lib/maps/editor-prefs";
 import { haversineDistance } from "../utils/map-helpers";
-import {
-  TOOL_SLOTS,
-  variantsFor,
-  type SlotContext,
-  type ToolSlotId,
-  type ToolVariant,
-} from "~/lib/maps/editor/tool-slots";
-
-interface ToolOptionsProps {
-  slot: ToolSlotId | null;
-  variant: ToolVariant | null;
-  selectionKind: SlotContext["selectionKind"];
-  hasNation: boolean;
-  countryEditor: boolean;
-  onVariantChange: (variant: ToolVariant) => void;
-}
-
-/** The active slot's variants; null when the slot has only one. */
-export function ToolVariantControl({ slot, variant, selectionKind, hasNation, countryEditor, onVariantChange }: ToolOptionsProps) {
-  const def = TOOL_SLOTS.find((s) => s.id === slot);
-  const variants = slot ? variantsFor(slot, selectionKind, hasNation, countryEditor) : [];
-  if (!def || variants.length < 2 || !variant) return null;
-  return (
-    <SegmentedControl
-      aria-label={`${def.label} tool`}
-      size="sm"
-      options={variants.map((v) => ({ value: v.id, label: v.label }))}
-      value={variant}
-      onValueChange={onVariantChange}
-    />
-  );
-}
 
 /** Lasso: draw freely or drag a box. */
 export function LassoOptions({ tool, onTool }: { tool: "freehand" | "rect"; onTool: (t: "freehand" | "rect") => void }) {

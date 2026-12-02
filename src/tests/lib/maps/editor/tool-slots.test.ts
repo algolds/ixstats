@@ -4,6 +4,7 @@ import {
   editorModeFor,
   shortcutTable,
   slotEnabled,
+  variantShortcutTable,
   slotForEditorMode,
   variantForBorderMode,
   variantForEditorMode,
@@ -118,5 +119,25 @@ describe("tool slots", () => {
     expect(slotEnabled("shape", ctx({ selectionKind: "nation", isCountryEditor: true }))).toBe(true);
     expect(variantsFor("shape", "nation", true, true).map((v) => v.id)).toEqual(["reshape"]);
     expect(variantsFor("shape", "nation", true, false).map((v) => v.id)).toEqual(["reshape", "split", "merge", "brush", "trace"]);
+  });
+
+  it("gives variants direct shortcuts that clash with no slot or editing key", () => {
+    const variantKeys = TOOL_SLOTS.flatMap((s) => s.variants.flatMap((v) => (v.shortcut ? [v.shortcut] : [])));
+    const slotKeys = TOOL_SLOTS.map((s) => s.shortcut);
+    const all = [...slotKeys, ...variantKeys];
+    expect(new Set(all).size).toBe(all.length);
+    for (const reserved of ["Z", "Y", "A", "D", "J", "G", "H", "F", "?"]) {
+      expect(all).not.toContain(reserved);
+    }
+    expect(variantKeys.sort()).toEqual(["B", "I", "K", "L", "M", "N", "O", "P", "T", "X"]);
+  });
+
+  it("maps each variant shortcut to its slot and variant", () => {
+    const table = variantShortcutTable();
+    expect(table.L).toEqual({ slot: "select", variant: "lasso" });
+    expect(table.X).toEqual({ slot: "shape", variant: "split" });
+    expect(table.O).toEqual({ slot: "water", variant: "route" });
+    expect(table.K).toEqual({ slot: "place", variant: "peak" });
+    expect(Object.keys(table)).not.toContain("V");
   });
 });

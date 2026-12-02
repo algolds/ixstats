@@ -5,7 +5,12 @@ import type { useMapEditor } from "~/hooks/useMapEditor";
 import type { useBorderEditor } from "~/hooks/useBorderEditor";
 import type { useProvinceImporter } from "~/hooks/useProvinceImporter";
 import type { EditorMode } from "~/hooks/map-editor/editor-types";
-import { shortcutTable, type ToolSlotId } from "~/lib/maps/editor/tool-slots";
+import {
+  shortcutTable,
+  variantShortcutTable,
+  type ToolSlotId,
+  type ToolVariant,
+} from "~/lib/maps/editor/tool-slots";
 import { isEditorConfirmOpen } from "~/components/maps/editor/components/EditorConfirmDialog";
 import { isKeyboardInputTarget } from "~/components/maps/editor/hooks/drag-utils";
 import type { useEditorSelectionState, useEditorToolState } from "./state";
@@ -22,6 +27,8 @@ export interface EditorKeyState {
   requestDeleteSelection: () => Promise<void>;
   /** Picks a rail slot (its shortcut letter); the rail decides whether the slot is open */
   selectSlot: (slot: ToolSlotId) => void;
+  /** Picks a variant by its direct shortcut (L is Lasso); the rail opens the slot on that variant */
+  pickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
   /** Leaves shape editing, asking first when there are unsaved shape changes */
   leaveShape: () => void;
   /** Undoes the latest border save on the server, when it is newer than the newest feature edit */
@@ -35,10 +42,19 @@ export interface EditorKeyState {
 type StateRef = { readonly current: EditorKeyState };
 
 const SLOT_KEYS = shortcutTable();
+const VARIANT_KEYS = variantShortcutTable();
 
-/** A rail slot's letter (no modifier); true when the key was consumed. */
+/** A variant's direct letter, else a rail slot's letter (no modifier); true when the key was consumed. */
 function handleSlotKey(e: KeyboardEvent, k: EditorKeyState, mod: boolean) {
-  const slot = !mod && !e.altKey ? SLOT_KEYS[e.key.toUpperCase()] : undefined;
+  if (mod || e.altKey) return false;
+  const key = e.key.toUpperCase();
+  const variant = VARIANT_KEYS[key];
+  if (variant) {
+    e.preventDefault();
+    k.pickTool(variant.slot, variant.variant);
+    return true;
+  }
+  const slot = SLOT_KEYS[key];
   if (!slot) return false;
   e.preventDefault();
   k.selectSlot(slot);

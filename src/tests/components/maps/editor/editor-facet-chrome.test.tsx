@@ -60,7 +60,16 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
       <div data-app="maps">
         <EditorShell
           topBar={<EditorTopBar title="Ostrava" onDone={jest.fn()} history={history} status="saved" />}
-          rail={<ToolRail active="place" onSelect={onSelect} enabled={(slot) => slot !== "shape"} />}
+          rail={
+            <ToolRail
+              active="place"
+              onSelect={onSelect}
+              enabled={(slot) => slot !== "shape"}
+              variantOf={() => "click"}
+              variantsOf={() => []}
+              onPickVariant={jest.fn()}
+            />
+          }
           outline={<div>Outline body</div>}
           inspector={<div>Inspector body</div>}
           dock={<FloatingDock><span>Brush size</span></FloatingDock>}

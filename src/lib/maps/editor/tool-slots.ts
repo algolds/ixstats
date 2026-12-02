@@ -25,11 +25,18 @@ export type ToolVariant =
   | "route"
   | "ruler";
 
+export interface ToolVariantEntry {
+  id: ToolVariant;
+  label: string;
+  /** A direct key for this variant (picks the slot and the variant); variants without one use their slot key */
+  shortcut?: string;
+}
+
 export interface ToolSlot {
   id: ToolSlotId;
   label: string;
   shortcut: string;
-  variants: readonly { id: ToolVariant; label: string }[];
+  variants: readonly ToolVariantEntry[];
 }
 
 export const TOOL_SLOTS: readonly ToolSlot[] = [
@@ -39,7 +46,7 @@ export const TOOL_SLOTS: readonly ToolSlot[] = [
     shortcut: "V",
     variants: [
       { id: "click", label: "Click" },
-      { id: "lasso", label: "Lasso" },
+      { id: "lasso", label: "Lasso", shortcut: "L" },
     ],
   },
   {
@@ -48,10 +55,10 @@ export const TOOL_SLOTS: readonly ToolSlot[] = [
     shortcut: "E",
     variants: [
       { id: "reshape", label: "Reshape" },
-      { id: "split", label: "Split" },
-      { id: "merge", label: "Merge" },
-      { id: "brush", label: "Brush" },
-      { id: "trace", label: "Trace" },
+      { id: "split", label: "Split", shortcut: "X" },
+      { id: "merge", label: "Merge", shortcut: "M" },
+      { id: "brush", label: "Brush", shortcut: "B" },
+      { id: "trace", label: "Trace", shortcut: "T" },
     ],
   },
   { id: "region", label: "Draw region", shortcut: "R", variants: [{ id: "draw", label: "Draw" }] },
@@ -61,9 +68,9 @@ export const TOOL_SLOTS: readonly ToolSlot[] = [
     shortcut: "C",
     variants: [
       { id: "city", label: "City" },
-      { id: "place", label: "Place" },
-      { id: "peak", label: "Peak" },
-      { id: "label", label: "Label" },
+      { id: "place", label: "Place", shortcut: "P" },
+      { id: "peak", label: "Peak", shortcut: "K" },
+      { id: "label", label: "Label", shortcut: "N" },
     ],
   },
   {
@@ -72,8 +79,8 @@ export const TOOL_SLOTS: readonly ToolSlot[] = [
     shortcut: "W",
     variants: [
       { id: "river", label: "River" },
-      { id: "lake", label: "Lake" },
-      { id: "route", label: "Route" },
+      { id: "lake", label: "Lake", shortcut: "I" },
+      { id: "route", label: "Route", shortcut: "O" },
     ],
   },
   { id: "measure", label: "Measure", shortcut: "U", variants: [{ id: "ruler", label: "Ruler" }] },
@@ -159,6 +166,14 @@ export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
 
 export const shortcutTable = (): Record<string, ToolSlotId> =>
   Object.fromEntries(TOOL_SLOTS.map((s) => [s.shortcut, s.id]));
+
+/** Direct variant keys (L picks Lasso), keyed by upper-case letter. */
+export const variantShortcutTable = (): Record<string, { slot: ToolSlotId; variant: ToolVariant }> =>
+  Object.fromEntries(
+    TOOL_SLOTS.flatMap((s) =>
+      s.variants.flatMap((v) => (v.shortcut ? [[v.shortcut, { slot: s.id, variant: v.id }] as const] : []))
+    )
+  );
 
 const invert = <K extends string, V extends string>(record: Partial<Record<K, V>>) =>
   Object.fromEntries(Object.entries(record).map(([k, v]) => [v, k])) as Partial<Record<V, K>>;
