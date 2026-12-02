@@ -9,6 +9,21 @@ import type { MapEditorInstance } from "~/components/maps/editor/types/editor-st
 import { stubResizeObserver } from "~/tests/helpers/resize-observer";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("~/hooks/useNotify", () => ({ useNotify: () => ({ success: jest.fn(), error: jest.fn() }) }));
+jest.mock("~/trpc/react", () => ({
+  api: {
+    useUtils: () => ({
+      geoCore: { listCountries: { invalidate: jest.fn() }, getMapBundleMarkers: { invalidate: jest.fn() }, getMapBundleDetail: { invalidate: jest.fn() } },
+      realms: { map: { version: { invalidate: jest.fn() } } },
+      geoEditor: { mapHistory: { invalidate: jest.fn() }, mapUndoState: { invalidate: jest.fn() } },
+    }),
+    geoEditor: {
+      recolorNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
+      inspectDeleteNationShape: { useQuery: () => ({ data: undefined, isLoading: false }) },
+      deleteNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
+    },
+  },
+}));
 jest.mock("~/components/maps/core/MapRealmContext", () => ({ useMapRealm: () => "ostrava" }));
 jest.mock("~/components/shared/flags/UnifiedCountryFlag", () => ({ UnifiedCountryFlag: () => null }));
 jest.mock("~/components/maps/editor/components/WorldSlotTools", () => ({ WorldSlotTools: () => null }));

@@ -15,6 +15,8 @@ interface MenuHandlers {
   onShowShortcuts: () => void;
   onOpenDrafts?: () => void;
   onOpenCompare?: () => void;
+  onOpenBuildTools?: () => void;
+  onOpenTraceImage?: () => void;
 }
 
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
@@ -112,6 +114,12 @@ export function useEditorMenuActions(
   if (hasNation || realmSlug) items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
   if (hasNation) items.push({ id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON });
   if (isWorldMode && display?.canEdit) {
+    if (handlers.onOpenBuildTools) {
+      items.push({ id: "build-map", label: "Build map tools…", onSelect: handlers.onOpenBuildTools });
+    }
+    if (handlers.onOpenTraceImage) {
+      items.push({ id: "trace-image", label: "Trace reference image…", onSelect: handlers.onOpenTraceImage });
+    }
     if (handlers.onOpenDrafts) {
       items.push({ id: "drafts-checkpoints", label: "Drafts & checkpoints…", onSelect: handlers.onOpenDrafts });
     }

@@ -9,15 +9,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { UnifiedCountryFlag } from "~/components/shared/flags/UnifiedCountryFlag";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
+import { useNotify } from "~/hooks/useNotify";
+import { api } from "~/trpc/react";
+import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import { ProvinceGeneratorPanel } from "../components/ProvinceGeneratorPanel";
 import { SovereigntyPanel } from "../components/SovereigntyPanel";
 import { WorldSlotTools } from "../components/WorldSlotTools";
+import { DeleteNationShapeDialog } from "../building/DeleteNationShapeDialog";
 import { InlineTextField } from "./InlineTextField";
 import { NationField } from "./NationField";
 import { TechnicalDetails } from "./TechnicalDetails";
@@ -39,11 +44,32 @@ const area = (km2: number | null | undefined) =>
 export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationInspectorProps) {
   const router = useRouter();
   const realm = useMapRealm();
+  const notify = useNotify();
+  const utils = api.useUtils();
   const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pickedColor, setPickedColor] = useState<string | null>(null);
   const { editor, featureDetails, updatePropertiesMutation, isAdmin } = state;
   const name = state.selectedCountryName || nation.displayName;
   const claimed = !!nation.countryId;
   const regionCount = editor.allFeatures.filter((f) => f.type === "subdivision").length;
+  const currentFill =
+    pickedColor ??
+    (typeof state.parsedProperties?.fill === "string" && /^#[0-9a-fA-F]{6}$/.test(state.parsedProperties.fill)
+      ? state.parsedProperties.fill
+      : /^#[0-9a-fA-F]{6}$/.test(nation.fillColor)
+        ? nation.fillColor
+        : "#4f7cac");
+  const recolorMutation = api.geoEditor.recolorNationShape.useMutation({
+    onSuccess: (res) => {
+      setPickedColor(res.fillColor);
+      invalidateMapViews(utils, { list: true });
+      void utils.geoEditor.mapHistory.invalidate();
+      void utils.geoEditor.mapUndoState.invalidate();
+      notify.success(`Recoloured “${name}”`);
+    },
+    onError: (err) => notify.error("Could not recolour nation", err.message),
+  });
   const save = (patch: {
     displayName?: string;
     wikiPageTitle?: string | null;
@@ -91,9 +117,25 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
                 Manage database record
               </DropdownMenuItem>
             )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onSelect={() => setDeleteOpen(true)}
+            >
+              Delete nation shape…
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <DeleteNationShapeDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        realm={realm}
+        featureId={nation.featureId}
+        displayName={name}
+        onDeleted={() => state.setMapSelectedCountry(null)}
+      />
 
       {generatorOpen && (
         <div className="px-3 pb-3">
@@ -112,6 +154,29 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
           value={nation.displayName}
           onCommit={(displayName) => save({ displayName })}
         />
+        <div className="flex items-center justify-between gap-2 py-1">
+          <label htmlFor="nation-map-color" className="text-footnote text-label-secondary">
+            Map colour
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id="nation-map-color"
+              type="color"
+              aria-label="Map colour"
+              value={currentFill}
+              disabled={recolorMutation.isPending}
+              onChange={(e) => {
+                const next = e.target.value;
+                setPickedColor(next);
+                recolorMutation.mutate({ realm, featureId: nation.featureId, fillColor: next });
+              }}
+              className="border-separator bg-surface h-7 w-9 cursor-pointer rounded-xs border p-0.5"
+            />
+            <span className="text-caption-1 text-label-secondary font-mono uppercase">
+              {currentFill}
+            </span>
+          </div>
+        </div>
         <NationField
           value={linked ? { id: linked.id, name: linked.name } : null}
           nations={(state.countries ?? []).map((c) => ({ id: c.id, name: c.name }))}

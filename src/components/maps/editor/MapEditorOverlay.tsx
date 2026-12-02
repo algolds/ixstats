@@ -44,6 +44,7 @@ import { useEditorMenuActions } from "./shell/useEditorMenuActions";
 import { OutlinePanel, type OutlineView } from "./outline/OutlinePanel";
 import { ImportSheet, useImportParam } from "./import/ImportSheet";
 import { useEditorDrafts } from "./drafts/EditorDraftsHost";
+import { useEditorBuilding } from "./building/EditorBuildingHost";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 
@@ -138,6 +139,17 @@ export default function MapEditorOverlay({
     onFitBBox: fitBBox,
     onMapChanged: refreshAfterRevert,
   });
+  const building = useEditorBuilding({
+    isWorldMode,
+    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    nations: (state.featureList ?? []).map((n) => ({
+      featureId: n.featureId,
+      displayName: n.displayName,
+      countryId: n.countryId ?? null,
+    })),
+    countries: (state.countries ?? []).map((c) => ({ id: c.id, name: c.name })),
+    onMapChanged: refreshAfterRevert,
+  });
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const importParam = useImportParam();
   const menu = useEditorMenuActions(state, mapRef, {
@@ -145,6 +157,8 @@ export default function MapEditorOverlay({
     onShowShortcuts: () => state.setShowShortcuts(true),
     onOpenDrafts: () => drafts.openSheet("drafts"),
     onOpenCompare: () => drafts.openSheet("compare"),
+    onOpenBuildTools: () => building.openSheet("nation"),
+    onOpenTraceImage: () => building.openSheet("trace"),
   });
 
   const leaveShape = async () => {
@@ -367,6 +381,7 @@ export default function MapEditorOverlay({
         menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}
       />
       {drafts.banner}
+      {building.banner}
     </>
   );
 
@@ -464,6 +479,7 @@ export default function MapEditorOverlay({
           onImportGeoJSON={() => importInputRef.current?.click()}
         />
         {drafts.dialogs}
+        {building.sheet}
         <CursorTerrainProbe />
         <EditorConfirmHost />
 
