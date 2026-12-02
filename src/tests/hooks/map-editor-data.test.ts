@@ -1,11 +1,10 @@
 /**
  * The map editor never loses or clobbers what a cartographer did: a refetch of the selected feature keeps its unsaved
- * edits (another feature reloads), an undo sends only what it changes (a moved city keeps its name and capital
- * flag), follows a feature that the undo re-created to its new id, undoes a batch in reverse, carries the neighbours
- * a reshape moved, and a new edit after an undo drops the redo branch. A duplicate is never a second capital or a
- * second claim on the original's wiki page.
+ * edits (another feature reloads), a write sends only what it changes (a moved city keeps its name and capital
+ * flag), carries the neighbours a reshape moved, and a duplicate is never a second capital or a second claim on the
+ * original's wiki page.
  *
- * Folds useEditorFeatureProperties, useHistoryReversalExecutor, useMapHistory and duplicateFeature.
+ * Folds useEditorFeatureProperties, useEditorActionWriter and duplicateFeature.
  */
 import { act, renderHook } from "@testing-library/react";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
@@ -54,18 +53,10 @@ jest.mock("~/trpc/react", () => {
 jest.mock("~/hooks/useNotify", () => ({ notifyFromStore: jest.fn() }));
 
 import { useEditorFeatureProperties } from "~/components/maps/editor/hooks/state/useEditorFeatureProperties";
-import { useHistoryReversalExecutor } from "~/hooks/map-editor/useHistoryReversalExecutor";
-import { useMapHistory, type EditorAction } from "~/hooks/map-editor/useMapHistory";
+import { useEditorActionWriter } from "~/hooks/map-editor/useEditorActionWriter";
 import { buildDuplicateInput } from "~/hooks/useMapEditor";
 
-const executor = () =>
-  renderHook(() =>
-    useHistoryReversalExecutor({
-      countryId: "country-1",
-      invalidateAllMapData: () => undefined,
-      debouncedRefetch: () => undefined,
-    })
-  ).result;
+const writer = () => renderHook(() => useEditorActionWriter({ countryId: "country-1" })).result;
 
 beforeEach(() => {
   calls.length = 0;
@@ -84,79 +75,42 @@ it("reads the selected shape's raw properties from its stored record", () => {
   expect(result.current.parsedProperties).toEqual({ colour: "red" });
 });
 
-it("undoes a city move with its coordinates only, never its name or capital flag", async () => {
-  const result = executor();
+it("updates a city move with its coordinates only, never its name or capital flag", async () => {
+  const result = writer();
   await act(() =>
-    result.current.applyInverseAction({
-      type: "update",
+    result.current.applyAction({
       featureType: "city",
       featureId: "city-1",
-      description: "Moved city",
-      timestamp: 0,
-      previousData: { coordinates: [1, 2] },
       newData: { coordinates: [3, 4] },
     })
   );
   expect(calls).toEqual([
     {
       proc: "geoFeatures.updateCity",
-      input: { countryId: "country-1", cityId: "city-1", coordinates: [1, 2] },
+      input: { countryId: "country-1", cityId: "city-1", coordinates: [3, 4] },
     },
   ]);
 });
 
-it("follows a feature that an undo re-created to its new id", async () => {
-  const result = executor();
-  const deleted: EditorAction = {
-    type: "delete",
-    featureType: "poi",
-    featureId: "poi-old",
-    description: "Deleted POI",
-    timestamp: 0,
-    previousData: { name: "Tower", category: "military", coordinates: [5, 6], population: null },
-  };
-  await act(() => result.current.applyInverseAction(deleted));
-  await act(() => result.current.applyForwardAction(deleted));
+it("creates and deletes a feature through the writer", async () => {
+  const result = writer();
+  let createdId: string | undefined;
+  await act(async () => {
+    createdId = await result.current.recreateFeature("poi", {
+      name: "Tower",
+      category: "military",
+      coordinates: [5, 6],
+      population: null,
+    });
+  });
+  expect(createdId).toBe("new-1");
+  await act(() => result.current.deleteFeatureById("poi", createdId!));
   expect(calls.map((c) => c.proc)).toEqual(["geoFeatures.createPOI", "geoFeatures.deletePOI"]);
   expect(calls[1]!.input).toEqual({ countryId: "country-1", poiId: "new-1" });
 });
 
-it("undoes a batch in reverse, each step with its own patch", async () => {
-  const result = executor();
-  await act(() =>
-    result.current.applyInverseAction({
-      type: "batch",
-      featureType: "city",
-      featureId: "a",
-      description: "Merged cities",
-      timestamp: 0,
-      subActions: [
-        {
-          type: "update",
-          featureType: "city",
-          featureId: "a",
-          description: "",
-          timestamp: 0,
-          previousData: { population: 10 },
-          newData: { population: 30 },
-        },
-        {
-          type: "delete",
-          featureType: "city",
-          featureId: "b",
-          description: "",
-          timestamp: 0,
-          previousData: { name: "B", coordinates: [0, 0], population: 20 },
-        },
-      ],
-    })
-  );
-  expect(calls.map((c) => c.proc)).toEqual(["geoFeatures.createCity", "geoFeatures.updateCity"]);
-  expect(calls[1]!.input).toEqual({ countryId: "country-1", cityId: "a", population: 10 });
-});
-
 it("sends the neighbours a region reshape moved with it", async () => {
-  const result = executor();
+  const result = writer();
   const g1 = {
     type: "Polygon",
     coordinates: [
@@ -180,22 +134,11 @@ it("sends the neighbours a region reshape moved with it", async () => {
     ],
   };
   await act(() =>
-    result.current.applyForwardAction({
-      type: "update",
+    result.current.applyAction({
       featureType: "subdivision",
       featureId: "sub-1",
-      description: "",
-      timestamp: 0,
-      previousData: { geometry: g1 },
       newData: { geometry: g1 },
-      cascadedUpdates: [
-        {
-          featureId: "sub-2",
-          featureType: "subdivision",
-          previousData: { geometry: g1 },
-          newData: { geometry: g2 },
-        },
-      ],
+      cascadedUpdates: [{ featureId: "sub-2", newData: { geometry: g2 } }],
     })
   );
   expect(calls[0]!.input).toEqual({
@@ -204,28 +147,6 @@ it("sends the neighbours a region reshape moved with it", async () => {
     geometry: g1,
     cascadedNeighbors: [{ subdivisionId: "sub-2", geometry: g2 }],
   });
-});
-
-it("drops the redo branch when a new edit follows an undo", () => {
-  const { result } = renderHook(() => useMapHistory());
-  const action = (description: string): Omit<EditorAction, "timestamp"> => ({
-    type: "update",
-    featureType: "city",
-    featureId: "city-1",
-    description,
-    previousData: {},
-    newData: {},
-  });
-  act(() => {
-    result.current.pushAction(action("Created"));
-    result.current.pushAction(action("Renamed"));
-  });
-  act(() => {
-    result.current.undo();
-  });
-  act(() => result.current.pushAction(action("Deleted")));
-  expect(result.current.actions.map((a) => a.description)).toEqual(["Created", "Deleted"]);
-  expect(result.current.canRedo).toBe(false);
 });
 
 it("makes a duplicate of a capital city no capital and no second claim on its wiki page", () => {

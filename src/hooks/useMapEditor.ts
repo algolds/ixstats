@@ -4,29 +4,29 @@
  * useMapEditor - State management orchestrator hook for the MyCountry map editor.
  * Decomposed into modular sub-hooks under src/hooks/map-editor/ (Plan 175).
  *
- * Every server write goes through the history executor so it lands on the undo
- * stack: creates, deletes, attribute edits, point drags, region reshapes,
- * duplicates, bulk operations and the city placement tools.
+ * Every server write is logged to the realm's map change log on the server, which
+ * is the undo timeline (compound writes join one group via `asChangeGroup`).
  */
 
 import { useState, useRef } from "react";
-import { useMapHistory, type EditorAction, type HistoryData } from "./map-editor/useMapHistory";
 import { useMapEditorSync } from "./map-editor/useMapEditorSync";
 import { useMapEditorSelection } from "./map-editor/useMapEditorSelection";
 import { useMapEditorTransforms } from "./map-editor/useMapEditorTransforms";
 import { useMapEditorBulkOps } from "./map-editor/useMapEditorBulkOps";
 import { useMapEditorRoutes } from "./map-editor/useMapEditorRoutes";
 import { useMapFeatureMutations } from "./map-editor/useMapFeatureMutations";
-import { useHistoryReversalExecutor } from "./map-editor/useHistoryReversalExecutor";
+import { useEditorActionWriter } from "./map-editor/useEditorActionWriter";
 import { mapFeatureToEditState } from "./map-editor/feature-form-mapper";
 import { isPolygonal } from "./map-editor/editor-geo-ops";
 
 export * from "./map-editor/editor-types";
 import { buildDuplicateInput } from "./map-editor/editor-types";
 import type {
+  EditorAction,
   EditorMode,
   FeatureType,
   EditorFeature,
+  HistoryData,
   CityFormData,
   SubdivisionFormData,
   POIFormData,
@@ -83,30 +83,6 @@ async function attemptWrite(
     await write();
   } catch (e) {
     onError(e);
-  }
-}
-
-interface HistoryStepHandlers {
-  onSuccess: () => void;
-  onError: (message: string) => void;
-  /** Runs last, whether the step succeeded or failed */
-  onSettled: () => void;
-}
-
-/** Runs one undo/redo/jump step: a success refreshes, a failure is reported, and the busy flags always clear. */
-async function runGuardedHistoryStep(
-  fn: () => Promise<void>,
-  label: string,
-  { onSuccess, onError, onSettled }: HistoryStepHandlers
-): Promise<void> {
-  try {
-    await fn();
-    onSuccess();
-  } catch (e) {
-    console.error(`${label} failed`, e);
-    onError(errMsg(e, `${label} failed`));
-  } finally {
-    onSettled();
   }
 }
 
@@ -195,17 +171,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
   };
 
   // Sub-Hooks
-  const historyHook = useMapHistory();
-  const {
-    history,
-    canUndo: historyCanUndo,
-    canRedo: historyCanRedo,
-    pushAction,
-    stepUndo,
-    stepRedo,
-    isUndoingRef,
-  } = historyHook;
-
   const sync = useMapEditorSync({
     countryId,
     skipLinkageGate: options?.skipLinkageGate,
@@ -264,7 +229,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     clearMultiSelect,
     invalidateAllMapData,
     debouncedRefetch,
-    pushAction,
     setMutationError,
     setLastSavedAt,
   });
@@ -307,14 +271,9 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     debouncedRefetch,
     setLastSavedAt,
     setMutationError,
-    pushAction,
   });
 
-  const historyExecutor = useHistoryReversalExecutor({
-    countryId,
-    invalidateAllMapData,
-    debouncedRefetch,
-  });
+  const writer = useEditorActionWriter({ countryId });
 
   const afterWrite = () => {
     invalidateAllMapData();
@@ -322,10 +281,9 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     setMutationError(null);
   };
 
-  /** Applies an action forward against the server and records it on the undo stack. */
-  const commitAction = async (action: Omit<EditorAction, "timestamp">) => {
-    await historyExecutor.applyForwardAction({ ...action, timestamp: Date.now() });
-    pushAction(action);
+  /** Applies an action against the server, which logs it for History and Undo. */
+  const commitAction = async (action: EditorAction) => {
+    await writer.applyAction(action);
     afterWrite();
   };
 
@@ -334,7 +292,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     allFeatures,
     selectedFeature,
     setMode,
-    pushAction,
     afterWrite,
     setMutationError,
     commitAction,
@@ -350,72 +307,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     setEditingRouteVertices,
   } = routes;
 
-  // Undo/redo run one at a time — a second Ctrl+Z while the first is in flight is ignored.
-  const historyBusyRef = useRef(false);
-  const [isHistoryBusy, setIsHistoryBusy] = useState(false);
-
-  const runHistoryStep = async (fn: () => Promise<void>, label: string) => {
-    if (historyBusyRef.current) return;
-    historyBusyRef.current = true;
-    setIsHistoryBusy(true);
-    // A shape open for vertex/path editing would show stale geometry after the
-    // server state changes underneath it, so undo/redo closes it first.
-    if (modeRef.current === "edit-subdivision" || modeRef.current === "edit-route") {
-      setSelectedFeature(null);
-      setMode("view");
-    }
-    isUndoingRef.current = true;
-    await runGuardedHistoryStep(fn, label, {
-      onSuccess: afterWrite,
-      onError: (message) => {
-        setMutationError(message);
-        invalidateAllMapData();
-      },
-      onSettled: () => {
-        isUndoingRef.current = false;
-        historyBusyRef.current = false;
-        setIsHistoryBusy(false);
-      },
-    });
-  };
-
-  const handleUndo = async () => {
-    const action = historyHook.getUndoAction();
-    if (!action) return;
-    await runHistoryStep(async () => {
-      await historyExecutor.applyInverseAction(action);
-      stepUndo();
-    }, "Undo");
-  };
-
-  const handleRedo = async () => {
-    const action = historyHook.getRedoAction();
-    if (!action) return;
-    await runHistoryStep(async () => {
-      await historyExecutor.applyForwardAction(action);
-      stepRedo();
-    }, "Redo");
-  };
-
-  const jumpToHistoryPosition = async (targetPos: number) => {
-    if (!countryId || targetPos === history.position) return;
-    await runHistoryStep(async () => {
-      if (targetPos < history.position) {
-        for (let i = history.position; i > targetPos; i--) {
-          const action = history.actions[i];
-          if (action) await historyExecutor.applyInverseAction(action);
-          historyHook.setPosition(i - 1);
-        }
-      } else {
-        for (let i = history.position + 1; i <= targetPos; i++) {
-          const action = history.actions[i];
-          if (action) await historyExecutor.applyForwardAction(action);
-          historyHook.setPosition(i);
-        }
-      }
-    }, "History jump");
-  };
-
   // Point moves (drag, nudge, typed coordinates, snap tools)
   const updatePointCoordinates = async (
     type?: FeatureType,
@@ -423,15 +314,11 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     coords?: [number, number]
   ) => {
     if (!countryId || !type || !id || !coords || type === "gap") return;
-    const target = allFeatures.find((f) => f.id === id);
     await attemptWrite(
       () =>
         commitAction({
-          type: "update",
           featureType: type,
           featureId: id,
-          description: `Moved ${type === "mapLabel" ? "label" : type} "${target?.name ?? "feature"}"`,
-          previousData: { coordinates: target?.coordinates },
           newData: { coordinates: coords },
         }),
       (e) => {
@@ -452,25 +339,14 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     cascaded?: Array<{ id: string; geometry: object }>
   ) => {
     if (!countryId || !subdivisionId || !geom) return;
-    const target = allFeatures.find((f) => f.id === subdivisionId);
-    const byId = new Map(allFeatures.map((f) => [f.id, f]));
     await attemptWrite(
       () =>
         commitAction({
-          type: "update",
           featureType: "subdivision",
           featureId: subdivisionId,
-          description: `Reshaped Region "${target?.name ?? "region"}"${
-            cascaded && cascaded.length > 0
-              ? ` (+${cascaded.length} neighbour${cascaded.length === 1 ? "" : "s"})`
-              : ""
-          }`,
-          previousData: { geometry: target?.geometry },
           newData: { geometry: geom },
           cascadedUpdates: (cascaded ?? []).map((c) => ({
             featureId: c.id,
-            featureType: "subdivision" as const,
-            previousData: { geometry: byId.get(c.id)?.geometry },
             newData: { geometry: c.geometry },
           })),
         }),
@@ -502,16 +378,7 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
                 : target.geometry,
           };
         }
-        const newId = await historyExecutor.recreateFeature(target.type, data);
-        if (newId) {
-          pushAction({
-            type: "create",
-            featureType: target.type,
-            featureId: newId,
-            description: `Duplicated ${target.type === "subdivision" ? "Region" : target.type} "${target.name}"`,
-            newData: data,
-          });
-        }
+        await writer.recreateFeature(target.type, data);
         afterWrite();
       },
       (e) => setMutationError(errMsg(e, "Failed to duplicate feature"))
@@ -527,8 +394,7 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     selectedFeature,
     showGaps,
     setShowGaps,
-    historyExecutor,
-    pushAction,
+    writer,
     afterWrite,
     setMutationError,
     resetForm,
@@ -559,7 +425,7 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     deleteFeature,
   } = mutations;
 
-  const isMutating = isFormMutating || isHistoryBusy || isBulkBusy || routes.isRouteMutating;
+  const isMutating = isFormMutating || isBulkBusy || routes.isRouteMutating;
 
   const startEditing = (feature: EditorFeature) => {
     setSelectedFeature(feature);
@@ -620,11 +486,8 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     if (!target) return;
     try {
       await commitAction({
-        type: "update",
         featureType: "city",
         featureId: targetId,
-        description: `Made "${target.name}" the national capital`,
-        previousData: { isNationalCapital: !!target.properties.isNationalCapital },
         newData: { isNationalCapital: true },
       });
     } catch (e) {
@@ -750,12 +613,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     lastSavedAt,
     validationErrors,
     refetchFeatures,
-    historyCanUndo,
-    historyCanRedo,
-    history,
-    pushAction,
-    undo: handleUndo,
-    redo: handleRedo,
     routeWaypoints,
     setRouteWaypoints,
     riverPath,
@@ -820,7 +677,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     applyRectSelection,
     guides,
     setGuides,
-    jumpToHistoryPosition,
     reverseRoute: routes.reverseRoute,
     promoteCapital,
     importGeoJSON: bulk.importGeoJSON,

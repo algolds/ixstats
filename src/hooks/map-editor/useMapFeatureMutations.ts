@@ -11,11 +11,9 @@ import type {
   NamedLakeFormData,
 } from "./editor-types";
 
-import type { FeatureType } from "~/types/maps/editor-domain";
 import { parseWikiSource } from "~/lib/wiki-os/config";
 import { createFeatureOps } from "./feature-ops";
 import { useFeatureMutations } from "./feature-mutations";
-import type { EditorAction } from "./useMapHistory";
 
 const toWikiCreateFields = (form: { wikiPageTitle?: string; wikiSource?: string }) =>
   form.wikiPageTitle
@@ -42,9 +40,6 @@ const toWikiEditFields = (
   return isFormEdit ? { wikiPageTitle: null, wikiSource: null } : {};
 };
 
-type HistoryEntry = Record<string, string | number | boolean | object | null | undefined>;
-type HistoryPair = [HistoryEntry, HistoryEntry];
-
 interface UseMapFeatureMutationsOptions {
   countryId: string | undefined;
   selectedFeature: EditorFeature | null;
@@ -64,7 +59,6 @@ interface UseMapFeatureMutationsOptions {
   debouncedRefetch: () => void;
   setLastSavedAt: (date: Date) => void;
   setMutationError: (err: string | null) => void;
-  pushAction?: (action: EditorAction) => void;
 }
 
 export function useMapFeatureMutations({
@@ -86,7 +80,6 @@ export function useMapFeatureMutations({
   debouncedRefetch,
   setLastSavedAt,
   setMutationError,
-  pushAction,
 }: UseMapFeatureMutationsOptions) {
   const m = useFeatureMutations();
 
@@ -96,25 +89,7 @@ export function useMapFeatureMutations({
     )
   );
 
-  const onSuccess = (
-    type?: "create" | "update" | "delete",
-    featureType?: FeatureType,
-    featureId?: string,
-    description?: string,
-    prev?: Record<string, string | number | boolean | object | null | undefined>,
-    next?: Record<string, string | number | boolean | object | null | undefined>
-  ) => {
-    if (type && featureType && featureId && description) {
-      pushAction?.({
-        type,
-        featureType,
-        featureId,
-        description,
-        timestamp: Date.now(),
-        previousData: prev,
-        newData: next,
-      });
-    }
+  const onSuccess = () => {
     resetForm();
     setMode("view");
     invalidateAllMapData();
@@ -132,84 +107,51 @@ export function useMapFeatureMutations({
     }
   };
 
-  /** A kind of editable feature: how it is named in errors and history, and its current form. */
-  const kind = <F extends object>(
-    type: FeatureType,
-    noun: string,
-    label: string,
-    form: F,
-    name: (form: F) => string
-  ) => ({ type, noun, label, form, name });
+  /** A kind of editable feature: how it is named in errors, and its current form. */
+  const kind = <F extends object>(noun: string, form: F) => ({ noun, form });
   type Kind<F extends object> = ReturnType<typeof kind<F>>;
 
   /** Fields every mutation needs; spread into its input. */
   type Scope = { countryId: string };
 
-  /** Create at the pending point ("coordinates") or drawn shape ("geometry"). */
-  const create = async <F extends object, P extends object>(
-    k: Kind<F>,
-    key: "coordinates" | "geometry",
+  /** Create at the pending point or from the drawn shape. */
+  const create = async <P extends object>(
+    k: { noun: string },
     pending: P | null,
     run: (scope: Scope, pending: P) => Promise<{ id: string }>
   ) => {
     if (!countryId || !pending) return;
     await attempt(`Failed to create ${k.noun}`, async () => {
-      const res = await run({ countryId }, pending);
-      onSuccess("create", k.type, res.id, `Created ${k.label} "${k.name(k.form)}"`, undefined, {
-        ...k.form,
-        [key]: pending,
-      });
+      await run({ countryId }, pending);
+      onSuccess();
     });
   };
 
-  /** Edit the selected feature; `history` yields the previous and next states for undo/redo. */
+  /** Edit the selected feature. */
   const edit = async <F extends object>(
     k: Kind<F>,
     override: Partial<F> | undefined,
-    run: (scope: Scope, feature: EditorFeature, form: F) => Promise<unknown>,
-    history: (feature: EditorFeature, form: F) => HistoryPair
+    run: (scope: Scope, feature: EditorFeature, form: F) => Promise<unknown>
   ) => {
     if (!countryId || !selectedFeature) return;
     const form = { ...k.form, ...override };
     await attempt(`Failed to update ${k.noun}`, async () => {
       await run({ countryId }, selectedFeature, form);
-      const [prev, next] = history(selectedFeature, form);
-      onSuccess(
-        "update",
-        k.type,
-        selectedFeature.id,
-        `Updated ${k.label} "${k.name(form)}"`,
-        prev,
-        next
-      );
+      onSuccess();
     });
   };
 
-  // History of edits to features placed at a point, a drawn region, and plain renames
-  const atPoint = (feature: EditorFeature, form: object): HistoryPair => [
-    { ...feature.properties, coordinates: feature.coordinates },
-    { ...form, coordinates: feature.coordinates },
-  ];
-  const atShape = (feature: EditorFeature, form: { geometry?: object }): HistoryPair => [
-    { ...feature.properties, geometry: feature.geometry },
-    { ...form, geometry: feature.geometry || form.geometry },
-  ];
-  const renamed = (feature: EditorFeature, form: object): HistoryPair => [
-    { ...feature.properties },
-    { ...form },
-  ];
-
-  const city = kind("city", "city", "City", cityForm, (f) => f.name);
-  const subdivision = kind("subdivision", "subdivision", "Region", subdivisionForm, (f) => f.name);
-  const poi = kind("poi", "POI", "POI", poiForm, (f) => f.name);
-  const storyPin = kind("storyPin", "story pin", "Story Pin", storyPinForm, (f) => f.title);
-  const mapLabel = kind("mapLabel", "map label", "Label", mapLabelForm, (f) => f.text);
-  const peak = kind("peak", "peak", "Peak", peakForm, (f) => f.name);
-  const river = kind("river", "river", "River", riverForm, (f) => f.name);
-  const lake = kind("lake", "lake", "Lake", lakeForm, (f) => f.name);
+  const city = kind("city", cityForm);
+  const subdivision = kind("subdivision", subdivisionForm);
+  const poi = kind("POI", poiForm);
+  const storyPin = kind("story pin", storyPinForm);
+  const mapLabel = kind("map label", mapLabelForm);
+  const peak = kind("peak", peakForm);
+  const river = kind("river", riverForm);
+  const lake = kind("lake", lakeForm);
 
   const submitCity = () =>
-    create(city, "coordinates", pendingCoordinates, (scope, coordinates) =>
+    create(city, pendingCoordinates, (scope, coordinates) =>
       m.city.create.mutateAsync({
         ...scope,
         name: cityForm.name,
@@ -238,12 +180,11 @@ export function useMapFeatureMutations({
           isNationalCapital: form.isNationalCapital,
           isSubdivisionCapital: form.isSubdivisionCapital,
           ...toWikiEditFields(form, overrideForm === undefined),
-        }),
-      atPoint
+        })
     );
 
   const submitSubdivision = () =>
-    create(subdivision, "geometry", pendingGeometry, (scope, geometry) =>
+    create(subdivision, pendingGeometry, (scope, geometry) =>
       m.subdivision.create.mutateAsync({
         ...scope,
         name: subdivisionForm.name,
@@ -271,12 +212,11 @@ export function useMapFeatureMutations({
           >[0]["geometry"],
           capital: form.capital,
           population: form.population,
-        }),
-      atShape
+        })
     );
 
   const submitPOI = () =>
-    create(poi, "coordinates", pendingCoordinates, (scope, coordinates) =>
+    create(poi, pendingCoordinates, (scope, coordinates) =>
       m.poi.create.mutateAsync({
         ...scope,
         name: poiForm.name,
@@ -302,12 +242,11 @@ export function useMapFeatureMutations({
           description: form.description,
           icon: form.icon,
           ...toWikiEditFields(form, overrideForm === undefined),
-        }),
-      atPoint
+        })
     );
 
   const submitStoryPin = () =>
-    create(storyPin, "coordinates", pendingCoordinates, (scope, coordinates) =>
+    create(storyPin, pendingCoordinates, (scope, coordinates) =>
       m.storyPin.create.mutateAsync({
         ...scope,
         title: storyPinForm.title,
@@ -333,12 +272,11 @@ export function useMapFeatureMutations({
           ixTimeYear: form.ixTimeYear,
           category: form.category,
           ...toWikiEditFields(form, true),
-        }),
-      atPoint
+        })
     );
 
   const submitMapLabel = () =>
-    create(mapLabel, "coordinates", pendingCoordinates, (scope, coordinates) =>
+    create(mapLabel, pendingCoordinates, (scope, coordinates) =>
       m.mapLabel.create.mutateAsync({
         ...scope,
         text: mapLabelForm.text,
@@ -364,12 +302,11 @@ export function useMapFeatureMutations({
           fontSize: form.fontSize,
           color: form.color,
           ...toWikiEditFields(form, true),
-        }),
-      atPoint
+        })
     );
 
   const submitPeak = () =>
-    create(peak, "coordinates", pendingCoordinates, (scope, coordinates) =>
+    create(peak, pendingCoordinates, (scope, coordinates) =>
       m.peak.create.mutateAsync({
         ...scope,
         name: peakForm.name,
@@ -391,12 +328,11 @@ export function useMapFeatureMutations({
           elevation: form.elevation,
           coordinates: feature.coordinates!,
           ...toWikiEditFields(form, overrideForm === undefined),
-        }),
-      atPoint
+        })
     );
 
   const submitRiver = () =>
-    create(river, "geometry", pendingGeometry, (scope, geometry) =>
+    create(river, pendingGeometry, (scope, geometry) =>
       m.river.create.mutateAsync({
         ...scope,
         name: riverForm.name,
@@ -415,12 +351,11 @@ export function useMapFeatureMutations({
           riverId: feature.id,
           name: form.name,
           ...toWikiEditFields(form, overrideForm === undefined),
-        }),
-      renamed
+        })
     );
 
   const submitLake = () =>
-    create(lake, "geometry", pendingGeometry, (scope, geometry) =>
+    create(lake, pendingGeometry, (scope, geometry) =>
       m.lake.create.mutateAsync({
         ...scope,
         name: lakeForm.name,
@@ -439,26 +374,14 @@ export function useMapFeatureMutations({
           lakeId: feature.id,
           name: form.name,
           ...toWikiEditFields(form, overrideForm === undefined),
-        }),
-      renamed
+        })
     );
 
   const deleteFeature = async (feature: EditorFeature) => {
     if (!countryId) return;
     await attempt("Failed to delete feature", async () => {
       await createFeatureOps(m, countryId)[feature.type]?.remove(feature.id);
-      onSuccess(
-        "delete",
-        feature.type as FeatureType,
-        feature.id,
-        `Deleted ${feature.type} "${feature.name}"`,
-        {
-          ...feature.properties,
-          coordinates: feature.coordinates,
-          geometry: feature.geometry,
-          name: feature.name,
-        }
-      );
+      onSuccess();
     });
   };
 

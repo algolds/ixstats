@@ -3,13 +3,12 @@
 /**
  * useMapEditorRoutes — transport-route drawing and path editing for the map
  * editor: waypoint collection, create, path edit/commit/cancel and reverse.
- * Every write lands on the editor's undo stack.
+ * Each write is saved on the server, which logs it for Undo.
  */
 
 import { useCallback, useState } from "react";
 import { api } from "~/trpc/react";
-import type { EditorFeature, EditorMode } from "./editor-types";
-import type { EditorAction, PushableEditorAction } from "./useMapHistory";
+import type { EditorAction, EditorFeature, EditorMode } from "./editor-types";
 
 function errMsg(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;
@@ -20,10 +19,9 @@ interface UseMapEditorRoutesProps {
   allFeatures: EditorFeature[];
   selectedFeature: EditorFeature | null;
   setMode: (mode: EditorMode) => void;
-  pushAction: (action: PushableEditorAction) => void;
   afterWrite: () => void;
   setMutationError: (err: string | null) => void;
-  commitAction: (action: Omit<EditorAction, "timestamp">) => Promise<void>;
+  commitAction: (action: EditorAction) => Promise<void>;
 }
 
 export function useMapEditorRoutes({
@@ -31,7 +29,6 @@ export function useMapEditorRoutes({
   allFeatures,
   selectedFeature,
   setMode,
-  pushAction,
   afterWrite,
   setMutationError,
   commitAction,
@@ -53,17 +50,7 @@ export function useMapEditorRoutes({
         const formattedType = typeLabel.charAt(0).toUpperCase() + typeLabel.slice(1);
         const name = nameOverride?.trim() || `New ${formattedType}`;
         const geometry = { type: "LineString" as const, coordinates: routeWaypoints };
-        const res = await createRoute.mutateAsync({ countryId, name, routeType: type, geometry });
-        const newId = (res as { id?: string } | null)?.id;
-        if (newId) {
-          pushAction({
-            type: "create",
-            featureType: "route",
-            featureId: newId,
-            description: `Created Route "${name}"`,
-            newData: { name, routeType: type, geometry },
-          });
-        }
+        await createRoute.mutateAsync({ countryId, name, routeType: type, geometry });
         setRouteWaypoints([]);
         setMode("view");
         afterWrite();
@@ -77,7 +64,6 @@ export function useMapEditorRoutes({
       routeWaypoints,
       routeType,
       createRoute,
-      pushAction,
       setMode,
       afterWrite,
       setMutationError,
@@ -103,18 +89,9 @@ export function useMapEditorRoutes({
 
   const commitRouteEdit = useCallback(async () => {
     if (!countryId || !editingRouteId || editingRouteVertices.length < 2) return;
-    const target = allFeatures.find((f) => f.id === editingRouteId && f.type === "route");
     const geometry = { type: "LineString" as const, coordinates: editingRouteVertices };
     try {
       await updateRouteGeometry.mutateAsync({ countryId, id: editingRouteId, geometry });
-      pushAction({
-        type: "update",
-        featureType: "route",
-        featureId: editingRouteId,
-        description: `Edited path of Route "${target?.name ?? "route"}"`,
-        previousData: { geometry: target?.geometry },
-        newData: { geometry },
-      });
       setEditingRouteId(null);
       setEditingRouteVertices([]);
       setMode("view");
@@ -126,9 +103,7 @@ export function useMapEditorRoutes({
     countryId,
     editingRouteId,
     editingRouteVertices,
-    allFeatures,
     updateRouteGeometry,
-    pushAction,
     setMode,
     afterWrite,
     setMutationError,
@@ -159,11 +134,8 @@ export function useMapEditorRoutes({
         return;
       try {
         await commitAction({
-          type: "update",
           featureType: "route",
           featureId: targetId,
-          description: `Reversed direction of Route "${target.name}"`,
-          previousData: { geometry: target.geometry },
           newData: {
             geometry: { type: "LineString", coordinates: [...geo.coordinates].reverse() },
           },

@@ -46,6 +46,18 @@ export interface EditorFeature {
   properties: Record<string, string | number | boolean | null | undefined | object>;
 }
 
+/** A feature's fields as the editor sends them to the server: only the keys present are written. */
+export type HistoryData = Record<string, string | number | boolean | object | null | undefined>;
+
+/** A feature update the editor saves. Only the keys in `newData` are sent (a moved city keeps its name and flags). */
+export interface EditorAction {
+  featureType: FeatureType;
+  featureId: string;
+  newData: HistoryData;
+  /** Neighbours whose shared vertices moved with the feature (topology cascade), saved in the same request. */
+  cascadedUpdates?: Array<{ featureId: string; newData: HistoryData }>;
+}
+
 export interface CityFormData {
   name: string;
   cityType: string;

@@ -392,8 +392,11 @@ export async function undoState(db: PrismaClient, realmId: string, userId: strin
     select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
   });
   const { undo, redo } = undoTargets(own);
-  const pick = (r: (typeof own)[number] | null) => (r ? { id: r.id, summary: r.summary } : null);
-  return { undo: pick(undo), redo: pick(redo) };
+  return {
+    undo: undo && { id: undo.id, summary: undo.summary },
+    // a revert entry's summary is "Reverted: <the edit>"; Redo names the edit
+    redo: redo && { id: redo.id, summary: redo.summary.replace(/^Reverted: /, "") },
+  };
 }
 
 /** The realm and name of the nation a country-keyed edit belongs to, for its log entry. */

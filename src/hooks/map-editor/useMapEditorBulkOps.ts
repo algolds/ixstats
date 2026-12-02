@@ -5,17 +5,17 @@
  * attribute edit, city placement tools (scatter, regional capitals, snap to
  * border / coast), the gap & empty-region overlays and GeoJSON import.
  *
- * Each operation records exactly one undo step (a "batch" history action).
+ * Each operation runs inside `asChangeGroup` so the server logs it as one History step and one Undo.
  */
 
 import { useCallback, useMemo, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { calculateNegativeSpaceGaps } from "~/lib/maps/map-editor-geom";
+import { asChangeGroup } from "~/lib/maps/editor/change-group";
 import { snapToLayerFeatures } from "~/components/maps/editor/utils/map-helpers";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
-import type { EditorFeature, FeatureType } from "./editor-types";
-import type { EditorAction, HistoryData, PushableEditorAction } from "./useMapHistory";
-import type { useHistoryReversalExecutor } from "./useHistoryReversalExecutor";
+import type { EditorAction, EditorFeature, FeatureType, HistoryData } from "./editor-types";
+import type { useEditorActionWriter } from "./useEditorActionWriter";
 import {
   findContainingRegion,
   findEmptyRegions,
@@ -96,8 +96,7 @@ interface UseMapEditorBulkOpsProps {
   selectedFeature: EditorFeature | null;
   showGaps: boolean;
   setShowGaps: (v: boolean) => void;
-  historyExecutor: ReturnType<typeof useHistoryReversalExecutor>;
-  pushAction: (action: PushableEditorAction) => void;
+  writer: ReturnType<typeof useEditorActionWriter>;
   afterWrite: () => void;
   setMutationError: (err: string | null) => void;
   resetForm: () => void;
@@ -119,8 +118,7 @@ export function useMapEditorBulkOps({
   selectedFeature,
   showGaps,
   setShowGaps,
-  historyExecutor,
-  pushAction,
+  writer,
   afterWrite,
   setMutationError,
   resetForm,
@@ -143,57 +141,26 @@ export function useMapEditorBulkOps({
     }
   };
 
-  /** Record the sub-actions as one undo step (nothing when none succeeded). */
-  const pushBatch = (
-    subActions: EditorAction[],
-    description: string,
-    head?: { type: FeatureType; id: string }
-  ) => {
-    if (subActions.length === 0) return;
-    pushAction({
-      type: "batch",
-      featureType: head?.type ?? subActions[0]!.featureType,
-      featureId: head?.id ?? subActions[0]!.featureId,
-      description,
-      subActions,
-    });
-  };
-
-  const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
-
   const bulkDeleteSelected = async () => {
     if (!countryId || selectedIds.size === 0) return noResult;
     const toDelete = allFeatures.filter((f) => selectedIds.has(f.id) && f.type !== "gap");
-    const subActions: EditorAction[] = [];
-    return withBusy(async () => {
-      const result = await runLimited(toDelete, 4, async (feat) => {
-        await historyExecutor.deleteFeatureById(feat.type, feat.id);
-        subActions.push({
-          type: "delete",
-          featureType: feat.type,
-          featureId: feat.id,
-          description: `Deleted ${feat.type} "${feat.name}"`,
-          timestamp: Date.now(),
-          previousData: {
-            ...feat.properties,
-            name: feat.name,
-            coordinates: feat.coordinates,
-            geometry: feat.geometry,
-          },
+    return withBusy(() =>
+      asChangeGroup(async () => {
+        const result = await runLimited(toDelete, 4, async (feat) => {
+          await writer.deleteFeatureById(feat.type, feat.id);
         });
-      });
-      pushBatch(subActions, `Deleted ${plural(subActions.length, "feature")}`, toDelete[0]);
-      if (selectedFeature && selectedIds.has(selectedFeature.id)) resetForm();
-      clearMultiSelect();
-      afterWrite();
-      if (result.failCount > 0) {
-        setMutationError(`${result.failCount} of ${toDelete.length} deletions failed`);
-      }
-      return result;
-    });
+        if (selectedFeature && selectedIds.has(selectedFeature.id)) resetForm();
+        clearMultiSelect();
+        afterWrite();
+        if (result.failCount > 0) {
+          setMutationError(`${result.failCount} of ${toDelete.length} deletions failed`);
+        }
+        return result;
+      })
+    );
   };
 
-  /** Applies one attribute to every selected region (one undo step). */
+  /** Applies one attribute to every selected region (one History step). */
   const bulkEditSelected = async (
     fieldArg?: string[] | string,
     valueArg?: Record<string, string | number | boolean | null> | string | number | boolean | null
@@ -209,29 +176,24 @@ export function useMapEditorBulkOps({
       return noResult;
     }
     const regions = allFeatures.filter((f) => selectedIds.has(f.id) && f.type === "subdivision");
-    const subActions: EditorAction[] = [];
-    return withBusy(async () => {
-      const result = await runLimited(regions, 4, async (r) => {
-        const base: HistoryData = {
-          type: (r.properties.type as string) || "region",
-          level: Number(r.properties.level) || 1,
-        };
-        const action: EditorAction = {
-          type: "update",
-          featureType: "subdivision",
-          featureId: r.id,
-          description: `Set ${field} on "${r.name}"`,
-          timestamp: Date.now(),
-          previousData: { ...base, [field]: r.properties[field] ?? null },
-          newData: { ...base, [field]: valueArg },
-        };
-        await historyExecutor.applyForwardAction(action);
-        subActions.push(action);
-      });
-      pushBatch(subActions, `Set ${field} on ${plural(subActions.length, "region")}`);
-      afterWrite();
-      return result;
-    });
+    return withBusy(() =>
+      asChangeGroup(async () => {
+        const result = await runLimited(regions, 4, async (r) => {
+          const base: HistoryData = {
+            type: (r.properties.type as string) || "region",
+            level: Number(r.properties.level) || 1,
+          };
+          const action: EditorAction = {
+            featureType: "subdivision",
+            featureId: r.id,
+            newData: { ...base, [field]: valueArg },
+          };
+          await writer.applyAction(action);
+        });
+        afterWrite();
+        return result;
+      })
+    );
   };
 
   // Gaps & empty regions (computed only while the overlay is on)
@@ -270,7 +232,7 @@ export function useMapEditorBulkOps({
     setGapRecalcTick((t) => t + 1);
   }, []);
 
-  /** Creates several cities and records them as one undo step. */
+  /** Creates several cities as one History step. */
   const createCitiesBatch = async (
     cities: Array<{
       name: string;
@@ -278,30 +240,18 @@ export function useMapEditorBulkOps({
       coordinates: [number, number];
       subdivisionId?: string;
       isSubdivisionCapital?: boolean;
-    }>,
-    description: string
+    }>
   ) => {
     if (!countryId || cities.length === 0) return noResult;
-    const subActions: EditorAction[] = [];
-    return withBusy(async () => {
-      const result = await runLimited(cities, 4, async (c) => {
-        const data: HistoryData = { ...c };
-        const id = await historyExecutor.recreateFeature("city", data);
-        if (id) {
-          subActions.push({
-            type: "create",
-            featureType: "city",
-            featureId: id,
-            description: `Created City "${c.name}"`,
-            timestamp: Date.now(),
-            newData: data,
-          });
-        }
-      });
-      pushBatch(subActions, description);
-      afterWrite();
-      return result;
-    });
+    return withBusy(() =>
+      asChangeGroup(async () => {
+        const result = await runLimited(cities, 4, async (c) => {
+          await writer.recreateFeature("city", { ...c });
+        });
+        afterWrite();
+        return result;
+      })
+    );
   };
 
   const scatterCities = async (count?: number, type?: string, prefix?: string) => {
@@ -322,8 +272,7 @@ export function useMapEditorBulkOps({
         cityType: type || "town",
         coordinates,
         subdivisionId: region.id,
-      })),
-      `Scattered ${pts.length} cities in "${region.name}"`
+      }))
     );
   };
 
@@ -347,7 +296,7 @@ export function useMapEditorBulkOps({
       setMutationError("Every region already has a city.");
       return;
     }
-    await createCitiesBatch(cities, `Created ${cities.length} regional capitals`);
+    await createCitiesBatch(cities);
   };
 
   const resolveCity = useCallback(
@@ -399,25 +348,17 @@ export function useMapEditorBulkOps({
   const importGeoJSON = async (doc: unknown) => {
     if (!countryId) return { created: 0, skipped: 0, failed: 0 };
     const plan = planGeoJSONImport(doc);
-    const subActions: EditorAction[] = [];
-    return withBusy(async () => {
-      const result = await runLimited(plan.features, 3, async (f) => {
-        const data = importedFeatureData(f);
-        const id = await historyExecutor.recreateFeature(f.kind, data);
-        if (!id) throw new Error("Create returned no id");
-        subActions.push({
-          type: "create",
-          featureType: f.kind,
-          featureId: id,
-          description: `Imported ${f.kind} "${f.name}"`,
-          timestamp: Date.now(),
-          newData: data,
+    return withBusy(() =>
+      asChangeGroup(async () => {
+        const result = await runLimited(plan.features, 3, async (f) => {
+          const data = importedFeatureData(f);
+          const id = await writer.recreateFeature(f.kind, data);
+          if (!id) throw new Error("Create returned no id");
         });
-      });
-      pushBatch(subActions, `Imported ${plural(subActions.length, "feature")} from GeoJSON`);
-      afterWrite();
-      return { created: result.successCount, failed: result.failCount, skipped: plan.skipped };
-    });
+        afterWrite();
+        return { created: result.successCount, failed: result.failCount, skipped: plan.skipped };
+      })
+    );
   };
 
   return {

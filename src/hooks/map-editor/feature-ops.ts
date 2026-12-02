@@ -1,6 +1,6 @@
-import type { FeatureType } from "./editor-types";
+import type { EditorAction, FeatureType, HistoryData } from "./editor-types";
 import type { FeatureMutations } from "./feature-mutations";
-import type { EditorAction, HistoryData } from "./useMapHistory";
+import { asChangeGroup } from "~/lib/maps/editor/change-group";
 import { parseWikiSource } from "~/lib/wiki-os/config";
 import {
   bool,
@@ -32,28 +32,25 @@ export interface FeatureOps {
   restore: (
     id: string,
     data: HistoryData,
-    cascaded: EditorAction["cascadedUpdates"],
-    side: "previousData" | "newData"
+    cascaded: EditorAction["cascadedUpdates"]
   ) => Promise<unknown>;
 }
 
 /** Updates a subdivision; colour / governmentType go through the attribute upsert. */
 async function restoreSubdivision(
   m: FeatureMutations,
-  resolveId: (id: string) => string,
   countryId: string,
   subdivisionId: string,
   data: HistoryData,
-  cascaded: EditorAction["cascadedUpdates"],
-  side: "previousData" | "newData"
+  cascaded: EditorAction["cascadedUpdates"]
 ): Promise<void> {
   const hasStyle = has(data, "color") || has(data, "governmentType");
   // The attribute upsert defaults type/level when omitted, so it needs both.
   const canUpsertStyle = hasStyle && !!str(data.type) && num(data.level) !== undefined;
   const cascadedNeighbors = (cascaded ?? [])
     .map((c) => ({
-      subdivisionId: resolveId(c.featureId),
-      geometry: geometry(c[side]?.geometry),
+      subdivisionId: c.featureId,
+      geometry: geometry(c.newData.geometry),
     }))
     .filter((c): c is { subdivisionId: string; geometry: GeometryInput } => !!c.geometry);
   const hasCore =
@@ -64,37 +61,35 @@ async function restoreSubdivision(
     cascadedNeighbors.length > 0 ||
     (!canUpsertStyle && (!!str(data.type) || num(data.level) !== undefined));
 
-  if (hasCore) {
-    await m.subdivision.update.mutateAsync({
-      countryId,
-      subdivisionId,
-      ...usable(data, { name: str, type: str, level: num, geometry, capital: str }),
-      ...present(data, { population: int }),
-      ...(cascadedNeighbors.length > 0 ? { cascadedNeighbors } : {}),
-    });
-  }
-  if (canUpsertStyle) {
-    await m.subdivision.upsertAttributes.mutateAsync({
-      countryId,
-      id: subdivisionId,
-      type: str(data.type),
-      level: num(data.level),
-      ...present(data, {
-        color: (v) => hexColor(v) ?? null,
-        governmentType: (v) => str(v) ?? null,
-      }),
-    });
-  }
+  await asChangeGroup(async () => {
+    if (hasCore) {
+      await m.subdivision.update.mutateAsync({
+        countryId,
+        subdivisionId,
+        ...usable(data, { name: str, type: str, level: num, geometry, capital: str }),
+        ...present(data, { population: int }),
+        ...(cascadedNeighbors.length > 0 ? { cascadedNeighbors } : {}),
+      });
+    }
+    if (canUpsertStyle) {
+      await m.subdivision.upsertAttributes.mutateAsync({
+        countryId,
+        id: subdivisionId,
+        type: str(data.type),
+        level: num(data.level),
+        ...present(data, {
+          color: (v) => hexColor(v) ?? null,
+          governmentType: (v) => str(v) ?? null,
+        }),
+      });
+    }
+  });
 }
 
-/**
- * Per feature type: delete by id, re-create from a snapshot (returning the new id), and apply a
- * partial snapshot. `resolveId` maps ids of re-created features to their live ids.
- */
+/** Per feature type: delete by id, re-create from a snapshot (returning the new id), and apply a partial snapshot. */
 export function createFeatureOps(
   m: FeatureMutations,
-  countryId: string,
-  resolveId: (id: string) => string = (id) => id
+  countryId: string
 ): Partial<Record<FeatureType, FeatureOps>> {
   return {
     city: {
@@ -145,8 +140,7 @@ export function createFeatureOps(
             population: int(data.population),
           })
         ).id,
-      restore: (id, data, cascaded, side) =>
-        restoreSubdivision(m, resolveId, countryId, id, data, cascaded, side),
+      restore: (id, data, cascaded) => restoreSubdivision(m, countryId, id, data, cascaded),
     },
     poi: {
       remove: (id) => m.poi.remove.mutateAsync({ countryId, poiId: id }),
@@ -331,19 +325,20 @@ export function createFeatureOps(
         });
         return (res as { id?: string } | null)?.id;
       },
-      restore: async (id, data) => {
-        const line = lineString(data.geometry);
-        if (line) {
-          await m.route.updateGeometry.mutateAsync({ countryId, id, geometry: line });
-        }
-        if (str(data.name) || str(data.routeType)) {
-          await m.route.update.mutateAsync({
-            countryId,
-            id,
-            ...usable(data, { name: str, routeType: str }),
-          });
-        }
-      },
+      restore: (id, data) =>
+        asChangeGroup(async () => {
+          const line = lineString(data.geometry);
+          if (line) {
+            await m.route.updateGeometry.mutateAsync({ countryId, id, geometry: line });
+          }
+          if (str(data.name) || str(data.routeType)) {
+            await m.route.update.mutateAsync({
+              countryId,
+              id,
+              ...usable(data, { name: str, routeType: str }),
+            });
+          }
+        }),
     },
   };
 }

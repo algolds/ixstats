@@ -2,8 +2,8 @@
 
 /**
  * useMapEditorTransforms — multi-feature operations (merge, split, scale, rotate,
- * union/subtract/intersect). Each operation records a single "batch" history
- * entry so one Ctrl+Z undoes the whole operation.
+ * union/subtract/intersect). Each operation runs inside `asChangeGroup` so the
+ * server logs its saves as one History step and one Ctrl+Z undoes the whole operation.
  */
 
 import type { Feature, Polygon, MultiPolygon } from "geojson";
@@ -16,9 +16,9 @@ import { difference } from "@turf/difference";
 import { intersect } from "@turf/intersect";
 import { featureCollection } from "@turf/helpers";
 import { splitPolygonByLine, cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
+import { asChangeGroup } from "~/lib/maps/editor/change-group";
 import type { EditorFeature } from "./editor-types";
 import { useFeatureMutations } from "./feature-mutations";
-import type { EditorAction, HistoryData, PushableEditorAction } from "./useMapHistory";
 
 type PolyFeature = Feature<Polygon | MultiPolygon>;
 
@@ -29,36 +29,8 @@ interface UseMapEditorTransformsProps {
   clearMultiSelect: () => void;
   invalidateAllMapData: () => void;
   debouncedRefetch: () => void;
-  pushAction?: (action: PushableEditorAction) => void;
   setMutationError?: (err: string | null) => void;
   setLastSavedAt?: (date: Date) => void;
-}
-
-/** Full snapshot of a feature for re-creation on undo. */
-function snapshot(f: EditorFeature): HistoryData {
-  return {
-    ...f.properties,
-    name: f.name,
-    coordinates: f.coordinates,
-    geometry: f.geometry,
-  };
-}
-
-function sub(
-  type: EditorAction["type"],
-  f: { id: string; type: EditorFeature["type"]; name: string },
-  previousData?: HistoryData,
-  newData?: HistoryData
-): EditorAction {
-  return {
-    type,
-    featureType: f.type,
-    featureId: f.id,
-    description: `${type} ${f.type} "${f.name}"`,
-    timestamp: Date.now(),
-    previousData,
-    newData,
-  };
 }
 
 /** Runs async tasks with bounded concurrency (keeps bulk ops fast without flooding the API). */
@@ -80,22 +52,12 @@ export function useMapEditorTransforms({
   clearMultiSelect,
   invalidateAllMapData,
   debouncedRefetch,
-  pushAction,
   setMutationError,
   setLastSavedAt,
 }: UseMapEditorTransformsProps) {
   const { city, subdivision } = useFeatureMutations();
 
-  const finish = (description: string, subActions: EditorAction[], first?: EditorFeature) => {
-    if (subActions.length > 0 && first) {
-      pushAction?.({
-        type: "batch",
-        featureType: first.type,
-        featureId: first.id,
-        description,
-        subActions,
-      });
-    }
+  const finish = () => {
     invalidateAllMapData();
     debouncedRefetch();
     setLastSavedAt?.(new Date());
@@ -106,24 +68,16 @@ export function useMapEditorTransforms({
     setMutationError?.(e instanceof Error && e.message ? e.message : `Failed to ${label}`);
     invalidateAllMapData();
     debouncedRefetch();
+    setLastSavedAt?.(new Date());
   };
 
-  /**
-   * Run a multi-step operation that collects history sub-actions. `work` returns the history
-   * description on success; on error what was already applied is recorded as a partial batch.
-   */
-  const runBatch = async (
-    first: EditorFeature | undefined,
-    partialDescription: string,
-    failLabel: string,
-    work: (subActions: EditorAction[]) => Promise<string>
-  ): Promise<boolean> => {
-    const subActions: EditorAction[] = [];
+  /** Runs a multi-step operation inside one change group so the server logs its saves as one step. */
+  const runBatch = async (failLabel: string, work: () => Promise<void>): Promise<boolean> => {
     try {
-      finish(await work(subActions), subActions, first);
+      await asChangeGroup(work);
+      finish();
       return true;
     } catch (e) {
-      finish(partialDescription, subActions, first);
       fail(failLabel, e);
       return false;
     }
@@ -140,24 +94,18 @@ export function useMapEditorTransforms({
     if (citiesToMerge.length < 2) return;
 
     const baseCity = citiesToMerge[0]!;
-    const basePop = populationOf(baseCity);
     const totalPopulation = Math.round(citiesToMerge.reduce((sum, c) => sum + populationOf(c), 0));
 
-    await runBatch(baseCity, "Merged cities (partial)", "merge cities", async (subActions) => {
+    await runBatch("merge cities", async () => {
       await city.update.mutateAsync({
         countryId,
         cityId: baseCity.id,
         population: totalPopulation,
       });
-      subActions.push(
-        sub("update", baseCity, { population: basePop }, { population: totalPopulation })
-      );
       for (const c of citiesToMerge.slice(1)) {
         await city.remove.mutateAsync({ countryId, cityId: c.id });
-        subActions.push(sub("delete", c, snapshot(c)));
       }
       clearMultiSelect();
-      return `Merged ${citiesToMerge.length} cities into "${baseCity.name}"`;
     });
   };
 
@@ -171,21 +119,13 @@ export function useMapEditorTransforms({
     const totalPop = populationOf(target);
     const halvedPop = Math.round(totalPop / 2);
 
-    await runBatch(target, `Split City "${name}" (partial)`, "split city", async (subActions) => {
+    await runBatch("split city", async () => {
       await city.update.mutateAsync({
         countryId,
         cityId,
         name: `${name} A`,
         population: halvedPop,
       });
-      subActions.push(
-        sub(
-          "update",
-          target,
-          { name, population: totalPop },
-          { name: `${name} A`, population: halvedPop }
-        )
-      );
       const newCity = {
         name: `${name} B`,
         cityType: (target.properties.cityType as string) || "city",
@@ -193,16 +133,12 @@ export function useMapEditorTransforms({
         population: halvedPop,
         subdivisionId: (target.properties.subdivisionId as string | undefined) ?? undefined,
       };
-      const res = await city.create.mutateAsync({
+      await city.create.mutateAsync({
         countryId,
         ...newCity,
         isNationalCapital: false,
         isSubdivisionCapital: false,
       });
-      subActions.push(
-        sub("create", { id: res.id, type: "city", name: newCity.name }, undefined, newCity)
-      );
-      return `Split City "${name}"`;
     });
   };
 
@@ -210,20 +146,13 @@ export function useMapEditorTransforms({
     if (!countryId || selectedIds.size === 0) return;
     const cities = selectedOfType("city");
 
-    await runBatch(
-      cities[0],
-      "Scaled city population (partial)",
-      "scale population",
-      async (subActions) => {
-        await runLimited(cities, 4, async (c) => {
-          const cur = populationOf(c);
-          const scaled = Math.max(1, Math.round(cur * multiplier));
-          await city.update.mutateAsync({ countryId, cityId: c.id, population: scaled });
-          subActions.push(sub("update", c, { population: cur }, { population: scaled }));
-        });
-        return `Scaled population of ${cities.length} cities ×${multiplier}`;
-      }
-    );
+    await runBatch("scale population", async () => {
+      await runLimited(cities, 4, async (c) => {
+        const cur = populationOf(c);
+        const scaled = Math.max(1, Math.round(cur * multiplier));
+        await city.update.mutateAsync({ countryId, cityId: c.id, population: scaled });
+      });
+    });
   };
 
   const rotateSelectedCities = async (angleDeg: number) => {
@@ -232,16 +161,12 @@ export function useMapEditorTransforms({
     if (cities.length < 2) return;
 
     const pivot = centroid(featureCollection(cities.map((c) => point(c.coordinates!))));
-    await runBatch(cities[0], "Rotated cities (partial)", "rotate cities", async (subActions) => {
+    await runBatch("rotate cities", async () => {
       await runLimited(cities, 4, async (c) => {
         const rotated = transformRotate(point(c.coordinates!), angleDeg, { pivot });
         const newCoords = rotated.geometry.coordinates as [number, number];
         await city.update.mutateAsync({ countryId, cityId: c.id, coordinates: newCoords });
-        subActions.push(
-          sub("update", c, { coordinates: c.coordinates }, { coordinates: newCoords })
-        );
       });
-      return `Rotated ${cities.length} cities ${angleDeg}°`;
     });
   };
 
@@ -279,25 +204,19 @@ export function useMapEditorTransforms({
       return;
     }
 
-    await runBatch(baseSub, `Region ${op} (partial)`, `${op} regions`, async (subActions) => {
+    await runBatch(`${op} regions`, async () => {
       await subdivision.update.mutateAsync({
         countryId,
         subdivisionId: baseSub.id,
         geometry: cleaned as unknown as Record<string, unknown>,
       });
-      subActions.push(
-        sub("update", baseSub, { geometry: baseSub.geometry }, { geometry: cleaned })
-      );
       // Union consumes the other regions; subtract/intersect only reshape the first.
       if (op === "union") {
         for (const s of subs.slice(1)) {
           await subdivision.remove.mutateAsync({ countryId, subdivisionId: s.id });
-          subActions.push(sub("delete", s, snapshot(s)));
         }
       }
       clearMultiSelect();
-      const verb = { union: "Merged", subtract: "Subtracted", intersect: "Intersected" }[op];
-      return `${verb} ${subs.length} regions into "${baseSub.name}"`;
     });
   };
 
@@ -328,31 +247,19 @@ export function useMapEditorTransforms({
 
     const type = (s.properties.type as string) || "region";
     const level = Number(s.properties.level) || 1;
-    return runBatch(s, `Split Region "${s.name}" (partial)`, "split region", async (subActions) => {
+    return runBatch("split region", async () => {
       await subdivision.update.mutateAsync({
         countryId,
         subdivisionId: s.id,
         name: `${s.name} A`,
         geometry: p1 as unknown as Record<string, unknown>,
       });
-      subActions.push(
-        sub(
-          "update",
-          s,
-          { name: s.name, geometry: s.geometry },
-          { name: `${s.name} A`, geometry: p1 }
-        )
-      );
       const newSub = { name: `${s.name} B`, type, level, geometry: p2 };
-      const res = await subdivision.create.mutateAsync({
+      await subdivision.create.mutateAsync({
         countryId,
         ...newSub,
         geometry: p2 as unknown as Record<string, unknown>,
       });
-      subActions.push(
-        sub("create", { id: res.id, type: "subdivision", name: newSub.name }, undefined, newSub)
-      );
-      return `Split Region "${s.name}"`;
     });
   };
 
@@ -386,11 +293,7 @@ export function useMapEditorTransforms({
         subdivisionId: s.id,
         geometry: cleaned as unknown as Record<string, unknown>,
       });
-      finish(
-        `${transform.type === "rotate" ? "Rotated" : "Scaled"} Region "${s.name}"`,
-        [sub("update", s, { geometry: s.geometry }, { geometry: cleaned })],
-        s
-      );
+      finish();
     } catch (e) {
       fail(`${transform.type} region`, e);
     }
