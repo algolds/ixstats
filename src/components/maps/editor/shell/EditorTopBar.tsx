@@ -43,6 +43,7 @@ interface EditorTopBarProps {
   error?: string | null;
   onDismissError?: () => void;
   search?: ReactNode;
+  presence?: ReactNode;
   menu?: ReactNode;
 }
 
@@ -93,6 +94,7 @@ export function EditorTopBar({
   error,
   onDismissError,
   search,
+  presence,
   menu,
 }: EditorTopBarProps) {
   return (
@@ -150,6 +152,7 @@ export function EditorTopBar({
         </Button>
       </div>
       <div className="ml-auto flex min-w-0 items-center gap-2">
+        {presence}
         <StatusText status={status} error={error} onDismissError={onDismissError} savedAt={savedAt} />
         {search && <div className="hidden w-56 md:block">{search}</div>}
         {menu}

@@ -20,6 +20,7 @@ import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
+import type { EditorPresenceEntry } from "~/lib/maps/map-update-bus";
 import type { BBox4 } from "~/server/modules/maps/map-merge";
 import type { DraftPreviewScope } from "~/server/modules/maps/map-drafts";
 
@@ -41,6 +42,8 @@ interface DraftsCheckpointsSheetProps {
   realm: string | undefined;
   /** Currently active draft slug (if editing a draft). */
   activeDraftSlug?: string | null;
+  /** Co-editors currently reshaping a nation (soft-lock warning before starting a draft). */
+  activeReshapers?: readonly EditorPresenceEntry[];
   onOpenDraft: (draftSlug: string) => void;
   onRequestPublish: (draft: { id: string; name: string }) => void;
   onRequestPreviewShare: (draft: PreviewTargetDraft) => void;
@@ -65,12 +68,18 @@ const DATE_FMT = new Intl.DateTimeFormat(undefined, {
 function DraftsTab({
   realm,
   activeDraftSlug,
+  activeReshapers = [],
   onOpenDraft,
   onRequestPublish,
   onRequestPreviewShare,
 }: Pick<
   DraftsCheckpointsSheetProps,
-  "realm" | "activeDraftSlug" | "onOpenDraft" | "onRequestPublish" | "onRequestPreviewShare"
+  | "realm"
+  | "activeDraftSlug"
+  | "activeReshapers"
+  | "onOpenDraft"
+  | "onRequestPublish"
+  | "onRequestPreviewShare"
 >) {
   const notify = useNotify();
   const utils = api.useUtils();
@@ -95,14 +104,40 @@ function DraftsTab({
     onError: (err) => notify.error("Could not discard draft", err.message),
   });
 
+  const startDraft = async () => {
+    const trimmed = name.trim();
+    if (!trimmed || create.isPending) return;
+    if (activeReshapers.length > 0) {
+      const first = activeReshapers[0]!;
+      const subject = first.nationName ? `${first.nationName}` : "this map";
+      const proceed = await confirmEditorAction({
+        title: `${first.displayName} is reshaping ${subject}`,
+        description:
+          "Starting a draft while someone is actively reshaping borders can create merge conflicts when you publish. Start the draft anyway?",
+        confirmLabel: "Start draft anyway",
+      });
+      if (!proceed) return;
+    }
+    create.mutate({ realm, name: trimmed });
+  };
+
   return (
     <div className="space-y-4">
+      {activeReshapers.length > 0 && (
+        <p
+          role="status"
+          className="border-separator bg-surface-secondary text-caption-1 text-warning rounded-md border px-3 py-2"
+        >
+          {activeReshapers[0]!.displayName} is reshaping{" "}
+          {activeReshapers[0]!.nationName ?? "a nation"} right now — starting a draft now may
+          conflict when published.
+        </p>
+      )}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!name.trim() || create.isPending) return;
-          create.mutate({ realm, name: name.trim() });
+          void startDraft();
         }}
       >
         <Input
@@ -459,6 +494,7 @@ function DraftsCheckpointsBody({
   initialTab,
   realm,
   activeDraftSlug,
+  activeReshapers,
   onOpenChange,
   onOpenDraft,
   onRequestPublish,
@@ -486,6 +522,7 @@ function DraftsCheckpointsBody({
         <DraftsTab
           realm={realm}
           activeDraftSlug={activeDraftSlug}
+          activeReshapers={activeReshapers}
           onOpenDraft={(slug) => {
             onOpenChange(false);
             onOpenDraft(slug);
@@ -536,6 +573,7 @@ export function DraftsCheckpointsSheet({
   initialTab = "drafts",
   realm,
   activeDraftSlug,
+  activeReshapers,
   onOpenDraft,
   onRequestPublish,
   onRequestPreviewShare,
@@ -558,6 +596,7 @@ export function DraftsCheckpointsSheet({
             initialTab={initialTab}
             realm={realm}
             activeDraftSlug={activeDraftSlug}
+            activeReshapers={activeReshapers}
             onOpenChange={onOpenChange}
             onOpenDraft={onOpenDraft}
             onRequestPublish={onRequestPublish}

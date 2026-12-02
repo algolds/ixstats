@@ -16,6 +16,7 @@ import { TRPCError } from "@trpc/server";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { ActivityGenerator } from "~/lib/activity";
+import { notifyMapRequestReviewed } from "~/server/modules/maps/request-notifications";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { validateGeometryValid } from "~/lib/maps/geo-validation";
 
@@ -334,6 +335,7 @@ async function approveEditRequest(
     async () => ({ result: await applyApproval(db, edit, input, reviewerId) })
   );
   await recordReview(db, input, "approved", reviewerId);
+  await notifyMapRequestReviewed(db, edit, "approved", input.reviewNote);
   return { id: input.editId, status: "approved" as const };
 }
 
@@ -386,9 +388,10 @@ async function rejectEditRequest(
   input: { editId: string; reviewNote?: string },
   reviewerId: string
 ) {
-  await loadPendingEdit(db, input.editId);
+  const edit = await loadPendingEdit(db, input.editId);
   await claimReview(db, input, "rejected", reviewerId);
   await recordReview(db, input, "rejected", reviewerId);
+  await notifyMapRequestReviewed(db, edit, "rejected", input.reviewNote);
   return { id: input.editId, status: "rejected" as const };
 }
 

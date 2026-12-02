@@ -10,6 +10,7 @@ import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-lis
 import { api } from "~/trpc/react";
 import {
   factMismatchAttention,
+  noteAttention,
   realmAttention,
   requestAttention,
   type AttentionItem,
@@ -44,6 +45,7 @@ interface RealmOutlineProps {
   onFlyTo: (lng: number, lat: number) => void;
   onSelectLabel: (id: string) => void;
   onSelectRequest: (id: string) => void;
+  onSelectNote?: () => void;
   onHover?: OutlineHover;
 }
 
@@ -179,6 +181,15 @@ function useRealmFactMismatches(realm: string | null) {
   return realm ? (data?.mismatches ?? []) : [];
 }
 
+/** Open realm-admin-only pinned map notes (Batch 6). */
+function useRealmMapNotes(realm: string | null) {
+  const { data = [] } = api.geoEditor.listMapNotes.useQuery(
+    { realm: realm ?? undefined, includeResolved: false },
+    { enabled: !!realm }
+  );
+  return realm ? data : [];
+}
+
 /** The outline's top level: what needs attention, the realm's nations and unclaimed shapes, and its labels. */
 export function RealmOutline(props: RealmOutlineProps) {
   const {
@@ -189,6 +200,7 @@ export function RealmOutline(props: RealmOutlineProps) {
     onFlyTo,
     onSelectLabel,
     onSelectRequest,
+    onSelectNote,
     onHover,
   } = props;
   const [sort, setSort] = useState<NationSort>("name");
@@ -196,6 +208,7 @@ export function RealmOutline(props: RealmOutlineProps) {
   const { claimed, unclaimed } = splitNations(nations, filter);
   const attention = [
     ...requestAttention(useRealmRequests(labelsRealm)),
+    ...noteAttention(useRealmMapNotes(labelsRealm)),
     ...realmAttention(state.validationData),
     ...factMismatchAttention(useRealmFactMismatches(labelsRealm)),
   ];
@@ -214,9 +227,16 @@ export function RealmOutline(props: RealmOutlineProps) {
     <FacetList variant="plain" className="py-2" {...outlineHoverHandlers(onHover)}>
       <AttentionList
         items={attention}
-        canSelect={(item) => !!item.requestId || !!nationFor(item)}
+        canSelect={(item) => !!item.requestId || !!item.noteId || !!nationFor(item)}
         onSelect={(item) => {
           if (item.requestId) return onSelectRequest(item.requestId);
+          if (item.noteId) {
+            if (item.coordinates) onFlyTo(item.coordinates[0], item.coordinates[1]);
+            const nation = nationFor(item);
+            if (nation) onSelectNation(nation);
+            onSelectNote?.();
+            return;
+          }
           const nation = nationFor(item);
           if (nation) onSelectNation(nation);
         }}

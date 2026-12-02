@@ -28,6 +28,7 @@ export interface OutlinePanelProps {
   onFlyTo: (lng: number, lat: number) => void;
   onSelectLabel: (id: string) => void;
   onSelectRequest: (id: string) => void;
+  onSelectNote?: () => void;
   /** Back to the realm's nations, asking first about an unsaved shape draft */
   onLeaveNation: () => void;
   /** Collapses the whole outline to its strip (the Hide outline button) */
@@ -56,6 +57,7 @@ export function OutlinePanel(props: OutlinePanelProps) {
     onFlyTo,
     onSelectLabel,
     onSelectRequest,
+    onSelectNote,
     onLeaveNation,
     onCollapse,
     onHover,
@@ -123,6 +125,7 @@ export function OutlinePanel(props: OutlinePanelProps) {
             onFlyTo={onFlyTo}
             onSelectLabel={onSelectLabel}
             onSelectRequest={onSelectRequest}
+            onSelectNote={onSelectNote}
             onHover={onHover}
           />
         ) : (

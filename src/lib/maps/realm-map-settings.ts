@@ -26,6 +26,7 @@
 import { z } from "zod";
 import { EARTH_RADIUS_KM } from "./planet";
 import { SavedStylesListSchema } from "./realm-map-styles";
+import { MapNotesListSchema } from "./map-notes";
 
 /** The smallest and largest planet radius a realm may set, in km (a large moon to a super-Earth). */
 export const MIN_REALM_RADIUS_KM = 500;
@@ -150,6 +151,8 @@ export const RealmMapSettingsSchema = z.object({
   defaultStyleId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional(),
   /** `"map"`: measured facts drive country records & infoboxes; `"player"`: players state their own (mismatches under Needs attention). */
   factsSource: z.enum(MAP_FACTS_SOURCES).optional(),
+  /** Realm-admin-only pinned notes listed under Needs attention until resolved (Batch 6). */
+  notes: MapNotesListSchema.optional(),
 });
 
 export type RealmMapSettings = z.infer<typeof RealmMapSettingsSchema>;

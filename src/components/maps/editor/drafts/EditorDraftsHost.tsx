@@ -13,6 +13,7 @@ import { api } from "~/trpc/react";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
 import { useMapCompareOverlay } from "../hooks/useMapCompareOverlay";
 import type { BBox4 } from "~/server/modules/maps/map-merge";
+import type { EditorPresenceEntry } from "~/lib/maps/map-update-bus";
 import { DraftStatusBar } from "./DraftStatusBar";
 import { DraftPreviewDialog } from "./DraftPreviewDialog";
 import { PublishDraftDialog } from "./PublishDraftDialog";
@@ -25,6 +26,7 @@ import {
 interface UseEditorDraftsOptions {
   isWorldMode: boolean;
   map: MapLibreMap | null | undefined;
+  activeReshapers?: readonly EditorPresenceEntry[];
   onFitBBox: (bbox: BBox4) => void;
   onMapChanged: () => void;
 }
@@ -36,6 +38,7 @@ interface UseEditorDraftsOptions {
 export function useEditorDrafts({
   isWorldMode,
   map,
+  activeReshapers,
   onFitBBox,
   onMapChanged,
 }: UseEditorDraftsOptions) {
@@ -200,6 +203,7 @@ export function useEditorDrafts({
         initialTab={sheetTab}
         realm={realm}
         activeDraftSlug={draftContext?.draftSlug ?? null}
+        activeReshapers={activeReshapers}
         onOpenDraft={navigateToRealm}
         onRequestPublish={(draft) => setPublishTarget(draft)}
         onRequestPreviewShare={(draft) => setPreviewTarget(draft)}

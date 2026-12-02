@@ -14,6 +14,7 @@ import type { EditorFeature } from "~/hooks/map-editor/editor-types";
 
 export type AttentionKind =
   | "request"
+  | "map-note"
   | "shapeless-nation"
   | "broken-link"
   | "name-mismatch"
@@ -32,6 +33,10 @@ export interface AttentionItem {
   countryId?: string;
   /** A player's map edit request waiting for review */
   requestId?: string;
+  /** An unresolved realm-admin map note */
+  noteId?: string;
+  /** Anchor coordinates `[lng, lat]` for spot-pinned notes */
+  coordinates?: [number, number];
 }
 
 interface ValidationIssue {
@@ -88,6 +93,28 @@ export function factMismatchAttention(
     kind: "fact-mismatch" as const,
     label: `${m.countryName} ${FACT_FIELD_LABEL[m.field]}: map says ${m.measured}, stated ${m.stated}`,
     countryId: m.countryId,
+  }));
+}
+
+/** Unresolved realm-admin map notes pinned to a spot or nation (Batch 6). */
+export function noteAttention(
+  notes: readonly {
+    id: string;
+    text: string;
+    nationName?: string | null;
+    featureId?: string | null;
+    countryId?: string | null;
+    coordinates?: [number, number] | null;
+  }[]
+): AttentionItem[] {
+  return notes.map((n) => ({
+    id: `note:${n.id}`,
+    kind: "map-note" as const,
+    label: n.nationName ? `Note on ${n.nationName}: ${n.text}` : `Map note: ${n.text}`,
+    noteId: n.id,
+    featureId: n.featureId ?? undefined,
+    countryId: n.countryId ?? undefined,
+    coordinates: n.coordinates ?? undefined,
   }));
 }
 

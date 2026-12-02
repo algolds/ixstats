@@ -21,6 +21,7 @@ interface MenuHandlers {
   onOpenExportEmbed?: () => void;
   onOpenSync?: () => void;
   onOpenWholeMapExport?: () => void;
+  onOpenNotes?: () => void;
 }
 
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
@@ -131,6 +132,9 @@ export function useEditorMenuActions(
     items.push({ id: "export-embed", label: "Export & embed…", onSelect: handlers.onOpenExportEmbed });
   }
   if (isWorldMode && display?.canEdit) {
+    if (handlers.onOpenNotes) {
+      items.push({ id: "map-notes", label: "Map notes…", onSelect: handlers.onOpenNotes });
+    }
     if (handlers.onOpenSync) {
       items.push({ id: "sync-control", label: "Sync & control…", onSelect: handlers.onOpenSync });
     }

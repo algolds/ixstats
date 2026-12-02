@@ -47,6 +47,7 @@ import { useEditorDrafts } from "./drafts/EditorDraftsHost";
 import { useEditorBuilding } from "./building/EditorBuildingHost";
 import { useEditorOutput } from "./output/EditorOutputHost";
 import { useEditorSync } from "./sync/EditorSyncHost";
+import { useEditorCollab } from "./collab/EditorCollabHost";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 
@@ -135,9 +136,31 @@ export default function MapEditorOverlay({
     onStepped: refreshAfterRevert,
   });
   const highlight = useOutlineHoverHighlight(() => (isWorldMode ? sharedWorldMap : mapRef.current?.getMap()));
+  const flyTo = (lng: number, lat: number) => mapRef.current?.flyTo(lng, lat, 5);
+  const collab = useEditorCollab({
+    isWorldMode,
+    canEdit: !!display?.canEdit,
+    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    selectedNation: state.mapSelectedCountry
+      ? {
+          featureId: state.mapSelectedCountry.featureId,
+          countryId: state.mapSelectedCountry.countryId ?? state.activeCountryId ?? null,
+          name: state.selectedCountryName || state.mapSelectedCountry.displayName,
+        }
+      : state.activeCountryId
+        ? {
+            featureId: state.activeCountryId,
+            countryId: state.activeCountryId,
+            name: countryTitle(state, countryId),
+          }
+        : null,
+    reshaping: activeEditorMode === "border_edit" && !!borderState.featureId,
+    onFlyTo: flyTo,
+  });
   const drafts = useEditorDrafts({
     isWorldMode,
     map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    activeReshapers: collab.activeReshapers,
     onFitBBox: fitBBox,
     onMapChanged: refreshAfterRevert,
   });
@@ -173,6 +196,7 @@ export default function MapEditorOverlay({
     onOpenExportEmbed: () => output.openSheet("export"),
     onOpenSync: () => sync.openSheet("facts"),
     onOpenWholeMapExport: () => sync.openSheet("export"),
+    onOpenNotes: collab.openNotes,
   });
 
   const leaveShape = async () => {
@@ -189,8 +213,6 @@ export default function MapEditorOverlay({
     setOutlineView(next);
     toggleOutline(false);
   };
-
-  const flyTo = (lng: number, lat: number) => mapRef.current?.flyTo(lng, lat, 5);
 
   /** Drills into a nation (outline row, search); an unsaved shape draft is asked about first. */
   const selectNation = async (nation: SelectedCountry) => {
@@ -382,6 +404,7 @@ export default function MapEditorOverlay({
         status={saveStatusOf(editor, lastSavedAt)}
         error={editor.mutationError}
         onDismissError={() => editor.setMutationError(null)}
+        presence={collab.presenceBar}
         search={
           <EditorSearch
             value={search}
@@ -394,6 +417,7 @@ export default function MapEditorOverlay({
         }
         menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}
       />
+      {collab.softLockBanner}
       {drafts.banner}
       {building.banner}
     </>
@@ -468,6 +492,7 @@ export default function MapEditorOverlay({
               onFlyTo={flyTo}
               onSelectLabel={(id) => focusLabel({ kind: "label", id })}
               onSelectRequest={(id) => focusLabel({ kind: "request", id })}
+              onSelectNote={collab.openNotes}
               onLeaveNation={() => void leaveNation()}
               onCollapse={() => toggleOutline(true)}
               onHover={highlight}
@@ -496,6 +521,7 @@ export default function MapEditorOverlay({
         {building.sheet}
         {output.sheet}
         {sync.sheet}
+        {collab.notesSheet}
         <CursorTerrainProbe />
         <EditorConfirmHost />
 

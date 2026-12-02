@@ -16,6 +16,7 @@
  *  - building:    draw nation, delete shape, recolour, coastline editing, area transform & local terrain
  *  - output:      saved realm map styles & default view selection
  *  - sync:        two-way nation identity, measured facts, auto wiki links & whole-map GeoJSON export
+ *  - collab:      live editor presence, reshape soft-locks & realm-admin map notes
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { geoEditorLinkageRouter } from "./linkage";
@@ -28,6 +29,7 @@ import { geoEditorCheckpointsRouter } from "./checkpoints";
 import { geoEditorBuildingRouter } from "./building";
 import { geoEditorOutputRouter } from "./output";
 import { geoEditorSyncRouter } from "./sync";
+import { geoEditorCollabRouter } from "./collab";
 
 export const geoEditorRouter = mergeRouters(
   geoEditorLinkageRouter,
@@ -39,5 +41,6 @@ export const geoEditorRouter = mergeRouters(
   geoEditorCheckpointsRouter,
   geoEditorBuildingRouter,
   geoEditorOutputRouter,
-  geoEditorSyncRouter
+  geoEditorSyncRouter,
+  geoEditorCollabRouter
 );

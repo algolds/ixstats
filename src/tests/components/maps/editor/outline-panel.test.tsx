@@ -24,6 +24,9 @@ jest.mock("~/trpc/react", () => ({
       realmSyncOverview: {
         useQuery: () => ({ data: { mismatches: [] } }),
       },
+      listMapNotes: {
+        useQuery: () => ({ data: [] }),
+      },
     },
   },
 }));

@@ -8,7 +8,27 @@
  * Works within Next.js standalone deployment (no custom server needed).
  */
 
-type MapUpdateListener = (event: MapUpdateEvent) => void;
+type MapUpdateListener = (event: MapBusEvent) => void;
+
+export interface EditorPresenceEntry {
+  userId: string;
+  displayName: string;
+  realmId: string;
+  featureId: string | null;
+  countryId: string | null;
+  nationName: string | null;
+  reshaping: boolean;
+  updatedAt: number;
+}
+
+export interface MapPresenceEvent {
+  type: "editor_presence";
+  realmId: string;
+  editors: EditorPresenceEntry[];
+  timestamp: number;
+}
+
+export type MapBusEvent = MapUpdateEvent | MapPresenceEvent;
 
 export interface MapUpdateEvent {
   type: "map_data_changed";
@@ -34,7 +54,7 @@ class MapUpdateBus {
     };
   }
 
-  emit(event: MapUpdateEvent): void {
+  emit(event: MapBusEvent): void {
     for (const listener of this.listeners) {
       try {
         listener(event);
@@ -62,6 +82,16 @@ export function broadcastMapUpdate(changeType: string, countryId?: string, realm
     changeType,
     countryId,
     realmId,
+    timestamp: Date.now(),
+  });
+}
+
+/** Broadcasts live editor presence & soft-lock state for a realm over the existing SSE stream. */
+export function broadcastEditorPresence(realmId: string, editors: EditorPresenceEntry[]): void {
+  mapUpdateBus.emit({
+    type: "editor_presence",
+    realmId,
+    editors,
     timestamp: Date.now(),
   });
 }

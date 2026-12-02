@@ -42,9 +42,14 @@ export async function GET(request: Request) {
         encoder.encode(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`)
       );
 
-      // Subscribe to map update bus
+      // Subscribe to map update bus (data changes + live editor presence)
       const unsubscribe = mapUpdateBus.subscribe((event) => {
         if (closed) return;
+        if (event.type === "editor_presence") {
+          const data = JSON.stringify(event);
+          controller.enqueue(encoder.encode(`event: editor_presence\ndata: ${data}\n\n`));
+          return;
+        }
         void resolveEventRealm(db, event)
           .then((resolved) => {
             if (closed) return;
