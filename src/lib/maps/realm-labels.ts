@@ -75,9 +75,9 @@ export type RealmLabelSeedEntry = z.infer<typeof realmLabelSeedFileSchema>["labe
 /** `/maps?…&editor=labels`: the realm's map, opened in the world editor with its Realm labels dialog. */
 const LABELS_EDITOR = "labels";
 
-/** A link to edit a realm's labels on its map (the world editor opens for those who may edit it). */
+/** A link to edit a realm's labels on its map: the realm map's one editor address (`realmMapEditorHref`, inlined to avoid an import cycle). */
 export const realmLabelsEditorHref = (realmSlug: string) =>
-  `/maps?realm=${encodeURIComponent(realmSlug)}&editor=${LABELS_EDITOR}`;
+  `/maps?realm=${encodeURIComponent(realmSlug)}&edit`;
 
 /** Whether the map's address asks for the Realm labels editor. */
 export const wantsRealmLabelsEditor = (params: Pick<URLSearchParams, "get"> | null) =>

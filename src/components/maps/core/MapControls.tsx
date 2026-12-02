@@ -244,7 +244,7 @@ export function MapControls({
         {showWorldEditor && onOpenWorldEditor && (
           <IconButton
             icon={<Globe className="h-4 w-4" />}
-            label="World editor"
+            label="Edit the realm map"
             isActive={false}
             variant="default"
             onClick={onOpenWorldEditor}

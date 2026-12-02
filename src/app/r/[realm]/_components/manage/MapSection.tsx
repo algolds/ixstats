@@ -9,7 +9,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
-import { realmWorldEditorHref } from "~/lib/maps/realm-world-editor";
+import { realmMapEditorHref, realmWorldEditorHref } from "~/lib/maps/realm-world-editor";
 import {
   MAX_MAP_ATTRIBUTION_LENGTH,
   MAX_REALM_RADIUS_KM,
@@ -20,8 +20,8 @@ import { RealmImageField } from "./RealmImageField";
 
 /**
  * The realm's map (founder and officers with the Map power): planet radius, base image, credit line, the default
- * view (saved from the world editor) and "Recompute areas". Borders, region links and labels are edited in the
- * world editor on the realm's map.
+ * view (saved from the map editor) and "Recompute areas". Borders, regions and labels are edited in the map
+ * editor, and the world is generated from the same editor.
  */
 export function MapSection({ slug }: { slug: string }) {
   const { data: display } = api.realms.map.display.useQuery({ realm: slug });
@@ -29,7 +29,7 @@ export function MapSection({ slug }: { slug: string }) {
     <ManageSection
       id="map"
       title="Map"
-      description="How the realm's map is measured and shown. Edit borders, region links and labels in the world editor on the realm's map."
+      description="How the realm's map is measured and shown. Borders, regions and labels are edited in the map editor."
     >
       {display ? (
         <MapSettingsForm key={display.realmId} slug={slug} display={display} />
@@ -81,22 +81,14 @@ function MapSettingsForm({ slug, display }: { slug: string; display: RealmMapDis
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-footnote">
-        <Link className="text-tint underline" href={`/maps?realm=${encodeURIComponent(slug)}`}>
-          Open the realm's map
-        </Link>{" "}
-        <span className="text-label-secondary">and choose World editor.</span>
-      </p>
-
-      <p className="text-footnote">
-        <Link className="text-tint underline" href={realmWorldEditorHref(slug)}>
-          Generate or regenerate the world
-        </Link>{" "}
-        <span className="text-label-secondary">
-          opens the world editor on its World tab, where you preview a generated world and tune it
-          before using it.
-        </span>
-      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild>
+          <Link href={realmMapEditorHref(slug)}>Edit the map</Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={realmWorldEditorHref(slug)}>Generate world</Link>
+        </Button>
+      </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="realm-map-radius">Planet radius (km)</Label>

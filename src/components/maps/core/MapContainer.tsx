@@ -10,9 +10,9 @@ import {
 } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useIsAdmin } from "~/hooks/usePermissions";
-import { wantsRealmMapEditor } from "~/lib/maps/realm-world-editor";
+import { mapQueryWithEditor, wantsRealmMapEditor } from "~/lib/maps/realm-world-editor";
 import { useNotify } from "~/hooks/useNotify";
 import { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import { useMapLiveSync } from "~/hooks/useMapLiveSync";
@@ -117,9 +117,17 @@ interface MapEditorsProps {
   historicalYear: number | null;
   /** The world map's MapLibre instance, once it is ready */
   mapInstance: MapLibreMap | null;
+  onCloseWorldEditor: () => void;
 }
 
-function MapEditors({ state, mapLayers, realm, historicalYear, mapInstance }: MapEditorsProps) {
+function MapEditors({
+  state,
+  mapLayers,
+  realm,
+  historicalYear,
+  mapInstance,
+  onCloseWorldEditor,
+}: MapEditorsProps) {
   const shared = { mapLayers, historicalYear, mapInstance };
   return (
     <>
@@ -137,7 +145,7 @@ function MapEditors({ state, mapLayers, realm, historicalYear, mapInstance }: Ma
       {/* The world editor edits the realm this map shows (ruling E-r) */}
       <MapRealmProvider value={realm}>
         {state.isWorldEditing && (
-          <MapEditorOverlay isWorldMode onExit={() => state.setIsWorldEditing(false)} {...shared} />
+          <MapEditorOverlay isWorldMode onExit={onCloseWorldEditor} {...shared} />
         )}
       </MapRealmProvider>
     </>
@@ -160,6 +168,7 @@ interface MapToolbarsProps {
   canEditRealmMap: boolean;
   hideEditButtons: boolean;
   onEditMap: () => void;
+  onOpenWorldEditor: () => void;
   projectionMode: ProjectionMode;
   onProjectionChange: (mode: ProjectionMode) => void;
   /** The realm's planet radius (km), for the measure tool. */
@@ -187,6 +196,7 @@ function MapToolbars({
   canEditRealmMap,
   hideEditButtons,
   onEditMap,
+  onOpenWorldEditor,
   projectionMode,
   onProjectionChange,
   radiusKm,
@@ -217,7 +227,7 @@ function MapToolbars({
           canEdit={editAllowed && hasCountry}
           onEditMap={onEditMap}
           showWorldEditor={editAllowed && (isAdmin || canEditRealmMap)}
-          onOpenWorldEditor={state.handleOpenWorldEditor}
+          onOpenWorldEditor={onOpenWorldEditor}
           layerTypes={layerTypes}
           climateKey={climateKey}
           raster={raster}
@@ -381,8 +391,9 @@ export function MapContainer({
   });
   const { selectedCountry, setMapEngineReady, setProjectionMode, isEditing } = state;
 
-  // `?editor=labels` or `?editor=world` (links from admin and Manage): open the world editor once the map is up.
-  const openEditorFromLink = wantsRealmMapEditor(useSearchParams());
+  // `?edit` (or the legacy `?editor=labels` / `?editor=world`, from links): open the world editor once the map is up.
+  const searchParams = useSearchParams();
+  const openEditorFromLink = wantsRealmMapEditor(searchParams);
   const mayEditRealmMap = isAdmin || !!realmDisplay?.canEdit;
   const openedEditor = useRef(false);
   const { mapEngineReady, setIsWorldEditing } = state;
@@ -391,6 +402,22 @@ export function MapContainer({
     openedEditor.current = true;
     setIsWorldEditing(true);
   }, [openEditorFromLink, mayEditRealmMap, mapEngineReady, setIsWorldEditing]);
+
+  // The address carries `edit` while the world editor is open, so it can be shared and reloaded.
+  const router = useRouter();
+  const pathname = usePathname();
+  const setEditorAddress = (open: boolean) => {
+    const query = mapQueryWithEditor(searchParams.toString(), open);
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+  const openWorldEditor = () => {
+    state.handleOpenWorldEditor();
+    setEditorAddress(true);
+  };
+  const closeWorldEditor = () => {
+    setIsWorldEditing(false);
+    setEditorAddress(false);
+  };
 
   const {
     mapLayers,
@@ -521,7 +548,7 @@ export function MapContainer({
   };
   const editAllowed = toolsVisible && !hideEditButtons && !isEditing && !state.isWorldEditing;
   const onEditMapHere = whenTrue(editAllowed && !!userCountryId, handleOpenMyEditor);
-  const onOpenWorldEditor = whenTrue(editAllowed && mayEditRealmMap, state.handleOpenWorldEditor);
+  const onOpenWorldEditor = whenTrue(editAllowed && mayEditRealmMap, openWorldEditor);
   const mapArea = useMapContextArea({
     mapRef,
     visibleLayers: effectiveVisibleLayers,
@@ -625,6 +652,7 @@ export function MapContainer({
         canEditRealmMap={!!realmDisplay?.canEdit}
         hideEditButtons={hideEditButtons}
         onEditMap={handleOpenMyEditorWithUser}
+        onOpenWorldEditor={openWorldEditor}
         projectionMode={effectiveProjection}
         onProjectionChange={handleProjectionChange}
         radiusKm={realmDisplay?.radiusKm}
@@ -694,6 +722,7 @@ export function MapContainer({
         realm={realm}
         historicalYear={historicalYear}
         mapInstance={mapInstance}
+        onCloseWorldEditor={closeWorldEditor}
       />
     </div>
   );
