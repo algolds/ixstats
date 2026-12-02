@@ -25,6 +25,8 @@ interface OutlinePanelProps {
   onFlyTo: (lng: number, lat: number) => void;
   onSelectLabel: (id: string) => void;
   onSelectRequest: (id: string) => void;
+  /** Back to the realm's nations, asking first about an unsaved shape draft */
+  onLeaveNation: () => void;
 }
 
 /**
@@ -32,7 +34,7 @@ interface OutlinePanelProps {
  * and the History of edits. Which level shows follows the active nation, so selecting one on the map drills in.
  */
 export function OutlinePanel(props: OutlinePanelProps) {
-  const { state, filter, labelsRealm, onSelectNation, onFlyTo, onSelectLabel, onSelectRequest } = props;
+  const { state, filter, labelsRealm, onSelectNation, onFlyTo, onSelectLabel, onSelectRequest, onLeaveNation } = props;
   const [view, setView] = useState<OutlineView>("map");
   const atRealm = state.isWorldMode && !state.activeCountryId;
   return (
@@ -65,7 +67,7 @@ export function OutlinePanel(props: OutlinePanelProps) {
           <NationOutline
             state={state}
             filter={filter}
-            onBack={state.isWorldMode ? () => state.handleMapSelect(null) : undefined}
+            onBack={state.isWorldMode ? onLeaveNation : undefined}
           />
         )}
       </div>

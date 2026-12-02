@@ -56,25 +56,45 @@ function nearest(piece: Polygon, regions: readonly { id: string; geometry: Area 
   return best;
 }
 
-export function fitRegionsToOutline(regions: readonly RegionShape[], outline: Area): RegionChange[] {
-  const fitted = regions.map((r) => ({ id: r.id, before: r.geometry, geometry: clip(r.geometry, outline) }));
-  const covered = fitted.reduce<Area | null>((acc, r) => (r.geometry ? (acc ? merge(acc, r.geometry) : r.geometry) : acc), null);
-  const gained = covered ? minus(outline, covered) : null;
-  if (gained && fitted.some((r) => r.geometry)) {
+/** Runs a turf step, or gives back the fallback when the geometry is too broken to measure. */
+function attempt<T>(step: () => T, fallback: T): T {
+  try {
+    return step();
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * `previous` is the nation's outline before the edit: only ground it newly gained (new minus old) is handed to a
+ * region, never ground that no region covered before. Regions too broken to measure are left as they were.
+ */
+export function fitRegionsToOutline(regions: readonly RegionShape[], outline: Area, previous: Area | null): RegionChange[] {
+  const fitted = regions.map((r) => ({
+    id: r.id,
+    before: r.geometry,
+    geometry: attempt<Area | null | undefined>(() => clip(r.geometry, outline), undefined),
+  }));
+  const usable = fitted.filter((r): r is { id: string; before: Area; geometry: Area | null } => r.geometry !== undefined);
+  const gained = previous ? attempt(() => minus(outline, previous), null) : null;
+  if (gained && usable.some((r) => r.geometry)) {
     for (const piece of pieces(gained)) {
       if (km2(piece) <= NOISE_KM2) continue;
-      const target = fitted.find((r) => r.id === nearest(piece, fitted));
-      if (target?.geometry) target.geometry = merge(target.geometry, piece);
+      const target = usable.find((r) => r.id === nearest(piece, usable));
+      if (target?.geometry) target.geometry = attempt(() => merge(target.geometry!, piece), target.geometry);
     }
   }
-  return fitted
-    .filter((r) => !r.geometry || Math.abs(km2(r.geometry) - km2(r.before)) > NOISE_KM2)
+  const size = (g: Area | null) => attempt(() => km2(g), 0);
+  return usable
+    .filter((r) => (r.geometry ? Math.abs(size(r.geometry) - size(r.before)) : size(r.before)) > NOISE_KM2)
     .map(({ id, geometry }) => ({ id, geometry }));
 }
 
 export function carveRegion(newRegion: Area, existing: readonly RegionShape[]): RegionChange[] {
-  return existing.flatMap((r) => {
-    if (km2(clip(r.geometry, newRegion)) <= NOISE_KM2) return [];
-    return [{ id: r.id, geometry: minus(r.geometry, newRegion) }];
-  });
+  return existing.flatMap((r) =>
+    attempt<RegionChange[]>(() => {
+      if (km2(clip(r.geometry, newRegion)) <= NOISE_KM2) return [];
+      return [{ id: r.id, geometry: minus(r.geometry, newRegion) }];
+    }, [])
+  );
 }

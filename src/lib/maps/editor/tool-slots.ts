@@ -153,7 +153,8 @@ const NATION_SLOTS: ReadonlySet<ToolSlotId> = new Set(["region", "place", "water
 export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
   if (ctx.isPhone && !PHONE_SLOTS.has(slot)) return false;
   if (!ctx.hasNation && NATION_SLOTS.has(slot)) return slot === "place" && ctx.canLabel;
-  if (slot === "shape") return ctx.selectionKind === "nation" || ctx.selectionKind === "region";
+  // Players have no path to change their nation's outline (the server takes border saves from realm map editors only)
+  if (slot === "shape") return ctx.selectionKind === "region" || (ctx.selectionKind === "nation" && !ctx.isCountryEditor);
   return true;
 }
 

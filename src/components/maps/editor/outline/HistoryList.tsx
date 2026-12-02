@@ -7,6 +7,7 @@ import { useNotify } from "~/hooks/useNotify";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { api } from "~/trpc/react";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
+import { confirmEditorAction } from "../components/EditorConfirmDialog";
 
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
 const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -60,7 +61,14 @@ export function HistoryList() {
                     variant="ghost"
                     size="xs"
                     disabled={revert.isPending}
-                    onClick={() => revert.mutate({ realm, entryId: item.id })}
+                    onClick={async () => {
+                      const ok = await confirmEditorAction({
+                        title: `Revert “${item.summary}”?`,
+                        description: "The map goes back to how it was before this change. The revert shows in History, so it can be reverted too.",
+                        confirmLabel: "Revert",
+                      });
+                      if (ok) revert.mutate({ realm, entryId: item.id });
+                    }}
                   >
                     Revert
                   </Button>

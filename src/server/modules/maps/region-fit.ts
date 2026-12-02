@@ -23,7 +23,8 @@ async function regionsOf(db: Db, countryId: string, exceptId?: string): Promise<
   return rows.flatMap((r) => (isArea(r.geometry) ? [{ id: r.id, geometry: r.geometry }] : []));
 }
 
-async function write(db: Db, changes: readonly RegionChange[], areaOf: AreaOf) {
+/** Writes planned region changes (inside the caller's transaction); returns how many were written. */
+export async function writeRegionChanges(db: Db, changes: readonly RegionChange[], areaOf: AreaOf) {
   let written = 0;
   for (const c of changes) {
     if (!c.geometry) continue;
@@ -36,12 +37,15 @@ async function write(db: Db, changes: readonly RegionChange[], areaOf: AreaOf) {
   return written;
 }
 
-/** Fits a nation's regions to its new outline; returns how many regions were resized. */
-export async function fitCountryRegions(db: Db, countryId: string, outline: Area, areaOf: AreaOf) {
-  return write(db, fitRegionsToOutline(await regionsOf(db, countryId), outline), areaOf);
+/**
+ * The region changes a nation's new outline implies, computed before any write so the geometry work never runs
+ * inside a transaction. `previous` is the outline before the edit.
+ */
+export async function planCountryRegions(db: Db, countryId: string, outline: Area, previous: Area | null) {
+  return fitRegionsToOutline(await regionsOf(db, countryId), outline, previous);
 }
 
 /** Takes a new region's ground out of the nation's other regions; returns how many shrank. */
 export async function carveCountryRegions(db: Db, countryId: string, newId: string, geometry: Area, areaOf: AreaOf) {
-  return write(db, carveRegion(geometry, await regionsOf(db, countryId, newId)), areaOf);
+  return writeRegionChanges(db, carveRegion(geometry, await regionsOf(db, countryId, newId)), areaOf);
 }

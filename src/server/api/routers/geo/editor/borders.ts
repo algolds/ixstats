@@ -1,4 +1,10 @@
-import { fitCountryRegions } from "~/server/modules/maps/region-fit";
+import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
+
+type Area = import("geojson").Polygon | import("geojson").MultiPolygon;
+const asArea = (g: Prisma.JsonValue | null): Area | null => {
+  const type = g && typeof g === "object" && !Array.isArray(g) ? g.type : null;
+  return type === "Polygon" || type === "MultiPolygon" ? (g as unknown as Area) : null;
+};
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 import { z } from "zod";
 import { createTRPCRouter, adminProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
@@ -229,7 +235,13 @@ export const geoEditorBordersRouter = createTRPCRouter({
                   isActive: true,
                   realmId,
                 },
-                select: { id: true, featureId: true, countryId: true, areaSqKm: true },
+                select: {
+                  id: true,
+                  featureId: true,
+                  countryId: true,
+                  areaSqKm: true,
+                  geometry: true,
+                },
               })
             : [];
         const neighborByFeatureId = new Map(neighborRows.map((r) => [r.featureId, r]));
@@ -264,52 +276,85 @@ export const geoEditorBordersRouter = createTRPCRouter({
           ],
           async () => ({ result: await saveBorders() })
         );
-        async function saveBorders() {
-          return ctx.db.$transaction(async (tx) => {
-            await tx.mapLayer.update({
-              where: { id: feature.id },
-              data: {
-                geometry: input.proposedGeometry as any,
-                centroid,
-                boundingBox: bbox,
-                areaSqKm: area,
-              },
-            });
-            if (feature.countryId) {
-              regionsResized += await fitCountryRegions(tx, feature.countryId, geom, calculateArea);
+        // The region changes each nation's new outline implies, planned before the transaction (turf is slow on
+        // big nations, and a region too broken to measure is skipped rather than failing the save)
+        async function planRegions() {
+          const plans = new Map<string, Awaited<ReturnType<typeof planCountryRegions>>>();
+          if (feature.countryId) {
+            plans.set(
+              feature.countryId,
+              await planCountryRegions(ctx.db, feature.countryId, geom, asArea(feature.geometry))
+            );
+          }
+          for (const n of neighborUpdates) {
+            const row = neighborByFeatureId.get(n.featureId);
+            if (row?.countryId) {
+              plans.set(
+                row.countryId,
+                await planCountryRegions(
+                  ctx.db,
+                  row.countryId,
+                  n.geometry as unknown as Area,
+                  asArea(row.geometry)
+                )
+              );
             }
-
-            for (const nUpdate of neighborUpdates) {
-              const neighborRow = neighborByFeatureId.get(nUpdate.featureId);
-              if (!neighborRow) continue;
-              const nGeom = nUpdate.geometry as unknown as
-                import("geojson").Polygon | import("geojson").MultiPolygon;
-              await validateGeometryValid(ctx.db, nUpdate.geometry);
-              const nCentroid = calculateCentroid(nGeom);
-              const nBbox = calculateBBox(nGeom);
-              const nArea = calculateArea(nGeom);
-
+          }
+          return plans;
+        }
+        async function saveBorders() {
+          const regionPlans = await planRegions();
+          return ctx.db.$transaction(
+            async (tx) => {
               await tx.mapLayer.update({
-                where: { id: neighborRow.id },
+                where: { id: feature.id },
                 data: {
-                  geometry: nUpdate.geometry as any,
-                  centroid: nCentroid,
-                  boundingBox: nBbox,
-                  areaSqKm: nArea,
+                  geometry: input.proposedGeometry as any,
+                  centroid,
+                  boundingBox: bbox,
+                  areaSqKm: area,
                 },
               });
-
-              if (neighborRow.countryId) {
-                await syncCountryGeometryFromMapLayer(tx, neighborRow.countryId);
-                regionsResized += await fitCountryRegions(
+              if (feature.countryId) {
+                regionsResized += await writeRegionChanges(
                   tx,
-                  neighborRow.countryId,
-                  nGeom,
+                  regionPlans.get(feature.countryId) ?? [],
                   calculateArea
                 );
               }
-            }
-          });
+
+              for (const nUpdate of neighborUpdates) {
+                const neighborRow = neighborByFeatureId.get(nUpdate.featureId);
+                if (!neighborRow) continue;
+                const nGeom = nUpdate.geometry as unknown as
+                  import("geojson").Polygon | import("geojson").MultiPolygon;
+                await validateGeometryValid(ctx.db, nUpdate.geometry);
+                const nCentroid = calculateCentroid(nGeom);
+                const nBbox = calculateBBox(nGeom);
+                const nArea = calculateArea(nGeom);
+
+                await tx.mapLayer.update({
+                  where: { id: neighborRow.id },
+                  data: {
+                    geometry: nUpdate.geometry as any,
+                    centroid: nCentroid,
+                    boundingBox: nBbox,
+                    areaSqKm: nArea,
+                  },
+                });
+
+                if (neighborRow.countryId) {
+                  await syncCountryGeometryFromMapLayer(tx, neighborRow.countryId);
+                  regionsResized += await writeRegionChanges(
+                    tx,
+                    regionPlans.get(neighborRow.countryId) ?? [],
+                    calculateArea
+                  );
+                }
+              }
+            },
+            { timeout: 20_000 }
+          );
         }
 
         // The borders are committed: the map version moves even if the Country sync or history below fails

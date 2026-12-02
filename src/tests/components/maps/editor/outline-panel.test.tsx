@@ -82,7 +82,7 @@ const renderPanel = (
   labelsRealm: string | null = null
 ) =>
   render(
-    <OutlinePanel state={state} filter="" labelsRealm={labelsRealm} onSelectNation={onSelectNation} onFlyTo={jest.fn()} onSelectLabel={jest.fn()} onSelectRequest={onSelectRequest} />
+    <OutlinePanel state={state} filter="" labelsRealm={labelsRealm} onSelectNation={onSelectNation} onFlyTo={jest.fn()} onSelectLabel={jest.fn()} onSelectRequest={onSelectRequest} onLeaveNation={() => state.handleMapSelect(null)} />
   );
 
 describe("editor outline", () => {

@@ -113,4 +113,9 @@ describe("tool slots", () => {
     expect(variantsFor("place", null, false).map((v) => v.id)).toEqual(["label"]);
     expect(editorModeFor("place", "label")).toBeNull();
   });
+
+  it("never lets the country editor reshape a nation: players have no border path", () => {
+    expect(slotEnabled("shape", ctx({ selectionKind: "nation", isCountryEditor: true }))).toBe(false);
+    expect(slotEnabled("shape", ctx({ selectionKind: "region", isCountryEditor: true }))).toBe(true);
+  });
 });

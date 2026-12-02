@@ -32,6 +32,7 @@ const REVERT_MESSAGES = {
   forbidden: "You can revert only your own changes",
   "already-reverted": "That change was already reverted",
   "not-found": "That change is not in this realm's history",
+  "changed-outside": "Changed since outside the editor (an import or a rebuild): it can no longer be reverted safely",
 } as const;
 
 export const geoEditorHistoryRouter = createTRPCRouter({

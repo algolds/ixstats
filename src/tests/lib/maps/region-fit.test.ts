@@ -22,23 +22,35 @@ describe("regions follow the outline", () => {
   const east = { id: "e", geometry: rect(1, 0, 2, 1) };
 
   it("changes nothing when the outline still fits its regions", () => {
-    expect(fitRegionsToOutline([west, east], rect(0, 0, 2, 1))).toEqual([]);
+    expect(fitRegionsToOutline([west, east], rect(0, 0, 2, 1), rect(0, 0, 2, 1))).toEqual([]);
   });
 
   it("clips a region to a smaller outline", () => {
-    const changed = fitRegionsToOutline([west, east], rect(0, 0, 1.5, 1));
+    const changed = fitRegionsToOutline([west, east], rect(0, 0, 1.5, 1), rect(0, 0, 2, 1));
     expect(changed.map((c) => c.id)).toEqual(["e"]);
     expect(km2(changed[0]!.geometry)).toBeCloseTo(km2(rect(1, 0, 1.5, 1)), -2);
   });
 
   it("gives ground the nation gained to the nearest region", () => {
-    const changed = fitRegionsToOutline([west, east], rect(0, 0, 3, 1));
+    const changed = fitRegionsToOutline([west, east], rect(0, 0, 3, 1), rect(0, 0, 2, 1));
     expect(changed.map((c) => c.id)).toEqual(["e"]);
     expect(km2(changed[0]!.geometry)).toBeCloseTo(km2(rect(1, 0, 3, 1)), -2);
   });
 
   it("drops a region that is left entirely outside", () => {
-    expect(fitRegionsToOutline([west, east], rect(0, 0, 1, 1))).toEqual([{ id: "e", geometry: null }]);
+    expect(fitRegionsToOutline([west, east], rect(0, 0, 1, 1), rect(0, 0, 2, 1))).toEqual([{ id: "e", geometry: null }]);
+  });
+
+  it("never spreads regions over ground no region covered before the edit", () => {
+    // Only West is drawn; the nation runs 0..4. Nudging the far coast (4 -> 4.5) gains 4..4.5 only.
+    const changed = fitRegionsToOutline([west], rect(0, 0, 4.5, 1), rect(0, 0, 4, 1));
+    expect(changed).toHaveLength(1);
+    expect(km2(changed[0]!.geometry)).toBeCloseTo(km2(rect(0, 0, 1, 1)) + km2(rect(4, 0, 4.5, 1)), -2);
+  });
+
+  it("leaves a region it cannot measure as it was", () => {
+    const broken = { id: "b", geometry: { type: "Polygon", coordinates: [[[0, 0]]] } as Polygon };
+    expect(fitRegionsToOutline([broken, west], rect(0, 0, 1, 1), rect(0, 0, 1, 1))).toEqual([]);
   });
 });
 

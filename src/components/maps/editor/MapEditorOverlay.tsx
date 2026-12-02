@@ -134,6 +134,15 @@ export default function MapEditorOverlay({
     flyTo(nation.centroidLng, nation.centroidLat);
   };
 
+  /** Back to the realm's nations (the outline's Back), with the same draft guard as picking another nation. */
+  const leaveNation = async () => {
+    if (activeEditorMode === "border_edit") {
+      if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
+      state.handleExitBorderEdit();
+    }
+    state.handleMapSelect(null);
+  };
+
   /** Enter in the search field: jump to the first nation (realm level) or feature (in a nation) that matches. */
   const jumpToFirstMatch = () => {
     if (isWorldMode && !state.activeCountryId) {
@@ -337,6 +346,7 @@ export default function MapEditorOverlay({
               onFlyTo={flyTo}
               onSelectLabel={(id) => focusLabel({ kind: "label", id })}
               onSelectRequest={(id) => focusLabel({ kind: "request", id })}
+              onLeaveNation={() => void leaveNation()}
             />
           }
           inspector={<div className="h-full overflow-y-auto">{inspector}</div>}

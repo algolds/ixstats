@@ -1,6 +1,6 @@
 import type { Polygon } from "geojson";
 import type { PrismaClient } from "@prisma/client";
-import { carveCountryRegions, fitCountryRegions } from "~/server/modules/maps/region-fit";
+import { carveCountryRegions, planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
 
 const rect = (x0: number, x1: number): Polygon => ({
   type: "Polygon",
@@ -18,14 +18,14 @@ function fakeDb(rows: { id: string; geometry: Polygon }[]) {
 describe("writing region changes", () => {
   it("resizes the regions a new outline cuts, with their new area", async () => {
     const { db, update } = fakeDb([{ id: "w", geometry: rect(0, 1) }, { id: "e", geometry: rect(1, 2) }]);
-    const resized = await fitCountryRegions(db, "c1", rect(0, 1.5), () => 42);
+    const resized = await writeRegionChanges(db, await planCountryRegions(db, "c1", rect(0, 1.5), rect(0, 2)), () => 42);
     expect(resized).toBe(1);
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "e" }, data: expect.objectContaining({ areaSqKm: 42 }) }));
   });
 
   it("never deletes a region left without ground", async () => {
     const { db, update } = fakeDb([{ id: "w", geometry: rect(0, 1) }, { id: "e", geometry: rect(1, 2) }]);
-    expect(await fitCountryRegions(db, "c1", rect(0, 1), () => 1)).toBe(0);
+    expect(await writeRegionChanges(db, await planCountryRegions(db, "c1", rect(0, 1), rect(0, 2)), () => 1)).toBe(0);
     expect(update).not.toHaveBeenCalled();
   });
 

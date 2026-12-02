@@ -166,7 +166,8 @@ export function DraftBar({ state, name, regions, busy, onDiscard, onSave, onFix,
         Object.entries(state.neighborGeometries).map(([featureId, geometry]) => ({ featureId, name: nameOf(featureId), geometry }))
       )
     : [];
-  const resized = draft && issues.length === 0 ? fitRegionsToOutline(regions, draft).length : 0;
+  const resized =
+    draft && issues.length === 0 ? fitRegionsToOutline(regions, draft, state.originalGeometry as Area | null).length : 0;
   return (
     <div className="order-last ml-auto flex items-center gap-2">
       <DraftIssues issues={issues} onFix={onFix} onZoom={onZoom} />

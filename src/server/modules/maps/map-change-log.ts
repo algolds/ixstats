@@ -3,7 +3,10 @@
  * History lists it; Revert restores the before snapshots in one transaction, but only while nothing the entry touched
  * has been edited since (owner ruling 2026-12-01: block and explain, never silently undo someone else's work).
  */
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
+
+const { DbNull } = Prisma;
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 
 export type LoggedTable =
@@ -50,10 +53,33 @@ async function readRow(db: Db, { table, id }: RowRef): Promise<Prisma.JsonObject
   }
 }
 
+/** Nullable Json columns per table: an empty one is written back as the database null, which Prisma requires. */
+const JSON_COLUMNS: Record<LoggedTable, readonly string[]> = {
+  MapLayer: ["centroid", "boundingBox", "neighbors"],
+  Subdivision: ["climateProfile", "elevationProfile", "waterAccess"],
+  City: ["waterAccess"],
+  PointOfInterest: ["images", "metadata"],
+  MapLabel: ["metadata"],
+  Peak: [],
+  NamedRiver: [],
+  NamedLake: [],
+};
+
+type RowData = Record<string, Prisma.JsonValue | typeof Prisma.DbNull | undefined>;
+
+function writable(table: LoggedTable, row: Prisma.JsonObject): RowData {
+  const data: RowData = { ...row };
+  for (const column of JSON_COLUMNS[table]) if (data[column] === null) data[column] = DbNull;
+  return data;
+}
+
 /** Puts a row back as it was: deletes it when it did not exist, otherwise writes every stored column back. */
 async function restoreRow(db: Db, { table, id }: RowRef, before: Prisma.JsonObject | null) {
   const where = { where: { id } };
-  const up = <T>(data: Prisma.JsonObject) => ({ where: { id }, create: data as T, update: data as T });
+  const up = <T>(row: Prisma.JsonObject) => {
+    const data = writable(table, row);
+    return { where: { id }, create: data as T, update: data as T };
+  };
   switch (table) {
     case "MapLayer":
       return before ? db.mapLayer.upsert(up<Prisma.MapLayerUncheckedCreateInput>(before)) : db.mapLayer.deleteMany(where);
@@ -104,28 +130,36 @@ export async function withMapChange<T>(
   change: ChangeInput,
   touches: readonly RowRef[],
   write: () => Promise<{ result: T; created?: readonly RowRef[] }>
-): Promise<{ result: T; changeId: string }> {
+): Promise<{ result: T; changeId: string | null }> {
   const before = await snapshotRows(db, touches);
   const { result, created = [] } = await write();
   const features = [...touches, ...created];
   for (const c of created) before[key(c)] = null;
   const after = await snapshotRows(db, features);
-  const logged = await db.mapChangeLog.create({
-    select: { id: true },
-    data: {
-      ...change,
-      countryId: change.countryId ?? null,
-      features: features.map((f) => ({ table: f.table, id: f.id })),
-      before,
-      after,
-    },
-  });
-  return { result, changeId: logged.id };
+  // The edit is saved by now: a log that fails to write must not report the edit as failed
+  try {
+    const logged = await db.mapChangeLog.create({
+      select: { id: true },
+      data: {
+        ...change,
+        countryId: change.countryId ?? null,
+        features: features.map((f) => ({ table: f.table, id: f.id })),
+        before,
+        after,
+      },
+    });
+    return { result, changeId: logged.id };
+  } catch (error) {
+    console.error("[map-change-log] could not log an edit", error);
+    return { result, changeId: null };
+  }
 }
 
 export interface ChangeEntry {
   id: string;
   userId: string;
+  /** "revert" entries undo another entry and never block older ones */
+  kind?: string;
   createdAt: Date;
   revertedAt: Date | null;
   features: RowRef[];
@@ -136,7 +170,7 @@ export function editedSince(entry: ChangeEntry, all: readonly ChangeEntry[]): Ch
   const mine = new Set(entry.features.map(key));
   return (
     all
-      .filter((e) => e.id !== entry.id && !e.revertedAt && e.createdAt > entry.createdAt)
+      .filter((e) => e.id !== entry.id && !e.revertedAt && e.kind !== "revert" && e.createdAt > entry.createdAt)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .find((e) => e.features.some((f) => mine.has(key(f)))) ?? null
   );
@@ -177,7 +211,39 @@ const asSnapshot = (value: Prisma.JsonValue | null): Snapshot =>
 export type RevertResult =
   | { ok: true }
   | { ok: false; reason: "edited-since"; entryId: string; byUserId: string }
-  | { ok: false; reason: "forbidden" | "already-reverted" | "not-found" };
+  | { ok: false; reason: "forbidden" | "already-reverted" | "not-found" | "changed-outside" };
+
+/** Columns that change on every write and say nothing about the row's content. */
+const VOLATILE = new Set(["updatedAt"]);
+/** JSON with object keys sorted at every depth: JSONB returns keys in its own order. */
+function stable(value: Prisma.JsonValue | undefined): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stable(value[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+const content = (row: Prisma.JsonObject | null | undefined) =>
+  row ? stable(Object.fromEntries(Object.entries(row).filter(([k]) => !VOLATILE.has(k)))) : "null";
+
+/** Rows that no longer look as the entry left them: changed by something the log never saw (a pipeline, a rebuild). */
+export function changedOutside(current: Snapshot, after: Snapshot): string[] {
+  return Object.keys(after).filter((k) => k in current && content(current[k]) !== content(after[k]));
+}
+
+/** The nations whose shape rows a snapshot holds, so their Country records can be re-synced after a restore. */
+const nationsOf = (...snapshots: Snapshot[]) =>
+  new Set(
+    snapshots.flatMap((snap) =>
+      Object.entries(snap).flatMap(([k, row]) =>
+        k.startsWith("MapLayer:") && typeof row?.countryId === "string" ? [row.countryId] : []
+      )
+    )
+  );
 
 /** Restores an entry's before snapshots in one transaction, unless a later edit touched the same rows. */
 export async function revertMapChange(
@@ -192,18 +258,33 @@ export async function revertMapChange(
   if (blocker) return { ok: false, reason: blocker };
   const later = await db.mapChangeLog.findMany({
     where: { realmId: viewer.realmId, createdAt: { gt: row.createdAt }, revertedAt: null },
-    select: { id: true, userId: true, createdAt: true, revertedAt: true, features: true },
+    select: { id: true, userId: true, kind: true, createdAt: true, revertedAt: true, features: true },
   });
   const since = editedSince(entry, later.map((l) => ({ ...l, features: asRefs(l.features) })));
   if (since) return { ok: false, reason: "edited-since", entryId: since.id, byUserId: since.userId };
+  const current = await snapshotRows(db, entry.features);
+  if (changedOutside(current, asSnapshot(row.after)).length > 0) return { ok: false, reason: "changed-outside" };
   const before = asSnapshot(row.before);
   await db.$transaction(async (tx) => {
     for (const ref of entry.features) await restoreRow(tx, ref, before[key(ref)] ?? null);
-    await tx.mapChangeLog.update({
-      where: { id: row.id },
-      data: { revertedAt: new Date(), revertedBy: viewer.userId },
+    // The revert is itself an entry, so History can revert the revert
+    await tx.mapChangeLog.create({
+      data: {
+        realmId: viewer.realmId,
+        userId: viewer.userId,
+        countryId: row.countryId,
+        kind: "revert",
+        summary: `Reverted: ${row.summary}`,
+        features: entry.features.map((f) => ({ table: f.table, id: f.id })),
+        before: current,
+        after: await snapshotRows(tx, entry.features),
+      },
     });
+    await tx.mapChangeLog.update({ where: { id: row.id }, data: { revertedAt: new Date(), revertedBy: viewer.userId } });
   });
+  for (const countryId of nationsOf(before, current)) {
+    await syncCountryGeometryFromMapLayer(db, countryId).catch(() => undefined);
+  }
   return { ok: true };
 }
 
