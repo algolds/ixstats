@@ -29,14 +29,14 @@ export const INTERNAL_VERSIONS = {
   platform: {
     major: 1,
     minor: 5,
-    patch: 6,
+    patch: 7,
     release: "Lobster Crosby",
     channel: "Release Candidate" as ReleaseChannel,
   },
 
   // Apps — own brand, ship/break independently.
   apps: {
-    ixworld: 3, // v3: PostGIS vector tiles for terrain, packed map data, ~1 MB first load; v2: modular authoring suite, responsive unified controls, shared lore atoms, and clean domain boundaries
+    ixworld: 4, // v4: one Facet map editor for realm admins (six-tool rail, drill-down outline with Needs attention, one inspector, floating dock with shape drafts), a realm change log with guarded revert, realm-scoped approval of player border requests, one Import flow and the guided Generate world page; v3: PostGIS vector tiles for terrain, packed map data, ~1 MB first load; v2: modular authoring suite, responsive unified controls, shared lore atoms, and clean domain boundaries
     wikios: 1, // Canvas nests under WikiOS (see subSystems.canvas)
     exchange: 2, // v2: the treasury as a player (wealth fund, lending terms, trading as the treasury), #business press from ThinkPages, realm sector levers; v1: the market terminal at /exchange: front page and business news, markets, company, bond and nation pages, portfolio, nation bonds (2026-11)
     ixvault: 3, // v3: the collectathon hub (Wallet statement, Achievements, Cards, Store and Lorewards under one app, in the sidebar for everyone), the nightly Vault dividend, trophy cards; v2: type-safe domain models, atomic credit ledger, concurrency locks, and UTC calendar streak engine
@@ -81,11 +81,11 @@ export const VERSIONS = {
   platform: {
     major: 1,
     minor: 0,
-    patch: 7,
+    patch: 8,
     release: "Lobster Crosby",
     channel: "Stable" as ReleaseChannel,
   },
-  apps: { ixworld: 1, wikios: 1, ixvault: 1, exchange: 2 },
+  apps: { ixworld: 2, wikios: 1, ixvault: 1, exchange: 2 },
   engines: INTERNAL_VERSIONS.engines,
   systems: {
     mycountry: 1,

@@ -11,6 +11,17 @@ capability integer. Each release entry below lists which components advanced and
 
 ## [Unreleased]
 
+## [1.5.7] — 2026-12-02 "Lobster Crosby" (public 1.0.8)
+
+### 🗺️ IxWorld 4: one map editor for realm admins, History with guarded revert, and player border requests (IxWorld 4, public 2)
+
+- **One editor, one look.** The map editor's two coexisting UIs are replaced by one Facet workspace: a six-slot tool rail (Select, Shape, Draw region, Place, Water and routes, Measure; clash-free shortcuts V E R C W U), a drill-down outline (nations, then a nation's regions, cities, places, water, routes and labels) with Needs attention, one inspector for nations, features, placement and multi-select, and a floating dock for tool settings and shape drafts. Opens in place at `/maps?realm=<slug>&edit`.
+- **Shapes on the main rail.** Reshape, split, merge, brush and trace work from the rail with no separate border mode; a draft bar names the changed shapes, lists overlaps, slivers and crossed borders with Fix automatically, and says how many regions the new outline resizes. Regions follow a nation's outline (growing only into ground the nation gained) and a new region carves its ground out of the others.
+- **History with guarded revert.** A realm change log (`MapChangeLog`) records every editor edit with before and after snapshots; Revert restores them in one transaction, is refused (naming who) when a later edit touched the same rows or the rows changed outside the editor, and is itself revertable. Undo also reverts the latest border save.
+- **Realm approvals and player border requests.** Realm admins review their own realm's player map requests from Needs attention with the requested outline on the map. Players reshape their own nation in the country editor and submit it for approval: never directly, never moving or overlapping a neighbour.
+- **One Import flow and a guided Generate world page.** Realm borders, a nation's regions and GeoJSON import from one sheet (Manage links into it); world generation is a four-step page opened from Manage.
+- **Deploy:** run `prisma/manual-migrations/2026-12-01-map-change-log.sql` before deploying.
+
 ## [1.5.6] — 2026-11-15 "Lobster Crosby" (public 1.0.7)
 
 ### 🏝️ Halo 7: Island morph, nav-derived palette, "On this page" plugin commands & open-realm search (Halo 7, public 2)
