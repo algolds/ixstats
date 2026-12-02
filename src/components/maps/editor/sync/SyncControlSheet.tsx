@@ -21,7 +21,9 @@ import {
   MAP_POWER_LABELS,
 } from "~/lib/realms/realm-region";
 import type { MapFactsSource } from "~/lib/maps/realm-map-settings";
-import { api } from "~/trpc/react";
+import { api, type RouterOutputs } from "~/trpc/react";
+
+type WikiSummary = RouterOutputs["geoEditor"]["autoSyncWikiLinks"];
 
 export type SyncSheetTab = "facts" | "wiki" | "export";
 
@@ -53,14 +55,7 @@ function SyncControlBody({
   const notify = useNotify();
   const utils = api.useUtils();
   const [tab, setTab] = useState<SyncSheetTab>(initialTab);
-  const [wikiSummary, setWikiSummary] = useState<{
-    scanned: number;
-    matched: number;
-    updated: number;
-    broken: number;
-    changes: Array<{ table: string; id: string; name: string; previous: string | null; next: string }>;
-    brokenLinks: Array<{ table: string; id: string; name: string; wikiPageTitle: string }>;
-  } | null>(null);
+  const [wikiSummary, setWikiSummary] = useState<WikiSummary | null>(null);
 
   const { data: overview } = api.geoEditor.realmSyncOverview.useQuery({ realm });
   const { data: exportInfo } = api.geoEditor.wholeMapExportSummary.useQuery(
@@ -93,14 +88,7 @@ function SyncControlBody({
 
   const syncWiki = api.geoEditor.autoSyncWikiLinks.useMutation({
     onSuccess: (res) => {
-      setWikiSummary({
-        scanned: res.scanned,
-        matched: res.matched,
-        updated: res.updated,
-        broken: res.broken,
-        changes: res.changes ?? [],
-        brokenLinks: res.brokenLinks ?? [],
-      });
+      setWikiSummary(res);
       notify.success(
         `Wiki link sync complete`,
         `${res.updated} linked/normalized · ${res.broken} broken across ${res.scanned} features`
@@ -247,9 +235,9 @@ function SyncControlBody({
                   <FacetList>
                     {wikiSummary.brokenLinks.slice(0, 15).map((item) => (
                       <FacetRow
-                        key={`${item.table}:${item.id}`}
+                        key={`${item.kind}:${item.id}`}
                         leading={<WarningTriangle className="text-warning size-4" aria-hidden />}
-                        title={`${item.name} (${item.table})`}
+                        title={`${item.name} (${item.kind})`}
                         subtitle={`Missing article: ${item.wikiPageTitle}`}
                       />
                     ))}
@@ -264,10 +252,10 @@ function SyncControlBody({
                   <FacetList>
                     {wikiSummary.changes.slice(0, 15).map((item) => (
                       <FacetRow
-                        key={`${item.table}:${item.id}`}
-                        title={`${item.name} (${item.table})`}
+                        key={`${item.kind}:${item.id}`}
+                        title={`${item.name} (${item.kind})`}
                         subtitle={
-                          item.previous ? `${item.previous} -> ${item.next}` : `Linked to ${item.next}`
+                          item.previousTitle ? `${item.previousTitle} to ${item.matchedTitle}` : `Linked to ${item.matchedTitle}`
                         }
                       />
                     ))}

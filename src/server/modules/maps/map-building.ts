@@ -143,7 +143,7 @@ export async function createNationShape(
       select: { geometry: true },
       take: 5000,
     });
-    const polyRefs = refs.map((r) => r.geometry).filter(isPolygonal);
+    const polyRefs = refs.flatMap((r) => (isPolygonal(r.geometry) ? [r.geometry] : []));
     finalGeom = snapPolygonToNeighborsAndCoast(cleanInput, polyRefs, snapTol);
   }
 
@@ -860,7 +860,7 @@ export async function generateTerrainInArea(
       take: 5000,
     }),
   ]);
-  const landGeoms = landRows.map((r) => r.geometry).filter(isPolygonal);
+  const landGeoms = landRows.flatMap((r) => (isPolygonal(r.geometry) ? [r.geometry] : []));
   const landMask = landGeoms.length > 0 ? unionPolygons(landGeoms) : null;
 
   const bands = generateTerrainBandsInArea(area, { ...input, landMask });

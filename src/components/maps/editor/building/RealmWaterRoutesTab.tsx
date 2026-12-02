@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import type { LineString, Polygon } from "geojson";
 import { EditPencil, Trash } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -22,12 +21,12 @@ const ROUTE_TYPES: readonly (readonly [string, string])[] = [
   ["canal", "Canal"],
 ];
 
-function closedPolygon(points: ReadonlyArray<[number, number]>): Polygon | null {
+function closedPolygon(points: ReadonlyArray<[number, number]>): { type: "Polygon"; coordinates: [number, number][][] } | null {
   if (points.length < 3) return null;
   return { type: "Polygon", coordinates: [[...points, points[0]!]] };
 }
 
-function lineGeometry(points: ReadonlyArray<[number, number]>): LineString | null {
+function lineGeometry(points: ReadonlyArray<[number, number]>): { type: "LineString"; coordinates: [number, number][] } | null {
   if (points.length < 2) return null;
   return { type: "LineString", coordinates: [...points] };
 }

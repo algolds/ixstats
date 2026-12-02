@@ -29,7 +29,7 @@ jest.mock("~/server/modules/maps/map-render", () => {
   const actual = jest.requireActual("~/server/modules/maps/map-render");
   return {
     ...actual,
-    checkMapRenderRateLimit: (...args: unknown[]) => mockCheckRateLimit(...args),
+    checkMapRenderRateLimit: () => mockCheckRateLimit(),
   };
 });
 

@@ -413,7 +413,6 @@ describe("Audit regressions: snapshot reactivation, revert guards & history reco
     const snap: RealmMapSnapshot = {
       version: 1,
       capturedAt: new Date().toISOString(),
-      mapVersion: 1,
       layers: [
         {
           layerType: "political",
@@ -425,19 +424,16 @@ describe("Audit regressions: snapshot reactivation, revert guards & history reco
           areaSqKm: 100,
           centroid: [1, 1],
           boundingBox: [0, 0, 2, 2],
+          neighbors: null,
+          isActive: true,
         },
       ],
       labels: [],
-      subdivisions: [],
-      cities: [],
-      pois: [],
-      peaks: [],
-      storyPins: [],
     };
 
     await applySnapshotToRealm(db, "realm-1", snap, {
       userId: "clerk-founder",
-      kind: "checkpoint-restore",
+      kind: "checkpoint-restored",
       summary: "Restore test",
     });
 

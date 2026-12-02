@@ -358,7 +358,7 @@ export function MapStylesTab({
                       </Button>
                     )}
                     <Button
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="ghost"
                       aria-label={`Edit ${style.name}`}
                       onClick={() => startEdit(style)}
@@ -367,7 +367,7 @@ export function MapStylesTab({
                     </Button>
                     {!isBuiltIn ? (
                       <Button
-                        size="icon-xs"
+                        size="icon-sm"
                         variant="ghost"
                         aria-label={`Delete ${style.name}`}
                         disabled={deleteStyle.isPending}

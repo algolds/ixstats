@@ -166,7 +166,7 @@ function MapNotesBody({
                     Show
                   </Button>
                   <Button
-                    size="icon-xs"
+                    size="icon-sm"
                     variant="ghost"
                     aria-label={note.resolvedAt ? "Reopen note" : "Resolve note"}
                     disabled={toggleResolve.isPending}
@@ -185,7 +185,7 @@ function MapNotesBody({
                     )}
                   </Button>
                   <Button
-                    size="icon-xs"
+                    size="icon-sm"
                     variant="ghost"
                     aria-label="Delete note"
                     disabled={removeNote.isPending}

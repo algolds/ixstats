@@ -251,12 +251,11 @@ export async function compareDraftToLive(
 async function cleanupDraftRealm(db: PrismaClient, draftRealmId: string): Promise<void> {
   await db.$transaction(
     async (tx) => {
-      await tx.mapEditRequest?.deleteMany({ where: { realmId: draftRealmId } });
-      await tx.sharedVertex?.deleteMany({ where: { realmId: draftRealmId } });
-      await tx.namedRiver?.deleteMany({ where: { realmId: draftRealmId } });
-      await tx.namedLake?.deleteMany({ where: { realmId: draftRealmId } });
-      await tx.transportRoute?.deleteMany({ where: { realmId: draftRealmId } });
-      await tx.mapEditorSession?.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.mapEditRequest.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.sharedVertex.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.namedRiver.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.namedLake.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.transportRoute.deleteMany({ where: { realmId: draftRealmId } });
       await tx.mapLayer.deleteMany({ where: { realmId: draftRealmId } });
       await tx.mapLabel.deleteMany({ where: { realmId: draftRealmId } });
       await tx.mapChangeLog.deleteMany({ where: { realmId: draftRealmId } });

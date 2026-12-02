@@ -63,7 +63,7 @@ function CopyableSnippet({
         </div>
         <div className="flex items-center gap-1">
           {openHref && (
-            <Button asChild size="icon-xs" variant="ghost">
+            <Button asChild size="icon-sm" variant="ghost">
               <a
                 href={openHref}
                 target="_blank"

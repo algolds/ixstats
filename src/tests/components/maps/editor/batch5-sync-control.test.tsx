@@ -103,7 +103,7 @@ jest.mock("~/trpc/react", () => ({
           isPending: false,
           mutate: (args: unknown) => {
             mockSyncWiki(args);
-            opts?.onSuccess?.({ scanned: 10, matched: 4, updated: 4, broken: 1 });
+            opts?.onSuccess?.({ scanned: 10, alreadyLinked: 0, matched: 4, updated: 4, broken: 1, changes: [], brokenLinks: [] });
           },
         }),
       },

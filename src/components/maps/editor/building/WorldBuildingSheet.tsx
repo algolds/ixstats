@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import type { Polygon } from "geojson";
 import { EditPencil } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -67,7 +66,7 @@ const COAST_OPS: readonly (readonly [CoastlineOperation, string])[] = [
   ["remove-island", "Remove island"],
 ];
 
-function closedPolygon(points: ReadonlyArray<[number, number]>): Polygon | null {
+function closedPolygon(points: ReadonlyArray<[number, number]>): { type: "Polygon"; coordinates: [number, number][][] } | null {
   if (points.length < 3) return null;
   return { type: "Polygon", coordinates: [[...points, points[0]!]] };
 }

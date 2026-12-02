@@ -253,6 +253,12 @@ function makeFakeDb() {
     country: {
       findFirst: async () => null,
     },
+    // Draft-realm tables the fake keeps no rows for
+    mapEditRequest: { deleteMany: async () => ({ count: 0 }) },
+    sharedVertex: { deleteMany: async () => ({ count: 0 }) },
+    namedRiver: { deleteMany: async () => ({ count: 0 }) },
+    namedLake: { deleteMany: async () => ({ count: 0 }) },
+    transportRoute: { deleteMany: async () => ({ count: 0 }) },
   };
 
   return { db: db as unknown as PrismaClient, realms, mapLayers, mapCheckpoints, mapDrafts, mapChangeLogs };
