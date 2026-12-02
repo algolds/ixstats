@@ -13,6 +13,7 @@ import {
   withRealmMapSettings,
   type RealmMapSettings,
 } from "~/lib/maps/realm-map-settings";
+import { resolveRealmStyles } from "~/lib/maps/realm-map-styles";
 import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import { isPostGISAvailable } from "~/lib/maps/geo-validation";
 import type { RealmActor } from "./realms.access";
@@ -82,6 +83,8 @@ export async function getRealmMapDisplay(
     attribution,
     rasterLayers: realmRasterLayers(settings),
     climateKey: settings.climateKey ?? null,
+    savedStyles: resolveRealmStyles(settings.savedStyles),
+    defaultStyleId: settings.defaultStyleId ?? null,
     layerTypes: layerTypes.map((l) => l.layerType).sort(),
     canEdit: access.canEdit,
     isFounder: access.canEdit && access.isFounder,

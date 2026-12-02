@@ -17,6 +17,8 @@ interface MenuHandlers {
   onOpenCompare?: () => void;
   onOpenBuildTools?: () => void;
   onOpenTraceImage?: () => void;
+  onOpenStyles?: () => void;
+  onOpenExportEmbed?: () => void;
 }
 
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
@@ -113,7 +115,13 @@ export function useEditorMenuActions(
   const items: MenuAction[] = [];
   if (hasNation || realmSlug) items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
   if (hasNation) items.push({ id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON });
+  if (handlers.onOpenExportEmbed) {
+    items.push({ id: "export-embed", label: "Export & embed…", onSelect: handlers.onOpenExportEmbed });
+  }
   if (isWorldMode && display?.canEdit) {
+    if (handlers.onOpenStyles) {
+      items.push({ id: "map-styles", label: "Map styles…", onSelect: handlers.onOpenStyles });
+    }
     if (handlers.onOpenBuildTools) {
       items.push({ id: "build-map", label: "Build map tools…", onSelect: handlers.onOpenBuildTools });
     }

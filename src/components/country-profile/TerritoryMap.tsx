@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Map as MapIcon, NavArrowRight } from "iconoir-react";
+import { Compass, Map as MapIcon, NavArrowRight } from "iconoir-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Skeleton } from "~/components/ui/skeleton";
+import { NationAutoMaps } from "~/components/maps/widgets/NationAutoMaps";
 import { cn } from "~/lib/utils/cn";
 import type { MapFocus } from "~/components/maps/widgets/CountryMapEmbed";
 
@@ -37,6 +40,8 @@ export function TerritoryMap({
   focus?: MapFocus | null;
   className?: string;
 }) {
+  const [autoMapsOpen, setAutoMapsOpen] = useState(false);
+
   if (isLoading) return <Skeleton className={cn("rounded-row w-full", heightClass, className)} />;
   if (!hasGeometry) {
     return (
@@ -60,6 +65,14 @@ export function TerritoryMap({
         boundsPadding={40}
         focus={focus}
       />
+      <button
+        type="button"
+        onClick={() => setAutoMapsOpen(true)}
+        className="facet-chrome text-caption text-label focus-visible:outline-tint z-raised absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        <Compass aria-hidden className="size-3.5" />
+        Locator &amp; detail maps
+      </button>
       <Link
         href={`/maps?country=${encodeURIComponent(countryId)}`}
         className="facet-chrome text-caption text-label focus-visible:outline-tint z-raised absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -67,6 +80,14 @@ export function TerritoryMap({
         Open on map
         <NavArrowRight aria-hidden className="size-3.5" />
       </Link>
+      <Dialog open={autoMapsOpen} onOpenChange={setAutoMapsOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Locator &amp; detail maps</DialogTitle>
+          </DialogHeader>
+          {autoMapsOpen && <NationAutoMaps countryId={countryId} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

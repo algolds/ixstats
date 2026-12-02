@@ -15,6 +15,7 @@ import {
   injectPlaceholderElements,
 } from "./ArticlePlaceholders";
 import { CoordinatesMapEmbed } from "./article-lazy";
+import { RealmMapEmbed } from "./RealmMapEmbed";
 import { readPortalTargets, type PortalTarget } from "./placeholder-dom";
 import { SisterEmbed } from "./SisterEmbed";
 import { useStatValues } from "./useStatValues";
@@ -104,6 +105,8 @@ export function ArticleWidgetPortals({
         );
       case "map-embed":
         return createPortal(<CoordinatesMapEmbed {...target.data} />, target.element, key);
+      case "realm-map":
+        return createPortal(<RealmMapEmbed {...target.data} />, target.element, key);
       case "stat":
         return createPortal(
           <DynamicStatSpan placeholderKey={target.data.key} data={statsData[target.data.key]} />,

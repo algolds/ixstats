@@ -45,6 +45,7 @@ import { OutlinePanel, type OutlineView } from "./outline/OutlinePanel";
 import { ImportSheet, useImportParam } from "./import/ImportSheet";
 import { useEditorDrafts } from "./drafts/EditorDraftsHost";
 import { useEditorBuilding } from "./building/EditorBuildingHost";
+import { useEditorOutput } from "./output/EditorOutputHost";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 
@@ -150,6 +151,13 @@ export default function MapEditorOverlay({
     countries: (state.countries ?? []).map((c) => ({ id: c.id, name: c.name })),
     onMapChanged: refreshAfterRevert,
   });
+  const output = useEditorOutput({
+    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    canEdit: !!display?.canEdit,
+    selectedNation: state.activeCountryId
+      ? { id: state.activeCountryId, name: countryTitle(state, countryId) }
+      : null,
+  });
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const importParam = useImportParam();
   const menu = useEditorMenuActions(state, mapRef, {
@@ -159,6 +167,8 @@ export default function MapEditorOverlay({
     onOpenCompare: () => drafts.openSheet("compare"),
     onOpenBuildTools: () => building.openSheet("nation"),
     onOpenTraceImage: () => building.openSheet("trace"),
+    onOpenStyles: () => output.openSheet("styles"),
+    onOpenExportEmbed: () => output.openSheet("export"),
   });
 
   const leaveShape = async () => {
@@ -480,6 +490,7 @@ export default function MapEditorOverlay({
         />
         {drafts.dialogs}
         {building.sheet}
+        {output.sheet}
         <CursorTerrainProbe />
         <EditorConfirmHost />
 

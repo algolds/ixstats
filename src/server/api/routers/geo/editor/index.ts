@@ -14,6 +14,7 @@
  *  - drafts:      named private realm map drafts, preview links, three-way merge & publish
  *  - checkpoints: full realm map snapshots (10 max), revertable restore & compare-over-time
  *  - building:    draw nation, delete shape, recolour, coastline editing, area transform & local terrain
+ *  - output:      saved realm map styles & default view selection
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { geoEditorLinkageRouter } from "./linkage";
@@ -24,6 +25,7 @@ import { geoEditorHistoryRouter } from "./history";
 import { geoEditorDraftsRouter } from "./drafts";
 import { geoEditorCheckpointsRouter } from "./checkpoints";
 import { geoEditorBuildingRouter } from "./building";
+import { geoEditorOutputRouter } from "./output";
 
 export const geoEditorRouter = mergeRouters(
   geoEditorLinkageRouter,
@@ -33,5 +35,6 @@ export const geoEditorRouter = mergeRouters(
   geoEditorHistoryRouter,
   geoEditorDraftsRouter,
   geoEditorCheckpointsRouter,
-  geoEditorBuildingRouter
+  geoEditorBuildingRouter,
+  geoEditorOutputRouter
 );

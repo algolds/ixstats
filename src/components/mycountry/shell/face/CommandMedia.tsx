@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { EditPencil, Map as MapIcon } from "iconoir-react";
+import { Compass, EditPencil, Map as MapIcon } from "iconoir-react";
 import { Button } from "~/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { Skeleton } from "~/components/ui/skeleton";
 import { FacetMaterial } from "~/components/ui/facet";
+import { NationAutoMaps } from "~/components/maps/widgets/NationAutoMaps";
 import { MYCOUNTRY_MAP_EDITOR_PATH } from "~/lib/mycountry/routes";
 import { MonogramBanner } from "../headers/FlagBanner";
 
@@ -47,6 +50,8 @@ function NoTerritory({ insetRight }: { insetRight: number }) {
  * floating on Chrome in the corner.
  */
 export function CommandMedia({ countryId, insetRight }: { countryId: string; insetRight: number }) {
+  const [autoMapsOpen, setAutoMapsOpen] = useState(false);
+
   return (
     <>
       <CountryMapEmbed
@@ -75,7 +80,26 @@ export function CommandMedia({ countryId, insetRight }: { countryId: string; ins
             <MapIcon aria-hidden data-app="maps" className="text-tint" />
           </Link>
         </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="max-sm:size-11"
+          aria-label="Locator and detail maps"
+          title="Locator and detail maps"
+          onClick={() => setAutoMapsOpen(true)}
+        >
+          <Compass aria-hidden />
+        </Button>
       </FacetMaterial>
+      <Dialog open={autoMapsOpen} onOpenChange={setAutoMapsOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Locator &amp; detail maps</DialogTitle>
+          </DialogHeader>
+          {autoMapsOpen && <NationAutoMaps countryId={countryId} />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

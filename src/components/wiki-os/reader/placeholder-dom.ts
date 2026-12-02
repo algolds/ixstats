@@ -160,6 +160,18 @@ export type PortalTarget =
       type: "map-embed";
       data: { lat: number; lng: number; zoom: number; options: string };
     }
+  | {
+      element: Element;
+      type: "realm-map";
+      data: {
+        realm: string;
+        mode: "interactive" | "static";
+        style?: string;
+        template?: "poster" | "wiki-banner" | "atlas-page" | "locator" | "detail";
+        title?: string;
+        height?: number;
+      };
+    }
   | { element: Element; type: "stat"; data: { key: string } }
   | { element: Element; type: "sister"; data: SisterEmbedRequest };
 
@@ -208,6 +220,20 @@ export function readPortalTargets(container: Element, source: WikiSource): Porta
   for (const element of outsideEmbeds(container, ".wikios-map-embed-placeholder")) {
     const options = element.getAttribute("data-options") || "";
     targets.push({ element, type: "map-embed", data: { ...mapAttrs(element), options } });
+  }
+  for (const element of outsideEmbeds(container, ".wikios-realm-map-placeholder")) {
+    const realm = element.getAttribute("data-realm") || "ixnay";
+    const mode = element.getAttribute("data-mode") === "static" ? "static" : "interactive";
+    const style = element.getAttribute("data-style") || undefined;
+    const rawTpl = element.getAttribute("data-template");
+    const template =
+      rawTpl === "poster" || rawTpl === "wiki-banner" || rawTpl === "atlas-page" || rawTpl === "locator" || rawTpl === "detail"
+        ? rawTpl
+        : undefined;
+    const title = element.getAttribute("data-title") || undefined;
+    const h = Number(element.getAttribute("data-height"));
+    const height = Number.isFinite(h) && h > 0 ? h : undefined;
+    targets.push({ element, type: "realm-map", data: { realm, mode, style, template, title, height } });
   }
   for (const element of outsideEmbeds(container, ".wikios-stat-placeholder")) {
     targets.push({ element, type: "stat", data: { key: element.getAttribute("data-key") || "" } });

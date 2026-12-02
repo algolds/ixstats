@@ -12,7 +12,7 @@
  *   load one request per layer.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "~/trpc/react";
 import { LAYER_CONFIGS, MAP_LAYER_TYPES, type MapLayerType } from "~/lib/maps/map-config";
@@ -99,9 +99,16 @@ function toMapLayers(
 
 /** @param realm realm slug the map shows (`?realm=`); undefined = the viewer's realm */
 export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number, realm?: string) {
-  const [visibleLayers, setVisibleLayers] = useState<Set<MapLayerType>>(
-    () => new Set(initialLayers ?? DEFAULT_VISIBLE)
+  const baseLayers = useMemo(
+    () => new Set<MapLayerType>(initialLayers ?? DEFAULT_VISIBLE),
+    [initialLayers]
   );
+  const [userOverrides, setUserOverrides] = useState<{
+    realm?: string;
+    layers: Set<MapLayerType>;
+  } | null>(null);
+  const visibleLayers =
+    userOverrides && userOverrides.realm === realm ? userOverrides.layers : baseLayers;
 
   // Level of detail. The first layers are the server's mid-zoom LOD, which is already the most
   // detail the viewer can show below zoom 7. Requesting a coarser globe bucket after the first
@@ -190,14 +197,15 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
 
   const toggleLayer = (layer: MapLayerType) => {
     if (LOCKED_LAYERS.includes(layer)) return;
-    setVisibleLayers((prev) => {
-      const next = new Set(prev);
+    setUserOverrides((prev) => {
+      const current = prev && prev.realm === realm ? prev.layers : baseLayers;
+      const next = new Set(current);
       if (next.has(layer)) {
         next.delete(layer);
       } else {
         next.add(layer);
       }
-      return next;
+      return { realm, layers: next };
     });
   };
 

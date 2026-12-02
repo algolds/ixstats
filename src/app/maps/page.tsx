@@ -28,7 +28,19 @@ import { DraftPreviewBanner } from "~/components/maps/editor/drafts/DraftPreview
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { api } from "~/trpc/react";
 import { isStandaloneClient } from "~/lib/system/standalone-detection";
-import type { MapLayerType } from "~/lib/maps/map-config";
+import { MAP_LAYER_TYPES, type MapLayerType } from "~/lib/maps/map-config";
+import { pickRealmStyle } from "~/lib/maps/realm-map-styles";
+
+const VALID_MAP_LAYERS = new Set<string>(MAP_LAYER_TYPES);
+
+function styleLayersToMapLayerTypes(layers: readonly string[]): MapLayerType[] {
+  const mapped = new Set<MapLayerType>(["background"]);
+  for (const key of layers) {
+    if (key === "labels") mapped.add("country_labels");
+    else if (VALID_MAP_LAYERS.has(key)) mapped.add(key as MapLayerType);
+  }
+  return [...mapped];
+}
 
 const isStandalone = isStandaloneClient();
 
@@ -71,21 +83,31 @@ export default function WorldMapPage() {
 
   const layerParam = searchParams.get("layer") as MapLayerType | null;
   const layersParam = searchParams.get("layers");
-  const initialLayers = useMemo(
-    () =>
-      layersParam
-        ? (["background", ...layersParam.split(",").filter(Boolean)] as MapLayerType[])
-        : layerParam
-          ? (["background", "political", layerParam] as MapLayerType[])
-          : undefined,
-    [layersParam, layerParam]
-  );
+  const styleParam = searchParams.get("style") || undefined;
 
   const embedControls = searchParams.get("controls") === "true";
 
   const realm = searchParams.get("realm") || undefined;
   const previewToken = searchParams.get("preview") || undefined;
   const [mapInstance, setMapInstance] = useState<import("maplibre-gl").Map | null>(null);
+
+  const { data: styleMeta } = api.geoEditor.listMapStyles.useQuery(
+    { realm },
+    { enabled: !layersParam && !layerParam }
+  );
+
+  const initialLayers = useMemo(() => {
+    if (layersParam) {
+      return ["background", ...layersParam.split(",").filter(Boolean)] as MapLayerType[];
+    }
+    if (layerParam) {
+      return ["background", "political", layerParam] as MapLayerType[];
+    }
+    if (!styleMeta) return undefined;
+    if (!styleParam && !styleMeta.defaultStyleId) return undefined;
+    const style = pickRealmStyle(styleMeta.styles, styleParam, styleMeta.defaultStyleId);
+    return styleLayersToMapLayerTypes(style.layers);
+  }, [layersParam, layerParam, styleMeta, styleParam]);
 
   // In embed mode: hide navigation, controls, use full viewport
   const containerClass = isEmbed ? "h-dvh w-dvw" : "h-dvh";
