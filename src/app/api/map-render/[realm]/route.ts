@@ -14,6 +14,8 @@ import {
   checkMapRenderRateLimit,
   computeRenderEtag,
   matchesIfNoneMatch,
+  MAX_RENDER_TEXT_CHARS,
+  RenderBusyError,
   renderRealmMap,
 } from "~/server/modules/maps/map-render";
 
@@ -95,9 +97,9 @@ export async function GET(
       dpi,
       styleId,
       bbox,
-      title: sp.get("title")?.slice(0, 120) || undefined,
-      subtitle: sp.get("subtitle")?.slice(0, 180) || undefined,
-      attribution: sp.has("attribution") ? (sp.get("attribution")?.slice(0, 200) ?? null) : undefined,
+      title: sp.get("title")?.slice(0, MAX_RENDER_TEXT_CHARS) || undefined,
+      subtitle: sp.get("subtitle")?.slice(0, MAX_RENDER_TEXT_CHARS) || undefined,
+      attribution: sp.has("attribution") ? (sp.get("attribution")?.slice(0, MAX_RENDER_TEXT_CHARS) ?? null) : undefined,
       showTitle: parseBool(sp.get("showTitle")),
       showLegend: parseBool(sp.get("legend")),
       showScaleBar: parseBool(sp.get("scale")),
@@ -137,6 +139,12 @@ export async function GET(
 
     return new NextResponse(new Uint8Array(rendered.body), { headers });
   } catch (err) {
+    if (err instanceof RenderBusyError) {
+      return NextResponse.json(
+        { error: "Map renderer is busy, retry shortly" },
+        { status: 503, headers: { "Retry-After": String(err.retryAfterSec), "Cache-Control": "no-store" } }
+      );
+    }
     console.error("[map-render] realm render failed:", err);
     return NextResponse.json(
       { error: "Failed to render map" },

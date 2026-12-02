@@ -6,6 +6,7 @@ import {
   checkMapRenderRateLimit,
   computeRenderEtag,
   matchesIfNoneMatch,
+  RenderBusyError,
   renderNationAutoMap,
 } from "~/server/modules/maps/map-render";
 
@@ -88,6 +89,12 @@ export async function GET(
 
     return new NextResponse(new Uint8Array(rendered.body), { headers });
   } catch (err) {
+    if (err instanceof RenderBusyError) {
+      return NextResponse.json(
+        { error: "Map renderer is busy, retry shortly" },
+        { status: 503, headers: { "Retry-After": String(err.retryAfterSec), "Cache-Control": "no-store" } }
+      );
+    }
     console.error("[map-render] nation render failed:", err);
     return NextResponse.json(
       { error: "Failed to render nation map" },

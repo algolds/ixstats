@@ -6,6 +6,7 @@
 import type { PrismaClient } from "@prisma/client";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { resolveSourceRealmIdForDraft } from "./map-draft-guard";
+import { PromiseCache, withRenderSlot } from "./render-limits";
 
 export type WholeMapCollectionKind =
   | "nation"
@@ -112,12 +113,10 @@ export async function summarizeWholeRealmExport(
       where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
     }),
     db.mapLabel.count({
-      where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }] },
+      where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
     }),
     db.transportRoute?.count
-      ? db.transportRoute.count({
-          where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
-        })
+      ? db.transportRoute.count({ where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }] } })
       : Promise.resolve(0),
   ]);
 
@@ -146,8 +145,33 @@ export async function summarizeWholeRealmExport(
   };
 }
 
-/** Collects every live layer & feature of a realm into a single GeoJSON FeatureCollection. */
+// ponytail: two builds are kept for 60 s; each one is a full-realm GeoJSON held in memory.
+const exportCache = new PromiseCache<WholeMapExportResult>(2, 60_000);
+
+/** Drops cached exports (tests, and after bulk map imports). */
+export function clearWholeMapExportCache(): void {
+  exportCache.clear();
+}
+
+/**
+ * Whole-realm GeoJSON, built once per (realm, mapVersion): concurrent and repeated requests share one build,
+ * and a build runs under the global render concurrency limit.
+ */
 export async function exportWholeRealmGeoJson(
+  db: PrismaClient,
+  realmId: string
+): Promise<WholeMapExportResult> {
+  const versionRow = await db.realm.findUnique({
+    where: { id: realmId },
+    select: { mapVersion: true },
+  });
+  return exportCache.get(`${realmId}:${versionRow?.mapVersion ?? 0}`, () =>
+    withRenderSlot(() => buildWholeRealmGeoJson(db, realmId))
+  );
+}
+
+/** Collects every live layer & feature of a realm into a single GeoJSON FeatureCollection. */
+async function buildWholeRealmGeoJson(
   db: PrismaClient,
   realmId: string
 ): Promise<WholeMapExportResult> {
@@ -248,7 +272,7 @@ export async function exportWholeRealmGeoJson(
         take: 5000,
       }),
       db.mapLabel.findMany({
-        where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }] },
+        where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
         select: {
           id: true,
           countryId: true,
@@ -263,10 +287,9 @@ export async function exportWholeRealmGeoJson(
       }),
       db.transportRoute?.findMany
         ? db.transportRoute.findMany({
-            where: {
-              OR: [{ realmId }, { country: { realmId: countryRealmId } }],
-              status: "approved",
-            },
+            // No status filter: route statuses are planned, under_construction, operational and abandoned (never
+            // "approved"), and the public map (`getAllRoutesGeoJSON`) shows every one of them.
+            where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }] },
             select: {
               id: true,
               countryId: true,

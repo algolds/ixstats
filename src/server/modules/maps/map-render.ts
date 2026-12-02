@@ -19,6 +19,7 @@ import {
 } from "~/lib/maps/export-templates";
 import { resolveRateLimitIdentifier } from "~/server/api/trpc/rate-limit-identity";
 import { getColorForFeature } from "./layer-loader";
+import { PromiseCache, RenderBusyError, withRenderSlot } from "./render-limits";
 import {
   composeMapSvg,
   type MapRenderScene,
@@ -29,10 +30,16 @@ import {
 
 const MAX_RENDER_PX = 4800;
 const RENDER_CACHE_MAX = 48;
+const RENDER_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+/** Free-text title, subtitle and attribution are clamped to this many characters. */
+export const MAX_RENDER_TEXT_CHARS = 120;
 const RENDER_RATE_WINDOW_MS = 60_000;
 const RENDER_RATE_MAX_PER_IP = 60;
 
+export { RenderBusyError, withRenderSlot };
+
 const renderLru = new Map<string, RenderedMapOutput>();
+let renderLruBytes = 0;
 const renderInFlight = new Map<string, Promise<RenderedMapOutput>>();
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
@@ -84,16 +91,38 @@ function lruGet(key: string): RenderedMapOutput | undefined {
   return hit;
 }
 
+function lruDelete(key: string): void {
+  const old = renderLru.get(key);
+  if (!old) return;
+  renderLru.delete(key);
+  renderLruBytes -= old.body.length;
+}
+
 function lruSet(key: string, value: RenderedMapOutput): void {
-  if (renderLru.has(key)) renderLru.delete(key);
+  lruDelete(key);
+  // ponytail: a single output over the byte cap is served but never kept.
+  if (value.body.length > RENDER_CACHE_MAX_BYTES) return;
   renderLru.set(key, value);
-  if (renderLru.size > RENDER_CACHE_MAX) {
+  renderLruBytes += value.body.length;
+  while (renderLru.size > RENDER_CACHE_MAX || renderLruBytes > RENDER_CACHE_MAX_BYTES) {
     const oldest = renderLru.keys().next().value;
-    if (oldest) renderLru.delete(oldest);
+    if (oldest === undefined) break;
+    lruDelete(oldest);
   }
 }
 
-/** Deduplicates inflight renders and caches public renders in a bounded process LRU keyed by ETag. */
+/** Empties the render output cache and the loaded-scene cache (tests, and after bulk map imports). */
+export function clearRenderCaches(): void {
+  renderLru.clear();
+  renderLruBytes = 0;
+  layerSceneCache.clear();
+  placeSceneCache.clear();
+}
+
+/**
+ * Deduplicates inflight renders and caches public renders in a process LRU keyed by ETag (bounded by entries and bytes).
+ * Renders run under the global concurrency limit and reject with `RenderBusyError` when its queue is full.
+ */
 export async function cachedRender(
   cacheKey: string,
   cacheable: boolean,
@@ -105,7 +134,8 @@ export async function cachedRender(
   }
   const pending = renderInFlight.get(cacheKey);
   if (pending) return pending;
-  const job = produce()
+  // Only the actual render waits for a slot, so cache hits and deduped callers never queue.
+  const job = withRenderSlot(produce)
     .then((out) => {
       if (cacheable) lruSet(cacheKey, out);
       return out;
@@ -255,6 +285,60 @@ export async function encodeSvgOutput(
   return { body: pdf, contentType: "application/pdf" };
 }
 
+const SCENE_LAYER_TYPES = ["background", "political", "altitudes", "climate", "icecaps", "rivers", "lakes"];
+
+function loadSceneLayers(db: PrismaClient, realmId: string) {
+  return Promise.all([
+    db.mapLayer.findMany({
+      where: { realmId, isActive: true, layerType: { in: SCENE_LAYER_TYPES } },
+      orderBy: [{ layerType: "asc" }, { featureId: "asc" }],
+      select: {
+        layerType: true,
+        featureId: true,
+        displayName: true,
+        countryId: true,
+        centroid: true,
+        properties: true,
+        geometry: true,
+      },
+    }),
+    db.mapLabel.findMany({
+      where: { realmId, countryId: null, status: "approved" },
+      take: 100,
+      select: { text: true, coordinates: true, fontSize: true },
+    }),
+  ]).then(([layers, labels]) => ({ layers, labels }));
+}
+
+function loadScenePlaces(db: PrismaClient, realmId: string, focusCountryId: string | null) {
+  const where = focusCountryId
+    ? { countryId: focusCountryId, status: "approved" }
+    : { country: { realmId }, status: "approved" };
+  return Promise.all([
+    db.subdivision.findMany({
+      where,
+      take: 1500,
+      select: { name: true, color: true, geometry: true },
+    }),
+    db.city.findMany({
+      where,
+      orderBy: [{ isNationalCapital: "desc" }, { population: "desc" }],
+      take: 80,
+      select: { name: true, coordinates: true, isNationalCapital: true },
+    }),
+  ]).then(([subs, cities]) => ({ subs, cities }));
+}
+
+type SceneLayers = Awaited<ReturnType<typeof loadSceneLayers>>;
+type ScenePlaces = Awaited<ReturnType<typeof loadScenePlaces>>;
+
+// ponytail: at most 4 realm-wide layer loads (and 6 place loads) stay in memory for 60 s each.
+const layerSceneCache = new PromiseCache<SceneLayers>(4, 60_000);
+const placeSceneCache = new PromiseCache<ScenePlaces>(6, 60_000);
+
+const clampText = <T extends string | null | undefined>(value: T): T =>
+  typeof value === "string" ? (value.slice(0, MAX_RENDER_TEXT_CHARS) as T) : value;
+
 /** Loads the live map scene for `realmId` and renders SVG, PNG, or PDF. */
 export async function renderRealmMap(
   db: PrismaClient,
@@ -269,9 +353,15 @@ export async function renderRealmMap(
     where: { id: realmId },
     select: { name: true, settings: true, mapVersion: true },
   });
+  const clamped: RenderRealmOptions = {
+    ...options,
+    title: clampText(options.title),
+    subtitle: clampText(options.subtitle),
+    attribution: clampText(options.attribution),
+  };
 
   const settings = parseRealmMapSettings(realm?.settings);
-  const style = pickRealmStyle(settings.savedStyles, options.styleId, settings.defaultStyleId);
+  const style = pickRealmStyle(settings.savedStyles, clamped.styleId, settings.defaultStyleId);
   const neededLayerTypes = new Set<string>(["background", "political"]);
   for (const t of style.layers) {
     if (t === "altitudes" || t === "climate" || t === "icecaps" || t === "rivers" || t === "lakes") {
@@ -280,51 +370,25 @@ export async function renderRealmMap(
   }
   const needsLabels =
     (style.layers.includes("labels") || style.layers.includes("country_labels")) &&
-    !options.locatorMode;
+    !clamped.locatorMode;
   const needsSubs = style.layers.includes("subdivisions") || template === "detail";
-  const needsCities = (style.layers.includes("cities") || template === "detail") && !options.locatorMode;
+  const needsCities = (style.layers.includes("cities") || template === "detail") && !clamped.locatorMode;
 
-  const [rawLayers, rawLabels, rawSubs, rawCities] = await Promise.all([
-    db.mapLayer.findMany({
-      where: { realmId, isActive: true, layerType: { in: [...neededLayerTypes] } },
-      orderBy: [{ layerType: "asc" }, { featureId: "asc" }],
-      select: {
-        layerType: true,
-        featureId: true,
-        displayName: true,
-        countryId: true,
-        centroid: true,
-        properties: true,
-        geometry: true,
-      },
-    }),
-    needsLabels
-      ? db.mapLabel.findMany({
-          where: { realmId, countryId: null, status: "approved" },
-          take: 100,
-          select: { text: true, coordinates: true, fontSize: true },
-        })
-      : Promise.resolve([]),
-    needsSubs
-      ? db.subdivision.findMany({
-          where: options.focusCountryId
-            ? { countryId: options.focusCountryId, status: "approved" }
-            : { country: { realmId }, status: "approved" },
-          take: 1500,
-          select: { name: true, color: true, geometry: true },
-        })
-      : Promise.resolve([]),
-    needsCities
-      ? db.city.findMany({
-          where: options.focusCountryId
-            ? { countryId: options.focusCountryId, status: "approved" }
-            : { country: { realmId }, status: "approved" },
-          orderBy: [{ isNationalCapital: "desc" }, { population: "desc" }],
-          take: 80,
-          select: { name: true, coordinates: true, isNationalCapital: true },
-        })
-      : Promise.resolve([]),
+  // The heavy DB reads depend only on (realm, mapVersion), never on output options, so variants and the
+  // per-nation locator maps share one load. A focused country's places are small and read directly.
+  const sceneKey = `${realmId}:${realm?.mapVersion ?? 0}`;
+  const focus = clamped.focusCountryId ?? null;
+  const needsPlaces = needsSubs || needsCities;
+  const [sceneLayers, scenePlaces] = await Promise.all([
+    layerSceneCache.get(sceneKey, () => loadSceneLayers(db, realmId)),
+    needsPlaces
+      ? placeSceneCache.get(`${sceneKey}:${focus ?? "*"}`, () => loadScenePlaces(db, realmId, focus))
+      : Promise.resolve<ScenePlaces>({ subs: [], cities: [] }),
   ]);
+  const rawLayers = sceneLayers.layers.filter((l) => neededLayerTypes.has(l.layerType));
+  const rawLabels = needsLabels ? sceneLayers.labels : [];
+  const rawSubs = needsSubs ? scenePlaces.subs : [];
+  const rawCities = needsCities ? scenePlaces.cities : [];
 
   const nationLabels: RenderLabelFeature[] = [];
   const layers: RenderLayerFeature[] = rawLayers.flatMap((row) => {
@@ -392,23 +456,23 @@ export async function renderRealmMap(
   const svg = composeMapSvg(scene, {
     template,
     style,
-    bbox: options.bbox,
-    highlightFeatureId: options.highlightFeatureId,
-    locatorMode: options.locatorMode,
-    title: options.title,
-    subtitle: options.subtitle,
-    attribution: options.attribution !== undefined ? options.attribution : settings.attribution,
-    showTitle: options.showTitle,
-    showLegend: options.showLegend,
-    showScaleBar: options.showScaleBar,
-    showCompass: options.showCompass,
-    showInset: options.showInset,
+    bbox: clamped.bbox,
+    highlightFeatureId: clamped.highlightFeatureId,
+    locatorMode: clamped.locatorMode,
+    title: clamped.title,
+    subtitle: clamped.subtitle,
+    attribution: clamped.attribution !== undefined ? clamped.attribution : settings.attribution,
+    showTitle: clamped.showTitle,
+    showLegend: clamped.showLegend,
+    showScaleBar: clamped.showScaleBar,
+    showCompass: clamped.showCompass,
+    showInset: clamped.showInset,
   });
 
   const encoded = await encodeSvgOutput(svg, format, template, dpi);
   const etag = computeRenderEtag(realmId, realm?.mapVersion ?? 0, {
     style: style.id,
-    options,
+    options: clamped,
   });
 
   return {

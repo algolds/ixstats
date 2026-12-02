@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "~/server/db";
 import { PRIVATE_TILE_CACHE, resolveTileRealm } from "~/server/modules/maps/realm-tile-access";
-import { checkMapRenderRateLimit, matchesIfNoneMatch } from "~/server/modules/maps/map-render";
+import {
+  checkMapRenderRateLimit,
+  matchesIfNoneMatch,
+  RenderBusyError,
+} from "~/server/modules/maps/map-render";
 import { exportWholeRealmGeoJson } from "~/server/modules/maps/whole-map-export";
 
 export const dynamic = "force-dynamic";
@@ -73,6 +77,12 @@ export async function GET(
       },
     });
   } catch (err) {
+    if (err instanceof RenderBusyError) {
+      return NextResponse.json(
+        { error: "Map renderer is busy, retry shortly" },
+        { status: 503, headers: { "Retry-After": String(err.retryAfterSec), "Cache-Control": "no-store" } }
+      );
+    }
     console.error("[map-render] export.geojson failed:", err);
     return NextResponse.json(
       { error: "Failed to export GeoJSON" },
