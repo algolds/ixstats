@@ -21,9 +21,10 @@
  * When running on maps.ixwiki.com, renders full-screen (standalone mode).
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { MapContainer } from "~/components/maps/core/MapContainer";
+import { DraftPreviewBanner } from "~/components/maps/editor/drafts/DraftPreviewBanner";
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { api } from "~/trpc/react";
 import { isStandaloneClient } from "~/lib/system/standalone-detection";
@@ -83,12 +84,15 @@ export default function WorldMapPage() {
   const embedControls = searchParams.get("controls") === "true";
 
   const realm = searchParams.get("realm") || undefined;
+  const previewToken = searchParams.get("preview") || undefined;
+  const [mapInstance, setMapInstance] = useState<import("maplibre-gl").Map | null>(null);
 
   // In embed mode: hide navigation, controls, use full viewport
   const containerClass = isEmbed ? "h-dvh w-dvw" : "h-dvh";
 
   return (
     <div className={`relative ${containerClass}`} data-maps-page>
+      <DraftPreviewBanner realm={realm} previewToken={previewToken} map={mapInstance} />
       <MapContainer
         showControls={embedControls || !isEmbed}
         showTools={!isEmbed}
@@ -101,6 +105,8 @@ export default function WorldMapPage() {
         initialBearing={angle("bearing")}
         initialLayers={initialLayers}
         realm={realm}
+        hideEditButtons={!!previewToken}
+        onMapReady={setMapInstance}
       />
     </div>
   );

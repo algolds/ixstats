@@ -39,6 +39,8 @@ export interface OutlinePanelProps {
   onViewChange?: (view: OutlineView) => void;
   /** Runs after a Revert in History so the editor refreshes open features */
   onReverted?: (bbox: [number, number, number, number] | null) => void;
+  /** Opens the Drafts, checkpoints & compare sheet from the History tab */
+  onOpenCheckpoints?: () => void;
 }
 
 /**
@@ -60,6 +62,7 @@ export function OutlinePanel(props: OutlinePanelProps) {
     view: controlledView,
     onViewChange,
     onReverted,
+    onOpenCheckpoints,
   } = props;
   const [uncontrolledView, setUncontrolledView] = useState<OutlineView>("map");
   const view = controlledView ?? uncontrolledView;
@@ -109,6 +112,7 @@ export function OutlinePanel(props: OutlinePanelProps) {
                 : null
             }
             onReverted={onReverted}
+            onOpenCheckpoints={onOpenCheckpoints}
           />
         ) : atRealm ? (
           <RealmOutline

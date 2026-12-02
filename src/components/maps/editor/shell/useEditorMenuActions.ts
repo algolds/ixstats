@@ -13,6 +13,8 @@ import type { MenuAction } from "./EditorMoreMenu";
 interface MenuHandlers {
   onImport: () => void;
   onShowShortcuts: () => void;
+  onOpenDrafts?: () => void;
+  onOpenCompare?: () => void;
 }
 
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
@@ -109,6 +111,14 @@ export function useEditorMenuActions(
   const items: MenuAction[] = [];
   if (hasNation || realmSlug) items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
   if (hasNation) items.push({ id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON });
+  if (isWorldMode && display?.canEdit) {
+    if (handlers.onOpenDrafts) {
+      items.push({ id: "drafts-checkpoints", label: "Drafts & checkpoints…", onSelect: handlers.onOpenDrafts });
+    }
+    if (handlers.onOpenCompare) {
+      items.push({ id: "compare-map", label: "Compare with past…", onSelect: handlers.onOpenCompare });
+    }
+  }
   if (isWorldMode && realmSlug) {
     items.push({ id: "default-view", label: "Save current view as default", onSelect: () => saveView(realmSlug) });
   }

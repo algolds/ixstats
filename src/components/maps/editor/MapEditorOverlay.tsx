@@ -43,6 +43,7 @@ import { readOutlineCollapsed, writeOutlineCollapsed } from "~/lib/maps/editor/o
 import { useEditorMenuActions } from "./shell/useEditorMenuActions";
 import { OutlinePanel, type OutlineView } from "./outline/OutlinePanel";
 import { ImportSheet, useImportParam } from "./import/ImportSheet";
+import { useEditorDrafts } from "./drafts/EditorDraftsHost";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 
@@ -131,11 +132,19 @@ export default function MapEditorOverlay({
     onStepped: refreshAfterRevert,
   });
   const highlight = useOutlineHoverHighlight(() => (isWorldMode ? sharedWorldMap : mapRef.current?.getMap()));
+  const drafts = useEditorDrafts({
+    isWorldMode,
+    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    onFitBBox: fitBBox,
+    onMapChanged: refreshAfterRevert,
+  });
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const importParam = useImportParam();
   const menu = useEditorMenuActions(state, mapRef, {
     onImport: importParam.show,
     onShowShortcuts: () => state.setShowShortcuts(true),
+    onOpenDrafts: () => drafts.openSheet("drafts"),
+    onOpenCompare: () => drafts.openSheet("compare"),
   });
 
   const leaveShape = async () => {
@@ -327,7 +336,8 @@ export default function MapEditorOverlay({
   const title = featureName ?? (isWorldMode ? (nationName ?? realmName) : countryTitle(state, countryId));
 
   const topBar = (
-    <EditorTopBar
+    <>
+      <EditorTopBar
         title={title}
         crumbs={crumbs}
         savedAt={lastSavedAt}
@@ -356,6 +366,8 @@ export default function MapEditorOverlay({
         }
         menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}
       />
+      {drafts.banner}
+    </>
   );
 
   return (
@@ -436,6 +448,9 @@ export default function MapEditorOverlay({
                 refreshAfterRevert();
                 if (bbox) fitBBox(bbox);
               }}
+              onOpenCheckpoints={
+                isWorldMode && display?.canEdit ? () => drafts.openSheet("checkpoints") : undefined
+              }
             />
           }
           inspector={<div className="h-full overflow-y-auto">{inspector}</div>}
@@ -448,6 +463,7 @@ export default function MapEditorOverlay({
           onImportRegions={() => editor.setMode("import-provinces")}
           onImportGeoJSON={() => importInputRef.current?.click()}
         />
+        {drafts.dialogs}
         <CursorTerrainProbe />
         <EditorConfirmHost />
 

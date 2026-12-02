@@ -34,13 +34,15 @@ interface HistoryListProps {
   nation?: { id: string; name: string } | null;
   /** Runs after a Revert succeeds so the editor refreshes open features and optionally fits the changed area */
   onReverted?: (bbox: [number, number, number, number] | null) => void;
+  /** Opens the Checkpoints & Compare sheet (world editor only) */
+  onOpenCheckpoints?: () => void;
 }
 
 /**
  * The realm map's History and undo timeline: saved edits newest first, grouped by day. "You are here" sits above the
  * edit Undo would act on; undone edits are greyed. Filters run on the server.
  */
-export function HistoryList({ nation, onReverted }: HistoryListProps) {
+export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryListProps) {
   const realm = useMapRealm();
   const notify = useNotify();
   const utils = api.useUtils();
@@ -105,6 +107,11 @@ export function HistoryList({ nation, onReverted }: HistoryListProps) {
           </Button>
         )}
       </div>
+      {onOpenCheckpoints && (
+        <Button variant="secondary" size="xs" className="w-full" onClick={onOpenCheckpoints}>
+          Drafts, checkpoints &amp; compare…
+        </Button>
+      )}
     </div>
   );
 
