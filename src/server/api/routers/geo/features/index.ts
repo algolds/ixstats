@@ -22,6 +22,7 @@ import { geoFeaturesStoryPinsRouter } from "./storyPins";
 import { geoFeaturesStorylinesRouter } from "./storylines";
 import { geoFeaturesLabelsRouter } from "./labels";
 import { geoFeaturesRealmLabelsRouter } from "./realm-labels";
+import { geoFeaturesRealmHydrologyRouter } from "./realm-hydrology-routes";
 import { geoFeaturesNamedFeaturesRouter } from "./namedFeatures";
 
 export const geoFeaturesRouter = mergeRouters(
@@ -32,5 +33,6 @@ export const geoFeaturesRouter = mergeRouters(
   geoFeaturesStorylinesRouter,
   geoFeaturesLabelsRouter,
   geoFeaturesRealmLabelsRouter,
+  geoFeaturesRealmHydrologyRouter,
   geoFeaturesNamedFeaturesRouter
 );

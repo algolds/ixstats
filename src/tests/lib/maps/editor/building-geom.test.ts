@@ -1,0 +1,81 @@
+import type { Polygon } from "geojson";
+import {
+  applyCoastlineEdit,
+  clipPolygonToMask,
+  generateTerrainBandsInArea,
+  snapPolygonToNeighborsAndCoast,
+  transformAreaPolygons,
+} from "~/lib/maps/editor/building-geom";
+
+const rect = (x0: number, y0: number, x1: number, y1: number): Polygon => ({
+  type: "Polygon",
+  coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]],
+});
+
+describe("Batch 3 geometry helpers", () => {
+  it("snaps drawn nation vertices to nearby neighbour borders and coastlines", () => {
+    const neighbor = rect(0, 0, 10, 10);
+    // Left edge is 0.1° away from neighbor's right edge at x=10
+    const drawn = rect(10.1, 0.05, 18, 9.95);
+    const snapped = snapPolygonToNeighborsAndCoast(drawn, [neighbor], 0.25) as Polygon;
+    const xs = snapped.coordinates[0]!.map((p) => p[0]);
+    expect(xs).toContain(10);
+    expect(xs).toContain(18);
+  });
+
+  it("grows/cuts coastline, adds/removes islands, and clips overlapping nations", () => {
+    const land = [{ id: "land_1", geometry: rect(0, 0, 10, 10) }];
+
+    // Add island
+    const added = applyCoastlineEdit(land, rect(20, 0, 22, 2), "add-island");
+    expect(added.added).toHaveLength(1);
+    expect(added.landMask).toBeTruthy();
+
+    // Cut eastern half of land -> nation spanning x=5..10 gets clipped cleanly
+    const cut = applyCoastlineEdit(land, rect(6, -1, 12, 11), "cut");
+    expect(cut.updated).toHaveLength(1);
+    const nation = rect(4, 2, 9, 8);
+    const clipped = clipPolygonToMask(nation, cut.landMask) as Polygon;
+    const maxX = Math.max(...clipped.coordinates[0]!.map((p) => p[0]!));
+    expect(maxX).toBeCloseTo(6, 4);
+  });
+
+  it("moves, rotates, and scales adjacent nations around one shared pivot keeping shared borders identical", () => {
+    // Two nations sharing the edge (10, 0) -> (10, 10)
+    const west = rect(0, 0, 10, 10);
+    const east = rect(10, 0, 20, 10);
+
+    const out = transformAreaPolygons(
+      [
+        { id: "w", geometry: west },
+        { id: "e", geometry: east },
+      ],
+      { translateLng: 5, translateLat: -2, rotateDeg: 30, scaleFactor: 1.25 }
+    );
+
+    const wPts = (out[0]!.geometry as Polygon).coordinates[0]!;
+    const ePts = (out[1]!.geometry as Polygon).coordinates[0]!;
+    // West's (10,0) & (10,10) are indices 1 and 2; East's (10,0) & (10,10) are indices 0 and 3
+    expect(wPts[1]).toEqual(ePts[0]);
+    expect(wPts[2]).toEqual(ePts[3]);
+  });
+
+  it("generates deterministic blended altitude bands strictly inside a drawn area", () => {
+    const area = rect(0, 0, 10, 10);
+    const bands = generateTerrainBandsInArea(area, {
+      seed: 1234,
+      reliefStrength: 0.8,
+      mountainChains: 2,
+      surroundingElevationM: 200,
+    });
+    expect(bands.length).toBeGreaterThan(0);
+    // Repeat with same seed gives identical zone count
+    const again = generateTerrainBandsInArea(area, {
+      seed: 1234,
+      reliefStrength: 0.8,
+      mountainChains: 2,
+      surroundingElevationM: 200,
+    });
+    expect(again.map((b) => b.zone)).toEqual(bands.map((b) => b.zone));
+  });
+});

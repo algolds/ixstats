@@ -712,7 +712,9 @@ model Peak {
 
 model NamedRiver {
   id              String                   @id @default(cuid())
-  countryId       String
+  /// Nation-owned river (`countryId` set) or realm-owned border-crossing river (`countryId: null`, `realmId` set).
+  countryId       String?
+  realmId         String?
   name            String
   geometry        Json                     // GeoJSON LineString
   lengthKm        Float?
@@ -727,9 +729,10 @@ model NamedRiver {
   createdAt       DateTime                 @default(now())
   updatedAt       DateTime                 @updatedAt
   geom_postgis    Unsupported("geometry")?
-  country         Country                  @relation("CountryNamedRivers", fields: [countryId], references: [id], onDelete: Cascade)
+  country         Country?                 @relation("CountryNamedRivers", fields: [countryId], references: [id], onDelete: Cascade)
 
   @@index([countryId, status])
+  @@index([realmId, status])
   @@index([status, createdAt])
   @@index([geom_postgis], map: "idx_named_river_geom", type: Gist)
   @@map("named_rivers")
@@ -737,7 +740,9 @@ model NamedRiver {
 
 model NamedLake {
   id              String                   @id @default(cuid())
-  countryId       String
+  /// Nation-owned lake (`countryId` set) or realm-owned border-crossing lake (`countryId: null`, `realmId` set).
+  countryId       String?
+  realmId         String?
   name            String
   geometry        Json                     // GeoJSON Polygon
   areaSqKm        Float?
@@ -753,9 +758,10 @@ model NamedLake {
   createdAt       DateTime                 @default(now())
   updatedAt       DateTime                 @updatedAt
   geom_postgis    Unsupported("geometry")?
-  country         Country                  @relation("CountryNamedLakes", fields: [countryId], references: [id], onDelete: Cascade)
+  country         Country?                 @relation("CountryNamedLakes", fields: [countryId], references: [id], onDelete: Cascade)
 
   @@index([countryId, status])
+  @@index([realmId, status])
   @@index([status, createdAt])
   @@index([geom_postgis], map: "idx_named_lake_geom", type: Gist)
   @@map("named_lakes")
