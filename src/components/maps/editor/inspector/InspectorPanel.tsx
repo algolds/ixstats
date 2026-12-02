@@ -14,6 +14,10 @@ import { MultiSelectionInspector } from "./MultiSelectionInspector";
 import { NationInspector } from "./NationInspector";
 import { PlacementInspector } from "./PlacementInspector";
 import { RealmLabelInspector, type LabelFocus } from "./RealmLabelInspector";
+import { RequestInspector } from "./RequestInspector";
+
+/** What the inspector was asked to show besides the selection: a realm label, or a player request. */
+export type InspectorFocus = LabelFocus | { kind: "request"; id: string };
 
 const TransportPropertyForm = dynamic(
   () => import("../properties/TransportPropertyForm").then((m) => m.TransportPropertyForm),
@@ -168,9 +172,10 @@ function RouteTool({ state }: { state: MapEditorOverlayReturnState }) {
 interface InspectorPanelProps {
   state: MapEditorOverlayReturnState;
   /** A realm label being added or edited; shown until something else is selected */
-  labelFocus: LabelFocus | null;
+  labelFocus: InspectorFocus | null;
   labelsRealm: string | null;
-  onLabelFocus: (focus: LabelFocus | null) => void;
+  onLabelFocus: (focus: InspectorFocus | null) => void;
+  map: import("maplibre-gl").Map | null;
   mapCentre: () => [number, number] | null;
   enabled: (slot: ToolSlotId) => boolean;
   onPickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
@@ -189,11 +194,22 @@ export function InspectorPanel(props: InspectorPanelProps) {
   const placing = formKindForMode(editor.mode);
   if (placing) return <PlacementInspector key={placing} editor={editor} kind={placing} />;
   if (editor.selectedFeature) return <SelectedFeature state={state} feature={editor.selectedFeature} />;
-  if (props.labelFocus && props.labelsRealm) {
+  if (props.labelFocus?.kind === "request" && props.labelsRealm) {
+    return (
+      <RequestInspector
+        realm={props.labelsRealm}
+        requestId={props.labelFocus.id}
+        map={props.map}
+        onDone={() => props.onLabelFocus(null)}
+      />
+    );
+  }
+  const focus = props.labelFocus;
+  if (focus && focus.kind !== "request" && props.labelsRealm) {
     return (
       <RealmLabelInspector
         realm={props.labelsRealm}
-        focus={props.labelFocus}
+        focus={focus}
         centre={props.mapCentre}
         onDone={props.onLabelFocus}
       />

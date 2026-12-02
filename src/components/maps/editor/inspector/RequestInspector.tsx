@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { bbox } from "@turf/bbox";
+import { feature as toFeature } from "@turf/helpers";
+import type { MultiPolygon, Polygon } from "geojson";
+import { MailIn } from "iconoir-react";
+import { Button } from "~/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { Label } from "~/components/ui/label";
+import { Textarea } from "~/components/ui/textarea";
+import { useNotify } from "~/hooks/useNotify";
+import { api } from "~/trpc/react";
+import { invalidateMapViews } from "../hooks/state/geo-invalidation";
+
+const SOURCE = "editor-request-preview";
+type Area = Polygon | MultiPolygon;
+
+const proposedShape = (data: object | null): Area | null => {
+  const g = (data as { geometry?: { type?: string } } | null)?.geometry;
+  return g?.type === "Polygon" || g?.type === "MultiPolygon" ? (g as Area) : null;
+};
+
+/** Draws the requested outline on the map (dashed, in the tint) while the request is open. */
+function useRequestPreview(map: MapLibreMap | null, shape: Area | null) {
+  useEffect(() => {
+    if (!map || !shape) return;
+    const tint = getComputedStyle(document.documentElement).getPropertyValue("--color-tint").trim() || "#2f6fb0";
+    map.addSource(SOURCE, { type: "geojson", data: toFeature(shape) });
+    map.addLayer({ id: SOURCE, type: "line", source: SOURCE, paint: { "line-color": tint, "line-width": 2.5, "line-dasharray": [2, 1.5] } });
+    return () => {
+      if (map.getLayer(SOURCE)) map.removeLayer(SOURCE);
+      if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+    };
+  }, [map, shape]);
+}
+
+interface RequestInspectorProps {
+  realm: string;
+  requestId: string;
+  map: MapLibreMap | null;
+  onDone: () => void;
+}
+
+/** A player's map edit request: who asks for what, the requested outline on the map, and Approve or Reject. */
+export function RequestInspector({ realm, requestId, map, onDone }: RequestInspectorProps) {
+  const notify = useNotify();
+  const utils = api.useUtils();
+  const [note, setNote] = useState("");
+  const { data: queue = [] } = api.geoEditor.realmEditQueue.useQuery({ realm });
+  const request = queue.find((r) => r.id === requestId);
+  const shape = proposedShape((request?.proposedData as object | null) ?? null);
+  useRequestPreview(map, shape);
+  const settled = (verb: string) => () => {
+    void utils.geoEditor.realmEditQueue.invalidate();
+    invalidateMapViews(utils, { list: true });
+    notify.success(`Request ${verb}`);
+    onDone();
+  };
+  const onError = (error: { message: string }) => notify.error("Could not review the request", error.message);
+  const approve = api.geoEditor.realmApproveEdit.useMutation({ onSuccess: settled("approved"), onError });
+  const reject = api.geoEditor.realmRejectEdit.useMutation({ onSuccess: settled("rejected"), onError });
+
+  if (!request) return <p className="text-footnote text-label-secondary p-4">This request was already reviewed.</p>;
+  const busy = approve.isPending || reject.isPending;
+  const input = { realm, editId: requestId, reviewNote: note.trim() || undefined };
+  return (
+    <Card content="input" className="m-3">
+      <CardHeader>
+        <CardTitle icon={<MailIn />}>{request.countryName}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-callout text-label">
+          Asks to change {request.editType === "border_adjust" ? "its border" : `a ${request.editType}`} ·{" "}
+          {new Date(request.createdAt).toLocaleDateString()}
+        </p>
+        {shape && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const [w, s, e, n] = bbox(toFeature(shape));
+              map?.fitBounds([w, s, e, n], { padding: 80 });
+            }}
+          >
+            Show the requested outline
+          </Button>
+        )}
+        <div className="space-y-1">
+          <Label htmlFor="review-note" className="text-subhead">
+            Note to the player
+          </Label>
+          <Textarea id="review-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={() => reject.mutate(input)}>
+            Reject
+          </Button>
+          <Button disabled={busy} onClick={() => approve.mutate(input)}>
+            Approve
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

@@ -7,7 +7,7 @@ import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { AutoMatchReviewDialog } from "../components/AutoMatchReviewDialog";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
 import { api } from "~/trpc/react";
-import { realmAttention, type AttentionItem } from "~/lib/maps/editor/attention";
+import { realmAttention, requestAttention, type AttentionItem } from "~/lib/maps/editor/attention";
 import { splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
@@ -23,6 +23,7 @@ interface RealmOutlineProps {
   onSelectNation: (nation: SelectedCountry) => void;
   onFlyTo: (lng: number, lat: number) => void;
   onSelectLabel: (id: string) => void;
+  onSelectRequest: (id: string) => void;
 }
 
 const Swatch = ({ colour }: { colour: string }) => (
@@ -102,10 +103,17 @@ function LinkingActions({ state }: { state: MapEditorOverlayReturnState }) {
 }
 
 /** The outline's top level: what needs attention, the realm's nations and unclaimed shapes, and its labels. */
-export function RealmOutline({ state, filter, labelsRealm, onSelectNation, onFlyTo, onSelectLabel }: RealmOutlineProps) {
+/** The realm's pending player requests, for its map editors only. */
+function useRealmRequests(realm: string | null) {
+  const { data = [] } = api.geoEditor.realmEditQueue.useQuery({ realm: realm ?? undefined }, { enabled: !!realm });
+  return realm ? data : [];
+}
+
+export function RealmOutline(props: RealmOutlineProps) {
+  const { state, filter, labelsRealm, onSelectNation, onFlyTo, onSelectLabel, onSelectRequest } = props;
   const nations: Nation[] = state.featureList ?? [];
   const { claimed, unclaimed } = splitNations(nations, filter);
-  const attention = realmAttention(state.validationData);
+  const attention = [...requestAttention(useRealmRequests(labelsRealm)), ...realmAttention(state.validationData)];
   const nationFor = (item: AttentionItem) =>
     nations.find((n) => n.featureId === item.featureId || (!!item.countryId && n.countryId === item.countryId));
 
@@ -113,8 +121,9 @@ export function RealmOutline({ state, filter, labelsRealm, onSelectNation, onFly
     <FacetList variant="plain" className="py-2">
       <AttentionList
         items={attention}
-        canSelect={(item) => !!nationFor(item)}
+        canSelect={(item) => !!item.requestId || !!nationFor(item)}
         onSelect={(item) => {
+          if (item.requestId) return onSelectRequest(item.requestId);
           const nation = nationFor(item);
           if (nation) onSelectNation(nation);
         }}

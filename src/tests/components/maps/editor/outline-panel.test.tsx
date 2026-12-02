@@ -9,7 +9,16 @@ jest.mock("~/components/maps/core/hooks/useRealmMapDisplay", () => ({
 }));
 jest.mock("~/components/maps/core/MapRealmContext", () => ({ useMapRealm: () => "ostrava" }));
 jest.mock("~/trpc/react", () => ({
-  api: { geoFeatures: { listRealmLabels: { useQuery: () => ({ data: [] }) } } },
+  api: {
+    geoFeatures: { listRealmLabels: { useQuery: () => ({ data: [] }) } },
+    geoEditor: {
+      realmEditQueue: {
+        useQuery: (_input: object, opts: { enabled: boolean }) => ({
+          data: opts.enabled ? [{ id: "q1", countryName: "Caphiria", editType: "border_adjust" }] : [],
+        }),
+      },
+    },
+  },
 }));
 
 const nation = (featureId: string, displayName: string, countryId: string | null) => ({
@@ -66,9 +75,14 @@ function makeState(patch: Partial<Record<string, unknown>>) {
   } as unknown as MapEditorOverlayReturnState;
 }
 
-const renderPanel = (state: MapEditorOverlayReturnState, onSelectNation = jest.fn()) =>
+const renderPanel = (
+  state: MapEditorOverlayReturnState,
+  onSelectNation = jest.fn(),
+  onSelectRequest = jest.fn(),
+  labelsRealm: string | null = null
+) =>
   render(
-    <OutlinePanel state={state} filter="" labelsRealm={null} onSelectNation={onSelectNation} onFlyTo={jest.fn()} onSelectLabel={jest.fn()} />
+    <OutlinePanel state={state} filter="" labelsRealm={labelsRealm} onSelectNation={onSelectNation} onFlyTo={jest.fn()} onSelectLabel={jest.fn()} onSelectRequest={onSelectRequest} />
   );
 
 describe("editor outline", () => {
@@ -112,5 +126,12 @@ describe("editor outline", () => {
   it("has no way back to the nation list in the country editor", () => {
     renderPanel(makeState({ isWorldMode: false, activeCountryId: "c1" }));
     expect(screen.queryByRole("button", { name: "All nations" })).not.toBeInTheDocument();
+  });
+
+  it("lists players' requests for the realm's map editors and opens one", () => {
+    const onSelectRequest = jest.fn();
+    renderPanel(makeState({}), jest.fn(), onSelectRequest, "ostrava");
+    fireEvent.click(screen.getByRole("button", { name: "Caphiria asks to change its border" }));
+    expect(onSelectRequest).toHaveBeenCalledWith("q1");
   });
 });

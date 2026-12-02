@@ -10,7 +10,7 @@ import { useIsMobile } from "~/hooks/useIsMobile";
 import { EditorCanvas } from "./components/EditorCanvas";
 import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
 import { InspectorPanel } from "./inspector/InspectorPanel";
-import type { LabelFocus } from "./inspector/RealmLabelInspector";
+import type { InspectorFocus } from "./inspector/InspectorPanel";
 import { CursorTerrainProbe } from "./components/CursorTerrainProbe";
 import { EditorConfirmHost, confirmEditorAction } from "./components/EditorConfirmDialog";
 import { useGeoJsonTransfer } from "./components/useGeoJsonTransfer";
@@ -89,7 +89,7 @@ export default function MapEditorOverlay({
   const [brushRadius, setBrushRadius] = useState(20);
   const [brushTargetId, setBrushTargetId] = useState<string | null>(null);
   // A realm label being added or edited, kept with the nation selected then: picking another nation drops it
-  const [labelFocus, setLabelFocus] = useState<{ focus: LabelFocus; nationAt: string | null } | null>(null);
+  const [labelFocus, setLabelFocus] = useState<{ focus: InspectorFocus; nationAt: string | null } | null>(null);
   // Shared world-map instance: stays mounted across shape editing so the border editor attaches to it.
   const [sharedWorldMap, setSharedWorldMap] = useState<import("maplibre-gl").Map | null>(
     () => initialMapInstance ?? null
@@ -102,7 +102,7 @@ export default function MapEditorOverlay({
   const nationNow = state.mapSelectedCountry?.featureId ?? null;
   const shownLabel =
     labelFocus && labelFocus.nationAt === nationNow && !editor.selectedFeature ? labelFocus.focus : null;
-  const focusLabel = (focus: LabelFocus | null) => setLabelFocus(focus ? { focus, nationAt: nationNow } : null);
+  const focusLabel = (focus: InspectorFocus | null) => setLabelFocus(focus ? { focus, nationAt: nationNow } : null);
   const rail = useToolRail(state, isMobile, {
     canLabel: !!labelsRealm,
     placingLabel: shownLabel?.kind === "new" && editor.mode === "view" && activeEditorMode !== "border_edit",
@@ -175,6 +175,7 @@ export default function MapEditorOverlay({
     <InspectorPanel
       state={state}
       labelFocus={shownLabel}
+      map={sharedWorldMap}
       labelsRealm={labelsRealm}
       onLabelFocus={focusLabel}
       mapCentre={() => {
@@ -333,6 +334,7 @@ export default function MapEditorOverlay({
               onSelectNation={(nation) => void selectNation(nation)}
               onFlyTo={flyTo}
               onSelectLabel={(id) => focusLabel({ kind: "label", id })}
+              onSelectRequest={(id) => focusLabel({ kind: "request", id })}
             />
           }
           inspector={<div className="h-full overflow-y-auto">{inspector}</div>}

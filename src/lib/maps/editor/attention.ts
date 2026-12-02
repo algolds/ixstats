@@ -29,6 +29,8 @@ export interface AttentionItem {
   label: string;
   featureId?: string;
   countryId?: string;
+  /** A player's map edit request waiting for review */
+  requestId?: string;
 }
 
 interface ValidationIssue {
@@ -43,6 +45,25 @@ interface LinkedPair {
   countryName: string;
   featureId: string;
   featureName: string;
+}
+
+const REQUEST_SUBJECTS: Record<string, string> = {
+  border_adjust: "its border",
+  subdivision: "a region",
+  city: "a city",
+  poi: "a place",
+};
+
+/** Pending player requests for this realm, newest first as the server sends them. */
+export function requestAttention(
+  requests: readonly { id: string; countryName: string; editType: string }[]
+): AttentionItem[] {
+  return requests.map((r) => ({
+    id: `request:${r.id}`,
+    kind: "request" as const,
+    label: `${r.countryName} asks to change ${REQUEST_SUBJECTS[r.editType] ?? "the map"}`,
+    requestId: r.id,
+  }));
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

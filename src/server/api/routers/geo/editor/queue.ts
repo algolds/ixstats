@@ -1,6 +1,15 @@
 import { z } from "zod";
 import type { MapEditRequest, PrismaClient } from "@prisma/client";
-import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
+import {
+  createTRPCRouter,
+  adminProcedure,
+  protectedProcedure,
+  rateLimitedMutationProcedure,
+} from "~/server/api/trpc";
+import { realmScopeInput } from "~/lib/realms/realm-ids";
+import { editableMapRealmId } from "~/server/api/trpc/realm-scope";
+import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
+import { withMapChange, type LoggedTable } from "~/server/modules/maps/map-change-log";
 import { TRPCError } from "@trpc/server";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
@@ -292,6 +301,75 @@ function recordReview(
   });
 }
 
+/** Applies and approves a pending request (site admins and a realm's map editors share this path). */
+async function approveEditRequest(
+  db: PrismaClient,
+  input: { editId: string; reviewNote?: string },
+  reviewerId: string
+) {
+  const edit = await loadPendingEdit(db, input.editId);
+  const table = LOGGED_TABLES[edit.editType];
+  await withMapChange(
+    db,
+    {
+      realmId: edit.realmId ?? DEFAULT_REALM_ID,
+      userId: reviewerId,
+      countryId: edit.countryId,
+      kind: "request-approved",
+      summary: `Approved a ${edit.editType.replace("_", " ")} request`,
+    },
+    table && edit.targetId ? [{ table, id: edit.targetId }] : [],
+    async () => ({ result: await applyApproval(db, edit, input, reviewerId) })
+  );
+  await recordReview(db, input, "approved", reviewerId);
+  return { id: input.editId, status: "approved" as const };
+}
+
+/** The rows an approved request changes, by its type (created rows are not known in advance and are not logged). */
+const LOGGED_TABLES: Partial<Record<string, LoggedTable>> = {
+  border_adjust: "MapLayer",
+  subdivision: "Subdivision",
+  city: "City",
+  poi: "PointOfInterest",
+};
+
+async function applyApproval(
+  db: PrismaClient,
+  edit: MapEditRequest,
+  input: { editId: string; reviewNote?: string },
+  reviewerId: string
+) {
+  const proposed = edit.proposedData as Proposed;
+  const claim = () => claimReview(db, input, "approved", reviewerId);
+
+  if (edit.editType === "border_adjust" && edit.operation === "update") {
+    await applyBorderAdjust(db, edit, proposed, reviewerId ?? "system", input.reviewNote, claim);
+  } else if (edit.editType === "subdivision") {
+    await claim();
+    await applySubdivisionEdit(db, edit, proposed);
+  } else if (edit.editType === "city") {
+    await claim();
+    await applyCityEdit(db, edit, proposed);
+  } else if (edit.editType === "poi") {
+    await claim();
+    await applyPoiEdit(db, edit, proposed);
+  } else {
+    await claim();
+  }
+}
+
+/** Rejects a pending request. */
+async function rejectEditRequest(
+  db: PrismaClient,
+  input: { editId: string; reviewNote?: string },
+  reviewerId: string
+) {
+  await loadPendingEdit(db, input.editId);
+  await claimReview(db, input, "rejected", reviewerId);
+  await recordReview(db, input, "rejected", reviewerId);
+  return { id: input.editId, status: "rejected" as const };
+}
+
 export const geoEditorQueueRouter = createTRPCRouter({
   /**
    * Admin: Get the edit queue (pending map edit requests).
@@ -350,44 +428,54 @@ export const geoEditorQueueRouter = createTRPCRouter({
   /**
    * Admin: Approve a map edit request.
    */
-  approveEdit: adminProcedure.input(reviewInput).mutation(async ({ ctx, input }) => {
-    const edit = await loadPendingEdit(ctx.db, input.editId);
-    const proposed = edit.proposedData as Proposed;
-    const claim = () => claimReview(ctx.db, input, "approved", ctx.user.clerkUserId);
-
-    if (edit.editType === "border_adjust" && edit.operation === "update") {
-      await applyBorderAdjust(
-        ctx.db,
-        edit,
-        proposed,
-        ctx.user.clerkUserId ?? "system",
-        input.reviewNote,
-        claim
-      );
-    } else if (edit.editType === "subdivision") {
-      await claim();
-      await applySubdivisionEdit(ctx.db, edit, proposed);
-    } else if (edit.editType === "city") {
-      await claim();
-      await applyCityEdit(ctx.db, edit, proposed);
-    } else if (edit.editType === "poi") {
-      await claim();
-      await applyPoiEdit(ctx.db, edit, proposed);
-    } else {
-      await claim();
-    }
-
-    await recordReview(ctx.db, input, "approved", ctx.user.clerkUserId);
-    return { id: input.editId, status: "approved" as const };
-  }),
+  approveEdit: adminProcedure
+    .input(reviewInput)
+    .mutation(({ ctx, input }) => approveEditRequest(ctx.db, input, ctx.user.clerkUserId)),
 
   /**
    * Admin: Reject a map edit request.
    */
-  rejectEdit: adminProcedure.input(reviewInput).mutation(async ({ ctx, input }) => {
-    await loadPendingEdit(ctx.db, input.editId);
-    await claimReview(ctx.db, input, "rejected", ctx.user.clerkUserId);
-    await recordReview(ctx.db, input, "rejected", ctx.user.clerkUserId);
-    return { id: input.editId, status: "rejected" as const };
+  rejectEdit: adminProcedure
+    .input(reviewInput)
+    .mutation(({ ctx, input }) => rejectEditRequest(ctx.db, input, ctx.user.clerkUserId)),
+
+  /** A realm's map editors: their realm's pending requests, newest first, with the shapes to compare. */
+  realmEditQueue: protectedProcedure.input(realmScopeInput).query(async ({ ctx, input }) => {
+    const realmId = await editableMapRealmId(ctx, input.realm);
+    const edits = await ctx.db.mapEditRequest.findMany({
+      where: { realmId, status: "pending" },
+      include: { country: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return edits.map((e) => ({
+      id: e.id,
+      countryId: e.countryId,
+      countryName: e.country.name,
+      userId: e.userId,
+      editType: e.editType,
+      operation: e.operation,
+      targetId: e.targetId,
+      proposedData: e.proposedData,
+      currentData: e.currentData,
+      createdAt: e.createdAt,
+    }));
   }),
+
+  /** A realm's map editors approve one of their realm's requests (never another realm's, never a pre-realm one). */
+  realmApproveEdit: rateLimitedMutationProcedure
+    .input(reviewInput.extend(realmScopeInput.shape))
+    .mutation(async ({ ctx, input }) => {
+      const realmId = await editableMapRealmId(ctx, input.realm);
+      assertRealmEdit(await loadPendingEdit(ctx.db, input.editId), realmId);
+      return approveEditRequest(ctx.db, input, ctx.user?.clerkUserId ?? "system");
+    }),
+
+  realmRejectEdit: rateLimitedMutationProcedure
+    .input(reviewInput.extend(realmScopeInput.shape))
+    .mutation(async ({ ctx, input }) => {
+      const realmId = await editableMapRealmId(ctx, input.realm);
+      assertRealmEdit(await loadPendingEdit(ctx.db, input.editId), realmId);
+      return rejectEditRequest(ctx.db, input, ctx.user?.clerkUserId ?? "system");
+    }),
 });

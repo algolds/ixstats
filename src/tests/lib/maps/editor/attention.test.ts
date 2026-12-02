@@ -1,6 +1,6 @@
 import type { Polygon } from "geojson";
 import type { EditorFeature } from "~/hooks/map-editor/editor-types";
-import { nationAttention, realmAttention } from "~/lib/maps/editor/attention";
+import { nationAttention, realmAttention, requestAttention } from "~/lib/maps/editor/attention";
 
 const square = (x: number, y: number, size: number): Polygon => ({
   type: "Polygon",
@@ -86,6 +86,20 @@ describe("nation attention", () => {
       ["city-outside-region", "d"],
       ["gap", "g1"],
       ["missing-wiki", "c"],
+    ]);
+  });
+});
+
+describe("player requests", () => {
+  it("lists each pending request with who asks for what", () => {
+    expect(
+      requestAttention([
+        { id: "q1", countryName: "Caphiria", editType: "border_adjust" },
+        { id: "q2", countryName: "Urcea", editType: "city" },
+      ])
+    ).toEqual([
+      { id: "request:q1", kind: "request", label: "Caphiria asks to change its border", requestId: "q1" },
+      { id: "request:q2", kind: "request", label: "Urcea asks to change a city", requestId: "q2" },
     ]);
   });
 });
