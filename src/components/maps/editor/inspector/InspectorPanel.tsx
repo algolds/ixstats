@@ -9,6 +9,7 @@ import { FeatureInspector, type FeaturePropertyUpdates } from "../components/ins
 import { useFeatureWikiLink } from "../hooks/useEditorOverlayServices";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import type { EditorFeature, MapEditorInstance } from "../types/editor-state";
+import { CountryInspector } from "./CountryInspector";
 import { EmptyInspector } from "./EmptyInspector";
 import { MultiSelectionInspector } from "./MultiSelectionInspector";
 import { NationInspector } from "./NationInspector";
@@ -224,6 +225,9 @@ export function InspectorPanel(props: InspectorPanelProps) {
         onFlyTo={props.onFlyTo}
       />
     );
+  }
+  if (!state.isWorldMode) {
+    return <CountryInspector state={state} enabled={props.enabled} onPickTool={props.onPickTool} />;
   }
   return (
     <EmptyInspector

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { MoreHoriz } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +21,7 @@ import { WorldSlotTools } from "../components/WorldSlotTools";
 import { InlineTextField } from "./InlineTextField";
 import { NationField } from "./NationField";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { InspectorSection as Section } from "./InspectorSection";
 import type { Polygon, MultiPolygon } from "geojson";
 
 interface NationInspectorProps {
@@ -29,19 +29,6 @@ interface NationInspectorProps {
   nation: SelectedCountry;
   onEditShape: () => void;
   onFlyTo: (lng: number, lat: number) => void;
-}
-
-function Section({ title, defaultOpen, children }: { title: string; defaultOpen?: boolean; children: React.ReactNode }) {
-  return (
-    <Collapsible defaultOpen={defaultOpen} className="border-separator border-t">
-      <CollapsibleTrigger asChild>
-        <Button variant="ghost" className="text-headline w-full justify-start rounded-none px-3">
-          {title}
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-3 px-3 pb-3">{children}</CollapsibleContent>
-    </Collapsible>
-  );
 }
 
 const area = (km2: number | null | undefined) =>
