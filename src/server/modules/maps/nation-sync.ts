@@ -9,7 +9,7 @@ import { isRealmImageUrl } from "~/lib/realms/realm-region";
 import { checkCountryName, renameCountryInTx } from "~/server/shared/country-rename";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { isDraftRealm } from "./map-draft-guard";
-import { withMapChange } from "./map-change-log";
+import { withMapChange, LONG_TX } from "./map-change-log";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
@@ -231,7 +231,7 @@ export async function syncNationIdentityFromMap(
             });
           }
         }
-      });
+      }, LONG_TX);
 
       const fill =
         input.fillColor ??

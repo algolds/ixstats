@@ -254,6 +254,14 @@ export interface ApplySnapshotMeta {
   userId: string;
   kind: "draft-published" | "checkpoint-restored";
   summary: string;
+  /** When the live map this result was computed from was read (a publish reads it before merging) */
+  liveReadAt?: Date;
+}
+
+export class LiveMapChangedError extends Error {
+  constructor() {
+    super("The live map changed while this was being applied. Review it again and retry.");
+  }
 }
 
 export interface ApplySnapshotResult {
@@ -344,6 +352,7 @@ export async function applySnapshotToRealm(
   target: RealmMapSnapshot,
   meta: ApplySnapshotMeta
 ): Promise<ApplySnapshotResult> {
+  const liveReadAt = meta.liveReadAt ?? new Date();
   // Load ALL MapLayer rows (including `isActive: false`) so restoring a previously deactivated
   // `(realmId, layerType, featureId)` reactivates/updates it instead of hitting P2002 unique violations.
   const [allRealmLayers, liveLabels] = await Promise.all([
@@ -446,6 +455,13 @@ export async function applySnapshotToRealm(
       if (typeof tx.$executeRaw === "function") {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`map-snapshot:${realmId}`}))`;
       }
+      // An edit saved since the live map was read would be overwritten without a conflict: refuse instead.
+      // ponytail: catches edits and adds (updatedAt), not a row deleted meanwhile
+      const changedSince = await Promise.all([
+        tx.mapLayer.count({ where: { realmId, updatedAt: { gt: liveReadAt } } }),
+        tx.mapLabel.count({ where: { realmId, countryId: null, updatedAt: { gt: liveReadAt } } }),
+      ]);
+      if (changedSince[0] + changedSince[1] > 0) throw new LiveMapChangedError();
       const before = await snapshotMapRowsBatched(tx, existingTouches);
       const createdRefs: RowRef[] = [];
 

@@ -12,7 +12,7 @@ import { matchesIfNoneMatch } from "~/server/modules/maps/map-render";
 import { syncNationIdentityFromMap } from "~/server/modules/maps/nation-sync";
 import { createNationShape, deleteNationShape } from "~/server/modules/maps/map-building";
 import { autoMatchRealmWikiLinks } from "~/server/modules/maps/wiki-link-sync";
-import { applySnapshotToRealm, type RealmMapSnapshot } from "~/server/modules/maps/map-snapshot";
+import { applySnapshotToRealm, LiveMapChangedError, type RealmMapSnapshot } from "~/server/modules/maps/map-snapshot";
 import { reconstructSnapshotAtDate } from "~/server/modules/maps/map-checkpoints";
 import { revertMapChange } from "~/server/modules/maps/map-change-log";
 import { canViewMapDraftRealm } from "~/server/modules/realms/realms.context";
@@ -355,12 +355,14 @@ describe("Audit regressions: snapshot reactivation, revert guards & history reco
     const tx = {
       $executeRaw: jest.fn(async () => 0),
       mapLayer: {
+        count: jest.fn(async () => 0),
         findMany: jest.fn(async () => [inactiveLayer]),
         update: layerUpdate,
         create: layerCreate,
         deleteMany: jest.fn(async () => ({ count: 0 })),
       },
       mapLabel: {
+        count: jest.fn(async () => 0),
         findMany: jest.fn(async () => []),
         create: jest.fn(),
         deleteMany: jest.fn(async () => ({ count: 0 })),
@@ -706,5 +708,46 @@ describe("Audit regressions: draft preview auth & SSE presence isolation", () =>
       offNotes();
       clearAllPresenceForTests();
     }
+  });
+});
+
+describe("Publish and restore never overwrite an edit saved meanwhile", () => {
+  it("refuses when a live layer changed after the live map was read", async () => {
+    const create = jest.fn();
+    const tx = {
+      $executeRaw: jest.fn(async () => 0),
+      mapLayer: { count: jest.fn(async () => 1), create, update: jest.fn(), findUnique: jest.fn(async () => null) },
+      mapLabel: { count: jest.fn(async () => 0) },
+      mapChangeLog: { create: jest.fn() },
+    };
+    const db = {
+      mapLayer: { findMany: jest.fn(async () => []) },
+      mapLabel: { findMany: jest.fn(async () => []) },
+      $transaction: jest.fn(async (fn: (t: unknown) => Promise<unknown>) => fn(tx)),
+    } as unknown as PrismaClient;
+    const snap: RealmMapSnapshot = {
+      version: 1,
+      capturedAt: new Date().toISOString(),
+      layers: [
+        {
+          layerType: "political",
+          featureId: "solaria",
+          countryId: null,
+          displayName: "Solaria",
+          geometry: { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
+          properties: {},
+          areaSqKm: 1,
+          centroid: null,
+          boundingBox: null,
+          neighbors: null,
+          isActive: true,
+        },
+      ],
+      labels: [],
+    };
+    await expect(
+      applySnapshotToRealm(db, "realm-1", snap, { userId: "u", kind: "draft-published", summary: "x", liveReadAt: new Date(0) })
+    ).rejects.toBeInstanceOf(LiveMapChangedError);
+    expect(create).not.toHaveBeenCalled();
   });
 });

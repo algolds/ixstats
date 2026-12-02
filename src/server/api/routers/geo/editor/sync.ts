@@ -52,6 +52,28 @@ function requireClerkId(ctx: EditorCtx): string {
   return id;
 }
 
+/** The founder (or a site admin): realm-wide overwrites of player-entered data are theirs alone. */
+async function requireFounder(c: EditorCtx, realmId: string, what: string) {
+  const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+  const access = await realmMapAccess(c.db, actor, realmId);
+  if (!access.isFounder) throw new TRPCError({ code: "FORBIDDEN", message: `Only the realm founder can ${what}` });
+}
+
+/** Measured facts onto every nation of the realm, four at a time (ponytail: 500 nations max, page if a realm grows past it). */
+async function syncRealmFacts(db: EditorCtx["db"], realmId: string, force: boolean): Promise<number> {
+  const countries = await db.country.findMany({ where: { realmId }, select: { id: true }, take: 500 });
+  let next = 0;
+  let updated = 0;
+  const worker = async () => {
+    while (next < countries.length) {
+      const res = await syncMeasuredFactsToCountry(db, countries[next++]!.id, { force }).catch(() => null);
+      if (res?.applied) updated += 1;
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return updated;
+}
+
 export const geoEditorSyncRouter = createTRPCRouter({
   /** Reads unified nation identity (name, flag, map colour) from the live map & country record. */
   getNationIdentity: protectedProcedure
@@ -205,22 +227,15 @@ export const geoEditorSyncRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
+      // Switching to "map" overwrites every nation's stated facts
+      await requireFounder(ctx as EditorCtx, realmId, "choose where the realm's facts come from");
       const updated = await updateRealmSettings(ctx.db, realmId, (current) =>
         withRealmMapSettings(current, { factsSource: input.factsSource })
       );
       const nextSource = realmFactsSource(updated);
       if (nextSource === "map") {
         const inDraft = await isDraftRealm(ctx.db, realmId).catch(() => false);
-        if (!inDraft) {
-          const countries = await ctx.db.country.findMany({
-            where: { realmId },
-            select: { id: true },
-            take: 500,
-          });
-          for (const country of countries) {
-            await syncMeasuredFactsToCountry(ctx.db, country.id).catch(() => undefined);
-          }
-        }
+        if (!inDraft) await syncRealmFacts(ctx.db, realmId, false);
       }
       await invalidateRealmMap(ctx.db, realmId);
       return { factsSource: nextSource };
@@ -260,17 +275,7 @@ export const geoEditorSyncRouter = createTRPCRouter({
         const res = await syncMeasuredFactsToCountry(ctx.db, owned.id, { force: true });
         return { updated: res.applied ? 1 : 0 };
       }
-      const countries = await ctx.db.country.findMany({
-        where: { realmId },
-        select: { id: true },
-        take: 500,
-      });
-      let updated = 0;
-      for (const country of countries) {
-        const res = await syncMeasuredFactsToCountry(ctx.db, country.id, { force: true });
-        if (res.applied) updated += 1;
-      }
-      return { updated };
+      return { updated: await syncRealmFacts(ctx.db, realmId, true) };
     }),
 
   /** Automatically matches Feature ↔ Wiki article links against the WikiOS catalog. */
@@ -284,6 +289,8 @@ export const geoEditorSyncRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
+      // A dry run is a report; writing rewrites players' own wiki links
+      if (!input.dryRun) await requireFounder(ctx as EditorCtx, realmId, "rewrite the realm's wiki links");
       return autoMatchRealmWikiLinks(ctx.db, realmId, {
         countryId: input.countryId,
         dryRun: input.dryRun ?? false,

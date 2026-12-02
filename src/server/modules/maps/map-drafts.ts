@@ -4,6 +4,7 @@
  * plus the `baseSnapshot` taken when the draft began. Publishing runs a three-way merge and lands as one
  * revertable `MapChangeLog` entry; discarding removes the hidden realm cleanly.
  */
+import { LONG_TX } from "./map-change-log";
 import { randomBytes } from "crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
@@ -196,7 +197,7 @@ export async function createDraft(
       },
     });
     return { ...row, draftSlug: draftRealm.slug };
-  });
+  }, LONG_TX);
 
   return {
     ...created,
@@ -266,6 +267,13 @@ async function cleanupDraftRealm(db: PrismaClient, draftRealmId: string): Promis
   await invalidateRealmMap(db, draftRealmId).catch(() => undefined);
 }
 
+/** The draft is already published or discarded: a failed cleanup is logged (the hidden copy is left), not reported as a failed publish. */
+async function cleanupAfterSuccess(db: PrismaClient, draftRealmId: string) {
+  await cleanupDraftRealm(db, draftRealmId).catch((err) =>
+    console.error(`[map-drafts] could not remove draft realm ${draftRealmId}:`, err)
+  );
+}
+
 /**
  * Publishes an open draft onto `sourceRealmId` using three-way merge + explicit conflict resolutions.
  * Lands as ONE revertable `MapChangeLog` entry and removes the temporary draft realm copy.
@@ -295,6 +303,7 @@ export async function publishDraft(
   let applied: Awaited<ReturnType<typeof applySnapshotToRealm>>;
   try {
     const base = parseRealmSnapshot(draft.baseSnapshot);
+    const liveReadAt = new Date();
     const [live, currentDraft] = await Promise.all([
       captureRealmSnapshot(db, sourceRealmId),
       captureRealmSnapshot(db, draft.draftRealmId),
@@ -305,6 +314,7 @@ export async function publishDraft(
       userId,
       kind: "draft-published",
       summary: `Published draft "${draft.name}"`,
+      liveReadAt,
     });
   } catch (err) {
     // Release the claim if merge/apply failed so the editor can retry cleanly.
@@ -341,7 +351,7 @@ export async function publishDraft(
     }
   }
 
-  await cleanupDraftRealm(db, draft.draftRealmId);
+  await cleanupAfterSuccess(db, draft.draftRealmId);
 
   return { changeId: applied.changeId, touchedCount: applied.touchedCount, name: draft.name };
 }
@@ -357,8 +367,9 @@ export async function discardDraft(
     select: { id: true, draftRealmId: true },
   });
   if (!draft) return false;
-  await db.mapDraft.update({
-    where: { id: draft.id },
+  // Claim it: a publish starting at the same moment must not read an emptied draft
+  const claimed = await db.mapDraft.updateMany({
+    where: { id: draft.id, sourceRealmId, status: "open" },
     data: {
       status: "discarded",
       previewScope: "off",
@@ -367,7 +378,8 @@ export async function discardDraft(
       baseSnapshot: {},
     },
   });
-  await cleanupDraftRealm(db, draft.draftRealmId);
+  if (claimed.count === 0) return false;
+  await cleanupAfterSuccess(db, draft.draftRealmId);
   return true;
 }
 

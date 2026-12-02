@@ -117,6 +117,8 @@ function makeFakeDb() {
       },
     },
     mapLayer: {
+      count: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...mapLayers.values()].filter((r) => matches(r, where)).length,
       findMany: async ({ where }: { where?: Record<string, unknown> }) =>
         [...mapLayers.values()].filter((r) => matches(r, where)),
       findUnique: async ({ where }: { where: { id: string } }) => mapLayers.get(where.id) ?? null,
@@ -156,6 +158,8 @@ function makeFakeDb() {
       },
     },
     mapLabel: {
+      count: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...mapLabels.values()].filter((r) => matches(r, where)).length,
       findMany: async ({ where }: { where?: Record<string, unknown> }) =>
         [...mapLabels.values()].filter((r) => matches(r, where)),
       findUnique: async ({ where }: { where: { id: string } }) => mapLabels.get(where.id) ?? null,
@@ -223,6 +227,11 @@ function makeFakeDb() {
         [...mapDrafts.values()].find((r) => matches(r, where)) ?? null,
       findMany: async ({ where }: { where?: Record<string, unknown> }) =>
         [...mapDrafts.values()].filter((r) => matches(r, where)),
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        const hits = [...mapDrafts.values()].filter((r) => matches(r, where));
+        for (const r of hits) mapDrafts.set(r.id as string, { ...r, ...data, updatedAt: new Date() });
+        return { count: hits.length };
+      },
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const cur = mapDrafts.get(where.id)!;
         const next = { ...cur, ...data, updatedAt: new Date() };

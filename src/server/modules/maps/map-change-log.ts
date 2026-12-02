@@ -12,6 +12,9 @@ import { combineUnit, isUndoKind, undoTargets } from "./map-change-undo";
 const { DbNull } = Prisma;
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 
+/** Interactive transactions over a realm's map (whole groups, shapes with their regions) outlast Prisma's 5 s default. */
+export const LONG_TX = { timeout: 60_000, maxWait: 10_000 } as const;
+
 export type LoggedTable =
   | "MapLayer"
   | "Subdivision"
@@ -419,7 +422,7 @@ export async function revertMapChange(
     if (isRedo) await relive(tx, viewer.realmId, row.revertOf);
     restoredCurrent = current;
     outcome = { ok: true, bbox: snapshotBBox(unit.before, current) };
-  });
+  }, LONG_TX);
 
   if (!outcome.ok) return outcome;
   for (const countryId of nationsOf(unit.before, restoredCurrent)) {
