@@ -73,11 +73,11 @@ describe("reverting against the database", () => {
 
   function fakeDb(later: ReturnType<typeof logRow>[]) {
     const upsert = jest.fn(async () => ({}));
-    const update = jest.fn(async () => ({}));
+    const update = jest.fn(async () => ({ count: 1 }));
     const findUnique = jest.fn(async () => ({ id: "c1", name: "New" }));
     const tx = {
       city: { upsert, deleteMany: jest.fn(), findUnique },
-      mapChangeLog: { update, create: jest.fn(async () => ({ id: "e9" })) },
+      mapChangeLog: { update: jest.fn(async () => ({})), updateMany: update, create: jest.fn(async () => ({ id: "e9" })) },
     };
     const db = {
       city: { findUnique },
@@ -92,9 +92,9 @@ describe("reverting against the database", () => {
 
   it("restores the row and marks the entry reverted", async () => {
     const { db, upsert, update } = fakeDb([]);
-    expect(await revertMapChange(db, "e1", { userId: "u1", isRealmEditor: false, realmId: "r1" })).toEqual({ ok: true });
+    expect(await revertMapChange(db, "e1", { userId: "u1", isRealmEditor: false, realmId: "r1" })).toEqual(expect.objectContaining({ ok: true }));
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "c1" }, update: { id: "c1", name: "Old" } }));
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "e1" } }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["e1"] } } }));
   });
 
   it("refuses, naming the later edit, when the row was edited since", async () => {
@@ -131,7 +131,7 @@ describe("restoring rows with empty JSON columns", () => {
     const tx = {
       subdivision: { upsert, deleteMany: jest.fn(), findUnique: jest.fn(async () => row.after["Subdivision:s1"]) },
       mapLayer: { findUnique: jest.fn(async () => null) },
-      mapChangeLog: { update: jest.fn(async () => ({})), create: jest.fn(async () => ({ id: "e2" })) },
+      mapChangeLog: { update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 1 })), create: jest.fn(async () => ({ id: "e2" })) },
     };
     const db = {
       ...tx,

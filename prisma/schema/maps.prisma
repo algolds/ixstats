@@ -330,10 +330,15 @@ model MapChangeLog {
   after      Json?
   revertedAt DateTime?
   revertedBy String?
+  /// Entries written by one user action share a group; Undo, Redo and Revert act on the whole group
+  groupId    String?
+  /// On a revert or redo entry: the entry it undid, or `group:<groupId>`
+  revertOf   String?
   createdAt  DateTime  @default(now())
 
   @@index([realmId, createdAt])
   @@index([countryId, createdAt])
+  @@index([groupId])
   @@map("map_change_log")
 }
 

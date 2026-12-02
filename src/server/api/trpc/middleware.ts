@@ -4,6 +4,7 @@
  */
 
 import { withIiwikiFeature, type IiwikiFeature } from "~/lib/wiki-os/iiwiki-switch";
+import { runInMapChangeGroup } from "~/server/modules/maps/map-change-group";
 import { t } from "./init";
 import { rateLimiter } from "~/lib/cache";
 import { isDatabaseReadOnly } from "~/server/db";
@@ -464,6 +465,11 @@ export const playAsMoneyMiddleware = t.middleware(({ ctx, next, path, type }) =>
   }
   return next();
 });
+
+/** Map change-log entries written in this request share the client's `x-map-change-group` (one undo step). */
+export const mapChangeGroupMiddleware = t.middleware(({ ctx, next }) =>
+  runInMapChangeGroup(ctx.headers.get("x-map-change-group"), next)
+);
 
 export const inputValidationMiddleware = t.middleware(async ({ ctx, next, input, path }) => {
   if (!path.includes("execute") && !path.includes("Action")) {

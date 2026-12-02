@@ -9,7 +9,8 @@ import { realmScopeInput } from "~/lib/realms/realm-ids";
 import { viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
 import type { RealmActor } from "~/server/modules/realms/realms.access";
-import { listMapChanges, revertMapChange } from "~/server/modules/maps/map-change-log";
+import { listMapChanges, revertMapChange, undoState } from "~/server/modules/maps/map-change-log";
+import { HISTORY_KIND_GROUPS, type HistoryKindGroup } from "~/lib/maps/editor/history-kinds";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 
 type Ctx = Parameters<typeof viewerRealmId>[0] & {
@@ -37,13 +38,27 @@ const REVERT_MESSAGES = {
 
 export const geoEditorHistoryRouter = createTRPCRouter({
   mapHistory: protectedProcedure
-    .input(z.object({ ...realmScopeInput.shape, cursor: z.string().optional(), limit: z.number().int().min(1).max(100).default(50) }))
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        cursor: z.string().optional(),
+        limit: z.number().int().min(1).max(100).default(50),
+        mine: z.boolean().optional(),
+        countryId: z.string().optional(),
+        kind: z.enum(Object.keys(HISTORY_KIND_GROUPS) as [HistoryKindGroup, ...HistoryKindGroup[]]).optional(),
+      })
+    )
     .query(async ({ ctx, input }) => {
       const v = await viewer(ctx as Ctx, input.realm);
       if (!v.isRealmEditor && !v.countryId) return { items: [], nextCursor: undefined };
       const page = await listMapChanges(
         ctx.db,
-        { realmId: v.realmId, countryId: v.isRealmEditor ? undefined : (v.countryId ?? undefined) },
+        {
+          realmId: v.realmId,
+          countryId: v.isRealmEditor ? input.countryId : (v.countryId ?? undefined),
+          userId: input.mine ? v.userId : undefined,
+          kinds: input.kind ? [...HISTORY_KIND_GROUPS[input.kind]] : undefined,
+        },
         { cursor: input.cursor, limit: input.limit }
       );
       const users = await ctx.db.user.findMany({
@@ -60,6 +75,12 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         })),
       };
     }),
+
+  /** What Undo and Redo would act on for the viewer (their own entries only). */
+  mapUndoState: protectedProcedure.input(realmScopeInput).query(async ({ ctx, input }) => {
+    const v = await viewer(ctx as Ctx, input.realm);
+    return undoState(ctx.db, v.realmId, v.userId);
+  }),
 
   revertMapChange: rateLimitedMutationProcedure
     .input(z.object({ ...realmScopeInput.shape, entryId: z.string().min(1) }))

@@ -13,6 +13,7 @@ import {
   adminMiddleware,
   auditLogMiddleware,
   playAsMoneyMiddleware,
+  mapChangeGroupMiddleware,
   inputValidationMiddleware,
   rateLimitMiddleware,
   standardMutationRateLimit,
@@ -27,7 +28,7 @@ import {
 import { userLoggingMiddleware } from "~/lib/logging";
 
 // Every builder starts here, so a money mutation refuses in play-as whichever builder it is on.
-const procedure = t.procedure.use(playAsMoneyMiddleware);
+const procedure = t.procedure.use(playAsMoneyMiddleware).use(mapChangeGroupMiddleware);
 
 // Base procedures
 export const publicProcedure = procedure.use(timingMiddleware).use(userLoggingMiddleware.standard);
