@@ -10,6 +10,8 @@ import { realmScopeInput } from "~/lib/realms/realm-ids";
 import { editableMapRealmId } from "~/server/api/trpc/realm-scope";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
 import { withMapChange, type LoggedTable } from "~/server/modules/maps/map-change-log";
+import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
+import type { MultiPolygon, Polygon } from "geojson";
 import { TRPCError } from "@trpc/server";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
@@ -140,10 +142,17 @@ async function applyBorderAdjust(
   await validateGeometryValid(db, proposed.geometry as Record<string, unknown>);
   if (onValidated) await onValidated();
 
+  // The nation's regions follow the approved outline, as they do when a map editor saves a border
+  const outline = proposed.geometry as Polygon | MultiPolygon;
+  const previous = mapLayer.geometry as unknown as Polygon | MultiPolygon | null;
+  const regionPlan = await planCountryRegions(db, edit.countryId, outline, previous);
+
   await db.mapLayer.update({
     where: { id: mapLayer.id },
     data: { geometry: proposed.geometry as object },
   });
+  const { calculateArea } = await import("~/lib/maps/border-editor");
+  await writeRegionChanges(db, regionPlan, calculateArea);
 
   // The geometry is stored: the map version moves even if a step after it fails (a NULL realm is Ixnay's)
   try {
@@ -318,11 +327,24 @@ async function approveEditRequest(
       kind: "request-approved",
       summary: `Approved a ${edit.editType.replace("_", " ")} request`,
     },
-    table && edit.targetId ? [{ table, id: edit.targetId }] : [],
+    [
+      ...(table && edit.targetId ? [{ table, id: edit.targetId }] : []),
+      ...(await regionsTouched(db, edit)),
+    ],
     async () => ({ result: await applyApproval(db, edit, input, reviewerId) })
   );
   await recordReview(db, input, "approved", reviewerId);
   return { id: input.editId, status: "approved" as const };
+}
+
+/** An approved border also refits the nation's regions, so they are logged with it. */
+async function regionsTouched(db: PrismaClient, edit: MapEditRequest) {
+  if (edit.editType !== "border_adjust") return [];
+  const rows = await db.subdivision.findMany({
+    where: { countryId: edit.countryId, status: "approved" },
+    select: { id: true },
+  });
+  return rows.map((r) => ({ table: "Subdivision" as const, id: r.id }));
 }
 
 /** The rows an approved request changes, by its type (created rows are not known in advance and are not logged). */

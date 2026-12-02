@@ -112,6 +112,7 @@ export function useMapEditorOverlayState({
     mapSelectedCountry,
     setActiveEditorMode,
     refetchValidation: geo.refetchValidation,
+    applyDirectly: isWorldMode,
   });
 
   const [showExitConfirm, setShowExitConfirm] = useState(false);

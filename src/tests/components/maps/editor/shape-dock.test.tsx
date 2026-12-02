@@ -94,4 +94,12 @@ describe("shape dock", () => {
     expect(onFix).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Save anyway" })).toBeInTheDocument();
   });
+
+  it("does not offer to submit a player's request that overlaps a neighbour", () => {
+    const overlapping = border({ isDirty: true, geometry: rect(0, 1.5), neighborGeometries: { f2: rect(1, 2) } });
+    render(
+      <DraftBar state={overlapping} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={jest.fn()} {...extra} submitForApproval />
+    );
+    expect(screen.getByRole("button", { name: "Submit for approval" })).toBeDisabled();
+  });
 });

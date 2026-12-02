@@ -153,8 +153,7 @@ const NATION_SLOTS: ReadonlySet<ToolSlotId> = new Set(["region", "place", "water
 export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
   if (ctx.isPhone && !PHONE_SLOTS.has(slot)) return false;
   if (!ctx.hasNation && NATION_SLOTS.has(slot)) return slot === "place" && ctx.canLabel;
-  // Players have no path to change their nation's outline (the server takes border saves from realm map editors only)
-  if (slot === "shape") return ctx.selectionKind === "region" || (ctx.selectionKind === "nation" && !ctx.isCountryEditor);
+  if (slot === "shape") return ctx.selectionKind === "nation" || ctx.selectionKind === "region";
   return true;
 }
 
@@ -176,9 +175,18 @@ export const variantForBorderMode = (mode: BorderEditMode): ToolVariant | null =
 
 const REGION_SHAPE_VARIANTS: ReadonlySet<ToolVariant> = new Set(["reshape", "split"]);
 
-/** A slot's variants for what is selected: a region can only be reshaped or split (merge is Combine regions). */
-export function variantsFor(slot: ToolSlotId, selectionKind: SlotContext["selectionKind"], hasNation = true) {
+/**
+ * A slot's variants for what is selected. In the country editor a player reshapes only their own nation's outline
+ * (their changes become requests; split, merge, brush and trace would touch neighbours).
+ */
+export function variantsFor(
+  slot: ToolSlotId,
+  selectionKind: SlotContext["selectionKind"],
+  hasNation = true,
+  countryEditor = false
+) {
   const variants = TOOL_SLOTS.find((s) => s.id === slot)?.variants ?? [];
+  if (slot === "shape" && selectionKind === "nation" && countryEditor) return variants.filter((v) => v.id === "reshape");
   if (slot === "shape" && selectionKind === "region") return variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id));
   if (slot === "place" && !hasNation) return variants.filter((v) => v.id === "label");
   return variants;

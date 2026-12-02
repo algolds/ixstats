@@ -5,7 +5,7 @@ import { notifyFromStore } from "~/hooks/useNotify";
 import type { BorderEditorActions, BorderEditorState } from "~/hooks/useBorderEditor";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { api } from "~/trpc/react";
-import { invalidateMapViews, notifyFailure } from "./geo-invalidation";
+import { invalidateMapViews, notifyFailure, notifySuccess } from "./geo-invalidation";
 
 interface UseEditorBorderOperationsProps {
   borderActions: BorderEditorActions;
@@ -13,6 +13,8 @@ interface UseEditorBorderOperationsProps {
   mapSelectedCountry: SelectedCountry | null;
   setActiveEditorMode: (mode: "view" | "border_edit") => void;
   refetchValidation: () => void;
+  /** Realm map editors save straight to the map; a player's save becomes a request for them to review */
+  applyDirectly: boolean;
 }
 
 export function useEditorBorderOperations({
@@ -21,6 +23,7 @@ export function useEditorBorderOperations({
   mapSelectedCountry,
   setActiveEditorMode,
   refetchValidation,
+  applyDirectly,
 }: UseEditorBorderOperationsProps) {
   const [displayName, setDisplayName] = useState("");
   const [showSplitDialog, setShowSplitDialog] = useState(false);
@@ -62,7 +65,13 @@ export function useEditorBorderOperations({
   const handleConfirmBorderSave = useCallback(
     () =>
       runBorderOperation(
-        () => borderActions.submitEdit(true, saveReason),
+        async () => {
+          const result = await borderActions.submitEdit(applyDirectly, saveReason);
+          if (!result.applied) {
+            notifyFromStore(notifySuccess("Sent to your realm's map editors for approval"));
+            borderActions.reset();
+          }
+        },
         () => setShowConfirmSaveModal(false),
         (err) => {
           console.error("Save failed:", err);
@@ -74,13 +83,18 @@ export function useEditorBorderOperations({
           );
         }
       ),
-    [runBorderOperation, borderActions, saveReason]
+    [runBorderOperation, borderActions, saveReason, applyDirectly]
   );
 
   const enterBorderEdit = useCallback(
-    (initialMode?: "select" | "vertex_edit" | "split" | "merge" | "trace" | "brush") => {
-      if (!mapSelectedCountry?.featureId) return;
-      borderActions.loadFeature(mapSelectedCountry.featureId);
+    (
+      initialMode?: "select" | "vertex_edit" | "split" | "merge" | "trace" | "brush",
+      /** The shape to edit when no map shape is selected (the country editor's own nation) */
+      featureId?: string
+    ) => {
+      const target = featureId ?? mapSelectedCountry?.featureId;
+      if (!target) return;
+      borderActions.loadFeature(target);
       setActiveEditorMode("border_edit");
       if (initialMode) {
         borderActions.setMode(initialMode);

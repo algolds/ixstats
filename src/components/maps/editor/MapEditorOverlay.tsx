@@ -164,8 +164,9 @@ export default function MapEditorOverlay({
 
   // Attach border-editing layers/handlers to the shared world map when active.
   useBorderEditorLayers({
-    map: sharedWorldMap,
-    isActive: isWorldMode && activeEditorMode === "border_edit",
+    // The world editor edits on the shared world map; the country editor on its own map (a player's own border)
+    map: isWorldMode ? sharedWorldMap : state.mapInstance,
+    isActive: activeEditorMode === "border_edit",
     geometry: borderState.geometry,
     neighborGeometries: borderState.neighborGeometries,
     mode: borderState.mode,
@@ -200,7 +201,8 @@ export default function MapEditorOverlay({
     />
   );
 
-  const hasVariants = !!rail.active && variantsFor(rail.active, rail.selectionKind, rail.hasNation).length > 1;
+  const hasVariants =
+    !!rail.active && variantsFor(rail.active, rail.selectionKind, rail.hasNation, !isWorldMode).length > 1;
   const inShape = activeEditorMode === "border_edit" && !!borderState.featureId;
   const snaps = rail.active === "region" || rail.active === "water" || rail.active === "shape";
   const selectedRegionId = editor.selectedFeature?.type === "subdivision" ? editor.selectedFeature.id : null;
@@ -212,6 +214,7 @@ export default function MapEditorOverlay({
           variant={rail.variant}
           selectionKind={rail.selectionKind}
           hasNation={rail.hasNation}
+          countryEditor={!isWorldMode}
           onVariantChange={rail.selectVariant}
         />
       )}

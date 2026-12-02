@@ -30,7 +30,9 @@ const REGION_SHAPE_MODES: Partial<Record<ToolVariant, "edit-subdivision" | "spli
 function selectionKindOf(state: MapEditorOverlayReturnState): SlotContext["selectionKind"] {
   const feature = state.editor.selectedFeature;
   if (feature) return feature.type === "subdivision" ? "region" : "other";
-  return state.isWorldMode && state.mapSelectedCountry ? "nation" : null;
+  if (state.isWorldMode) return state.mapSelectedCountry ? "nation" : null;
+  // The country editor: with nothing selected, the player's own nation
+  return state.editor.countryGeo?.featureId ? "nation" : null;
 }
 
 /** Asks before an unsaved shape draft is thrown away; true when it is safe to go on. */
@@ -91,10 +93,12 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
       if (mode) editor.setMode(mode);
       return;
     }
-    const borderMode = borderModeFor(next);
+    const borderMode = state.isWorldMode ? borderModeFor(next) : "vertex_edit";
     if (!borderMode) return;
     if (inShape) borderActions.setMode(borderMode);
-    else state.enterBorderEdit(borderMode);
+    else state.enterBorderEdit(borderMode, state.isWorldMode ? undefined : editor.countryGeo?.featureId);
+    // Players never move a neighbour's edge (their change becomes a request)
+    if (!state.isWorldMode) borderActions.setMoveSharedEdges(false);
   };
 
   const pick = async (slot: ToolSlotId, chosen?: ToolVariant) => {

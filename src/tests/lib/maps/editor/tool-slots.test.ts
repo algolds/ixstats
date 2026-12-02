@@ -114,8 +114,9 @@ describe("tool slots", () => {
     expect(editorModeFor("place", "label")).toBeNull();
   });
 
-  it("never lets the country editor reshape a nation: players have no border path", () => {
-    expect(slotEnabled("shape", ctx({ selectionKind: "nation", isCountryEditor: true }))).toBe(false);
-    expect(slotEnabled("shape", ctx({ selectionKind: "region", isCountryEditor: true }))).toBe(true);
+  it("lets a player reshape only their own nation's outline, and only with Reshape", () => {
+    expect(slotEnabled("shape", ctx({ selectionKind: "nation", isCountryEditor: true }))).toBe(true);
+    expect(variantsFor("shape", "nation", true, true).map((v) => v.id)).toEqual(["reshape"]);
+    expect(variantsFor("shape", "nation", true, false).map((v) => v.id)).toEqual(["reshape", "split", "merge", "brush", "trace"]);
   });
 });

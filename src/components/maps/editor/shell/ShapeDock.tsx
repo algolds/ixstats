@@ -180,7 +180,8 @@ export function DraftBar({ state, name, regions, busy, onDiscard, onSave, onFix,
       <Button variant="ghost" size="sm" onClick={onDiscard} disabled={busy || !state.isDirty}>
         Discard
       </Button>
-      <Button size="sm" onClick={onSave} disabled={busy}>
+      {/* A player's request is refused on the server when it overlaps a neighbour, so it is not offered */}
+      <Button size="sm" onClick={onSave} disabled={busy || (submitForApproval && issues.length > 0)}>
         {issues.length > 0 && !submitForApproval ? "Save anyway" : saveLabel(state, submitForApproval)}
       </Button>
     </div>

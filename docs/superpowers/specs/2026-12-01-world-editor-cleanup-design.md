@@ -230,3 +230,13 @@ what it replaces; the final sweep removes anything left without a caller.
   use the standard 44px `FacetRow` (the 36px figure above is withdrawn); `?editor=world` and `?editor=labels` keep
   working by redirecting to the new entries; multi-shape drafts need a new draft key (user, realm, draft) and one save
   mutation writing `MapLayer` and `Subdivision` together in a transaction.
+
+## Owner decisions after the build (2026-12-02)
+
+- **Players file border requests.** In the country editor a player reshapes their own nation (Reshape only, Move shared
+  edges locked off, no split, merge, brush or trace) and Save reads "Submit for approval". The server lets a nation's
+  owner open a border session and file a request for their own shape only; a request is refused if it would be applied
+  directly, move a neighbour's border, overlap a neighbour or cross itself. Approval refits the nation's regions and is
+  written to the change log.
+- **Labels keep "Move to map centre"** (no drag on the map).
+- **Versions:** IxWorld 4 (public 2), platform 1.5.7 (public 1.0.8).

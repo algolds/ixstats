@@ -17,7 +17,10 @@ import { validateGeometryValid } from "~/lib/maps/geo-validation";
 import { restorableBorderDraft } from "~/lib/maps/border-draft";
 import { rebuildAdjacency } from "~/lib/maps/adjacency";
 import { DEFAULT_REALM_ID } from "~/server/modules/realms";
-import { editableMapRealmId, realmScopeInput } from "~/server/api/trpc/realm-scope";
+import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
+import type { RealmActor } from "~/server/modules/realms/realms.access";
+import { playerBorderProblem } from "~/server/modules/maps/border-requests";
 import { assertFound } from "../core/shared";
 import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { scaleAreaToRadius } from "~/lib/maps/planet";
@@ -71,6 +74,67 @@ function findNeighbourRows(
   );
 }
 
+/** A player's request: never direct, never a neighbour's border, never onto a neighbour (refused before it is filed). */
+async function assertPlayerRequest(
+  db: PrismaClient,
+  realmId: string,
+  input: {
+    featureId: string;
+    proposedGeometry: Record<string, unknown>;
+    neighborUpdates?: unknown[];
+    applyDirectly: boolean;
+  }
+) {
+  const proposed = input.proposedGeometry as unknown as
+    import("geojson").Polygon | import("geojson").MultiPolygon;
+  const { calculateBBox } = await import("~/lib/maps/border-editor");
+  const rows = await findNeighbourRows(db, realmId, input.featureId, calculateBBox(proposed));
+  const problem = playerBorderProblem({
+    proposed,
+    neighbours: rows.map((r) => ({
+      featureId: r.featureId,
+      name: r.displayName ?? r.featureId,
+      geometry: r.geometry as unknown as import("geojson").Polygon | import("geojson").MultiPolygon,
+    })),
+    neighbourUpdates: input.neighborUpdates?.length ?? 0,
+    applyDirectly: input.applyDirectly,
+  });
+  if (problem) throw new TRPCError({ code: "BAD_REQUEST", message: problem });
+}
+
+type BorderCtx = Parameters<typeof viewerRealmId>[0] & {
+  db: PrismaClient;
+  user?: (Partial<RealmActor> & { countryId?: string | null }) | null;
+};
+
+/**
+ * Who may edit this shape: the realm's map editors edit any; a nation's owner may edit only its own shape, and only
+ * by filing a request (owner ruling 2026-12-01).
+ */
+async function borderEditAccess(ctx: BorderCtx, realm: string | undefined, featureId: string) {
+  const realmId = await viewerRealmId(ctx, realm);
+  const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
+  if ((await realmMapAccess(ctx.db, actor, realmId)).canEdit) return { realmId, isEditor: true };
+  const own = ctx.user?.countryId
+    ? await ctx.db.mapLayer.findFirst({
+        where: {
+          layerType: "political",
+          featureId,
+          isActive: true,
+          realmId,
+          countryId: ctx.user.countryId,
+        },
+        select: { id: true },
+      })
+    : null;
+  if (!own)
+    throw new TRPCError({
+      code: actor ? "FORBIDDEN" : "UNAUTHORIZED",
+      message: "You can change only your own nation's border",
+    });
+  return { realmId, isEditor: false };
+}
+
 /** A user's border editor session for one feature of one realm (feature ids repeat across realms). */
 const borderSessionId = (userId: string, realmId: string, featureId: string) =>
   `${userId}_${realmId}_${featureId}`;
@@ -80,7 +144,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
   startBorderEditSession: rateLimitedMutationProcedure
     .input(z.object({ featureId: z.string(), ...realmScopeInput.shape }))
     .mutation(async ({ ctx, input }) => {
-      const realmId = await editableMapRealmId(ctx, input.realm);
+      const { realmId } = await borderEditAccess(ctx as BorderCtx, input.realm, input.featureId);
       const feature = assertFound(
         await ctx.db.mapLayer.findFirst({
           where: { layerType: "political", featureId: input.featureId, isActive: true, realmId },
@@ -200,7 +264,11 @@ export const geoEditorBordersRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const realmId = await editableMapRealmId(ctx, input.realm);
+      const { realmId, isEditor } = await borderEditAccess(
+        ctx as BorderCtx,
+        input.realm,
+        input.featureId
+      );
       const feature = assertFound(
         await ctx.db.mapLayer.findFirst({
           where: { layerType: "political", featureId: input.featureId, isActive: true, realmId },
@@ -208,6 +276,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
         }),
         `Feature not found: ${input.featureId}`
       );
+      if (!isEditor) await assertPlayerRequest(ctx.db, realmId, input);
 
       if (input.applyDirectly) {
         // Direct apply (the realm's map editors) — update geometry immediately

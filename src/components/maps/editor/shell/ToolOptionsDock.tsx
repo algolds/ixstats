@@ -26,13 +26,14 @@ interface ToolOptionsProps {
   variant: ToolVariant | null;
   selectionKind: SlotContext["selectionKind"];
   hasNation: boolean;
+  countryEditor: boolean;
   onVariantChange: (variant: ToolVariant) => void;
 }
 
 /** The active slot's variants; null when the slot has only one. */
-export function ToolVariantControl({ slot, variant, selectionKind, hasNation, onVariantChange }: ToolOptionsProps) {
+export function ToolVariantControl({ slot, variant, selectionKind, hasNation, countryEditor, onVariantChange }: ToolOptionsProps) {
   const def = TOOL_SLOTS.find((s) => s.id === slot);
-  const variants = slot ? variantsFor(slot, selectionKind, hasNation) : [];
+  const variants = slot ? variantsFor(slot, selectionKind, hasNation, countryEditor) : [];
   if (!def || variants.length < 2 || !variant) return null;
   return (
     <SegmentedControl
