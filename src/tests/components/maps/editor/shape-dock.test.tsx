@@ -13,6 +13,8 @@ const border = (patch: Partial<BorderEditorState> = {}) =>
     mergeTargets: [],
     neighbors: [{ featureId: "f2", displayName: "Urcea" }],
     dirtyNeighbors: {},
+    neighborGeometries: {},
+    geometry: null,
     moveSharedEdges: true,
     ...patch,
   }) as BorderEditorState;
@@ -33,6 +35,13 @@ const options = (state: BorderEditorState, locked: boolean, a = actions()) =>
     />
   );
 
+const extra = { regions: [], onFix: jest.fn(), onZoom: jest.fn() };
+
+const rect = (x0: number, x1: number) => ({
+  type: "Polygon" as const,
+  coordinates: [[[x0, 0], [x1, 0], [x1, 1], [x0, 1], [x0, 0]]],
+});
+
 describe("shape dock", () => {
   it("lets realm admins turn off moving shared edges", () => {
     const a = actions();
@@ -52,7 +61,7 @@ describe("shape dock", () => {
 
   it("shows no draft bar until there is something to save", () => {
     const { container } = render(
-      <DraftBar state={border()} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={jest.fn()} submitForApproval={false} />
+      <DraftBar state={border()} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={jest.fn()} {...extra} submitForApproval={false} />
     );
     expect(container).toBeEmptyDOMElement();
   });
@@ -61,12 +70,28 @@ describe("shape dock", () => {
     const onSave = jest.fn();
     const dirty = border({ isDirty: true, dirtyNeighbors: { f2: { type: "Polygon", coordinates: [] } } });
     const { rerender } = render(
-      <DraftBar state={dirty} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={onSave} submitForApproval={false} />
+      <DraftBar state={dirty} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={onSave} {...extra} submitForApproval={false} />
     );
     expect(screen.getByText("Caphiria + Urcea · 2 shapes changed")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalled();
-    rerender(<DraftBar state={dirty} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={onSave} submitForApproval />);
+    rerender(<DraftBar state={dirty} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={onSave} {...extra} submitForApproval />);
     expect(screen.getByRole("button", { name: "Submit for approval" })).toBeInTheDocument();
+  });
+
+  it("lists an overlap with its neighbour, offers the fix, and saves anyway", () => {
+    const onFix = jest.fn();
+    const overlapping = border({
+      isDirty: true,
+      geometry: rect(0, 1.5),
+      neighborGeometries: { f2: rect(1, 2) },
+    });
+    render(
+      <DraftBar state={overlapping} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={jest.fn()} {...extra} onFix={onFix} submitForApproval={false} />
+    );
+    expect(screen.getByRole("button", { name: "Overlaps Urcea" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fix automatically" }));
+    expect(onFix).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Save anyway" })).toBeInTheDocument();
   });
 });

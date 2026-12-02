@@ -13,7 +13,10 @@ import { Slider } from "~/components/ui/slider";
 import { Switch } from "~/components/ui/switch";
 import { OptionSelect } from "~/components/maps/shared/OptionSelect";
 import type { BorderEditorActions, BorderEditorState } from "~/hooks/useBorderEditor";
+import type { MultiPolygon, Polygon } from "geojson";
 import { draftSummary } from "~/lib/maps/editor/draft-guard";
+import { shapeIssues, type ShapeIssue } from "~/lib/maps/editor/shape-issues";
+import { fitRegionsToOutline, type RegionShape } from "~/lib/maps/region-fit";
 
 const CLEAN_UP = [
   { label: "Repair spikes", run: (a: BorderEditorActions) => a.repair() },
@@ -104,6 +107,10 @@ export function ShapeOptions(props: ShapeOptionsProps) {
 interface DraftBarProps {
   state: BorderEditorState;
   name: string;
+  /** The nation's regions, to say how many the new outline resizes */
+  regions: readonly RegionShape[];
+  onFix: () => void;
+  onZoom: (bbox: ShapeIssue["bbox"]) => void;
   busy: boolean;
   onDiscard: () => void;
   onSave: () => void;
@@ -119,27 +126,61 @@ function saveLabel(state: BorderEditorState, submitForApproval: boolean) {
 }
 
 /** The shape draft's summary with Discard and Save; nothing when there is nothing to save. */
-export function DraftBar({ state, name, busy, onDiscard, onSave, submitForApproval }: DraftBarProps) {
+const ISSUE_TEXT: Record<ShapeIssue["kind"], (i: ShapeIssue) => string> = {
+  overlap: (i) => `Overlaps ${i.with ?? "a neighbour"}`,
+  sliver: () => "Sliver",
+  "self-intersection": () => "Border crosses itself",
+};
+
+type Area = Polygon | MultiPolygon;
+
+/** Problems with the draft, each a link to where it is, and the automatic fix. */
+function DraftIssues({ issues, onFix, onZoom }: { issues: ShapeIssue[]; onFix: () => void; onZoom: DraftBarProps["onZoom"] }) {
+  if (issues.length === 0) return null;
+  return (
+    <div className="text-footnote text-warning flex flex-wrap items-center gap-1" role="status">
+      {issues.map((issue, i) => (
+        <Button key={`${issue.kind}-${i}`} variant="link" size="xs" className="text-warning" onClick={() => onZoom(issue.bbox)}>
+          {ISSUE_TEXT[issue.kind](issue)}
+        </Button>
+      ))}
+      <Button variant="outline" size="xs" onClick={onFix}>
+        Fix automatically
+      </Button>
+    </div>
+  );
+}
+
+export function DraftBar({ state, name, regions, busy, onDiscard, onSave, onFix, onZoom, submitForApproval }: DraftBarProps) {
   const ready =
     state.isDirty ||
     (state.mode === "split" && state.splitLine.length >= 2) ||
     (state.mode === "merge" && state.mergeTargets.length > 0);
   if (!ready) return null;
-  const neighbourNames = Object.keys(state.dirtyNeighbors).map(
-    (id) => state.neighbors.find((n) => n.featureId === id)?.displayName ?? "a neighbour"
-  );
+  const nameOf = (id: string) => state.neighbors.find((n) => n.featureId === id)?.displayName ?? "a neighbour";
+  const neighbourNames = Object.keys(state.dirtyNeighbors).map(nameOf);
+  const draft = state.isDirty ? (state.geometry as Area | null) : null;
+  const issues = draft
+    ? shapeIssues(
+        draft,
+        Object.entries(state.neighborGeometries).map(([featureId, geometry]) => ({ featureId, name: nameOf(featureId), geometry }))
+      )
+    : [];
+  const resized = draft && issues.length === 0 ? fitRegionsToOutline(regions, draft).length : 0;
   return (
     <div className="order-last ml-auto flex items-center gap-2">
+      <DraftIssues issues={issues} onFix={onFix} onZoom={onZoom} />
       {state.isDirty && (
         <span className="text-footnote text-label-secondary" aria-live="polite">
           {draftSummary(name, neighbourNames)}
+          {resized > 0 && ` · ${resized} ${resized === 1 ? "region" : "regions"} resized`}
         </span>
       )}
       <Button variant="ghost" size="sm" onClick={onDiscard} disabled={busy || !state.isDirty}>
         Discard
       </Button>
       <Button size="sm" onClick={onSave} disabled={busy}>
-        {saveLabel(state, submitForApproval)}
+        {issues.length > 0 && !submitForApproval ? "Save anyway" : saveLabel(state, submitForApproval)}
       </Button>
     </div>
   );

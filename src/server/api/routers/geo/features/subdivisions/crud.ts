@@ -1,3 +1,4 @@
+import { carveCountryRegions } from "~/server/modules/maps/region-fit";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
@@ -60,6 +61,16 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
         },
       });
 
+      // The new region takes its ground from the regions it overlaps
+      const { calculateArea } = await import("~/lib/maps/border-editor");
+      const regionsCarved = await carveCountryRegions(
+        ctx.db,
+        input.countryId,
+        subdivision.id,
+        alignedGeometry as import("geojson").Polygon | import("geojson").MultiPolygon,
+        calculateArea
+      );
+
       // Get terrain breakdown for the subdivision from its country's realm (informational)
       let terrainInfo: Awaited<ReturnType<typeof getTerrainForArea>> | null = null;
       try {
@@ -86,6 +97,7 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
         name: subdivision.name,
         status: "approved" as const,
         terrain: terrainInfo,
+        regionsCarved,
       };
     }),
 

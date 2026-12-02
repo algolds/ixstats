@@ -111,6 +111,7 @@ export function fakeDb(): any {
     realmPage: table("p"),
     realmClaim: table("q", () => ({ status: "pending", countryId: null })),
     blurbResponse: table("b"),
+    subdivision: table("s", () => ({ status: "approved" })),
     mapLayer: table("m", () => ({
       isActive: true,
       countryId: null,

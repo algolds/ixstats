@@ -1,3 +1,4 @@
+import { fitCountryRegions } from "~/server/modules/maps/region-fit";
 import { z } from "zod";
 import { createTRPCRouter, adminProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
@@ -233,7 +234,8 @@ export const geoEditorBordersRouter = createTRPCRouter({
         const neighborByFeatureId = new Map(neighborRows.map((r) => [r.featureId, r]));
 
         // Wrap primary + neighbor updates in a single transaction so a partial
-        // failure rolls back everything (no half-moved shared border).
+        // failure rolls back everything (no half-moved shared border). Each nation's regions follow its outline.
+        let regionsResized = 0;
         await ctx.db.$transaction(async (tx) => {
           await tx.mapLayer.update({
             where: { id: feature.id },
@@ -244,6 +246,9 @@ export const geoEditorBordersRouter = createTRPCRouter({
               areaSqKm: area,
             },
           });
+          if (feature.countryId) {
+            regionsResized += await fitCountryRegions(tx, feature.countryId, geom, calculateArea);
+          }
 
           for (const nUpdate of neighborUpdates) {
             const neighborRow = neighborByFeatureId.get(nUpdate.featureId);
@@ -267,6 +272,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
 
             if (neighborRow.countryId) {
               await syncCountryGeometryFromMapLayer(tx, neighborRow.countryId);
+              regionsResized += await fitCountryRegions(tx, neighborRow.countryId, nGeom, calculateArea);
             }
           }
         });
@@ -301,7 +307,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
           where: { id: borderSessionId(ctx.auth!.userId ?? "system", realmId, input.featureId) },
         });
 
-        return { applied: true, editRequestId: null };
+        return { applied: true, editRequestId: null, regionsResized };
       }
 
       // Create edit request for review: refused now, as the direct path is, if PostGIS finds the border invalid
@@ -324,7 +330,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
         },
       });
 
-      return { applied: false, editRequestId: editRequest.id };
+      return { applied: false, editRequestId: editRequest.id, regionsResized: 0 };
     }),
 
   /** Split a country into two new features. */

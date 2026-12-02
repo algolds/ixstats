@@ -168,6 +168,7 @@ function editorDb() {
       findMany: jest.fn(async () => []),
       update: jest.fn(async () => ({})),
     },
+    subdivision: { findMany: jest.fn(async () => []), update: jest.fn(async () => ({})) },
     borderHistory: { create: jest.fn(async () => ({})) },
     mapEditorSession: { deleteMany: jest.fn(async () => ({ count: 1 })) },
     auditLog: { create: jest.fn(async () => ({})) },

@@ -223,6 +223,13 @@ export default function MapEditorOverlay({
         <DraftBar
           state={borderState}
           name={state.selectedCountryName || "This nation"}
+          regions={editor.allFeatures.flatMap((f) =>
+            f.type === "subdivision" && f.geometry
+              ? [{ id: f.id, geometry: f.geometry as import("geojson").Polygon | import("geojson").MultiPolygon }]
+              : []
+          )}
+          onFix={borderActions.repair}
+          onZoom={([w, s, e, n]) => mapRef.current?.getMap()?.fitBounds([w, s, e, n], { padding: 80 })}
           busy={state.isSubmitting}
           onDiscard={borderActions.revert}
           onSave={state.handleBorderToolbarSubmit}
