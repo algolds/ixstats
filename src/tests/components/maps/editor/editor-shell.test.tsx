@@ -42,8 +42,9 @@ describe("EditorShell phone bar", () => {
 });
 
 describe("EditorShell outline column", () => {
-  it("collapses to a strip whose button shows the outline again", () => {
+  it("collapses to a strip whose button shows the outline again and renders quick-open strip icons", () => {
     const onToggleOutline = jest.fn();
+    const onOpenHistory = jest.fn();
     render(
       <EditorShell
         topBar={null}
@@ -53,11 +54,18 @@ describe("EditorShell outline column", () => {
         dock={null}
         outlineCollapsed
         onToggleOutline={onToggleOutline}
+        outlineStrip={
+          <button type="button" onClick={onOpenHistory}>
+            Open History
+          </button>
+        }
       />
     );
     expect(screen.queryByText("Outline body")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show outline" }));
     expect(onToggleOutline).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Open History" }));
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
   });
 
   it("shows the outline when it is not collapsed", () => {

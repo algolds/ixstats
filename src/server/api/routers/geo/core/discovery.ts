@@ -14,6 +14,33 @@ type CountryListItem = LayerInfoItemDto & {
   regionCount: number;
 };
 
+type SearchResult = {
+  type: string;
+  id: string;
+  name: string;
+  countryId: string | null;
+  centroidLng: number;
+  centroidLat: number;
+};
+
+const ALL_SEARCH_TYPES = ["political", "city", "poi", "subdivision", "label"] as const;
+
+function pointHit(
+  type: string,
+  row: { id: string; countryId: string | null; coordinates: unknown },
+  name: string
+): SearchResult {
+  const coords = Array.isArray(row.coordinates) ? (row.coordinates as [number, number]) : null;
+  return {
+    type,
+    id: row.id,
+    name,
+    countryId: row.countryId,
+    centroidLng: coords?.[0] ?? 0,
+    centroidLat: coords?.[1] ?? 0,
+  };
+}
+
 export const discoveryProcedures = {
   listCountries: cachedPublicProcedure
     .input(realmScopeInput.optional())
@@ -66,13 +93,13 @@ export const discoveryProcedures = {
     }),
 
   /**
-   * Search map features by name (full-text search).
+   * Search map features by name (nations, regions, cities, places, labels).
    */
   searchFeatures: cachedPublicProcedure
     .input(
       z.object({
         query: z.string().min(1).max(100),
-        types: z.array(z.enum(["political", "city", "poi", "subdivision"])).optional(),
+        types: z.array(z.enum(ALL_SEARCH_TYPES)).optional(),
         limit: z.number().int().min(1).max(50).optional(),
         ...realmScopeInput.shape,
       })
@@ -80,39 +107,22 @@ export const discoveryProcedures = {
     .query(async ({ ctx, input }) => {
       const limit = input.limit ?? 20;
       const realmId = await viewerRealmId(ctx, input.realm);
-      const results: Array<{
-        type: string;
-        id: string;
-        name: string;
-        countryId: string | null;
-        centroidLng: number;
-        centroidLat: number;
-      }> = [];
+      const contains = { contains: input.query, mode: "insensitive" as const };
+      const types = new Set(input.types ?? ALL_SEARCH_TYPES);
+      const results: SearchResult[] = [];
 
-      const searchTypes = input.types ?? ["political", "city", "poi", "subdivision"];
-
-      // Search map layers (political features) — search displayName OR featureId
-      if (searchTypes.includes("political")) {
+      if (types.has("political")) {
         const features = await ctx.db.mapLayer.findMany({
           where: {
             layerType: "political",
             isActive: true,
             realmId,
-            OR: [
-              { displayName: { contains: input.query, mode: "insensitive" as const } },
-              { featureId: { contains: input.query, mode: "insensitive" as const } },
-            ],
+            OR: [{ displayName: contains }, { featureId: contains }],
           },
-          select: {
-            featureId: true,
-            displayName: true,
-            countryId: true,
-            centroid: true,
-          },
+          select: { featureId: true, displayName: true, countryId: true, centroid: true },
           take: limit,
           orderBy: { displayName: "asc" },
         });
-
         for (const f of features) {
           const [cLng, cLat] = centroidLngLat(f.centroid);
           results.push({
@@ -126,53 +136,21 @@ export const discoveryProcedures = {
         }
       }
 
-      // Search cities
-      if (searchTypes.includes("city")) {
+      if (types.has("city")) {
         const cities = await ctx.db.city.findMany({
-          where: {
-            name: { contains: input.query, mode: "insensitive" as const },
-            status: "approved",
-            country: { realmId },
-          },
-          select: {
-            id: true,
-            name: true,
-            countryId: true,
-            coordinates: true,
-          },
+          where: { name: contains, status: "approved", country: { realmId } },
+          select: { id: true, name: true, countryId: true, coordinates: true },
           take: limit,
         });
-
-        for (const c of cities) {
-          const coords = c.coordinates as [number, number] | null;
-          results.push({
-            type: "city",
-            id: c.id,
-            name: c.name,
-            countryId: c.countryId,
-            centroidLng: coords?.[0] ?? 0,
-            centroidLat: coords?.[1] ?? 0,
-          });
-        }
+        for (const c of cities) results.push(pointHit("city", c, c.name));
       }
 
-      // Search subdivisions
-      if (searchTypes.includes("subdivision")) {
+      if (types.has("subdivision")) {
         const subs = await ctx.db.subdivision.findMany({
-          where: {
-            name: { contains: input.query, mode: "insensitive" as const },
-            status: "approved",
-            country: { realmId },
-          },
-          select: {
-            id: true,
-            name: true,
-            countryId: true,
-            geometry: true,
-          },
+          where: { name: contains, status: "approved", country: { realmId } },
+          select: { id: true, name: true, countryId: true, geometry: true },
           take: limit,
         });
-
         for (const s of subs) {
           const [cLng, cLat] = s.geometry ? computeVisualCenter(s.geometry) : [0, 0];
           results.push({
@@ -183,6 +161,33 @@ export const discoveryProcedures = {
             centroidLng: cLng,
             centroidLat: cLat,
           });
+        }
+      }
+
+      if (types.has("poi")) {
+        const pois = await ctx.db.pointOfInterest.findMany({
+          where: { name: contains, status: "approved", country: { realmId } },
+          select: { id: true, name: true, countryId: true, coordinates: true },
+          take: limit,
+        });
+        for (const p of pois) results.push(pointHit("poi", p, p.name));
+      }
+
+      if (types.has("label")) {
+        const [nationLabels, realmLabels] = await Promise.all([
+          ctx.db.mapLabel.findMany({
+            where: { text: contains, status: "approved", country: { realmId } },
+            select: { id: true, text: true, countryId: true, coordinates: true },
+            take: limit,
+          }),
+          ctx.db.mapLabel.findMany({
+            where: { text: contains, status: "approved", realmId, countryId: null },
+            select: { id: true, text: true, countryId: true, coordinates: true },
+            take: limit,
+          }),
+        ]);
+        for (const l of [...realmLabels, ...nationLabels]) {
+          results.push(pointHit("label", l, l.text));
         }
       }
 

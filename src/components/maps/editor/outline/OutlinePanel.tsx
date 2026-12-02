@@ -12,7 +12,7 @@ import { NationOutline } from "./NationOutline";
 import { RealmOutline } from "./RealmOutline";
 import { outlineRowId, type OutlineHover } from "./outline-hover";
 
-type OutlineView = "map" | "history";
+export type OutlineView = "map" | "history";
 
 const VIEWS = [
   { value: "map", label: "Map" },
@@ -34,6 +34,11 @@ export interface OutlinePanelProps {
   onCollapse?: () => void;
   /** Reports the row under the pointer or keyboard focus, for the map to highlight */
   onHover?: OutlineHover;
+  /** Controlled active tab (when lifted so the collapsed strip can open Map or History directly) */
+  view?: OutlineView;
+  onViewChange?: (view: OutlineView) => void;
+  /** Runs after a Revert in History so the editor refreshes open features */
+  onReverted?: (bbox: [number, number, number, number] | null) => void;
 }
 
 /**
@@ -52,8 +57,17 @@ export function OutlinePanel(props: OutlinePanelProps) {
     onLeaveNation,
     onCollapse,
     onHover,
+    view: controlledView,
+    onViewChange,
+    onReverted,
   } = props;
-  const [view, setView] = useState<OutlineView>("map");
+  const [uncontrolledView, setUncontrolledView] = useState<OutlineView>("map");
+  const view = controlledView ?? uncontrolledView;
+  const setView = (next: OutlineView) => {
+    onHover?.(null);
+    if (onViewChange) onViewChange(next);
+    else setUncontrolledView(next);
+  };
   const atRealm = state.isWorldMode && !state.activeCountryId;
   const selectedId = atRealm
     ? state.mapSelectedCountry?.featureId
@@ -88,7 +102,14 @@ export function OutlinePanel(props: OutlinePanelProps) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view === "history" ? (
-          <HistoryList />
+          <HistoryList
+            nation={
+              state.activeCountryId
+                ? { id: state.activeCountryId, name: state.countryInfo?.name ?? state.selectedCountryName ?? "This nation" }
+                : null
+            }
+            onReverted={onReverted}
+          />
         ) : atRealm ? (
           <RealmOutline
             state={state}

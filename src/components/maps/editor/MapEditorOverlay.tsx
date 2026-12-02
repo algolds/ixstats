@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { Clock, Map as MapIcon } from "iconoir-react";
+import { Button } from "~/components/ui/button";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
-import { variantsFor } from "~/lib/maps/editor/tool-slots";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { EditorCanvas } from "./components/EditorCanvas";
@@ -31,16 +32,17 @@ import {
   RulerReadout,
   SnapOptions,
   SplitRegionOptions,
-  ToolVariantControl,
 } from "./shell/ToolOptionsDock";
 import { DraftBar, ShapeOptions } from "./shell/ShapeDock";
 import { EditorMoreMenu } from "./shell/EditorMoreMenu";
 import { useToolRail } from "./shell/useToolRail";
-import { useShapeUndo } from "./shell/useShapeUndo";
+import { useMapUndo } from "./shell/useMapUndo";
+import { EditorSearch, type SearchHit } from "./shell/EditorSearch";
+import { useOutlineHoverHighlight } from "./hooks/useOutlineHoverHighlight";
+import { readOutlineCollapsed, writeOutlineCollapsed } from "~/lib/maps/editor/outline-prefs";
 import { useEditorMenuActions } from "./shell/useEditorMenuActions";
-import { OutlinePanel } from "./outline/OutlinePanel";
+import { OutlinePanel, type OutlineView } from "./outline/OutlinePanel";
 import { ImportSheet, useImportParam } from "./import/ImportSheet";
-import { SearchField } from "~/components/ui/search-field";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 
@@ -53,10 +55,13 @@ interface MapEditorOverlayProps {
   mapInstance?: import("maplibre-gl").Map | null;
 }
 
-function saveStatusOf(editor: MapEditorOverlayReturnState["editor"]): SaveStatus {
+function saveStatusOf(
+  editor: MapEditorOverlayReturnState["editor"],
+  lastSavedAt: number | null
+): SaveStatus {
   if (editor.mutationError) return "error";
   if (editor.isMutating) return "saving";
-  return editor.lastSavedAt ? "saved" : "idle";
+  return lastSavedAt ? "saved" : "idle";
 }
 
 function countryTitle(state: MapEditorOverlayReturnState, countryId: string | undefined) {
@@ -96,6 +101,8 @@ export default function MapEditorOverlay({
     () => initialMapInstance ?? null
   );
   const [search, setSearch] = useState("");
+  const [outlineCollapsed, setOutlineCollapsed] = useState(readOutlineCollapsed);
+  const [outlineView, setOutlineView] = useState<OutlineView>("map");
 
   const state = useMapEditorOverlayState({ countryId, onExit, isWorldMode, mapRef });
   const { editor, borderState, borderActions, activeEditorMode } = state;
@@ -109,7 +116,21 @@ export default function MapEditorOverlay({
     placingLabel: shownLabel?.kind === "new" && editor.mode === "view" && activeEditorMode !== "border_edit",
     onPlaceLabel: () => focusLabel({ kind: "new" }),
   });
-  const shapeUndo = useShapeUndo(state);
+  const lastSavedAt = Math.max(editor.lastSavedAt?.getTime() ?? 0, borderState.lastSaved?.at ?? 0) || null;
+  const fitBBox = ([w, s, e, n]: [number, number, number, number]) =>
+    mapRef.current?.getMap()?.fitBounds([w, s, e, n], { padding: 80, maxZoom: 8 });
+  const refreshAfterRevert = () => {
+    // a shape open for editing would show stale geometry once the server changed underneath it
+    if (editor.mode === "edit-subdivision" || editor.mode === "edit-route") editor.setMode("view");
+    borderActions.clearLastSaved();
+    editor.refetchFeatures();
+  };
+  const mapUndo = useMapUndo({
+    savedAt: lastSavedAt,
+    onFit: fitBBox,
+    onStepped: refreshAfterRevert,
+  });
+  const highlight = useOutlineHoverHighlight(() => (isWorldMode ? sharedWorldMap : mapRef.current?.getMap()));
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const importParam = useImportParam();
   const menu = useEditorMenuActions(state, mapRef, {
@@ -122,6 +143,16 @@ export default function MapEditorOverlay({
     state.handleExitBorderEdit();
   };
 
+  const toggleOutline = (collapsed: boolean) => {
+    setOutlineCollapsed(collapsed);
+    writeOutlineCollapsed(collapsed);
+  };
+
+  const openOutlineView = (next: OutlineView) => {
+    setOutlineView(next);
+    toggleOutline(false);
+  };
+
   const flyTo = (lng: number, lat: number) => mapRef.current?.flyTo(lng, lat, 5);
 
   /** Drills into a nation (outline row, search); an unsaved shape draft is asked about first. */
@@ -130,6 +161,7 @@ export default function MapEditorOverlay({
       if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
       state.handleExitBorderEdit();
     }
+    highlight(null);
     state.handleMapSelect(nation);
     flyTo(nation.centroidLng, nation.centroidLat);
   };
@@ -140,6 +172,7 @@ export default function MapEditorOverlay({
       if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
       state.handleExitBorderEdit();
     }
+    highlight(null);
     state.handleMapSelect(null);
   };
 
@@ -157,8 +190,10 @@ export default function MapEditorOverlay({
 
   useEditorKeyboardShortcuts({
     ...state,
-    shapeUndo: shapeUndo.shapeIsNewest ? shapeUndo.undoShape : null,
+    undo: mapUndo.undo,
+    redo: mapUndo.redo,
     selectSlot: rail.selectSlot,
+    pickTool: rail.pickTool,
     leaveShape: () => void leaveShape(),
   });
 
@@ -201,23 +236,11 @@ export default function MapEditorOverlay({
     />
   );
 
-  const hasVariants =
-    !!rail.active && variantsFor(rail.active, rail.selectionKind, rail.hasNation, !isWorldMode).length > 1;
   const inShape = activeEditorMode === "border_edit" && !!borderState.featureId;
   const snaps = rail.active === "region" || rail.active === "water" || rail.active === "shape";
   const selectedRegionId = editor.selectedFeature?.type === "subdivision" ? editor.selectedFeature.id : null;
   const dock = (
     <FloatingDock>
-      {hasVariants && (
-        <ToolVariantControl
-          slot={rail.active}
-          variant={rail.variant}
-          selectionKind={rail.selectionKind}
-          hasNation={rail.hasNation}
-          countryEditor={!isWorldMode}
-          onVariantChange={rail.selectVariant}
-        />
-      )}
       {editor.mode === "lasso-select" && <LassoOptions tool={editor.lassoTool} onTool={editor.setLassoTool} />}
       {editor.mode === "ruler" && <RulerReadout points={editor.rulerPoints ?? []} onClear={editor.clearRuler} />}
       {editor.mode === "split-subdivision" && (
@@ -271,34 +294,64 @@ export default function MapEditorOverlay({
 
   const showLoadingScreen = !state.countryInfo && !isWorldMode;
   const reusesParentMap = isWorldMode && !!initialMapInstance;
-  const { actions, position } = editor.history;
+  /** A search result: a nation opens, a feature inside the open nation selects, a realm label focuses, else flies there */
+  const pickHit = (hit: SearchHit) => {
+    const nation =
+      hit.type === "country" || hit.type === "political"
+        ? state.featureList?.find((n) => n.featureId === hit.id)
+        : undefined;
+    if (nation) {
+      void selectNation(nation);
+      return;
+    }
+    const localFeature = editor.allFeatures.find((f) => f.id === hit.id);
+    if (localFeature) {
+      state.handleSelectFeature(localFeature);
+      mapRef.current?.flyTo(hit.centroidLng, hit.centroidLat, 7);
+      return;
+    }
+    mapRef.current?.flyTo(hit.centroidLng, hit.centroidLat, 7);
+    if (hit.type === "label" && !hit.countryId && labelsRealm) {
+      focusLabel({ kind: "label", id: hit.id });
+    }
+  };
+  const featureName = editor.selectedFeature?.name;
+  const realmName = display?.realmName ?? "World map";
+  const nationName = state.activeCountryId ? countryTitle(state, countryId) : null;
+  const crumbs = [
+    ...(isWorldMode && nationName ? [{ label: realmName, onClick: () => void leaveNation() }] : []),
+    ...(featureName && (nationName || !isWorldMode)
+      ? [{ label: nationName ?? countryTitle(state, countryId), onClick: () => state.handleSelectFeature(null) }]
+      : []),
+  ];
+  const title = featureName ?? (isWorldMode ? (nationName ?? realmName) : countryTitle(state, countryId));
 
   const topBar = (
     <EditorTopBar
-        title={isWorldMode ? (display?.realmName ?? "World map") : countryTitle(state, countryId)}
+        title={title}
+        crumbs={crumbs}
+        savedAt={lastSavedAt}
         onDone={state.handleRequestExit}
         history={{
-          canUndo: editor.historyCanUndo || shapeUndo.shapeIsNewest,
-          canRedo: editor.historyCanRedo,
-          undoLabel: shapeUndo.shapeIsNewest ? "border save" : actions[position]?.description,
-          redoLabel: actions[position + 1]?.description,
-          onUndo: shapeUndo.shapeIsNewest ? shapeUndo.undoShape : () => void editor.undo(),
-          onRedo: () => void editor.redo(),
-          busy: editor.isMutating || shapeUndo.busy,
+          canUndo: !!mapUndo.undoLabel,
+          canRedo: !!mapUndo.redoLabel,
+          undoLabel: mapUndo.undoLabel,
+          redoLabel: mapUndo.redoLabel,
+          onUndo: mapUndo.undo,
+          onRedo: mapUndo.redo,
+          busy: editor.isMutating || mapUndo.busy || borderState.isDirty,
         }}
-        status={saveStatusOf(editor)}
+        status={saveStatusOf(editor, lastSavedAt)}
         error={editor.mutationError}
         onDismissError={() => editor.setMutationError(null)}
         search={
-          <SearchField
-            size="sm"
-            aria-label="Search the map"
-            placeholder={isWorldMode && !state.activeCountryId ? "Find a nation" : "Find a place"}
+          <EditorSearch
             value={search}
             onValueChange={setSearch}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") jumpToFirstMatch();
-            }}
+            placeholder={isWorldMode && !state.activeCountryId ? "Find a nation or place" : "Find a place"}
+            onEnter={jumpToFirstMatch}
+            onPick={pickHit}
+            onFlyTo={(lng, lat) => mapRef.current?.flyTo(lng, lat, 7)}
           />
         }
         menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}
@@ -332,12 +385,37 @@ export default function MapEditorOverlay({
         <EditorShell
           viewportRef={viewportRef}
           topBar={topBar}
+          outlineCollapsed={outlineCollapsed}
+          onToggleOutline={() => toggleOutline(!outlineCollapsed)}
+          outlineStrip={
+            <>
+              <Button
+                variant={outlineView === "map" ? "secondary" : "ghost"}
+                size="icon-sm"
+                aria-label="Open Map outline"
+                onClick={() => openOutlineView("map")}
+              >
+                <MapIcon aria-hidden />
+              </Button>
+              <Button
+                variant={outlineView === "history" ? "secondary" : "ghost"}
+                size="icon-sm"
+                aria-label="Open History"
+                onClick={() => openOutlineView("history")}
+              >
+                <Clock aria-hidden />
+              </Button>
+            </>
+          }
           rail={
             <ToolRail
               active={rail.active}
               onSelect={rail.selectSlot}
               enabled={rail.enabled}
               disabledHint={rail.disabledHint}
+              variantOf={rail.variantOf}
+              variantsOf={rail.variantsOf}
+              onPickVariant={rail.pickTool}
             />
           }
           outline={
@@ -350,6 +428,14 @@ export default function MapEditorOverlay({
               onSelectLabel={(id) => focusLabel({ kind: "label", id })}
               onSelectRequest={(id) => focusLabel({ kind: "request", id })}
               onLeaveNation={() => void leaveNation()}
+              onCollapse={() => toggleOutline(true)}
+              onHover={highlight}
+              view={outlineView}
+              onViewChange={setOutlineView}
+              onReverted={(bbox) => {
+                refreshAfterRevert();
+                if (bbox) fitBBox(bbox);
+              }}
             />
           }
           inspector={<div className="h-full overflow-y-auto">{inspector}</div>}

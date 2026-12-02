@@ -31,8 +31,9 @@ export interface EditorKeyState {
   pickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
   /** Leaves shape editing, asking first when there are unsaved shape changes */
   leaveShape: () => void;
-  /** Undoes the latest border save on the server, when it is newer than the newest feature edit */
-  shapeUndo: (() => void) | null;
+  /** Undo and Redo through History (the viewer's newest saved edit, on the server) */
+  undo: () => void;
+  redo: () => void;
   setShowGrid: ReturnType<typeof useEditorToolState>["setShowGrid"];
   setShowShortcuts: ReturnType<typeof useEditorToolState>["setShowShortcuts"];
   showShortcuts: boolean;
@@ -118,17 +119,16 @@ function handleUndoRedoKey(e: KeyboardEvent, ref: StateRef, key: string) {
   // editor undo when the drawing tool did not claim the key (nothing drawn yet).
   if (!isRedo && LOCAL_UNDO_MODES.has(ed.mode)) {
     window.setTimeout(() => {
-      if (!e.defaultPrevented) void ref.current.editor.undo();
+      if (!e.defaultPrevented) ref.current.undo();
     }, 0);
     return;
   }
   e.preventDefault();
-  if (isRedo) void ed.redo();
+  if (isRedo) k.redo();
   else if (ed.mode === "add-route" && ed.routeWaypoints.length > 0) ed.undoLastWaypoint();
   else if (ed.mode === "add-river" && ed.riverPath.length > 0) ed.undoLastRiverPoint();
   else if (ed.mode === "split-subdivision" && ed.splitLine.length > 0) ed.undoLastSplitPoint();
-  else if (k.shapeUndo) k.shapeUndo();
-  else void ed.undo();
+  else k.undo();
 }
 
 /** Ctrl/Cmd + A / D / J. Returns true when the key was consumed. */

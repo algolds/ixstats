@@ -25,6 +25,8 @@ interface EditorShellProps {
   outlineCollapsed?: boolean;
   /** Folds or unfolds the outline column from its strip or its own Hide button */
   onToggleOutline?: () => void;
+  /** Optional quick-open icons (Map, History) shown inside the collapsed outline strip */
+  outlineStrip?: React.ReactNode;
 }
 
 type PhonePanel = "outline" | "details";
@@ -43,6 +45,7 @@ export function EditorShell({
   viewportRef,
   outlineCollapsed = false,
   onToggleOutline,
+  outlineStrip,
 }: EditorShellProps) {
   const [phonePanel, setPhonePanel] = useState<PhonePanel | null>(null);
   const closePhonePanel = (open: boolean) => {
@@ -71,7 +74,7 @@ export function EditorShell({
             aria-label="Outline"
             className={cn(
               EDGE,
-              "hidden w-12 shrink-0 flex-col items-center border-l-0 py-2 sm:flex"
+              "hidden w-12 shrink-0 flex-col items-center gap-1 border-l-0 py-2 sm:flex"
             )}
           >
             <Button
@@ -82,6 +85,7 @@ export function EditorShell({
             >
               <SidebarExpand aria-hidden />
             </Button>
+            {outlineStrip}
           </FacetMaterial>
         ) : (
           <FacetMaterial

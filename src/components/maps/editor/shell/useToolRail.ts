@@ -9,6 +9,7 @@ import {
   slotForEditorMode,
   variantForBorderMode,
   variantForEditorMode,
+  variantsFor,
   type SlotContext,
   type ToolSlotId,
   type ToolVariant,
@@ -131,8 +132,8 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     },
     selectSlot: (slot: ToolSlotId) => void pick(slot),
     pickTool: (slot: ToolSlotId, variant: ToolVariant) => void pick(slot, variant),
-    selectVariant: (next: ToolVariant) => {
-      if (active) void pick(active, next);
-    },
+    /** The variant a slot shows: the one in use, else the last picked */
+    variantOf: (slot: ToolSlotId) => (slot === active && variant) || lastVariant[slot],
+    variantsOf: (slot: ToolSlotId) => variantsFor(slot, selectionKind, hasNation, !state.isWorldMode),
   };
 }

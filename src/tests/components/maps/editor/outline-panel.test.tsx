@@ -69,8 +69,6 @@ function makeState(patch: Partial<Record<string, unknown>>) {
     featuresLoading: false,
     guides: [],
     setGuides: jest.fn(),
-    history: { actions: [], position: -1 },
-    jumpToHistoryPosition: jest.fn(),
     isMutating: false,
     ...(patch.editor as object),
   };

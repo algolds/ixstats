@@ -196,7 +196,7 @@ describe("/maps shows only the viewed realm's map", () => {
     ],
     [
       "geoCore.searchFeatures",
-      ["mapLayer", "city", "subdivision"],
+      ["mapLayer", "city", "subdivision", "pointOfInterest", "mapLabel"],
       (db) => geoCaller(ctxFor(db, eurthViewer())).searchFeatures({ query: "ga" }),
     ],
     [

@@ -1,11 +1,15 @@
 "use client";
 
+import { Fragment, useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
+import { SegmentedControl } from "~/components/ui/segmented-control";
+import { ValueSelect } from "~/components/ui/value-select";
 import { useNotify } from "~/hooks/useNotify";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { api } from "~/trpc/react";
+import { HISTORY_KIND_GROUPS, HISTORY_KIND_LABELS, type HistoryKindGroup } from "~/lib/maps/editor/history-kinds";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
 
@@ -19,65 +23,152 @@ const dayLabel = (d: Date) => {
   return d.toDateString() === yesterday.toDateString() ? "Yesterday" : DAY.format(d);
 };
 
-/** The realm map's History: every saved edit by anyone, newest first, grouped by day, each with Revert. */
-export function HistoryList() {
+type Kind = HistoryKindGroup | "all";
+const KIND_OPTIONS: readonly (readonly [Kind, string])[] = [
+  ["all", "All changes"],
+  ...(Object.keys(HISTORY_KIND_GROUPS) as HistoryKindGroup[]).map((k) => [k, HISTORY_KIND_LABELS[k]] as const),
+];
+
+interface HistoryListProps {
+  /** The nation open in the editor, offered as a filter */
+  nation?: { id: string; name: string } | null;
+  /** Runs after a Revert succeeds so the editor refreshes open features and optionally fits the changed area */
+  onReverted?: (bbox: [number, number, number, number] | null) => void;
+}
+
+/**
+ * The realm map's History and undo timeline: saved edits newest first, grouped by day. "You are here" sits above the
+ * edit Undo would act on; undone edits are greyed. Filters run on the server.
+ */
+export function HistoryList({ nation, onReverted }: HistoryListProps) {
   const realm = useMapRealm();
   const notify = useNotify();
   const utils = api.useUtils();
-  const { data, isLoading } = api.geoEditor.mapHistory.useQuery({ realm, limit: 50 });
+  const [who, setWho] = useState<"everyone" | "mine">("everyone");
+  const [kind, setKind] = useState<Kind>("all");
+  const [nationOnly, setNationOnly] = useState(false);
+  const { data, isLoading } = api.geoEditor.mapHistory.useQuery({
+    realm,
+    limit: 50,
+    mine: who === "mine" || undefined,
+    kind: kind === "all" ? undefined : kind,
+    countryId: nationOnly && nation ? nation.id : undefined,
+  });
+  const { data: undo } = api.geoEditor.mapUndoState.useQuery({ realm });
   const revert = api.geoEditor.revertMapChange.useMutation({
-    onSuccess: () => {
+    onSuccess: (result) => {
       invalidateMapViews(utils, { list: true });
       void utils.geoEditor.mapHistory.invalidate();
+      void utils.geoEditor.mapUndoState.invalidate();
+      onReverted?.(result.bbox ?? null);
     },
     onError: (error) => notify.error("Could not revert", error.message),
   });
 
-  if (isLoading) return <p className="text-footnote text-label-secondary p-4">Loading the history.</p>;
   const items = data?.items ?? [];
-  if (items.length === 0) {
-    return <p className="text-footnote text-label-secondary p-4">No saved changes yet. Edits appear here as you make them.</p>;
-  }
   const days = new Map<string, typeof items>();
   for (const item of items) {
     const label = dayLabel(new Date(item.createdAt));
     days.set(label, [...(days.get(label) ?? []), item]);
   }
 
+  const filters = (
+    <div className="flex flex-col gap-2 px-4 pt-3">
+      <SegmentedControl
+        size="sm"
+        fullWidth
+        aria-label="Whose changes"
+        value={who}
+        onValueChange={setWho}
+        options={[
+          { value: "everyone", label: "Everyone" },
+          { value: "mine", label: "Mine" },
+        ]}
+      />
+      <div className="flex gap-2">
+        <ValueSelect
+          size="sm"
+          className="min-w-0 flex-1"
+          aria-label="Kind of change"
+          value={kind}
+          onValueChange={setKind}
+          options={KIND_OPTIONS}
+        />
+        {nation && (
+          <Button
+            variant={nationOnly ? "secondary" : "ghost"}
+            size="sm"
+            aria-pressed={nationOnly}
+            onClick={() => setNationOnly(!nationOnly)}
+          >
+            {nation.name} only
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  const empty = isLoading ? "Loading the history." : "No saved changes match. Edits appear here as you make them.";
+  if (items.length === 0) {
+    return (
+      <>
+        {filters}
+        <p className="text-footnote text-label-secondary p-4">{empty}</p>
+      </>
+    );
+  }
+
   return (
-    <FacetList variant="plain" className="py-2">
-      {[...days].map(([label, dayItems]) => (
-        <FacetListSection key={label} variant="plain" header={label}>
-          {dayItems.map((item) => (
-            <FacetRow
-              key={item.id}
-              title={item.summary}
-              subtitle={`${item.byName} · ${TIME.format(new Date(item.createdAt))}`}
-              trailing={
-                item.revertedAt ? (
-                  <Badge variant="secondary">Reverted</Badge>
-                ) : item.canRevert ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    disabled={revert.isPending}
-                    onClick={async () => {
-                      const ok = await confirmEditorAction({
-                        title: `Revert “${item.summary}”?`,
-                        description: "The map goes back to how it was before this change. The revert shows in History, so it can be reverted too.",
-                        confirmLabel: "Revert",
-                      });
-                      if (ok) revert.mutate({ realm, entryId: item.id });
-                    }}
-                  >
-                    Revert
-                  </Button>
-                ) : undefined
-              }
-            />
-          ))}
-        </FacetListSection>
-      ))}
-    </FacetList>
+    <>
+      {filters}
+      <FacetList variant="plain" className="py-2">
+        {[...days].map(([label, dayItems]) => (
+          <FacetListSection key={label} variant="plain" header={label}>
+            {dayItems.map((item) => {
+              const here = item.id === undo?.undo?.id;
+              return (
+                <Fragment key={item.id}>
+                  {here && (
+                    <li aria-hidden className="text-caption-1 text-label-secondary flex items-center gap-2 px-4 py-1">
+                      <span className="bg-separator h-px flex-1" />
+                      You are here
+                      <span className="bg-separator h-px flex-1" />
+                    </li>
+                  )}
+                  <FacetRow
+                    aria-current={here ? "step" : undefined}
+                    className={item.revertedAt ? "opacity-60" : undefined}
+                    title={item.summary}
+                    subtitle={`${item.byName} · ${TIME.format(new Date(item.createdAt))}`}
+                    trailing={
+                      item.revertedAt ? (
+                        <Badge variant="secondary">Undone</Badge>
+                      ) : item.canRevert ? (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          disabled={revert.isPending}
+                          onClick={async () => {
+                            const ok = await confirmEditorAction({
+                              title: `Revert “${item.summary}”?`,
+                              description:
+                                "The map goes back to how it was before this change. Redo or History can bring it back.",
+                              confirmLabel: "Revert",
+                            });
+                            if (ok) revert.mutate({ realm, entryId: item.id });
+                          }}
+                        >
+                          Revert
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                </Fragment>
+              );
+            })}
+          </FacetListSection>
+        ))}
+      </FacetList>
+    </>
   );
 }

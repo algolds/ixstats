@@ -43,6 +43,7 @@ const PLACE_KIND: Record<string, { icon: Icon; label: string }> = {
   city: { icon: MapPin, label: "City" },
   subdivision: { icon: Hexagon, label: "Region" },
   poi: { icon: Bank, label: "Point of interest" },
+  label: { icon: Label, label: "Label" },
 };
 
 const PROJECTIONS: { mode: ProjectionMode; title: string; icon: Icon }[] = [

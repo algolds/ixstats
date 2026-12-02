@@ -1,9 +1,16 @@
 "use client";
 
-import type React from "react";
+import { Fragment, type ReactNode } from "react";
 import { ArrowLeft, Redo, Undo } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "~/components/ui/breadcrumb";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -17,16 +24,26 @@ interface HistoryControl {
   busy?: boolean;
 }
 
+interface Crumb {
+  label: string;
+  onClick: () => void;
+}
+
 interface EditorTopBarProps {
+  /** What is being edited: the last breadcrumb */
   title: string;
+  /** The steps above it (Realm, Nation), each going back up */
+  crumbs?: readonly Crumb[];
+  /** When the last save landed: "Saved" fades out about 3 s after it */
+  savedAt?: number | null;
   onDone: () => void;
   history: HistoryControl;
   status: SaveStatus;
   /** The save error, shown when status is "error" */
   error?: string | null;
   onDismissError?: () => void;
-  search?: React.ReactNode;
-  menu?: React.ReactNode;
+  search?: ReactNode;
+  menu?: ReactNode;
 }
 
 const STATUS_TEXT: Record<Exclude<SaveStatus, "error" | "idle">, string> = {
@@ -34,7 +51,12 @@ const STATUS_TEXT: Record<Exclude<SaveStatus, "error" | "idle">, string> = {
   saved: "Saved",
 };
 
-function StatusText({ status, error, onDismissError }: Pick<EditorTopBarProps, "status" | "error" | "onDismissError">) {
+function StatusText({
+  status,
+  error,
+  onDismissError,
+  savedAt,
+}: Pick<EditorTopBarProps, "status" | "error" | "onDismissError" | "savedAt">) {
   if (status === "idle") return null;
   if (status === "error") {
     return (
@@ -48,8 +70,13 @@ function StatusText({ status, error, onDismissError }: Pick<EditorTopBarProps, "
       </span>
     );
   }
+  // "Saving…" stays; "Saved" restarts its fade on every save (the key) and then fades out
   return (
-    <span aria-live="polite" className="text-label-secondary text-footnote">
+    <span
+      key={status === "saved" ? (savedAt ?? 0) : status}
+      aria-live="polite"
+      className={`text-label-secondary text-footnote ${status === "saved" ? "animate-[facet-fade-out_400ms_ease-out_3s_forwards]" : ""}`}
+    >
       {STATUS_TEXT[status]}
     </span>
   );
@@ -58,6 +85,8 @@ function StatusText({ status, error, onDismissError }: Pick<EditorTopBarProps, "
 /** The editor's one top bar: Done, what is being edited, undo and redo, save status, search and the ⋯ menu. */
 export function EditorTopBar({
   title,
+  crumbs = [],
+  savedAt,
   onDone,
   history,
   status,
@@ -75,7 +104,27 @@ export function EditorTopBar({
         <ArrowLeft aria-hidden />
         Done
       </Button>
-      <h1 className="text-headline text-label min-w-0 truncate">{title}</h1>
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap">
+          {crumbs.map((crumb, i) => (
+            <Fragment key={`${i}:${crumb.label}`}>
+              <BreadcrumbItem className="hidden shrink-0 md:inline-flex">
+                <BreadcrumbLink asChild>
+                  <button type="button" onClick={crumb.onClick}>
+                    {crumb.label}
+                  </button>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator className="hidden md:inline-flex" />
+            </Fragment>
+          ))}
+          <BreadcrumbItem className="min-w-0">
+            <h1 className="text-headline text-label truncate" aria-current="page">
+              {title}
+            </h1>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       <div className="flex items-center">
         <Button
           variant="ghost"
@@ -101,7 +150,7 @@ export function EditorTopBar({
         </Button>
       </div>
       <div className="ml-auto flex min-w-0 items-center gap-2">
-        <StatusText status={status} error={error} onDismissError={onDismissError} />
+        <StatusText status={status} error={error} onDismissError={onDismissError} savedAt={savedAt} />
         {search && <div className="hidden w-56 md:block">{search}</div>}
         {menu}
       </div>
