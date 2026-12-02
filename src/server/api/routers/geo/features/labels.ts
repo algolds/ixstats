@@ -15,6 +15,7 @@ import {
 } from "~/lib/maps/wiki-link-fields";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 import { storedRealmLabelRank } from "~/server/modules/maps/realm-labels";
+import { withMapChange, nationLogContext } from "~/server/modules/maps/map-change-log";
 import { assertFound, assertOwnCountry, coordinatesSchema } from "../core/shared";
 
 export const geoFeaturesLabelsRouter = createTRPCRouter({
@@ -61,25 +62,35 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
         "Map label"
       );
 
-      const label = await ctx.db.mapLabel.create({
-        data: {
-          text: input.text,
-          countryId: input.countryId,
-          labelType: input.labelType,
-          coordinates: input.coordinates,
-          fontSize: input.fontSize,
-          color: input.color,
-          rotation: input.rotation,
-          letterSpacing: input.letterSpacing,
-          fontWeight: input.fontWeight,
-          opacity: input.opacity,
-          minZoom: input.minZoom,
-          maxZoom: input.maxZoom,
-          ...normalizeFeatureWikiCreate(input),
-          status: "approved",
-          submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-        },
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const { result: label } = await withMapChange(
+        ctx.db,
+        { realmId, userId, countryId: input.countryId, kind: "nation-label", summary: `Added label ${input.text}` },
+        [],
+        async () => {
+          const created = await ctx.db.mapLabel.create({
+            data: {
+              text: input.text,
+              countryId: input.countryId,
+              labelType: input.labelType,
+              coordinates: input.coordinates,
+              fontSize: input.fontSize,
+              color: input.color,
+              rotation: input.rotation,
+              letterSpacing: input.letterSpacing,
+              fontWeight: input.fontWeight,
+              opacity: input.opacity,
+              minZoom: input.minZoom,
+              maxZoom: input.maxZoom,
+              ...normalizeFeatureWikiCreate(input),
+              status: "approved",
+              submittedBy: userId,
+            },
+          });
+          return { result: created, created: [{ table: "MapLabel", id: created.id }] };
+        }
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
       broadcastMapUpdate("mapLabel", input.countryId);
       return { id: label.id, text: label.text, status: "approved" as const };
@@ -147,13 +158,28 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
         wikiSource: _ws,
         ...updateData
       } = input;
-      const updated = await ctx.db.mapLabel.update({
-        where: { id: input.labelId },
-        data: {
-          ...Object.fromEntries(Object.entries(updateData).filter(([, v]) => v !== undefined)),
-          ...normalizeFeatureWikiUpdate(input, existing),
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const { result: updated } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "nation-label",
+          summary: `Edited label ${input.text ?? existing.text}`,
         },
-      });
+        [{ table: "MapLabel", id: input.labelId }],
+        async () => ({
+          result: await ctx.db.mapLabel.update({
+            where: { id: input.labelId },
+            data: {
+              ...Object.fromEntries(Object.entries(updateData).filter(([, v]) => v !== undefined)),
+              ...normalizeFeatureWikiUpdate(input, existing),
+            },
+          }),
+        })
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
       broadcastMapUpdate("mapLabel", input.countryId);
       return { id: updated.id, text: updated.text };
@@ -163,13 +189,20 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
     .input(z.object({ countryId: z.string(), labelId: z.string() }))
     .mutation(async ({ ctx, input }) => {
       assertOwnCountry(ctx, input.countryId);
-      assertFound(
+      const existing = assertFound(
         await ctx.db.mapLabel.findFirst({
           where: { id: input.labelId, countryId: input.countryId },
         }),
         "Map label not found"
       );
-      await ctx.db.mapLabel.delete({ where: { id: input.labelId } });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      await withMapChange(
+        ctx.db,
+        { realmId, userId, countryId: input.countryId, kind: "nation-label", summary: `Deleted label ${existing.text}` },
+        [{ table: "MapLabel", id: input.labelId }],
+        async () => ({ result: await ctx.db.mapLabel.delete({ where: { id: input.labelId } }) })
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
       broadcastMapUpdate("mapLabel", input.countryId);
       return { id: input.labelId, deleted: true };

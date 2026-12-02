@@ -14,6 +14,7 @@ import {
   normalizeFeatureWikiUpdate,
 } from "~/lib/maps/wiki-link-fields";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
+import { withMapChange, nationLogContext } from "~/server/modules/maps/map-change-log";
 import { assertFound, assertOwnCountry, coordinatesSchema } from "../core/shared";
 import { assertStorylineInCountry } from "./storylines";
 
@@ -69,27 +70,37 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
         await assertStorylineInCountry(ctx.db, input.storylineId, input.countryId);
       }
 
-      const pin = await ctx.db.storyPin.create({
-        data: {
-          title: input.title,
-          content: input.content,
-          contentFormat: input.contentFormat,
-          countryId: input.countryId,
-          category: input.category,
-          importance: input.importance,
-          coordinates: input.coordinates,
-          ixTimeYear: input.ixTimeYear,
-          eraLabel: input.eraLabel,
-          ...normalizeFeatureWikiCreate(input),
-          photos: input.photos ?? [],
-          thumbnailUrl: input.thumbnailUrl,
-          icon: input.icon,
-          storylineId: input.storylineId,
-          storylineOrder: input.storylineOrder,
-          status: "approved",
-          submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-        },
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const { result: pin } = await withMapChange(
+        ctx.db,
+        { realmId, userId, countryId: input.countryId, kind: "pin", summary: `Added story pin ${input.title}` },
+        [],
+        async () => {
+          const created = await ctx.db.storyPin.create({
+            data: {
+              title: input.title,
+              content: input.content,
+              contentFormat: input.contentFormat,
+              countryId: input.countryId,
+              category: input.category,
+              importance: input.importance,
+              coordinates: input.coordinates,
+              ixTimeYear: input.ixTimeYear,
+              eraLabel: input.eraLabel,
+              ...normalizeFeatureWikiCreate(input),
+              photos: input.photos ?? [],
+              thumbnailUrl: input.thumbnailUrl,
+              icon: input.icon,
+              storylineId: input.storylineId,
+              storylineOrder: input.storylineOrder,
+              status: "approved",
+              submittedBy: userId,
+            },
+          });
+          return { result: created, created: [{ table: "StoryPin", id: created.id }] };
+        }
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_STORY_PINS);
       broadcastMapUpdate("storyPin", input.countryId);
 
@@ -186,25 +197,40 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
         );
       }
 
-      const updated = await ctx.db.storyPin.update({
-        where: { id: input.pinId },
-        data: {
-          ...(input.title && { title: input.title }),
-          ...(input.content && { content: input.content }),
-          ...(input.contentFormat && { contentFormat: input.contentFormat }),
-          ...(input.category && { category: input.category }),
-          ...(input.importance !== undefined && { importance: input.importance }),
-          ...(input.coordinates && { coordinates: input.coordinates }),
-          ...(input.ixTimeYear !== undefined && { ixTimeYear: input.ixTimeYear }),
-          ...(input.eraLabel !== undefined && { eraLabel: input.eraLabel }),
-          ...normalizeFeatureWikiUpdate(input, existing),
-          ...(input.photos && { photos: input.photos }),
-          ...(input.thumbnailUrl !== undefined && { thumbnailUrl: input.thumbnailUrl }),
-          ...(input.icon !== undefined && { icon: input.icon }),
-          ...(input.storylineId !== undefined && { storylineId: input.storylineId }),
-          ...(input.storylineOrder !== undefined && { storylineOrder: input.storylineOrder }),
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const { result: updated } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "pin",
+          summary: `Edited story pin ${input.title ?? existing.title}`,
         },
-      });
+        [{ table: "StoryPin", id: input.pinId }],
+        async () => ({
+          result: await ctx.db.storyPin.update({
+            where: { id: input.pinId },
+            data: {
+              ...(input.title && { title: input.title }),
+              ...(input.content && { content: input.content }),
+              ...(input.contentFormat && { contentFormat: input.contentFormat }),
+              ...(input.category && { category: input.category }),
+              ...(input.importance !== undefined && { importance: input.importance }),
+              ...(input.coordinates && { coordinates: input.coordinates }),
+              ...(input.ixTimeYear !== undefined && { ixTimeYear: input.ixTimeYear }),
+              ...(input.eraLabel !== undefined && { eraLabel: input.eraLabel }),
+              ...normalizeFeatureWikiUpdate(input, existing),
+              ...(input.photos && { photos: input.photos }),
+              ...(input.thumbnailUrl !== undefined && { thumbnailUrl: input.thumbnailUrl }),
+              ...(input.icon !== undefined && { icon: input.icon }),
+              ...(input.storylineId !== undefined && { storylineId: input.storylineId }),
+              ...(input.storylineOrder !== undefined && { storylineOrder: input.storylineOrder }),
+            },
+          }),
+        })
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_STORY_PINS);
       broadcastMapUpdate("storyPin", input.countryId);
       return { id: updated.id, title: updated.title };
@@ -214,13 +240,20 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
     .input(z.object({ countryId: z.string(), pinId: z.string() }))
     .mutation(async ({ ctx, input }) => {
       assertOwnCountry(ctx, input.countryId);
-      assertFound(
+      const existing = assertFound(
         await ctx.db.storyPin.findFirst({
           where: { id: input.pinId, countryId: input.countryId },
         }),
         "Story pin not found"
       );
-      await ctx.db.storyPin.delete({ where: { id: input.pinId } });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      await withMapChange(
+        ctx.db,
+        { realmId, userId, countryId: input.countryId, kind: "pin", summary: `Deleted story pin ${existing.title}` },
+        [{ table: "StoryPin", id: input.pinId }],
+        async () => ({ result: await ctx.db.storyPin.delete({ where: { id: input.pinId } }) })
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_STORY_PINS);
       broadcastMapUpdate("storyPin", input.countryId);
       return { id: input.pinId, deleted: true };

@@ -20,7 +20,9 @@ export type LoggedTable =
   | "Peak"
   | "NamedRiver"
   | "NamedLake"
-  | "MapLabel";
+  | "MapLabel"
+  | "StoryPin"
+  | "TransportRoute";
 
 export interface RowRef {
   table: LoggedTable;
@@ -53,6 +55,10 @@ async function readRow(db: Db, { table, id }: RowRef): Promise<Prisma.JsonObject
       return toJson(await db.namedLake.findUnique(where));
     case "MapLabel":
       return toJson(await db.mapLabel.findUnique(where));
+    case "StoryPin":
+      return toJson(await db.storyPin.findUnique(where));
+    case "TransportRoute":
+      return toJson(await db.transportRoute.findUnique(where));
   }
 }
 
@@ -63,6 +69,8 @@ const JSON_COLUMNS: Record<LoggedTable, readonly string[]> = {
   City: ["waterAccess"],
   PointOfInterest: ["images", "metadata"],
   MapLabel: ["metadata"],
+  StoryPin: ["photos", "metadata"],
+  TransportRoute: ["stops", "properties"],
   Peak: [],
   NamedRiver: [],
   NamedLake: [],
@@ -108,6 +116,14 @@ async function restoreRow(db: Db, { table, id }: RowRef, before: Prisma.JsonObje
         : db.namedLake.deleteMany(where);
     case "MapLabel":
       return before ? db.mapLabel.upsert(up<Prisma.MapLabelUncheckedCreateInput>(before)) : db.mapLabel.deleteMany(where);
+    case "StoryPin":
+      return before
+        ? db.storyPin.upsert(up<Prisma.StoryPinUncheckedCreateInput>(before))
+        : db.storyPin.deleteMany(where);
+    case "TransportRoute":
+      return before
+        ? db.transportRoute.upsert(up<Prisma.TransportRouteUncheckedCreateInput>(before))
+        : db.transportRoute.deleteMany(where);
   }
 }
 
@@ -198,6 +214,8 @@ const TABLES: ReadonlySet<string> = new Set<LoggedTable>([
   "NamedRiver",
   "NamedLake",
   "MapLabel",
+  "StoryPin",
+  "TransportRoute",
 ]);
 
 /** The row references stored on an entry, keeping only well-formed ones. */

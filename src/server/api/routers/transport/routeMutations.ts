@@ -25,6 +25,7 @@ import {
 } from "~/lib/maps/geo-math";
 import { getTerrainAtPoint } from "~/lib/country-geo";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { withMapChange } from "~/server/modules/maps/map-change-log";
 
 type JsonPrimitive = string | number | boolean | null;
 type JsonObject = Record<string, JsonPrimitive | JsonPrimitive[] | Record<string, JsonPrimitive>>;
@@ -52,6 +53,7 @@ async function assertRouteWriter(
 }
 
 export const transportRouteMutationsRouter = createTRPCRouter({
+  // ponytail: bulk regeneration is not logged as an undoable edit.
   /**
    * Generate transport network procedurally for a country.
    * Available to country owners (generates for their own country) and admins.
@@ -288,26 +290,42 @@ export const transportRouteMutationsRouter = createTRPCRouter({
           ? ((input.properties as Record<string, unknown>).speed_kmh as number)
           : null);
 
-      const route = await ctx.db.transportRoute.create({
-        data: {
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await countryRealmId(ctx.db, input.countryId);
+      const { result: route } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
           countryId: input.countryId,
-          realmId: await countryRealmId(ctx.db, input.countryId),
-          routeType: input.routeType,
-          name: input.name,
-          geometry: input.geometry,
-          speedKmh: baseSpeed,
-          properties: {
-            ...((input.properties as JsonObject | null) || {}),
-            ...(baseSpeed ? { speed_kmh: baseSpeed } : {}),
-            costBillion,
-            maintenanceCost,
-          },
-          isInternational: input.isInternational,
-          status: "operational",
-          lengthKm,
-          terrainDifficulty,
-        } as Prisma.TransportRouteCreateInput,
-      });
+          kind: "route",
+          summary: `Added route ${input.name ?? input.routeType}`,
+        },
+        [],
+        async () => {
+          const created = await ctx.db.transportRoute.create({
+            data: {
+              countryId: input.countryId,
+              realmId,
+              routeType: input.routeType,
+              name: input.name,
+              geometry: input.geometry,
+              speedKmh: baseSpeed,
+              properties: {
+                ...((input.properties as JsonObject | null) || {}),
+                ...(baseSpeed ? { speed_kmh: baseSpeed } : {}),
+                costBillion,
+                maintenanceCost,
+              },
+              isInternational: input.isInternational,
+              status: "operational",
+              lengthKm,
+              terrainDifficulty,
+            } as Prisma.TransportRouteCreateInput,
+          });
+          return { result: created, created: [{ table: "TransportRoute", id: created.id }] };
+        }
+      );
 
       await syncResourcePoolModifiers(ctx.db, input.countryId);
 
@@ -324,7 +342,18 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         ctx,
         await resolveTransportRouteCountryId(ctx.db, input.id, input.countryId)
       );
-      const deleted = await ctx.db.transportRoute.delete({ where: { id: input.id } });
+      const log = await routeLogContext(ctx.db, input.id);
+      const { result: deleted } = await withMapChange(
+        ctx.db,
+        {
+          ...log,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          kind: "route",
+          summary: `Deleted route ${log.label}`,
+        },
+        [{ table: "TransportRoute", id: input.id }],
+        async () => ({ result: await ctx.db.transportRoute.delete({ where: { id: input.id } }) })
+      );
       await syncResourcePoolModifiers(ctx.db, input.countryId);
       return deleted;
     }),
@@ -398,10 +427,18 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         };
       }
 
-      const updated = await ctx.db.transportRoute.update({
-        where: { id },
-        data: updates,
-      });
+      const log = await routeLogContext(ctx.db, id);
+      const { result: updated } = await withMapChange(
+        ctx.db,
+        {
+          ...log,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          kind: "route",
+          summary: `Edited route ${data.name ?? log.label}`,
+        },
+        [{ table: "TransportRoute", id }],
+        async () => ({ result: await ctx.db.transportRoute.update({ where: { id }, data: updates }) })
+      );
 
       await syncResourcePoolModifiers(ctx.db, countryId);
 
@@ -446,19 +483,32 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         terrainDifficulty,
       });
 
-      const updated = await ctx.db.transportRoute.update({
-        where: { id: input.id },
-        data: {
-          geometry: input.geometry,
-          lengthKm,
-          terrainDifficulty,
-          properties: {
-            ...existingProps,
-            costBillion,
-            maintenanceCost,
-          },
+      const log = await routeLogContext(ctx.db, input.id);
+      const { result: updated } = await withMapChange(
+        ctx.db,
+        {
+          ...log,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          kind: "route",
+          summary: `Reshaped route ${log.label}`,
         },
-      });
+        [{ table: "TransportRoute", id: input.id }],
+        async () => ({
+          result: await ctx.db.transportRoute.update({
+            where: { id: input.id },
+            data: {
+              geometry: input.geometry,
+              lengthKm,
+              terrainDifficulty,
+              properties: {
+                ...existingProps,
+                costBillion,
+                maintenanceCost,
+              },
+            },
+          }),
+        })
+      );
 
       await syncResourcePoolModifiers(ctx.db, input.countryId);
 
@@ -513,6 +563,19 @@ async function computeRouteLengthAndDifficulty(
   }
 
   return { lengthKm, terrainDifficulty };
+}
+
+/** A route's realm, nation and label for its log entry, read before the write (its own realm, not the viewer's). */
+async function routeLogContext(db: PrismaClient | Prisma.TransactionClient, id: string) {
+  const route = await db.transportRoute.findUnique({
+    where: { id },
+    select: { name: true, routeType: true, realmId: true, countryId: true },
+  });
+  return {
+    realmId: route?.realmId ?? DEFAULT_REALM_ID,
+    countryId: route?.countryId ?? null,
+    label: route?.name ?? route?.routeType ?? id,
+  };
 }
 
 /** The realm a country's transport belongs to (AT-1); Ixnay when the country can't be read. */

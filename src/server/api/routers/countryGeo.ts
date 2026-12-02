@@ -16,6 +16,7 @@ import {
   rebaseNationalFromGeography,
 } from "~/lib/country-geo";
 import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
+import { nationLogContext, withMapChange } from "~/server/modules/maps/map-change-log";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 
@@ -175,10 +176,34 @@ export const countryGeoRouter = createTRPCRouter({
         assertOwnerMayEdit(ctx, existing, "subdivision");
       }
 
-      const subdivision = await upsertSubdivision(ctx.db, input.countryId, {
-        ...input,
-        submittedBy: submitterId(ctx),
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const existingName = input.id
+        ? (await ctx.db.subdivision.findUnique({ where: { id: input.id }, select: { name: true } }))?.name
+        : null;
+      const { result: subdivision } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "region",
+          summary: input.id
+            ? `Edited region ${input.name ?? existingName ?? "unnamed"}`
+            : `Added region ${input.name ?? "unnamed"}`,
+        },
+        input.id ? [{ table: "Subdivision", id: input.id }] : [],
+        async () => {
+          const saved = await upsertSubdivision(ctx.db, input.countryId, {
+            ...input,
+            submittedBy: submitterId(ctx),
+          });
+          return {
+            result: saved,
+            created: input.id ? [] : [{ table: "Subdivision", id: saved.id }],
+          };
+        }
+      );
 
       await invalidateCache(GEO_CACHE_KEYS);
       broadcastMapUpdate("subdivision", input.countryId);
