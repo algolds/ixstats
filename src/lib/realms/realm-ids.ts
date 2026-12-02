@@ -3,8 +3,11 @@ import { z } from "zod";
 /** Ixnay — tenant 0. Client-safe; `~/server/modules/realms` re-exports it for the server. */
 export const DEFAULT_REALM_ID = "default";
 
+/** Internal status for hidden map-draft realm copies (Batch 2: Drafts and checkpoints). */
+export const MAP_DRAFT_REALM_STATUS = "map_draft" as const;
+
 /** `Realm.status` values nobody but the realm's staff can see (unpublished). One rule for every reader and list. */
-export const UNPUBLISHED_REALM_STATUSES = ["draft", "generating"] as const;
+export const UNPUBLISHED_REALM_STATUSES = ["draft", "generating", MAP_DRAFT_REALM_STATUS] as const;
 
 /** Whether a realm status is unpublished (draft or generating). */
 export function isUnpublishedStatus(status: string | null | undefined): boolean {

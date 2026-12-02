@@ -19,6 +19,7 @@ import { LAYER_FORMAT_VERSION } from "~/lib/maps/layer-format";
 import { dropLegacyMapCache } from "~/lib/maps/legacy-map-cache";
 import type { MapLayerType } from "~/lib/maps/map-config";
 import { dropStaleLayerQueries, MAP_LAYER_QUERY_KEY } from "~/lib/maps/stale-map-queries";
+import { currentMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { useRealmMapVersion } from "~/hooks/useRealmMapVersion";
 
 /** The layer's level of detail: 0 globe, 1 mid (below zoom 7), 2 detail. */
@@ -30,8 +31,10 @@ function mapLayerUrl(
   layer: MapLayerType,
   bucket: MapLayerBucket
 ): string {
+  const preview = currentMapPreviewToken();
+  const suffix = preview ? `&preview=${encodeURIComponent(preview)}` : "";
   return withBasePath(
-    `/api/map-layers/${encodeURIComponent(realmId)}/${version}/${layer}?bucket=${bucket}&format=${LAYER_FORMAT_VERSION}`
+    `/api/map-layers/${encodeURIComponent(realmId)}/${version}/${layer}?bucket=${bucket}&format=${LAYER_FORMAT_VERSION}${suffix}`
   );
 }
 

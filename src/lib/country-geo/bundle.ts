@@ -15,7 +15,7 @@ async function readCountryOutline(db: Pick<PrismaClient, "country">, countryId: 
  */
 export async function getCountryGeoBundle(db: any, countryId: string) {
   // 1. Fetch all independent country entities concurrently in a single round-trip
-  const [country, mapLayer, subdivisions, cities, pois, storyPins, mapLabels, geoProfile] =
+  const [country, mapLayers, subdivisions, cities, pois, storyPins, mapLabels, geoProfile] =
     await Promise.all([
       db.country.findUnique({
         where: { id: countryId },
@@ -34,7 +34,7 @@ export async function getCountryGeoBundle(db: any, countryId: string) {
           realm: { select: { slug: true } },
         },
       }),
-      db.mapLayer.findFirst({
+      db.mapLayer.findMany({
         where: {
           layerType: "political",
           countryId,
@@ -42,6 +42,7 @@ export async function getCountryGeoBundle(db: any, countryId: string) {
         },
         select: {
           id: true,
+          realmId: true,
           featureId: true,
           displayName: true,
           geometry: true,
@@ -78,6 +79,12 @@ export async function getCountryGeoBundle(db: any, countryId: string) {
   if (!country) {
     throw new Error(`Country not found: ${countryId}`);
   }
+
+  // Filter to the country's own live realm so hidden `map_draft` copies never leak onto country pages.
+  const mapLayer =
+    (mapLayers as Array<{ realmId?: string | null; id: string; featureId: string; displayName: string | null; geometry: unknown; centroid: unknown; boundingBox: unknown; areaSqKm: number | null }> | null)?.find(
+      (l) => !country.realmId || !l.realmId || l.realmId === country.realmId
+    ) ?? null;
 
   // Derive geometry details, falling back to cached country columns. The outline is read once: the country's own
   // copy only when the map layer has none.

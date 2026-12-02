@@ -396,7 +396,7 @@ describe("overview and happenings", () => {
     await callerAs(PLAYER, db).region.overview({ slug: "eurth" });
     expect(db.realm.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: { in: ["terra"] }, status: { notIn: ["draft", "generating"] } },
+        where: { id: { in: ["terra"] }, status: { notIn: ["draft", "generating", "map_draft"] } },
       })
     );
   });

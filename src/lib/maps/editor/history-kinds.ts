@@ -5,6 +5,7 @@ export const HISTORY_KIND_GROUPS = {
   places: ["city", "place", "peak", "river", "lake", "route", "pin"],
   labels: ["label", "nation-label"],
   imports: ["regions-imported"],
+  snapshots: ["draft-published", "checkpoint-restored"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type HistoryKindGroup = keyof typeof HISTORY_KIND_GROUPS;
@@ -15,4 +16,5 @@ export const HISTORY_KIND_LABELS: Record<HistoryKindGroup, string> = {
   places: "Places",
   labels: "Labels",
   imports: "Imports",
+  snapshots: "Drafts & checkpoints",
 };

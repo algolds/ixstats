@@ -29,11 +29,20 @@ export const countryProcedures = {
       let mapLayer;
 
       if (input.countryId) {
+        const realmId = input.realm
+          ? await viewerRealmId(ctx, input.realm)
+          : (
+              await ctx.db.country.findUnique({
+                where: { id: input.countryId },
+                select: { realmId: true },
+              })
+            )?.realmId;
         mapLayer = await ctx.db.mapLayer.findFirst({
           where: {
             layerType: "political",
             countryId: input.countryId,
             isActive: true,
+            ...(realmId ? { realmId } : {}),
           },
           include: {
             country: {

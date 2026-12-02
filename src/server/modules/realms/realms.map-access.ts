@@ -3,7 +3,7 @@
  * holding the `map` power, in their own realm only. Ixnay stays with site admins.
  */
 import type { PrismaClient } from "@prisma/client";
-import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { DEFAULT_REALM_ID, MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { canEditRealmMap, canModerateRealm, isSiteAdmin, type RealmActor } from "./realms.access";
 
 export interface RealmMapAccess {
@@ -15,9 +15,11 @@ export interface RealmMapAccess {
   reason: string | null;
 }
 
+type MapAccessDb = Pick<PrismaClient, "realm"> & Partial<Pick<PrismaClient, "mapDraft">>;
+
 /** What `actor` may do on the map of realm `realmId` (an id, as `viewerRealmId` resolves it). */
 export async function realmMapAccess(
-  db: Pick<PrismaClient, "realm">,
+  db: MapAccessDb,
   actor: RealmActor | null,
   realmId: string
 ): Promise<RealmMapAccess> {
@@ -36,6 +38,17 @@ export async function realmMapAccess(
     },
   });
   if (!realm) return { canEdit: false, isFounder: false, reason: "Realm not found" };
+  // A map draft inherits edit permissions from its source realm (open drafts only).
+  if (realm.status === MAP_DRAFT_REALM_STATUS) {
+    const draft = await db.mapDraft?.findUnique({
+      where: { draftRealmId: realmId },
+      select: { sourceRealmId: true, status: true },
+    });
+    if (!draft || draft.status !== "open") {
+      return { canEdit: false, isFounder: false, reason: "This draft is no longer open" };
+    }
+    return realmMapAccess(db, actor, draft.sourceRealmId);
+  }
   const isFounder = canModerateRealm(actor, realm);
   if (!canEditRealmMap(actor, realm, realm.officers)) {
     return {

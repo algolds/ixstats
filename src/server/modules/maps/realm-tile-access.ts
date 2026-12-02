@@ -10,7 +10,8 @@
 import { auth } from "@clerk/nextjs/server";
 import { db } from "~/server/db";
 import { DEFAULT_REALM_ID, isRealmHiddenFrom, isRealmPublished } from "~/server/modules/realms";
-import { isIxnaySlug } from "~/lib/realms/realm-ids";
+import { canViewMapDraftRealm } from "~/server/modules/realms/realms.context";
+import { isIxnaySlug, MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { onMapInvalidated } from "~/server/shared/map-invalidation";
 
 const ROW_TTL_MS = 60_000;
@@ -45,7 +46,12 @@ async function currentViewer() {
   if (!userId) return null;
   return db.user.findUnique({
     where: { clerkUserId: userId },
-    select: { id: true, clerkUserId: true, role: { select: { name: true, level: true } } },
+    select: {
+      id: true,
+      clerkUserId: true,
+      role: { select: { name: true, level: true } },
+      country: { select: { realmId: true } },
+    },
   });
 }
 
@@ -57,14 +63,18 @@ export interface TileRealm {
 }
 
 /** The realm `name` (an id, a slug, or one of Ixnay's names) means for this viewer; null if unknown or hidden. */
-export async function resolveTileRealm(name: string): Promise<TileRealm | null> {
+export async function resolveTileRealm(name: string, previewToken?: string | null): Promise<TileRealm | null> {
   if (isIxnaySlug(name)) return { id: DEFAULT_REALM_ID, access: "public" };
   const realm = await findRealm(name);
   if (!realm) return null;
   if (isRealmPublished(realm.id, realm.status)) return { id: realm.id, access: "public" };
-  return isRealmHiddenFrom(await currentViewer(), realm)
-    ? null
-    : { id: realm.id, access: "private" };
+  const viewer = await currentViewer();
+  if (realm.status === MAP_DRAFT_REALM_STATUS) {
+    return (await canViewMapDraftRealm(db, realm.id, viewer, previewToken))
+      ? { id: realm.id, access: "private" }
+      : null;
+  }
+  return isRealmHiddenFrom(viewer, realm) ? null : { id: realm.id, access: "private" };
 }
 
 /** "public" (Ixnay, a published realm), "private" (an unpublished realm the viewer may see), else null. */

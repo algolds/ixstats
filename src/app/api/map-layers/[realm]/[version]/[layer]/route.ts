@@ -59,7 +59,7 @@ export async function GET(
     return new NextResponse(null, { status: 400, headers: { "Cache-Control": "no-store" } });
 
   try {
-    const target = await resolveTileRealm(realm);
+    const target = await resolveTileRealm(realm, request.nextUrl.searchParams.get("preview"));
     if (!target) return notFound();
 
     const { id: realmId } = target;

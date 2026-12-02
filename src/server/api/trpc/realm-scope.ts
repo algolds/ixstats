@@ -14,15 +14,18 @@ export { realmScopeInput };
 export function viewerRealmId(
   ctx: {
     db: Pick<PrismaClient, "realm">;
+    headers?: Headers;
     user?: (Partial<RealmActor> & { country?: { realmId?: string | null } | null }) | null;
   },
   realmSlug?: string
 ): Promise<string> {
   const viewer = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
+  const previewToken = ctx.headers?.get("x-map-preview-token") ?? undefined;
   return resolveViewerRealmId(ctx.db, {
     realmSlug,
     activeRealmId: ctx.user?.country?.realmId,
     viewer,
+    previewToken,
   });
 }
 

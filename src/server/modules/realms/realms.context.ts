@@ -1,8 +1,59 @@
 import type { PrismaClient } from "@prisma/client";
-import { DEFAULT_REALM_ID, isIxnaySlug, realmSlugWhere } from "~/lib/realms/realm-ids";
+import {
+  DEFAULT_REALM_ID,
+  MAP_DRAFT_REALM_STATUS,
+  isIxnaySlug,
+  realmSlugWhere,
+} from "~/lib/realms/realm-ids";
 import { isRealmHiddenFrom, isSystemRealm, type RealmActor } from "./realms.access";
+import { realmMapAccess } from "./realms.map-access";
 
 export { DEFAULT_REALM_ID };
+
+type ContextDb = Pick<PrismaClient, "realm"> &
+  Partial<Pick<PrismaClient, "mapDraft" | "country">>;
+
+/**
+ * Whether `viewer` may see an open `map_draft` realm: its parent realm's map editors (founder, map officers,
+ * site admins), or an authorized read-only previewer (whole-realm member or listed player, optionally via token).
+ */
+export async function canViewMapDraftRealm(
+  db: ContextDb,
+  draftRealmId: string,
+  viewer?: (RealmActor & { country?: { realmId?: string | null } | null }) | null,
+  previewToken?: string | null
+): Promise<boolean> {
+  const access = await realmMapAccess(db, viewer ?? null, draftRealmId);
+  if (access.canEdit) return true;
+  const draft = await db.mapDraft?.findUnique({
+    where: { draftRealmId },
+    select: {
+      sourceRealmId: true,
+      status: true,
+      previewScope: true,
+      previewToken: true,
+      previewUserIds: true,
+    },
+  });
+  if (!draft || draft.status !== "open" || draft.previewScope === "off") return false;
+  if (draft.previewToken && previewToken && previewToken === draft.previewToken) {
+    if (draft.previewScope === "realm") return true;
+    if (draft.previewScope === "users" && viewer && draft.previewUserIds.includes(viewer.clerkUserId)) {
+      return true;
+    }
+  }
+  if (!viewer) return false;
+  if (draft.previewScope === "users") return draft.previewUserIds.includes(viewer.clerkUserId);
+  if (draft.previewScope === "realm") {
+    if (viewer.country?.realmId === draft.sourceRealmId) return true;
+    const ownsInRealm = await db.country?.findFirst({
+      where: { ownerUserId: viewer.id, realmId: draft.sourceRealmId },
+      select: { id: true },
+    });
+    return !!ownsInRealm;
+  }
+  return false;
+}
 
 /**
  * The realm a slug names, for `viewer`: null for an unknown slug, and for a draft or generating realm's slug
@@ -10,15 +61,22 @@ export { DEFAULT_REALM_ID };
  * Ixnay's slugs name Ixnay even when it has no realm row.
  */
 export async function findRealmIdBySlug(
-  db: Pick<PrismaClient, "realm">,
+  db: ContextDb,
   realmSlug: string,
-  viewer?: RealmActor | null
+  viewer?: (RealmActor & { country?: { realmId?: string | null } | null }) | null,
+  previewToken?: string | null
 ): Promise<string | null> {
   const realm = await db.realm.findUnique({
     where: realmSlugWhere(realmSlug),
     select: { id: true, status: true, ownerId: true },
   });
-  if (realm) return isRealmHiddenFrom(viewer, realm) || isSystemRealm(realm) ? null : realm.id;
+  if (realm) {
+    if (isSystemRealm(realm)) return null;
+    if (realm.status === MAP_DRAFT_REALM_STATUS) {
+      return (await canViewMapDraftRealm(db, realm.id, viewer, previewToken)) ? realm.id : null;
+    }
+    return isRealmHiddenFrom(viewer, realm) ? null : realm.id;
+  }
   return isIxnaySlug(realmSlug) ? DEFAULT_REALM_ID : null;
 }
 
@@ -28,11 +86,16 @@ export async function findRealmIdBySlug(
  * unknown slug.
  */
 export async function resolveViewerRealmId(
-  db: Pick<PrismaClient, "realm">,
-  input: { realmSlug?: string | null; activeRealmId?: string | null; viewer?: RealmActor | null }
+  db: ContextDb,
+  input: {
+    realmSlug?: string | null;
+    activeRealmId?: string | null;
+    viewer?: (RealmActor & { country?: { realmId?: string | null } | null }) | null;
+    previewToken?: string | null;
+  }
 ): Promise<string> {
   if (input.realmSlug) {
-    return (await findRealmIdBySlug(db, input.realmSlug, input.viewer)) ?? DEFAULT_REALM_ID;
+    return (await findRealmIdBySlug(db, input.realmSlug, input.viewer, input.previewToken)) ?? DEFAULT_REALM_ID;
   }
   return input.activeRealmId ?? DEFAULT_REALM_ID;
 }

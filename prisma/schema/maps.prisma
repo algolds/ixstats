@@ -342,6 +342,44 @@ model MapChangeLog {
   @@map("map_change_log")
 }
 
+/// Full snapshots of a realm's map (layers + realm labels), capped at 10 per realm (oldest dropped).
+/// Restore applies the snapshot as one guarded, revertable MapChangeLog entry.
+model MapCheckpoint {
+  id        String   @id @default(cuid())
+  realmId   String
+  name      String
+  createdBy String
+  snapshot  Json
+  summary   Json
+  createdAt DateTime @default(now())
+
+  @@index([realmId, createdAt])
+  @@map("map_checkpoints")
+}
+
+/// Named private draft of a realm map (Approach A: hidden copy stored under a dedicated `map_draft` realm).
+/// Publishing runs a three-way merge (baseSnapshot, live, draft) and lands as one revertable MapChangeLog entry.
+model MapDraft {
+  id              String    @id @default(cuid())
+  sourceRealmId   String
+  draftRealmId    String    @unique
+  name            String
+  createdBy       String
+  baseSnapshot    Json
+  status          String    @default("open") // open | published | discarded
+  previewToken    String?   @unique
+  previewScope    String    @default("off") // off | users | realm
+  previewUserIds  String[]  @default([])
+  publishedAt     DateTime?
+  publishedBy     String?
+  publishChangeId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([sourceRealmId, status])
+  @@map("map_drafts")
+}
+
 /// IxMaps - Border editor sessions for tracking in-progress edits
 model MapEditorSession {
   id          String    @id @default(cuid())

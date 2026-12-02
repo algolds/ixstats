@@ -2,6 +2,7 @@
 
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { currentChangeGroup } from "~/lib/maps/editor/change-group";
+import { currentMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { httpBatchStreamLink, loggerLink } from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 import { type inferRouterInputs, type inferRouterOutputs } from "@trpc/server";
@@ -96,6 +97,8 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
 
             const group = currentChangeGroup();
             if (group) headers["x-map-change-group"] = group;
+            const preview = currentMapPreviewToken();
+            if (preview) headers["x-map-preview-token"] = preview;
 
             return headers;
           },

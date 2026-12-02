@@ -3,6 +3,7 @@ import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import {
   createTRPCRouter,
   adminProcedure,
@@ -249,6 +250,7 @@ export const realmsRouter = createTRPCRouter({
   /** Admin: list all realms with full details, plus each realm's effective nation cap */
   adminListRealms: adminProcedure.query(async ({ ctx }) => {
     const realms = await ctx.db.realm.findMany({
+      where: { status: { not: MAP_DRAFT_REALM_STATUS } },
       orderBy: { updatedAt: "desc" },
       include: {
         _count: { select: { countries: { where: { claimable: true } } } },
