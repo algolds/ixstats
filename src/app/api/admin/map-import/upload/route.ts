@@ -14,7 +14,7 @@ import { rateLimiter } from "~/lib/cache";
 import { MAX_MAP_IMPORT_BYTES } from "~/lib/maps/import/options";
 import { oversizedUploadResponse } from "~/server/shared/request-size";
 import { requireAdminSession } from "~/server/shared/route-auth";
-import { canImportRealmMap } from "~/server/modules/realms/realms.access";
+import { canGenerateRealmWorld, canImportRealmMap } from "~/server/modules/realms/realms.access";
 import { pruneWorldUploadsIfDue } from "~/server/modules/maps/map-import.prune";
 import { acceptMapUpload } from "~/server/modules/maps/map-import.upload";
 import { MapImportError } from "~/server/modules/maps/map-import.realm";
@@ -52,9 +52,10 @@ export async function POST(request: NextRequest) {
   }
   // Founders and map officers are recognised by their Clerk id; site admins by their session role.
   const member = { id: "", clerkUserId: userId, role: null };
-  if (!canImportRealmMap(member, realm, realm.officers ?? [])) {
+  const officers = realm.officers ?? [];
+  if (!canImportRealmMap(member, realm, officers) && !canGenerateRealmWorld(member, realm, officers)) {
     const admin = await requireAdminSession(
-      "Only site admins, the realm's founder and officers with the Map power import its map"
+      "Only site admins, the realm's founder and officers with the Map import or World generate power upload maps"
     );
     if (admin instanceof NextResponse) return admin;
   }

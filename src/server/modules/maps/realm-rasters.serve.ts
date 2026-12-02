@@ -9,7 +9,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { RASTER_TILE_SIZE } from "~/lib/maps/raster-tiles";
 import { MERCATOR_MAX_LAT } from "~/lib/maps/realm-map-settings";
-import { PRIVATE_TILE_CACHE, realmTileAccess } from "./realm-tile-access";
+import { PRIVATE_TILE_CACHE, resolveTileRealm } from "./realm-tile-access";
 import {
   flatRasterTileFile,
   rasterTileFile,
@@ -131,16 +131,18 @@ export async function serveRealmRaster(
   {
     transparentWhenMissing = false,
     compose,
+    previewToken,
   }: {
     transparentWhenMissing?: boolean;
     compose?: (versionDir: string) => Promise<Uint8Array | null>;
+    previewToken?: string | null;
   } = {}
 ): Promise<NextResponse> {
   const dir = rasterVersionDir(ref.realm, ref.layer, ref.version);
   const file = dir && pick(dir);
   if (!dir || !file) return notFound();
   try {
-    const access = await realmTileAccess(ref.realm);
+    const access = (await resolveTileRealm(ref.realm, previewToken))?.access ?? null;
     if (!access) return notFound();
     const found = await readRasterFile(file);
     const exists = found === null && (await rasterVersionExists(dir));

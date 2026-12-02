@@ -51,8 +51,6 @@ export interface MergeConflict {
   name: string;
   liveStatus: DiffStatus;
   draftStatus: DiffStatus;
-  liveGeometry: Geometry | null;
-  draftGeometry: Geometry | null;
   bbox: BBox4 | null;
 }
 
@@ -262,8 +260,6 @@ export function computeThreeWayMerge(
         name: layerName(ref),
         liveStatus: diffStatus(b, l),
         draftStatus: diffStatus(b, d),
-        liveGeometry: gLive,
-        draftGeometry: gDraft,
         bbox: box,
       });
       if (gLive) {
@@ -318,8 +314,6 @@ export function computeThreeWayMerge(
         name: ref.text,
         liveStatus: diffStatus(b, l),
         draftStatus: diffStatus(b, d),
-        liveGeometry: gLive,
-        draftGeometry: gDraft,
         bbox: box,
       });
       if (gLive) {

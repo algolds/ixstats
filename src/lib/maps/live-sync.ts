@@ -46,6 +46,7 @@ const QUERIES_BY_CHANGE: Record<string, readonly MapSyncQuery[]> = {
   sovereignty: ["country"],
   "rollup-mode": ["country"],
   "national-rebase": ["country"],
+  mapNotes: [],
 };
 
 export function queriesFor(changeType: string): readonly MapSyncQuery[] {

@@ -24,9 +24,9 @@ import {
   generateTerrainInArea,
   getTerrainUpdateStatus,
   inspectNationShapeDeletion,
-  recolorNationShape,
   transformSelectedNations,
 } from "~/server/modules/maps/map-building";
+import { syncNationIdentityFromMap } from "~/server/modules/maps/nation-sync";
 
 const positionSchema = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 const ringSchema = z.array(positionSchema).min(4);
@@ -119,9 +119,12 @@ export const geoEditorBuildingRouter = createTRPCRouter({
       const c = ctx as EditorCtx;
       const realmId = await editableMapRealmId(c, input.realm);
       const userId = requireClerkId(c);
-      const result = await recolorNationShape(ctx.db, realmId, input.featureId, input.fillColor, userId);
+      const result = await syncNationIdentityFromMap(ctx.db, realmId, userId, {
+        featureId: input.featureId,
+        fillColor: input.fillColor,
+      });
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Nation shape not found" });
-      return result;
+      return { featureId: result.featureId, fillColor: result.fillColor ?? input.fillColor };
     }),
 
   /** Edits coastline (grow/cut land, add/remove island); requires `map_coastline` (founder-only by default). */

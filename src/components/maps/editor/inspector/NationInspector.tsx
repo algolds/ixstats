@@ -161,32 +161,54 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
       )}
 
       <Section title="Identity" defaultOpen>
-        <InlineTextField
-          key={`name:${name}`}
-          label={claimed ? "Nation & shape name" : "Shape name"}
-          value={name}
-          onCommit={(nextName) =>
-            syncIdentityMutation.mutateAsync({
-              realm,
-              featureId: nation.featureId,
-              name: nextName,
-            })
-          }
-        />
-        {claimed && (
-          <InlineTextField
-            key={`flag:${syncedIdentity?.flag ?? ""}`}
-            label="Flag URL"
-            value={syncedIdentity?.flag ?? ""}
-            placeholder="https://… or /images/…"
-            onCommit={(flag) =>
-              syncIdentityMutation.mutateAsync({
-                realm,
-                featureId: nation.featureId,
-                flag: flag.trim() || null,
-              })
-            }
-          />
+        {syncedIdentity?.canEditNameAndFlag === false ? (
+          <div className="space-y-1.5 py-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-footnote text-label-secondary">Nation name</span>
+              <span className="text-footnote text-label font-medium">{name}</span>
+            </div>
+            {syncedIdentity.flag && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-footnote text-label-secondary">Flag URL</span>
+                <span className="text-caption-1 text-label-tertiary max-w-44 truncate">
+                  {syncedIdentity.flag}
+                </span>
+              </div>
+            )}
+            <p className="text-caption-1 text-label-tertiary">
+              Claimed nation name and flag can only be changed by the nation owner, realm founder, or a site admin.
+            </p>
+          </div>
+        ) : (
+          <>
+            <InlineTextField
+              key={`name:${name}`}
+              label={claimed ? "Nation & shape name" : "Shape name"}
+              value={name}
+              onCommit={(nextName) =>
+                syncIdentityMutation.mutateAsync({
+                  realm,
+                  featureId: nation.featureId,
+                  name: nextName,
+                })
+              }
+            />
+            {claimed && (
+              <InlineTextField
+                key={`flag:${syncedIdentity?.flag ?? ""}`}
+                label="Flag URL"
+                value={syncedIdentity?.flag ?? ""}
+                placeholder="https://… or /images/…"
+                onCommit={(flag) =>
+                  syncIdentityMutation.mutateAsync({
+                    realm,
+                    featureId: nation.featureId,
+                    flag: flag.trim() || null,
+                  })
+                }
+              />
+            )}
+          </>
         )}
         <div className="flex items-center justify-between gap-2 py-1">
           <label htmlFor="nation-map-color" className="text-footnote text-label-secondary">
@@ -199,14 +221,15 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
               aria-label="Map colour"
               value={currentFill}
               disabled={syncIdentityMutation.isPending}
-              onChange={(e) => {
-                const next = e.target.value;
-                setPickedColor(next);
-                syncIdentityMutation.mutate({
-                  realm,
-                  featureId: nation.featureId,
-                  fillColor: next,
-                });
+              onChange={(e) => setPickedColor(e.target.value)}
+              onBlur={() => {
+                if (pickedColor && pickedColor !== syncedIdentity?.fillColor) {
+                  syncIdentityMutation.mutate({
+                    realm,
+                    featureId: nation.featureId,
+                    fillColor: pickedColor,
+                  });
+                }
               }}
               className="border-separator bg-surface h-7 w-9 cursor-pointer rounded-xs border p-0.5"
             />

@@ -25,6 +25,7 @@ import {
 
 interface UseEditorDraftsOptions {
   isWorldMode: boolean;
+  canRestoreCheckpoint?: boolean;
   map: MapLibreMap | null | undefined;
   activeReshapers?: readonly EditorPresenceEntry[];
   onFitBBox: (bbox: BBox4) => void;
@@ -37,6 +38,7 @@ interface UseEditorDraftsOptions {
  */
 export function useEditorDrafts({
   isWorldMode,
+  canRestoreCheckpoint = true,
   map,
   activeReshapers,
   onFitBBox,
@@ -49,19 +51,26 @@ export function useEditorDrafts({
   const notify = useNotify();
   const utils = api.useUtils();
 
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetTab, setSheetTab] = useState<DraftsSheetTab>("drafts");
-  const [comparingLive, setComparingLive] = useState(false);
-  const [compareOverlay, setCompareOverlay] = useState<{
-    geo: FeatureCollection;
-    label: string;
-  } | null>(null);
-  const [conflictOverlay, setConflictOverlay] = useState<{
-    geo: FeatureCollection;
-    focusedKey: string | null;
-  } | null>(null);
-  const [publishTarget, setPublishTarget] = useState<{ id: string; name: string } | null>(null);
-  const [previewTarget, setPreviewTarget] = useState<PreviewTargetDraft | null>(null);
+  const [sheet, setSheet] = useState<{ open: boolean; tab: DraftsSheetTab }>({
+    open: false,
+    tab: "drafts",
+  });
+  const [overlays, setOverlays] = useState<{
+    comparingLive: boolean;
+    compare: { geo: FeatureCollection; label: string } | null;
+    conflict: { geo: FeatureCollection; focusedKey: string | null } | null;
+  }>({
+    comparingLive: false,
+    compare: null,
+    conflict: null,
+  });
+  const [targets, setTargets] = useState<{
+    publish: { id: string; name: string } | null;
+    preview: PreviewTargetDraft | null;
+  }>({
+    publish: null,
+    preview: null,
+  });
 
   const { data: draftContext } = api.geoEditor.draftContext.useQuery(
     { realm },
@@ -70,19 +79,19 @@ export function useEditorDrafts({
 
   const { data: liveComparison } = api.geoEditor.compareDraftToLive.useQuery(
     { realm },
-    { enabled: isWorldMode && !!draftContext && comparingLive }
+    { enabled: isWorldMode && !!draftContext && overlays.comparingLive }
   );
 
   const activeCompareGeo =
-    comparingLive && liveComparison
+    overlays.comparingLive && liveComparison
       ? liveComparison.diff.overlayGeoJSON
-      : (compareOverlay?.geo ?? null);
+      : (overlays.compare?.geo ?? null);
 
   useMapCompareOverlay({
     map,
     compareGeoJSON: activeCompareGeo,
-    conflictGeoJSON: conflictOverlay?.geo ?? null,
-    focusedConflictKey: conflictOverlay?.focusedKey ?? null,
+    conflictGeoJSON: overlays.conflict?.geo ?? null,
+    focusedConflictKey: overlays.conflict?.focusedKey ?? null,
   });
 
   const navigateToRealm = useCallback(
@@ -105,21 +114,26 @@ export function useEditorDrafts({
   });
 
   const openSheet = useCallback((tab: DraftsSheetTab) => {
-    setSheetTab(tab);
-    setSheetOpen(true);
+    setSheet({ open: true, tab });
   }, []);
 
   const handleCompareOverlay = useCallback(
     (overlay: FeatureCollection | null, label: string | null) => {
-      setComparingLive(false);
-      setCompareOverlay(overlay && label ? { geo: overlay, label } : null);
+      setOverlays((prev) => ({
+        ...prev,
+        comparingLive: false,
+        compare: overlay && label ? { geo: overlay, label } : null,
+      }));
     },
     []
   );
 
   const handleConflictOverlay = useCallback(
     (overlay: FeatureCollection | null, focusedKey: string | null) => {
-      setConflictOverlay(overlay ? { geo: overlay, focusedKey } : null);
+      setOverlays((prev) => ({
+        ...prev,
+        conflict: overlay ? { geo: overlay, focusedKey } : null,
+      }));
     },
     []
   );
@@ -131,28 +145,38 @@ export function useEditorDrafts({
           draftName={draftContext.name}
           sourceName={draftContext.sourceName}
           canEdit={draftContext.canEdit}
-          comparingLive={comparingLive}
-          onToggleCompareLive={() => {
-            setCompareOverlay(null);
-            setComparingLive((v) => !v);
-          }}
+          comparingLive={overlays.comparingLive}
+          onToggleCompareLive={() =>
+            setOverlays((prev) => ({
+              ...prev,
+              compare: null,
+              comparingLive: !prev.comparingLive,
+            }))
+          }
           onOpenLive={() => navigateToRealm(draftContext.sourceSlug)}
           onSharePreview={
             draftContext.canEdit
               ? () =>
-                  setPreviewTarget({
-                    id: draftContext.draftId,
-                    name: draftContext.name,
-                    draftSlug: draftContext.draftSlug,
-                    previewScope: draftContext.previewScope,
-                    previewToken: draftContext.previewToken,
-                    previewUserIds: draftContext.previewUserIds,
-                  })
+                  setTargets((prev) => ({
+                    ...prev,
+                    preview: {
+                      id: draftContext.draftId,
+                      name: draftContext.name,
+                      draftSlug: draftContext.draftSlug,
+                      previewScope: draftContext.previewScope,
+                      previewToken: draftContext.previewToken,
+                      previewUserIds: draftContext.previewUserIds,
+                    },
+                  }))
               : undefined
           }
           onPublish={
             draftContext.canEdit
-              ? () => setPublishTarget({ id: draftContext.draftId, name: draftContext.name })
+              ? () =>
+                  setTargets((prev) => ({
+                    ...prev,
+                    publish: { id: draftContext.draftId, name: draftContext.name },
+                  }))
               : undefined
           }
           onDiscard={
@@ -171,22 +195,26 @@ export function useEditorDrafts({
           busy={discard.isPending}
         />
       )}
-      {compareOverlay && (
+      {overlays.compare && (
         <FacetMaterial
           layer="chrome"
           role="status"
-          aria-label={`Comparing map against ${compareOverlay.label}`}
+          aria-label={`Comparing map against ${overlays.compare.label}`}
           className="facet-chrome-subtle border-separator pointer-events-auto flex items-center gap-2 border-b px-3 py-1"
         >
           <Badge variant="secondary">Dashed overlay</Badge>
           <span className="text-caption-1 text-label truncate">
-            Comparing against {compareOverlay.label}
+            Comparing against {overlays.compare.label}
           </span>
           <div className="ml-auto flex items-center gap-1">
             <Button variant="ghost" size="xs" onClick={() => openSheet("compare")}>
               Differences
             </Button>
-            <Button variant="ghost" size="xs" onClick={() => setCompareOverlay(null)}>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => setOverlays((prev) => ({ ...prev, compare: null }))}
+            >
               Clear
             </Button>
           </div>
@@ -198,27 +226,28 @@ export function useEditorDrafts({
   const dialogs = isWorldMode ? (
     <>
       <DraftsCheckpointsSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        initialTab={sheetTab}
+        open={sheet.open}
+        onOpenChange={(open) => setSheet((prev) => ({ ...prev, open }))}
+        initialTab={sheet.tab}
         realm={realm}
         activeDraftSlug={draftContext?.draftSlug ?? null}
         activeReshapers={activeReshapers}
+        canRestoreCheckpoint={canRestoreCheckpoint}
         onOpenDraft={navigateToRealm}
-        onRequestPublish={(draft) => setPublishTarget(draft)}
-        onRequestPreviewShare={(draft) => setPreviewTarget(draft)}
+        onRequestPublish={(draft) => setTargets((prev) => ({ ...prev, publish: draft }))}
+        onRequestPreviewShare={(draft) => setTargets((prev) => ({ ...prev, preview: draft }))}
         onCompareOverlay={handleCompareOverlay}
         onFitBBox={onFitBBox}
         onRestored={onMapChanged}
       />
       <PublishDraftDialog
-        open={!!publishTarget}
+        open={!!targets.publish}
         onOpenChange={(open) => {
-          if (!open) setPublishTarget(null);
+          if (!open) setTargets((prev) => ({ ...prev, publish: null }));
         }}
         realm={realm}
-        draftId={publishTarget?.id ?? null}
-        draftName={publishTarget?.name ?? ""}
+        draftId={targets.publish?.id ?? null}
+        draftName={targets.publish?.name ?? ""}
         onConflictOverlay={handleConflictOverlay}
         onFitBBox={onFitBBox}
         onPublished={() => {
@@ -228,12 +257,12 @@ export function useEditorDrafts({
         }}
       />
       <DraftPreviewDialog
-        open={!!previewTarget}
+        open={!!targets.preview}
         onOpenChange={(open) => {
-          if (!open) setPreviewTarget(null);
+          if (!open) setTargets((prev) => ({ ...prev, preview: null }));
         }}
         realm={realm}
-        draft={previewTarget}
+        draft={targets.preview}
         onUpdated={() => {
           void utils.geoEditor.listDrafts.invalidate();
           void utils.geoEditor.draftContext.invalidate();

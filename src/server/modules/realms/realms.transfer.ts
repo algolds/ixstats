@@ -5,7 +5,7 @@
  * The previous founder loses the founder's powers, or stays on as an officer holding every power.
  */
 import type { PrismaClient } from "@prisma/client";
-import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { DEFAULT_REALM_ID, MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import {
   FORMER_FOUNDER_TITLE,
   MAX_OFFICERS,
@@ -190,7 +190,7 @@ export async function returnFoundedRealmsToStaff(
   user: RealmActor
 ): Promise<number> {
   const realms = await db.realm.findMany({
-    where: { ownerId: user.clerkUserId },
+    where: { ownerId: user.clerkUserId, status: { not: MAP_DRAFT_REALM_STATUS } },
     select: {
       id: true,
       slug: true,

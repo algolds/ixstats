@@ -57,9 +57,23 @@ export function useMapCompareOverlay({
 }: CompareOverlayOptions) {
   useEffect(() => {
     if (!map) return;
+    let lastFilterKey: string | null | undefined = undefined;
+
+    const applyConflictFilters = () => {
+      if (!map.getLayer(CONFLICT_LIVE) || !map.getLayer(CONFLICT_DRAFT)) return;
+      if (lastFilterKey === focusedConflictKey) return;
+      lastFilterKey = focusedConflictKey;
+      const focusFilter = focusedConflictKey
+        ? (side: "live" | "draft") =>
+            ["all", ["==", ["get", "side"], side], ["==", ["get", "conflictKey"], focusedConflictKey]] as const
+        : (side: "live" | "draft") => ["==", ["get", "side"], side] as const;
+      map.setFilter(CONFLICT_LIVE, focusFilter("live") as never);
+      map.setFilter(CONFLICT_DRAFT, focusFilter("draft") as never);
+    };
 
     const sync = () => {
-      const compareColor = cssColor("--color-accent", "hsl(210 90% 52%)");
+      // Use a saturated semantic tint/info token (not `--color-accent`, which is a faint 8% hover fill).
+      const compareColor = cssColor("--color-info", cssColor("--color-tint", "hsl(210 90% 52%)"));
       const liveColor = cssColor("--color-destructive", "hsl(0 78% 55%)");
       const draftColor = cssColor("--color-success", "hsl(145 65% 42%)");
 
@@ -87,6 +101,7 @@ export function useMapCompareOverlay({
       if (existingConflict) {
         existingConflict.setData(conflictData);
       } else if (conflictGeoJSON && conflictGeoJSON.features.length > 0) {
+        lastFilterKey = undefined;
         map.addSource(CONFLICT_SOURCE, { type: "geojson", data: conflictData });
         map.addLayer({
           id: CONFLICT_LIVE,
@@ -113,14 +128,7 @@ export function useMapCompareOverlay({
         });
       }
 
-      if (map.getLayer(CONFLICT_LIVE) && map.getLayer(CONFLICT_DRAFT)) {
-        const focusFilter = focusedConflictKey
-          ? (side: "live" | "draft") =>
-              ["all", ["==", ["get", "side"], side], ["==", ["get", "conflictKey"], focusedConflictKey]] as const
-          : (side: "live" | "draft") => ["==", ["get", "side"], side] as const;
-        map.setFilter(CONFLICT_LIVE, focusFilter("live") as never);
-        map.setFilter(CONFLICT_DRAFT, focusFilter("draft") as never);
-      }
+      applyConflictFilters();
     };
 
     if (map.isStyleLoaded()) sync();

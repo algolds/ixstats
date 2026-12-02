@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { Feature, FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 
@@ -10,6 +10,11 @@ const SKETCH_LINE = "editor-world-sketch-line";
 const SKETCH_PTS = "editor-world-sketch-points";
 
 export type SketchKind = "polygon" | "line";
+
+function cssToken(name: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
 
 function buildSketchGeoJSON(points: ReadonlyArray<[number, number]>, kind: SketchKind): FeatureCollection {
   const features: Feature[] = points.map((coord, i) => ({
@@ -50,6 +55,10 @@ export function useWorldSketchOverlay(
   points: ReadonlyArray<[number, number]>,
   onAddPoint: (coord: [number, number]) => void
 ) {
+  const dataRef = useRef<FeatureCollection>(buildSketchGeoJSON(points, kind));
+  dataRef.current = buildSketchGeoJSON(points, kind);
+  const shouldShow = active || points.length > 0;
+
   useEffect(() => {
     if (!map || !active) return;
 
@@ -69,6 +78,7 @@ export function useWorldSketchOverlay(
     };
   }, [map, active, onAddPoint]);
 
+  // Effect 1: mount/unmount layers only when visibility toggles or style reloads
   useEffect(() => {
     if (!map) return;
 
@@ -83,47 +93,68 @@ export function useWorldSketchOverlay(
       }
     };
 
-    if (!active && points.length === 0) {
+    if (!shouldShow) {
       cleanup();
       return;
     }
 
-    const sync = () => {
-      const data = buildSketchGeoJSON(points, kind);
-      const src = map.getSource(SKETCH_SOURCE) as GeoJSONSource | undefined;
-      if (src) {
-        src.setData(data);
-        return;
+    const mount = () => {
+      if (!map.isStyleLoaded()) return;
+      const tint = cssToken("--color-tint", "hsl(217 91% 60%)");
+      const surface = cssToken("--color-surface", "#ffffff");
+      if (!map.getSource(SKETCH_SOURCE)) {
+        map.addSource(SKETCH_SOURCE, { type: "geojson", data: dataRef.current });
       }
-      map.addSource(SKETCH_SOURCE, { type: "geojson", data });
-      map.addLayer({
-        id: SKETCH_FILL,
-        type: "fill",
-        source: SKETCH_SOURCE,
-        filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": "#3b82f6", "fill-opacity": 0.2 },
-      });
-      map.addLayer({
-        id: SKETCH_LINE,
-        type: "line",
-        source: SKETCH_SOURCE,
-        filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "LineString"]],
-        paint: { "line-color": "#2563eb", "line-width": 2.5, "line-dasharray": [3, 2] },
-      });
-      map.addLayer({
-        id: SKETCH_PTS,
-        type: "circle",
-        source: SKETCH_SOURCE,
-        filter: ["==", ["geometry-type"], "Point"],
-        paint: { "circle-radius": 4.5, "circle-color": "#ffffff", "circle-stroke-color": "#2563eb", "circle-stroke-width": 2 },
-      });
+      if (!map.getLayer(SKETCH_FILL)) {
+        map.addLayer({
+          id: SKETCH_FILL,
+          type: "fill",
+          source: SKETCH_SOURCE,
+          filter: ["==", ["geometry-type"], "Polygon"],
+          paint: { "fill-color": tint, "fill-opacity": 0.2 },
+        });
+      }
+      if (!map.getLayer(SKETCH_LINE)) {
+        map.addLayer({
+          id: SKETCH_LINE,
+          type: "line",
+          source: SKETCH_SOURCE,
+          filter: ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "LineString"]],
+          paint: { "line-color": tint, "line-width": 2.5, "line-dasharray": [3, 2] },
+        });
+      }
+      if (!map.getLayer(SKETCH_PTS)) {
+        map.addLayer({
+          id: SKETCH_PTS,
+          type: "circle",
+          source: SKETCH_SOURCE,
+          filter: ["==", ["geometry-type"], "Point"],
+          paint: {
+            "circle-radius": 4.5,
+            "circle-color": surface,
+            "circle-stroke-color": tint,
+            "circle-stroke-width": 2,
+          },
+        });
+      }
     };
 
-    if (map.isStyleLoaded()) sync();
-    map.on("styledata", sync);
+    mount();
+    map.on("styledata", mount);
     return () => {
-      map.off("styledata", sync);
+      map.off("styledata", mount);
       cleanup();
     };
-  }, [map, active, kind, points]);
+  }, [map, shouldShow]);
+
+  // Effect 2: push vertex updates to existing GeoJSON source without removing layers
+  useEffect(() => {
+    if (!map || !shouldShow || !map.isStyleLoaded()) return;
+    try {
+      const src = map.getSource(SKETCH_SOURCE) as GeoJSONSource | undefined;
+      src?.setData(dataRef.current);
+    } catch {
+      // Ignore while style reloads
+    }
+  }, [map, shouldShow, kind, points]);
 }

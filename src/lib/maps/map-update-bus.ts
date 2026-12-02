@@ -8,9 +8,12 @@
  * Works within Next.js standalone deployment (no custom server needed).
  */
 
-type MapUpdateListener = (event: MapBusEvent) => void;
+type MapUpdateListener = (event: MapUpdateEvent) => void;
+type MapPresenceListener = (event: MapPresenceEvent) => void;
+type MapNotesListener = (event: MapNotesEvent) => void;
 
 export interface EditorPresenceEntry {
+  /** Opaque per-user identifier (never a raw auth provider ID). */
   userId: string;
   displayName: string;
   realmId: string;
@@ -28,7 +31,13 @@ export interface MapPresenceEvent {
   timestamp: number;
 }
 
-export type MapBusEvent = MapUpdateEvent | MapPresenceEvent;
+export interface MapNotesEvent {
+  type: "map_notes_changed";
+  realmId: string;
+  timestamp: number;
+}
+
+export type MapBusEvent = MapUpdateEvent | MapPresenceEvent | MapNotesEvent;
 
 export interface MapUpdateEvent {
   type: "map_data_changed";
@@ -46,6 +55,8 @@ export interface MapUpdateEvent {
 
 class MapUpdateBus {
   private listeners: Set<MapUpdateListener> = new Set();
+  private presenceListeners: Set<MapPresenceListener> = new Set();
+  private notesListeners: Set<MapNotesListener> = new Set();
 
   subscribe(listener: MapUpdateListener): () => void {
     this.listeners.add(listener);
@@ -54,12 +65,46 @@ class MapUpdateBus {
     };
   }
 
-  emit(event: MapBusEvent): void {
+  subscribePresence(listener: MapPresenceListener): () => void {
+    this.presenceListeners.add(listener);
+    return () => {
+      this.presenceListeners.delete(listener);
+    };
+  }
+
+  subscribeNotes(listener: MapNotesListener): () => void {
+    this.notesListeners.add(listener);
+    return () => {
+      this.notesListeners.delete(listener);
+    };
+  }
+
+  emit(event: MapUpdateEvent): void {
     for (const listener of this.listeners) {
       try {
         listener(event);
       } catch (err) {
         console.error("[MapUpdateBus] Listener error:", err);
+      }
+    }
+  }
+
+  emitPresence(event: MapPresenceEvent): void {
+    for (const listener of this.presenceListeners) {
+      try {
+        listener(event);
+      } catch (err) {
+        console.error("[MapUpdateBus] Presence listener error:", err);
+      }
+    }
+  }
+
+  emitNotes(event: MapNotesEvent): void {
+    for (const listener of this.notesListeners) {
+      try {
+        listener(event);
+      } catch (err) {
+        console.error("[MapUpdateBus] Notes listener error:", err);
       }
     }
   }
@@ -86,12 +131,21 @@ export function broadcastMapUpdate(changeType: string, countryId?: string, realm
   });
 }
 
-/** Broadcasts live editor presence & soft-lock state for a realm over the existing SSE stream. */
+/** Broadcasts live editor presence & soft-lock state over the authenticated collab channel only. */
 export function broadcastEditorPresence(realmId: string, editors: EditorPresenceEntry[]): void {
-  mapUpdateBus.emit({
+  mapUpdateBus.emitPresence({
     type: "editor_presence",
     realmId,
     editors,
+    timestamp: Date.now(),
+  });
+}
+
+/** Broadcasts realm-admin Map Notes changes over the authenticated collab channel only. */
+export function broadcastMapNotesUpdate(realmId: string): void {
+  mapUpdateBus.emitNotes({
+    type: "map_notes_changed",
+    realmId,
     timestamp: Date.now(),
   });
 }

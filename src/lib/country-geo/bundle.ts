@@ -34,23 +34,43 @@ export async function getCountryGeoBundle(db: any, countryId: string) {
           realm: { select: { slug: true } },
         },
       }),
-      db.mapLayer.findMany({
-        where: {
-          layerType: "political",
-          countryId,
-          isActive: true,
-        },
-        select: {
-          id: true,
-          realmId: true,
-          featureId: true,
-          displayName: true,
-          geometry: true,
-          centroid: true,
-          boundingBox: true,
-          areaSqKm: true,
-        },
-      }),
+      db.mapLayer?.findMany
+        ? db.mapLayer.findMany({
+            where: {
+              layerType: "political",
+              countryId,
+              isActive: true,
+            },
+            select: {
+              id: true,
+              realmId: true,
+              featureId: true,
+              displayName: true,
+              geometry: true,
+              centroid: true,
+              boundingBox: true,
+              areaSqKm: true,
+            },
+          })
+        : db.mapLayer
+            ?.findFirst({
+              where: {
+                layerType: "political",
+                countryId,
+                isActive: true,
+              },
+              select: {
+                id: true,
+                realmId: true,
+                featureId: true,
+                displayName: true,
+                geometry: true,
+                centroid: true,
+                boundingBox: true,
+                areaSqKm: true,
+              },
+            })
+            .then((row: unknown) => (row ? [row] : [])),
       db.subdivision.findMany({
         where: { countryId, status: "approved" },
         orderBy: { name: "asc" },

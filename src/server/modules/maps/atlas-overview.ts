@@ -4,6 +4,7 @@
  * time budget. Server only.
  */
 import type { PrismaClient } from "@prisma/client";
+import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { WORLD_BUNDLE_LAYERS } from "~/lib/maps/import/world-bundle";
 import { RELIEF_LAYER_ID } from "~/lib/maps/raster-tiles";
 import { parseRealmMapSettings } from "~/lib/maps/realm-map-settings";
@@ -175,8 +176,12 @@ export async function realmOverview(
   const matchedId = match ? await atlasRealmId(db, match) : undefined;
   if (matchedId === null) throw new MapImportError("NOT_FOUND", "Realm not found");
   const realms = await db.realm.findMany({
-    // A system realm has no map, so the Atlas leaves it out even when asked for by name.
-    where: { isSystem: false, ...(matchedId ? { id: matchedId } : {}) },
+    // System realms and hidden private map drafts have no public Atlas entry.
+    where: {
+      isSystem: false,
+      status: { not: MAP_DRAFT_REALM_STATUS },
+      ...(matchedId ? { id: matchedId } : {}),
+    },
     orderBy: { name: "asc" },
     select: {
       id: true,

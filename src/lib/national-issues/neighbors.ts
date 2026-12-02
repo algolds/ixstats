@@ -37,8 +37,20 @@ export async function resolveNeighbors(countryId: string, db: PrismaClient): Pro
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
 
   try {
+    const country =
+      typeof (db as any).country?.findUnique === "function"
+        ? ((await (db as any).country.findUnique({
+            where: { id: countryId },
+            select: { realmId: true },
+          })) as { realmId?: string | null } | null)
+        : null;
     const mapLayer = await (db as any).mapLayer.findFirst({
-      where: { layerType: "political", countryId, isActive: true },
+      where: {
+        layerType: "political",
+        countryId,
+        ...(country?.realmId ? { realmId: country.realmId } : {}),
+        isActive: true,
+      },
       select: { id: true },
     });
     if (!mapLayer) return [];

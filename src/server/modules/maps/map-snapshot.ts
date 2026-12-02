@@ -281,6 +281,58 @@ function labelChanged(existing: SnapshotLabelRow, target: SnapshotLabelRow): boo
   return stableJson(existing as unknown as Prisma.JsonObject) !== stableJson(target as unknown as Prisma.JsonObject);
 }
 
+/** Batched snapshot of MapLayer & MapLabel rows (avoids N+1 findUnique calls on large realms). */
+async function snapshotMapRowsBatched(
+  tx: Db,
+  refs: readonly RowRef[]
+): Promise<Record<string, Prisma.JsonObject | null>> {
+  const layerIds = refs.filter((r) => r.table === "MapLayer").map((r) => r.id);
+  const labelIds = refs.filter((r) => r.table === "MapLabel").map((r) => r.id);
+  const otherRefs = refs.filter((r) => r.table !== "MapLayer" && r.table !== "MapLabel");
+
+  const out: Record<string, Prisma.JsonObject | null> = {};
+  for (const r of refs) out[`${r.table}:${r.id}`] = null;
+
+  const [layers, labels, others] = await Promise.all([
+    layerIds.length > 0 && typeof tx.mapLayer?.findMany === "function"
+      ? tx.mapLayer.findMany({ where: { id: { in: layerIds } } })
+      : Promise.resolve(null),
+    labelIds.length > 0 && typeof tx.mapLabel?.findMany === "function"
+      ? tx.mapLabel.findMany({ where: { id: { in: labelIds } } })
+      : Promise.resolve(null),
+    otherRefs.length > 0 ? snapshotRows(tx, otherRefs) : Promise.resolve({}),
+  ]);
+
+  if (layers) {
+    for (const row of layers) {
+      out[`MapLayer:${row.id}`] = toJsonValue(row as unknown as Prisma.JsonObject);
+    }
+  } else if (layerIds.length > 0) {
+    Object.assign(
+      out,
+      await snapshotRows(
+        tx,
+        layerIds.map((id) => ({ table: "MapLayer" as const, id }))
+      )
+    );
+  }
+  if (labels) {
+    for (const row of labels) {
+      out[`MapLabel:${row.id}`] = toJsonValue(row as unknown as Prisma.JsonObject);
+    }
+  } else if (labelIds.length > 0) {
+    Object.assign(
+      out,
+      await snapshotRows(
+        tx,
+        labelIds.map((id) => ({ table: "MapLabel" as const, id }))
+      )
+    );
+  }
+  Object.assign(out, others);
+  return out;
+}
+
 /**
  * Applies `target` snapshot onto `realmId` in one transaction and records ONE revertable `MapChangeLog` entry
  * covering every created, updated, or deleted `MapLayer` and realm `MapLabel`. Syncs touched `Country` rows and
@@ -292,12 +344,14 @@ export async function applySnapshotToRealm(
   target: RealmMapSnapshot,
   meta: ApplySnapshotMeta
 ): Promise<ApplySnapshotResult> {
-  const [liveLayers, liveLabels] = await Promise.all([
-    db.mapLayer.findMany({ where: { realmId, isActive: true } }),
+  // Load ALL MapLayer rows (including `isActive: false`) so restoring a previously deactivated
+  // `(realmId, layerType, featureId)` reactivates/updates it instead of hitting P2002 unique violations.
+  const [allRealmLayers, liveLabels] = await Promise.all([
+    db.mapLayer.findMany({ where: { realmId } }),
     db.mapLabel.findMany({ where: { realmId, countryId: null, status: "approved" } }),
   ]);
 
-  const liveLayerByKey = new Map(liveLayers.map((r) => [layerNaturalKey(r), r]));
+  const liveLayerByKey = new Map(allRealmLayers.map((r) => [layerNaturalKey(r), r]));
   const targetLayerByKey = new Map(target.layers.map((r) => [layerNaturalKey(r), r]));
   const liveLabelById = new Map(liveLabels.map((r) => [r.id, r]));
   const targetLabelById = new Map(target.labels.map((r) => [r.sourceId, r]));
@@ -327,14 +381,14 @@ export async function applySnapshotToRealm(
       neighbors: cur.neighbors,
       isActive: cur.isActive,
     };
-    if (layerChanged(curNorm, next)) {
-      layersToUpdate.push({ id: cur.id, data: next });
+    if (!cur.isActive || layerChanged(curNorm, next)) {
+      layersToUpdate.push({ id: cur.id, data: { ...next, isActive: true } });
       if (cur.countryId) touchedCountries.add(cur.countryId);
       if (next.countryId) touchedCountries.add(next.countryId);
     }
   }
   for (const [k, cur] of liveLayerByKey) {
-    if (!targetLayerByKey.has(k)) {
+    if (cur.isActive && !targetLayerByKey.has(k)) {
       layersToDelete.push({ id: cur.id, countryId: cur.countryId });
       if (cur.countryId) touchedCountries.add(cur.countryId);
     }
@@ -387,126 +441,167 @@ export async function applySnapshotToRealm(
     return { changeId: null, touchedCount: 0, countryIds: [] };
   }
 
-  const changeId = await db.$transaction(async (tx) => {
-    const before = await snapshotRows(tx, existingTouches);
-    const createdRefs: RowRef[] = [];
+  const changeId = await db.$transaction(
+    async (tx) => {
+      if (typeof tx.$executeRaw === "function") {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`map-snapshot:${realmId}`}))`;
+      }
+      const before = await snapshotMapRowsBatched(tx, existingTouches);
+      const createdRefs: RowRef[] = [];
 
-    for (const del of layersToDelete) {
-      await tx.mapLayer.delete({ where: { id: del.id } });
-    }
-    for (const upd of layersToUpdate) {
-      await tx.mapLayer.update({
-        where: { id: upd.id },
-        data: {
-          geometry: upd.data.geometry as Prisma.InputJsonValue,
-          properties: upd.data.properties as Prisma.InputJsonValue,
-          countryId: upd.data.countryId,
-          displayName: upd.data.displayName,
-          areaSqKm: upd.data.areaSqKm,
-          centroid: nullableJson(upd.data.centroid),
-          boundingBox: nullableJson(upd.data.boundingBox),
-          neighbors: nullableJson(upd.data.neighbors),
-          isActive: upd.data.isActive,
-        },
-      });
-    }
-    for (const row of layersToCreate) {
-      const created = await tx.mapLayer.create({
+      if (layersToDelete.length > 0) {
+        if (typeof tx.mapLayer.deleteMany === "function") {
+          await tx.mapLayer.deleteMany({
+            where: { id: { in: layersToDelete.map((d) => d.id) }, realmId },
+          });
+        } else {
+          for (const del of layersToDelete) {
+            await tx.mapLayer.delete({ where: { id: del.id } });
+          }
+        }
+      }
+      for (const upd of layersToUpdate) {
+        await tx.mapLayer.update({
+          where: { id: upd.id },
+          data: {
+            geometry: upd.data.geometry as Prisma.InputJsonValue,
+            properties: upd.data.properties as Prisma.InputJsonValue,
+            countryId: upd.data.countryId,
+            displayName: upd.data.displayName,
+            areaSqKm: upd.data.areaSqKm,
+            centroid: nullableJson(upd.data.centroid),
+            boundingBox: nullableJson(upd.data.boundingBox),
+            neighbors: nullableJson(upd.data.neighbors),
+            isActive: upd.data.isActive,
+          },
+        });
+      }
+      for (const row of layersToCreate) {
+        const created = await tx.mapLayer.create({
+          select: { id: true },
+          data: {
+            realmId,
+            layerType: row.layerType,
+            featureId: row.featureId,
+            geometry: row.geometry as Prisma.InputJsonValue,
+            properties: row.properties as Prisma.InputJsonValue,
+            countryId: row.countryId,
+            displayName: row.displayName,
+            areaSqKm: row.areaSqKm,
+            centroid: nullableJson(row.centroid),
+            boundingBox: nullableJson(row.boundingBox),
+            neighbors: nullableJson(row.neighbors),
+            isActive: row.isActive,
+          },
+        });
+        createdRefs.push({ table: "MapLayer", id: created.id });
+      }
+
+      if (labelsToDelete.length > 0) {
+        if (typeof tx.mapLabel.deleteMany === "function") {
+          await tx.mapLabel.deleteMany({ where: { id: { in: labelsToDelete }, realmId } });
+        } else {
+          for (const id of labelsToDelete) {
+            await tx.mapLabel.delete({ where: { id } });
+          }
+        }
+      }
+      for (const upd of labelsToUpdate) {
+        await tx.mapLabel.update({
+          where: { id: upd.id },
+          data: {
+            text: upd.data.text,
+            labelType: upd.data.labelType,
+            coordinates: upd.data.coordinates as Prisma.InputJsonValue,
+            fontSize: upd.data.fontSize,
+            color: upd.data.color,
+            rotation: upd.data.rotation,
+            letterSpacing: upd.data.letterSpacing,
+            fontWeight: upd.data.fontWeight,
+            fontStyle: upd.data.fontStyle,
+            opacity: upd.data.opacity,
+            minZoom: upd.data.minZoom,
+            maxZoom: upd.data.maxZoom,
+            wikiPageTitle: upd.data.wikiPageTitle,
+            wikiSource: upd.data.wikiSource,
+            metadata: nullableJson(cleanLabelMetadata(upd.data.metadata)),
+          },
+        });
+      }
+
+      // Check which candidate label sourceIds are free across realms so restoring a deleted label keeps its id.
+      const candidateLabelIds = labelsToCreate
+        .map((lb) => lb.sourceId)
+        .filter((id) => typeof id === "string" && id.length > 0);
+      const occupiedLabelIds = new Set(
+        candidateLabelIds.length > 0 && typeof tx.mapLabel.findMany === "function"
+          ? (
+              await tx.mapLabel.findMany({
+                where: { id: { in: candidateLabelIds } },
+                select: { id: true },
+              })
+            ).map((r) => r.id)
+          : []
+      );
+      for (const lb of labelsToCreate) {
+        const reuseId =
+          lb.sourceId && !occupiedLabelIds.has(lb.sourceId) ? lb.sourceId : undefined;
+        if (reuseId) occupiedLabelIds.add(reuseId);
+        const created = await tx.mapLabel.create({
+          select: { id: true },
+          data: {
+            ...(reuseId ? { id: reuseId } : {}),
+            realmId,
+            countryId: null,
+            text: lb.text,
+            labelType: lb.labelType,
+            coordinates: lb.coordinates as Prisma.InputJsonValue,
+            fontSize: lb.fontSize,
+            color: lb.color,
+            rotation: lb.rotation,
+            letterSpacing: lb.letterSpacing,
+            fontWeight: lb.fontWeight,
+            fontStyle: lb.fontStyle,
+            opacity: lb.opacity,
+            minZoom: lb.minZoom,
+            maxZoom: lb.maxZoom,
+            wikiPageTitle: lb.wikiPageTitle,
+            wikiSource: lb.wikiSource,
+            metadata: nullableJson(cleanLabelMetadata(lb.metadata)),
+            status: "approved",
+            submittedBy: meta.userId,
+          },
+        });
+        createdRefs.push({ table: "MapLabel", id: created.id });
+      }
+
+      const allRefs = [...existingTouches, ...createdRefs];
+      for (const c of createdRefs) before[`${c.table}:${c.id}`] = null;
+      const after = await snapshotMapRowsBatched(tx, allRefs);
+
+      const log = await tx.mapChangeLog.create({
         select: { id: true },
         data: {
           realmId,
-          layerType: row.layerType,
-          featureId: row.featureId,
-          geometry: row.geometry as Prisma.InputJsonValue,
-          properties: row.properties as Prisma.InputJsonValue,
-          countryId: row.countryId,
-          displayName: row.displayName,
-          areaSqKm: row.areaSqKm,
-          centroid: nullableJson(row.centroid),
-          boundingBox: nullableJson(row.boundingBox),
-          neighbors: nullableJson(row.neighbors),
-          isActive: row.isActive,
-        },
-      });
-      createdRefs.push({ table: "MapLayer", id: created.id });
-    }
-
-    for (const id of labelsToDelete) {
-      await tx.mapLabel.delete({ where: { id } });
-    }
-    for (const upd of labelsToUpdate) {
-      await tx.mapLabel.update({
-        where: { id: upd.id },
-        data: {
-          text: upd.data.text,
-          labelType: upd.data.labelType,
-          coordinates: upd.data.coordinates as Prisma.InputJsonValue,
-          fontSize: upd.data.fontSize,
-          color: upd.data.color,
-          rotation: upd.data.rotation,
-          letterSpacing: upd.data.letterSpacing,
-          fontWeight: upd.data.fontWeight,
-          fontStyle: upd.data.fontStyle,
-          opacity: upd.data.opacity,
-          minZoom: upd.data.minZoom,
-          maxZoom: upd.data.maxZoom,
-          wikiPageTitle: upd.data.wikiPageTitle,
-          wikiSource: upd.data.wikiSource,
-          metadata: nullableJson(cleanLabelMetadata(upd.data.metadata)),
-        },
-      });
-    }
-    for (const lb of labelsToCreate) {
-      const created = await tx.mapLabel.create({
-        select: { id: true },
-        data: {
-          realmId,
+          userId: meta.userId,
           countryId: null,
-          text: lb.text,
-          labelType: lb.labelType,
-          coordinates: lb.coordinates as Prisma.InputJsonValue,
-          fontSize: lb.fontSize,
-          color: lb.color,
-          rotation: lb.rotation,
-          letterSpacing: lb.letterSpacing,
-          fontWeight: lb.fontWeight,
-          fontStyle: lb.fontStyle,
-          opacity: lb.opacity,
-          minZoom: lb.minZoom,
-          maxZoom: lb.maxZoom,
-          wikiPageTitle: lb.wikiPageTitle,
-          wikiSource: lb.wikiSource,
-          metadata: nullableJson(cleanLabelMetadata(lb.metadata)),
-          status: "approved",
-          submittedBy: meta.userId,
+          kind: meta.kind,
+          summary: meta.summary,
+          features: allRefs.map((f) => ({ table: f.table, id: f.id })),
+          before,
+          after,
         },
       });
-      createdRefs.push({ table: "MapLabel", id: created.id });
-    }
-
-    const allRefs = [...existingTouches, ...createdRefs];
-    for (const c of createdRefs) before[`${c.table}:${c.id}`] = null;
-    const after = await snapshotRows(tx, allRefs);
-
-    const log = await tx.mapChangeLog.create({
-      select: { id: true },
-      data: {
-        realmId,
-        userId: meta.userId,
-        countryId: null,
-        kind: meta.kind,
-        summary: meta.summary,
-        features: allRefs.map((f) => ({ table: f.table, id: f.id })),
-        before,
-        after,
-      },
-    });
-    return log.id;
-  });
+      return log.id;
+    },
+    { timeout: 60_000 }
+  );
 
   const countryIds = [...touchedCountries];
   for (const cid of countryIds) {
-    await syncCountryGeometryFromMapLayer(db, cid).catch(() => undefined);
+    await syncCountryGeometryFromMapLayer(db, cid).catch((err) => {
+      console.error(`[map-snapshot] syncCountryGeometryFromMapLayer failed for ${cid}:`, err);
+    });
   }
   await invalidateRealmMap(db, realmId);
 

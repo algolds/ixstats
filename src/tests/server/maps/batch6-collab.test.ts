@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import type { PrismaClient } from "@prisma/client";
-import { mapUpdateBus, type MapBusEvent } from "~/lib/maps/map-update-bus";
+import { mapUpdateBus, type MapNotesEvent, type MapPresenceEvent } from "~/lib/maps/map-update-bus";
 import {
   clearAllPresenceForTests,
   findReshapeLocks,
@@ -25,9 +25,9 @@ describe("Batch 6 live editor presence & reshape soft-locks", () => {
     clearAllPresenceForTests();
   });
 
-  it("tracks active editors per realm, broadcasts on mapUpdateBus, expires stale entries, and leaves cleanly", () => {
-    const events: MapBusEvent[] = [];
-    const unsub = mapUpdateBus.subscribe((e) => events.push(e));
+  it("tracks active editors per realm, broadcasts on presence bus, expires stale entries, and leaves cleanly", () => {
+    const events: MapPresenceEvent[] = [];
+    const unsub = mapUpdateBus.subscribePresence((e) => events.push(e));
     const t0 = 1_700_000_000_000;
 
     heartbeatEditorPresence({
@@ -78,8 +78,8 @@ describe("Batch 6 live editor presence & reshape soft-locks", () => {
 describe("Batch 6 realm-admin Map Notes & Needs attention", () => {
   it("creates, lists, resolves, reopens, and deletes pinned notes while broadcasting updates", async () => {
     let settings: Record<string, unknown> = {};
-    const events: MapBusEvent[] = [];
-    const unsub = mapUpdateBus.subscribe((e) => events.push(e));
+    const events: MapNotesEvent[] = [];
+    const unsub = mapUpdateBus.subscribeNotes((e) => events.push(e));
 
     const db = {
       realm: {
@@ -107,9 +107,7 @@ describe("Batch 6 realm-admin Map Notes & Needs attention", () => {
 
     expect(note.text).toBe("Fix jagged bay coastline here");
     expect(note.resolvedAt).toBeNull();
-    expect(events.some((e) => e.type === "map_data_changed" && e.changeType === "mapNotes")).toBe(
-      true
-    );
+    expect(events.some((e) => e.type === "map_notes_changed" && e.realmId === "r1")).toBe(true);
 
     const open = await listMapNotes(db, "r1");
     expect(open).toHaveLength(1);

@@ -247,7 +247,7 @@ function MapToolbars({
         />
       )}
 
-      {toolsVisible && (
+      {toolsVisible && !state.isEditing && !state.isWorldEditing && (
         <MeasureTool
           ref={measureToolRef}
           mapRef={mapRef}
@@ -696,18 +696,20 @@ export function MapContainer({
         <AnalyticsLegend overlayVisibility={state.overlayVisibility} overlayData={overlayData} />
       </div>
 
-      {/* Keyboard navigation + bottom-right credits (shifted left of the desktop side panel) */}
-      <MapKeyboardControls
-        mapRef={mapRef}
-        onEscapePress={state.handleEscapePress}
-        projectionMode={effectiveProjection}
-        onProjectionChange={handleProjectionChange}
-        measureAvailable={toolsVisible}
-        sidePanelOpen={sidePanelOpen}
-        homeCenter={homeCenter}
-        onToggleTerrain={whenTrue(!!demLayer, toggleTerrain)}
-        attribution={realmDisplay?.attribution}
-      />
+      {/* Keyboard navigation + bottom-right credits (suppressed while map editor owns shortcuts) */}
+      {!state.isEditing && !state.isWorldEditing && (
+        <MapKeyboardControls
+          mapRef={mapRef}
+          onEscapePress={state.handleEscapePress}
+          projectionMode={effectiveProjection}
+          onProjectionChange={handleProjectionChange}
+          measureAvailable={toolsVisible}
+          sidePanelOpen={sidePanelOpen}
+          homeCenter={homeCenter}
+          onToggleTerrain={whenTrue(!!demLayer, toggleTerrain)}
+          attribution={realmDisplay?.attribution}
+        />
+      )}
 
       {/* Feature panels read the wiki of the realm this map shows */}
       <MapRealmProvider value={realm}>

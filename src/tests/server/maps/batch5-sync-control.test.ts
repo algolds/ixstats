@@ -38,7 +38,7 @@ jest.mock("~/server/shared/map-invalidation", () => ({
 jest.mock("~/server/modules/maps/map-change-log", () => ({
   withMapChange: jest.fn(async (_db, _meta, _refs, fn: () => Promise<{ result: unknown }>) => {
     const out = await fn();
-    return out.result;
+    return { result: out.result, changeId: "chg-1" };
   }),
 }));
 
@@ -150,18 +150,32 @@ describe("Batch 5 two-way nation identity sync", () => {
           displayName: "Oldia",
           countryId: "c1",
           properties: { fill: "#111111" },
-          country: { id: "c1", realmId: "realm-1", name: "Oldia", slug: "oldia", flag: null },
+          country: {
+            id: "c1",
+            realmId: "realm-1",
+            name: "Oldia",
+            slug: "oldia",
+            flag: null,
+            ownerUserId: "u-owner",
+          },
         })),
+        findMany: jest.fn(async () => [{ id: "ml-sibling", properties: { fill: "#111111" } }]),
       },
       $transaction: jest.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
     } as unknown as PrismaClient;
 
-    const synced = await syncNationIdentityFromMap(db, "realm-1", "clerk-1", {
-      featureId: "nat-1",
-      name: "Newia",
-      flag: "https://ixwiki.com/flag.png",
-      fillColor: "#2563eb",
-    });
+    const synced = await syncNationIdentityFromMap(
+      db,
+      "realm-1",
+      "clerk-1",
+      {
+        featureId: "nat-1",
+        name: "Newia",
+        flag: "https://ixwiki.com/flag.png",
+        fillColor: "#2563eb",
+      },
+      { isFounder: true }
+    );
 
     expect(synced).toEqual({
       featureId: "nat-1",

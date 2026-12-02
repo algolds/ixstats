@@ -22,7 +22,9 @@ import {
   clipPolygonToMask,
   generateTerrainBandsInArea,
   snapPolygonToNeighborsAndCoast,
+  transformAreaPoint,
   transformAreaPolygons,
+  unionPolygons,
   type AreaTransformParams,
   type CoastlineOperation,
   type LocalTerrainOptions,
@@ -32,6 +34,7 @@ import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { MAP_PIPELINE_KIND } from "./realm-map-pipeline.job";
 import { kickMapImports } from "./map-import.jobs";
+import { isDraftRealm, resolveSourceRealmIdForDraft } from "./map-draft-guard";
 import { snapshotRows, withMapChange, type RowRef } from "./map-change-log";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -64,14 +67,15 @@ function slugifyFeatureId(name: string): string {
   return `${base || "nation"}_${randomBytes(3).toString("hex")}`;
 }
 
-/** Queues a background relief/terrain rebuild job if none is already queued or running for this realm. */
+/** Queues a background relief/terrain rebuild job if none is already queued for this realm. */
 export async function queueTerrainRebuild(
   db: PrismaClient,
   realmId: string,
   userId: string
 ): Promise<{ queued: boolean; jobId: string | null }> {
+  // Only dedupe against `queued` jobs: if a job is already `running`, queue a fresh pass so this edit is not missed.
   const active = await db.mapImportJob.findFirst({
-    where: { realmId, kind: MAP_PIPELINE_KIND, status: { in: ["queued", "running"] } },
+    where: { realmId, kind: MAP_PIPELINE_KIND, status: "queued" },
     select: { id: true },
   });
   if (active) return { queued: true, jobId: active.id };
@@ -137,6 +141,7 @@ export async function createNationShape(
     const refs = await db.mapLayer.findMany({
       where: { realmId, isActive: true, layerType: { in: ["political", "background"] } },
       select: { geometry: true },
+      take: 5000,
     });
     const polyRefs = refs.map((r) => r.geometry).filter(isPolygonal);
     finalGeom = snapPolygonToNeighborsAndCoast(cleanInput, polyRefs, snapTol);
@@ -147,12 +152,27 @@ export async function createNationShape(
   const featureId = slugifyFeatureId(input.name);
   const fill = input.fillColor && HEX_COLOR.test(input.fillColor) ? input.fillColor : "#4f7cac";
 
+  const inDraft = await isDraftRealm(db, realmId);
+  // Verify any linked country actually belongs to this realm (or its source realm for open map drafts)
+  let verifiedCountryId: string | null = null;
+  if (input.countryId) {
+    const allowedRealmId = await resolveSourceRealmIdForDraft(db, realmId);
+    const targetCountry = await db.country.findFirst({
+      where: { id: input.countryId, realmId: allowedRealmId },
+      select: { id: true },
+    });
+    if (!targetCountry) {
+      throw new Error("That nation does not belong to this realm");
+    }
+    verifiedCountryId = targetCountry.id;
+  }
+
   const { result: created } = await withMapChange(
     db,
     {
       realmId,
       userId,
-      countryId: input.countryId ?? null,
+      countryId: verifiedCountryId,
       kind: "nation-created",
       summary: `Drew nation shape "${input.name.trim()}"`,
     },
@@ -164,7 +184,7 @@ export async function createNationShape(
           layerType: "political",
           featureId,
           displayName: input.name.trim(),
-          countryId: input.countryId ?? null,
+          countryId: verifiedCountryId,
           geometry: finalGeom as unknown as Prisma.InputJsonValue,
           properties: { fill, _fillColor: fill } as Prisma.InputJsonValue,
           areaSqKm: metrics.areaSqKm,
@@ -185,7 +205,7 @@ export async function createNationShape(
     }
   );
 
-  if (created.countryId) {
+  if (!inDraft && created.countryId) {
     await syncCountryGeometryFromMapLayer(db, created.countryId).catch(() => undefined);
   }
   await invalidateRealmMap(db, realmId);
@@ -273,10 +293,13 @@ export async function deleteNationShape(
   });
   if (!shape) return null;
 
+  const inDraft = await isDraftRealm(db, realmId);
   const countryId = shape.countryId;
-  const subs = countryId
-    ? await db.subdivision.findMany({ where: { countryId }, select: { id: true } })
-    : [];
+  // While editing a private draft realm, keep live regions & places untouched (deferred until publish).
+  const subs =
+    !inDraft && countryId
+      ? await db.subdivision.findMany({ where: { countryId }, select: { id: true } })
+      : [];
   const subIds = subs.map((s) => s.id);
 
   const [linkedCities, linkedPois, linkedPeaks, linkedPins] =
@@ -328,7 +351,7 @@ export async function deleteNationShape(
     return log.id;
   });
 
-  if (countryId) {
+  if (!inDraft && countryId) {
     // Sync clears cached geometry/centroid/bbox while keeping the Country record intact (shapeless)
     await syncCountryGeometryFromMapLayer(db, countryId).catch(() => undefined);
   }
@@ -405,10 +428,12 @@ export async function editRealmCoastline(
     db.mapLayer.findMany({
       where: { realmId, layerType: "background", isActive: true },
       select: { id: true, featureId: true, geometry: true },
+      take: 2000,
     }),
     db.mapLayer.findMany({
       where: { realmId, layerType: "political", isActive: true },
       select: { id: true, featureId: true, countryId: true, geometry: true },
+      take: 5000,
     }),
   ]);
 
@@ -432,8 +457,9 @@ export async function editRealmCoastline(
     }
   }
 
+  const inDraft = await isDraftRealm(db, realmId);
   const subdivisions =
-    countryIdsForClip.size > 0
+    !inDraft && countryIdsForClip.size > 0
       ? await db.subdivision.findMany({
           where: { countryId: { in: [...countryIdsForClip] } },
           select: { id: true, geometry: true },
@@ -448,12 +474,41 @@ export async function editRealmCoastline(
     }
   }
 
+  const deletedSubIds = clippedSubs.filter((s) => !s.geometry).map((s) => s.id);
+  const [coastCities, coastPois, coastPeaks, coastPins] =
+    !inDraft && deletedSubIds.length > 0
+      ? await Promise.all([
+          db.city?.findMany
+            ? db.city.findMany({ where: { subdivisionId: { in: deletedSubIds } }, select: { id: true } })
+            : Promise.resolve([]),
+          db.pointOfInterest?.findMany
+            ? db.pointOfInterest.findMany({
+                where: { subdivisionId: { in: deletedSubIds } },
+                select: { id: true },
+              })
+            : Promise.resolve([]),
+          db.peak?.findMany
+            ? db.peak.findMany({ where: { subdivisionId: { in: deletedSubIds } }, select: { id: true } })
+            : Promise.resolve([]),
+          db.storyPin?.findMany
+            ? db.storyPin.findMany({
+                where: { subdivisionId: { in: deletedSubIds } },
+                select: { id: true },
+              })
+            : Promise.resolve([]),
+        ])
+      : [[], [], [], []];
+
   const radiusKm = await realmRadiusKmById(db, realmId).catch(() => EARTH_RADIUS_KM);
   const existingTouches: RowRef[] = [
     ...coastResult.updated.map((u): RowRef => ({ table: "MapLayer", id: u.id })),
     ...coastResult.removedIds.map((id): RowRef => ({ table: "MapLayer", id })),
     ...clippedPolitical.map((p): RowRef => ({ table: "MapLayer", id: p.id })),
     ...clippedSubs.map((s): RowRef => ({ table: "Subdivision", id: s.id })),
+    ...coastCities.map((c): RowRef => ({ table: "City", id: c.id })),
+    ...coastPois.map((p): RowRef => ({ table: "PointOfInterest", id: p.id })),
+    ...coastPeaks.map((p): RowRef => ({ table: "Peak", id: p.id })),
+    ...coastPins.map((p): RowRef => ({ table: "StoryPin", id: p.id })),
   ];
 
   const verb = {
@@ -518,6 +573,32 @@ export async function editRealmCoastline(
         });
       }
     }
+    if (deletedSubIds.length > 0) {
+      if (coastCities.length > 0) {
+        await tx.city.updateMany({
+          where: { id: { in: coastCities.map((c) => c.id) } },
+          data: { subdivisionId: null },
+        });
+      }
+      if (coastPois.length > 0) {
+        await tx.pointOfInterest.updateMany({
+          where: { id: { in: coastPois.map((p) => p.id) } },
+          data: { subdivisionId: null },
+        });
+      }
+      if (coastPeaks.length > 0) {
+        await tx.peak.updateMany({
+          where: { id: { in: coastPeaks.map((p) => p.id) } },
+          data: { subdivisionId: null },
+        });
+      }
+      if (coastPins.length > 0) {
+        await tx.storyPin.updateMany({
+          where: { id: { in: coastPins.map((p) => p.id) } },
+          data: { subdivisionId: null },
+        });
+      }
+    }
     for (const s of clippedSubs) {
       if (!s.geometry) {
         await tx.subdivision.delete({ where: { id: s.id } });
@@ -549,8 +630,10 @@ export async function editRealmCoastline(
     return log.id;
   });
 
-  for (const cid of countryIdsForClip) {
-    await syncCountryGeometryFromMapLayer(db, cid).catch(() => undefined);
+  if (!inDraft) {
+    for (const cid of countryIdsForClip) {
+      await syncCountryGeometryFromMapLayer(db, cid).catch(() => undefined);
+    }
   }
   await invalidateRealmMap(db, realmId);
   const terrain = await queueTerrainRebuild(db, realmId, userId).catch(() => ({
@@ -591,9 +674,10 @@ export async function transformSelectedNations(
     .map((p) => ({ id: p.id, kind: "layer" as const, countryId: p.countryId, geometry: p.geometry as unknown as Polygonal }));
   if (polyNations.length === 0) throw new Error("Select at least one nation shape to transform");
 
+  const inDraft = await isDraftRealm(db, realmId);
   const countryIds = polyNations.flatMap((p) => (p.countryId ? [p.countryId] : []));
   const subs =
-    countryIds.length > 0
+    !inDraft && countryIds.length > 0
       ? await db.subdivision.findMany({
           where: { countryId: { in: countryIds } },
           select: { id: true, geometry: true },
@@ -612,13 +696,78 @@ export async function transformSelectedNations(
     const c = turfCentroid(fc).geometry.coordinates;
     return [c[0] ?? 0, c[1] ?? 0] as [number, number];
   })();
-  const transformed = transformAreaPolygons(combined, { ...input, pivot: input.pivot ?? nationPivot });
+  const pivot = input.pivot ?? nationPivot;
+  const transformed = transformAreaPolygons(combined, { ...input, pivot });
   const byId = new Map(transformed.map((t) => [t.id, t.geometry]));
+
+  // Also transform companion point features belonging to the selected nations so cities/POIs/peaks/pins/labels move with borders.
+  const [cities, pois, peaks, pins, labels] =
+    !inDraft && countryIds.length > 0
+      ? await Promise.all([
+          db.city?.findMany
+            ? db.city.findMany({ where: { countryId: { in: countryIds } }, select: { id: true, coordinates: true } })
+            : Promise.resolve([]),
+          db.pointOfInterest?.findMany
+            ? db.pointOfInterest.findMany({
+                where: { countryId: { in: countryIds } },
+                select: { id: true, coordinates: true },
+              })
+            : Promise.resolve([]),
+          db.peak?.findMany
+            ? db.peak.findMany({ where: { countryId: { in: countryIds } }, select: { id: true, coordinates: true } })
+            : Promise.resolve([]),
+          db.storyPin?.findMany
+            ? db.storyPin.findMany({
+                where: { countryId: { in: countryIds } },
+                select: { id: true, coordinates: true },
+              })
+            : Promise.resolve([]),
+          db.mapLabel?.findMany
+            ? db.mapLabel.findMany({
+                where: { countryId: { in: countryIds } },
+                select: { id: true, coordinates: true },
+              })
+            : Promise.resolve([]),
+        ])
+      : [[], [], [], [], []];
+
+  const moveCoords = (raw: Prisma.JsonValue): [number, number] | null => {
+    if (!Array.isArray(raw) || raw.length < 2) return null;
+    const lng = Number(raw[0]);
+    const lat = Number(raw[1]);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+    return transformAreaPoint(lng, lat, pivot, input);
+  };
+  const movedCities = cities.flatMap((c) => {
+    const coords = moveCoords(c.coordinates);
+    return coords ? [{ id: c.id, coordinates: coords }] : [];
+  });
+  const movedPois = pois.flatMap((p) => {
+    const coords = moveCoords(p.coordinates);
+    return coords ? [{ id: p.id, coordinates: coords }] : [];
+  });
+  const movedPeaks = peaks.flatMap((p) => {
+    const coords = moveCoords(p.coordinates);
+    return coords ? [{ id: p.id, coordinates: coords }] : [];
+  });
+  const movedPins = pins.flatMap((p) => {
+    const coords = moveCoords(p.coordinates);
+    return coords ? [{ id: p.id, coordinates: coords }] : [];
+  });
+  const movedLabels = labels.flatMap((l) => {
+    const coords = moveCoords(l.coordinates);
+    return coords ? [{ id: l.id, coordinates: coords }] : [];
+  });
 
   const radiusKm = await realmRadiusKmById(db, realmId).catch(() => EARTH_RADIUS_KM);
   const touches: RowRef[] = [
     ...polyNations.map((n): RowRef => ({ table: "MapLayer", id: n.id })),
     ...polySubs.map((s): RowRef => ({ table: "Subdivision", id: s.id })),
+    ...movedCities.map((c): RowRef => ({ table: "City", id: c.id })),
+    ...movedPois.map((p): RowRef => ({ table: "PointOfInterest", id: p.id })),
+    ...movedPeaks.map((p): RowRef => ({ table: "Peak", id: p.id })),
+    ...movedPins.map((p): RowRef => ({ table: "StoryPin", id: p.id })),
+    ...movedLabels.map((l): RowRef => ({ table: "MapLabel", id: l.id })),
   ];
 
   const changeId = await db.$transaction(async (tx) => {
@@ -643,6 +792,21 @@ export async function transformSelectedNations(
         data: { geometry: next as unknown as Prisma.InputJsonValue },
       });
     }
+    for (const c of movedCities) {
+      await tx.city.update({ where: { id: c.id }, data: { coordinates: c.coordinates } });
+    }
+    for (const p of movedPois) {
+      await tx.pointOfInterest.update({ where: { id: p.id }, data: { coordinates: p.coordinates } });
+    }
+    for (const p of movedPeaks) {
+      await tx.peak.update({ where: { id: p.id }, data: { coordinates: p.coordinates } });
+    }
+    for (const p of movedPins) {
+      await tx.storyPin.update({ where: { id: p.id }, data: { coordinates: p.coordinates } });
+    }
+    for (const l of movedLabels) {
+      await tx.mapLabel.update({ where: { id: l.id }, data: { coordinates: l.coordinates } });
+    }
     const after = await snapshotRows(tx, touches);
     const log = await tx.mapChangeLog.create({
       select: { id: true },
@@ -660,8 +824,10 @@ export async function transformSelectedNations(
     return log.id;
   });
 
-  for (const cid of new Set(countryIds)) {
-    await syncCountryGeometryFromMapLayer(db, cid).catch(() => undefined);
+  if (!inDraft) {
+    for (const cid of new Set(countryIds)) {
+      await syncCountryGeometryFromMapLayer(db, cid).catch(() => undefined);
+    }
   }
   await invalidateRealmMap(db, realmId);
 
@@ -682,13 +848,23 @@ export async function generateTerrainInArea(
   const area = cleanPolygonGeometry(input.areaGeometry) as Polygonal | null;
   if (!area) throw new Error("Terrain area is not a valid polygon");
 
-  const bands = generateTerrainBandsInArea(area, input);
-  if (bands.length === 0) throw new Error("Drawn area is too small to generate terrain");
+  const [landRows, existingAltitudes] = await Promise.all([
+    db.mapLayer.findMany({
+      where: { realmId, layerType: "background", isActive: true },
+      select: { geometry: true },
+      take: 2000,
+    }),
+    db.mapLayer.findMany({
+      where: { realmId, layerType: "altitudes", isActive: true },
+      select: { id: true, geometry: true },
+      take: 5000,
+    }),
+  ]);
+  const landGeoms = landRows.map((r) => r.geometry).filter(isPolygonal);
+  const landMask = landGeoms.length > 0 ? unionPolygons(landGeoms) : null;
 
-  const existingAltitudes = await db.mapLayer.findMany({
-    where: { realmId, layerType: "altitudes", isActive: true },
-    select: { id: true, geometry: true },
-  });
+  const bands = generateTerrainBandsInArea(area, { ...input, landMask });
+  if (bands.length === 0) throw new Error("Drawn area has no land inside it to generate terrain");
 
   const areaFeat: Feature<Polygonal> = { type: "Feature", properties: {}, geometry: area };
   const clippedExisting: Array<{ id: string; geometry: Polygonal | null }> = [];

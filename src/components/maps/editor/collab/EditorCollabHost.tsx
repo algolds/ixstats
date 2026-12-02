@@ -21,6 +21,12 @@ interface UseEditorCollabOptions {
   onFlyTo: (lng: number, lat: number) => void;
 }
 
+/** Reads a semantic CSS token from `:root` for MapLibre WebGL paint properties. */
+function cssToken(name: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
 /** Draws open realm-admin map notes as canvas pin markers on the editor map. */
 function useMapNotesCanvasOverlay(
   map: MapLibreMap | null | undefined,
@@ -49,6 +55,8 @@ function useMapNotesCanvasOverlay(
         return;
       }
       if (pinned.length === 0) return;
+      const warningColor = cssToken("--color-warning", "hsl(38 92% 50%)");
+      const surfaceColor = cssToken("--color-surface", "#ffffff");
       map.addSource(NOTES_SOURCE_ID, { type: "geojson", data });
       map.addLayer({
         id: NOTES_LAYER_ID,
@@ -56,8 +64,8 @@ function useMapNotesCanvasOverlay(
         source: NOTES_SOURCE_ID,
         paint: {
           "circle-radius": 7,
-          "circle-color": "#f59e0b",
-          "circle-stroke-color": "#ffffff",
+          "circle-color": warningColor,
+          "circle-stroke-color": surfaceColor,
           "circle-stroke-width": 2,
         },
       });
@@ -67,8 +75,12 @@ function useMapNotesCanvasOverlay(
     map.on("styledata", sync);
     return () => {
       map.off("styledata", sync);
-      if (map.getLayer(NOTES_LAYER_ID)) map.removeLayer(NOTES_LAYER_ID);
-      if (map.getSource(NOTES_SOURCE_ID)) map.removeSource(NOTES_SOURCE_ID);
+      try {
+        if (map.getLayer(NOTES_LAYER_ID)) map.removeLayer(NOTES_LAYER_ID);
+        if (map.getSource(NOTES_SOURCE_ID)) map.removeSource(NOTES_SOURCE_ID);
+      } catch {
+        /* map already tearing down */
+      }
     };
   }, [map, notes]);
 }
@@ -137,6 +149,7 @@ export function useEditorCollab({
   return {
     presenceBar,
     softLockBanner,
+    activeLock,
     activeReshapers: presence.activeReshapers,
     openNotes: () => setNotesOpen(true),
     notesSheet,

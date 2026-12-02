@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "crypto";
 import type { PrismaClient } from "@prisma/client";
 import {
   DEFAULT_REALM_ID,
@@ -13,9 +14,18 @@ export { DEFAULT_REALM_ID };
 type ContextDb = Pick<PrismaClient, "realm"> &
   Partial<Pick<PrismaClient, "mapDraft" | "country">>;
 
+function previewTokenMatches(expected: string | null | undefined, supplied: string | null | undefined): boolean {
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(supplied, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
 /**
  * Whether `viewer` may see an open `map_draft` realm: its parent realm's map editors (founder, map officers,
- * site admins), or an authorized read-only previewer (whole-realm member or listed player, optionally via token).
+ * site admins), or a signed-in authorized read-only previewer (whole-realm member or listed player) presenting
+ * the draft's current preview token.
  */
 export async function canViewMapDraftRealm(
   db: ContextDb,
@@ -36,13 +46,12 @@ export async function canViewMapDraftRealm(
     },
   });
   if (!draft || draft.status !== "open" || draft.previewScope === "off") return false;
-  if (draft.previewToken && previewToken && previewToken === draft.previewToken) {
-    if (draft.previewScope === "realm") return true;
-    if (draft.previewScope === "users" && viewer && draft.previewUserIds.includes(viewer.clerkUserId)) {
-      return true;
-    }
-  }
+  // Require a signed-in viewer and, when a preview token is configured, a constant-time token match
+  // so regenerating the preview link revokes previously shared URLs immediately.
   if (!viewer) return false;
+  if (draft.previewToken && !previewTokenMatches(draft.previewToken, previewToken)) {
+    return false;
+  }
   if (draft.previewScope === "users") return draft.previewUserIds.includes(viewer.clerkUserId);
   if (draft.previewScope === "realm") {
     if (viewer.country?.realmId === draft.sourceRealmId) return true;

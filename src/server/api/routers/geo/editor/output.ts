@@ -23,23 +23,42 @@ import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 const BUILTIN_IDS: ReadonlySet<string> = new Set(DEFAULT_REALM_STYLES.map((s) => s.id));
 
 export const geoEditorOutputRouter = createTRPCRouter({
-  /** Lists all saved + built-in map styles for the realm, along with its default style id. */
-  listMapStyles: publicProcedure.input(realmScopeInput.optional()).query(async ({ ctx, input }) => {
-    const realmId = await viewerRealmId(ctx, input?.realm);
-    const realm = await ctx.db.realm.findUnique({
-      where: { id: realmId },
-      select: { slug: true, name: true, settings: true, mapVersion: true },
-    });
-    const settings = parseRealmMapSettings(realm?.settings);
-    return {
-      realmId,
-      realmSlug: realm?.slug ?? realmId,
-      realmName: realm?.name ?? "World Map",
-      mapVersion: realm?.mapVersion ?? 0,
-      defaultStyleId: settings.defaultStyleId ?? "political",
-      styles: resolveRealmStyles(settings.savedStyles),
-    };
-  }),
+  /** Lists all saved + built-in map styles for the realm (or a country's own realm), along with its default style id. */
+  listMapStyles: publicProcedure
+    .input(
+      z
+        .object({
+          ...realmScopeInput.shape,
+          countryId: z.string().min(1).optional(),
+        })
+        .optional()
+    )
+    .query(async ({ ctx, input }) => {
+      let realmId: string;
+      if (input?.countryId && !input?.realm) {
+        const country = await ctx.db.country.findUnique({
+          where: { id: input.countryId },
+          select: { realmId: true },
+        });
+        realmId = country?.realmId ?? (await viewerRealmId(ctx, undefined));
+      } else {
+        realmId = await viewerRealmId(ctx, input?.realm);
+      }
+      const realm = await ctx.db.realm.findUnique({
+        where: { id: realmId },
+        select: { slug: true, name: true, settings: true, mapVersion: true },
+      });
+      const settings = parseRealmMapSettings(realm?.settings);
+      return {
+        realmId,
+        realmSlug: realm?.slug ?? realmId,
+        realmName: realm?.name ?? "World Map",
+        mapVersion: realm?.mapVersion ?? 0,
+        defaultStyleId: settings.defaultStyleId ?? null,
+        savedStyleIds: (settings.savedStyles ?? []).map((s) => s.id),
+        styles: resolveRealmStyles(settings.savedStyles),
+      };
+    }),
 
   /** Creates or updates a saved map style for the realm (realm map editors only). */
   saveMapStyle: rateLimitedMutationProcedure

@@ -2,11 +2,59 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EditorPresenceEntry, MapPresenceEvent } from "~/lib/maps/map-update-bus";
-import { parseMapSyncEvent } from "~/lib/maps/live-sync";
 import { api } from "~/trpc/react";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
-const SSE_ENDPOINT = "/api/sse/map-updates";
+const COLLAB_SSE_ENDPOINT = "/api/sse/map-collab";
+
+interface SharedCollabChannel {
+  es: EventSource;
+  presenceListeners: Set<(event: MapPresenceEvent) => void>;
+  notesListeners: Set<() => void>;
+}
+
+const sharedChannels = new Map<string, SharedCollabChannel>();
+
+function subscribeCollabStream(
+  url: string,
+  onPresence: (event: MapPresenceEvent) => void,
+  onNotes: () => void
+): () => void {
+  let channel = sharedChannels.get(url);
+  if (!channel) {
+    const es = new EventSource(url);
+    const presenceListeners = new Set<(event: MapPresenceEvent) => void>();
+    const notesListeners = new Set<() => void>();
+    es.addEventListener("editor_presence", (msg) => {
+      try {
+        const parsed = JSON.parse((msg as MessageEvent<string>).data) as MapPresenceEvent;
+        if (!parsed || parsed.type !== "editor_presence") return;
+        for (const fn of presenceListeners) fn(parsed);
+      } catch {
+        /* ignore malformed event */
+      }
+    });
+    es.addEventListener("map_notes_changed", () => {
+      for (const fn of notesListeners) fn();
+    });
+    channel = { es, presenceListeners, notesListeners };
+    sharedChannels.set(url, channel);
+  }
+
+  channel.presenceListeners.add(onPresence);
+  channel.notesListeners.add(onNotes);
+
+  return () => {
+    const active = sharedChannels.get(url);
+    if (!active) return;
+    active.presenceListeners.delete(onPresence);
+    active.notesListeners.delete(onNotes);
+    if (active.presenceListeners.size === 0 && active.notesListeners.size === 0) {
+      active.es.close();
+      sharedChannels.delete(url);
+    }
+  };
+}
 
 interface UseEditorPresenceOptions {
   realm: string | undefined;
@@ -18,8 +66,9 @@ interface UseEditorPresenceOptions {
 }
 
 /**
- * Keeps live co-editor presence & soft-locks synchronized over the existing `/api/sse/map-updates`
- * SSE stream, with 15s heartbeats and immediate cleanup on unmount.
+ * Keeps live co-editor presence & soft-locks synchronized over the authenticated
+ * `/api/sse/map-collab` SSE stream (shared per tab/realm), with 15s heartbeats and
+ * immediate cleanup on unmount.
  */
 export function useEditorPresence({
   realm,
@@ -88,39 +137,30 @@ export function useEditorPresence({
     };
   }, [enabled, realm]);
 
-  // Subscribe to live `editor_presence` & `mapNotes` events on the existing SSE stream
+  // Subscribe to live `editor_presence` & `map_notes_changed` events on the authenticated collab SSE stream
   useEffect(() => {
     if (!enabled || typeof EventSource === "undefined") return;
     const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
-    let es: EventSource | null = null;
+    const qs = realm ? `?realm=${encodeURIComponent(realm)}` : "";
+    const url = `${basePath}${COLLAB_SSE_ENDPOINT}${qs}`;
     try {
-      es = new EventSource(`${basePath}${SSE_ENDPOINT}`);
-      es.addEventListener("editor_presence", (msg) => {
-        try {
-          const parsed = JSON.parse((msg as MessageEvent<string>).data) as MapPresenceEvent;
-          if (!parsed || parsed.type !== "editor_presence") return;
-          if (realmIdRef.current && parsed.realmId !== realmIdRef.current) return;
+      return subscribeCollabStream(
+        url,
+        (parsed) => {
+          if (!realmIdRef.current || parsed.realmId !== realmIdRef.current) return;
           const selfId = selfUserIdRef.current;
           setLiveEditors(
             selfId ? parsed.editors.filter((e) => e.userId !== selfId) : parsed.editors
           );
-        } catch {
-          /* ignore malformed event */
-        }
-      });
-      es.addEventListener("map_data_changed", (msg) => {
-        const parsed = parseMapSyncEvent((msg as MessageEvent<string>).data);
-        if (parsed.changeType === "mapNotes") {
+        },
+        () => {
           void utils.geoEditor.listMapNotes.invalidate();
         }
-      });
+      );
     } catch {
-      /* EventSource unavailable */
+      return undefined;
     }
-    return () => {
-      es?.close();
-    };
-  }, [enabled, utils]);
+  }, [enabled, realm, utils]);
 
   const coEditors = useMemo(
     () => liveEditors ?? initial?.editors ?? [],

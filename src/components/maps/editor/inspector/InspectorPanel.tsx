@@ -219,6 +219,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
   if (state.isWorldMode && state.mapSelectedCountry) {
     return (
       <NationInspector
+        key={state.mapSelectedCountry.featureId}
         state={state}
         nation={state.mapSelectedCountry}
         onEditShape={props.onEditShape}

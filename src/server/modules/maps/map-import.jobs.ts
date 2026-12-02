@@ -296,7 +296,15 @@ export async function getMapImportJob(
 ): Promise<MapImportJobView> {
   const job = await db.mapImportJob.findUnique({ where: { id: jobId } });
   if (!job) throw new MapImportError("NOT_FOUND", "Import not found");
-  await loadImportRealm(db, actor, job.realmId);
+  if (job.kind === "world") {
+    try {
+      await loadImportRealm(db, actor, job.realmId);
+    } catch {
+      await assertWorldImportAllowed(db, actor, job.realmId, { claims: false, ixnay: true });
+    }
+  } else {
+    await loadImportRealm(db, actor, job.realmId);
+  }
   return toView(job);
 }
 

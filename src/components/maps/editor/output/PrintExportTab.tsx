@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -39,6 +39,22 @@ const AREA_OPTIONS = [
   { value: "viewport", label: "Current view" },
 ] as const;
 
+interface PrintExportForm {
+  template: ExportTemplateId;
+  styleId: string;
+  dpi: ExportDpi;
+  areaMode: "whole" | "viewport";
+  capturedBBox: [number, number, number, number] | null;
+  title: string;
+  subtitle: string;
+  attribution: string;
+  showTitle: boolean;
+  showLegend: boolean;
+  showScaleBar: boolean;
+  showCompass: boolean;
+  showInset: boolean;
+}
+
 /**
  * Print-quality export builder (Batch 4): chooses a template, saved style, resolution/DPI,
  * area, and cartographic furniture toggles, with a live server SVG preview and PNG/SVG/PDF downloads.
@@ -50,78 +66,81 @@ export function PrintExportTab({
   defaultStyleId,
   getCurrentBBox,
 }: PrintExportTabProps) {
-  const [template, setTemplate] = useState<ExportTemplateId>("poster");
-  const [styleId, setStyleId] = useState<string>(defaultStyleId);
-  const [dpi, setDpi] = useState<ExportDpi>(150);
-  const [areaMode, setAreaMode] = useState<"whole" | "viewport">("whole");
-  const [capturedBBox, setCapturedBBox] = useState<[number, number, number, number] | null>(null);
+  const [form, setForm] = useState<PrintExportForm>(() => {
+    const defs = EXPORT_TEMPLATE_SPECS.poster.defaults;
+    return {
+      template: "poster",
+      styleId: defaultStyleId,
+      dpi: 150,
+      areaMode: "whole",
+      capturedBBox: null,
+      title: realmName,
+      subtitle: "",
+      attribution: "IxStates Cartography",
+      showTitle: defs.showTitle,
+      showLegend: defs.showLegend,
+      showScaleBar: defs.showScaleBar,
+      showCompass: defs.showCompass,
+      showInset: defs.showInset,
+    };
+  });
 
-  const initialDefaults = EXPORT_TEMPLATE_SPECS.poster.defaults;
-  const [title, setTitle] = useState(realmName);
-  const [subtitle, setSubtitle] = useState("");
-  const [attribution, setAttribution] = useState("IxStates Cartography");
-  const [showTitle, setShowTitle] = useState(initialDefaults.showTitle);
-  const [showLegend, setShowLegend] = useState(initialDefaults.showLegend);
-  const [showScaleBar, setShowScaleBar] = useState(initialDefaults.showScaleBar);
-  const [showCompass, setShowCompass] = useState(initialDefaults.showCompass);
-  const [showInset, setShowInset] = useState(initialDefaults.showInset);
+  const patchForm = (patch: Partial<PrintExportForm>) =>
+    setForm((prev) => ({ ...prev, ...patch }));
 
   const selectTemplate = (next: "poster" | "wiki-banner" | "atlas-page") => {
-    setTemplate(next);
     const defs = EXPORT_TEMPLATE_SPECS[next].defaults;
-    setShowTitle(defs.showTitle);
-    setShowLegend(defs.showLegend);
-    setShowScaleBar(defs.showScaleBar);
-    setShowCompass(defs.showCompass);
-    setShowInset(defs.showInset);
+    patchForm({
+      template: next,
+      showTitle: defs.showTitle,
+      showLegend: defs.showLegend,
+      showScaleBar: defs.showScaleBar,
+      showCompass: defs.showCompass,
+      showInset: defs.showInset,
+    });
   };
 
   const selectArea = (next: "whole" | "viewport") => {
-    setAreaMode(next);
-    if (next === "viewport") setCapturedBBox(getCurrentBBox());
+    patchForm({
+      areaMode: next,
+      ...(next === "viewport" ? { capturedBBox: getCurrentBBox() } : {}),
+    });
   };
 
-  const bbox = areaMode === "viewport" ? capturedBBox : null;
+  const bbox = form.areaMode === "viewport" ? form.capturedBBox : null;
 
   const buildUrl = useMemo(() => {
     return (format: ExportFormat, download: boolean) =>
       withBasePath(
         buildPermanentMapRenderUrl({
           realm: realmSlug,
-          style: styleId,
-          template,
+          style: form.styleId,
+          template: form.template,
           format,
-          dpi,
+          dpi: form.dpi,
           bbox,
-          title: title.trim() || undefined,
-          subtitle: subtitle.trim() || undefined,
-          attribution: attribution.trim() || undefined,
-          showTitle,
-          showLegend,
-          showScaleBar,
-          showCompass,
-          showInset,
+          title: form.title.trim() || undefined,
+          subtitle: form.subtitle.trim() || undefined,
+          attribution: form.attribution.trim(),
+          showTitle: form.showTitle,
+          showLegend: form.showLegend,
+          showScaleBar: form.showScaleBar,
+          showCompass: form.showCompass,
+          showInset: form.showInset,
           download,
         })
       );
-  }, [
-    realmSlug,
-    styleId,
-    template,
-    dpi,
-    bbox,
-    title,
-    subtitle,
-    attribution,
-    showTitle,
-    showLegend,
-    showScaleBar,
-    showCompass,
-    showInset,
-  ]);
+  }, [realmSlug, form, bbox]);
 
-  const previewUrl = buildUrl("svg", false);
-  const spec = EXPORT_TEMPLATE_SPECS[template];
+  const rawPreviewUrl = buildUrl("svg", false);
+  const [previewUrl, setPreviewUrl] = useState(rawPreviewUrl);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setPreviewUrl(rawPreviewUrl), 250);
+    return () => clearTimeout(timer);
+  }, [rawPreviewUrl]);
+
+  const spec = EXPORT_TEMPLATE_SPECS[form.template];
 
   return (
     <div className="space-y-4">
@@ -131,7 +150,7 @@ export function PrintExportTab({
           aria-label="Export template"
           size="sm"
           options={PRINT_TEMPLATES}
-          value={template as "poster" | "wiki-banner" | "atlas-page"}
+          value={form.template as "poster" | "wiki-banner" | "atlas-page"}
           onValueChange={selectTemplate}
         />
         <p className="text-caption-2 text-label-tertiary">{spec.description}</p>
@@ -141,8 +160,8 @@ export function PrintExportTab({
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Map style</span>
           <ValueSelect
-            value={styleId}
-            onValueChange={setStyleId}
+            value={form.styleId}
+            onValueChange={(styleId) => patchForm({ styleId })}
             options={styles.map((s) => [s.id, s.name] as const)}
           />
         </label>
@@ -152,7 +171,7 @@ export function PrintExportTab({
             aria-label="Export area"
             size="sm"
             options={AREA_OPTIONS}
-            value={areaMode}
+            value={form.areaMode}
             onValueChange={selectArea}
           />
         </div>
@@ -164,21 +183,25 @@ export function PrintExportTab({
           aria-label="Export DPI"
           size="sm"
           options={DPI_OPTIONS}
-          value={String(dpi)}
-          onValueChange={(v) => setDpi(Number(v) as ExportDpi)}
+          value={String(form.dpi)}
+          onValueChange={(v) => patchForm({ dpi: Number(v) as ExportDpi })}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Title</span>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={realmName} />
+          <Input
+            value={form.title}
+            onChange={(e) => patchForm({ title: e.target.value })}
+            placeholder={realmName}
+          />
         </label>
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Subtitle</span>
           <Input
-            value={subtitle}
-            onChange={(e) => setSubtitle(e.target.value)}
+            value={form.subtitle}
+            onChange={(e) => patchForm({ subtitle: e.target.value })}
             placeholder="Optional subtitle"
           />
         </label>
@@ -187,25 +210,29 @@ export function PrintExportTab({
       <label className="block space-y-1">
         <span className="text-caption-1 text-label-secondary block">Attribution</span>
         <Input
-          value={attribution}
-          onChange={(e) => setAttribution(e.target.value)}
-          placeholder="Attribution text"
+          value={form.attribution}
+          onChange={(e) => patchForm({ attribution: e.target.value })}
+          placeholder="Attribution text (leave empty to hide)"
         />
       </label>
 
       <div className="border-separator bg-surface-secondary grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border p-3">
         {(
           [
-            ["Title block", showTitle, setShowTitle],
-            ["Legend", showLegend, setShowLegend],
-            ["Scale bar", showScaleBar, setShowScaleBar],
-            ["Compass rose", showCompass, setShowCompass],
-            ["Locator inset", showInset, setShowInset],
+            ["Title block", "showTitle"],
+            ["Legend", "showLegend"],
+            ["Scale bar", "showScaleBar"],
+            ["Compass rose", "showCompass"],
+            ["Locator inset", "showInset"],
           ] as const
-        ).map(([label, checked, setter]) => (
+        ).map(([label, field]) => (
           <label key={label} className="flex items-center justify-between gap-2">
             <span className="text-caption-1 text-label">{label}</span>
-            <Switch checked={checked} onCheckedChange={setter} aria-label={label} />
+            <Switch
+              checked={form[field]}
+              onCheckedChange={(checked) => patchForm({ [field]: checked })}
+              aria-label={label}
+            />
           </label>
         ))}
       </div>
@@ -237,7 +264,7 @@ export function PrintExportTab({
         <Button asChild size="sm" variant="default">
           <a href={buildUrl("png", true)} download>
             <Download className="size-3.5" aria-hidden />
-            PNG ({dpi} DPI)
+            PNG ({form.dpi} DPI)
           </a>
         </Button>
       </div>

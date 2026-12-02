@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -17,6 +17,8 @@ import {
 
 interface UseEditorBuildingOptions {
   isWorldMode: boolean;
+  canEdit?: boolean;
+  canEditCoastline?: boolean;
   map: MapLibreMap | null | undefined;
   nations: ReadonlyArray<{ featureId: string; displayName: string; countryId: string | null }>;
   countries: ReadonlyArray<{ id: string; name: string }>;
@@ -29,6 +31,8 @@ interface UseEditorBuildingOptions {
  */
 export function useEditorBuilding({
   isWorldMode,
+  canEdit = true,
+  canEditCoastline = true,
   map,
   nations,
   countries,
@@ -40,11 +44,21 @@ export function useEditorBuilding({
   const [trace, setTrace] = useState<TraceImageState | null>(null);
   const [sketchTarget, setSketchTarget] = useState<SketchRequest | null>(null);
   const [sketchPoints, setSketchPoints] = useState<Array<[number, number]>>([]);
+  const traceUrlRef = useRef<string | null>(null);
+  traceUrlRef.current = trace?.url ?? null;
+
+  useEffect(() => {
+    return () => {
+      if (traceUrlRef.current?.startsWith("blob:")) {
+        URL.revokeObjectURL(traceUrlRef.current);
+      }
+    };
+  }, []);
 
   const { data: terrainStatus } = api.geoEditor.terrainUpdateStatus.useQuery(
     { realm },
     {
-      enabled: isWorldMode,
+      enabled: isWorldMode && canEdit,
       refetchInterval: (query) => (query.state.data?.updating ? 4000 : false),
     }
   );
@@ -153,6 +167,7 @@ export function useEditorBuilding({
       onOpenChange={setSheetOpen}
       initialTab={sheetTab}
       realm={realm}
+      canEditCoastline={canEditCoastline}
       nations={nations}
       countries={countries}
       sketchPoints={sketchPoints}

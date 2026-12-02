@@ -65,6 +65,7 @@ type BBox = [number, number, number, number];
 
 function esc(raw: string): string {
   return raw
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -127,11 +128,27 @@ function makeProjector(
 
 function ringToPath(ring: readonly Position[], p: Projector, close: boolean): string {
   if (ring.length < 2) return "";
-  let d = `M${p.x(ring[0]![0]!)},${p.y(ring[0]![1]!)}`;
-  for (let i = 1; i < ring.length; i++) {
-    d += `L${p.x(ring[i]![0]!)},${p.y(ring[i]![1]!)}`;
+  let d = "";
+  let subpathStarted = false;
+  let prevLng: number | null = null;
+  let crossedAntimeridian = false;
+  for (let i = 0; i < ring.length; i++) {
+    const pt = ring[i]!;
+    const lng = Number(pt[0]);
+    const lat = Number(pt[1]);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+    const jump = prevLng !== null && Math.abs(lng - prevLng) > 180;
+    if (jump) crossedAntimeridian = true;
+    if (!subpathStarted || jump) {
+      d += `M${p.x(lng)},${p.y(lat)}`;
+      subpathStarted = true;
+    } else {
+      d += `L${p.x(lng)},${p.y(lat)}`;
+    }
+    prevLng = lng;
   }
-  return close ? `${d}Z` : d;
+  if (!d) return "";
+  return close && !crossedAntimeridian ? `${d}Z` : d;
 }
 
 function geometryToPath(geom: Geometry, p: Projector): string {
@@ -171,24 +188,28 @@ function renderScaleBar(
   const rawKm = (targetPx / proj.scalePxPerDeg) * kmPerDeg;
   const km = niceScaleKm(rawKm);
   const barPx = Math.max(40, Math.min(220, Math.round((km / kmPerDeg) * proj.scalePxPerDeg)));
+  const safeInk = esc(ink);
+  const safeFont = esc(font);
   return [
     `<g transform="translate(${x},${y})">`,
-    `<rect x="-8" y="-22" width="${barPx + 24}" height="34" rx="4" fill="#ffffff" fill-opacity="0.86" stroke="${ink}" stroke-opacity="0.25"/>`,
-    `<rect x="0" y="-4" width="${Math.round(barPx / 2)}" height="6" fill="${ink}"/>`,
-    `<rect x="${Math.round(barPx / 2)}" y="-4" width="${Math.ceil(barPx / 2)}" height="6" fill="#ffffff" stroke="${ink}" stroke-width="1"/>`,
-    `<text x="0" y="-8" font-family="${esc(font)}" font-size="11" fill="${ink}">0</text>`,
-    `<text x="${barPx}" y="-8" text-anchor="end" font-family="${esc(font)}" font-size="11" fill="${ink}">${km.toLocaleString()} km</text>`,
+    `<rect x="-8" y="-22" width="${barPx + 24}" height="34" rx="4" fill="#ffffff" fill-opacity="0.86" stroke="${safeInk}" stroke-opacity="0.25"/>`,
+    `<rect x="0" y="-4" width="${Math.round(barPx / 2)}" height="6" fill="${safeInk}"/>`,
+    `<rect x="${Math.round(barPx / 2)}" y="-4" width="${Math.ceil(barPx / 2)}" height="6" fill="#ffffff" stroke="${safeInk}" stroke-width="1"/>`,
+    `<text x="0" y="-8" font-family="${safeFont}" font-size="11" fill="${safeInk}">0</text>`,
+    `<text x="${barPx}" y="-8" text-anchor="end" font-family="${safeFont}" font-size="11" fill="${safeInk}">${km.toLocaleString()} km</text>`,
     `</g>`,
   ].join("");
 }
 
 function renderCompass(cx: number, cy: number, font: string, ink: string): string {
+  const safeInk = esc(ink);
+  const safeFont = esc(font);
   return [
     `<g transform="translate(${cx},${cy})">`,
-    `<circle r="24" fill="#ffffff" fill-opacity="0.86" stroke="${ink}" stroke-opacity="0.3"/>`,
-    `<polygon points="0,-16 5,0 0,-3 -5,0" fill="${ink}"/>`,
-    `<polygon points="0,16 5,0 0,3 -5,0" fill="#ffffff" stroke="${ink}" stroke-width="1"/>`,
-    `<text x="0" y="-17" text-anchor="middle" font-family="${esc(font)}" font-size="9" font-weight="700" fill="${ink}">N</text>`,
+    `<circle r="24" fill="#ffffff" fill-opacity="0.86" stroke="${safeInk}" stroke-opacity="0.3"/>`,
+    `<polygon points="0,-16 5,0 0,-3 -5,0" fill="${safeInk}"/>`,
+    `<polygon points="0,16 5,0 0,3 -5,0" fill="#ffffff" stroke="${safeInk}" stroke-width="1"/>`,
+    `<text x="0" y="-17" text-anchor="middle" font-family="${safeFont}" font-size="9" font-weight="700" fill="${safeInk}">N</text>`,
     `</g>`,
   ].join("");
 }
@@ -201,20 +222,22 @@ function renderLegend(
   ink: string
 ): string {
   if (items.length === 0) return "";
+  const safeInk = esc(ink);
+  const safeFont = esc(font);
   const shown = items.slice(0, 10);
   const rowH = 18;
   const h = 28 + shown.length * rowH;
   const rows = shown
     .map(
       (item, idx) =>
-        `<rect x="10" y="${26 + idx * rowH}" width="12" height="12" rx="2" fill="${esc(item.fill)}" stroke="${ink}" stroke-opacity="0.3"/>` +
-        `<text x="28" y="${36 + idx * rowH}" font-family="${esc(font)}" font-size="11" fill="${ink}">${esc(item.label.slice(0, 22))}</text>`
+        `<rect x="10" y="${26 + idx * rowH}" width="12" height="12" rx="2" fill="${esc(item.fill)}" stroke="${safeInk}" stroke-opacity="0.3"/>` +
+        `<text x="28" y="${36 + idx * rowH}" font-family="${safeFont}" font-size="11" fill="${safeInk}">${esc(item.label.slice(0, 22))}</text>`
     )
     .join("");
   return [
     `<g transform="translate(${x},${y})">`,
-    `<rect width="176" height="${h}" rx="6" fill="#ffffff" fill-opacity="0.9" stroke="${ink}" stroke-opacity="0.25"/>`,
-    `<text x="10" y="17" font-family="${esc(font)}" font-size="11" font-weight="700" fill="${ink}">Legend</text>`,
+    `<rect width="176" height="${h}" rx="6" fill="#ffffff" fill-opacity="0.9" stroke="${safeInk}" stroke-opacity="0.25"/>`,
+    `<text x="10" y="17" font-family="${safeFont}" font-size="11" font-weight="700" fill="${safeInk}">Legend</text>`,
     rows,
     `</g>`,
   ].join("");
@@ -248,6 +271,134 @@ function renderInset(
     `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${esc(style.palette.highlightColor)}" fill-opacity="0.22" stroke="${esc(style.palette.highlightColor)}" stroke-width="1.5"/>`,
     `</g>`,
   ].join("");
+}
+
+function renderGraticule(
+  viewBBox: BBox,
+  frame: { x: number; y: number; width: number; height: number },
+  proj: Projector,
+  ink: string
+): string[] {
+  const out: string[] = [];
+  const step = viewBBox[2] - viewBBox[0] > 90 ? 30 : 10;
+  for (let lon = Math.ceil(viewBBox[0] / step) * step; lon <= viewBBox[2]; lon += step) {
+    const gx = proj.x(lon);
+    out.push(
+      `<line x1="${gx}" y1="${frame.y}" x2="${gx}" y2="${frame.y + frame.height}" stroke="${esc(ink)}" stroke-opacity="0.12" stroke-width="0.75"/>`
+    );
+  }
+  for (let lat = Math.ceil(viewBBox[1] / step) * step; lat <= viewBBox[3]; lat += step) {
+    const gy = proj.y(lat);
+    out.push(
+      `<line x1="${frame.x}" y1="${gy}" x2="${frame.x + frame.width}" y2="${gy}" stroke="${esc(ink)}" stroke-opacity="0.12" stroke-width="0.75"/>`
+    );
+  }
+  return out;
+}
+
+function renderPoliticalAndRegions(
+  scene: MapRenderScene,
+  political: readonly RenderLayerFeature[],
+  layerSet: ReadonlySet<string>,
+  options: MapComposeOptions,
+  proj: Projector
+): { chunks: string[]; legendItems: Array<{ label: string; fill: string }> } {
+  const chunks: string[] = [];
+  const legendItems: Array<{ label: string; fill: string }> = [];
+  const { style } = options;
+
+  if (layerSet.has("political") || options.locatorMode || options.highlightFeatureId) {
+    for (const l of political) {
+      const d = geometryToPath(l.geometry, proj);
+      if (!d) continue;
+      const isHighlight = !!options.highlightFeatureId && l.featureId === options.highlightFeatureId;
+      const baseFill = l.fill ?? style.palette.defaultNationFill;
+      const fill = options.locatorMode
+        ? isHighlight
+          ? style.palette.highlightColor
+          : style.palette.land
+        : baseFill;
+      const strokeWidth = isHighlight ? style.palette.borderWidth * 1.8 : style.palette.borderWidth;
+      const opacity = options.locatorMode ? (isHighlight ? 0.96 : 0.72) : 0.88;
+      chunks.push(
+        `<path d="${d}" fill="${esc(fill)}" fill-opacity="${opacity}" stroke="${esc(isHighlight ? style.palette.highlightColor : style.palette.border)}" stroke-width="${strokeWidth}"/>`
+      );
+      if (!options.locatorMode && l.displayName) {
+        legendItems.push({ label: l.displayName, fill: baseFill });
+      }
+    }
+  }
+
+  if ((layerSet.has("subdivisions") || options.template === "detail") && scene.subdivisions.length > 0) {
+    for (const sub of scene.subdivisions) {
+      const d = geometryToPath(sub.geometry, proj);
+      if (d) {
+        chunks.push(
+          `<path d="${d}" fill="${esc(sub.fill ?? "none")}" fill-opacity="${sub.fill ? 0.25 : 0}" stroke="${esc(style.palette.border)}" stroke-opacity="0.55" stroke-dasharray="3 2" stroke-width="0.9"/>`
+        );
+      }
+    }
+  }
+
+  return { chunks, legendItems };
+}
+
+function renderWaterCitiesAndLabels(
+  scene: MapRenderScene,
+  layerSet: ReadonlySet<string>,
+  options: MapComposeOptions,
+  proj: Projector,
+  font: string,
+  ink: string
+): string[] {
+  const chunks: string[] = [];
+  const { style } = options;
+
+  if (layerSet.has("lakes")) {
+    for (const l of scene.layers.filter((r) => r.layerType === "lakes")) {
+      const d = geometryToPath(l.geometry, proj);
+      if (d) {
+        chunks.push(
+          `<path d="${d}" fill="${esc(style.palette.ocean)}" stroke="${esc(style.palette.border)}" stroke-opacity="0.3" stroke-width="0.6"/>`
+        );
+      }
+    }
+  }
+  if (layerSet.has("rivers")) {
+    for (const l of scene.layers.filter((r) => r.layerType === "rivers")) {
+      const d = geometryToPath(l.geometry, proj);
+      if (d) {
+        chunks.push(
+          `<path d="${d}" fill="none" stroke="#3b82f6" stroke-opacity="0.72" stroke-width="1.2" stroke-linecap="round"/>`
+        );
+      }
+    }
+  }
+  if ((layerSet.has("cities") || options.template === "detail") && !options.locatorMode) {
+    for (const city of scene.cities.slice(0, 60)) {
+      const cx = proj.x(city.coordinates[0]);
+      const cy = proj.y(city.coordinates[1]);
+      chunks.push(
+        city.isNationalCapital
+          ? `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${esc(style.palette.highlightColor)}" stroke="#ffffff" stroke-width="1.5"/>`
+          : `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${esc(ink)}" stroke="#ffffff" stroke-width="1"/>`
+      );
+      chunks.push(
+        `<text x="${cx + 6}" y="${cy + 3}" font-family="${esc(font)}" font-size="${city.isNationalCapital ? 12 : 10}" font-weight="${city.isNationalCapital ? 700 : 500}" fill="${esc(ink)}">${esc(city.name)}</text>`
+      );
+    }
+  }
+  if ((layerSet.has("labels") || layerSet.has("country_labels")) && !options.locatorMode) {
+    for (const lb of scene.labels.slice(0, 120)) {
+      const lx = proj.x(lb.coordinates[0]);
+      const ly = proj.y(lb.coordinates[1]);
+      chunks.push(
+        `<text x="${lx}" y="${ly}" text-anchor="middle" font-family="${esc(font)}" font-size="${Math.max(9, Math.min(22, lb.fontSize))}" font-weight="${lb.isRealmLabel ? 400 : 600}" font-style="${lb.isRealmLabel ? "italic" : "normal"}" fill="${esc(ink)}" fill-opacity="0.88">${esc(lb.text)}</text>`
+      );
+    }
+  }
+
+  return chunks;
 }
 
 /** Composes a complete, self-contained print-quality SVG document from live realm data. */
@@ -288,29 +439,19 @@ export function composeMapSvg(scene: MapRenderScene, options: MapComposeOptions)
     `<g clip-path="url(#map-frame)">`,
   ];
 
-  // Optional lat/lon graticule
-  if (style.showGrid) {
-    const step = viewBBox[2] - viewBBox[0] > 90 ? 30 : 10;
-    for (let lon = Math.ceil(viewBBox[0] / step) * step; lon <= viewBBox[2]; lon += step) {
-      const gx = proj.x(lon);
-      chunks.push(`<line x1="${gx}" y1="${frame.y}" x2="${gx}" y2="${frame.y + frame.height}" stroke="${esc(ink)}" stroke-opacity="0.12" stroke-width="0.75"/>`);
-    }
-    for (let lat = Math.ceil(viewBBox[1] / step) * step; lat <= viewBBox[3]; lat += step) {
-      const gy = proj.y(lat);
-      chunks.push(`<line x1="${frame.x}" y1="${gy}" x2="${frame.x + frame.width}" y2="${gy}" stroke="${esc(ink)}" stroke-opacity="0.12" stroke-width="0.75"/>`);
-    }
-  }
+  if (style.showGrid) chunks.push(...renderGraticule(viewBBox, frame, proj, ink));
 
-  // 1. Background land
   const landLayers = scene.layers.filter((l) => l.layerType === "background");
   if (layerSet.has("background")) {
     for (const l of landLayers) {
       const d = geometryToPath(l.geometry, proj);
-      if (d) chunks.push(`<path d="${d}" fill="${esc(style.palette.land)}" stroke="${esc(style.palette.border)}" stroke-opacity="0.35" stroke-width="0.8"/>`);
+      if (d) {
+        chunks.push(
+          `<path d="${d}" fill="${esc(style.palette.land)}" stroke="${esc(style.palette.border)}" stroke-opacity="0.35" stroke-width="0.8"/>`
+        );
+      }
     }
   }
-
-  // 2. Physical / Climate raster-like polygon layers
   for (const type of ["altitudes", "climate", "icecaps"] as const) {
     if (!layerSet.has(type)) continue;
     for (const l of scene.layers.filter((r) => r.layerType === type)) {
@@ -319,87 +460,22 @@ export function composeMapSvg(scene: MapRenderScene, options: MapComposeOptions)
     }
   }
 
-  // 3. Political nations
   const political = scene.layers.filter((l) => l.layerType === "political");
-  const legendItems: Array<{ label: string; fill: string }> = [];
-  if (layerSet.has("political") || options.locatorMode || options.highlightFeatureId) {
-    for (const l of political) {
-      const d = geometryToPath(l.geometry, proj);
-      if (!d) continue;
-      const isHighlight = !!options.highlightFeatureId && l.featureId === options.highlightFeatureId;
-      const baseFill = l.fill ?? style.palette.defaultNationFill;
-      const fill = options.locatorMode
-        ? isHighlight
-          ? style.palette.highlightColor
-          : style.palette.land
-        : baseFill;
-      const strokeWidth = isHighlight ? style.palette.borderWidth * 1.8 : style.palette.borderWidth;
-      const opacity = options.locatorMode ? (isHighlight ? 0.96 : 0.72) : 0.88;
-      chunks.push(
-        `<path d="${d}" fill="${esc(fill)}" fill-opacity="${opacity}" stroke="${esc(isHighlight ? style.palette.highlightColor : style.palette.border)}" stroke-width="${strokeWidth}"/>`
-      );
-      if (!options.locatorMode && l.displayName) {
-        legendItems.push({ label: l.displayName, fill: baseFill });
-      }
-    }
-  }
-
-  // 4. Subdivisions (regions)
-  if ((layerSet.has("subdivisions") || options.template === "detail") && scene.subdivisions.length > 0) {
-    for (const sub of scene.subdivisions) {
-      const d = geometryToPath(sub.geometry, proj);
-      if (d) {
-        chunks.push(
-          `<path d="${d}" fill="${esc(sub.fill ?? "none")}" fill-opacity="${sub.fill ? 0.25 : 0}" stroke="${esc(style.palette.border)}" stroke-opacity="0.55" stroke-dasharray="3 2" stroke-width="0.9"/>`
-        );
-      }
-    }
-  }
-
-  // 5. Lakes and rivers (rendered above political countries per map architecture)
-  if (layerSet.has("lakes")) {
-    for (const l of scene.layers.filter((r) => r.layerType === "lakes")) {
-      const d = geometryToPath(l.geometry, proj);
-      if (d) chunks.push(`<path d="${d}" fill="${esc(style.palette.ocean)}" stroke="${esc(style.palette.border)}" stroke-opacity="0.3" stroke-width="0.6"/>`);
-    }
-  }
-  if (layerSet.has("rivers")) {
-    for (const l of scene.layers.filter((r) => r.layerType === "rivers")) {
-      const d = geometryToPath(l.geometry, proj);
-      if (d) chunks.push(`<path d="${d}" fill="none" stroke="#3b82f6" stroke-opacity="0.72" stroke-width="1.2" stroke-linecap="round"/>`);
-    }
-  }
-
-  // 6. Cities & capitals
-  if ((layerSet.has("cities") || options.template === "detail") && !options.locatorMode) {
-    for (const city of scene.cities.slice(0, 60)) {
-      const cx = proj.x(city.coordinates[0]);
-      const cy = proj.y(city.coordinates[1]);
-      if (city.isNationalCapital) {
-        chunks.push(`<circle cx="${cx}" cy="${cy}" r="4.5" fill="${esc(style.palette.highlightColor)}" stroke="#ffffff" stroke-width="1.5"/>`);
-      } else {
-        chunks.push(`<circle cx="${cx}" cy="${cy}" r="2.6" fill="${esc(ink)}" stroke="#ffffff" stroke-width="1"/>`);
-      }
-      chunks.push(`<text x="${cx + 6}" y="${cy + 3}" font-family="${esc(font)}" font-size="${city.isNationalCapital ? 12 : 10}" font-weight="${city.isNationalCapital ? 700 : 500}" fill="${esc(ink)}">${esc(city.name)}</text>`);
-    }
-  }
-
-  // 7. Labels
-  if (layerSet.has("labels") && !options.locatorMode) {
-    for (const lb of scene.labels.slice(0, 80)) {
-      const lx = proj.x(lb.coordinates[0]);
-      const ly = proj.y(lb.coordinates[1]);
-      chunks.push(
-        `<text x="${lx}" y="${ly}" text-anchor="middle" font-family="${esc(font)}" font-size="${Math.max(9, Math.min(22, lb.fontSize))}" font-style="${lb.isRealmLabel ? "italic" : "normal"}" fill="${esc(ink)}" fill-opacity="0.85">${esc(lb.text)}</text>`
-      );
-    }
-  }
+  const { chunks: polChunks, legendItems } = renderPoliticalAndRegions(
+    scene,
+    political,
+    layerSet,
+    options,
+    proj
+  );
+  chunks.push(...polChunks);
+  chunks.push(...renderWaterCitiesAndLabels(scene, layerSet, options, proj, font, ink));
 
   chunks.push(`</g>`);
-  // Crisp map neatline frame
-  chunks.push(`<rect x="${frame.x}" y="${frame.y}" width="${frame.width}" height="${frame.height}" rx="4" fill="none" stroke="${esc(style.palette.border)}" stroke-width="1.5"/>`);
+  chunks.push(
+    `<rect x="${frame.x}" y="${frame.y}" width="${frame.width}" height="${frame.height}" rx="4" fill="none" stroke="${esc(style.palette.border)}" stroke-width="1.5"/>`
+  );
 
-  // Title header
   if (showTitle) {
     const title = options.title?.trim() || scene.realmName;
     chunks.push(
@@ -415,12 +491,8 @@ export function composeMapSvg(scene: MapRenderScene, options: MapComposeOptions)
   if (showScaleBar) {
     chunks.push(renderScaleBar(frame.x + 20, frame.y + frame.height - 20, proj, scene.radiusKm || EARTH_RADIUS_KM, font, ink));
   }
-  if (showCompass) {
-    chunks.push(renderCompass(frame.x + frame.width - 40, frame.y + 40, font, ink));
-  }
-  if (showLegend && legendItems.length > 0) {
-    chunks.push(renderLegend(frame.x + 16, frame.y + 16, legendItems, font, ink));
-  }
+  if (showCompass) chunks.push(renderCompass(frame.x + frame.width - 40, frame.y + 40, font, ink));
+  if (showLegend && legendItems.length > 0) chunks.push(renderLegend(frame.x + 16, frame.y + 16, legendItems, font, ink));
   if (showInset) {
     const iw = Math.min(200, Math.round(frame.width * 0.22));
     const ih = Math.round(iw * 0.58);

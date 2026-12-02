@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { OpenInWindow } from "iconoir-react";
-import { withBasePath } from "~/lib/base-path";
+import { ixstatesHref, ixstatesLinkHref } from "~/lib/system/wikios-standalone";
 import {
   buildPermanentMapRenderUrl,
   type ExportTemplateId,
@@ -32,9 +32,9 @@ export function RealmMapEmbed({
   title,
   height = 380,
 }: RealmMapEmbedProps) {
-  const fullMapUrl = `/maps?realm=${encodeURIComponent(realm)}${style ? `&style=${encodeURIComponent(style)}` : ""}`;
-  const iframeSrc = withBasePath(`${fullMapUrl}&embed=true&controls=true`);
-  const staticSrc = withBasePath(
+  const fullMapPath = `/maps?realm=${encodeURIComponent(realm)}${style ? `&style=${encodeURIComponent(style)}` : ""}`;
+  const iframeSrc = ixstatesHref(`${fullMapPath}&embed=true&controls=true`);
+  const staticSrc = ixstatesHref(
     buildPermanentMapRenderUrl({
       realm,
       style,
@@ -50,8 +50,10 @@ export function RealmMapEmbed({
     <figure className="border-separator bg-surface-secondary my-4 overflow-hidden rounded-lg border">
       {mode === "interactive" ? (
         <iframe
-          title={title ? `${title} — interactive map` : `${realm} interactive map`}
+          title={title ? `${title} · interactive map` : `${realm} interactive map`}
           src={iframeSrc}
+          sandbox="allow-scripts allow-same-origin"
+          referrerPolicy="same-origin"
           className="block w-full border-0"
           style={{ height: `${Math.max(220, Math.min(720, height))}px` }}
           loading="lazy"
@@ -65,9 +67,9 @@ export function RealmMapEmbed({
         />
       )}
       <figcaption className="border-separator text-caption-1 text-label-secondary flex items-center justify-between gap-2 border-t px-3 py-2">
-        <span className="truncate">{title || `${realm} — live map`}</span>
+        <span className="truncate">{title || `${realm} · live map`}</span>
         <Link
-          href={fullMapUrl}
+          href={ixstatesLinkHref(fullMapPath)}
           className="text-tint inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
         >
           Open map

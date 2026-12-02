@@ -208,7 +208,12 @@ const COUNTRY_FIELDS: CountryFieldSpec[] = [
   {
     aliases: ["regioncount", "region_count", "subdivisions_count"],
     label: "Regions",
-    read: (c) => (Array.isArray(c.subdivisions) ? c.subdivisions.length : null),
+    read: (c) =>
+      typeof c._count?.subdivisions === "number"
+        ? c._count.subdivisions
+        : Array.isArray(c.subdivisions)
+          ? c.subdivisions.length
+          : null,
     format: (v) => (v != null ? formatNumber(Number(v)) : "N/A"),
   },
   {
@@ -584,9 +589,10 @@ export async function resolveWikiPlaceholderValues(
       ...(needsMapDetails
         ? {
             subdivisions: { where: { status: "approved" }, select: { name: true }, take: 20 },
+            _count: { select: { subdivisions: { where: { status: "approved" } } } },
             cities: {
               where: { status: "approved" },
-              orderBy: [{ population: "desc" }, { name: "asc" }],
+              orderBy: [{ population: { sort: "desc", nulls: "last" } }, { name: "asc" }],
               select: { name: true, isNationalCapital: true },
               take: 5,
             },

@@ -7,7 +7,10 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { realmScopeInput } from "~/lib/realms/realm-ids";
-import { editableMapRealmId, requireMapPowerRealmId } from "~/server/api/trpc/realm-scope";
+import { editableMapRealmId, requireMapPowerRealmId, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
+import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
+import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
 import { withMapChange, type LoggedTable } from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
@@ -335,6 +338,16 @@ async function approveEditRequest(
     async () => ({ result: await applyApproval(db, edit, input, reviewerId) })
   );
   await recordReview(db, input, "approved", reviewerId);
+  if (
+    edit.countryId &&
+    (edit.editType === "border_adjust" || edit.editType === "subdivision" || edit.editType === "city")
+  ) {
+    const realmId = edit.realmId ?? DEFAULT_REALM_ID;
+    const inDraft = await isDraftRealm(db, realmId).catch(() => false);
+    if (!inDraft) {
+      await syncMeasuredFactsToCountry(db, edit.countryId).catch(() => undefined);
+    }
+  }
   await notifyMapRequestReviewed(db, edit, "approved", input.reviewNote);
   return { id: input.editId, status: "approved" as const };
 }
@@ -464,9 +477,20 @@ export const geoEditorQueueRouter = createTRPCRouter({
     .input(reviewInput)
     .mutation(({ ctx, input }) => rejectEditRequest(ctx.db, input, ctx.user.clerkUserId)),
 
-  /** A realm's map editors: their realm's pending requests, newest first, with the shapes to compare. */
+  /** A realm's map editors (or officers with `map_approve`): pending requests, newest first. */
   realmEditQueue: protectedProcedure.input(realmScopeInput).query(async ({ ctx, input }) => {
-    const realmId = await editableMapRealmId(ctx, input.realm);
+    const c = ctx as Parameters<typeof editableMapRealmId>[0] & {
+      user?: Partial<RealmActor> | null;
+    };
+    const realmId = await viewerRealmId(c, input.realm);
+    const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+    const access = await realmMapAccess(ctx.db, actor, realmId);
+    if (!access.canEdit && !access.mapPowers?.map_approve) {
+      throw new TRPCError({
+        code: actor ? "FORBIDDEN" : "UNAUTHORIZED",
+        message: access.reason ?? "You don't edit this realm's map",
+      });
+    }
     const edits = await ctx.db.mapEditRequest.findMany({
       where: { realmId, status: "pending" },
       include: { country: { select: { id: true, name: true } } },

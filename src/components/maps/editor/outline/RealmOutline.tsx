@@ -41,6 +41,8 @@ interface RealmOutlineProps {
   filter: string;
   /** The realm whose own labels (oceans, seas) are listed; null where the viewer cannot edit them */
   labelsRealm: string | null;
+  /** The realm whose admin attention items (requests, notes, fact mismatches) are listed, including Ixnay */
+  notesRealm?: string | null;
   onSelectNation: (nation: SelectedCountry) => void;
   onFlyTo: (lng: number, lat: number) => void;
   onSelectLabel: (id: string) => void;
@@ -196,6 +198,7 @@ export function RealmOutline(props: RealmOutlineProps) {
     state,
     filter,
     labelsRealm,
+    notesRealm,
     onSelectNation,
     onFlyTo,
     onSelectLabel,
@@ -203,14 +206,15 @@ export function RealmOutline(props: RealmOutlineProps) {
     onSelectNote,
     onHover,
   } = props;
+  const adminRealm = notesRealm ?? labelsRealm;
   const [sort, setSort] = useState<NationSort>("name");
   const nations: Nation[] = state.featureList ?? [];
   const { claimed, unclaimed } = splitNations(nations, filter);
   const attention = [
-    ...requestAttention(useRealmRequests(labelsRealm)),
-    ...noteAttention(useRealmMapNotes(labelsRealm)),
+    ...requestAttention(useRealmRequests(adminRealm)),
+    ...noteAttention(useRealmMapNotes(adminRealm)),
     ...realmAttention(state.validationData),
-    ...factMismatchAttention(useRealmFactMismatches(labelsRealm)),
+    ...factMismatchAttention(useRealmFactMismatches(adminRealm)),
   ];
   const nationFor = (item: AttentionItem) =>
     nations.find(
@@ -269,7 +273,7 @@ export function RealmOutline(props: RealmOutlineProps) {
           <FacetListSection variant="plain" aria-label="Unclaimed shapes">
             <NationRows
               nations={unclaimed}
-              kind="feature"
+              kind="nation"
               selectedId={selectedId}
               onSelect={onSelectNation}
             />

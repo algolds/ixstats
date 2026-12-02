@@ -168,6 +168,7 @@ export type PortalTarget =
         mode: "interactive" | "static";
         style?: string;
         template?: "poster" | "wiki-banner" | "atlas-page" | "locator" | "detail";
+        bbox?: [number, number, number, number] | null;
         title?: string;
         height?: number;
       };
@@ -221,19 +222,43 @@ export function readPortalTargets(container: Element, source: WikiSource): Porta
     const options = element.getAttribute("data-options") || "";
     targets.push({ element, type: "map-embed", data: { ...mapAttrs(element), options } });
   }
+  const MAX_REALM_MAP_EMBEDS = 6;
+  const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/i;
+  let realmMapCount = 0;
   for (const element of outsideEmbeds(container, ".wikios-realm-map-placeholder")) {
-    const realm = element.getAttribute("data-realm") || "ixnay";
+    if (realmMapCount >= MAX_REALM_MAP_EMBEDS) break;
+    const rawRealm = (element.getAttribute("data-realm") || "ixnay").trim();
+    if (!SAFE_SLUG.test(rawRealm)) continue;
     const mode = element.getAttribute("data-mode") === "static" ? "static" : "interactive";
-    const style = element.getAttribute("data-style") || undefined;
+    const rawStyle = element.getAttribute("data-style")?.trim() || undefined;
+    const style = rawStyle && SAFE_SLUG.test(rawStyle) ? rawStyle : undefined;
     const rawTpl = element.getAttribute("data-template");
     const template =
       rawTpl === "poster" || rawTpl === "wiki-banner" || rawTpl === "atlas-page" || rawTpl === "locator" || rawTpl === "detail"
         ? rawTpl
         : undefined;
+    const rawBBox = element.getAttribute("data-bbox");
+    let bbox: [number, number, number, number] | undefined;
+    if (rawBBox) {
+      const nums = rawBBox.split(",").map((s) => Number(s.trim()));
+      if (
+        nums.length === 4 &&
+        nums.every(Number.isFinite) &&
+        nums[0]! < nums[2]! &&
+        nums[1]! < nums[3]! &&
+        nums[0]! >= -180 &&
+        nums[2]! <= 180 &&
+        nums[1]! >= -90 &&
+        nums[3]! <= 90
+      ) {
+        bbox = nums as [number, number, number, number];
+      }
+    }
     const title = element.getAttribute("data-title") || undefined;
     const h = Number(element.getAttribute("data-height"));
     const height = Number.isFinite(h) && h > 0 ? h : undefined;
-    targets.push({ element, type: "realm-map", data: { realm, mode, style, template, title, height } });
+    realmMapCount += 1;
+    targets.push({ element, type: "realm-map", data: { realm: rawRealm, mode, style, template, bbox, title, height } });
   }
   for (const element of outsideEmbeds(container, ".wikios-stat-placeholder")) {
     targets.push({ element, type: "stat", data: { key: element.getAttribute("data-key") || "" } });

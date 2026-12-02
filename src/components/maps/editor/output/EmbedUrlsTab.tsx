@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { ValueSelect } from "~/components/ui/value-select";
 import { useNotify } from "~/hooks/useNotify";
+import { withBasePath } from "~/lib/base-path";
 import {
   buildNationMapRenderUrl,
   buildPermanentMapRenderUrl,
@@ -32,7 +33,12 @@ const TEMPLATES: ReadonlyArray<readonly [ExportTemplateId, string]> = [
 ];
 
 function escapeAttr(value: string): string {
-  return value.replace(/"/g, "&quot;");
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function CopyableSnippet({
@@ -98,12 +104,14 @@ export function EmbedUrlsTab({
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
-  const permanentPath = buildPermanentMapRenderUrl({
-    realm: realmSlug,
-    style: styleId,
-    template,
-    format: "png",
-  });
+  const permanentPath = withBasePath(
+    buildPermanentMapRenderUrl({
+      realm: realmSlug,
+      style: styleId,
+      template,
+      format: "png",
+    })
+  );
   const permanentUrl = `${origin}${permanentPath}`;
 
   const wikiEmbedHtml =
@@ -119,10 +127,14 @@ export function EmbedUrlsTab({
   };
 
   const nationLocatorPath = selectedNation
-    ? buildNationMapRenderUrl(realmSlug, selectedNation.id, "locator", { format: "png", style: styleId })
+    ? withBasePath(
+        buildNationMapRenderUrl(realmSlug, selectedNation.id, "locator", { format: "png", style: styleId })
+      )
     : null;
   const nationDetailPath = selectedNation
-    ? buildNationMapRenderUrl(realmSlug, selectedNation.id, "detail", { format: "png", style: styleId })
+    ? withBasePath(
+        buildNationMapRenderUrl(realmSlug, selectedNation.id, "detail", { format: "png", style: styleId })
+      )
     : null;
 
   return (
@@ -148,7 +160,7 @@ export function EmbedUrlsTab({
 
       <CopyableSnippet
         label="Permanent image URL"
-        helper="Always serves the latest render — works on classic ixwiki.com and external wikis."
+        helper="Always serves the latest render. Works on classic ixwiki.com and external wikis."
         value={permanentUrl}
         openHref={permanentPath}
         onCopy={copyText}

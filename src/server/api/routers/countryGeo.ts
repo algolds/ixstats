@@ -17,6 +17,7 @@ import {
 } from "~/lib/country-geo";
 import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
 import { nationLogContext, withMapChange } from "~/server/modules/maps/map-change-log";
+import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 
@@ -108,19 +109,42 @@ export const countryGeoRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       assertOwnCountry(ctx, input.countryId);
-      if (input.id && ctx.country) {
-        const where = { id: input.id, countryId: input.countryId };
+      if (input.id) {
         const existing = await ctx.db.city.findFirst({
-          where,
-          select: { editableByOwner: true },
+          where: { id: input.id, countryId: input.countryId },
+          select: { id: true, editableByOwner: true },
         });
-        assertOwnerMayEdit(ctx, existing, "city");
+        if (ctx.country) {
+          assertOwnerMayEdit(ctx, existing, "city");
+        } else if (!existing) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "City not found for this country" });
+        }
       }
-      const city = await upsertCity(ctx.db, input.countryId, {
-        ...input,
-        submittedBy: submitterId(ctx),
-      });
+      const userId = submitterId(ctx);
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const { result: city } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "city",
+          summary: input.id ? `Edited city ${input.name}` : `Added city ${input.name}`,
+        },
+        input.id ? [{ table: "City", id: input.id }] : [],
+        async () => {
+          const saved = await upsertCity(ctx.db, input.countryId, {
+            ...input,
+            submittedBy: userId,
+          });
+          return {
+            result: saved,
+            created: input.id ? [] : [{ table: "City", id: saved.id }],
+          };
+        }
+      );
 
+      await syncMeasuredFactsToCountry(ctx.db, input.countryId).catch(() => undefined);
       await invalidateCache(GEO_CACHE_KEYS);
       if (input.isNationalCapital || city.isNationalCapital) {
         await invalidateCache(["geoCore.getCapitalCities"]);
@@ -167,20 +191,25 @@ export const countryGeoRouter = createTRPCRouter({
           message: "Name is required when creating a subdivision",
         });
       }
-      if (input.id && ctx.country) {
-        const where = { id: input.id, countryId: input.countryId };
+      let existingName: string | null = null;
+      if (input.id) {
         const existing = await ctx.db.subdivision.findFirst({
-          where,
-          select: { editableByOwner: true },
+          where: { id: input.id, countryId: input.countryId },
+          select: { name: true, editableByOwner: true },
         });
-        assertOwnerMayEdit(ctx, existing, "subdivision");
+        if (ctx.country) {
+          assertOwnerMayEdit(ctx, existing, "subdivision");
+        } else if (!existing) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Subdivision not found for this country",
+          });
+        }
+        existingName = existing?.name ?? null;
       }
 
       const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
       const { realmId } = await nationLogContext(ctx.db, input.countryId);
-      const existingName = input.id
-        ? (await ctx.db.subdivision.findUnique({ where: { id: input.id }, select: { name: true } }))?.name
-        : null;
       const { result: subdivision } = await withMapChange(
         ctx.db,
         {
@@ -205,6 +234,7 @@ export const countryGeoRouter = createTRPCRouter({
         }
       );
 
+      await syncMeasuredFactsToCountry(ctx.db, input.countryId).catch(() => undefined);
       await invalidateCache(GEO_CACHE_KEYS);
       broadcastMapUpdate("subdivision", input.countryId);
 

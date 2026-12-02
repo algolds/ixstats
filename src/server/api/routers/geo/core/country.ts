@@ -227,8 +227,17 @@ export const countryProcedures = {
   getCountryLinkage: cachedPublicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      const country = await ctx.db.country.findUnique({
+        where: { id: input.countryId },
+        select: { realmId: true },
+      });
       const mapLayer = await ctx.db.mapLayer.findFirst({
-        where: { layerType: "political", countryId: input.countryId, isActive: true },
+        where: {
+          layerType: "political",
+          countryId: input.countryId,
+          ...(country?.realmId ? { realmId: country.realmId } : {}),
+          isActive: true,
+        },
         select: {
           featureId: true,
           displayName: true,
@@ -252,11 +261,16 @@ export const countryProcedures = {
   getNeighbors: cachedPublicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
-      // Get the country's map feature
+      const country = await ctx.db.country.findUnique({
+        where: { id: input.countryId },
+        select: { realmId: true },
+      });
+      // Get the country's live map feature (scoped by its own realmId so hidden map_draft copies never match)
       const mapLayer = await ctx.db.mapLayer.findFirst({
         where: {
           layerType: "political",
           countryId: input.countryId,
+          ...(country?.realmId ? { realmId: country.realmId } : {}),
           isActive: true,
         },
       });

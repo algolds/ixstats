@@ -94,7 +94,9 @@ describe("reverting against the database", () => {
     const { db, upsert, update } = fakeDb([]);
     expect(await revertMapChange(db, "e1", { userId: "u1", isRealmEditor: false, realmId: "r1" })).toEqual(expect.objectContaining({ ok: true }));
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "c1" }, update: { id: "c1", name: "Old" } }));
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["e1"] } } }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["e1"] }, revertedAt: null } })
+    );
   });
 
   it("refuses, naming the later edit, when the row was edited since", async () => {

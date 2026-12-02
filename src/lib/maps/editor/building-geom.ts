@@ -178,19 +178,49 @@ export function applyCoastlineEdit(
   }
 
   if (operation === "grow") {
-    const target = landFeatures[0];
-    if (!target) {
-      const clean = (cleanPolygonGeometry(editPolygon) as Polygonal | null) ?? editPolygon;
-      added.push(clean);
-      return { updated, removedIds, added, landMask: clean };
+    const cleanEdit = (cleanPolygonGeometry(editPolygon) as Polygonal | null) ?? editPolygon;
+    if (landFeatures.length === 0) {
+      added.push(cleanEdit);
+      return { updated, removedIds, added, landMask: cleanEdit };
     }
-    const merged = turfUnion(featureCollection([asFeature(target.geometry), editFeat]));
+    // Union ALL existing land features that intersect the drawn growth polygon so multi-continent
+    // realms grow the right continent (and bridge islands cleanly).
+    const intersecting: CoastlineFeature[] = [];
+    const untouched: CoastlineFeature[] = [];
+    for (const f of landFeatures) {
+      let hits = false;
+      try {
+        hits = turfIntersect(featureCollection([asFeature(f.geometry), editFeat])) !== null;
+      } catch {
+        hits = false;
+      }
+      if (hits) intersecting.push(f);
+      else untouched.push(f);
+    }
+
+    if (intersecting.length === 0) {
+      // Drawn outside all existing landmasses: create a new landmass/island
+      added.push(cleanEdit);
+      for (const f of landFeatures) surviving.push(f.geometry);
+      surviving.push(cleanEdit);
+      return { updated, removedIds, added, landMask: unionPolygons(surviving) };
+    }
+
+    const primary = intersecting[0]!;
+    let mergedAcc: Feature<Polygonal> = asFeature(cleanEdit);
+    for (const f of intersecting) {
+      const merged = turfUnion(featureCollection([mergedAcc, asFeature(f.geometry)]));
+      if (!merged?.geometry) {
+        throw new Error("Could not merge coastline growth with existing landmass");
+      }
+      mergedAcc = merged as Feature<Polygonal>;
+    }
     const nextGeom =
-      (merged?.geometry && (cleanPolygonGeometry(merged.geometry) as Polygonal | null)) ??
-      target.geometry;
-    updated.push({ id: target.id, geometry: nextGeom });
+      (cleanPolygonGeometry(mergedAcc.geometry) as Polygonal | null) ?? mergedAcc.geometry;
+    updated.push({ id: primary.id, geometry: nextGeom });
+    for (const extra of intersecting.slice(1)) removedIds.push(extra.id);
     surviving.push(nextGeom);
-    for (const f of landFeatures.slice(1)) surviving.push(f.geometry);
+    for (const f of untouched) surviving.push(f.geometry);
     return { updated, removedIds, added, landMask: unionPolygons(surviving) };
   }
 
@@ -220,6 +250,32 @@ export function applyCoastlineEdit(
   return { updated, removedIds, added, landMask: unionPolygons(surviving) };
 }
 
+/** Transforms a single `[lng, lat]` point around `pivot` using the same affine math as `transformAreaPolygons`. */
+export function transformAreaPoint(
+  lng: number,
+  lat: number,
+  pivot: [number, number],
+  params: AreaTransformParams
+): [number, number] {
+  const [px, py] = pivot;
+  const scale = params.scaleFactor ?? 1;
+  const rad = ((params.rotateDeg ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dx = params.translateLng ?? 0;
+  const dy = params.translateLat ?? 0;
+  const sx = (lng - px) * scale;
+  const sy = (lat - py) * scale;
+  const rx = sx * cos - sy * sin;
+  const ry = sx * sin + sy * cos;
+  const nx = Math.round((rx + px + dx) * 1e6) / 1e6;
+  const ny = Math.round((ry + py + dy) * 1e6) / 1e6;
+  if (nx < -180 || nx > 180 || ny < -85 || ny > 85) {
+    throw new Error("Transform would push borders outside map bounds (-180..180° lng, -85..85° lat)");
+  }
+  return [nx, ny];
+}
+
 /**
  * Moves, rotates, and/or scales a group of polygons (a continent or selection of nations) around ONE shared
  * pivot so every shared border vertex transforms identically and stays topologically watertight.
@@ -237,23 +293,8 @@ export function transformAreaPolygons<T extends { id: string; geometry: Polygona
       return [c[0] ?? 0, c[1] ?? 0];
     })();
 
-  const [px, py] = pivot;
-  const scale = params.scaleFactor ?? 1;
-  const rad = ((params.rotateDeg ?? 0) * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const dx = params.translateLng ?? 0;
-  const dy = params.translateLat ?? 0;
-
-  const transformPoint = (lng: number, lat: number): [number, number] => {
-    const sx = (lng - px) * scale;
-    const sy = (lat - py) * scale;
-    const rx = sx * cos - sy * sin;
-    const ry = sx * sin + sy * cos;
-    const nx = Math.max(-180, Math.min(180, Math.round((rx + px + dx) * 1e6) / 1e6));
-    const ny = Math.max(-85, Math.min(85, Math.round((ry + py + dy) * 1e6) / 1e6));
-    return [nx, ny];
-  };
+  const transformPoint = (lng: number, lat: number): [number, number] =>
+    transformAreaPoint(lng, lat, pivot, params);
 
   return items.map((item) => ({
     id: item.id,
@@ -297,9 +338,13 @@ function zoneForElevation(metres: number) {
  */
 export function generateTerrainBandsInArea(
   areaPolygon: Polygonal,
-  options: LocalTerrainOptions
+  options: LocalTerrainOptions & { landMask?: Polygonal | null }
 ): SynthesizedAltitudeBand[] {
-  const [minX, minY, maxX, maxY] = turfBBox(asFeature(areaPolygon));
+  const effectiveArea = options.landMask
+    ? clipPolygonToMask(areaPolygon, options.landMask)
+    : areaPolygon;
+  if (!effectiveArea) return [];
+  const [minX, minY, maxX, maxY] = turfBBox(asFeature(effectiveArea));
   const width = maxX - minX;
   const height = maxY - minY;
   if (width <= 0 || height <= 0) return [];
@@ -336,7 +381,7 @@ export function generateTerrainBandsInArea(
           [x0, y0],
         ],
       ]).geometry;
-      const clipped = clipPolygonToMask(cell, areaPolygon);
+      const clipped = clipPolygonToMask(cell, effectiveArea);
       if (!clipped) continue;
 
       // Smooth radial falloff toward perimeter so generated relief blends into surrounding elevation

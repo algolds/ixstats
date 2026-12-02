@@ -99,16 +99,20 @@ function toMapLayers(
 
 /** @param realm realm slug the map shows (`?realm=`); undefined = the viewer's realm */
 export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number, realm?: string) {
+  const baseKey = (initialLayers ?? DEFAULT_VISIBLE).join(",");
   const baseLayers = useMemo(
     () => new Set<MapLayerType>(initialLayers ?? DEFAULT_VISIBLE),
     [initialLayers]
   );
   const [userOverrides, setUserOverrides] = useState<{
     realm?: string;
+    baseKey: string;
     layers: Set<MapLayerType>;
   } | null>(null);
   const visibleLayers =
-    userOverrides && userOverrides.realm === realm ? userOverrides.layers : baseLayers;
+    userOverrides && userOverrides.realm === realm && userOverrides.baseKey === baseKey
+      ? userOverrides.layers
+      : baseLayers;
 
   // Level of detail. The first layers are the server's mid-zoom LOD, which is already the most
   // detail the viewer can show below zoom 7. Requesting a coarser globe bucket after the first
@@ -198,14 +202,15 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
   const toggleLayer = (layer: MapLayerType) => {
     if (LOCKED_LAYERS.includes(layer)) return;
     setUserOverrides((prev) => {
-      const current = prev && prev.realm === realm ? prev.layers : baseLayers;
+      const current =
+        prev && prev.realm === realm && prev.baseKey === baseKey ? prev.layers : baseLayers;
       const next = new Set(current);
       if (next.has(layer)) {
         next.delete(layer);
       } else {
         next.add(layer);
       }
-      return { realm, layers: next };
+      return { realm, baseKey, layers: next };
     });
   };
 

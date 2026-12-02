@@ -99,7 +99,7 @@ export async function autoMatchRealmWikiLinks(
 
   const [articles, countries, cities, pois, rivers, lakes] = await Promise.all([
     db.wikiArticle.findMany({
-      where: { status: { in: ["PUBLISHED", "PROTECTED"] } },
+      where: { status: { in: ["PUBLISHED", "PROTECTED"] }, namespace: 0 },
       select: { title: true, slug: true },
       take: 25_000,
     }),
@@ -110,28 +110,28 @@ export async function autoMatchRealmWikiLinks(
     }),
     db.city.findMany({
       where: countryId
-        ? { countryId, status: "approved" }
+        ? { countryId, country: { realmId }, status: "approved" }
         : { country: { realmId }, status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
       take: 3000,
     }),
     db.pointOfInterest.findMany({
       where: countryId
-        ? { countryId, status: "approved" }
+        ? { countryId, country: { realmId }, status: "approved" }
         : { country: { realmId }, status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
       take: 3000,
     }),
     db.namedRiver.findMany({
       where: countryId
-        ? { countryId, status: "approved" }
+        ? { countryId, OR: [{ realmId }, { country: { realmId } }], status: "approved" }
         : { OR: [{ realmId }, { country: { realmId } }], status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
       take: 2000,
     }),
     db.namedLake.findMany({
       where: countryId
-        ? { countryId, status: "approved" }
+        ? { countryId, OR: [{ realmId }, { country: { realmId } }], status: "approved" }
         : { OR: [{ realmId }, { country: { realmId } }], status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
       take: 2000,

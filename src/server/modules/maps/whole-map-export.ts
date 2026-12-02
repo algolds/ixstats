@@ -5,6 +5,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
+import { resolveSourceRealmIdForDraft } from "./map-draft-guard";
 
 export type WholeMapCollectionKind =
   | "nation"
@@ -13,6 +14,7 @@ export type WholeMapCollectionKind =
   | "city"
   | "place"
   | "water"
+  | "route"
   | "label";
 
 export interface WholeMapExportCounts {
@@ -23,6 +25,7 @@ export interface WholeMapExportCounts {
   places: number;
   water: number;
   labels: number;
+  routes?: number;
   total: number;
 }
 
@@ -63,12 +66,93 @@ function asObj(raw: unknown): Record<string, unknown> {
     : {};
 }
 
+/** Lightweight count-only summary for the export UI (avoids loading or serializing GeoJSON). */
+export async function summarizeWholeRealmExport(
+  db: PrismaClient,
+  realmId: string
+): Promise<{
+  realmSlug: string;
+  realmName: string;
+  mapVersion: number;
+  filename: string;
+  counts: WholeMapExportCounts;
+}> {
+  const countryRealmId = await resolveSourceRealmIdForDraft(db, realmId);
+  const [
+    realm,
+    layerGroups,
+    regions,
+    cities,
+    places,
+    rivers,
+    lakes,
+    labels,
+    routes,
+  ] = await Promise.all([
+    db.realm.findUnique({
+      where: { id: realmId },
+      select: { slug: true, name: true, mapVersion: true },
+    }),
+    db.mapLayer.groupBy({
+      by: ["layerType"],
+      where: {
+        realmId,
+        isActive: true,
+        layerType: { in: ["political", "background", "rivers", "lakes"] },
+      },
+      _count: { _all: true },
+    }),
+    db.subdivision.count({ where: { country: { realmId: countryRealmId }, status: "approved" } }),
+    db.city.count({ where: { country: { realmId: countryRealmId }, status: "approved" } }),
+    db.pointOfInterest.count({ where: { country: { realmId: countryRealmId }, status: "approved" } }),
+    db.namedRiver.count({
+      where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
+    }),
+    db.namedLake.count({
+      where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
+    }),
+    db.mapLabel.count({
+      where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }] },
+    }),
+    db.transportRoute?.count
+      ? db.transportRoute.count({
+          where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
+        })
+      : Promise.resolve(0),
+  ]);
+
+  const byLayer = new Map(layerGroups.map((g) => [g.layerType, g._count._all]));
+  const nations = byLayer.get("political") ?? 0;
+  const landmass = byLayer.get("background") ?? 0;
+  const water = (byLayer.get("rivers") ?? 0) + (byLayer.get("lakes") ?? 0) + rivers + lakes;
+  const counts: WholeMapExportCounts = {
+    nations,
+    landmass,
+    regions,
+    cities,
+    places,
+    water,
+    labels,
+    ...(routes > 0 ? { routes } : {}),
+    total: nations + landmass + regions + cities + places + water + labels + routes,
+  };
+  const realmSlug = realm?.slug ?? realmId;
+  return {
+    realmSlug,
+    realmName: realm?.name ?? "World Map",
+    mapVersion: realm?.mapVersion ?? 0,
+    filename: `${realmSlug}-whole-map.geojson`,
+    counts,
+  };
+}
+
 /** Collects every live layer & feature of a realm into a single GeoJSON FeatureCollection. */
 export async function exportWholeRealmGeoJson(
   db: PrismaClient,
   realmId: string
 ): Promise<WholeMapExportResult> {
-  const [realm, layers, subdivisions, cities, pois, namedRivers, namedLakes, labels] =
+  const countryRealmId = await resolveSourceRealmIdForDraft(db, realmId);
+  const [realm, layers, subdivisions, cities, pois, namedRivers, namedLakes, labels, routes] =
     await Promise.all([
       db.realm.findUnique({
         where: { id: realmId },
@@ -94,7 +178,7 @@ export async function exportWholeRealmGeoJson(
         take: 10_000,
       }),
       db.subdivision.findMany({
-        where: { country: { realmId }, status: "approved" },
+        where: { country: { realmId: countryRealmId }, status: "approved" },
         select: {
           id: true,
           countryId: true,
@@ -109,7 +193,7 @@ export async function exportWholeRealmGeoJson(
         take: 10_000,
       }),
       db.city.findMany({
-        where: { country: { realmId }, status: "approved" },
+        where: { country: { realmId: countryRealmId }, status: "approved" },
         select: {
           id: true,
           countryId: true,
@@ -125,7 +209,7 @@ export async function exportWholeRealmGeoJson(
         take: 10_000,
       }),
       db.pointOfInterest.findMany({
-        where: { country: { realmId }, status: "approved" },
+        where: { country: { realmId: countryRealmId }, status: "approved" },
         select: {
           id: true,
           countryId: true,
@@ -139,7 +223,7 @@ export async function exportWholeRealmGeoJson(
         take: 10_000,
       }),
       db.namedRiver.findMany({
-        where: { OR: [{ realmId }, { country: { realmId } }], status: "approved" },
+        where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
         select: {
           id: true,
           countryId: true,
@@ -151,7 +235,7 @@ export async function exportWholeRealmGeoJson(
         take: 5000,
       }),
       db.namedLake.findMany({
-        where: { OR: [{ realmId }, { country: { realmId } }], status: "approved" },
+        where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }], status: "approved" },
         select: {
           id: true,
           countryId: true,
@@ -164,7 +248,7 @@ export async function exportWholeRealmGeoJson(
         take: 5000,
       }),
       db.mapLabel.findMany({
-        where: { OR: [{ realmId }, { country: { realmId } }] },
+        where: { OR: [{ realmId }, { country: { realmId: countryRealmId } }] },
         select: {
           id: true,
           countryId: true,
@@ -177,6 +261,22 @@ export async function exportWholeRealmGeoJson(
         },
         take: 5000,
       }),
+      db.transportRoute?.findMany
+        ? db.transportRoute.findMany({
+            where: {
+              OR: [{ realmId }, { country: { realmId: countryRealmId } }],
+              status: "approved",
+            },
+            select: {
+              id: true,
+              countryId: true,
+              name: true,
+              routeType: true,
+              geometry: true,
+            },
+            take: 5000,
+          })
+        : Promise.resolve([]),
     ]);
 
   const features: Feature[] = [];
@@ -368,6 +468,25 @@ export async function exportWholeRealmGeoJson(
         fontSize: label.fontSize,
         color: label.color,
         rotation: label.rotation,
+      },
+    });
+  }
+
+  for (const route of routes) {
+    const geometry = asGeometry(route.geometry);
+    if (!geometry) continue;
+    counts.routes = (counts.routes ?? 0) + 1;
+    features.push({
+      type: "Feature",
+      id: `route:${route.id}`,
+      geometry,
+      properties: {
+        collection: "route" satisfies WholeMapCollectionKind,
+        id: route.id,
+        countryId: route.countryId,
+        scope: route.countryId ? "nation" : "realm",
+        name: route.name,
+        routeType: route.routeType,
       },
     });
   }

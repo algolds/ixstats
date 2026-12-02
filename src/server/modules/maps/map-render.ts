@@ -17,6 +17,7 @@ import {
   type ExportFormat,
   type ExportTemplateId,
 } from "~/lib/maps/export-templates";
+import { resolveRateLimitIdentifier } from "~/server/api/trpc/rate-limit-identity";
 import { getColorForFeature } from "./layer-loader";
 import {
   composeMapSvg,
@@ -27,6 +28,94 @@ import {
 } from "./map-render-svg";
 
 const MAX_RENDER_PX = 4800;
+const RENDER_CACHE_MAX = 48;
+const RENDER_RATE_WINDOW_MS = 60_000;
+const RENDER_RATE_MAX_PER_IP = 60;
+
+const renderLru = new Map<string, RenderedMapOutput>();
+const renderInFlight = new Map<string, Promise<RenderedMapOutput>>();
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+/** Per-client sliding-window limiter for heavy `/api/map-render/*` endpoints. */
+export function checkMapRenderRateLimit(headers: Headers): { ok: true } | { ok: false; retryAfterSec: number } {
+  const key = resolveRateLimitIdentifier(headers, null);
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now >= bucket.resetAt) {
+    if (rateBuckets.size > 2000) rateBuckets.clear();
+    rateBuckets.set(key, { count: 1, resetAt: now + RENDER_RATE_WINDOW_MS });
+    return { ok: true };
+  }
+  if (bucket.count >= RENDER_RATE_MAX_PER_IP) {
+    return { ok: false, retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
+  }
+  bucket.count += 1;
+  return { ok: true };
+}
+
+/** RFC 9110 If-None-Match matcher (handles `*`, weak `W/` tags, and comma-separated lists). */
+export function matchesIfNoneMatch(header: string | null, etag: string): boolean {
+  if (!header) return false;
+  const trimmed = header.trim();
+  if (trimmed === "*") return true;
+  const norm = (tag: string) => tag.trim().replace(/^W\//i, "");
+  const target = norm(etag);
+  return trimmed.split(",").some((part) => norm(part) === target);
+}
+
+/** Deterministic ETag computed from realm mapVersion and normalized render parameters BEFORE querying geometries. */
+export function computeRenderEtag(
+  realmId: string,
+  mapVersion: number,
+  params: Record<string, unknown>
+): string {
+  const hash = createHash("sha1")
+    .update(JSON.stringify({ v: mapVersion, ...params }))
+    .digest("hex")
+    .slice(0, 12);
+  return `"render-${realmId}-v${mapVersion}-${hash}"`;
+}
+
+function lruGet(key: string): RenderedMapOutput | undefined {
+  const hit = renderLru.get(key);
+  if (!hit) return undefined;
+  renderLru.delete(key);
+  renderLru.set(key, hit);
+  return hit;
+}
+
+function lruSet(key: string, value: RenderedMapOutput): void {
+  if (renderLru.has(key)) renderLru.delete(key);
+  renderLru.set(key, value);
+  if (renderLru.size > RENDER_CACHE_MAX) {
+    const oldest = renderLru.keys().next().value;
+    if (oldest) renderLru.delete(oldest);
+  }
+}
+
+/** Deduplicates inflight renders and caches public renders in a bounded process LRU keyed by ETag. */
+export async function cachedRender(
+  cacheKey: string,
+  cacheable: boolean,
+  produce: () => Promise<RenderedMapOutput>
+): Promise<RenderedMapOutput> {
+  if (cacheable) {
+    const hit = lruGet(cacheKey);
+    if (hit) return hit;
+  }
+  const pending = renderInFlight.get(cacheKey);
+  if (pending) return pending;
+  const job = produce()
+    .then((out) => {
+      if (cacheable) lruSet(cacheKey, out);
+      return out;
+    })
+    .finally(() => {
+      renderInFlight.delete(cacheKey);
+    });
+  renderInFlight.set(cacheKey, job);
+  return job;
+}
 
 export interface RenderRealmOptions {
   template?: ExportTemplateId;
@@ -54,10 +143,21 @@ export interface RenderedMapOutput {
   etag: string;
 }
 
+const VALID_GEOM_TYPES = new Set([
+  "Point",
+  "MultiPoint",
+  "LineString",
+  "MultiLineString",
+  "Polygon",
+  "MultiPolygon",
+]);
+
 function asGeometry(raw: Prisma.JsonValue | null | undefined): Geometry | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const g = raw as { type?: unknown };
-  return typeof g.type === "string" ? (raw as unknown as Geometry) : null;
+  const g = raw as { type?: unknown; coordinates?: unknown };
+  if (typeof g.type !== "string" || !VALID_GEOM_TYPES.has(g.type)) return null;
+  if (!Array.isArray(g.coordinates) || g.coordinates.length === 0) return null;
+  return raw as unknown as Geometry;
 }
 
 function asPointCoords(raw: Prisma.JsonValue | null | undefined): [number, number] | null {
@@ -165,36 +265,46 @@ export async function renderRealmMap(
   const format: ExportFormat = options.format ?? "png";
   const dpi: ExportDpi = options.dpi ?? 150;
 
-  const [realm, rawLayers, rawLabels] = await Promise.all([
-    db.realm.findUnique({
-      where: { id: realmId },
-      select: { name: true, settings: true, mapVersion: true },
-    }),
+  const realm = await db.realm.findUnique({
+    where: { id: realmId },
+    select: { name: true, settings: true, mapVersion: true },
+  });
+
+  const settings = parseRealmMapSettings(realm?.settings);
+  const style = pickRealmStyle(settings.savedStyles, options.styleId, settings.defaultStyleId);
+  const neededLayerTypes = new Set<string>(["background", "political"]);
+  for (const t of style.layers) {
+    if (t === "altitudes" || t === "climate" || t === "icecaps" || t === "rivers" || t === "lakes") {
+      neededLayerTypes.add(t);
+    }
+  }
+  const needsLabels =
+    (style.layers.includes("labels") || style.layers.includes("country_labels")) &&
+    !options.locatorMode;
+  const needsSubs = style.layers.includes("subdivisions") || template === "detail";
+  const needsCities = (style.layers.includes("cities") || template === "detail") && !options.locatorMode;
+
+  const [rawLayers, rawLabels, rawSubs, rawCities] = await Promise.all([
     db.mapLayer.findMany({
-      where: { realmId, isActive: true },
+      where: { realmId, isActive: true, layerType: { in: [...neededLayerTypes] } },
       orderBy: [{ layerType: "asc" }, { featureId: "asc" }],
       select: {
         layerType: true,
         featureId: true,
         displayName: true,
         countryId: true,
+        centroid: true,
         properties: true,
         geometry: true,
       },
     }),
-    db.mapLabel.findMany({
-      where: { realmId, countryId: null, status: "approved" },
-      take: 100,
-      select: { text: true, coordinates: true, fontSize: true },
-    }),
-  ]);
-
-  const settings = parseRealmMapSettings(realm?.settings);
-  const style = pickRealmStyle(settings.savedStyles, options.styleId, settings.defaultStyleId);
-  const needsSubs = style.layers.includes("subdivisions") || template === "detail";
-  const needsCities = (style.layers.includes("cities") || template === "detail") && !options.locatorMode;
-
-  const [rawSubs, rawCities] = await Promise.all([
+    needsLabels
+      ? db.mapLabel.findMany({
+          where: { realmId, countryId: null, status: "approved" },
+          take: 100,
+          select: { text: true, coordinates: true, fontSize: true },
+        })
+      : Promise.resolve([]),
     needsSubs
       ? db.subdivision.findMany({
           where: options.focusCountryId
@@ -216,6 +326,7 @@ export async function renderRealmMap(
       : Promise.resolve([]),
   ]);
 
+  const nationLabels: RenderLabelFeature[] = [];
   const layers: RenderLayerFeature[] = rawLayers.flatMap((row) => {
     const geometry = asGeometry(row.geometry);
     if (!geometry) return [];
@@ -223,11 +334,22 @@ export async function renderRealmMap(
       ? row.properties
       : {}) as Record<string, unknown>;
     const fill =
-      typeof props.fill === "string"
-        ? props.fill
-        : row.layerType === "political"
-          ? getColorForFeature(row.featureId, props)
+      row.layerType === "political"
+        ? getColorForFeature(row.featureId, props)
+        : typeof props.fill === "string"
+          ? props.fill
           : null;
+    if (needsLabels && row.layerType === "political" && row.displayName) {
+      const c = asPointCoords(row.centroid);
+      if (c) {
+        nationLabels.push({
+          text: row.displayName,
+          coordinates: c,
+          fontSize: 11,
+          isRealmLabel: false,
+        });
+      }
+    }
     return [
       {
         layerType: row.layerType,
@@ -250,10 +372,13 @@ export async function renderRealmMap(
     return coordinates ? [{ name: c.name, coordinates, isNationalCapital: c.isNationalCapital }] : [];
   });
 
-  const labels: RenderLabelFeature[] = rawLabels.flatMap((lb) => {
-    const coordinates = asPointCoords(lb.coordinates);
-    return coordinates ? [{ text: lb.text, coordinates, fontSize: lb.fontSize, isRealmLabel: true }] : [];
-  });
+  const labels: RenderLabelFeature[] = [
+    ...nationLabels,
+    ...rawLabels.flatMap((lb) => {
+      const coordinates = asPointCoords(lb.coordinates);
+      return coordinates ? [{ text: lb.text, coordinates, fontSize: lb.fontSize, isRealmLabel: true }] : [];
+    }),
+  ];
 
   const scene: MapRenderScene = {
     realmName: realm?.name ?? "World Map",
@@ -281,16 +406,16 @@ export async function renderRealmMap(
   });
 
   const encoded = await encodeSvgOutput(svg, format, template, dpi);
-  const hash = createHash("sha1")
-    .update(JSON.stringify({ v: realm?.mapVersion ?? 0, style: style.id, options }))
-    .digest("hex")
-    .slice(0, 12);
+  const etag = computeRenderEtag(realmId, realm?.mapVersion ?? 0, {
+    style: style.id,
+    options,
+  });
 
   return {
     body: encoded.body,
     contentType: encoded.contentType,
     extension: format,
-    etag: `"render-${realmId}-v${realm?.mapVersion ?? 0}-${hash}"`,
+    etag,
   };
 }
 

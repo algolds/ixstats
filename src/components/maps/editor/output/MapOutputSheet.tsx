@@ -62,6 +62,7 @@ function MapOutputSheetBody({
         <MapStylesTab
           realm={realm}
           styles={styles}
+          savedStyleIds={data?.savedStyleIds}
           defaultStyleId={defaultStyleId}
           canEdit={canEdit}
         />

@@ -49,7 +49,7 @@ export function DraftStatusBar({
       <span className="text-footnote text-label truncate font-medium">{draftName}</span>
       <span className="text-caption-1 text-label-secondary hidden sm:inline">
         {canEdit
-          ? `Private copy of ${sourceName} — players still see the live map`
+          ? `Private copy of ${sourceName}. Players still see the live map.`
           : `Preview of ${sourceName}`}
       </span>
       <div className="ml-auto flex flex-wrap items-center gap-1.5">

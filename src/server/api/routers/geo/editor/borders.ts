@@ -11,6 +11,8 @@ import { createTRPCRouter, adminProcedure, rateLimitedMutationProcedure } from "
 import { TRPCError } from "@trpc/server";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
+import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { validateGeometryValid } from "~/lib/maps/geo-validation";
@@ -317,16 +319,19 @@ export const geoEditorBordersRouter = createTRPCRouter({
 
         // Wrap primary + neighbor updates in a single transaction so a partial
         // failure rolls back everything (no half-moved shared border). Each nation's regions follow its outline.
+        const inDraftRealm = await isDraftRealm(ctx.db, realmId);
         let regionsResized = 0;
         // Logged with every row it may touch (the nation, its neighbours, and their regions) so History can revert it
         const touchedCountries = [
           feature.countryId,
           ...neighborRows.map((r) => r.countryId),
         ].filter((id): id is string => !!id);
-        const touchedRegions = await ctx.db.subdivision.findMany({
-          where: { countryId: { in: touchedCountries }, status: "approved" },
-          select: { id: true },
-        });
+        const touchedRegions = inDraftRealm
+          ? []
+          : await ctx.db.subdivision.findMany({
+              where: { countryId: { in: touchedCountries }, status: "approved" },
+              select: { id: true },
+            });
         const neighbourNames =
           neighborRows.length > 0 ? ` and ${neighborRows.length} neighbours` : "";
         const { changeId } = await withMapChange(
@@ -372,7 +377,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
           return plans;
         }
         async function saveBorders() {
-          const regionPlans = await planRegions();
+          const regionPlans = inDraftRealm ? new Map() : await planRegions();
           return ctx.db.$transaction(
             async (tx) => {
               await tx.mapLayer.update({
@@ -384,7 +389,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
                   areaSqKm: area,
                 },
               });
-              if (feature.countryId) {
+              if (!inDraftRealm && feature.countryId) {
                 regionsResized += await writeRegionChanges(
                   tx,
                   regionPlans.get(feature.countryId) ?? [],
@@ -412,7 +417,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
                   },
                 });
 
-                if (neighborRow.countryId) {
+                if (!inDraftRealm && neighborRow.countryId) {
                   await syncCountryGeometryFromMapLayer(tx, neighborRow.countryId);
                   regionsResized += await writeRegionChanges(
                     tx,
@@ -428,9 +433,10 @@ export const geoEditorBordersRouter = createTRPCRouter({
 
         // The borders are committed: the map version moves even if the Country sync or history below fails
         try {
-          if (feature.countryId) {
+          if (!inDraftRealm && feature.countryId) {
             // Sync outside the transaction — it does its own internal commits.
             await syncCountryGeometryFromMapLayer(ctx.db, feature.countryId);
+            await syncMeasuredFactsToCountry(ctx.db, feature.countryId).catch(() => undefined);
 
             // Log in BorderHistory
             await ctx.db.borderHistory.create({
@@ -445,6 +451,16 @@ export const geoEditorBordersRouter = createTRPCRouter({
                   feature.areaSqKm && area ? (area - feature.areaSqKm) * 0.386102 : null,
               },
             });
+          }
+          if (!inDraftRealm) {
+            for (const nUpdate of neighborUpdates) {
+              const neighborRow = neighborByFeatureId.get(nUpdate.featureId);
+              if (neighborRow?.countryId) {
+                await syncMeasuredFactsToCountry(ctx.db, neighborRow.countryId).catch(
+                  () => undefined
+                );
+              }
+            }
           }
         } finally {
           await invalidateRealmMap(ctx.db, realmId);

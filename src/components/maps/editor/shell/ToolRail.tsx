@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
   City,
   ColorPicker,
@@ -90,6 +90,8 @@ export function ToolRail({
     pressTimer.current = undefined;
   };
 
+  useEffect(() => cancelPress, []);
+
   return (
     <>
       {TOOL_SLOTS.map(({ id, label, shortcut }) => {
@@ -151,10 +153,22 @@ export function ToolRail({
             </Tooltip>
             {hasMenu && (
               <>
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute right-0.5 bottom-0.5 size-0 border-[4px] border-transparent border-r-current border-b-current text-label-secondary"
-                />
+                <button
+                  type="button"
+                  aria-label={`Choose ${label.toLowerCase()} tool`}
+                  disabled={!isEnabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    cancelPress();
+                    setMenuSlot(menuSlot === id ? null : id);
+                  }}
+                  className="text-label-secondary hover:text-label absolute right-0 bottom-0 flex size-3.5 items-end justify-end p-0.5 disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <span
+                    aria-hidden
+                    className="size-0 border-[4px] border-transparent border-r-current border-b-current"
+                  />
+                </button>
                 <DropdownMenu
                   open={menuSlot === id}
                   onOpenChange={(open) => setMenuSlot(open ? id : null)}

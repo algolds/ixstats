@@ -9,7 +9,13 @@ import {
   type ExportTemplateId,
 } from "~/lib/maps/export-templates";
 import { PRIVATE_TILE_CACHE, resolveTileRealm } from "~/server/modules/maps/realm-tile-access";
-import { renderRealmMap } from "~/server/modules/maps/map-render";
+import {
+  cachedRender,
+  checkMapRenderRateLimit,
+  computeRenderEtag,
+  matchesIfNoneMatch,
+  renderRealmMap,
+} from "~/server/modules/maps/map-render";
 
 const PUBLIC_RENDER_CACHE = "public, max-age=60, stale-while-revalidate=300";
 
@@ -57,47 +63,84 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ realm: string }> }
 ) {
-  const { realm } = await params;
-  const sp = request.nextUrl.searchParams;
-  const target = await resolveTileRealm(realm, sp.get("preview"));
-  if (!target) return notFound();
+  try {
+    const rate = checkMapRenderRateLimit(request.headers);
+    if (!rate.ok) {
+      return NextResponse.json(
+        { error: "Too many map render requests" },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rate.retryAfterSec),
+            "Cache-Control": "no-store",
+          },
+        }
+      );
+    }
 
-  const template = parseTemplate(sp.get("template"));
-  const format = parseFormat(sp.get("format"));
-  const dpi = parseDpi(sp.get("dpi"));
-  const styleId = sp.get("style") || undefined;
-  const bbox = parseBBox(sp.get("bbox") ?? sp.get("area"));
+    const { realm } = await params;
+    const sp = request.nextUrl.searchParams;
+    const target = await resolveTileRealm(realm, sp.get("preview"));
+    if (!target) return notFound();
 
-  const rendered = await renderRealmMap(db, target.id, {
-    template,
-    format,
-    dpi,
-    styleId,
-    bbox,
-    title: sp.get("title")?.slice(0, 120) || undefined,
-    subtitle: sp.get("subtitle")?.slice(0, 180) || undefined,
-    attribution: sp.has("attribution") ? (sp.get("attribution")?.slice(0, 200) ?? null) : undefined,
-    showTitle: parseBool(sp.get("showTitle")),
-    showLegend: parseBool(sp.get("legend")),
-    showScaleBar: parseBool(sp.get("scale")),
-    showCompass: parseBool(sp.get("compass")),
-    showInset: parseBool(sp.get("inset")),
-  });
+    const template = parseTemplate(sp.get("template"));
+    const format = parseFormat(sp.get("format"));
+    const dpi = parseDpi(sp.get("dpi"));
+    const styleId = sp.get("style") || undefined;
+    const bbox = parseBBox(sp.get("bbox") ?? sp.get("area"));
 
-  const cacheControl = target.access === "private" ? PRIVATE_TILE_CACHE : PUBLIC_RENDER_CACHE;
-  const headers: Record<string, string> = {
-    "Content-Type": rendered.contentType,
-    "Cache-Control": cacheControl,
-    ETag: rendered.etag,
-  };
-  if (parseBool(sp.get("download"))) {
-    const safeSlug = realm.replace(/[^a-z0-9-_]/gi, "-");
-    headers["Content-Disposition"] = `attachment; filename="${safeSlug}-${template}.${rendered.extension}"`;
+    const renderOptions = {
+      template,
+      format,
+      dpi,
+      styleId,
+      bbox,
+      title: sp.get("title")?.slice(0, 120) || undefined,
+      subtitle: sp.get("subtitle")?.slice(0, 180) || undefined,
+      attribution: sp.has("attribution") ? (sp.get("attribution")?.slice(0, 200) ?? null) : undefined,
+      showTitle: parseBool(sp.get("showTitle")),
+      showLegend: parseBool(sp.get("legend")),
+      showScaleBar: parseBool(sp.get("scale")),
+      showCompass: parseBool(sp.get("compass")),
+      showInset: parseBool(sp.get("inset")),
+    };
+
+    const cacheControl = target.access === "private" ? PRIVATE_TILE_CACHE : PUBLIC_RENDER_CACHE;
+    const versionRow = await db.realm.findUnique({
+      where: { id: target.id },
+      select: { mapVersion: true },
+    });
+    const mapVersion = versionRow?.mapVersion ?? 0;
+    const preEtag = computeRenderEtag(target.id, mapVersion, { renderOptions });
+
+    if (target.access === "public" && matchesIfNoneMatch(request.headers.get("if-none-match"), preEtag)) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: { ETag: preEtag, "Cache-Control": cacheControl },
+      });
+    }
+
+    const cacheKey = `${target.access}:${preEtag}:${format}`;
+    const rendered = await cachedRender(cacheKey, target.access === "public", () =>
+      renderRealmMap(db, target.id, renderOptions)
+    );
+
+    const headers: Record<string, string> = {
+      "Content-Type": rendered.contentType,
+      "Cache-Control": cacheControl,
+      ETag: preEtag,
+    };
+    if (parseBool(sp.get("download"))) {
+      const safeSlug = realm.replace(/[^a-z0-9-_]/gi, "-");
+      headers["Content-Disposition"] = `attachment; filename="${safeSlug}-${template}.${rendered.extension}"`;
+    }
+
+    return new NextResponse(new Uint8Array(rendered.body), { headers });
+  } catch (err) {
+    console.error("[map-render] realm render failed:", err);
+    return NextResponse.json(
+      { error: "Failed to render map" },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
   }
-
-  if (target.access === "public" && request.headers.get("if-none-match") === rendered.etag) {
-    return new NextResponse(null, { status: 304, headers });
-  }
-
-  return new NextResponse(new Uint8Array(rendered.body), { headers });
 }

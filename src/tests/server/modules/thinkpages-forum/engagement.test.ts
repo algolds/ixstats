@@ -161,7 +161,7 @@ describe("markCategoryRead", () => {
     const gate = advertGate(member);
     expect(first.where.AND).toEqual([gate]);
     expect(second.where.AND[0]).toEqual(gate);
-    expect(JSON.stringify(gate)).toContain('"notIn":["draft","generating"]');
+    expect(JSON.stringify(gate)).toContain('"notIn":["draft","generating","map_draft"]');
   });
   it("walks a busy board in chunks of 500 by keyset, stopping at the first short chunk", async () => {
     const chunk = (from: number, n: number) =>

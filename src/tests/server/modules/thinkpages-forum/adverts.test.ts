@@ -206,7 +206,7 @@ describe("advertRealmsOf", () => {
         OR: [
           { ownerId: "officer" },
           {
-            status: { notIn: ["draft", "generating"] },
+            status: { notIn: ["draft", "generating", "map_draft"] },
             officers: { some: { userId: "officer", powers: { has: "appearance" } } },
           },
         ],
@@ -345,7 +345,7 @@ describe("advert access", () => {
             OR: [
               { advertRealmId: null },
               { advertRealmId: "default" },
-              { advertRealm: { status: { notIn: ["draft", "generating"] } } },
+              { advertRealm: { status: { notIn: ["draft", "generating", "map_draft"] } } },
             ],
           },
         ],

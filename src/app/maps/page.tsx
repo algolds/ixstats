@@ -28,6 +28,7 @@ import { DraftPreviewBanner } from "~/components/maps/editor/drafts/DraftPreview
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { api } from "~/trpc/react";
 import { isStandaloneClient } from "~/lib/system/standalone-detection";
+import { setMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { MAP_LAYER_TYPES, type MapLayerType } from "~/lib/maps/map-config";
 import { pickRealmStyle } from "~/lib/maps/realm-map-styles";
 
@@ -89,11 +90,19 @@ export default function WorldMapPage() {
 
   const realm = searchParams.get("realm") || undefined;
   const previewToken = searchParams.get("preview") || undefined;
+  // Seed the preview token synchronously before tRPC queries fire so initial draft-preview requests authenticate cleanly.
+  if (typeof window !== "undefined") {
+    setMapPreviewToken(previewToken ?? null);
+  }
   const [mapInstance, setMapInstance] = useState<import("maplibre-gl").Map | null>(null);
 
   const { data: styleMeta } = api.geoEditor.listMapStyles.useQuery(
     { realm },
-    { enabled: !layersParam && !layerParam }
+    {
+      enabled: !layersParam && !layerParam,
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+    }
   );
 
   const initialLayers = useMemo(() => {

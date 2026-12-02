@@ -127,6 +127,30 @@ async function restoreRow(db: Db, { table, id }: RowRef, before: Prisma.JsonObje
   }
 }
 
+/** Dependency rank for restoring rows: parents first on upsert, children first on delete. */
+const TABLE_RANK: Record<LoggedTable, number> = {
+  MapLayer: 0,
+  Subdivision: 1,
+  City: 2,
+  PointOfInterest: 2,
+  Peak: 2,
+  NamedRiver: 2,
+  NamedLake: 2,
+  MapLabel: 2,
+  StoryPin: 2,
+  TransportRoute: 2,
+};
+
+function orderRefsForRestore(refs: readonly RowRef[], before: Snapshot): RowRef[] {
+  const upserts = refs
+    .filter((r) => before[key(r)] != null)
+    .sort((a, b) => TABLE_RANK[a.table] - TABLE_RANK[b.table]);
+  const deletes = refs
+    .filter((r) => before[key(r)] == null)
+    .sort((a, b) => TABLE_RANK[b.table] - TABLE_RANK[a.table]);
+  return [...upserts, ...deletes];
+}
+
 export async function snapshotRows(db: Db, rows: readonly RowRef[]): Promise<Snapshot> {
   const entries = await Promise.all(rows.map(async (r) => [key(r), await readRow(db, r)] as const));
   return Object.fromEntries(entries);
@@ -178,6 +202,7 @@ export async function withMapChange<T>(
 export interface ChangeEntry {
   id: string;
   userId: string;
+  countryId?: string | null;
   /** "revert" and "redo" entries undo another entry and never block older ones */
   kind?: string;
   createdAt: Date;
@@ -199,10 +224,15 @@ export function editedSince(entry: ChangeEntry, all: readonly ChangeEntry[]): Ch
 /** Why the viewer may not revert this entry, or null: realm map editors revert anyone's, players only their own. */
 export function revertBlocker(
   entry: ChangeEntry,
-  viewer: { userId: string; isRealmEditor: boolean }
+  viewer: { userId: string; isRealmEditor: boolean; ownedCountryId?: string | null }
 ): "forbidden" | "already-reverted" | null {
-  if (entry.revertedAt) return "already-reverted";
-  return viewer.isRealmEditor || viewer.userId === entry.userId ? null : "forbidden";
+  if (entry.revertedAt || entry.kind === "redo") return "already-reverted";
+  if (viewer.isRealmEditor) return null;
+  if (viewer.userId !== entry.userId) return "forbidden";
+  if (viewer.ownedCountryId !== undefined) {
+    if (!entry.countryId || entry.countryId !== viewer.ownedCountryId) return "forbidden";
+  }
+  return null;
 }
 
 const TABLES: ReadonlySet<string> = new Set<LoggedTable>([
@@ -291,10 +321,12 @@ async function unitOf(db: PrismaClient, row: LogRecord, realmId: string): Promis
   return db.mapChangeLog.findMany({ where: { realmId, groupId: row.groupId, revertedAt: null } });
 }
 
-/** A redo makes what the revert undid live again. */
-async function relive(tx: Prisma.TransactionClient, revertOf: string | null) {
+/** A redo makes what the revert undid live again (strictly scoped to `realmId`). */
+async function relive(tx: Prisma.TransactionClient, realmId: string, revertOf: string | null) {
   if (!revertOf) return;
-  const where = revertOf.startsWith("group:") ? { groupId: revertOf.slice(6) } : { id: revertOf };
+  const where = revertOf.startsWith("group:")
+    ? { realmId, groupId: revertOf.slice(6) }
+    : { realmId, id: revertOf };
   await tx.mapChangeLog.updateMany({ where, data: { revertedAt: null, revertedBy: null } });
 }
 
@@ -305,10 +337,20 @@ async function relive(tx: Prisma.TransactionClient, revertOf: string | null) {
 export async function revertMapChange(
   db: PrismaClient,
   entryId: string,
-  viewer: { userId: string; isRealmEditor: boolean; realmId: string }
+  viewer: { userId: string; isRealmEditor: boolean; realmId: string; ownedCountryId?: string | null }
 ): Promise<RevertResult> {
   const row = await db.mapChangeLog.findFirst({ where: { id: entryId, realmId: viewer.realmId } });
   if (!row) return { ok: false, reason: "not-found" };
+  if (row.kind === "redo") return { ok: false, reason: "already-reverted" };
+  if (typeof db.realm?.findUnique === "function") {
+    const realm = await db.realm.findUnique({
+      where: { id: viewer.realmId },
+      select: { status: true },
+    });
+    if (realm?.status === "archived" || realm?.status === "closed") {
+      return { ok: false, reason: "forbidden" };
+    }
+  }
   const rows = await unitOf(db, row, viewer.realmId);
   for (const r of rows.length > 0 ? rows : [row]) {
     const blocker = revertBlocker({ ...r, features: asRefs(r.features) }, viewer);
@@ -319,20 +361,48 @@ export async function revertMapChange(
   );
   const oldest = new Date(Math.min(...rows.map((r) => r.createdAt.getTime())));
   const ids = rows.map((r) => r.id);
-  const later = await db.mapChangeLog.findMany({
-    where: { realmId: viewer.realmId, createdAt: { gt: oldest }, revertedAt: null, id: { notIn: ids } },
-    select: { id: true, userId: true, kind: true, createdAt: true, revertedAt: true, features: true },
-  });
-  const since = editedSince(
-    { id: row.id, userId: row.userId, createdAt: oldest, revertedAt: null, features: unit.features },
-    later.map((l) => ({ ...l, features: asRefs(l.features) }))
-  );
-  if (since) return { ok: false, reason: "edited-since", entryId: since.id, byUserId: since.userId };
-  const current = await snapshotRows(db, unit.features);
-  if (changedOutside(current, unit.after).length > 0) return { ok: false, reason: "changed-outside" };
   const isRedo = row.kind === "revert";
+
+  let outcome: RevertResult = { ok: true, bbox: null };
+  let restoredCurrent: Snapshot = {};
+
   await db.$transaction(async (tx) => {
-    for (const ref of unit.features) await restoreRow(tx, ref, unit.before[key(ref)] ?? null);
+    const logFindMany =
+      typeof tx.mapChangeLog?.findMany === "function"
+        ? tx.mapChangeLog.findMany.bind(tx.mapChangeLog)
+        : db.mapChangeLog.findMany.bind(db.mapChangeLog);
+    const later = await logFindMany({
+      where: { realmId: viewer.realmId, createdAt: { gt: oldest }, revertedAt: null, id: { notIn: ids } },
+      select: { id: true, userId: true, kind: true, createdAt: true, revertedAt: true, features: true },
+    });
+    const since = editedSince(
+      { id: row.id, userId: row.userId, createdAt: oldest, revertedAt: null, features: unit.features },
+      later.map((l) => ({ ...l, features: asRefs(l.features) }))
+    );
+    if (since) {
+      outcome = { ok: false, reason: "edited-since", entryId: since.id, byUserId: since.userId };
+      return;
+    }
+
+    const current = await snapshotRows(tx, unit.features);
+    if (changedOutside(current, unit.after).length > 0) {
+      outcome = { ok: false, reason: "changed-outside" };
+      return;
+    }
+
+    // Atomically claim the entries before mutating rows so concurrent reverts cannot race.
+    const claimed = await tx.mapChangeLog.updateMany({
+      where: { id: { in: ids }, revertedAt: null },
+      data: { revertedAt: new Date(), revertedBy: viewer.userId },
+    });
+    if (claimed.count !== ids.length) {
+      outcome = { ok: false, reason: "already-reverted" };
+      return;
+    }
+
+    for (const ref of orderRefsForRestore(unit.features, unit.before)) {
+      await restoreRow(tx, ref, unit.before[key(ref)] ?? null);
+    }
     await tx.mapChangeLog.create({
       data: {
         realmId: viewer.realmId,
@@ -346,16 +416,18 @@ export async function revertMapChange(
         after: await snapshotRows(tx, unit.features),
       },
     });
-    await tx.mapChangeLog.updateMany({
-      where: { id: { in: ids } },
-      data: { revertedAt: new Date(), revertedBy: viewer.userId },
-    });
-    if (isRedo) await relive(tx, row.revertOf);
+    if (isRedo) await relive(tx, viewer.realmId, row.revertOf);
+    restoredCurrent = current;
+    outcome = { ok: true, bbox: snapshotBBox(unit.before, current) };
   });
-  for (const countryId of nationsOf(unit.before, current)) {
-    await syncCountryGeometryFromMapLayer(db, countryId).catch(() => undefined);
+
+  if (!outcome.ok) return outcome;
+  for (const countryId of nationsOf(unit.before, restoredCurrent)) {
+    await syncCountryGeometryFromMapLayer(db, countryId).catch((err) => {
+      console.error(`[map-change-log] syncCountryGeometryFromMapLayer failed for ${countryId}:`, err);
+    });
   }
-  return { ok: true, bbox: snapshotBBox(unit.before, current) };
+  return outcome;
 }
 
 export interface HistoryFilter {
@@ -365,7 +437,7 @@ export interface HistoryFilter {
   kinds?: string[];
 }
 
-/** A realm's log, newest first, without the revert and redo entries (Undone shows on the entry itself). */
+/** A realm's log, newest first, collapsing grouped entries into one row, without revert/redo entries. */
 export async function listMapChanges(db: PrismaClient, filter: HistoryFilter, page: { cursor?: string; limit: number }) {
   const rows = await db.mapChangeLog.findMany({
     where: {
@@ -375,23 +447,45 @@ export async function listMapChanges(db: PrismaClient, filter: HistoryFilter, pa
       kind: filter.kinds?.length ? { in: filter.kinds } : { notIn: ["revert", "redo"] },
     },
     orderBy: { createdAt: "desc" },
-    take: page.limit + 1,
+    take: page.limit * 2 + 1,
     ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
     select: { id: true, userId: true, countryId: true, kind: true, summary: true, groupId: true, createdAt: true, revertedAt: true },
   });
-  const items = rows.slice(0, page.limit);
-  return { items, nextCursor: rows.length > page.limit ? items.at(-1)?.id : undefined };
+  const seenGroups = new Set<string>();
+  const collapsed: typeof rows = [];
+  let hasMore = false;
+  for (const r of rows) {
+    if (r.groupId) {
+      if (seenGroups.has(r.groupId)) continue;
+      seenGroups.add(r.groupId);
+    }
+    if (collapsed.length >= page.limit) {
+      hasMore = true;
+      break;
+    }
+    collapsed.push(r);
+  }
+  return { items: collapsed, nextCursor: hasMore ? collapsed.at(-1)?.id : undefined };
 }
 
 /** The viewer's Undo and Redo targets in a realm (ids and summaries), from their newest own entries. */
 export async function undoState(db: PrismaClient, realmId: string, userId: string) {
-  const own = await db.mapChangeLog.findMany({
-    where: { realmId, userId },
-    orderBy: { createdAt: "desc" },
-    take: 50, // ponytail: redo chains longer than 50 steps fall off; page if anyone hits it
-    select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
-  });
-  const { undo, redo } = undoTargets(own);
+  const [recent, newestLive] = await Promise.all([
+    db.mapChangeLog.findMany({
+      where: { realmId, userId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
+    }),
+    db.mapChangeLog.findFirst({
+      where: { realmId, userId, revertedAt: null, kind: { notIn: ["revert", "redo"] } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
+    }),
+  ]);
+  const combined =
+    newestLive && !recent.some((r) => r.id === newestLive.id) ? [...recent, newestLive] : recent;
+  const { undo, redo } = undoTargets(combined);
   return {
     undo: undo && { id: undo.id, summary: undo.summary },
     // a revert entry's summary is "Reverted: <the edit>"; Redo names the edit

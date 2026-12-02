@@ -64,33 +64,37 @@ export async function createCheckpoint(
   const trimmed = name.trim();
   const snapshot = await captureRealmSnapshot(db, realmId);
   const summary = summarizeSnapshot(snapshot);
-  const created = await db.mapCheckpoint.create({
-    data: {
-      realmId,
-      name: trimmed,
-      createdBy: userId,
-      snapshot: snapshot as unknown as Prisma.InputJsonValue,
-      summary: summary as unknown as Prisma.InputJsonValue,
-    },
-    select: { id: true, realmId: true, name: true, createdBy: true, summary: true, createdAt: true },
-  });
 
-  const overflow = await db.mapCheckpoint.findMany({
-    where: { realmId },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    skip: MAX_CHECKPOINTS_PER_REALM,
-    select: { id: true },
-  });
-  if (overflow.length > 0) {
-    await db.mapCheckpoint.deleteMany({
-      where: { realmId, id: { in: overflow.map((o) => o.id) } },
+  const run = async (client: Pick<PrismaClient, "mapCheckpoint">) => {
+    const created = await client.mapCheckpoint.create({
+      data: {
+        realmId,
+        name: trimmed,
+        createdBy: userId,
+        snapshot: snapshot as unknown as Prisma.InputJsonValue,
+        summary: summary as unknown as Prisma.InputJsonValue,
+      },
+      select: { id: true, realmId: true, name: true, createdBy: true, summary: true, createdAt: true },
     });
-  }
 
-  return {
-    checkpoint: { ...created, summary },
-    prunedCount: overflow.length,
+    const overflow = await client.mapCheckpoint.findMany({
+      where: { realmId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: MAX_CHECKPOINTS_PER_REALM,
+      select: { id: true },
+    });
+    if (overflow.length > 0) {
+      await client.mapCheckpoint.deleteMany({
+        where: { realmId, id: { in: overflow.map((o) => o.id) } },
+      });
+    }
+    return {
+      checkpoint: { ...created, summary },
+      prunedCount: overflow.length,
+    };
   };
+
+  return typeof db.$transaction === "function" ? db.$transaction((tx) => run(tx)) : run(db);
 }
 
 /** Deletes a single checkpoint belonging to `realmId`. Returns true if deleted. */
@@ -186,8 +190,8 @@ function rowToLabel(id: string, raw: Prisma.JsonObject): SnapshotLabelRow | null
 }
 
 /**
- * Reconstructs the realm map as of `targetDate` by rolling back non-reverted `MapChangeLog` entries
- * written after `targetDate` onto the current live rows.
+ * Reconstructs the realm map as of `targetDate` by rolling back ALL `MapChangeLog` entries
+ * (including reverts and redos) written after `targetDate` in reverse chronological order.
  */
 export async function reconstructSnapshotAtDate(
   db: PrismaClient,
@@ -201,10 +205,9 @@ export async function reconstructSnapshotAtDate(
       where: {
         realmId,
         createdAt: { gt: targetDate },
-        revertedAt: null,
-        kind: { notIn: ["revert", "redo"] },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 5000,
       select: { before: true },
     }),
   ]);

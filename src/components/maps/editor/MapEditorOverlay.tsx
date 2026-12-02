@@ -97,8 +97,10 @@ export default function MapEditorOverlay({
   const importInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const display = useRealmMapDisplay();
-  const [brushRadius, setBrushRadius] = useState(20);
-  const [brushTargetId, setBrushTargetId] = useState<string | null>(null);
+  const [brush, setBrush] = useState<{ radius: number; targetId: string | null }>({
+    radius: 20,
+    targetId: null,
+  });
   // A realm label being added or edited, kept with the nation selected then: picking another nation drops it
   const [labelFocus, setLabelFocus] = useState<{ focus: InspectorFocus; nationAt: string | null } | null>(null);
   // Shared world-map instance: stays mounted across shape editing so the border editor attaches to it.
@@ -106,12 +108,15 @@ export default function MapEditorOverlay({
     () => initialMapInstance ?? null
   );
   const [search, setSearch] = useState("");
-  const [outlineCollapsed, setOutlineCollapsed] = useState(readOutlineCollapsed);
-  const [outlineView, setOutlineView] = useState<OutlineView>("map");
+  const [outline, setOutline] = useState<{ collapsed: boolean; view: OutlineView }>(() => ({
+    collapsed: readOutlineCollapsed(),
+    view: "map",
+  }));
 
   const state = useMapEditorOverlayState({ countryId, onExit, isWorldMode, mapRef });
   const { editor, borderState, borderActions, activeEditorMode } = state;
   const labelsRealm = isWorldMode && display?.canEdit && !display.isIxnay ? display.realmSlug : null;
+  const notesRealm = isWorldMode && display?.canEdit ? display.realmSlug : null;
   const nationNow = state.mapSelectedCountry?.featureId ?? null;
   const shownLabel =
     labelFocus && labelFocus.nationAt === nationNow && !editor.selectedFeature ? labelFocus.focus : null;
@@ -122,8 +127,10 @@ export default function MapEditorOverlay({
     onPlaceLabel: () => focusLabel({ kind: "new" }),
   });
   const lastSavedAt = Math.max(editor.lastSavedAt?.getTime() ?? 0, borderState.lastSaved?.at ?? 0) || null;
-  const fitBBox = ([w, s, e, n]: [number, number, number, number]) =>
-    mapRef.current?.getMap()?.fitBounds([w, s, e, n], { padding: 80, maxZoom: 8 });
+  const fitBBox = ([w, s, e, n]: [number, number, number, number]) => {
+    const targetMap = isWorldMode ? sharedWorldMap : mapRef.current?.getMap();
+    targetMap?.fitBounds([w, s, e, n], { padding: 80, maxZoom: 8 });
+  };
   const refreshAfterRevert = () => {
     // a shape open for editing would show stale geometry once the server changed underneath it
     if (editor.mode === "edit-subdivision" || editor.mode === "edit-route") editor.setMode("view");
@@ -136,7 +143,13 @@ export default function MapEditorOverlay({
     onStepped: refreshAfterRevert,
   });
   const highlight = useOutlineHoverHighlight(() => (isWorldMode ? sharedWorldMap : mapRef.current?.getMap()));
-  const flyTo = (lng: number, lat: number) => mapRef.current?.flyTo(lng, lat, 5);
+  const flyTo = (lng: number, lat: number) => {
+    if (isWorldMode && sharedWorldMap) {
+      sharedWorldMap.flyTo({ center: [lng, lat], zoom: 5, duration: 600 });
+      return;
+    }
+    mapRef.current?.flyTo(lng, lat, 5);
+  };
   const collab = useEditorCollab({
     isWorldMode,
     canEdit: !!display?.canEdit,
@@ -159,6 +172,7 @@ export default function MapEditorOverlay({
   });
   const drafts = useEditorDrafts({
     isWorldMode,
+    canRestoreCheckpoint: display?.mapPowers ? display.mapPowers.map_restore_checkpoint : true,
     map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
     activeReshapers: collab.activeReshapers,
     onFitBBox: fitBBox,
@@ -166,6 +180,8 @@ export default function MapEditorOverlay({
   });
   const building = useEditorBuilding({
     isWorldMode,
+    canEdit: !!display?.canEdit,
+    canEditCoastline: display?.mapPowers ? display.mapPowers.map_coastline : true,
     map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
     nations: (state.featureList ?? []).map((n) => ({
       featureId: n.featureId,
@@ -200,25 +216,29 @@ export default function MapEditorOverlay({
   });
 
   const leaveShape = async () => {
-    if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
+    if ((borderState.isDirty || state.vertexEditDirty) && !(await confirmEditorAction(DISCARD_SHAPE))) {
+      return;
+    }
     state.handleExitBorderEdit();
   };
 
   const toggleOutline = (collapsed: boolean) => {
-    setOutlineCollapsed(collapsed);
+    setOutline((prev) => ({ ...prev, collapsed }));
     writeOutlineCollapsed(collapsed);
   };
 
   const openOutlineView = (next: OutlineView) => {
-    setOutlineView(next);
-    toggleOutline(false);
+    setOutline({ collapsed: false, view: next });
+    writeOutlineCollapsed(false);
   };
 
   /** Drills into a nation (outline row, search); an unsaved shape draft is asked about first. */
   const selectNation = async (nation: SelectedCountry) => {
-    if (activeEditorMode === "border_edit") {
-      if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
-      state.handleExitBorderEdit();
+    if (activeEditorMode === "border_edit" || state.vertexEditDirty) {
+      if ((borderState.isDirty || state.vertexEditDirty) && !(await confirmEditorAction(DISCARD_SHAPE))) {
+        return;
+      }
+      if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
     }
     highlight(null);
     state.handleMapSelect(nation);
@@ -227,12 +247,28 @@ export default function MapEditorOverlay({
 
   /** Back to the realm's nations (the outline's Back), with the same draft guard as picking another nation. */
   const leaveNation = async () => {
-    if (activeEditorMode === "border_edit") {
-      if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
-      state.handleExitBorderEdit();
+    if (activeEditorMode === "border_edit" || state.vertexEditDirty) {
+      if ((borderState.isDirty || state.vertexEditDirty) && !(await confirmEditorAction(DISCARD_SHAPE))) {
+        return;
+      }
+      if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
     }
     highlight(null);
     state.handleMapSelect(null);
+  };
+
+  /** Enters border reshape, warning if another co-editor currently holds a soft-lock on this nation. */
+  const handleEditShape = async () => {
+    if (collab.activeLock) {
+      const ok = await confirmEditorAction({
+        title: `${collab.activeLock.displayName} is already reshaping this border`,
+        description:
+          "Editing the same nation at the same time may overwrite each other's border changes. Continue anyway?",
+        confirmLabel: "Edit anyway",
+      });
+      if (!ok) return;
+    }
+    rail.pickTool("shape", "reshape");
   };
 
   /** Enter in the search field: jump to the first nation (realm level) or feature (in a nation) that matches. */
@@ -270,8 +306,8 @@ export default function MapEditorOverlay({
     onMapClick: borderActions.handleMapClick,
     onVertexDrag: borderActions.handleVertexDrag,
     onDragEnd: borderActions.commitDrag,
-    brushRadius,
-    brushTargetId,
+    brushRadius: brush.radius,
+    brushTargetId: brush.targetId,
     onBrushStroke: borderActions.applyBrushTransfer,
     traceStart: borderState.traceStart,
     onToggleMergeTarget: borderActions.toggleMergeTarget,
@@ -290,7 +326,7 @@ export default function MapEditorOverlay({
       }}
       enabled={rail.enabled}
       onPickTool={rail.pickTool}
-      onEditShape={() => rail.pickTool("shape", "reshape")}
+      onEditShape={() => void handleEditShape()}
       onFlyTo={flyTo}
     />
   );
@@ -316,10 +352,10 @@ export default function MapEditorOverlay({
         <ShapeOptions
           state={borderState}
           actions={borderActions}
-          brushRadius={brushRadius}
-          onBrushRadius={setBrushRadius}
-          brushTargetId={brushTargetId}
-          onBrushTarget={setBrushTargetId}
+          brushRadius={brush.radius}
+          onBrushRadius={(radius) => setBrush((prev) => ({ ...prev, radius }))}
+          brushTargetId={brush.targetId}
+          onBrushTarget={(targetId) => setBrush((prev) => ({ ...prev, targetId }))}
           sharedEdgesLocked={!isWorldMode}
         />
       )}
@@ -366,17 +402,26 @@ export default function MapEditorOverlay({
     const localFeature = editor.allFeatures.find((f) => f.id === hit.id);
     if (localFeature) {
       state.handleSelectFeature(localFeature);
-      mapRef.current?.flyTo(hit.centroidLng, hit.centroidLat, 7);
+      flyTo(hit.centroidLng, hit.centroidLat);
       return;
     }
-    mapRef.current?.flyTo(hit.centroidLng, hit.centroidLat, 7);
+    if (isWorldMode && hit.countryId) {
+      const parentNation = state.featureList?.find((n) => n.countryId === hit.countryId);
+      if (parentNation) {
+        void selectNation(parentNation);
+        return;
+      }
+    }
+    flyTo(hit.centroidLng, hit.centroidLat);
     if (hit.type === "label" && !hit.countryId && labelsRealm) {
       focusLabel({ kind: "label", id: hit.id });
     }
   };
   const featureName = editor.selectedFeature?.name;
   const realmName = display?.realmName ?? "World map";
-  const nationName = state.activeCountryId ? countryTitle(state, countryId) : null;
+  const nationName = state.activeCountryId
+    ? countryTitle(state, countryId)
+    : (state.mapSelectedCountry?.displayName ?? null);
   const crumbs = [
     ...(isWorldMode && nationName ? [{ label: realmName, onClick: () => void leaveNation() }] : []),
     ...(featureName && (nationName || !isWorldMode)
@@ -450,12 +495,12 @@ export default function MapEditorOverlay({
         <EditorShell
           viewportRef={viewportRef}
           topBar={topBar}
-          outlineCollapsed={outlineCollapsed}
-          onToggleOutline={() => toggleOutline(!outlineCollapsed)}
+          outlineCollapsed={outline.collapsed}
+          onToggleOutline={() => toggleOutline(!outline.collapsed)}
           outlineStrip={
             <>
               <Button
-                variant={outlineView === "map" ? "secondary" : "ghost"}
+                variant={outline.view === "map" ? "secondary" : "ghost"}
                 size="icon-sm"
                 aria-label="Open Map outline"
                 onClick={() => openOutlineView("map")}
@@ -463,7 +508,7 @@ export default function MapEditorOverlay({
                 <MapIcon aria-hidden />
               </Button>
               <Button
-                variant={outlineView === "history" ? "secondary" : "ghost"}
+                variant={outline.view === "history" ? "secondary" : "ghost"}
                 size="icon-sm"
                 aria-label="Open History"
                 onClick={() => openOutlineView("history")}
@@ -488,6 +533,7 @@ export default function MapEditorOverlay({
               state={state}
               filter={search}
               labelsRealm={labelsRealm}
+              notesRealm={notesRealm}
               onSelectNation={(nation) => void selectNation(nation)}
               onFlyTo={flyTo}
               onSelectLabel={(id) => focusLabel({ kind: "label", id })}
@@ -496,8 +542,8 @@ export default function MapEditorOverlay({
               onLeaveNation={() => void leaveNation()}
               onCollapse={() => toggleOutline(true)}
               onHover={highlight}
-              view={outlineView}
-              onViewChange={setOutlineView}
+              view={outline.view}
+              onViewChange={(view) => setOutline((prev) => ({ ...prev, view }))}
               onReverted={(bbox) => {
                 refreshAfterRevert();
                 if (bbox) fitBBox(bbox);

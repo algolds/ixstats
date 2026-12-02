@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, EditPencil, Plus, Trash } from "iconoir-react";
+import { Check, EditPencil, Plus, Refresh, Trash } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { FacetList, FacetRow } from "~/components/ui/facet-list";
@@ -22,6 +22,7 @@ import {
 interface MapStylesTabProps {
   realm: string | undefined;
   styles: RealmMapStyle[];
+  savedStyleIds?: readonly string[];
   defaultStyleId: string;
   canEdit: boolean;
 }
@@ -55,13 +56,19 @@ const PRESET_LABELS: Record<MapStylePreset, string> = {
   custom: "Custom",
 };
 
-function slugifyStyleId(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 36);
-  return base || "custom-style";
+function slugifyStyleId(name: string, takenIds: ReadonlySet<string>): string {
+  const base =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 32) || "custom-style";
+  if (!takenIds.has(base)) return base;
+  for (let i = 2; i < 100; i++) {
+    const candidate = `${base}-${i}`;
+    if (!takenIds.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now().toString(36).slice(-4)}`;
 }
 
 function createBlankStyle(): RealmMapStyle {
@@ -80,11 +87,18 @@ function createBlankStyle(): RealmMapStyle {
  * Saved map styles manager (Batch 4): browse presets, pick the realm's default view on `/maps`,
  * and create or customise palettes, label fonts, and default layer sets.
  */
-export function MapStylesTab({ realm, styles, defaultStyleId, canEdit }: MapStylesTabProps) {
+export function MapStylesTab({
+  realm,
+  styles,
+  savedStyleIds,
+  defaultStyleId,
+  canEdit,
+}: MapStylesTabProps) {
   const notify = useNotify();
   const utils = api.useUtils();
   const [editing, setEditing] = useState<RealmMapStyle | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const savedSet = new Set(savedStyleIds ?? []);
 
   const invalidate = () => {
     void utils.geoEditor.listMapStyles.invalidate();
@@ -142,7 +156,8 @@ export function MapStylesTab({ realm, styles, defaultStyleId, canEdit }: MapStyl
       notify.error("Name required", "Give this map style a name before saving.");
       return;
     }
-    const id = isNew ? slugifyStyleId(trimmedName) : editing.id;
+    const taken = new Set(styles.map((s) => s.id));
+    const id = isNew ? slugifyStyleId(trimmedName, taken) : editing.id;
     saveStyle.mutate({
       realm,
       style: { ...editing, id, name: trimmedName },
@@ -350,7 +365,7 @@ export function MapStylesTab({ realm, styles, defaultStyleId, canEdit }: MapStyl
                     >
                       <EditPencil className="size-3.5" aria-hidden />
                     </Button>
-                    {!isBuiltIn && (
+                    {!isBuiltIn ? (
                       <Button
                         size="icon-xs"
                         variant="ghost"
@@ -360,7 +375,18 @@ export function MapStylesTab({ realm, styles, defaultStyleId, canEdit }: MapStyl
                       >
                         <Trash className="size-3.5" aria-hidden />
                       </Button>
-                    )}
+                    ) : savedSet.has(style.id) ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        aria-label={`Reset ${style.name} to defaults`}
+                        disabled={deleteStyle.isPending}
+                        onClick={() => deleteStyle.mutate({ realm, styleId: style.id })}
+                      >
+                        <Refresh className="size-3.5" aria-hidden />
+                        Reset
+                      </Button>
+                    ) : null}
                   </div>
                 ) : undefined
               }

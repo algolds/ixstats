@@ -7,7 +7,9 @@ const city = (id: string, name: string, coordinates: [number, number] = [1, 2]) 
 
 function fakeDb(rows: Row[], current: Record<string, object | null>) {
   const upsert = jest.fn(async () => ({}));
-  const updateMany = jest.fn(async () => ({ count: 1 }));
+  const updateMany = jest.fn(async (args?: { where?: { id?: { in?: string[] } } }) => ({
+    count: args?.where?.id?.in?.length ?? 1,
+  }));
   const create = jest.fn(async () => ({ id: "new" }));
   const log = {
     findFirst: jest.fn(async ({ where }: { where: { id: string } }) => rows.find((r) => r.id === where.id) ?? null),
@@ -43,7 +45,9 @@ describe("one user action, one step", () => {
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "a" }, update: expect.objectContaining({ name: "A0" }) }));
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "b" }, update: expect.objectContaining({ name: "B0" }) }));
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ kind: "revert", revertOf: "group:g1" }) }));
-    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ["e1", "e2"] } } }));
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["e1", "e2"] }, revertedAt: null } })
+    );
   });
 
   it("redo reverts the revert and makes the undone entry live again", async () => {
@@ -53,7 +57,10 @@ describe("one user action, one step", () => {
     const { db, create, updateMany } = fakeDb(rows, { "City:a": city("a", "Old") });
     expect(await revertMapChange(db, "r1", viewer)).toEqual(expect.objectContaining({ ok: true }));
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ kind: "redo", revertOf: "r1" }) }));
-    expect(updateMany).toHaveBeenCalledWith({ where: { id: "e9" }, data: { revertedAt: null, revertedBy: null } });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { realmId: "r1", id: "e9" },
+      data: { revertedAt: null, revertedBy: null },
+    });
   });
 
   it("says where the change is, so the map can fly there", async () => {

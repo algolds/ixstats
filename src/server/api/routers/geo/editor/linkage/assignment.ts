@@ -13,6 +13,10 @@ import { invalidateCache } from "~/lib/cache";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 import { TRPCError } from "@trpc/server";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import {
+  isDraftRealm,
+  resolveSourceRealmIdForDraft,
+} from "~/server/modules/maps/map-draft-guard";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { normalizeFeatureWikiUpdate } from "~/lib/maps/wiki-link-fields";
@@ -47,8 +51,12 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
       const realmId = await editableMapRealmId(ctx, input.realm);
       const mapLayer = await requirePoliticalLayer(ctx.db, input.featureId, realmId);
 
-      // Verify the country exists and belongs to the feature's realm
-      const country = await assertCountryInFeatureRealm(ctx.db, input.countryId, realmId);
+      // Verify the country exists and belongs to the feature's realm (or its source realm for drafts)
+      const [inDraft, effectiveRealmId] = await Promise.all([
+        isDraftRealm(ctx.db, realmId),
+        resolveSourceRealmIdForDraft(ctx.db, realmId),
+      ]);
+      const country = await assertCountryInFeatureRealm(ctx.db, input.countryId, effectiveRealmId);
 
       // Update map layer with country link
       const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
@@ -70,9 +78,11 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
         })
       );
 
-      // Update country with geometry + area. The link is stored: the map version moves even if the sync fails.
+      // Update country with geometry + area on live realms only (deferred until publish in drafts).
       try {
-        await syncCountryGeometryFromMapLayer(ctx.db, input.countryId);
+        if (!inDraft) {
+          await syncCountryGeometryFromMapLayer(ctx.db, input.countryId);
+        }
       } finally {
         await invalidateRealmMap(ctx.db, realmId);
       }
@@ -92,6 +102,12 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
     .input(z.object({ featureId: z.string(), ...realmScopeInput.shape }))
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
+      if (await isDraftRealm(ctx.db, realmId)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Publish the draft before creating a live nation record from a draft shape",
+        });
+      }
       const mapLayer = await requirePoliticalLayer(ctx.db, input.featureId, realmId);
 
       const previousCountryId = mapLayer.countryId;
@@ -114,9 +130,10 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
         })
       );
 
-      // Clear geometry + area from country. The unlink is stored: the map version moves even if the sync fails.
+      const inDraft = await isDraftRealm(ctx.db, realmId);
+      // Clear geometry + area from country on live realms only (deferred until publish in drafts).
       try {
-        if (previousCountryId) {
+        if (!inDraft && previousCountryId) {
           await syncCountryGeometryFromMapLayer(ctx.db, previousCountryId);
         }
       } finally {
@@ -194,6 +211,12 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
+      if (await isDraftRealm(ctx.db, realmId)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Publish the draft before creating a live nation record from a draft shape",
+        });
+      }
       const renamesNation = !!ctx.user && isSiteAdmin(ctx.user as RealmActor);
       const feature = assertFound(
         await ctx.db.mapLayer.findFirst({
@@ -202,7 +225,11 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
         `Feature not found: ${input.featureId}`
       );
       // A new link (and the rename/wiki/sync writes that follow it) must stay inside the feature's realm
-      await assertCountryInFeatureRealm(ctx.db, input.countryId, realmId);
+      const [inDraft, effectiveRealmId] = await Promise.all([
+        isDraftRealm(ctx.db, realmId),
+        resolveSourceRealmIdForDraft(ctx.db, realmId),
+      ]);
+      await assertCountryInFeatureRealm(ctx.db, input.countryId, effectiveRealmId);
 
       const updateData: any = {};
       if (input.displayName !== undefined) {
@@ -219,7 +246,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
       const newName = input.displayName !== feature.displayName ? input.displayName : undefined;
 
       // A generated slot is its country: the nation is renamed first and in the same transaction, so a refused
-      // name (taken) leaves the region as it was
+      // name (taken) leaves the region as it was. In a draft realm, live country mutations are deferred until publish.
       const { result: slotRenamed } = await withMapChange(
         ctx.db,
         {
@@ -234,7 +261,9 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
         [{ table: "MapLayer", id: feature.id }],
         () =>
           ctx.db.$transaction(async (tx) => {
-            const followed = await renameGeneratedSlot(tx, realmId, targetCountryId, newName);
+            const followed = inDraft
+              ? false
+              : await renameGeneratedSlot(tx, realmId, targetCountryId, newName);
             await tx.mapLayer.update({ where: { id: feature.id }, data: updateData });
             return { result: followed };
           })
@@ -243,8 +272,8 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
 
       // The region is stored: the map version moves even if a nation write or sync below fails
       try {
-        // Update Country name and slug if displayName is changed and country is linked
-        if (renamesNation && targetCountryId && newName !== undefined && !slotRenamed) {
+        // Update Country name and slug if displayName is changed and country is linked (live realms only)
+        if (!inDraft && renamesNation && targetCountryId && newName !== undefined && !slotRenamed) {
           const slug = newName
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, "-")
@@ -258,8 +287,9 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
           });
         }
 
-        // Update wikiPageTitle / wikiSource on Country if linked
+        // Update wikiPageTitle / wikiSource on Country if linked (live realms only)
         if (
+          !inDraft &&
           renamesNation &&
           targetCountryId &&
           (input.wikiPageTitle !== undefined || input.wikiSource !== undefined)
@@ -274,7 +304,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
           });
         }
 
-        if (input.countryId !== undefined) {
+        if (!inDraft && input.countryId !== undefined) {
           if (feature.countryId) {
             await syncCountryGeometryFromMapLayer(ctx.db, feature.countryId);
           }
@@ -301,6 +331,12 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
     .input(z.object({ featureId: z.string(), name: z.string().min(1), ...realmScopeInput.shape }))
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
+      if (await isDraftRealm(ctx.db, realmId)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Publish the draft before creating a live nation record from a draft shape",
+        });
+      }
       // The shape the nation is made from is logged; the new nation is not (its id is known only after the write)
       const shape = await ctx.db.mapLayer.findFirst({
         where: { layerType: "political", featureId: input.featureId, isActive: true, realmId },

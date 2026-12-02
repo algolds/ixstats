@@ -120,11 +120,20 @@ export function useMapLayerData({
   const { mapVersion, error: versionError } = useRealmMapVersion(realm, enabled);
   const realmId = mapVersion?.realmId;
   const version = mapVersion?.version;
+  const previewToken = currentMapPreviewToken();
   const queryClient = useQueryClient();
   useEffect(dropLegacyMapCache, []);
   const combined = useQueries({
     queries: layers.map((layer) => ({
-      queryKey: [MAP_LAYER_QUERY_KEY, realmId, version, LAYER_FORMAT_VERSION, layer, bucket],
+      queryKey: [
+        MAP_LAYER_QUERY_KEY,
+        realmId,
+        version,
+        LAYER_FORMAT_VERSION,
+        layer,
+        bucket,
+        previewToken ?? null,
+      ],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchLayer(
           mapLayerUrl(mapVersion!.realmId, mapVersion!.version, layer, bucket),

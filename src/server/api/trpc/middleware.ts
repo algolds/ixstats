@@ -562,6 +562,13 @@ function realmAwareCacheMiddleware(config: keyof typeof cacheConfigs) {
     const rawInput = await getRawInput();
     const scope = realmScopeInput.safeParse(rawInput);
     if (scope.success && scope.data.realm === ALL_REALMS) return next();
+    // Never serve or populate shared Redis cache for private map-draft preview tokens or draft slugs.
+    if (
+      ctx.headers?.get("x-map-preview-token") ||
+      (scope.success && scope.data.realm?.startsWith("draft-"))
+    ) {
+      return next();
+    }
     const realmKey = cacheRealmKey({
       activeRealmId: ctx.user?.country?.realmId ?? undefined,
       realmSlug: scope.success ? scope.data.realm : undefined,

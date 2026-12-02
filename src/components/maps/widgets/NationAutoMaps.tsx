@@ -27,20 +27,25 @@ const KINDS = [
 export function NationAutoMaps({ countryId, realmSlug }: NationAutoMapsProps) {
   const notify = useNotify();
   const [kind, setKind] = useState<"locator" | "detail">("locator");
-  const { data: meta } = api.geoEditor.listMapStyles.useQuery({ realm: realmSlug });
+  const { data: meta, isLoading } = api.geoEditor.listMapStyles.useQuery(
+    realmSlug ? { realm: realmSlug } : { countryId }
+  );
 
-  const effectiveRealm = realmSlug ?? meta?.realmSlug ?? "ixnay";
+  const effectiveRealm = realmSlug ?? meta?.realmSlug;
   const version = meta?.mapVersion;
 
-  const pngUrl = withBasePath(
-    buildNationMapRenderUrl(effectiveRealm, countryId, kind, { format: "png", version })
-  );
-  const svgUrl = withBasePath(
-    buildNationMapRenderUrl(effectiveRealm, countryId, kind, { format: "svg", version })
-  );
-  const permanentUrl = buildNationMapRenderUrl(effectiveRealm, countryId, kind, { format: "png" });
+  const pngUrl = effectiveRealm
+    ? withBasePath(buildNationMapRenderUrl(effectiveRealm, countryId, kind, { format: "png", version }))
+    : null;
+  const svgUrl = effectiveRealm
+    ? withBasePath(buildNationMapRenderUrl(effectiveRealm, countryId, kind, { format: "svg", version }))
+    : null;
+  const permanentUrl = effectiveRealm
+    ? withBasePath(buildNationMapRenderUrl(effectiveRealm, countryId, kind, { format: "png" }))
+    : null;
 
   const copyPermanent = async () => {
+    if (!permanentUrl) return;
     try {
       const full = typeof window !== "undefined" ? `${window.location.origin}${permanentUrl}` : permanentUrl;
       await navigator.clipboard.writeText(full);
@@ -61,31 +66,44 @@ export function NationAutoMaps({ countryId, realmSlug }: NationAutoMapsProps) {
           onValueChange={setKind}
         />
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="xs" onClick={() => void copyPermanent()}>
+          <Button variant="ghost" size="xs" disabled={!permanentUrl} onClick={() => void copyPermanent()}>
             <Copy className="size-3.5" aria-hidden />
             Wiki URL
           </Button>
-          <Button asChild variant="ghost" size="xs">
-            <a href={`${pngUrl}&download=1`} download>
-              <Download className="size-3.5" aria-hidden />
-              PNG
-            </a>
-          </Button>
-          <Button asChild variant="ghost" size="xs">
-            <a href={`${svgUrl}&download=1`} download>
-              SVG
-            </a>
-          </Button>
+          {pngUrl && (
+            <Button asChild variant="ghost" size="xs">
+              <a href={`${pngUrl}&download=1`} download>
+                <Download className="size-3.5" aria-hidden />
+                PNG
+              </a>
+            </Button>
+          )}
+          {svgUrl && (
+            <Button asChild variant="ghost" size="xs">
+              <a href={`${svgUrl}&download=1`} download>
+                SVG
+              </a>
+            </Button>
+          )}
         </div>
       </div>
 
       <div className="border-separator bg-surface-secondary overflow-hidden rounded-md border">
-        <img
-          src={pngUrl}
-          alt={kind === "locator" ? "Automatic nation locator map" : "Automatic nation detail map"}
-          className="block h-auto w-full object-contain"
-          loading="lazy"
-        />
+        {pngUrl ? (
+          <img
+            src={pngUrl}
+            alt={kind === "locator" ? "Automatic nation locator map" : "Automatic nation detail map"}
+            className="block h-auto w-full object-contain"
+            loading="lazy"
+          />
+        ) : (
+          <div
+            aria-busy={isLoading}
+            className="text-caption-1 text-label-tertiary flex h-44 items-center justify-center"
+          >
+            Loading nation map…
+          </div>
+        )}
       </div>
     </div>
   );

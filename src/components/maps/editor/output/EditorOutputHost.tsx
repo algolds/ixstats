@@ -28,12 +28,12 @@ export function useEditorOutput({ map, canEdit, selectedNation }: UseEditorOutpu
   const getCurrentBBox = useCallback((): [number, number, number, number] | null => {
     if (!map) return null;
     const b = map.getBounds();
-    return [
-      Math.round(b.getWest() * 1000) / 1000,
-      Math.round(b.getSouth() * 1000) / 1000,
-      Math.round(b.getEast() * 1000) / 1000,
-      Math.round(b.getNorth() * 1000) / 1000,
-    ];
+    const w = Math.max(-180, Math.min(180, Math.round(b.getWest() * 1000) / 1000));
+    const s = Math.max(-90, Math.min(90, Math.round(b.getSouth() * 1000) / 1000));
+    const e = Math.max(-180, Math.min(180, Math.round(b.getEast() * 1000) / 1000));
+    const n = Math.max(-90, Math.min(90, Math.round(b.getNorth() * 1000) / 1000));
+    if (w >= e || s >= n) return null;
+    return [w, s, e, n];
   }, [map]);
 
   const sheet = (

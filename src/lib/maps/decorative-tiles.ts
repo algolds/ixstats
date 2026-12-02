@@ -1,5 +1,6 @@
 import type { LayerSpecification, Map as MapLibreMap, VectorTileSource } from "maplibre-gl";
 import { withBasePath } from "~/lib/base-path";
+import { currentMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { TILE_FORMAT_VERSION } from "~/lib/maps/tile-format";
 
 /** Decorative map layers the /maps viewer draws from vector tiles (`/api/map-tiles`), not GeoJSON.
@@ -51,7 +52,9 @@ export function tileUrlTemplate(
   flat = false
 ): string {
   const path = `/api/map-tiles/${encodeURIComponent(realmId)}/${version}/f${TILE_FORMAT_VERSION}/${tileLayerKey(layer, flat)}`;
-  return `${window.location.origin}${withBasePath(path)}/{z}/{x}/{y}`;
+  const preview = currentMapPreviewToken();
+  const suffix = preview ? `?preview=${encodeURIComponent(preview)}` : "";
+  return `${window.location.origin}${withBasePath(path)}/{z}/{x}/{y}${suffix}`;
 }
 
 /**

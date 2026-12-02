@@ -167,7 +167,7 @@ export async function computeCountryMeasuredFacts(
     db.city.findMany({
       where: { countryId, status: "approved" },
       select: { id: true, name: true, population: true, isNationalCapital: true },
-      orderBy: [{ population: "desc" }, { name: "asc" }],
+      orderBy: [{ population: { sort: "desc", nulls: "last" } }, { name: "asc" }],
       take: 25,
     }),
     db.countryGeoProfile?.findUnique({
@@ -298,22 +298,38 @@ export async function detectRealmFactMismatches(
     }),
     db.mapLayer.findMany({
       where: { realmId, layerType: "political", isActive: true, countryId: { not: null } },
-      select: { countryId: true, areaSqKm: true, geometry: true },
+      select: { id: true, countryId: true, areaSqKm: true },
       take: 2000,
     }),
     db.city.findMany({
       where: { country: { realmId }, status: "approved" },
       select: { countryId: true, name: true, population: true, isNationalCapital: true },
-      orderBy: [{ population: "desc" }, { name: "asc" }],
+      orderBy: [{ population: { sort: "desc", nulls: "last" } }, { name: "asc" }],
       take: 5000,
     }),
   ]);
+
+  // Only load heavy polygon geometry for layers missing a cached `areaSqKm`.
+  const missingAreaIds = layers
+    .filter((l) => !(typeof l.areaSqKm === "number" && l.areaSqKm > 0) && typeof l.id === "string")
+    .map((l) => l.id);
+  const geomById = new Map<string, unknown>();
+  if (missingAreaIds.length > 0) {
+    const withGeom = await db.mapLayer.findMany({
+      where: { id: { in: missingAreaIds } },
+      select: { id: true, geometry: true },
+    });
+    for (const row of withGeom) geomById.set(row.id, row.geometry);
+  }
 
   const layersByCountry = new Map<string, Array<{ areaSqKm: number | null; geometry: unknown }>>();
   for (const l of layers) {
     if (!l.countryId) continue;
     const arr = layersByCountry.get(l.countryId) ?? [];
-    arr.push(l);
+    arr.push({
+      areaSqKm: l.areaSqKm,
+      geometry: (l as { geometry?: unknown }).geometry ?? geomById.get(l.id) ?? null,
+    });
     layersByCountry.set(l.countryId, arr);
   }
 

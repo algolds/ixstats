@@ -31,7 +31,13 @@ export async function notifyMapRequestReviewed(
   status: "approved" | "rejected",
   reviewNote?: string | null
 ): Promise<boolean> {
-  if (!edit.userId || typeof db.notification?.create !== "function") return false;
+  if (
+    !edit.userId ||
+    edit.userId === "system" ||
+    typeof db.notification?.create !== "function"
+  ) {
+    return false;
+  }
   try {
     const country =
       typeof db.country?.findUnique === "function"

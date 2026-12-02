@@ -30,6 +30,7 @@ export interface SketchRequest {
   tab: BuildingTab;
   kind: SketchKind;
   label: string;
+  operation?: CoastlineOperation;
 }
 
 interface WorldBuildingSheetProps {
@@ -37,6 +38,7 @@ interface WorldBuildingSheetProps {
   onOpenChange: (open: boolean) => void;
   initialTab: BuildingTab;
   realm: string | undefined;
+  canEditCoastline?: boolean;
   nations: ReadonlyArray<{ featureId: string; displayName: string; countryId: string | null }>;
   countries: ReadonlyArray<{ id: string; name: string }>;
   sketchPoints: ReadonlyArray<[number, number]>;
@@ -87,17 +89,19 @@ function DrawNationTab({
 }) {
   const notify = useNotify();
   const utils = api.useUtils();
-  const [name, setName] = useState("");
-  const [fillColor, setFillColor] = useState("#4f7cac");
-  const [countryId, setCountryId] = useState("");
-  const [snap, setSnap] = useState(true);
+  const [form, setForm] = useState({
+    name: "",
+    fillColor: "#4f7cac",
+    countryId: "",
+    snap: true,
+  });
 
   const create = api.geoEditor.createNationShape.useMutation({
     onSuccess: (res) => {
       invalidateMapViews(utils, { list: true });
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
-      notify.success(`Created nation shape “${res.displayName ?? name}”`);
+      notify.success(`Created nation shape “${res.displayName ?? form.name}”`);
       onClearSketch();
       onDone();
     },
@@ -126,8 +130,8 @@ function DrawNationTab({
       <Input
         aria-label="Nation shape name"
         placeholder="Nation name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
+        value={form.name}
+        onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
       />
 
       <div className="flex items-center justify-between gap-2">
@@ -137,36 +141,40 @@ function DrawNationTab({
         <input
           id="new-nation-color"
           type="color"
-          value={fillColor}
-          onChange={(e) => setFillColor(e.target.value)}
+          value={form.fillColor}
+          onChange={(e) => setForm((prev) => ({ ...prev, fillColor: e.target.value }))}
           className="border-separator bg-surface h-7 w-10 cursor-pointer rounded-xs border p-0.5"
         />
       </div>
 
       <ValueSelect
         aria-label="Link to nation"
-        value={countryId}
-        onValueChange={setCountryId}
+        value={form.countryId}
+        onValueChange={(countryId) => setForm((prev) => ({ ...prev, countryId }))}
         options={countryOptions}
       />
 
       <label className="text-footnote text-label flex items-center gap-2">
-        <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={form.snap}
+          onChange={(e) => setForm((prev) => ({ ...prev, snap: e.target.checked }))}
+        />
         Snap vertices to neighbour borders and coastline
       </label>
 
       <Button
         className="w-full"
-        disabled={!poly || !name.trim() || create.isPending}
+        disabled={!poly || !form.name.trim() || create.isPending}
         onClick={() => {
           if (!poly) return;
           create.mutate({
             realm,
-            name: name.trim(),
+            name: form.name.trim(),
             geometry: poly,
-            fillColor,
-            snapToleranceDeg: snap ? 0.25 : 0,
-            countryId: countryId || null,
+            fillColor: form.fillColor,
+            snapToleranceDeg: form.snap ? 0.25 : 0,
+            countryId: form.countryId || null,
           });
         }}
       >
@@ -178,20 +186,24 @@ function DrawNationTab({
 
 function CoastlineTab({
   realm,
+  canEditCoastline = true,
   sketchPoints,
+  initialOperation,
   onStartSketch,
   onClearSketch,
   onDone,
 }: {
   realm: string | undefined;
+  canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
+  initialOperation?: CoastlineOperation;
   onStartSketch: (req: SketchRequest) => void;
   onClearSketch: () => void;
   onDone: () => void;
 }) {
   const notify = useNotify();
   const utils = api.useUtils();
-  const [operation, setOperation] = useState<CoastlineOperation>("grow");
+  const [operation, setOperation] = useState<CoastlineOperation>(initialOperation ?? "grow");
 
   const edit = api.geoEditor.editCoastline.useMutation({
     onSuccess: (res) => {
@@ -225,7 +237,14 @@ function CoastlineTab({
       <div className="flex items-center justify-between gap-2">
         <Button
           variant="secondary"
-          onClick={() => onStartSketch({ tab: "coastline", kind: "polygon", label: `Coastline (${operation})` })}
+          onClick={() =>
+            onStartSketch({
+              tab: "coastline",
+              kind: "polygon",
+              label: `Coastline (${operation})`,
+              operation,
+            })
+          }
         >
           <EditPencil className="size-4" aria-hidden />
           {poly ? `Redraw (${sketchPoints.length} points)` : "Draw coastline area on map"}
@@ -234,12 +253,14 @@ function CoastlineTab({
       </div>
 
       <p className="text-caption-1 text-label-secondary">
-        Cutting land or removing islands clips overlapping nations and regions automatically and queues a background terrain rebuild.
+        {canEditCoastline
+          ? "Cutting land or removing islands clips overlapping nations and regions automatically and queues a background terrain rebuild."
+          : "Coastline and island edits require the Edit coastlines & islands permission from the realm founder."}
       </p>
 
       <Button
         className="w-full"
-        disabled={!poly || edit.isPending}
+        disabled={!poly || edit.isPending || !canEditCoastline}
         onClick={() => {
           if (!poly) return;
           edit.mutate({ realm, operation, geometry: poly });
@@ -262,11 +283,13 @@ function TransformAreaTab({
 }) {
   const notify = useNotify();
   const utils = api.useUtils();
-  const [selected, setSelected] = useState<string[]>([]);
-  const [translateLng, setTranslateLng] = useState("0");
-  const [translateLat, setTranslateLat] = useState("0");
-  const [rotateDeg, setRotateDeg] = useState("0");
-  const [scalePct, setScalePct] = useState("100");
+  const [form, setForm] = useState({
+    selected: [] as string[],
+    translateLng: "0",
+    translateLat: "0",
+    rotateDeg: "0",
+    scalePct: "100",
+  });
 
   const transform = api.geoEditor.transformArea.useMutation({
     onSuccess: (res) => {
@@ -280,7 +303,12 @@ function TransformAreaTab({
   });
 
   const toggle = (fid: string) =>
-    setSelected((prev) => (prev.includes(fid) ? prev.filter((id) => id !== fid) : [...prev, fid]));
+    setForm((prev) => ({
+      ...prev,
+      selected: prev.selected.includes(fid)
+        ? prev.selected.filter((id) => id !== fid)
+        : [...prev.selected, fid],
+    }));
 
   return (
     <div className="space-y-4">
@@ -293,7 +321,7 @@ function TransformAreaTab({
           <label key={n.featureId} className="text-footnote text-label flex cursor-pointer items-center gap-2 py-0.5">
             <input
               type="checkbox"
-              checked={selected.includes(n.featureId)}
+              checked={form.selected.includes(n.featureId)}
               onChange={() => toggle(n.featureId)}
             />
             <span className="truncate">{n.displayName}</span>
@@ -304,37 +332,59 @@ function TransformAreaTab({
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Move East/West (°)</span>
-          <Input type="number" step="0.5" value={translateLng} onChange={(e) => setTranslateLng(e.target.value)} />
+          <Input
+            type="number"
+            step="0.5"
+            value={form.translateLng}
+            onChange={(e) => setForm((prev) => ({ ...prev, translateLng: e.target.value }))}
+          />
         </label>
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Move North/South (°)</span>
-          <Input type="number" step="0.5" value={translateLat} onChange={(e) => setTranslateLat(e.target.value)} />
+          <Input
+            type="number"
+            step="0.5"
+            value={form.translateLat}
+            onChange={(e) => setForm((prev) => ({ ...prev, translateLat: e.target.value }))}
+          />
         </label>
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Rotate (°)</span>
-          <Input type="number" step="1" value={rotateDeg} onChange={(e) => setRotateDeg(e.target.value)} />
+          <Input
+            type="number"
+            step="1"
+            value={form.rotateDeg}
+            onChange={(e) => setForm((prev) => ({ ...prev, rotateDeg: e.target.value }))}
+          />
         </label>
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Scale (%)</span>
-          <Input type="number" step="5" min="25" max="400" value={scalePct} onChange={(e) => setScalePct(e.target.value)} />
+          <Input
+            type="number"
+            step="5"
+            min="25"
+            max="400"
+            value={form.scalePct}
+            onChange={(e) => setForm((prev) => ({ ...prev, scalePct: e.target.value }))}
+          />
         </label>
       </div>
 
       <Button
         className="w-full"
-        disabled={selected.length === 0 || transform.isPending}
+        disabled={form.selected.length === 0 || transform.isPending}
         onClick={() =>
           transform.mutate({
             realm,
-            featureIds: selected,
-            translateLng: Number(translateLng) || 0,
-            translateLat: Number(translateLat) || 0,
-            rotateDeg: Number(rotateDeg) || 0,
-            scaleFactor: Math.max(0.25, Math.min(4, (Number(scalePct) || 100) / 100)),
+            featureIds: form.selected,
+            translateLng: Number(form.translateLng) || 0,
+            translateLat: Number(form.translateLat) || 0,
+            rotateDeg: Number(form.rotateDeg) || 0,
+            scaleFactor: Math.max(0.25, Math.min(4, (Number(form.scalePct) || 100) / 100)),
           })
         }
       >
-        {transform.isPending ? "Transforming…" : `Transform ${selected.length} selected`}
+        {transform.isPending ? "Transforming…" : `Transform ${form.selected.length} selected`}
       </Button>
     </div>
   );
@@ -355,10 +405,12 @@ function TerrainAreaTab({
 }) {
   const notify = useNotify();
   const utils = api.useUtils();
-  const [seed, setSeed] = useState("1042");
-  const [strength, setStrength] = useState("65");
-  const [chains, setChains] = useState("2");
-  const [blendElev, setBlendElev] = useState("200");
+  const [form, setForm] = useState({
+    seed: "1042",
+    strength: "65",
+    chains: "2",
+    blendElev: "200",
+  });
 
   const gen = api.geoEditor.generateTerrainArea.useMutation({
     onSuccess: (res) => {
@@ -390,19 +442,41 @@ function TerrainAreaTab({
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Seed</span>
-          <Input type="number" value={seed} onChange={(e) => setSeed(e.target.value)} />
+          <Input
+            type="number"
+            value={form.seed}
+            onChange={(e) => setForm((prev) => ({ ...prev, seed: e.target.value }))}
+          />
         </label>
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Mountain chains (1–6)</span>
-          <Input type="number" min="1" max="6" value={chains} onChange={(e) => setChains(e.target.value)} />
+          <Input
+            type="number"
+            min="1"
+            max="6"
+            value={form.chains}
+            onChange={(e) => setForm((prev) => ({ ...prev, chains: e.target.value }))}
+          />
         </label>
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Relief strength (%)</span>
-          <Input type="number" min="15" max="100" value={strength} onChange={(e) => setStrength(e.target.value)} />
+          <Input
+            type="number"
+            min="15"
+            max="100"
+            value={form.strength}
+            onChange={(e) => setForm((prev) => ({ ...prev, strength: e.target.value }))}
+          />
         </label>
         <label className="space-y-1">
           <span className="text-caption-1 text-label-secondary block">Edge blend (m)</span>
-          <Input type="number" min="0" max="4000" value={blendElev} onChange={(e) => setBlendElev(e.target.value)} />
+          <Input
+            type="number"
+            min="0"
+            max="4000"
+            value={form.blendElev}
+            onChange={(e) => setForm((prev) => ({ ...prev, blendElev: e.target.value }))}
+          />
         </label>
       </div>
 
@@ -414,10 +488,10 @@ function TerrainAreaTab({
           gen.mutate({
             realm,
             areaGeometry: poly,
-            seed: Math.max(1, Number(seed) || 42),
-            reliefStrength: Math.max(0.15, Math.min(1, (Number(strength) || 65) / 100)),
-            mountainChains: Math.max(1, Math.min(6, Number(chains) || 2)),
-            surroundingElevationM: Math.max(0, Number(blendElev) || 0),
+            seed: Math.max(1, Number(form.seed) || 42),
+            reliefStrength: Math.max(0.15, Math.min(1, (Number(form.strength) || 65) / 100)),
+            mountainChains: Math.max(1, Math.min(6, Number(form.chains) || 2)),
+            surroundingElevationM: Math.max(0, Number(form.blendElev) || 0),
           });
         }}
       >
@@ -458,7 +532,9 @@ function WorldBuildingBody(props: Omit<WorldBuildingSheetProps, "open">) {
       {tab === "coastline" && (
         <CoastlineTab
           realm={props.realm}
+          canEditCoastline={props.canEditCoastline}
           sketchPoints={props.sketchPoints}
+          initialOperation={props.sketchTarget?.operation}
           onStartSketch={props.onStartSketch}
           onClearSketch={props.onClearSketch}
           onDone={finish}

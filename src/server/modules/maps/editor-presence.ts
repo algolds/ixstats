@@ -1,15 +1,21 @@
 /**
  * Live Editor Presence & Soft-Lock Registry (Batch 6: Working together):
  * Tracks who is active in a realm's map editor, which nation they have selected, and whether
- * they are currently reshaping borders — broadcasting updates on the existing `mapUpdateBus`
- * (`/api/sse/map-updates`). Entries expire automatically after `PRESENCE_TTL_MS`.
+ * they are currently reshaping borders — broadcasting opaque-ID updates on the authenticated
+ * collab channel (`/api/sse/map-collab`). Entries expire automatically after `PRESENCE_TTL_MS`.
  */
+import { createHash } from "crypto";
 import {
   broadcastEditorPresence,
   type EditorPresenceEntry,
 } from "~/lib/maps/map-update-bus";
 
 export const PRESENCE_TTL_MS = 45_000;
+
+/** Derives a stable opaque identifier so raw Clerk user IDs are never broadcast to other editors. */
+export function opaquePresenceId(userId: string): string {
+  return createHash("sha256").update(`map-presence:${userId}`).digest("hex").slice(0, 16);
+}
 
 export interface PresenceHeartbeatInput {
   realmId: string;
@@ -22,7 +28,13 @@ export interface PresenceHeartbeatInput {
   now?: number;
 }
 
-const byRealm = new Map<string, Map<string, EditorPresenceEntry>>();
+const globalForPresence = globalThis as typeof globalThis & {
+  __ixstatsEditorPresence?: Map<string, Map<string, EditorPresenceEntry>>;
+};
+
+const byRealm =
+  globalForPresence.__ixstatsEditorPresence ??
+  (globalForPresence.__ixstatsEditorPresence = new Map<string, Map<string, EditorPresenceEntry>>());
 
 function pruneRealm(realmId: string, now: number): EditorPresenceEntry[] {
   const map = byRealm.get(realmId);
@@ -42,6 +54,7 @@ function pruneRealm(realmId: string, now: number): EditorPresenceEntry[] {
 /** Records or refreshes an editor's presence in a realm and broadcasts the live roster. */
 export function heartbeatEditorPresence(input: PresenceHeartbeatInput): EditorPresenceEntry[] {
   const now = input.now ?? Date.now();
+  const key = opaquePresenceId(input.userId);
   let map = byRealm.get(input.realmId);
   if (!map) {
     map = new Map();
@@ -49,7 +62,7 @@ export function heartbeatEditorPresence(input: PresenceHeartbeatInput): EditorPr
   }
 
   const next: EditorPresenceEntry = {
-    userId: input.userId,
+    userId: key,
     displayName: input.displayName.trim() || "Editor",
     realmId: input.realmId,
     featureId: input.featureId ?? null,
@@ -58,7 +71,7 @@ export function heartbeatEditorPresence(input: PresenceHeartbeatInput): EditorPr
     reshaping: !!input.reshaping,
     updatedAt: now,
   };
-  map.set(input.userId, next);
+  map.set(key, next);
   const roster = pruneRealm(input.realmId, now);
   broadcastEditorPresence(input.realmId, roster);
   return roster;
@@ -70,8 +83,9 @@ export function leaveEditorPresence(
   userId: string,
   now = Date.now()
 ): EditorPresenceEntry[] {
+  const key = opaquePresenceId(userId);
   const map = byRealm.get(realmId);
-  if (map) map.delete(userId);
+  if (map) map.delete(key);
   const roster = pruneRealm(realmId, now);
   broadcastEditorPresence(realmId, roster);
   return roster;
@@ -83,9 +97,9 @@ export function listRealmPresence(
   options: { excludeUserId?: string; now?: number } = {}
 ): EditorPresenceEntry[] {
   const roster = pruneRealm(realmId, options.now ?? Date.now());
-  return options.excludeUserId
-    ? roster.filter((e) => e.userId !== options.excludeUserId)
-    : roster;
+  if (!options.excludeUserId) return roster;
+  const excludedKey = opaquePresenceId(options.excludeUserId);
+  return roster.filter((e) => e.userId !== excludedKey && e.userId !== options.excludeUserId);
 }
 
 /** Finds editors other than `excludeUserId` who hold an active soft-lock (reshaping) on a nation or realm. */

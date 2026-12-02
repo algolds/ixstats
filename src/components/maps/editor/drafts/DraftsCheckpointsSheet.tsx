@@ -44,6 +44,8 @@ interface DraftsCheckpointsSheetProps {
   activeDraftSlug?: string | null;
   /** Co-editors currently reshaping a nation (soft-lock warning before starting a draft). */
   activeReshapers?: readonly EditorPresenceEntry[];
+  /** Whether the viewer holds `map_restore_checkpoint` (founder-only by default). */
+  canRestoreCheckpoint?: boolean;
   onOpenDraft: (draftSlug: string) => void;
   onRequestPublish: (draft: { id: string; name: string }) => void;
   onRequestPreviewShare: (draft: PreviewTargetDraft) => void;
@@ -108,12 +110,15 @@ function DraftsTab({
     const trimmed = name.trim();
     if (!trimmed || create.isPending) return;
     if (activeReshapers.length > 0) {
-      const first = activeReshapers[0]!;
-      const subject = first.nationName ? `${first.nationName}` : "this map";
+      const names = activeReshapers
+        .map((r) => `${r.displayName} (${r.nationName ?? "this map"})`)
+        .join(", ");
       const proceed = await confirmEditorAction({
-        title: `${first.displayName} is reshaping ${subject}`,
-        description:
-          "Starting a draft while someone is actively reshaping borders can create merge conflicts when you publish. Start the draft anyway?",
+        title:
+          activeReshapers.length === 1
+            ? `${activeReshapers[0]!.displayName} is reshaping ${activeReshapers[0]!.nationName ?? "this map"}`
+            : `${activeReshapers.length} editors are reshaping borders`,
+        description: `Active border edits by ${names}. Starting a draft while someone is actively reshaping borders can create merge conflicts when you publish. Start the draft anyway?`,
         confirmLabel: "Start draft anyway",
       });
       if (!proceed) return;
@@ -128,9 +133,9 @@ function DraftsTab({
           role="status"
           className="border-separator bg-surface-secondary text-caption-1 text-warning rounded-md border px-3 py-2"
         >
-          {activeReshapers[0]!.displayName} is reshaping{" "}
-          {activeReshapers[0]!.nationName ?? "a nation"} right now — starting a draft now may
-          conflict when published.
+          {activeReshapers.length === 1
+            ? `${activeReshapers[0]!.displayName} is reshaping ${activeReshapers[0]!.nationName ?? "this map"} right now. Starting a draft now may conflict when published.`
+            : `${activeReshapers.map((r) => `${r.displayName} (${r.nationName ?? "a nation"})`).join(", ")} are reshaping right now. Starting a draft now may conflict when published.`}
         </p>
       )}
       <form
@@ -229,10 +234,12 @@ function DraftsTab({
 
 function CheckpointsTab({
   realm,
+  canRestoreCheckpoint = true,
   onPickCompareCheckpoint,
   onRestored,
 }: {
   realm: string | undefined;
+  canRestoreCheckpoint?: boolean;
   onPickCompareCheckpoint: (checkpointId: string) => void;
   onRestored: () => void;
 }) {
@@ -327,7 +334,12 @@ function CheckpointsTab({
                     <Button
                       variant="secondary"
                       size="xs"
-                      disabled={restore.isPending}
+                      disabled={restore.isPending || !canRestoreCheckpoint}
+                      title={
+                        canRestoreCheckpoint
+                          ? undefined
+                          : "Only the realm founder or officers with Restore checkpoints can restore"
+                      }
                       onClick={async () => {
                         const ok = await confirmEditorAction({
                           title: `Restore checkpoint “${cp.name}”?`,
@@ -495,6 +507,7 @@ function DraftsCheckpointsBody({
   realm,
   activeDraftSlug,
   activeReshapers,
+  canRestoreCheckpoint,
   onOpenChange,
   onOpenDraft,
   onRequestPublish,
@@ -503,9 +516,15 @@ function DraftsCheckpointsBody({
   onFitBBox,
   onRestored,
 }: Omit<DraftsCheckpointsSheetProps, "open"> & { initialTab: DraftsSheetTab }) {
-  const [tab, setTab] = useState<DraftsSheetTab>(initialTab);
-  const [compareMode, setCompareMode] = useState<"checkpoint" | "date">("date");
-  const [compareCpId, setCompareCpId] = useState("");
+  const [nav, setNav] = useState<{
+    tab: DraftsSheetTab;
+    compareMode: "checkpoint" | "date";
+    compareCpId: string;
+  }>({
+    tab: initialTab,
+    compareMode: "date",
+    compareCpId: "",
+  });
 
   return (
     <div className="space-y-4 p-4">
@@ -515,10 +534,10 @@ function DraftsCheckpointsBody({
         size="sm"
         asTabs
         options={TABS}
-        value={tab}
-        onValueChange={setTab}
+        value={nav.tab}
+        onValueChange={(tab) => setNav((prev) => ({ ...prev, tab }))}
       />
-      {tab === "drafts" && (
+      {nav.tab === "drafts" && (
         <DraftsTab
           realm={realm}
           activeDraftSlug={activeDraftSlug}
@@ -534,27 +553,26 @@ function DraftsCheckpointsBody({
           onRequestPreviewShare={onRequestPreviewShare}
         />
       )}
-      {tab === "checkpoints" && (
+      {nav.tab === "checkpoints" && (
         <CheckpointsTab
           realm={realm}
-          onPickCompareCheckpoint={(id) => {
-            setCompareCpId(id);
-            setCompareMode("checkpoint");
-            setTab("compare");
-          }}
+          canRestoreCheckpoint={canRestoreCheckpoint}
+          onPickCompareCheckpoint={(id) =>
+            setNav({ tab: "compare", compareMode: "checkpoint", compareCpId: id })
+          }
           onRestored={() => {
             onOpenChange(false);
             onRestored();
           }}
         />
       )}
-      {tab === "compare" && (
+      {nav.tab === "compare" && (
         <CompareTab
           realm={realm}
-          mode={compareMode}
-          onModeChange={setCompareMode}
-          selectedCheckpointId={compareCpId}
-          onSelectCheckpointId={setCompareCpId}
+          mode={nav.compareMode}
+          onModeChange={(compareMode) => setNav((prev) => ({ ...prev, compareMode }))}
+          selectedCheckpointId={nav.compareCpId}
+          onSelectCheckpointId={(compareCpId) => setNav((prev) => ({ ...prev, compareCpId }))}
           onCompareOverlay={onCompareOverlay}
           onFitBBox={onFitBBox}
         />
@@ -574,6 +592,7 @@ export function DraftsCheckpointsSheet({
   realm,
   activeDraftSlug,
   activeReshapers,
+  canRestoreCheckpoint,
   onOpenDraft,
   onRequestPublish,
   onRequestPreviewShare,
@@ -597,6 +616,7 @@ export function DraftsCheckpointsSheet({
             realm={realm}
             activeDraftSlug={activeDraftSlug}
             activeReshapers={activeReshapers}
+            canRestoreCheckpoint={canRestoreCheckpoint}
             onOpenChange={onOpenChange}
             onOpenDraft={onOpenDraft}
             onRequestPublish={onRequestPublish}

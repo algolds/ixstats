@@ -93,7 +93,7 @@ export const MAP_POWER_DESCRIPTIONS: Record<MapOfficerPower, string> = {
 export function expandOfficerMapPowers(rawPowers: readonly string[]): MapOfficerPower[] {
   const set = new Set(rawPowers);
   const hasExplicitGranular =
-    set.has(MAP_SCOPED_FLAG) || MAP_GRANULAR_POWERS.some((p) => set.has(p));
+    set.has(MAP_SCOPED_FLAG) || MAP_CLASSIC_POWERS.some((p) => set.has(p));
   const out = new Set<MapOfficerPower>();
   if (set.has("map") && !hasExplicitGranular) {
     for (const p of MAP_CLASSIC_POWERS) out.add(p);

@@ -46,12 +46,21 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
   const realm = useMapRealm();
   const notify = useNotify();
   const utils = api.useUtils();
-  const [who, setWho] = useState<"everyone" | "mine">("everyone");
-  const [kind, setKind] = useState<Kind>("all");
-  const [nationOnly, setNationOnly] = useState(false);
-  const { data, isLoading } = api.geoEditor.mapHistory.useQuery({
-    realm,
+  const [filtersState, setFiltersState] = useState<{
+    who: "everyone" | "mine";
+    kind: Kind;
+    nationOnly: boolean;
+    limit: number;
+  }>({
+    who: "everyone",
+    kind: "all",
+    nationOnly: false,
     limit: 50,
+  });
+  const { who, kind, nationOnly, limit } = filtersState;
+  const { data, isLoading, isFetching } = api.geoEditor.mapHistory.useQuery({
+    realm,
+    limit,
     mine: who === "mine" || undefined,
     kind: kind === "all" ? undefined : kind,
     countryId: nationOnly && nation ? nation.id : undefined,
@@ -81,7 +90,7 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
         fullWidth
         aria-label="Whose changes"
         value={who}
-        onValueChange={setWho}
+        onValueChange={(next) => setFiltersState((prev) => ({ ...prev, who: next, limit: 50 }))}
         options={[
           { value: "everyone", label: "Everyone" },
           { value: "mine", label: "Mine" },
@@ -93,7 +102,7 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
           className="min-w-0 flex-1"
           aria-label="Kind of change"
           value={kind}
-          onValueChange={setKind}
+          onValueChange={(next) => setFiltersState((prev) => ({ ...prev, kind: next, limit: 50 }))}
           options={KIND_OPTIONS}
         />
         {nation && (
@@ -101,7 +110,9 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
             variant={nationOnly ? "secondary" : "ghost"}
             size="sm"
             aria-pressed={nationOnly}
-            onClick={() => setNationOnly(!nationOnly)}
+            onClick={() =>
+              setFiltersState((prev) => ({ ...prev, nationOnly: !prev.nationOnly, limit: 50 }))
+            }
           >
             {nation.name} only
           </Button>
@@ -176,6 +187,21 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
           </FacetListSection>
         ))}
       </FacetList>
+      {data?.nextCursor && limit < 100 && (
+        <div className="px-4 pb-3">
+          <Button
+            variant="ghost"
+            size="xs"
+            className="w-full"
+            disabled={isFetching}
+            onClick={() =>
+              setFiltersState((prev) => ({ ...prev, limit: Math.min(100, prev.limit + 50) }))
+            }
+          >
+            {isFetching ? "Loading…" : "Load earlier changes"}
+          </Button>
+        </div>
+      )}
     </>
   );
 }

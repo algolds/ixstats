@@ -154,6 +154,8 @@ const KEPT: Record<string, string> = {
 
   // Maps, realms and sports: staff jobs, a shared record, dead ids and non-user ids
   MapImportJob: "Realm staff map import job (requestedBy is the staff member who ran it); operational log, map data belongs to the realm.",
+  MapDraft: "Realm staff private map draft (createdBy is the staff member who created it); map data belongs to the realm and the Clerk id no longer resolves once tombstoned.",
+  MapCheckpoint: "Realm staff map checkpoint snapshot (createdBy is the staff member who saved it); shared realm map history, no personal text.",
   SvgUpload: "Staff map layer SVG upload (uploadedBy is the admin who ran it); operational record of the shared map.",
   RealmEmbassy: "Realm-to-realm embassy (proposedBy, respondedBy); part of the realms' Shared Record (Privacy 5.2(3)), and the Clerk id no longer resolves once the User row is tombstoned.",
   NationMaterialHold: "Hold on a released nation's material (formerOwnerUserId); written by releaseNationsForErasure with purgeAfter now, purged at once by the material cron.",

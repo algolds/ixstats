@@ -14,7 +14,7 @@ import {
 } from "~/lib/cards/hub/explore";
 const query = (overrides: z.input<typeof ExploreQuerySchema> = {}) =>
   ExploreQuerySchema.parse(overrides);
-const PUBLISHED = { status: { notIn: ["draft", "generating"] } };
+const PUBLISHED = { status: { notIn: ["draft", "generating", "map_draft"] } };
 const NO_TROPHIES = { cardType: { not: "TROPHY" } };
 describe("exploreWhere", () => {
   it("matches %, _ and \\ in a title search literally", () => {

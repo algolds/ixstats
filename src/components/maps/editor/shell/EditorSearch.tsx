@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FacetMaterial } from "~/components/ui/facet";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
 import { SearchField } from "~/components/ui/search-field";
@@ -45,10 +45,15 @@ export function EditorSearch({ value, onValueChange, placeholder, onEnter, onPic
   const realm = useMapRealm();
   const [open, setOpen] = useState(false);
   const query = value.trim();
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 200);
+    return () => clearTimeout(t);
+  }, [query]);
   const coords = parseCoordinates(query);
   const { data } = api.geoCore.searchFeatures.useQuery(
-    { query, realm, limit: 8 },
-    { enabled: open && query.length >= 2 && !coords }
+    { query: debouncedQuery, realm, limit: 8 },
+    { enabled: open && debouncedQuery.length >= 2 && !coords }
   );
   const hits = coords ? [] : (data ?? []);
 

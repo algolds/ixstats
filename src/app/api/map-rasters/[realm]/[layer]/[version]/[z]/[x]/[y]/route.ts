@@ -32,15 +32,20 @@ export async function GET(
   }
 ) {
   const { z, x, y, ...ref } = await params;
+  const previewToken = request.nextUrl?.searchParams?.get("preview") ?? undefined;
   const [zn, xn, yn] = [tileCoord(z), tileCoord(x), tileCoord(y)];
   if (request.nextUrl.searchParams.get("projection") === "flat") {
     return serveRealmRaster(ref, (dir) => flatRasterTileFile(dir, zn, xn, yn), {
       compose: (dir) => composeFlatRasterTile(dir, zn, xn, yn, ref.layer === DEM_LAYER_ID),
+      previewToken,
     });
   }
   return serveRealmRaster(
     ref,
     (dir) => rasterTileFile(dir, tileCoord(z), tileCoord(x), tileCoord(y)),
-    { transparentWhenMissing: ref.layer === RELIEF_LAYER_ID && tileCoord(z) <= RELIEF_MAX_ZOOM }
+    {
+      transparentWhenMissing: ref.layer === RELIEF_LAYER_ID && tileCoord(z) <= RELIEF_MAX_ZOOM,
+      previewToken,
+    }
   );
 }

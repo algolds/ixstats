@@ -12,11 +12,12 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
-import type { RealmActor } from "~/server/modules/realms";
+import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
 import {
   heartbeatEditorPresence,
   leaveEditorPresence,
   listRealmPresence,
+  opaquePresenceId,
 } from "~/server/modules/maps/editor-presence";
 import {
   createMapNote,
@@ -30,7 +31,7 @@ type EditorCtx = Parameters<typeof editableMapRealmId>[0] & {
   auth?: { userId?: string | null } | null;
   user?: (Partial<RealmActor> & {
     forumUsername?: string | null;
-    country?: { name?: string | null; realmId?: string | null } | null;
+    country?: { id?: string | null; name?: string | null; realmId?: string | null } | null;
   }) | null;
 };
 
@@ -50,9 +51,90 @@ async function resolveDisplayName(ctx: EditorCtx, userId: string): Promise<strin
   return user?.forumUsername ?? user?.country?.name ?? "Editor";
 }
 
+/**
+ * Authorizes editor presence in `realmSlug`: either a realm map editor (`realmMapAccess.canEdit`),
+ * or a nation owner working inside their own nation's realm. Prevents unauthorized users from
+ * spoofing soft-locks or enumerating private draft editors.
+ */
+async function authorizePresenceRealm(
+  ctx: EditorCtx,
+  realmSlug: string | undefined,
+  requestedCountryId?: string | null
+): Promise<{ realmId: string; canEditRealm: boolean }> {
+  const realmId = await viewerRealmId(ctx, realmSlug);
+  const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
+  if (!actor) throw new TRPCError({ code: "UNAUTHORIZED" });
+  const access = await realmMapAccess(ctx.db, actor, realmId);
+  if (access.canEdit) return { realmId, canEditRealm: true };
+
+  if (requestedCountryId) {
+    const owned = await ctx.db.country.findFirst({
+      where: { id: requestedCountryId, realmId, ownerUserId: actor.id },
+      select: { id: true },
+    });
+    if (owned) return { realmId, canEditRealm: false };
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "You can only report editor presence for nations you own",
+    });
+  }
+
+  const ownsAnyInRealm =
+    ctx.user?.country?.realmId === realmId ||
+    Boolean(
+      await ctx.db.country.findFirst({
+        where: { ownerUserId: actor.id, realmId },
+        select: { id: true },
+      })
+    );
+  if (!ownsAnyInRealm) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: access.reason ?? "You don't have editor access in this realm",
+    });
+  }
+  return { realmId, canEditRealm: false };
+}
+
+/** Resolves the canonical nation/shape label server-side so callers cannot spoof arbitrary banners. */
+async function resolveNationLabel(
+  db: import("@prisma/client").PrismaClient,
+  realmId: string,
+  featureId: string | null,
+  countryId: string | null
+): Promise<string | null> {
+  if (featureId) {
+    const layer = await db.mapLayer.findFirst({
+      where: { realmId, layerType: "political", featureId, isActive: true },
+      select: { displayName: true, country: { select: { name: true } } },
+    });
+    if (layer) return layer.country?.name ?? layer.displayName ?? null;
+  }
+  if (countryId) {
+    const country = await db.country.findFirst({
+      where: { id: countryId, realmId },
+      select: { name: true },
+    });
+    if (country) return country.name;
+  }
+  return null;
+}
+
+/** Resolves map notes storage realm: draft realms share their parent source realm's admin notes. */
+async function notesStorageRealmId(
+  db: import("@prisma/client").PrismaClient,
+  realmId: string
+): Promise<string> {
+  const draft = await db.mapDraft?.findUnique({
+    where: { draftRealmId: realmId },
+    select: { sourceRealmId: true },
+  });
+  return draft?.sourceRealmId ?? realmId;
+}
+
 export const geoEditorCollabRouter = createTRPCRouter({
   /** Records this editor's active realm, selected nation, and reshaping soft-lock state. */
-  editorPresenceHeartbeat: protectedProcedure
+  editorPresenceHeartbeat: rateLimitedMutationProcedure
     .input(
       z.object({
         ...realmScopeInput.shape,
@@ -64,32 +146,43 @@ export const geoEditorCollabRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await viewerRealmId(c, input.realm);
       const userId = requireClerkId(c);
+      const { realmId, canEditRealm } = await authorizePresenceRealm(
+        c,
+        input.realm,
+        input.countryId ?? null
+      );
       const displayName = await resolveDisplayName(c, userId);
+      const nationName = await resolveNationLabel(
+        ctx.db,
+        realmId,
+        input.featureId ?? null,
+        input.countryId ?? null
+      );
+      const selfId = opaquePresenceId(userId);
       const roster = heartbeatEditorPresence({
         realmId,
         userId,
         displayName,
-        featureId: input.featureId ?? null,
+        featureId: canEditRealm ? (input.featureId ?? null) : null,
         countryId: input.countryId ?? null,
-        nationName: input.nationName ?? null,
-        reshaping: input.reshaping ?? false,
+        nationName,
+        reshaping: canEditRealm ? (input.reshaping ?? false) : false,
       });
       return {
         realmId,
-        selfUserId: userId,
-        editors: roster.filter((e) => e.userId !== userId),
+        selfUserId: selfId,
+        editors: roster.filter((e) => e.userId !== selfId),
       };
     }),
 
   /** Removes this editor from the realm's live presence roster on unmount/exit. */
-  editorPresenceLeave: protectedProcedure
+  editorPresenceLeave: rateLimitedMutationProcedure
     .input(realmScopeInput.optional())
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await viewerRealmId(c, input?.realm);
       const userId = requireClerkId(c);
+      const { realmId } = await authorizePresenceRealm(c, input?.realm);
       leaveEditorPresence(realmId, userId);
       return { ok: true };
     }),
@@ -99,11 +192,12 @@ export const geoEditorCollabRouter = createTRPCRouter({
     .input(realmScopeInput.optional())
     .query(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await viewerRealmId(c, input?.realm);
       const userId = requireClerkId(c);
+      const { realmId } = await authorizePresenceRealm(c, input?.realm);
+      const selfId = opaquePresenceId(userId);
       return {
         realmId,
-        selfUserId: userId,
+        selfUserId: selfId,
         editors: listRealmPresence(realmId, { excludeUserId: userId }),
       };
     }),
@@ -118,7 +212,8 @@ export const geoEditorCollabRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
-      return listMapNotes(ctx.db, realmId, { includeResolved: input.includeResolved ?? false });
+      const targetRealmId = await notesStorageRealmId(ctx.db, realmId);
+      return listMapNotes(ctx.db, targetRealmId, { includeResolved: input.includeResolved ?? false });
     }),
 
   /** Pins a new realm-admin-only Map Note to a spot ([lng, lat]) and/or nation. */
@@ -138,10 +233,11 @@ export const geoEditorCollabRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
       const realmId = await editableMapRealmId(c, input.realm);
+      const targetRealmId = await notesStorageRealmId(ctx.db, realmId);
       const userId = requireClerkId(c);
       const displayName = await resolveDisplayName(c, userId);
       try {
-        return await createMapNote(ctx.db, realmId, { userId, displayName }, {
+        return await createMapNote(ctx.db, targetRealmId, { userId, displayName }, {
           text: input.text,
           coordinates: input.coordinates ?? null,
           featureId: input.featureId ?? null,
@@ -168,10 +264,11 @@ export const geoEditorCollabRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
       const realmId = await editableMapRealmId(c, input.realm);
+      const targetRealmId = await notesStorageRealmId(ctx.db, realmId);
       const userId = requireClerkId(c);
       const updated = await setMapNoteResolved(
         ctx.db,
-        realmId,
+        targetRealmId,
         input.noteId,
         userId,
         input.resolved
@@ -185,7 +282,8 @@ export const geoEditorCollabRouter = createTRPCRouter({
     .input(z.object({ ...realmScopeInput.shape, noteId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
-      const removed = await deleteMapNote(ctx.db, realmId, input.noteId);
+      const targetRealmId = await notesStorageRealmId(ctx.db, realmId);
+      const removed = await deleteMapNote(ctx.db, targetRealmId, input.noteId);
       if (!removed) throw new TRPCError({ code: "NOT_FOUND", message: "Map note not found" });
       return { deleted: true };
     }),

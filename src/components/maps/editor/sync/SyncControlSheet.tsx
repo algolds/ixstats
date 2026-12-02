@@ -15,7 +15,11 @@ import {
 } from "~/components/ui/sheet";
 import { useNotify } from "~/hooks/useNotify";
 import { withBasePath } from "~/lib/base-path";
-import { MAP_GRANULAR_POWERS, MAP_POWER_LABELS } from "~/lib/realms/realm-region";
+import {
+  MAP_FOUNDER_ONLY_POWERS,
+  MAP_GRANULAR_POWERS,
+  MAP_POWER_LABELS,
+} from "~/lib/realms/realm-region";
 import type { MapFactsSource } from "~/lib/maps/realm-map-settings";
 import { api } from "~/trpc/react";
 
@@ -54,6 +58,8 @@ function SyncControlBody({
     matched: number;
     updated: number;
     broken: number;
+    changes: Array<{ table: string; id: string; name: string; previous: string | null; next: string }>;
+    brokenLinks: Array<{ table: string; id: string; name: string; wikiPageTitle: string }>;
   } | null>(null);
 
   const { data: overview } = api.geoEditor.realmSyncOverview.useQuery({ realm });
@@ -92,6 +98,8 @@ function SyncControlBody({
         matched: res.matched,
         updated: res.updated,
         broken: res.broken,
+        changes: res.changes ?? [],
+        brokenLinks: res.brokenLinks ?? [],
       });
       notify.success(
         `Wiki link sync complete`,
@@ -212,23 +220,60 @@ function SyncControlBody({
             </Button>
           </div>
           {wikiSummary && (
-            <div className="border-separator bg-surface-secondary grid grid-cols-2 gap-3 rounded-md border p-3 sm:grid-cols-4">
-              <div>
-                <p className="text-caption-2 text-label-secondary">Scanned</p>
-                <p className="text-title-3 text-label font-semibold">{wikiSummary.scanned}</p>
+            <div className="space-y-3">
+              <div className="border-separator bg-surface-secondary grid grid-cols-2 gap-3 rounded-md border p-3 sm:grid-cols-4">
+                <div>
+                  <p className="text-caption-2 text-label-secondary">Scanned</p>
+                  <p className="text-title-3 text-label font-semibold">{wikiSummary.scanned}</p>
+                </div>
+                <div>
+                  <p className="text-caption-2 text-label-secondary">Matched</p>
+                  <p className="text-title-3 text-label font-semibold">{wikiSummary.matched}</p>
+                </div>
+                <div>
+                  <p className="text-caption-2 text-label-secondary">Updated</p>
+                  <p className="text-title-3 text-label font-semibold">{wikiSummary.updated}</p>
+                </div>
+                <div>
+                  <p className="text-caption-2 text-label-secondary">Broken links</p>
+                  <p className="text-title-3 text-label font-semibold">{wikiSummary.broken}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-caption-2 text-label-secondary">Matched</p>
-                <p className="text-title-3 text-label font-semibold">{wikiSummary.matched}</p>
-              </div>
-              <div>
-                <p className="text-caption-2 text-label-secondary">Updated</p>
-                <p className="text-title-3 text-label font-semibold">{wikiSummary.updated}</p>
-              </div>
-              <div>
-                <p className="text-caption-2 text-label-secondary">Broken links</p>
-                <p className="text-title-3 text-label font-semibold">{wikiSummary.broken}</p>
-              </div>
+              {wikiSummary.brokenLinks.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-caption-1 text-warning font-medium">
+                    Broken links ({wikiSummary.brokenLinks.length})
+                  </span>
+                  <FacetList>
+                    {wikiSummary.brokenLinks.slice(0, 15).map((item) => (
+                      <FacetRow
+                        key={`${item.table}:${item.id}`}
+                        leading={<WarningTriangle className="text-warning size-4" aria-hidden />}
+                        title={`${item.name} (${item.table})`}
+                        subtitle={`Missing article: ${item.wikiPageTitle}`}
+                      />
+                    ))}
+                  </FacetList>
+                </div>
+              )}
+              {wikiSummary.changes.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-caption-1 text-label font-medium">
+                    Matched articles ({wikiSummary.changes.length})
+                  </span>
+                  <FacetList>
+                    {wikiSummary.changes.slice(0, 15).map((item) => (
+                      <FacetRow
+                        key={`${item.table}:${item.id}`}
+                        title={`${item.name} (${item.table})`}
+                        subtitle={
+                          item.previous ? `${item.previous} -> ${item.next}` : `Linked to ${item.next}`
+                        }
+                      />
+                    ))}
+                  </FacetList>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -272,6 +317,9 @@ function SyncControlBody({
             <FacetList>
               {MAP_GRANULAR_POWERS.map((power) => {
                 const granted = !!overview?.mapPowers?.[power];
+                const isFounderOnlyDefault = (
+                  MAP_FOUNDER_ONLY_POWERS as readonly string[]
+                ).includes(power);
                 return (
                   <FacetRow
                     key={power}
@@ -283,8 +331,10 @@ function SyncControlBody({
                             <Check className="size-3" aria-hidden />
                             Allowed
                           </span>
-                        ) : (
+                        ) : isFounderOnlyDefault ? (
                           "Founder only"
+                        ) : (
+                          "Not granted"
                         )}
                       </Badge>
                     }

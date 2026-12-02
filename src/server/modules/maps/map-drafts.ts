@@ -8,6 +8,7 @@ import { randomBytes } from "crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
+import { syncMeasuredFactsToCountry } from "./measured-facts";
 import {
   applySnapshotToRealm,
   captureRealmSnapshot,
@@ -57,7 +58,6 @@ export interface DraftMergePreview {
   name: string;
   draftRealmId: string;
   plan: ThreeWayMergePlan;
-  liveVsDraft: MapDiffResult;
 }
 
 const asPreviewScope = (raw: string): DraftPreviewScope =>
@@ -227,7 +227,6 @@ export async function previewDraftMerge(
     name: draft.name,
     draftRealmId: draft.draftRealmId,
     plan: computeThreeWayMerge(base, live, currentDraft),
-    liveVsDraft: diffSnapshots(live, currentDraft),
   };
 }
 
@@ -250,12 +249,21 @@ export async function compareDraftToLive(
 
 /** Removes all temporary rows belonging to a draft realm copy. */
 async function cleanupDraftRealm(db: PrismaClient, draftRealmId: string): Promise<void> {
-  await db.$transaction(async (tx) => {
-    await tx.mapLayer.deleteMany({ where: { realmId: draftRealmId } });
-    await tx.mapLabel.deleteMany({ where: { realmId: draftRealmId } });
-    await tx.mapChangeLog.deleteMany({ where: { realmId: draftRealmId } });
-    await tx.realm.deleteMany({ where: { id: draftRealmId, status: MAP_DRAFT_REALM_STATUS } });
-  });
+  await db.$transaction(
+    async (tx) => {
+      await tx.mapEditRequest?.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.sharedVertex?.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.namedRiver?.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.namedLake?.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.transportRoute?.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.mapEditorSession?.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.mapLayer.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.mapLabel.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.mapChangeLog.deleteMany({ where: { realmId: draftRealmId } });
+      await tx.realm.deleteMany({ where: { id: draftRealmId, status: MAP_DRAFT_REALM_STATUS } });
+    },
+    { timeout: 60_000 }
+  );
   await invalidateRealmMap(db, draftRealmId).catch(() => undefined);
 }
 
@@ -276,18 +284,41 @@ export async function publishDraft(
   });
   if (!draft) return null;
 
-  const base = parseRealmSnapshot(draft.baseSnapshot);
-  const [live, currentDraft] = await Promise.all([
-    captureRealmSnapshot(db, sourceRealmId),
-    captureRealmSnapshot(db, draft.draftRealmId),
-  ]);
+  // Atomically claim the open draft so concurrent publish/discard requests cannot race.
+  if (typeof db.mapDraft.updateMany === "function") {
+    const claimed = await db.mapDraft.updateMany({
+      where: { id: draft.id, sourceRealmId, status: "open" },
+      data: { status: "publishing" },
+    });
+    if (claimed.count === 0) return null;
+  }
 
-  const merged = resolveThreeWayMerge(base, live, currentDraft, resolutions);
-  const applied = await applySnapshotToRealm(db, sourceRealmId, merged, {
-    userId,
-    kind: "draft-published",
-    summary: `Published draft "${draft.name}"`,
-  });
+  let applied: Awaited<ReturnType<typeof applySnapshotToRealm>>;
+  try {
+    const base = parseRealmSnapshot(draft.baseSnapshot);
+    const [live, currentDraft] = await Promise.all([
+      captureRealmSnapshot(db, sourceRealmId),
+      captureRealmSnapshot(db, draft.draftRealmId),
+    ]);
+
+    const merged = resolveThreeWayMerge(base, live, currentDraft, resolutions);
+    applied = await applySnapshotToRealm(db, sourceRealmId, merged, {
+      userId,
+      kind: "draft-published",
+      summary: `Published draft "${draft.name}"`,
+    });
+  } catch (err) {
+    // Release the claim if merge/apply failed so the editor can retry cleanly.
+    if (typeof db.mapDraft.updateMany === "function") {
+      await db.mapDraft
+        .updateMany({
+          where: { id: draft.id, sourceRealmId, status: "publishing" },
+          data: { status: "open" },
+        })
+        .catch(() => undefined);
+    }
+    throw err;
+  }
 
   await db.mapDraft.update({
     where: { id: draft.id },
@@ -298,8 +329,19 @@ export async function publishDraft(
       publishChangeId: applied.changeId,
       previewScope: "off",
       previewToken: null,
+      baseSnapshot: {},
     },
   });
+
+  // Deferred live side-effects (measured facts in "map" mode) run once on publish for touched nations.
+  if (typeof db.country?.findUnique === "function") {
+    for (const cid of applied.countryIds) {
+      await syncMeasuredFactsToCountry(db, cid).catch((err) => {
+        console.error(`[map-drafts] syncMeasuredFactsToCountry failed for ${cid}:`, err);
+      });
+    }
+  }
+
   await cleanupDraftRealm(db, draft.draftRealmId);
 
   return { changeId: applied.changeId, touchedCount: applied.touchedCount, name: draft.name };
@@ -318,7 +360,13 @@ export async function discardDraft(
   if (!draft) return false;
   await db.mapDraft.update({
     where: { id: draft.id },
-    data: { status: "discarded", previewScope: "off", previewToken: null, previewUserIds: [] },
+    data: {
+      status: "discarded",
+      previewScope: "off",
+      previewToken: null,
+      previewUserIds: [],
+      baseSnapshot: {},
+    },
   });
   await cleanupDraftRealm(db, draft.draftRealmId);
   return true;

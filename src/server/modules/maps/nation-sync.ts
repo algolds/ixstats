@@ -5,8 +5,10 @@
  * starts in the map editor or in MyCountry / country settings.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { isRealmImageUrl } from "~/lib/realms/realm-region";
 import { checkCountryName, renameCountryInTx } from "~/server/shared/country-rename";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
+import { isDraftRealm } from "./map-draft-guard";
 import { withMapChange } from "./map-change-log";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -24,6 +26,13 @@ export interface NationIdentitySnapshot {
   slug: string | null;
   flag: string | null;
   fillColor: string | null;
+  ownerUserId?: string | null;
+}
+
+export interface SyncNationIdentityOptions {
+  /** Realm founders, site admins, or the nation's own player may change claimed nation name/flag. */
+  isFounder?: boolean;
+  actorUserId?: string | null;
 }
 
 /** Reads the unified identity (name, flag, map colour) for a political feature or country. */
@@ -44,7 +53,7 @@ export async function getNationIdentity(
       displayName: true,
       countryId: true,
       properties: true,
-      country: { select: { id: true, name: true, slug: true, flag: true } },
+      country: { select: { id: true, name: true, slug: true, flag: true, ownerUserId: true } },
     },
   });
   if (!layer) return null;
@@ -62,6 +71,7 @@ export async function getNationIdentity(
     slug: layer.country?.slug ?? null,
     flag: layer.country?.flag ?? null,
     fillColor: fill,
+    ownerUserId: layer.country?.ownerUserId ?? null,
   };
 }
 
@@ -80,10 +90,15 @@ export async function syncNationIdentityFromMap(
   db: PrismaClient,
   realmId: string,
   userId: string,
-  input: SyncNationIdentityInput
+  input: SyncNationIdentityInput,
+  options: SyncNationIdentityOptions = {}
 ): Promise<NationIdentitySnapshot | null> {
   if (input.fillColor !== undefined && !HEX_COLOR.test(input.fillColor)) {
     throw new Error("Map colour must be a 6-digit hex code such as #3b82f6");
+  }
+  const normalizedFlag = input.flag === undefined ? undefined : input.flag?.trim() || null;
+  if (normalizedFlag !== undefined && normalizedFlag !== null && !isRealmImageUrl(normalizedFlag)) {
+    throw new Error("Flag URL must be an https:// image address or uploaded image path");
   }
 
   const layer = await db.mapLayer.findFirst({
@@ -94,18 +109,50 @@ export async function syncNationIdentityFromMap(
       displayName: true,
       countryId: true,
       properties: true,
-      country: { select: { id: true, realmId: true, name: true, slug: true, flag: true } },
+      country: {
+        select: { id: true, realmId: true, name: true, slug: true, flag: true, ownerUserId: true },
+      },
     },
   });
   if (!layer) return null;
 
+  const inDraft = await isDraftRealm(db, realmId);
   const trimmedName = input.name?.trim();
-  if (trimmedName && layer.country && trimmedName !== layer.country.name) {
+  const changingName = Boolean(trimmedName && layer.country && trimmedName !== layer.country.name);
+  const changingFlag =
+    normalizedFlag !== undefined && layer.country != null && normalizedFlag !== (layer.country.flag ?? null);
+
+  if (!inDraft && layer.country?.ownerUserId && (changingName || changingFlag)) {
+    const canEditClaimed =
+      options.isFounder === true ||
+      (options.actorUserId != null && options.actorUserId === layer.country.ownerUserId);
+    if (!canEditClaimed) {
+      throw new Error(
+        "Only the nation's owner, realm founder, or a site admin can change a claimed nation's name or flag"
+      );
+    }
+  }
+
+  if (!inDraft && changingName && layer.country && trimmedName) {
     const check = await checkCountryName(db, layer.country, trimmedName);
     if (!check.available) {
       throw new Error(check.reason ?? "That nation name is not available");
     }
   }
+
+  const siblingLayers =
+    layer.countryId && (input.fillColor || trimmedName)
+      ? await db.mapLayer.findMany({
+          where: {
+            realmId,
+            layerType: "political",
+            countryId: layer.countryId,
+            isActive: true,
+            id: { not: layer.id },
+          },
+          select: { id: true, properties: true },
+        })
+      : [];
 
   const nextProps = asProps(layer.properties);
   if (input.fillColor) {
@@ -115,46 +162,52 @@ export async function syncNationIdentityFromMap(
 
   const summaryParts: string[] = [];
   if (trimmedName) summaryParts.push(`renamed to "${trimmedName}"`);
-  if (input.flag !== undefined) summaryParts.push("updated flag");
+  if (normalizedFlag !== undefined) summaryParts.push("updated flag");
   if (input.fillColor) summaryParts.push(`recoloured to ${input.fillColor}`);
   const summary =
     summaryParts.length > 0
       ? `Updated ${layer.displayName ?? layer.featureId}: ${summaryParts.join(", ")}`
       : `Updated ${layer.displayName ?? layer.featureId}`;
 
-  const result = await withMapChange(
+  const touchedRefs = [
+    { table: "MapLayer" as const, id: layer.id },
+    ...siblingLayers.map((sib) => ({ table: "MapLayer" as const, id: sib.id })),
+  ];
+
+  const { result } = await withMapChange(
     db,
     {
       realmId,
       userId,
       countryId: layer.countryId,
-      kind: "border",
+      kind: "shape",
       summary,
     },
-    [{ table: "MapLayer", id: layer.id }],
+    touchedRefs,
     async () => {
       let finalName = trimmedName ?? layer.country?.name ?? layer.displayName ?? layer.featureId;
       let finalSlug = layer.country?.slug ?? null;
       let finalFlag = layer.country?.flag ?? null;
 
       await db.$transaction(async (tx) => {
-        if (layer.country) {
+        // Defer live Country / NationalIdentity writes while editing inside a private map_draft realm.
+        if (!inDraft && layer.country) {
           if (trimmedName && trimmedName !== layer.country.name) {
             const renamed = await renameCountryInTx(
               tx,
               { id: layer.country.id, slug: layer.country.slug },
               trimmedName,
-              input.flag !== undefined ? { flag: input.flag } : {}
+              normalizedFlag !== undefined ? { flag: normalizedFlag } : {}
             );
             finalName = renamed.name;
             finalSlug = renamed.slug;
-            if (input.flag !== undefined) finalFlag = input.flag;
-          } else if (input.flag !== undefined) {
+            if (normalizedFlag !== undefined) finalFlag = normalizedFlag;
+          } else if (normalizedFlag !== undefined) {
             await tx.country.update({
               where: { id: layer.country.id },
-              data: { flag: input.flag },
+              data: { flag: normalizedFlag },
             });
-            finalFlag = input.flag;
+            finalFlag = normalizedFlag;
           }
         }
 
@@ -166,18 +219,8 @@ export async function syncNationIdentityFromMap(
           },
         });
 
-        // If the country owns additional political shapes in the same realm, keep their colour synced too
-        if (layer.countryId && input.fillColor) {
-          const siblingLayers = await tx.mapLayer.findMany({
-            where: {
-              realmId,
-              layerType: "political",
-              countryId: layer.countryId,
-              isActive: true,
-              id: { not: layer.id },
-            },
-            select: { id: true, properties: true },
-          });
+        // If the country owns additional political shapes in the same realm, keep their colour/name synced too
+        if (input.fillColor && siblingLayers.length > 0) {
           for (const sib of siblingLayers) {
             const sibProps = asProps(sib.properties);
             sibProps.fill = input.fillColor;

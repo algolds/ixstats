@@ -56,6 +56,7 @@ export function RealmWaterRoutesTab({
     void utils.geoFeatures.listRealmWaterAndRoutes.invalidate();
     void utils.geoEditor.mapHistory.invalidate();
     void utils.geoEditor.mapUndoState.invalidate();
+    void utils.transport?.getAllRoutesGeoJSON?.invalidate();
   };
 
   const addRiver = api.geoFeatures.createRealmRiver.useMutation({
@@ -85,9 +86,27 @@ export function RealmWaterRoutesTab({
     },
     onError: (e) => notify.error("Could not add route", e.message),
   });
-  const delRiver = api.geoFeatures.deleteRealmRiver.useMutation({ onSuccess: refresh });
-  const delLake = api.geoFeatures.deleteRealmLake.useMutation({ onSuccess: refresh });
-  const delRoute = api.geoFeatures.deleteRealmRoute.useMutation({ onSuccess: refresh });
+  const delRiver = api.geoFeatures.deleteRealmRiver.useMutation({
+    onSuccess: () => {
+      refresh();
+      notify.success("Deleted realm river");
+    },
+    onError: (e) => notify.error("Could not delete river", e.message),
+  });
+  const delLake = api.geoFeatures.deleteRealmLake.useMutation({
+    onSuccess: () => {
+      refresh();
+      notify.success("Deleted realm lake");
+    },
+    onError: (e) => notify.error("Could not delete lake", e.message),
+  });
+  const delRoute = api.geoFeatures.deleteRealmRoute.useMutation({
+    onSuccess: () => {
+      refresh();
+      notify.success("Deleted realm route");
+    },
+    onError: (e) => notify.error("Could not delete route", e.message),
+  });
 
   const geomReady = kind === "lake" ? !!closedPolygon(sketchPoints) : !!lineGeometry(sketchPoints);
 

@@ -65,7 +65,7 @@ describe("Batch 4 WikiOS live embeds & placeholder parsing", () => {
         height={420}
       />
     );
-    const frame = screen.getByTitle("Aurelia Atlas — interactive map");
+    const frame = screen.getByTitle("Aurelia Atlas · interactive map");
     expect(frame.tagName).toBe("IFRAME");
     expect(frame).toHaveAttribute(
       "src",

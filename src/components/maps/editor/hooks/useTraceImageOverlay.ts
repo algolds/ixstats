@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ImageSource, Map as MapLibreMap } from "maplibre-gl";
 
 const TRACE_SOURCE = "editor-trace-image-source";
@@ -14,6 +14,17 @@ export interface TraceImageState {
   /** 0 to 1 */
   opacity: number;
   visible: boolean;
+}
+
+function clampBounds(bounds: [number, number, number, number]): [number, number, number, number] | null {
+  const [rawW, rawS, rawE, rawN] = bounds;
+  if (![rawW, rawS, rawE, rawN].every(Number.isFinite)) return null;
+  const w = Math.max(-180, Math.min(180, rawW));
+  const e = Math.max(-180, Math.min(180, rawE));
+  const s = Math.max(-85, Math.min(85, rawS));
+  const n = Math.max(-85, Math.min(85, rawN));
+  if (w >= e || s >= n) return null;
+  return [w, s, e, n];
 }
 
 /** Converts [west, south, east, north] to MapLibre's 4 corners: top-left, top-right, bottom-right, bottom-left. */
@@ -31,12 +42,19 @@ export function boundsToImageCorners(
 
 /**
  * Renders a user-uploaded reference image aligned to globe coordinates underneath the map editor's drawing layers,
- * with live opacity and bounds controls for tracing over external maps.
+ * splitting live opacity/bounds updates from layer teardown so sliders never flicker.
  */
 export function useTraceImageOverlay(
   map: MapLibreMap | null | undefined,
   trace: TraceImageState | null
 ) {
+  const traceRef = useRef(trace);
+  traceRef.current = trace;
+
+  const isVisible = Boolean(trace && trace.visible);
+  const traceUrl = trace?.url ?? null;
+
+  // Effect 1: layer lifecycle (mount/unmount + style reloads)
   useEffect(() => {
     if (!map) return;
 
@@ -49,35 +67,51 @@ export function useTraceImageOverlay(
       }
     };
 
-    if (!trace || !trace.visible) {
+    if (!isVisible || !traceUrl) {
       cleanup();
       return;
     }
 
-    const sync = () => {
-      const coordinates = boundsToImageCorners(trace.bounds);
-      const existing = map.getSource(TRACE_SOURCE) as ImageSource | undefined;
-      if (existing) {
-        existing.updateImage({ url: trace.url, coordinates });
-        if (map.getLayer(TRACE_LAYER)) {
-          map.setPaintProperty(TRACE_LAYER, "raster-opacity", trace.opacity);
-        }
-        return;
+    const mount = () => {
+      const cur = traceRef.current;
+      if (!cur || !cur.visible || !map.isStyleLoaded()) return;
+      const valid = clampBounds(cur.bounds);
+      if (!valid) return;
+      const coordinates = boundsToImageCorners(valid);
+      if (!map.getSource(TRACE_SOURCE)) {
+        map.addSource(TRACE_SOURCE, { type: "image", url: cur.url, coordinates });
       }
-      map.addSource(TRACE_SOURCE, { type: "image", url: trace.url, coordinates });
-      map.addLayer({
-        id: TRACE_LAYER,
-        type: "raster",
-        source: TRACE_SOURCE,
-        paint: { "raster-opacity": trace.opacity, "raster-fade-duration": 0 },
-      });
+      if (!map.getLayer(TRACE_LAYER)) {
+        map.addLayer({
+          id: TRACE_LAYER,
+          type: "raster",
+          source: TRACE_SOURCE,
+          paint: { "raster-opacity": cur.opacity, "raster-fade-duration": 0 },
+        });
+      }
     };
 
-    if (map.isStyleLoaded()) sync();
-    map.on("styledata", sync);
+    mount();
+    map.on("styledata", mount);
     return () => {
-      map.off("styledata", sync);
+      map.off("styledata", mount);
       cleanup();
     };
+  }, [map, isVisible, traceUrl]);
+
+  // Effect 2: live bounds & opacity updates without tearing down the raster layer
+  useEffect(() => {
+    if (!map || !trace || !trace.visible || !map.isStyleLoaded()) return;
+    const valid = clampBounds(trace.bounds);
+    if (!valid) return;
+    try {
+      const existing = map.getSource(TRACE_SOURCE) as ImageSource | undefined;
+      existing?.updateImage({ url: trace.url, coordinates: boundsToImageCorners(valid) });
+      if (map.getLayer(TRACE_LAYER)) {
+        map.setPaintProperty(TRACE_LAYER, "raster-opacity", trace.opacity);
+      }
+    } catch {
+      // Ignore while style reloads
+    }
   }, [map, trace]);
 }

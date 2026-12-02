@@ -59,8 +59,9 @@ interface TileParams {
  * this build's tile, not stored under that URL. Tiles are rendered once per version and format and served from the
  * disk cache after that (tile-cache.ts).
  */
-export async function GET(_request: NextRequest, { params }: { params: Promise<TileParams> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<TileParams> }) {
   const { realm, version, format, layer, z, x, y } = await params;
+  const previewToken = request.nextUrl?.searchParams?.get("preview") ?? undefined;
   const [zn, xn, yn, mapVersion] = [digits(z), digits(x), digits(y), parseMapVersion(version)];
   // `<layer>.flat` asks for the layer's Plate Carrée tile (flat maps)
   const key = parseTileLayerKey(layer);
@@ -73,7 +74,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<T
     return notFound();
   }
   try {
-    const target = await resolveTileRealm(realm);
+    const target = await resolveTileRealm(realm, previewToken);
     if (!target) return notFound();
     const tile = await getTile(
       [target.id, mapVersion, tileLayerKey(key.layer, key.flat), zn, xn, yn],

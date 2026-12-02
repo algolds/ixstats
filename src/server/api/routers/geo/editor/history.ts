@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
-import { realmScopeInput } from "~/lib/realms/realm-ids";
+import { MAP_DRAFT_REALM_STATUS, realmScopeInput } from "~/lib/realms/realm-ids";
 import { viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
 import type { RealmActor } from "~/server/modules/realms/realms.access";
@@ -19,24 +19,46 @@ type Ctx = Parameters<typeof viewerRealmId>[0] & {
   auth?: { userId?: string | null } | null;
 };
 
-/** Who is asking: the realm, whether they edit its map, and their own nation and Clerk id. */
+/** Who is asking: the realm, whether they edit its map, whether the realm is frozen, and their own nation. */
 async function viewer(ctx: Ctx, realm?: string) {
   const realmId = await viewerRealmId(ctx, realm);
   const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
-  const access = await realmMapAccess(ctx.db, actor, realmId);
   const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? null;
   if (!userId) throw new TRPCError({ code: "UNAUTHORIZED" });
+  const [access, realmRow, ownedCountry] = await Promise.all([
+    realmMapAccess(ctx.db, actor, realmId),
+    ctx.db.realm.findUnique({
+      where: { id: realmId },
+      select: { status: true },
+    }),
+    actor?.id
+      ? ctx.db.country.findFirst({
+          where: { realmId, ownerUserId: actor.id },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  let isReadOnly = realmRow?.status === "archived";
+  if (!isReadOnly && realmRow?.status === MAP_DRAFT_REALM_STATUS) {
+    const draft = await ctx.db.mapDraft?.findUnique({
+      where: { draftRealmId: realmId },
+      select: { status: true },
+    });
+    if (!draft || draft.status !== "open") isReadOnly = true;
+  }
+  const ownedCountryId = ownedCountry?.id ?? (ctx.user?.countryId ?? null);
   return {
     realmId,
     userId,
     isRealmEditor: access.canEdit,
-    canRevertOthers: access.mapPowers ? access.mapPowers.map_revert : access.canEdit,
-    countryId: ctx.user?.countryId ?? null,
+    isReadOnly,
+    canRevertOthers: !isReadOnly && (access.mapPowers ? access.mapPowers.map_revert : access.canEdit),
+    countryId: ownedCountryId,
   };
 }
 
 const REVERT_MESSAGES = {
-  forbidden: "You can revert only your own changes",
+  forbidden: "You can revert only your own changes on your current nation",
   "already-reverted": "That change was already reverted",
   "not-found": "That change is not in this realm's history",
   "changed-outside": "Changed since outside the editor (an import or a rebuild): it can no longer be reverted safely",
@@ -77,7 +99,11 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         items: page.items.map((i) => ({
           ...i,
           byName: i.userId === v.userId ? "You" : (nameOf.get(i.userId) ?? "Someone"),
-          canRevert: !i.revertedAt && (v.canRevertOthers || i.userId === v.userId),
+          canRevert:
+            !v.isReadOnly &&
+            !i.revertedAt &&
+            (v.canRevertOthers ||
+              (i.userId === v.userId && Boolean(v.countryId && i.countryId === v.countryId))),
         })),
       };
     }),
@@ -85,6 +111,7 @@ export const geoEditorHistoryRouter = createTRPCRouter({
   /** What Undo and Redo would act on for the viewer (their own entries only). */
   mapUndoState: protectedProcedure.input(realmScopeInput).query(async ({ ctx, input }) => {
     const v = await viewer(ctx as Ctx, input.realm);
+    if (v.isReadOnly) return { undo: null, redo: null };
     return undoState(ctx.db, v.realmId, v.userId);
   }),
 
@@ -92,9 +119,17 @@ export const geoEditorHistoryRouter = createTRPCRouter({
     .input(z.object({ ...realmScopeInput.shape, entryId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const v = await viewer(ctx as Ctx, input.realm);
+      if (v.isReadOnly) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "This realm is archived or closed and its map can't be changed",
+        });
+      }
       const result = await revertMapChange(ctx.db, input.entryId, {
-        ...v,
+        realmId: v.realmId,
+        userId: v.userId,
         isRealmEditor: v.canRevertOthers,
+        ownedCountryId: v.canRevertOthers ? undefined : v.countryId,
       });
       if (result.ok) {
         await invalidateRealmMap(ctx.db, v.realmId);

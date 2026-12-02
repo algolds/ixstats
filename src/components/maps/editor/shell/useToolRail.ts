@@ -104,18 +104,25 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
 
   const pick = async (slot: ToolSlotId, chosen?: ToolVariant) => {
     if (!slotEnabled(slot, ctx)) return;
-    const next = chosen ?? lastVariant[slot];
-    setLastVariant((prev) => ({ ...prev, [slot]: next }));
-    if (slot === "shape") return startShape(next);
-    const variant = slot === "place" && !hasNation ? "label" : next;
+    const allowed = variantsFor(slot, selectionKind, hasNation, !state.isWorldMode);
+    if (chosen && allowed.length > 0 && !allowed.some((v) => v.id === chosen)) return;
+    const fallback = allowed[0]?.id ?? lastVariant[slot];
+    const next =
+      chosen ?? (allowed.some((v) => v.id === lastVariant[slot]) ? lastVariant[slot] : fallback);
+    if (slot === "shape") {
+      setLastVariant((prev) => ({ ...prev, [slot]: next }));
+      return startShape(next);
+    }
+    const nextVariant = slot === "place" && !hasNation ? "label" : next;
     if (!(await confirmDropDraft(state))) return;
+    setLastVariant((prev) => ({ ...prev, [slot]: nextVariant }));
     if (inShape) state.handleExitBorderEdit();
-    if (variant === "label") {
+    if (nextVariant === "label") {
       editor.setMode("view");
       if (labels.canLabel) labels.onPlaceLabel();
       return;
     }
-    const mode = editorModeFor(slot, variant);
+    const mode = editorModeFor(slot, nextVariant);
     if (mode) editor.setMode(mode);
   };
 
