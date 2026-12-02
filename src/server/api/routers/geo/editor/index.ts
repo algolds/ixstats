@@ -9,8 +9,10 @@
  *  - linkage:    feature ↔ country linking, feature properties, linkage validation/repair
  *  - queue:      edit-request review queue (approve/reject) and per-country edit history
  *  - borders:    border editor sessions, drafts, submit, split/merge
- *  - mapImport:  background realm map imports (PNG, SVG, GeoJSON), dry runs, apply and rollback
- *  - history:    the realm map's change log and guarded revert
+ *  - mapImport:   background realm map imports (PNG, SVG, GeoJSON), dry runs, apply and rollback
+ *  - history:     the realm map's change log and guarded revert
+ *  - drafts:      named private realm map drafts, preview links, three-way merge & publish
+ *  - checkpoints: full realm map snapshots (10 max), revertable restore & compare-over-time
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { geoEditorLinkageRouter } from "./linkage";
@@ -18,11 +20,15 @@ import { geoEditorQueueRouter } from "./queue";
 import { geoEditorBordersRouter } from "./borders";
 import { geoEditorMapImportRouter } from "./map-import";
 import { geoEditorHistoryRouter } from "./history";
+import { geoEditorDraftsRouter } from "./drafts";
+import { geoEditorCheckpointsRouter } from "./checkpoints";
 
 export const geoEditorRouter = mergeRouters(
   geoEditorLinkageRouter,
   geoEditorQueueRouter,
   geoEditorBordersRouter,
   geoEditorMapImportRouter,
-  geoEditorHistoryRouter
+  geoEditorHistoryRouter,
+  geoEditorDraftsRouter,
+  geoEditorCheckpointsRouter
 );
