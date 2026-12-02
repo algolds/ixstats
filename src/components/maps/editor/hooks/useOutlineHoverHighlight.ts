@@ -12,17 +12,23 @@ const SOURCE = { nation: "source-political", feature: "source-overlay-subdivisio
  * ponytail: points (cities, places) skip the highlight; add a ring layer if admins ask for it.
  */
 export function useOutlineHoverHighlight(getMap: () => MapLibreMap | null | undefined): OutlineHover {
-  const lit = useRef<{ source: string; id: string | number } | null>(null);
+  const lit = useRef<{ source: string; id: string | number; featureId: string } | null>(null);
   const getMapRef = useRef(getMap);
-  getMapRef.current = getMap;
+  useEffect(() => {
+    getMapRef.current = getMap;
+  }, [getMap]);
 
   const setHover: OutlineHover = useCallback((target) => {
     const map = getMapRef.current();
     if (!map) return;
-    if (lit.current && map.getSource(lit.current.source)) map.setFeatureState(lit.current, { hover: false });
+    const source = target ? SOURCE[target.kind] : null;
+    // Already lit: the whole-source query below is the expensive part of a hover
+    if (target && lit.current?.source === source && lit.current.featureId === target.featureId) return;
+    if (lit.current && map.getSource(lit.current.source)) {
+      map.setFeatureState({ source: lit.current.source, id: lit.current.id }, { hover: false });
+    }
     lit.current = null;
-    if (!target) return;
-    const source = SOURCE[target.kind];
+    if (!target || !source) return;
     if (!map.getSource(source)) return;
     const filter: FilterSpecification = [
       "any",
@@ -31,8 +37,8 @@ export function useOutlineHoverHighlight(getMap: () => MapLibreMap | null | unde
     ];
     const id = map.querySourceFeatures(source, { filter })[0]?.id;
     if (id === undefined) return;
-    lit.current = { source, id };
-    map.setFeatureState(lit.current, { hover: true });
+    lit.current = { source, id, featureId: target.featureId };
+    map.setFeatureState({ source, id }, { hover: true });
   }, []);
 
   useEffect(() => () => setHover(null), [setHover]);

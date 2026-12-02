@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import type { MapNote } from "~/lib/maps/map-notes";
@@ -45,16 +45,21 @@ function useMapNotesCanvasOverlay(
       })),
     };
 
+    // styledata fires often; the source already holds this data once it is pushed
+    let pushed = false;
+
     const sync = () => {
       if (!map.isStyleLoaded()) return;
       const existing = map.getSource(NOTES_SOURCE_ID) as
         | { setData: (fc: GeoJSON.FeatureCollection) => void }
         | undefined;
       if (existing) {
-        existing.setData(data);
+        if (!pushed) existing.setData(data);
+        pushed = true;
         return;
       }
       if (pinned.length === 0) return;
+      pushed = true;
       const warningColor = cssToken("--color-warning", "hsl(38 92% 50%)");
       const surfaceColor = cssToken("--color-surface", "#ffffff");
       map.addSource(NOTES_SOURCE_ID, { type: "geojson", data });
@@ -117,11 +122,11 @@ export function useEditorCollab({
 
   useMapNotesCanvasOverlay(isWorldMode && canEdit ? map : null, openNotes);
 
-  const getMapCenter = useCallback((): [number, number] | null => {
+  const getMapCenter = (): [number, number] | null => {
     const c = map?.getCenter()?.wrap();
     if (!c) return null;
     return [Math.round(c.lng * 1e4) / 1e4, Math.round(c.lat * 1e4) / 1e4];
-  }, [map]);
+  };
 
   const activeLock = presence.reshapeLockFor(
     selectedNation?.featureId ?? null,

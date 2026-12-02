@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { FeatureCollection } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -94,15 +94,12 @@ export function useEditorDrafts({
     focusedConflictKey: overlays.conflict?.focusedKey ?? null,
   });
 
-  const navigateToRealm = useCallback(
-    (targetSlug: string) => {
-      const next = new URLSearchParams(searchParams.toString());
-      next.set("realm", targetSlug);
-      next.delete("preview");
-      router.push(`${pathname}?${next.toString()}`);
-    },
-    [pathname, router, searchParams]
-  );
+  const navigateToRealm = (targetSlug: string) => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("realm", targetSlug);
+    next.delete("preview");
+    router.push(`${pathname}?${next.toString()}`);
+  };
 
   const discard = api.geoEditor.discardDraft.useMutation({
     onSuccess: () => {
@@ -113,30 +110,24 @@ export function useEditorDrafts({
     onError: (err) => notify.error("Could not discard draft", err.message),
   });
 
-  const openSheet = useCallback((tab: DraftsSheetTab) => {
+  const openSheet = (tab: DraftsSheetTab) => {
     setSheet({ open: true, tab });
-  }, []);
+  };
 
-  const handleCompareOverlay = useCallback(
-    (overlay: FeatureCollection | null, label: string | null) => {
-      setOverlays((prev) => ({
-        ...prev,
-        comparingLive: false,
-        compare: overlay && label ? { geo: overlay, label } : null,
-      }));
-    },
-    []
-  );
+  const handleCompareOverlay = (overlay: FeatureCollection | null, label: string | null) => {
+    setOverlays((prev) => ({
+      ...prev,
+      comparingLive: false,
+      compare: overlay && label ? { geo: overlay, label } : null,
+    }));
+  };
 
-  const handleConflictOverlay = useCallback(
-    (overlay: FeatureCollection | null, focusedKey: string | null) => {
-      setOverlays((prev) => ({
-        ...prev,
-        conflict: overlay ? { geo: overlay, focusedKey } : null,
-      }));
-    },
-    []
-  );
+  const handleConflictOverlay = (overlay: FeatureCollection | null, focusedKey: string | null) => {
+    setOverlays((prev) => ({
+      ...prev,
+      conflict: overlay ? { geo: overlay, focusedKey } : null,
+    }));
+  };
 
   const banner = (
     <>

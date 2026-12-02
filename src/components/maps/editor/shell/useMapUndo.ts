@@ -34,12 +34,12 @@ export function useMapUndo({ savedAt, onFit, onStepped }: MapUndoOptions) {
   }, [savedAt, utils]);
 
   const step = api.geoEditor.revertMapChange.useMutation({
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       invalidateMapViews(utils, { list: true });
-      void utils.geoEditor.mapUndoState.invalidate();
-      void utils.geoEditor.mapHistory.invalidate();
       onStepped();
       if (result.bbox) onFit(result.bbox);
+      // Awaited so the mutation stays pending (and `busy` stays true) until the next target is known
+      await Promise.all([utils.geoEditor.mapUndoState.invalidate(), utils.geoEditor.mapHistory.invalidate()]);
     },
   });
 

@@ -228,7 +228,7 @@ export function useSubdivisionDraw({
       }
 
       const isUndo =
-        e.key === "Backspace" || e.key === "Delete" || (e.key === "z" && (e.ctrlKey || e.metaKey));
+        e.key === "Backspace" || e.key === "Delete" || (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey));
 
       if (isUndo && drawVerticesRef.current.length > 0) {
         e.preventDefault();

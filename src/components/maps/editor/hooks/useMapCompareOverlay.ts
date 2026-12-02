@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { FeatureCollection } from "geojson";
-import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 
 const COMPARE_SOURCE = "editor-compare-borders-source";
 const COMPARE_LINE = "editor-compare-borders-line";
@@ -17,6 +17,11 @@ function cssColor(varName: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
   const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
   return val || fallback;
+}
+
+function conflictFilter(side: "live" | "draft", focusedKey: string | null): FilterSpecification {
+  const bySide: FilterSpecification = ["==", ["get", "side"], side];
+  return focusedKey ? ["all", bySide, ["==", ["get", "conflictKey"], focusedKey]] : bySide;
 }
 
 function removeLayerSafe(map: MapLibreMap, id: string) {
@@ -55,21 +60,20 @@ export function useMapCompareOverlay({
   conflictGeoJSON = null,
   focusedConflictKey = null,
 }: CompareOverlayOptions) {
+  const focusRef = useRef(focusedConflictKey);
+
+  useEffect(() => {
+    focusRef.current = focusedConflictKey;
+    if (!map || !map.getLayer(CONFLICT_LIVE) || !map.getLayer(CONFLICT_DRAFT)) return;
+    map.setFilter(CONFLICT_LIVE, conflictFilter("live", focusedConflictKey));
+    map.setFilter(CONFLICT_DRAFT, conflictFilter("draft", focusedConflictKey));
+  }, [map, focusedConflictKey]);
+
   useEffect(() => {
     if (!map) return;
-    let lastFilterKey: string | null | undefined = undefined;
-
-    const applyConflictFilters = () => {
-      if (!map.getLayer(CONFLICT_LIVE) || !map.getLayer(CONFLICT_DRAFT)) return;
-      if (lastFilterKey === focusedConflictKey) return;
-      lastFilterKey = focusedConflictKey;
-      const focusFilter = focusedConflictKey
-        ? (side: "live" | "draft") =>
-            ["all", ["==", ["get", "side"], side], ["==", ["get", "conflictKey"], focusedConflictKey]] as const
-        : (side: "live" | "draft") => ["==", ["get", "side"], side] as const;
-      map.setFilter(CONFLICT_LIVE, focusFilter("live") as never);
-      map.setFilter(CONFLICT_DRAFT, focusFilter("draft") as never);
-    };
+    // The data objects the sources already hold: styledata fires often and must not re-upload them
+    let pushedCompare: FeatureCollection | undefined;
+    let pushedConflict: FeatureCollection | undefined;
 
     const sync = () => {
       // Use a saturated semantic tint/info token (not `--color-accent`, which is a faint 8% hover fill).
@@ -80,8 +84,10 @@ export function useMapCompareOverlay({
       const compareData = compareGeoJSON ?? EMPTY_FC;
       const existingCompare = map.getSource(COMPARE_SOURCE) as GeoJSONSource | undefined;
       if (existingCompare) {
-        existingCompare.setData(compareData);
+        if (pushedCompare !== compareData) existingCompare.setData(compareData);
+        pushedCompare = compareData;
       } else if (compareGeoJSON) {
+        pushedCompare = compareData;
         map.addSource(COMPARE_SOURCE, { type: "geojson", data: compareData });
         map.addLayer({
           id: COMPARE_LINE,
@@ -99,15 +105,16 @@ export function useMapCompareOverlay({
       const conflictData = conflictGeoJSON ?? EMPTY_FC;
       const existingConflict = map.getSource(CONFLICT_SOURCE) as GeoJSONSource | undefined;
       if (existingConflict) {
-        existingConflict.setData(conflictData);
+        if (pushedConflict !== conflictData) existingConflict.setData(conflictData);
+        pushedConflict = conflictData;
       } else if (conflictGeoJSON && conflictGeoJSON.features.length > 0) {
-        lastFilterKey = undefined;
+        pushedConflict = conflictData;
         map.addSource(CONFLICT_SOURCE, { type: "geojson", data: conflictData });
         map.addLayer({
           id: CONFLICT_LIVE,
           type: "line",
           source: CONFLICT_SOURCE,
-          filter: ["==", ["get", "side"], "live"],
+          filter: conflictFilter("live", focusRef.current),
           paint: {
             "line-color": liveColor,
             "line-width": 2.5,
@@ -119,7 +126,7 @@ export function useMapCompareOverlay({
           id: CONFLICT_DRAFT,
           type: "line",
           source: CONFLICT_SOURCE,
-          filter: ["==", ["get", "side"], "draft"],
+          filter: conflictFilter("draft", focusRef.current),
           paint: {
             "line-color": draftColor,
             "line-width": 3,
@@ -127,8 +134,6 @@ export function useMapCompareOverlay({
           },
         });
       }
-
-      applyConflictFilters();
     };
 
     if (map.isStyleLoaded()) sync();
@@ -142,5 +147,5 @@ export function useMapCompareOverlay({
       removeLayerSafe(map, CONFLICT_DRAFT);
       removeSourceSafe(map, CONFLICT_SOURCE);
     };
-  }, [map, compareGeoJSON, conflictGeoJSON, focusedConflictKey]);
+  }, [map, compareGeoJSON, conflictGeoJSON]);
 }

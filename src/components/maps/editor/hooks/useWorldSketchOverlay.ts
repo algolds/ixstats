@@ -56,7 +56,10 @@ export function useWorldSketchOverlay(
   onAddPoint: (coord: [number, number]) => void
 ) {
   const dataRef = useRef<FeatureCollection>(buildSketchGeoJSON(points, kind));
-  dataRef.current = buildSketchGeoJSON(points, kind);
+  // Declared before the effects that read it, so it is current by the time they run
+  useEffect(() => {
+    dataRef.current = buildSketchGeoJSON(points, kind);
+  }, [points, kind]);
   const shouldShow = active || points.length > 0;
 
   useEffect(() => {
@@ -152,7 +155,7 @@ export function useWorldSketchOverlay(
     if (!map || !shouldShow || !map.isStyleLoaded()) return;
     try {
       const src = map.getSource(SKETCH_SOURCE) as GeoJSONSource | undefined;
-      src?.setData(dataRef.current);
+      if (src) src.setData(dataRef.current);
     } catch {
       // Ignore while style reloads
     }

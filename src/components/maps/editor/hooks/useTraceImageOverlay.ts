@@ -49,10 +49,17 @@ export function useTraceImageOverlay(
   trace: TraceImageState | null
 ) {
   const traceRef = useRef(trace);
-  traceRef.current = trace;
+  // What the image source last downloaded: url and corners, so opacity ticks never re-fetch the image
+  const pushedImageRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    traceRef.current = trace;
+  }, [trace]);
 
   const isVisible = Boolean(trace && trace.visible);
   const traceUrl = trace?.url ?? null;
+  const boundsKey = trace ? trace.bounds.join(",") : null;
+  const opacity = trace?.opacity;
 
   // Effect 1: layer lifecycle (mount/unmount + style reloads)
   useEffect(() => {
@@ -80,6 +87,7 @@ export function useTraceImageOverlay(
       const coordinates = boundsToImageCorners(valid);
       if (!map.getSource(TRACE_SOURCE)) {
         map.addSource(TRACE_SOURCE, { type: "image", url: cur.url, coordinates });
+        pushedImageRef.current = `${cur.url}|${valid.join(",")}`;
       }
       if (!map.getLayer(TRACE_LAYER)) {
         map.addLayer({
@@ -99,19 +107,31 @@ export function useTraceImageOverlay(
     };
   }, [map, isVisible, traceUrl]);
 
-  // Effect 2: live bounds & opacity updates without tearing down the raster layer
+  // Effect 2: new url or bounds re-point the image source; nothing else touches it
   useEffect(() => {
-    if (!map || !trace || !trace.visible || !map.isStyleLoaded()) return;
-    const valid = clampBounds(trace.bounds);
+    const cur = traceRef.current;
+    if (!map || !cur || !cur.visible || !map.isStyleLoaded()) return;
+    const valid = clampBounds(cur.bounds);
     if (!valid) return;
+    const imageKey = `${cur.url}|${valid.join(",")}`;
+    if (pushedImageRef.current === imageKey) return;
     try {
       const existing = map.getSource(TRACE_SOURCE) as ImageSource | undefined;
-      existing?.updateImage({ url: trace.url, coordinates: boundsToImageCorners(valid) });
-      if (map.getLayer(TRACE_LAYER)) {
-        map.setPaintProperty(TRACE_LAYER, "raster-opacity", trace.opacity);
-      }
+      if (!existing) return;
+      existing.updateImage({ url: cur.url, coordinates: boundsToImageCorners(valid) });
+      pushedImageRef.current = imageKey;
     } catch {
       // Ignore while style reloads
     }
-  }, [map, trace]);
+  }, [map, isVisible, traceUrl, boundsKey]);
+
+  // Effect 3: opacity is a paint property only
+  useEffect(() => {
+    if (!map || !isVisible || opacity === undefined || !map.isStyleLoaded()) return;
+    try {
+      if (map.getLayer(TRACE_LAYER)) map.setPaintProperty(TRACE_LAYER, "raster-opacity", opacity);
+    } catch {
+      // Ignore while style reloads
+    }
+  }, [map, isVisible, opacity]);
 }

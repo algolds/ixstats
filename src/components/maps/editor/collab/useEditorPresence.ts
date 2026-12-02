@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { EditorPresenceEntry, MapPresenceEvent } from "~/lib/maps/map-update-bus";
+import { useEffect, useRef } from "react";
+import type { MapPresenceEvent } from "~/lib/maps/map-update-bus";
 import { api } from "~/trpc/react";
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -79,20 +79,17 @@ export function useEditorPresence({
   enabled = true,
 }: UseEditorPresenceOptions) {
   const utils = api.useUtils();
-  const [liveEditors, setLiveEditors] = useState<EditorPresenceEntry[] | null>(null);
-  const realmIdRef = useRef<string | null>(null);
-  const selfUserIdRef = useRef<string | null>(null);
 
-  const { data: initial } = api.geoEditor.listEditorPresence.useQuery(
+  // The roster lives in the query cache, keyed by realm: heartbeats and SSE events write into it, so a realm change
+  // starts from that realm's own entry instead of the last realm's list.
+  const { data: presence } = api.geoEditor.listEditorPresence.useQuery(
     { realm },
     { enabled, staleTime: 10_000 }
   );
 
   const heartbeat = api.geoEditor.editorPresenceHeartbeat.useMutation({
-    onSuccess: (res) => {
-      realmIdRef.current = res.realmId;
-      selfUserIdRef.current = res.selfUserId;
-      setLiveEditors(res.editors);
+    onSuccess: (res, variables) => {
+      utils.geoEditor.listEditorPresence.setData({ realm: variables.realm }, res);
     },
   });
 
@@ -104,13 +101,6 @@ export function useEditorPresence({
     heartbeatRef.current = heartbeat.mutate;
     leaveRef.current = leave.mutate;
   }, [heartbeat.mutate, leave.mutate]);
-
-  useEffect(() => {
-    if (initial) {
-      realmIdRef.current = initial.realmId;
-      selfUserIdRef.current = initial.selfUserId;
-    }
-  }, [initial]);
 
   // Immediate heartbeat on selection/reshape change + periodic 15s refresh
   useEffect(() => {
@@ -147,11 +137,10 @@ export function useEditorPresence({
       return subscribeCollabStream(
         url,
         (parsed) => {
-          if (!realmIdRef.current || parsed.realmId !== realmIdRef.current) return;
-          const selfId = selfUserIdRef.current;
-          setLiveEditors(
-            selfId ? parsed.editors.filter((e) => e.userId !== selfId) : parsed.editors
-          );
+          utils.geoEditor.listEditorPresence.setData({ realm }, (prev) => {
+            if (!prev || parsed.realmId !== prev.realmId) return prev;
+            return { ...prev, editors: parsed.editors.filter((e) => e.userId !== prev.selfUserId) };
+          });
         },
         () => {
           void utils.geoEditor.listMapNotes.invalidate();
@@ -162,15 +151,8 @@ export function useEditorPresence({
     }
   }, [enabled, realm, utils]);
 
-  const coEditors = useMemo(
-    () => liveEditors ?? initial?.editors ?? [],
-    [liveEditors, initial?.editors]
-  );
-
-  const activeReshapers = useMemo(
-    () => coEditors.filter((e) => e.reshaping),
-    [coEditors]
-  );
+  const coEditors = presence?.editors ?? [];
+  const activeReshapers = coEditors.filter((e) => e.reshaping);
 
   const reshapeLockFor = (targetFeatureId: string | null, targetCountryId: string | null) =>
     activeReshapers.find(
