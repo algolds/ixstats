@@ -1,16 +1,11 @@
 "use client";
 
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Label } from "~/components/ui/label";
 import { OptionSelect } from "~/components/maps/shared/OptionSelect";
 import { api } from "~/trpc/react";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
-import type {
-  CityFormData,
-  POIFormData,
-  SubdivisionFormData,
-} from "~/hooks/map-editor/editor-types";
+import type { CityFormData, POIFormData, SubdivisionFormData } from "~/hooks/map-editor/editor-types";
 import {
   FEATURE_FIELDS,
   pickFieldValues,
@@ -22,6 +17,7 @@ import { WikiLinkWizard } from "../WikiLinkWizard";
 import { getFeatureIcon } from "../components/featureTypeIcons";
 import type { MapEditorInstance } from "../types/editor-state";
 import { FeatureFields } from "./FeatureFields";
+import { InspectorHeader } from "./InspectorHeader";
 
 const TITLES: Record<FormKind, string> = {
   city: "New city",
@@ -46,7 +42,15 @@ function placementForm(editor: MapEditorInstance, kind: FormKind) {
     lake: [editor.lakeForm, (p: FieldValues) => editor.setLakeForm((f) => ({ ...f, ...p }))],
   } as const;
   const [form, patch] = forms[kind];
-  return { form: form as object & { name?: string; wikiPageTitle?: string; wikiSource?: string | null; subdivisionId?: string }, patch };
+  return {
+    form: form as object & {
+      name?: string;
+      wikiPageTitle?: string;
+      wikiSource?: string | null;
+      subdivisionId?: string;
+    },
+    patch,
+  };
 }
 
 const SUBMIT: Record<FormKind, (editor: MapEditorInstance) => void> = {
@@ -81,7 +85,10 @@ function TerrainSummary({ coords }: { coords: [number, number] }) {
 export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance; kind: FormKind }) {
   const { form, patch } = placementForm(editor, kind);
   const coords = editor.pendingCoordinates;
-  const blocker = placementBlocker(kind, form, { coordinates: coords, geometry: editor.pendingGeometry });
+  const blocker = placementBlocker(kind, form, {
+    coordinates: coords,
+    geometry: editor.pendingGeometry,
+  });
   const regions = editor.allFeatures.filter((f) => f.type === "subdivision");
   const Icon = getFeatureIcon(kind);
   const cancel = () => {
@@ -90,11 +97,9 @@ export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance
   };
 
   return (
-    <Card content="input" className="m-3">
-      <CardHeader>
-        <CardTitle icon={<Icon />}>{TITLES[kind]}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <div>
+      <InspectorHeader icon={<Icon className="h-4 w-4" />} title={TITLES[kind]} kind="Not saved yet" onClose={cancel} />
+      <div className="space-y-3 p-3">
         {coords && <TerrainSummary coords={coords} />}
         <FeatureFields
           fields={FEATURE_FIELDS[kind]}
@@ -109,7 +114,10 @@ export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance
               aria-label="Region"
               value={form.subdivisionId ?? ""}
               onValueChange={(subdivisionId) => patch({ subdivisionId: subdivisionId || undefined })}
-              options={[{ value: "", label: "None" }, ...regions.map((r) => ({ value: r.id, label: r.name || "Untitled" }))]}
+              options={[
+                { value: "", label: "None" },
+                ...regions.map((r) => ({ value: r.id, label: r.name || "Untitled" })),
+              ]}
             />
           </div>
         )}
@@ -119,7 +127,10 @@ export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance
             value={form.wikiPageTitle}
             wikiSource={form.wikiPageTitle ? (form.wikiSource ?? undefined) : undefined}
             onChange={(wikiPageTitle, wikiSource) =>
-              patch({ wikiPageTitle: wikiPageTitle || undefined, wikiSource: wikiPageTitle ? (wikiSource ?? "ixwiki") : undefined })
+              patch({
+                wikiPageTitle: wikiPageTitle || undefined,
+                wikiSource: wikiPageTitle ? (wikiSource ?? "ixwiki") : undefined,
+              })
             }
             currentCoords={coords ?? undefined}
             placeholder="Search wiki articles…"
@@ -135,7 +146,7 @@ export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance
             Add
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

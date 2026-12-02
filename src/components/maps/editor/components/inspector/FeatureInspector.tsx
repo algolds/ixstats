@@ -1,7 +1,7 @@
 "use client";
 import { Button } from "~/components/ui/button";
 import React, { useState } from "react";
-import { Xmark as Close, OpenNewWindow as ExternalLink } from "iconoir-react";
+import { OpenNewWindow as ExternalLink } from "iconoir-react";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import { ScrubbableCoordinateInput } from "./ScrubbableCoordinateInput";
 import { GeometryActionsBar } from "./GeometryActionsBar";
@@ -19,12 +19,12 @@ import {
   type FormKind,
 } from "~/lib/maps/editor/feature-fields";
 import { FeatureFields } from "../../inspector/FeatureFields";
+import { InspectorHeader } from "../../inspector/InspectorHeader";
 import { resolveRouteBaseSpeed } from "~/lib/economy/travel-time";
 import { createUrl } from "~/lib/utils/url-utils";
 import { parseWikiSource, wikiReaderPath } from "~/lib/wiki-os/config";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
-import { Card } from "~/components/ui/card";
 
 export interface FeaturePropertyUpdates {
   name?: string;
@@ -76,6 +76,8 @@ const SPATIAL_TITLES: Partial<Record<EditorFeature["type"], string>> = {
   lake: "Hydrology & Limnology",
 };
 
+const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
 const MIN_SPEED_KMH = 5;
 const MAX_SPEED_KMH = 2000;
 
@@ -121,60 +123,7 @@ function useFeatureFields(feature: EditorFeature) {
   return [fields, setFields] as const;
 }
 
-function InspectorHeader({
-  feature,
-  name,
-  onClose,
-}: {
-  feature: EditorFeature;
-  name: string;
-  onClose?: () => void;
-}) {
-  const Icon = getFeatureIcon(feature.type);
-  return (
-    <Card className="flex items-center justify-between p-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="bg-tint-fill text-tint ring-tint/20 rounded-control flex h-8 w-8 shrink-0 items-center justify-center ring-1">
-          <Icon className="h-4 w-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className="text-label text-headline truncate leading-tight">
-              {name || "Untitled Feature"}
-            </h3>
-          </div>
-          <p className="text-label-secondary text-footnote truncate capitalize">
-            {feature.type === "subdivision" ? "Region" : feature.type}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1">
-        {onClose && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-label-secondary h-6 w-6"
-            onClick={onClose}
-            title="Deselect"
-          >
-            <Close className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-function LabeledField({
-  label,
-  id,
-  children,
-}: {
-  label: string;
-  id?: string;
-  children: React.ReactNode;
-}) {
+function LabeledField({ label, id, children }: { label: string; id?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
       <span id={id} className="text-label-secondary text-caption">
@@ -185,13 +134,7 @@ function LabeledField({
   );
 }
 
-function ElevationTerrainCard({
-  isLoading,
-  sample,
-}: {
-  isLoading: boolean;
-  sample: TerrainSample | undefined;
-}) {
+function ElevationTerrainCard({ isLoading, sample }: { isLoading: boolean; sample: TerrainSample | undefined }) {
   return (
     <div className="border-separator rounded-control space-y-2 border p-2">
       <div className="flex items-center justify-between">
@@ -246,6 +189,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
   isMutating = false,
 }: FeatureInspectorProps) {
   const [fields, setFields] = useFeatureFields(feature);
+  const FeatureIcon = getFeatureIcon(feature.type);
 
   /** Applies a change locally and persists it. */
   const commit = (local: Partial<Fields>, updates: FeaturePropertyUpdates) => {
@@ -284,8 +228,9 @@ export const FeatureInspector = React.memo(function FeatureInspector({
   return (
     <div className="text-footnote space-y-3 select-none">
       <InspectorHeader
-        feature={feature}
-        name={String(values.name ?? "")}
+        icon={<FeatureIcon className="h-4 w-4" />}
+        title={String(values.name ?? "") || "Untitled Feature"}
+        kind={feature.type === "subdivision" ? "Region" : capitalise(feature.type)}
         onClose={onClose}
       />
 
@@ -309,9 +254,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
             onStatusChange={(routeStatus) =>
               commit({ routeStatus }, { status: routeStatus as FeaturePropertyUpdates["status"] })
             }
-            onInternationalChange={(isInternational) =>
-              commit({ isInternational }, { isInternational })
-            }
+            onInternationalChange={(isInternational) => commit({ isInternational }, { isInternational })}
             onSpeedChange={handleSpeedChange}
             onEditRoute={onEditRoute}
           />
@@ -334,12 +277,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
                 disabled={isMutating}
               />
             )}
-            {coords && (
-              <ElevationTerrainCard
-                isLoading={sampleTerrain.isLoading}
-                sample={sampleTerrain.data}
-              />
-            )}
+            {coords && <ElevationTerrainCard isLoading={sampleTerrain.isLoading} sample={sampleTerrain.data} />}
           </>
         )}
       </InspectorSection>
@@ -363,9 +301,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
 
         {fields.wikiPageTitle && (
           <a
-            href={createUrl(
-              wikiReaderPath(fields.wikiPageTitle, parseWikiSource(fields.wikiSource))
-            )}
+            href={createUrl(wikiReaderPath(fields.wikiPageTitle, parseWikiSource(fields.wikiSource)))}
             target="_blank"
             rel="noreferrer"
             className="border-separator bg-fill-4 hover:bg-fill-3 text-label rounded-control text-caption flex items-center justify-center gap-2 border py-2 transition-colors"

@@ -22,6 +22,7 @@ import { InlineTextField } from "./InlineTextField";
 import { NationField } from "./NationField";
 import { TechnicalDetails } from "./TechnicalDetails";
 import { InspectorSection as Section } from "./InspectorSection";
+import { InspectorHeader } from "./InspectorHeader";
 import type { Polygon, MultiPolygon } from "geojson";
 
 interface NationInspectorProps {
@@ -43,26 +44,27 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
   const name = state.selectedCountryName || nation.displayName;
   const claimed = !!nation.countryId;
   const regionCount = editor.allFeatures.filter((f) => f.type === "subdivision").length;
-  const save = (patch: { displayName?: string; wikiPageTitle?: string | null; properties?: Record<string, string | number | boolean | null> }) =>
-    updatePropertiesMutation.mutateAsync({ featureId: nation.featureId, realm, ...patch });
+  const save = (patch: {
+    displayName?: string;
+    wikiPageTitle?: string | null;
+    properties?: Record<string, string | number | boolean | null>;
+  }) => updatePropertiesMutation.mutateAsync({ featureId: nation.featureId, realm, ...patch });
   const linked = state.countries?.find((c) => c.id === nation.countryId);
 
   return (
     <div className="pb-6">
-      <header className="flex items-center gap-3 p-3">
-        {claimed && (
-          <span className="rounded-xs relative h-6 w-9 shrink-0 overflow-hidden">
-            <UnifiedCountryFlag countryName={name} fitContainer objectFit="cover" className="h-full w-full" />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <h2 className="text-headline text-label truncate">{name}</h2>
-          <p className="text-footnote text-label-secondary flex items-center gap-2">
-            <Badge variant={claimed ? "success" : "warning"}>{claimed ? "Claimed" : "Unclaimed"}</Badge>
-            {area(featureDetails?.areaSqKm)}
-          </p>
-        </div>
-      </header>
+      <InspectorHeader
+        title={name}
+        kind={area(featureDetails?.areaSqKm) ?? ""}
+        badge={<Badge variant={claimed ? "success" : "warning"}>{claimed ? "Claimed" : "Unclaimed"}</Badge>}
+        art={
+          claimed ? (
+            <span className="relative h-6 w-9 shrink-0 overflow-hidden rounded-xs">
+              <UnifiedCountryFlag countryName={name} fitContainer objectFit="cover" className="h-full w-full" />
+            </span>
+          ) : undefined
+        }
+      />
 
       <div className="flex items-center gap-2 px-3 pb-3">
         <Button onClick={onEditShape}>Edit shape</Button>

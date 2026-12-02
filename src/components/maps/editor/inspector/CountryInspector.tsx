@@ -9,6 +9,7 @@ import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlaySt
 import { StorylinesPanel } from "../panels/StorylinesPanel";
 import { WikiScannerPanel } from "../panels/WikiScannerPanel";
 import { EmptyInspector } from "./EmptyInspector";
+import { InspectorHeader } from "./InspectorHeader";
 import { InspectorSection } from "./InspectorSection";
 
 interface CountryInspectorProps {
@@ -34,12 +35,15 @@ export function CountryInspector({ state, enabled, onPickTool }: CountryInspecto
 
   return (
     <div className="pb-6">
-      <header className="p-3">
-        <h2 className="text-headline text-label truncate">{state.countryInfo?.name ?? "Your nation"}</h2>
-        {typeof area === "number" && (
-          <p className="text-footnote text-label-secondary tabular-nums">{Math.round(area).toLocaleString()} km²</p>
-        )}
-      </header>
+      <InspectorHeader
+        title={state.countryInfo?.name ?? "Your nation"}
+        kind="Your nation"
+        badge={
+          typeof area === "number" ? (
+            <span className="tabular-nums">{Math.round(area).toLocaleString()} km²</span>
+          ) : undefined
+        }
+      />
       <EmptyInspector atRealm={false} enabled={enabled} onPick={onPickTool} />
       <InspectorSection title={`Regions · ${regionCount}`}>
         <div className="flex flex-wrap gap-2">
