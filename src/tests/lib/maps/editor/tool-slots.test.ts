@@ -14,6 +14,7 @@ import {
 const ctx = (patch: Partial<SlotContext> = {}): SlotContext => ({
   selectionKind: null,
   hasNation: true,
+  canLabel: false,
   isPhone: false,
   isCountryEditor: false,
   ...patch,
@@ -103,5 +104,13 @@ describe("tool slots", () => {
     expect(variantsFor("shape", "region").map((v) => v.id)).toEqual(["reshape", "split"]);
     expect(variantsFor("shape", "nation").map((v) => v.id)).toEqual(["reshape", "split", "merge", "brush", "trace"]);
     expect(variantsFor("place", null).map((v) => v.id)).toEqual(["city", "place", "peak", "label"]);
+  });
+
+  it("lets realm map editors place labels before any nation is picked", () => {
+    const realmLevel = ctx({ hasNation: false, canLabel: true });
+    expect(slotEnabled("place", realmLevel)).toBe(true);
+    expect(slotEnabled("region", realmLevel)).toBe(false);
+    expect(variantsFor("place", null, false).map((v) => v.id)).toEqual(["label"]);
+    expect(editorModeFor("place", "label")).toBeNull();
   });
 });

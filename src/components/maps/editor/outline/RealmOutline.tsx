@@ -22,6 +22,7 @@ interface RealmOutlineProps {
   labelsRealm: string | null;
   onSelectNation: (nation: SelectedCountry) => void;
   onFlyTo: (lng: number, lat: number) => void;
+  onSelectLabel: (id: string) => void;
 }
 
 const Swatch = ({ colour }: { colour: string }) => (
@@ -40,7 +41,12 @@ function NationRows({ nations, onSelect }: { nations: Nation[]; onSelect: (n: Na
   ));
 }
 
-function RealmLabels({ realm, filter, onFlyTo }: { realm: string; filter: string; onFlyTo: RealmOutlineProps["onFlyTo"] }) {
+function RealmLabels({ realm, filter, onFlyTo, onSelectLabel }: {
+  realm: string;
+  filter: string;
+  onFlyTo: RealmOutlineProps["onFlyTo"];
+  onSelectLabel: (id: string) => void;
+}) {
   const { data: labels = [] } = api.geoFeatures.listRealmLabels.useQuery({ realm });
   const shown = labels.filter((l) => !filter || l.text.toLowerCase().includes(filter.toLowerCase()));
   if (shown.length === 0) return null;
@@ -53,7 +59,10 @@ function RealmLabels({ realm, filter, onFlyTo }: { realm: string; filter: string
             key={label.id}
             leading={<Text className="text-label-secondary h-4 w-4" aria-hidden />}
             title={label.text}
-            onClick={() => onFlyTo(lng, lat)}
+            onClick={() => {
+              onSelectLabel(label.id);
+              onFlyTo(lng, lat);
+            }}
           />
         );
       })}
@@ -93,7 +102,7 @@ function LinkingActions({ state }: { state: MapEditorOverlayReturnState }) {
 }
 
 /** The outline's top level: what needs attention, the realm's nations and unclaimed shapes, and its labels. */
-export function RealmOutline({ state, filter, labelsRealm, onSelectNation, onFlyTo }: RealmOutlineProps) {
+export function RealmOutline({ state, filter, labelsRealm, onSelectNation, onFlyTo, onSelectLabel }: RealmOutlineProps) {
   const nations: Nation[] = state.featureList ?? [];
   const { claimed, unclaimed } = splitNations(nations, filter);
   const attention = realmAttention(state.validationData);
@@ -126,7 +135,9 @@ export function RealmOutline({ state, filter, labelsRealm, onSelectNation, onFly
           {filter ? "No nations match." : "This map has no shapes yet. Import borders from the menu."}
         </p>
       )}
-      {labelsRealm && <RealmLabels realm={labelsRealm} filter={filter} onFlyTo={onFlyTo} />}
+      {labelsRealm && (
+        <RealmLabels realm={labelsRealm} filter={filter} onFlyTo={onFlyTo} onSelectLabel={onSelectLabel} />
+      )}
     </FacetList>
   );
 }

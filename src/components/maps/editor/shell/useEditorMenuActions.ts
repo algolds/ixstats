@@ -13,7 +13,6 @@ import type { MenuAction } from "./EditorMoreMenu";
 interface MenuHandlers {
   onImportGeoJSON: () => void;
   onShowShortcuts: () => void;
-  onOpenLabels: () => void;
 }
 
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
@@ -116,10 +115,7 @@ export function useEditorMenuActions(
     );
   }
   if (isWorldMode && realmSlug) {
-    items.push(
-      { id: "labels", label: "Realm labels…", onSelect: handlers.onOpenLabels },
-      { id: "default-view", label: "Save current view as default", onSelect: () => saveView(realmSlug) }
-    );
+    items.push({ id: "default-view", label: "Save current view as default", onSelect: () => saveView(realmSlug) });
   }
   items.push({ id: "shortcuts", label: "Keyboard shortcuts", onSelect: handlers.onShowShortcuts });
   return { items, adminItems };

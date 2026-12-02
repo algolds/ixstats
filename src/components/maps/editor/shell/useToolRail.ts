@@ -49,7 +49,15 @@ async function confirmDropDraft(state: MapEditorOverlayReturnState): Promise<boo
 }
 
 /** The rail's active slot and variant, derived from the editor's modes, and what picking a slot or variant does. */
-export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean) {
+interface LabelPlacement {
+  /** A realm map editor in the world editor, who may place realm labels */
+  canLabel: boolean;
+  /** A new realm label is being placed (the Place tool's Label variant) */
+  placingLabel: boolean;
+  onPlaceLabel: () => void;
+}
+
+export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean, labels: LabelPlacement) {
   const { editor, borderState, borderActions } = state;
   const [lastVariant, setLastVariant] = useState(FIRST_VARIANTS);
   const inShape = state.activeEditorMode === "border_edit";
@@ -57,10 +65,22 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
   const hasNation = state.isWorldMode
     ? !!state.mapSelectedCountry && state.hasGeometry
     : !state.toolsDisabled;
-  const ctx: SlotContext = { selectionKind, hasNation, isPhone, isCountryEditor: !state.isWorldMode };
+  const ctx: SlotContext = {
+    selectionKind,
+    hasNation,
+    canLabel: labels.canLabel,
+    isPhone,
+    isCountryEditor: !state.isWorldMode,
+  };
 
-  const active: ToolSlotId | null = inShape ? "shape" : slotForEditorMode(editor.mode);
-  const variant: ToolVariant | null = active
+  const active: ToolSlotId | null = labels.placingLabel
+    ? "place"
+    : inShape
+      ? "shape"
+      : slotForEditorMode(editor.mode);
+  const variant: ToolVariant | null = labels.placingLabel
+    ? "label"
+    : active
     ? ((inShape ? variantForBorderMode(borderState.mode) : variantForEditorMode(editor.mode)) ??
       lastVariant[active])
     : null;
@@ -82,9 +102,15 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     const next = chosen ?? lastVariant[slot];
     setLastVariant((prev) => ({ ...prev, [slot]: next }));
     if (slot === "shape") return startShape(next);
+    const variant = slot === "place" && !hasNation ? "label" : next;
     if (!(await confirmDropDraft(state))) return;
     if (inShape) state.handleExitBorderEdit();
-    const mode = editorModeFor(slot, next);
+    if (variant === "label") {
+      editor.setMode("view");
+      if (labels.canLabel) labels.onPlaceLabel();
+      return;
+    }
+    const mode = editorModeFor(slot, variant);
     if (mode) editor.setMode(mode);
   };
 
@@ -92,6 +118,7 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     active,
     variant,
     selectionKind,
+    hasNation,
     enabled: (slot: ToolSlotId) => slotEnabled(slot, ctx),
     disabledHint: (slot: ToolSlotId) => {
       if (isPhone && slot !== "select" && slot !== "place") return "Use a larger screen to edit shapes";

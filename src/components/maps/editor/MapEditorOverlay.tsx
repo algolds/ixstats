@@ -1,18 +1,16 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
 import { variantsFor } from "~/lib/maps/editor/tool-slots";
-import { wantsRealmLabelsEditor } from "~/lib/maps/realm-labels";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { EditorCanvas } from "./components/EditorCanvas";
 import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
 import { InspectorPanel } from "./inspector/InspectorPanel";
-import { RealmLabelsDialog } from "./components/RealmLabelsDialog";
+import type { LabelFocus } from "./inspector/RealmLabelInspector";
 import { CursorTerrainProbe } from "./components/CursorTerrainProbe";
 import { EditorConfirmHost, confirmEditorAction } from "./components/EditorConfirmDialog";
 import { useGeoJsonTransfer } from "./components/useGeoJsonTransfer";
@@ -89,9 +87,8 @@ export default function MapEditorOverlay({
   const display = useRealmMapDisplay();
   const [brushRadius, setBrushRadius] = useState(20);
   const [brushTargetId, setBrushTargetId] = useState<string | null>(null);
-  const searchParams = useSearchParams();
-  // Opened straight from the admin panel's link (`/maps?…&editor=labels`)
-  const [labelsOpen, setLabelsOpen] = useState(() => wantsRealmLabelsEditor(searchParams));
+  // A realm label being added or edited, kept with the nation selected then: picking another nation drops it
+  const [labelFocus, setLabelFocus] = useState<{ focus: LabelFocus; nationAt: string | null } | null>(null);
   // Shared world-map instance: stays mounted across shape editing so the border editor attaches to it.
   const [sharedWorldMap, setSharedWorldMap] = useState<import("maplibre-gl").Map | null>(
     () => initialMapInstance ?? null
@@ -100,14 +97,21 @@ export default function MapEditorOverlay({
 
   const state = useMapEditorOverlayState({ countryId, onExit, isWorldMode, mapRef });
   const { editor, borderState, borderActions, activeEditorMode } = state;
-  const rail = useToolRail(state, isMobile);
+  const labelsRealm = isWorldMode && display?.canEdit && !display.isIxnay ? display.realmSlug : null;
+  const nationNow = state.mapSelectedCountry?.featureId ?? null;
+  const shownLabel =
+    labelFocus && labelFocus.nationAt === nationNow && !editor.selectedFeature ? labelFocus.focus : null;
+  const focusLabel = (focus: LabelFocus | null) => setLabelFocus(focus ? { focus, nationAt: nationNow } : null);
+  const rail = useToolRail(state, isMobile, {
+    canLabel: !!labelsRealm,
+    placingLabel: shownLabel?.kind === "new" && editor.mode === "view" && activeEditorMode !== "border_edit",
+    onPlaceLabel: () => focusLabel({ kind: "new" }),
+  });
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const menu = useEditorMenuActions(state, mapRef, {
     onImportGeoJSON: () => importInputRef.current?.click(),
     onShowShortcuts: () => state.setShowShortcuts(true),
-    onOpenLabels: () => setLabelsOpen(true),
   });
-  const labelsRealm = display?.canEdit && !display.isIxnay ? display.realmSlug : null;
 
   const leaveShape = async () => {
     if (borderState.isDirty && !(await confirmEditorAction(DISCARD_SHAPE))) return;
@@ -167,6 +171,13 @@ export default function MapEditorOverlay({
   const inspector = (
     <InspectorPanel
       state={state}
+      labelFocus={shownLabel}
+      labelsRealm={labelsRealm}
+      onLabelFocus={focusLabel}
+      mapCentre={() => {
+        const centre = mapRef.current?.getMap()?.getCenter().wrap();
+        return centre ? [Math.round(centre.lng * 1e4) / 1e4, Math.round(centre.lat * 1e4) / 1e4] : null;
+      }}
       enabled={rail.enabled}
       onPickTool={rail.pickTool}
       onEditShape={() => rail.pickTool("shape", "reshape")}
@@ -174,7 +185,7 @@ export default function MapEditorOverlay({
     />
   );
 
-  const hasVariants = !!rail.active && variantsFor(rail.active, rail.selectionKind).length > 1;
+  const hasVariants = !!rail.active && variantsFor(rail.active, rail.selectionKind, rail.hasNation).length > 1;
   const inShape = activeEditorMode === "border_edit" && !!borderState.featureId;
   const snaps = rail.active === "region" || rail.active === "water" || rail.active === "shape";
   const selectedRegionId = editor.selectedFeature?.type === "subdivision" ? editor.selectedFeature.id : null;
@@ -185,6 +196,7 @@ export default function MapEditorOverlay({
           slot={rail.active}
           variant={rail.variant}
           selectionKind={rail.selectionKind}
+          hasNation={rail.hasNation}
           onVariantChange={rail.selectVariant}
         />
       )}
@@ -317,6 +329,7 @@ export default function MapEditorOverlay({
               labelsRealm={labelsRealm}
               onSelectNation={(nation) => void selectNation(nation)}
               onFlyTo={flyTo}
+              onSelectLabel={(id) => focusLabel({ kind: "label", id })}
             />
           }
           inspector={<div className="h-full overflow-y-auto">{inspector}</div>}
@@ -325,14 +338,6 @@ export default function MapEditorOverlay({
 
         <CursorTerrainProbe />
         <EditorConfirmHost />
-        {labelsOpen && labelsRealm && (
-          <RealmLabelsDialog
-            realm={labelsRealm}
-            mapRef={mapRef}
-            open={labelsOpen}
-            onOpenChange={setLabelsOpen}
-          />
-        )}
 
         <MapEditorAuxiliaryOverlays
           state={state}

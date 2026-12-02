@@ -141,6 +141,8 @@ export interface SlotContext {
   selectionKind: "nation" | "region" | "other" | null;
   /** A nation is active to add cities, regions, places and routes to */
   hasNation: boolean;
+  /** A realm map editor in the world editor: realm labels need no nation */
+  canLabel: boolean;
   isPhone: boolean;
   isCountryEditor: boolean;
 }
@@ -150,7 +152,7 @@ const NATION_SLOTS: ReadonlySet<ToolSlotId> = new Set(["region", "place", "water
 
 export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
   if (ctx.isPhone && !PHONE_SLOTS.has(slot)) return false;
-  if (!ctx.hasNation && NATION_SLOTS.has(slot)) return false;
+  if (!ctx.hasNation && NATION_SLOTS.has(slot)) return slot === "place" && ctx.canLabel;
   if (slot === "shape") return ctx.selectionKind === "nation" || ctx.selectionKind === "region";
   return true;
 }
@@ -174,9 +176,9 @@ export const variantForBorderMode = (mode: BorderEditMode): ToolVariant | null =
 const REGION_SHAPE_VARIANTS: ReadonlySet<ToolVariant> = new Set(["reshape", "split"]);
 
 /** A slot's variants for what is selected: a region can only be reshaped or split (merge is Combine regions). */
-export function variantsFor(slot: ToolSlotId, selectionKind: SlotContext["selectionKind"]) {
+export function variantsFor(slot: ToolSlotId, selectionKind: SlotContext["selectionKind"], hasNation = true) {
   const variants = TOOL_SLOTS.find((s) => s.id === slot)?.variants ?? [];
-  return slot === "shape" && selectionKind === "region"
-    ? variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id))
-    : variants;
+  if (slot === "shape" && selectionKind === "region") return variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id));
+  if (slot === "place" && !hasNation) return variants.filter((v) => v.id === "label");
+  return variants;
 }

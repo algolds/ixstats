@@ -13,6 +13,7 @@ import { EmptyInspector } from "./EmptyInspector";
 import { MultiSelectionInspector } from "./MultiSelectionInspector";
 import { NationInspector } from "./NationInspector";
 import { PlacementInspector } from "./PlacementInspector";
+import { RealmLabelInspector, type LabelFocus } from "./RealmLabelInspector";
 
 const TransportPropertyForm = dynamic(
   () => import("../properties/TransportPropertyForm").then((m) => m.TransportPropertyForm),
@@ -166,6 +167,11 @@ function RouteTool({ state }: { state: MapEditorOverlayReturnState }) {
 
 interface InspectorPanelProps {
   state: MapEditorOverlayReturnState;
+  /** A realm label being added or edited; shown until something else is selected */
+  labelFocus: LabelFocus | null;
+  labelsRealm: string | null;
+  onLabelFocus: (focus: LabelFocus | null) => void;
+  mapCentre: () => [number, number] | null;
   enabled: (slot: ToolSlotId) => boolean;
   onPickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
   onEditShape: () => void;
@@ -183,6 +189,16 @@ export function InspectorPanel(props: InspectorPanelProps) {
   const placing = formKindForMode(editor.mode);
   if (placing) return <PlacementInspector key={placing} editor={editor} kind={placing} />;
   if (editor.selectedFeature) return <SelectedFeature state={state} feature={editor.selectedFeature} />;
+  if (props.labelFocus && props.labelsRealm) {
+    return (
+      <RealmLabelInspector
+        realm={props.labelsRealm}
+        focus={props.labelFocus}
+        centre={props.mapCentre}
+        onDone={props.onLabelFocus}
+      />
+    );
+  }
   if (state.isWorldMode && state.mapSelectedCountry) {
     return (
       <NationInspector

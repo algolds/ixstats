@@ -23,13 +23,14 @@ interface OutlinePanelProps {
   labelsRealm: string | null;
   onSelectNation: (nation: SelectedCountry) => void;
   onFlyTo: (lng: number, lat: number) => void;
+  onSelectLabel: (id: string) => void;
 }
 
 /**
  * The left panel: the realm's nations (world editor) or one nation's contents, what needs attention, the layers,
  * and the History of edits. Which level shows follows the active nation, so selecting one on the map drills in.
  */
-export function OutlinePanel({ state, filter, labelsRealm, onSelectNation, onFlyTo }: OutlinePanelProps) {
+export function OutlinePanel({ state, filter, labelsRealm, onSelectNation, onFlyTo, onSelectLabel }: OutlinePanelProps) {
   const [view, setView] = useState<OutlineView>("map");
   const atRealm = state.isWorldMode && !state.activeCountryId;
   return (
@@ -59,6 +60,7 @@ export function OutlinePanel({ state, filter, labelsRealm, onSelectNation, onFly
             labelsRealm={labelsRealm}
             onSelectNation={onSelectNation}
             onFlyTo={onFlyTo}
+            onSelectLabel={onSelectLabel}
           />
         ) : (
           <NationOutline
