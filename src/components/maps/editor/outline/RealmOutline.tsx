@@ -8,7 +8,12 @@ import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { AutoMatchReviewDialog } from "../components/AutoMatchReviewDialog";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
 import { api } from "~/trpc/react";
-import { realmAttention, requestAttention, type AttentionItem } from "~/lib/maps/editor/attention";
+import {
+  factMismatchAttention,
+  realmAttention,
+  requestAttention,
+  type AttentionItem,
+} from "~/lib/maps/editor/attention";
 import {
   NATION_SORTS,
   nationStatsLine,
@@ -165,6 +170,15 @@ function useRealmRequests(realm: string | null) {
   return realm ? data : [];
 }
 
+/** Stated-vs-measured fact mismatches when the realm is in "players state their own" mode (Batch 5). */
+function useRealmFactMismatches(realm: string | null) {
+  const { data } = api.geoEditor.realmSyncOverview.useQuery(
+    { realm: realm ?? undefined },
+    { enabled: !!realm }
+  );
+  return realm ? (data?.mismatches ?? []) : [];
+}
+
 /** The outline's top level: what needs attention, the realm's nations and unclaimed shapes, and its labels. */
 export function RealmOutline(props: RealmOutlineProps) {
   const {
@@ -183,6 +197,7 @@ export function RealmOutline(props: RealmOutlineProps) {
   const attention = [
     ...requestAttention(useRealmRequests(labelsRealm)),
     ...realmAttention(state.validationData),
+    ...factMismatchAttention(useRealmFactMismatches(labelsRealm)),
   ];
   const nationFor = (item: AttentionItem) =>
     nations.find(

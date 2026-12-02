@@ -31,6 +31,79 @@ export const REALM_POWERS = ["appearance", "board", "diplomacy", "claims", "map"
 
 export type RealmPower = (typeof REALM_POWERS)[number];
 
+/**
+ * Granular map powers (Batch 5: Sync and control):
+ * - Classic sub-powers (`MAP_CLASSIC_POWERS`): existing officers with `"map"` inherit all four until
+ *   the founder explicitly scopes them (`MAP_SCOPED_FLAG`); founders can also grant them separately.
+ * - Advanced sub-powers (`MAP_FOUNDER_ONLY_POWERS`): start founder-only until explicitly granted.
+ */
+export const MAP_CLASSIC_POWERS = [
+  "map_import",
+  "map_revert",
+  "map_approve",
+  "map_generate",
+] as const;
+
+export const MAP_FOUNDER_ONLY_POWERS = [
+  "map_coastline",
+  "map_delete_shape",
+  "map_restore_checkpoint",
+] as const;
+
+export const MAP_GRANULAR_POWERS = [...MAP_CLASSIC_POWERS, ...MAP_FOUNDER_ONLY_POWERS] as const;
+
+export type MapOfficerPower = (typeof MAP_GRANULAR_POWERS)[number];
+
+/** Stored alongside `"map"` once a founder customises an officer's granular map powers. */
+export const MAP_SCOPED_FLAG = "map_scoped" as const;
+
+export const ALL_GRANTABLE_REALM_POWERS = [
+  ...REALM_POWERS,
+  ...MAP_GRANULAR_POWERS,
+  MAP_SCOPED_FLAG,
+] as const;
+
+export type GrantableRealmPower = (typeof ALL_GRANTABLE_REALM_POWERS)[number];
+
+export const MAP_POWER_LABELS: Record<MapOfficerPower, string> = {
+  map_import: "Import maps",
+  map_revert: "Revert others' edits",
+  map_approve: "Approve map requests",
+  map_generate: "Generate worlds",
+  map_coastline: "Edit coastlines & islands",
+  map_delete_shape: "Delete nation shapes",
+  map_restore_checkpoint: "Restore checkpoints",
+};
+
+export const MAP_POWER_DESCRIPTIONS: Record<MapOfficerPower, string> = {
+  map_import: "Upload and apply PNG, SVG, or GeoJSON map imports",
+  map_revert: "Revert history entries created by other editors",
+  map_approve: "Approve or reject players' pending map edit requests",
+  map_generate: "Run the procedural world generator and apply new worlds",
+  map_coastline: "Grow or cut land and add or remove islands (founder-only by default)",
+  map_delete_shape: "Remove a nation's shape and regions from the map (founder-only by default)",
+  map_restore_checkpoint: "Restore the entire realm map to an earlier checkpoint (founder-only by default)",
+};
+
+/**
+ * Expands a stored `RealmOfficer.powers` list into the effective granular map powers that officer holds.
+ * Legacy officers with `"map"` (and no explicit scoping) keep all four classic powers, while the three
+ * founder-only powers stay off unless explicitly granted.
+ */
+export function expandOfficerMapPowers(rawPowers: readonly string[]): MapOfficerPower[] {
+  const set = new Set(rawPowers);
+  const hasExplicitGranular =
+    set.has(MAP_SCOPED_FLAG) || MAP_GRANULAR_POWERS.some((p) => set.has(p));
+  const out = new Set<MapOfficerPower>();
+  if (set.has("map") && !hasExplicitGranular) {
+    for (const p of MAP_CLASSIC_POWERS) out.add(p);
+  }
+  for (const p of MAP_GRANULAR_POWERS) {
+    if (set.has(p)) out.add(p);
+  }
+  return MAP_GRANULAR_POWERS.filter((p) => out.has(p));
+}
+
 export const REALM_POWER_LABELS: Record<RealmPower, string> = {
   appearance: "Factbook, header, rules and links",
   board: "Forum moderation",

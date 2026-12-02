@@ -15,6 +15,7 @@
  *  - checkpoints: full realm map snapshots (10 max), revertable restore & compare-over-time
  *  - building:    draw nation, delete shape, recolour, coastline editing, area transform & local terrain
  *  - output:      saved realm map styles & default view selection
+ *  - sync:        two-way nation identity, measured facts, auto wiki links & whole-map GeoJSON export
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { geoEditorLinkageRouter } from "./linkage";
@@ -26,6 +27,7 @@ import { geoEditorDraftsRouter } from "./drafts";
 import { geoEditorCheckpointsRouter } from "./checkpoints";
 import { geoEditorBuildingRouter } from "./building";
 import { geoEditorOutputRouter } from "./output";
+import { geoEditorSyncRouter } from "./sync";
 
 export const geoEditorRouter = mergeRouters(
   geoEditorLinkageRouter,
@@ -36,5 +38,6 @@ export const geoEditorRouter = mergeRouters(
   geoEditorDraftsRouter,
   geoEditorCheckpointsRouter,
   geoEditorBuildingRouter,
-  geoEditorOutputRouter
+  geoEditorOutputRouter,
+  geoEditorSyncRouter
 );

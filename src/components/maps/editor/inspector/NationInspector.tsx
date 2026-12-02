@@ -15,6 +15,7 @@ import {
 import { UnifiedCountryFlag } from "~/components/shared/flags/UnifiedCountryFlag";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
+import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
 import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
@@ -44,31 +45,39 @@ const area = (km2: number | null | undefined) =>
 export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationInspectorProps) {
   const router = useRouter();
   const realm = useMapRealm();
+  const display = useRealmMapDisplay();
   const notify = useNotify();
   const utils = api.useUtils();
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pickedColor, setPickedColor] = useState<string | null>(null);
   const { editor, featureDetails, updatePropertiesMutation, isAdmin } = state;
-  const name = state.selectedCountryName || nation.displayName;
+  const { data: syncedIdentity } = api.geoEditor.getNationIdentity.useQuery({
+    realm,
+    featureId: nation.featureId,
+  });
+  const canDeleteShape = display?.mapPowers ? display.mapPowers.map_delete_shape : true;
+  const name = syncedIdentity?.name || state.selectedCountryName || nation.displayName;
   const claimed = !!nation.countryId;
   const regionCount = editor.allFeatures.filter((f) => f.type === "subdivision").length;
   const currentFill =
     pickedColor ??
+    syncedIdentity?.fillColor ??
     (typeof state.parsedProperties?.fill === "string" && /^#[0-9a-fA-F]{6}$/.test(state.parsedProperties.fill)
       ? state.parsedProperties.fill
       : /^#[0-9a-fA-F]{6}$/.test(nation.fillColor)
         ? nation.fillColor
         : "#4f7cac");
-  const recolorMutation = api.geoEditor.recolorNationShape.useMutation({
+  const syncIdentityMutation = api.geoEditor.syncNationIdentity.useMutation({
     onSuccess: (res) => {
-      setPickedColor(res.fillColor);
+      if (res.fillColor) setPickedColor(res.fillColor);
       invalidateMapViews(utils, { list: true });
+      void utils.geoEditor.getNationIdentity.invalidate();
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
-      notify.success(`Recoloured “${name}”`);
+      notify.success(`Synced identity for “${res.name}”`);
     },
-    onError: (err) => notify.error("Could not recolour nation", err.message),
+    onError: (err) => notify.error("Could not update nation identity", err.message),
   });
   const save = (patch: {
     displayName?: string;
@@ -117,13 +126,17 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
                 Manage database record
               </DropdownMenuItem>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onSelect={() => setDeleteOpen(true)}
-            >
-              Delete nation shape…
-            </DropdownMenuItem>
+            {canDeleteShape && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onSelect={() => setDeleteOpen(true)}
+                >
+                  Delete nation shape…
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -149,11 +162,32 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
 
       <Section title="Identity" defaultOpen>
         <InlineTextField
-          key={`name:${nation.displayName}`}
-          label="Shape name"
-          value={nation.displayName}
-          onCommit={(displayName) => save({ displayName })}
+          key={`name:${name}`}
+          label={claimed ? "Nation & shape name" : "Shape name"}
+          value={name}
+          onCommit={(nextName) =>
+            syncIdentityMutation.mutateAsync({
+              realm,
+              featureId: nation.featureId,
+              name: nextName,
+            })
+          }
         />
+        {claimed && (
+          <InlineTextField
+            key={`flag:${syncedIdentity?.flag ?? ""}`}
+            label="Flag URL"
+            value={syncedIdentity?.flag ?? ""}
+            placeholder="https://… or /images/…"
+            onCommit={(flag) =>
+              syncIdentityMutation.mutateAsync({
+                realm,
+                featureId: nation.featureId,
+                flag: flag.trim() || null,
+              })
+            }
+          />
+        )}
         <div className="flex items-center justify-between gap-2 py-1">
           <label htmlFor="nation-map-color" className="text-footnote text-label-secondary">
             Map colour
@@ -164,11 +198,15 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
               type="color"
               aria-label="Map colour"
               value={currentFill}
-              disabled={recolorMutation.isPending}
+              disabled={syncIdentityMutation.isPending}
               onChange={(e) => {
                 const next = e.target.value;
                 setPickedColor(next);
-                recolorMutation.mutate({ realm, featureId: nation.featureId, fillColor: next });
+                syncIdentityMutation.mutate({
+                  realm,
+                  featureId: nation.featureId,
+                  fillColor: next,
+                });
               }}
               className="border-separator bg-surface h-7 w-9 cursor-pointer rounded-xs border p-0.5"
             />

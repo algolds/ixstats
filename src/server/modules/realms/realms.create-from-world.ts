@@ -46,7 +46,9 @@ export async function createRealmWithCategories(
   });
   try {
     return await db.$transaction(async (tx) => {
-      const realm = await tx.realm.create({ data: { ...data, settings: { clock } } });
+      const realm = await tx.realm.create({
+        data: { ...data, settings: { clock, map: { factsSource: "map" } } },
+      });
       await seedRealmCategories(tx, realm);
       return realm;
     });

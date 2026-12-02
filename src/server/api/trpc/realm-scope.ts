@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { ALL_REALMS, realmScopeInput } from "~/lib/realms/realm-ids";
+import { MAP_POWER_LABELS, type MapOfficerPower } from "~/lib/realms/realm-region";
 import {
   findRealmIdBySlug,
   isSiteAdmin,
@@ -77,6 +78,31 @@ export async function editableMapRealmId(
     throw new TRPCError({
       code: actor ? "FORBIDDEN" : "UNAUTHORIZED",
       message: access.reason ?? "You can't edit this map",
+    });
+  }
+  return realmId;
+}
+
+/**
+ * Resolves the realm and enforces a specific granular map officer power (Batch 5).
+ * Site admins and the realm founder pass automatically; officers must hold the named power.
+ */
+export async function requireMapPowerRealmId(
+  ctx: Parameters<typeof editableMapRealmId>[0],
+  realmSlug: string | undefined,
+  power: MapOfficerPower
+): Promise<string> {
+  const realmId = await viewerRealmId(ctx, realmSlug);
+  const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
+  const access = await realmMapAccess(ctx.db, actor, realmId);
+  const allowed = access.mapPowers ? access.mapPowers[power] : access.canEdit;
+  if (!allowed) {
+    throw new TRPCError({
+      code: actor ? "FORBIDDEN" : "UNAUTHORIZED",
+      message:
+        access.reason && !access.canEdit
+          ? access.reason
+          : `You need the "${MAP_POWER_LABELS[power]}" permission from the realm founder to do this`,
     });
   }
   return realmId;

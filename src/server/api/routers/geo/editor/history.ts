@@ -26,7 +26,13 @@ async function viewer(ctx: Ctx, realm?: string) {
   const access = await realmMapAccess(ctx.db, actor, realmId);
   const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? null;
   if (!userId) throw new TRPCError({ code: "UNAUTHORIZED" });
-  return { realmId, userId, isRealmEditor: access.canEdit, countryId: ctx.user?.countryId ?? null };
+  return {
+    realmId,
+    userId,
+    isRealmEditor: access.canEdit,
+    canRevertOthers: access.mapPowers ? access.mapPowers.map_revert : access.canEdit,
+    countryId: ctx.user?.countryId ?? null,
+  };
 }
 
 const REVERT_MESSAGES = {
@@ -71,7 +77,7 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         items: page.items.map((i) => ({
           ...i,
           byName: i.userId === v.userId ? "You" : (nameOf.get(i.userId) ?? "Someone"),
-          canRevert: !i.revertedAt && (v.isRealmEditor || i.userId === v.userId),
+          canRevert: !i.revertedAt && (v.canRevertOthers || i.userId === v.userId),
         })),
       };
     }),
@@ -86,7 +92,10 @@ export const geoEditorHistoryRouter = createTRPCRouter({
     .input(z.object({ ...realmScopeInput.shape, entryId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const v = await viewer(ctx as Ctx, input.realm);
-      const result = await revertMapChange(ctx.db, input.entryId, v);
+      const result = await revertMapChange(ctx.db, input.entryId, {
+        ...v,
+        isRealmEditor: v.canRevertOthers,
+      });
       if (result.ok) {
         await invalidateRealmMap(ctx.db, v.realmId);
         return result;

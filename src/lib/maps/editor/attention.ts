@@ -17,6 +17,7 @@ export type AttentionKind =
   | "shapeless-nation"
   | "broken-link"
   | "name-mismatch"
+  | "fact-mismatch"
   | "overlap"
   | "gap"
   | "region-outside"
@@ -63,6 +64,30 @@ export function requestAttention(
     kind: "request" as const,
     label: `${r.countryName} asks to change ${REQUEST_SUBJECTS[r.editType] ?? "the map"}`,
     requestId: r.id,
+  }));
+}
+
+const FACT_FIELD_LABEL: Record<"area" | "capital" | "largestCity", string> = {
+  area: "land area",
+  capital: "capital",
+  largestCity: "largest city",
+};
+
+/** Stated-vs-measured fact mismatches when a realm uses "players state their own" facts (Batch 5). */
+export function factMismatchAttention(
+  mismatches: readonly {
+    countryId: string;
+    countryName: string;
+    field: "area" | "capital" | "largestCity";
+    measured: string;
+    stated: string;
+  }[]
+): AttentionItem[] {
+  return mismatches.map((m) => ({
+    id: `fact-mismatch:${m.countryId}:${m.field}`,
+    kind: "fact-mismatch" as const,
+    label: `${m.countryName} ${FACT_FIELD_LABEL[m.field]}: map says ${m.measured}, stated ${m.stated}`,
+    countryId: m.countryId,
   }));
 }
 

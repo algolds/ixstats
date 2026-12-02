@@ -1,0 +1,201 @@
+/**
+ * Sync and control router (Batch 5):
+ * - Two-way nation identity sync (name, flag, map colour)
+ * - Measured facts (area, coastline, regions, capital, largest cities) & realm `factsSource` setting
+ * - Automatic Feature ↔ Wiki article link matching
+ * - Whole-map GeoJSON export summary & granular officer power readout
+ */
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import {
+  createTRPCRouter,
+  protectedProcedure,
+  publicProcedure,
+  rateLimitedMutationProcedure,
+} from "~/server/api/trpc";
+import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
+import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
+import {
+  MAP_FACTS_SOURCES,
+  realmFactsSource,
+  withRealmMapSettings,
+} from "~/lib/maps/realm-map-settings";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
+import { getNationIdentity, syncNationIdentityFromMap } from "~/server/modules/maps/nation-sync";
+import {
+  computeCountryMeasuredFacts,
+  detectRealmFactMismatches,
+  syncMeasuredFactsToCountry,
+} from "~/server/modules/maps/measured-facts";
+import { autoMatchRealmWikiLinks } from "~/server/modules/maps/wiki-link-sync";
+import { exportWholeRealmGeoJson } from "~/server/modules/maps/whole-map-export";
+
+type EditorCtx = Parameters<typeof editableMapRealmId>[0] & {
+  db: import("@prisma/client").PrismaClient;
+  auth?: { userId?: string | null } | null;
+  user?: (Partial<RealmActor> & { country?: { realmId?: string | null } | null }) | null;
+};
+
+function requireClerkId(ctx: EditorCtx): string {
+  const id = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? null;
+  if (!id) throw new TRPCError({ code: "UNAUTHORIZED" });
+  return id;
+}
+
+export const geoEditorSyncRouter = createTRPCRouter({
+  /** Reads unified nation identity (name, flag, map colour) from the live map & country record. */
+  getNationIdentity: protectedProcedure
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        featureId: z.string().min(1).optional(),
+        countryId: z.string().min(1).optional(),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      const realmId = await viewerRealmId(ctx as EditorCtx, input.realm);
+      return getNationIdentity(ctx.db, realmId, {
+        featureId: input.featureId,
+        countryId: input.countryId,
+      });
+    }),
+
+  /** Updates a nation's name, flag, and/or map colour in one source both ways (Country ↔ MapLayer). */
+  syncNationIdentity: rateLimitedMutationProcedure
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        featureId: z.string().min(1),
+        name: z.string().trim().min(1).max(100).optional(),
+        flag: z.string().trim().max(1000).nullable().optional(),
+        fillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const c = ctx as EditorCtx;
+      const realmId = await editableMapRealmId(c, input.realm);
+      const userId = requireClerkId(c);
+      try {
+        const result = await syncNationIdentityFromMap(ctx.db, realmId, userId, {
+          featureId: input.featureId,
+          name: input.name,
+          flag: input.flag,
+          fillColor: input.fillColor,
+        });
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Nation shape not found" });
+        return result;
+      } catch (err) {
+        if (err instanceof TRPCError) throw err;
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: err instanceof Error ? err.message : "Could not sync nation identity",
+        });
+      }
+    }),
+
+  /** Live measured facts for a country (area, coastline, regions, capital, largest cities) for profiles & wiki infoboxes. */
+  countryMeasuredFacts: publicProcedure
+    .input(z.object({ countryId: z.string().min(1) }))
+    .query(({ ctx, input }) => computeCountryMeasuredFacts(ctx.db, input.countryId)),
+
+  /** Realm sync settings, measured-vs-stated mismatches (Needs attention), and viewer's granular map powers. */
+  realmSyncOverview: protectedProcedure
+    .input(realmScopeInput.optional())
+    .query(async ({ ctx, input }) => {
+      const c = ctx as EditorCtx;
+      const realmId = await viewerRealmId(c, input?.realm);
+      const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+      const [realm, access, mismatchReport] = await Promise.all([
+        ctx.db.realm.findUnique({ where: { id: realmId }, select: { slug: true, name: true } }),
+        realmMapAccess(ctx.db, actor, realmId),
+        detectRealmFactMismatches(ctx.db, realmId),
+      ]);
+      return {
+        realmId,
+        realmSlug: realm?.slug ?? realmId,
+        realmName: realm?.name ?? "World Map",
+        factsSource: mismatchReport.factsSource,
+        mismatches: mismatchReport.factsSource === "player" ? mismatchReport.mismatches : [],
+        allMismatches: mismatchReport.mismatches,
+        canEdit: access.canEdit,
+        isFounder: access.isFounder,
+        mapPowers: access.mapPowers,
+      };
+    }),
+
+  /** Sets whether the realm uses "map is the source" or "players state their own" for measured facts. */
+  updateRealmFactsSource: rateLimitedMutationProcedure
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        factsSource: z.enum(MAP_FACTS_SOURCES),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
+      const updated = await updateRealmSettings(ctx.db, realmId, (current) =>
+        withRealmMapSettings(current, { factsSource: input.factsSource })
+      );
+      await invalidateRealmMap(ctx.db, realmId);
+      return { factsSource: realmFactsSource(updated) };
+    }),
+
+  /** Applies measured map facts onto one country (or all mapped countries in the realm). */
+  applyMeasuredFacts: rateLimitedMutationProcedure
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        countryId: z.string().min(1).optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
+      if (input.countryId) {
+        const res = await syncMeasuredFactsToCountry(ctx.db, input.countryId, { force: true });
+        return { updated: res.applied ? 1 : 0 };
+      }
+      const countries = await ctx.db.country.findMany({
+        where: { realmId },
+        select: { id: true },
+        take: 500,
+      });
+      let updated = 0;
+      for (const c of countries) {
+        const res = await syncMeasuredFactsToCountry(ctx.db, c.id, { force: true });
+        if (res.applied) updated += 1;
+      }
+      return { updated };
+    }),
+
+  /** Automatically matches Feature ↔ Wiki article links against the WikiOS catalog. */
+  autoSyncWikiLinks: rateLimitedMutationProcedure
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        countryId: z.string().min(1).optional(),
+        dryRun: z.boolean().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
+      return autoMatchRealmWikiLinks(ctx.db, realmId, {
+        countryId: input.countryId,
+        dryRun: input.dryRun ?? false,
+      });
+    }),
+
+  /** Returns feature counts and the download path for a whole-map GeoJSON export. */
+  wholeMapExportSummary: protectedProcedure
+    .input(realmScopeInput.optional())
+    .query(async ({ ctx, input }) => {
+      const realmId = await viewerRealmId(ctx as EditorCtx, input?.realm);
+      const res = await exportWholeRealmGeoJson(ctx.db, realmId);
+      return {
+        realmSlug: res.realmSlug,
+        filename: res.filename,
+        counts: res.counts,
+        downloadPath: `/api/map-render/${encodeURIComponent(res.realmSlug)}/export.geojson`,
+      };
+    }),
+});

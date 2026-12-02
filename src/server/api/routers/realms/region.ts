@@ -12,11 +12,11 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import {
+  ALL_GRANTABLE_REALM_POWERS,
   HAPPENING_KINDS,
   isRealmImageUrl,
   MAX_FOUNDERS,
   MAX_REALM_TAGS,
-  REALM_POWERS,
   REALM_TAGS,
 } from "~/lib/realms/realm-region";
 import { RealmLinksSchema } from "~/lib/realms/realm-community";
@@ -83,7 +83,7 @@ const officerInput = z.object({
   slug,
   userId: z.string().min(1).max(200),
   title: z.string().trim().min(1).max(60),
-  powers: z.array(z.enum(REALM_POWERS)).max(REALM_POWERS.length),
+  powers: z.array(z.enum(ALL_GRANTABLE_REALM_POWERS)).max(ALL_GRANTABLE_REALM_POWERS.length),
 });
 /** A banner or thumbnail: an https:// address or an uploaded image (see `isRealmImageUrl`), or "" for none. */
 const realmImage = z

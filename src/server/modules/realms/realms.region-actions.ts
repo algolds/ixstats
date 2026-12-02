@@ -9,7 +9,7 @@ import {
   MAX_OFFICERS,
   MAX_REALM_TAGS,
   REALM_TAGS,
-  type RealmPower,
+  type GrantableRealmPower,
 } from "~/lib/realms/realm-region";
 import type { RealmLink } from "~/lib/realms/realm-community";
 import { parseWikitextToHtml } from "~/lib/wiki-os/transformers/wikitext-parser";
@@ -215,7 +215,7 @@ export type BoardGrantGuard = (
 export async function appointRealmOfficer(
   db: ActionDb,
   actor: RealmActor,
-  input: { slug: string; userId: string; title: string; powers: RealmPower[] },
+  input: { slug: string; userId: string; title: string; powers: GrantableRealmPower[] },
   guardBoard: BoardGrantGuard
 ) {
   const realm = await requireRealmStaff(db, actor, input.slug, "founder");
@@ -245,7 +245,7 @@ export async function appointRealmOfficer(
 export async function updateRealmOfficer(
   db: ActionDb,
   actor: RealmActor,
-  input: { slug: string; userId: string; title: string; powers: RealmPower[] },
+  input: { slug: string; userId: string; title: string; powers: GrantableRealmPower[] },
   guardBoard: BoardGrantGuard
 ) {
   const realm = await requireRealmStaff(db, actor, input.slug, "founder");

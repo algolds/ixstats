@@ -1,6 +1,12 @@
 import { isSystemOwner } from "~/lib/auth";
 import { DEFAULT_REALM_ID, isUnpublishedStatus, SYSTEM_REALM_IDS } from "~/lib/realms/realm-ids";
-import { REALM_POWERS, type RealmPower } from "~/lib/realms/realm-region";
+import {
+  expandOfficerMapPowers,
+  MAP_GRANULAR_POWERS,
+  REALM_POWERS,
+  type MapOfficerPower,
+  type RealmPower,
+} from "~/lib/realms/realm-region";
 
 // ponytail: mirrors adminMiddleware's rule (owner/admin/staff or level ≤ 20); share it if a third caller appears.
 const SITE_ADMIN_ROLES: readonly string[] = ["owner", "admin", "staff"];
@@ -110,11 +116,49 @@ export function canEditRealmMap(
   return hasRealmPower(actor, realm, officers, "map");
 }
 
-/** Whether `actor` may import a map into the realm: the same people who edit it (`canEditRealmMap`). */
+/**
+ * The granular map powers `actor` holds in the realm (Batch 5):
+ * - Site admins and the realm's founder hold all 7 map powers.
+ * - Legacy officers with `"map"` keep import, revert, approve, and generate; coastline, delete shape,
+ *   and restore checkpoint remain founder-only unless explicitly granted.
+ */
+export function mapOfficerPowers(
+  actor: RealmActor | null,
+  realm: { id: string; ownerId: string },
+  officers: readonly RealmOfficerGrant[]
+): MapOfficerPower[] {
+  if (!actor) return [];
+  if (isSiteAdmin(actor)) return [...MAP_GRANULAR_POWERS];
+  if (realm.id === DEFAULT_REALM_ID) return [];
+  if (canModerateRealm(actor, realm)) return [...MAP_GRANULAR_POWERS];
+  const grant = officers.find((o) => o.userId === actor.clerkUserId);
+  return grant ? expandOfficerMapPowers(grant.powers) : [];
+}
+
+/** Whether `actor` holds a specific granular map power in the realm. */
+export function hasMapPower(
+  actor: RealmActor | null,
+  realm: { id: string; ownerId: string },
+  officers: readonly RealmOfficerGrant[],
+  power: MapOfficerPower
+): boolean {
+  return mapOfficerPowers(actor, realm, officers).includes(power);
+}
+
+/** Whether `actor` may import a map into the realm (`map_import`, inherited by legacy `"map"` officers). */
 export function canImportRealmMap(
   actor: RealmActor | null,
   realm: { id: string; ownerId: string },
   officers: readonly RealmOfficerGrant[]
 ): boolean {
-  return canEditRealmMap(actor, realm, officers);
+  return hasMapPower(actor, realm, officers, "map_import");
+}
+
+/** Whether `actor` may generate a world for the realm (`map_generate`, inherited by legacy `"map"` officers). */
+export function canGenerateRealmWorld(
+  actor: RealmActor | null,
+  realm: { id: string; ownerId: string },
+  officers: readonly RealmOfficerGrant[]
+): boolean {
+  return hasMapPower(actor, realm, officers, "map_generate");
 }

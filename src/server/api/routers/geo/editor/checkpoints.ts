@@ -11,7 +11,7 @@ import {
   protectedProcedure,
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
-import { editableMapRealmId, realmScopeInput } from "~/server/api/trpc/realm-scope";
+import { editableMapRealmId, realmScopeInput, requireMapPowerRealmId } from "~/server/api/trpc/realm-scope";
 import type { RealmActor } from "~/server/modules/realms";
 import { getDraftContext } from "~/server/modules/maps/map-drafts";
 import {
@@ -83,12 +83,14 @@ export const geoEditorCheckpointsRouter = createTRPCRouter({
       return { deleted: true };
     }),
 
-  /** Restores a checkpoint onto the live realm map as one guarded, revertable History entry. */
+  /** Restores a checkpoint onto the live realm map; requires `map_restore_checkpoint` (founder-only by default). */
   restoreCheckpoint: rateLimitedMutationProcedure
     .input(z.object({ ...realmScopeInput.shape, checkpointId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await liveEditableRealmId(c, input.realm);
+      const id = await requireMapPowerRealmId(c, input.realm, "map_restore_checkpoint");
+      const draft = await getDraftContext(ctx.db, id);
+      const realmId = draft ? draft.sourceRealmId : id;
       const userId = requireClerkId(c);
       const result = await restoreCheckpoint(ctx.db, realmId, input.checkpointId, userId);
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Checkpoint not found" });

@@ -46,6 +46,7 @@ import { ImportSheet, useImportParam } from "./import/ImportSheet";
 import { useEditorDrafts } from "./drafts/EditorDraftsHost";
 import { useEditorBuilding } from "./building/EditorBuildingHost";
 import { useEditorOutput } from "./output/EditorOutputHost";
+import { useEditorSync } from "./sync/EditorSyncHost";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 
@@ -158,6 +159,7 @@ export default function MapEditorOverlay({
       ? { id: state.activeCountryId, name: countryTitle(state, countryId) }
       : null,
   });
+  const sync = useEditorSync();
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const importParam = useImportParam();
   const menu = useEditorMenuActions(state, mapRef, {
@@ -169,6 +171,8 @@ export default function MapEditorOverlay({
     onOpenTraceImage: () => building.openSheet("trace"),
     onOpenStyles: () => output.openSheet("styles"),
     onOpenExportEmbed: () => output.openSheet("export"),
+    onOpenSync: () => sync.openSheet("facts"),
+    onOpenWholeMapExport: () => sync.openSheet("export"),
   });
 
   const leaveShape = async () => {
@@ -491,6 +495,7 @@ export default function MapEditorOverlay({
         {drafts.dialogs}
         {building.sheet}
         {output.sheet}
+        {sync.sheet}
         <CursorTerrainProbe />
         <EditorConfirmHost />
 

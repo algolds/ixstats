@@ -10,13 +10,48 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { SearchField } from "~/components/ui/search-field";
 import {
+  ALL_GRANTABLE_REALM_POWERS,
+  expandOfficerMapPowers,
+  MAP_CLASSIC_POWERS,
+  MAP_FOUNDER_ONLY_POWERS,
+  MAP_GRANULAR_POWERS,
+  MAP_POWER_DESCRIPTIONS,
+  MAP_POWER_LABELS,
+  MAP_SCOPED_FLAG,
   MAX_OFFICERS,
   REALM_POWER_DESCRIPTIONS,
   REALM_POWER_LABELS,
   REALM_POWERS,
+  type GrantableRealmPower,
+  type MapOfficerPower,
   type RealmPower,
 } from "~/lib/realms/realm-region";
 import { ManageSection, type RealmManage } from "./ManageSection";
+
+function initialGrantablePowers(stored: readonly string[]): GrantableRealmPower[] {
+  const top = stored.filter((p): p is RealmPower =>
+    (REALM_POWERS as readonly string[]).includes(p)
+  );
+  const expandedMap = expandOfficerMapPowers(stored);
+  const out = new Set<GrantableRealmPower>([...top, ...expandedMap]);
+  if (stored.includes(MAP_SCOPED_FLAG)) out.add(MAP_SCOPED_FLAG);
+  return [...out];
+}
+
+function finalizePowersForSave(selected: readonly GrantableRealmPower[]): GrantableRealmPower[] {
+  const valid = new Set<GrantableRealmPower>(
+    selected.filter((p): p is GrantableRealmPower =>
+      (ALL_GRANTABLE_REALM_POWERS as readonly string[]).includes(p)
+    )
+  );
+  // Mark map powers as explicitly scoped whenever `"map"` is granted so unchecked classic powers stay off.
+  if (valid.has("map") || MAP_GRANULAR_POWERS.some((p) => valid.has(p))) {
+    valid.add(MAP_SCOPED_FLAG);
+  } else {
+    valid.delete(MAP_SCOPED_FLAG);
+  }
+  return [...valid];
+}
 
 function PowerChecks({
   idPrefix,
@@ -25,32 +60,82 @@ function PowerChecks({
   disabled,
 }: {
   idPrefix: string;
-  value: RealmPower[];
-  onChange: (next: RealmPower[]) => void;
+  value: GrantableRealmPower[];
+  onChange: (next: GrantableRealmPower[]) => void;
   disabled?: boolean;
 }) {
+  const toggleTop = (power: RealmPower, checked: boolean) => {
+    const next = new Set<GrantableRealmPower>(value);
+    if (checked) {
+      next.add(power);
+      if (power === "map" && !MAP_GRANULAR_POWERS.some((p) => next.has(p))) {
+        for (const classic of MAP_CLASSIC_POWERS) next.add(classic);
+      }
+    } else {
+      next.delete(power);
+    }
+    onChange([...next]);
+  };
+
+  const toggleMapPower = (power: MapOfficerPower, checked: boolean) => {
+    const next = new Set<GrantableRealmPower>(value);
+    if (checked) next.add(power);
+    else next.delete(power);
+    onChange([...next]);
+  };
+
+  const renderMapGroup = (title: string, list: readonly MapOfficerPower[]) => (
+    <div className="space-y-2">
+      <p className="text-caption-1 text-label-secondary font-medium">{title}</p>
+      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+        {list.map((power) => (
+          <label
+            key={power}
+            htmlFor={`${idPrefix}-${power}`}
+            className="text-label text-footnote flex items-start gap-2"
+          >
+            <Checkbox
+              id={`${idPrefix}-${power}`}
+              disabled={disabled}
+              checked={value.includes(power)}
+              onCheckedChange={(checked) => toggleMapPower(power, !!checked)}
+            />
+            <span>
+              {MAP_POWER_LABELS[power]}
+              <span className="text-label-secondary block">{MAP_POWER_DESCRIPTIONS[power]}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-      {REALM_POWERS.map((power) => (
-        <label
-          key={power}
-          htmlFor={`${idPrefix}-${power}`}
-          className="text-label text-footnote flex items-start gap-2"
-        >
-          <Checkbox
-            id={`${idPrefix}-${power}`}
-            disabled={disabled}
-            checked={value.includes(power)}
-            onCheckedChange={(checked) =>
-              onChange(checked ? [...value, power] : value.filter((p) => p !== power))
-            }
-          />
-          <span>
-            {REALM_POWER_LABELS[power]}
-            <span className="text-label-secondary block">{REALM_POWER_DESCRIPTIONS[power]}</span>
-          </span>
-        </label>
-      ))}
+    <div className="space-y-3">
+      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+        {REALM_POWERS.map((power) => (
+          <label
+            key={power}
+            htmlFor={`${idPrefix}-${power}`}
+            className="text-label text-footnote flex items-start gap-2"
+          >
+            <Checkbox
+              id={`${idPrefix}-${power}`}
+              disabled={disabled}
+              checked={value.includes(power)}
+              onCheckedChange={(checked) => toggleTop(power, !!checked)}
+            />
+            <span>
+              {REALM_POWER_LABELS[power]}
+              <span className="text-label-secondary block">{REALM_POWER_DESCRIPTIONS[power]}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <div className="border-separator bg-surface-secondary space-y-3 rounded-md border p-3">
+        {renderMapGroup("Map officer permissions", MAP_CLASSIC_POWERS)}
+        {renderMapGroup("Advanced map powers (founder-only by default)", MAP_FOUNDER_ONLY_POWERS)}
+      </div>
     </div>
   );
 }
@@ -69,8 +154,8 @@ function OfficerRow({
   const notify = useNotify();
   const utils = api.useUtils();
   const [title, setTitle] = useState(officer.title);
-  const [powers, setPowers] = useState<RealmPower[]>(
-    officer.powers.filter((p): p is RealmPower => (REALM_POWERS as readonly string[]).includes(p))
+  const [powers, setPowers] = useState<GrantableRealmPower[]>(() =>
+    initialGrantablePowers(officer.powers)
   );
   const done = (message: string) => () => {
     notify.success(message);
@@ -102,7 +187,15 @@ function OfficerRow({
         <p className="text-label-secondary text-footnote">
           {officer.title}
           {officer.powers.length > 0 &&
-            ` · ${officer.powers.map((p) => REALM_POWER_LABELS[p as RealmPower] ?? p).join(", ")}`}
+            ` · ${officer.powers
+              .filter((p) => p !== MAP_SCOPED_FLAG)
+              .map(
+                (p) =>
+                  REALM_POWER_LABELS[p as RealmPower] ??
+                  MAP_POWER_LABELS[p as MapOfficerPower] ??
+                  p
+              )
+              .join(", ")}`}
         </p>
       )}
       <div className="flex gap-2">
@@ -111,7 +204,14 @@ function OfficerRow({
             size="sm"
             variant="secondary"
             disabled={!title.trim() || update.isPending}
-            onClick={() => update.mutate({ slug, userId: officer.userId, title, powers })}
+            onClick={() =>
+              update.mutate({
+                slug,
+                userId: officer.userId,
+                title,
+                powers: finalizePowersForSave(powers),
+              })
+            }
           >
             Save
           </Button>
@@ -137,7 +237,7 @@ function AppointOfficer({ slug }: { slug: string }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<{ userId: string; nation: string } | null>(null);
   const [title, setTitle] = useState("");
-  const [powers, setPowers] = useState<RealmPower[]>([]);
+  const [powers, setPowers] = useState<GrantableRealmPower[]>([]);
   const { data: candidates } = api.realms.region.officerCandidates.useQuery(
     { slug, query },
     { enabled: picked === null }
@@ -206,7 +306,15 @@ function AppointOfficer({ slug }: { slug: string }) {
         <Button
           size="sm"
           disabled={!picked || !title.trim() || appoint.isPending}
-          onClick={() => picked && appoint.mutate({ slug, userId: picked.userId, title, powers })}
+          onClick={() =>
+            picked &&
+            appoint.mutate({
+              slug,
+              userId: picked.userId,
+              title,
+              powers: finalizePowersForSave(powers),
+            })
+          }
         >
           Appoint
         </Button>

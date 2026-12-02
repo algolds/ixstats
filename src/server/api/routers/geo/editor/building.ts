@@ -14,7 +14,7 @@ import {
   protectedProcedure,
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
-import { editableMapRealmId, realmScopeInput } from "~/server/api/trpc/realm-scope";
+import { editableMapRealmId, realmScopeInput, requireMapPowerRealmId } from "~/server/api/trpc/realm-scope";
 import type { RealmActor } from "~/server/modules/realms";
 import type { Polygonal } from "~/lib/maps/editor/building-geom";
 import {
@@ -94,12 +94,12 @@ export const geoEditorBuildingRouter = createTRPCRouter({
       return preview;
     }),
 
-  /** Deletes a nation's shape and regions while keeping the Country record intact; one revertable entry. */
+  /** Deletes a nation's shape and regions while keeping the Country record intact; requires `map_delete_shape`. */
   deleteNationShape: rateLimitedMutationProcedure
     .input(z.object({ ...realmScopeInput.shape, featureId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await editableMapRealmId(c, input.realm);
+      const realmId = await requireMapPowerRealmId(c, input.realm, "map_delete_shape");
       const userId = requireClerkId(c);
       const result = await deleteNationShape(ctx.db, realmId, input.featureId, userId);
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Nation shape not found" });
@@ -124,7 +124,7 @@ export const geoEditorBuildingRouter = createTRPCRouter({
       return result;
     }),
 
-  /** Edits coastline (grow/cut land, add/remove island), clips nations & regions, and queues terrain rebuild. */
+  /** Edits coastline (grow/cut land, add/remove island); requires `map_coastline` (founder-only by default). */
   editCoastline: rateLimitedMutationProcedure
     .input(
       z.object({
@@ -135,7 +135,7 @@ export const geoEditorBuildingRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await editableMapRealmId(c, input.realm);
+      const realmId = await requireMapPowerRealmId(c, input.realm, "map_coastline");
       const userId = requireClerkId(c);
       try {
         return await editRealmCoastline(ctx.db, realmId, userId, {

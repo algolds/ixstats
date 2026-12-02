@@ -49,6 +49,11 @@ export function InfoboxWithMap({ infoboxHtml, articleTitle, markupId }: InfoboxW
     }
   );
 
+  const { data: measuredFacts } = api.geoEditor.countryMeasuredFacts.useQuery(
+    { countryId: matchedCountry?.id ?? "" },
+    { enabled: !!matchedCountry, staleTime: 5 * 60 * 1000 }
+  );
+
   const blurbs = blurbData?.pages.flatMap((p) => p.responses) ?? [];
   // a stable object: a new one each render would write the infobox's HTML (and reload its picture) again
   const infoboxMarkup = useHtmlMarkup(infoboxHtml);
@@ -69,6 +74,49 @@ export function InfoboxWithMap({ infoboxHtml, articleTitle, markupId }: InfoboxW
             showCities
             interactive
           />
+          {measuredFacts && (
+            <dl
+              aria-label="Measured map facts"
+              className="border-separator bg-surface-secondary text-caption-1 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t px-3 py-2"
+            >
+              {measuredFacts.measuredAreaSqKm !== null && (
+                <div>
+                  <dt className="text-label-secondary">Area</dt>
+                  <dd className="text-label font-medium">
+                    {measuredFacts.measuredAreaSqKm.toLocaleString()} km²
+                  </dd>
+                </div>
+              )}
+              {measuredFacts.coastlineKm !== null && (
+                <div>
+                  <dt className="text-label-secondary">Coastline</dt>
+                  <dd className="text-label font-medium">
+                    {measuredFacts.coastlineKm.toLocaleString()} km
+                  </dd>
+                </div>
+              )}
+              {measuredFacts.regionCount > 0 && (
+                <div>
+                  <dt className="text-label-secondary">Regions</dt>
+                  <dd className="text-label font-medium">{measuredFacts.regionCount}</dd>
+                </div>
+              )}
+              {measuredFacts.capital && (
+                <div>
+                  <dt className="text-label-secondary">Capital</dt>
+                  <dd className="text-label font-medium">{measuredFacts.capital.name}</dd>
+                </div>
+              )}
+              {measuredFacts.largestCities.length > 0 && (
+                <div className="col-span-2">
+                  <dt className="text-label-secondary">Largest cities</dt>
+                  <dd className="text-label font-medium">
+                    {measuredFacts.largestCities.map((c) => c.name).join(", ")}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
         </div>
       )}
       {matchedCountry && blurbs.length > 0 && (

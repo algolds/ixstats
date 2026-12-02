@@ -56,6 +56,10 @@ export type RealmMapDefaultView = z.infer<typeof RealmMapDefaultViewSchema>;
 export const MAP_PROJECTIONS = ["equirectangular", "mercator"] as const;
 export type MapProjection = (typeof MAP_PROJECTIONS)[number];
 
+/** Whether measured map facts (area, coastline, regions, capital, largest cities) drive nation records or players state their own. */
+export const MAP_FACTS_SOURCES = ["map", "player"] as const;
+export type MapFactsSource = (typeof MAP_FACTS_SOURCES)[number];
+
 /** Mercator cannot reach the poles; maps are cut here, as web maps are. */
 export const MERCATOR_MAX_LAT = 85.0511287798;
 
@@ -144,6 +148,8 @@ export const RealmMapSettingsSchema = z.object({
   climateKey: ClimateKeySchema.optional(),
   savedStyles: SavedStylesListSchema.optional(),
   defaultStyleId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional(),
+  /** `"map"`: measured facts drive country records & infoboxes; `"player"`: players state their own (mismatches under Needs attention). */
+  factsSource: z.enum(MAP_FACTS_SOURCES).optional(),
 });
 
 export type RealmMapSettings = z.infer<typeof RealmMapSettingsSchema>;
@@ -187,6 +193,14 @@ export function parseRealmMapSettings(settings: unknown): RealmMapSettings {
 /** The realm's planet radius in km (`settings.map.radiusKm`), else Earth's. */
 export function realmRadiusKm(settings: unknown): number {
   return parseRealmMapSettings(settings).radiusKm ?? EARTH_RADIUS_KM;
+}
+
+/**
+ * How the realm reconciles measured map facts against nation records:
+ * existing realms without an explicit setting keep `"player"` (current behaviour); new realms set `"map"`.
+ */
+export function realmFactsSource(settings: unknown): MapFactsSource {
+  return parseRealmMapSettings(settings).factsSource ?? "player";
 }
 
 /**

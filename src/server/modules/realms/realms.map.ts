@@ -88,6 +88,7 @@ export async function getRealmMapDisplay(
     layerTypes: layerTypes.map((l) => l.layerType).sort(),
     canEdit: access.canEdit,
     isFounder: access.canEdit && access.isFounder,
+    mapPowers: access.mapPowers,
   };
 }
 

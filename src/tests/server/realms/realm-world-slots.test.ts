@@ -394,6 +394,7 @@ describe("the Atlas studio's realms", () => {
           status: "draft",
           settings: {
             clock: expect.objectContaining({ multiplier: 3, era: "AE" }),
+            map: { factsSource: "map" },
           },
         },
       });

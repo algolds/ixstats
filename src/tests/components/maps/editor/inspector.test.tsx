@@ -8,6 +8,8 @@ import type { MapEditorOverlayReturnState } from "~/components/maps/editor/hooks
 import type { MapEditorInstance } from "~/components/maps/editor/types/editor-state";
 import { stubResizeObserver } from "~/tests/helpers/resize-observer";
 
+const mockSyncIdentity = jest.fn();
+
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("~/hooks/useNotify", () => ({ useNotify: () => ({ success: jest.fn(), error: jest.fn() }) }));
 jest.mock("~/trpc/react", () => ({
@@ -15,9 +17,22 @@ jest.mock("~/trpc/react", () => ({
     useUtils: () => ({
       geoCore: { listCountries: { invalidate: jest.fn() }, getMapBundleMarkers: { invalidate: jest.fn() }, getMapBundleDetail: { invalidate: jest.fn() } },
       realms: { map: { version: { invalidate: jest.fn() } } },
-      geoEditor: { mapHistory: { invalidate: jest.fn() }, mapUndoState: { invalidate: jest.fn() } },
+      geoEditor: {
+        getNationIdentity: { invalidate: jest.fn() },
+        mapHistory: { invalidate: jest.fn() },
+        mapUndoState: { invalidate: jest.fn() },
+      },
     }),
+    realms: {
+      map: {
+        display: { useQuery: () => ({ data: undefined }) },
+      },
+    },
     geoEditor: {
+      getNationIdentity: { useQuery: () => ({ data: undefined }) },
+      syncNationIdentity: {
+        useMutation: () => ({ mutate: mockSyncIdentity, mutateAsync: mockSyncIdentity, isPending: false }),
+      },
       recolorNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
       inspectDeleteNationShape: { useQuery: () => ({ data: undefined, isLoading: false }) },
       deleteNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
@@ -82,15 +97,16 @@ describe("nation inspector", () => {
   });
 
   it("saves the shape name when the field is left", () => {
+    mockSyncIdentity.mockClear();
     const state = nationState(false);
     render(<NationInspector state={state} nation={nation} onEditShape={jest.fn()} onFlyTo={jest.fn()} />);
-    const field = screen.getByLabelText("Shape name");
+    const field = screen.getByLabelText("Nation & shape name");
     fireEvent.change(field, { target: { value: "Caphiria Magna" } });
     fireEvent.blur(field);
-    expect(state.updatePropertiesMutation.mutateAsync).toHaveBeenCalledWith({
+    expect(mockSyncIdentity).toHaveBeenCalledWith({
       featureId: "f1",
       realm: "ostrava",
-      displayName: "Caphiria Magna",
+      name: "Caphiria Magna",
     });
   });
 });

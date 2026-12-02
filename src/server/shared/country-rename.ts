@@ -102,7 +102,8 @@ export interface RenameResult<Row = unknown> {
  * country row in the same update (the editor's `updatedAt`, Settings' other columns).
  */
 export async function renameCountryInTx(
-  tx: Pick<Tx, "country" | "nationalIdentity" | "countrySlugRedirect">,
+  tx: Pick<Tx, "country" | "nationalIdentity" | "countrySlugRedirect"> &
+    Partial<Pick<Tx, "mapLayer">>,
   country: { id: string; slug: string | null },
   rawName: string,
   data: Omit<Prisma.CountryUpdateInput, "name" | "slug"> = {}
@@ -119,6 +120,13 @@ export async function renameCountryInTx(
     update: { countryName: name },
     create: { countryId: country.id, countryName: name },
   });
+  // Keep linked political map shapes named in lockstep with the Country record (Batch 5 one-source sync).
+  if (typeof tx.mapLayer?.updateMany === "function") {
+    await tx.mapLayer.updateMany({
+      where: { countryId: country.id, layerType: "political", isActive: true },
+      data: { displayName: name },
+    });
+  }
 
   // The new slug is a live address now: no redirect may point away from it.
   await tx.countrySlugRedirect.deleteMany({ where: { oldSlug: slug } });

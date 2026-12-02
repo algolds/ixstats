@@ -183,6 +183,44 @@ const COUNTRY_FIELDS: CountryFieldSpec[] = [
     format: (v) => `${formatNumber(Number(v ?? 0))} km\u00B2`,
   },
   {
+    aliases: ["coastline", "coastlinekm", "coastline_km"],
+    label: "Coastline",
+    read: (c) => c.coastlineKm,
+    format: (v) => (v != null ? `${formatNumber(Number(v))} km` : "N/A"),
+  },
+  {
+    aliases: ["largestcity", "largest_city"],
+    label: "Largest City",
+    read: (c) =>
+      c.nationalIdentity?.largestCity ??
+      (Array.isArray(c.cities) && c.cities.length > 0 ? c.cities[0]?.name : null),
+    format: text,
+  },
+  {
+    aliases: ["largestcities", "largest_cities"],
+    label: "Largest Cities",
+    read: (c) =>
+      Array.isArray(c.cities) && c.cities.length > 0
+        ? c.cities.slice(0, 5).map((city: { name: string }) => city.name).join(", ")
+        : c.nationalIdentity?.largestCity ?? null,
+    format: text,
+  },
+  {
+    aliases: ["regioncount", "region_count", "subdivisions_count"],
+    label: "Regions",
+    read: (c) => (Array.isArray(c.subdivisions) ? c.subdivisions.length : null),
+    format: (v) => (v != null ? formatNumber(Number(v)) : "N/A"),
+  },
+  {
+    aliases: ["regions", "subdivisions"],
+    label: "Regions",
+    read: (c) =>
+      Array.isArray(c.subdivisions) && c.subdivisions.length > 0
+        ? c.subdivisions.slice(0, 12).map((s: { name: string }) => s.name).join(", ")
+        : null,
+    format: text,
+  },
+  {
     aliases: ["flag_url", "flagurl", "flag"],
     label: "Flag URL",
     read: (c) => c.flag,
@@ -523,6 +561,12 @@ export async function resolveWikiPlaceholderValues(
     ),
   ];
 
+  const needsMapDetails = placeholders.some((p) =>
+    /:(regions|subdivisions|regioncount|region_count|subdivisions_count|largestcities|largest_cities|largestcity|largest_city)$/i.test(
+      p
+    )
+  );
+
   // Fetch all required countries in a single query
   const countries: CountryRecord[] = await db.country.findMany({
     where: {
@@ -535,7 +579,20 @@ export async function resolveWikiPlaceholderValues(
           : []),
       ],
     },
-    include: { nationalIdentity: true },
+    include: {
+      nationalIdentity: true,
+      ...(needsMapDetails
+        ? {
+            subdivisions: { where: { status: "approved" }, select: { name: true }, take: 20 },
+            cities: {
+              where: { status: "approved" },
+              orderBy: [{ population: "desc" }, { name: "asc" }],
+              select: { name: true, isNationalCapital: true },
+              take: 5,
+            },
+          }
+        : {}),
+    },
   });
   const userCountry = activeCountryId ? countries.find((c) => c.id === activeCountryId) : null;
 

@@ -40,6 +40,7 @@ import {
   MAX_COUNTRY_NAME_LENGTH,
   renameCountryInTx,
 } from "~/server/shared/country-rename";
+import { syncCountryMapColorFromCountry } from "~/server/modules/maps/nation-sync";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { loadEconomicFigureEstimates } from "~/server/shared/economic-figures";
 import { deriveSoftScores } from "~/lib/government/soft-scores";
@@ -373,6 +374,16 @@ export const editorProcedures = {
 
       await afterSave(ctx.auth?.userId);
       return { identity, ...images };
+    }),
+
+  /** Syncs the nation's canonical map fill colour to its linked political shape(s) (Batch 5). */
+  saveMapColor: rateLimitedMutationProcedure
+    .input(countryInput.extend({ fillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/) }))
+    .mutation(async ({ ctx, input }) => {
+      await assertCountryWriteAccess(ctx, input.countryId);
+      const res = await syncCountryMapColorFromCountry(ctx.db, input.countryId, input.fillColor);
+      await afterSave(ctx.auth?.userId);
+      return res;
     }),
 
   /** Form and institutions: the government type and the institution names. */

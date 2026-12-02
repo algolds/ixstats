@@ -8,8 +8,12 @@
 import type { PrismaClient } from "@prisma/client";
 import type { PhysicalLayer } from "~/lib/maps/import/options";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
-import { isSiteAdmin, type RealmActor } from "~/server/modules/realms/realms.access";
-import { loadImportRealm, MapImportError, type ImportRealm } from "./map-import.realm";
+import {
+  canGenerateRealmWorld,
+  isSiteAdmin,
+  type RealmActor,
+} from "~/server/modules/realms/realms.access";
+import { findImportRealm, MapImportError, type ImportRealm } from "./map-import.realm";
 
 /** The claim states that lock a realm's world. */
 const LOCKING_CLAIM_STATUSES = ["pending", "approved"];
@@ -57,7 +61,29 @@ export async function assertWorldImportAllowed(
   if (choosing && !isSiteAdmin(actor)) {
     throw new MapImportError("FORBIDDEN", "Only site admins can choose the layers to write");
   }
-  const realm = await loadImportRealm(db, actor, realmId);
+  const fullRealm = await db.realm.findUnique({
+    where: { id: realmId },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      ownerId: true,
+      settings: true,
+      status: true,
+      officers: { select: { userId: true, powers: true } },
+    },
+  });
+  if (!fullRealm) throw new MapImportError("NOT_FOUND", "Realm not found");
+  if (!canGenerateRealmWorld(actor, fullRealm, fullRealm.officers ?? [])) {
+    throw new MapImportError(
+      "FORBIDDEN",
+      "Only site admins, the realm's founder, and officers with the Generate worlds power may generate a world"
+    );
+  }
+  if (fullRealm.status === "archived") {
+    throw new MapImportError("BAD_REQUEST", "This realm is archived and its map can't be changed");
+  }
+  const realm: ImportRealm = await findImportRealm(db, realmId);
   if (realm.id === DEFAULT_REALM_ID && !choosing && !(options.ixnay && isSiteAdmin(actor))) {
     throw new MapImportError(
       "BAD_REQUEST",

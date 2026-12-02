@@ -19,6 +19,8 @@ interface MenuHandlers {
   onOpenTraceImage?: () => void;
   onOpenStyles?: () => void;
   onOpenExportEmbed?: () => void;
+  onOpenSync?: () => void;
+  onOpenWholeMapExport?: () => void;
 }
 
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
@@ -113,12 +115,25 @@ export function useEditorMenuActions(
   const realmSlug = display?.canEdit && !display.isIxnay ? display.realmSlug : null;
 
   const items: MenuAction[] = [];
-  if (hasNation || realmSlug) items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
+  const canImportRealm = !realmSlug || (display?.mapPowers ? display.mapPowers.map_import : true);
+  if (hasNation || (realmSlug && canImportRealm)) {
+    items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
+  }
   if (hasNation) items.push({ id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON });
+  if (handlers.onOpenWholeMapExport) {
+    items.push({
+      id: "export-whole-geojson",
+      label: "Export whole map (GeoJSON)",
+      onSelect: handlers.onOpenWholeMapExport,
+    });
+  }
   if (handlers.onOpenExportEmbed) {
     items.push({ id: "export-embed", label: "Export & embed…", onSelect: handlers.onOpenExportEmbed });
   }
   if (isWorldMode && display?.canEdit) {
+    if (handlers.onOpenSync) {
+      items.push({ id: "sync-control", label: "Sync & control…", onSelect: handlers.onOpenSync });
+    }
     if (handlers.onOpenStyles) {
       items.push({ id: "map-styles", label: "Map styles…", onSelect: handlers.onOpenStyles });
     }

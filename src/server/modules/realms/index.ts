@@ -11,9 +11,12 @@ export { listMyNations } from "./realms.my-nations";
 export { DEFAULT_REALM_ID, findRealmIdBySlug, resolveViewerRealmId } from "./realms.context";
 export {
   canEditRealmMap,
+  canGenerateRealmWorld,
   canImportRealmMap,
   canModerateRealm,
+  hasMapPower,
   hasRealmPower,
+  mapOfficerPowers,
   realmPowers,
   type RealmOfficerGrant,
   isRealmHiddenFrom,
@@ -40,7 +43,7 @@ export {
   type NationAssignedEvent,
 } from "./realms.claims";
 export { getRealmHub } from "./realms.hub";
-export { realmMapAccess, type RealmMapAccess } from "./realms.map-access";
+export { realmMapAccess, type MapPowerFlags, type RealmMapAccess } from "./realms.map-access";
 export {
   loadRealmMetadataSource,
   realmMetadata,

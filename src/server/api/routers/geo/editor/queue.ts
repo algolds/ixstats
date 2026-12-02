@@ -7,7 +7,7 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { realmScopeInput } from "~/lib/realms/realm-ids";
-import { editableMapRealmId } from "~/server/api/trpc/realm-scope";
+import { editableMapRealmId, requireMapPowerRealmId } from "~/server/api/trpc/realm-scope";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
 import { withMapChange, type LoggedTable } from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
@@ -484,11 +484,11 @@ export const geoEditorQueueRouter = createTRPCRouter({
     }));
   }),
 
-  /** A realm's map editors approve one of their realm's requests (never another realm's, never a pre-realm one). */
+  /** A realm's map editors approve one of their realm's requests (requires `map_approve` power). */
   realmApproveEdit: rateLimitedMutationProcedure
     .input(reviewInput.extend(realmScopeInput.shape))
     .mutation(async ({ ctx, input }) => {
-      const realmId = await editableMapRealmId(ctx, input.realm);
+      const realmId = await requireMapPowerRealmId(ctx, input.realm, "map_approve");
       assertRealmEdit(await loadPendingEdit(ctx.db, input.editId), realmId);
       return approveEditRequest(ctx.db, input, ctx.user?.clerkUserId ?? "system");
     }),
@@ -496,7 +496,7 @@ export const geoEditorQueueRouter = createTRPCRouter({
   realmRejectEdit: rateLimitedMutationProcedure
     .input(reviewInput.extend(realmScopeInput.shape))
     .mutation(async ({ ctx, input }) => {
-      const realmId = await editableMapRealmId(ctx, input.realm);
+      const realmId = await requireMapPowerRealmId(ctx, input.realm, "map_approve");
       assertRealmEdit(await loadPendingEdit(ctx.db, input.editId), realmId);
       return rejectEditRequest(ctx.db, input, ctx.user?.clerkUserId ?? "system");
     }),
