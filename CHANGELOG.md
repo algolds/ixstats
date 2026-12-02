@@ -2394,7 +2394,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 - **Map Editor Photoshop-Grade Selection (Plan 120)**:
   - **Deterministic Distance-Based Hit-Testing (`hit-test.ts`)**: Replaced the fixed ±6px bbox + "points-first" stable sort with a two-phase distance-based hit-test ([hit-test.ts](src/components/maps/editor/utils/hit-test.ts)): exact-point query first (closest wins, layer-priority tie-break: capital > city > POI > story-pin > map-label), polygon containment second, then a grab-assist fallback (±8px points / ±6px labels) only over empty space — so hover always matches click and a point dot beats a region fill.
   - **Click-vs-Drag Discrimination (`EditorMap.tsx`)**: Tracked mousedown→mouseup screen distance (`pointerDownPosRef`/`wasDragRef`, >4px = drag) so a click after panning no longer selects, deselects, or inserts; `usePointDrag` only enters drag after real movement.
-  - **Rectangle Marquee + Polygon-Enabled Lasso**: Added a rubber-band rect marquee (Shift+drag in `view`, Alt=subtract) and a **Rect/Freehand sub-toggle** for the lasso tool in [ToolOptionsBar.tsx](src/components/maps/editor/ToolOptionsBar.tsx), both reusing the shared `editor-lasso` geometry preview.
+  - **Rectangle Marquee + Polygon-Enabled Lasso**: Added a rubber-band rect marquee (Shift+drag in `view`, Alt=subtract) and a **Rect/Freehand sub-toggle** for the lasso tool in `ToolOptionsBar.tsx`, both reusing the shared `editor-lasso` geometry preview.
   - **Selection Math Includes Polygons**: Lasso and marquee now share one `selectFeaturesInGeometry` helper in [useMapEditor.ts](src/hooks/useMapEditor.ts) — points via point-in-polygon, subdivisions via Turf `booleanIntersects` — with replace/add/subtract modes.
   - **Layer-Aware Selection — Locked Layers Unselectable**: Plumbed `lockedLayers` from the LayerPanel through overlay state into hit-testing; locked features show a `not-allowed` cursor and are excluded from selection.
   - **On-Map Selection Visuals (`useMapLayers.ts`)**: Split hover/selection visuals — new `editor-subdivisions-selected` stroke layer and `editor-points-selected` halo circle layer, driven from `selectedFeature.id`/`selectedIds` via filter updates.
@@ -2411,7 +2411,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - **Daily Reward Copy**: Updated reward payout display in `src/components/vault/DailyBonusWidget.tsx` from `"1-10k credits"` to `"1 to 10,000 IxCredits scaled by level & streak"`.
   - **Legislature Seat Cap (Vatican City Rule)**: Lowered minimum legislature seat count validator in [LegislatureConfig.tsx](src/components/executive/politics/LegislatureConfig.tsx) from 10 down to 1 seat.
   - **Map Trash Icon UX & Deletion Bug**: Made feature delete action button always visible, 1.25x larger, and styled in red (`text-rose-500 hover:bg-rose-500/20`) in `FeatureList.tsx`. Added immediate `void refetch()` to feature deletion onSuccess callbacks in [useMapEditor.ts](src/hooks/useMapEditor.ts) to instantly flush state without extra user inputs.
-  - **Map Toolbar POI Label**: Updated toolbar button tooltip label to `"POI / Landmark"` in [MapEditorToolbar.tsx](src/components/maps/editor/MapEditorToolbar.tsx).
+  - **Map Toolbar POI Label**: Updated toolbar button tooltip label to `"POI / Landmark"` in `MapEditorToolbar.tsx`.
 
 - **Full-Stack Performance Optimization Suite (Plans A, B, C)**:
   - **Plan A — Quick Wins**:
@@ -2569,7 +2569,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 ### Added
 
 - **Map Geography Report & Analyzer (Atlas Engine v3)**:
-  - **Named Feature Toolbar & Shortcuts**: Integrated Peaks (shortcut `K`, icon `Mountain`), Rivers (shortcut `Y`, icon `Waves`), and Lakes (shortcut `J`, icon `Droplet`) toolbar items via their respective editor plugins ([PointPlacementPlugin.ts](src/components/maps/editor/plugins/PointPlacementPlugin.ts), [RouteEditPlugin.ts](src/components/maps/editor/plugins/RouteEditPlugin.ts), [SubdivisionDrawPlugin.ts](src/components/maps/editor/plugins/SubdivisionDrawPlugin.ts)).
+  - **Named Feature Toolbar & Shortcuts**: Integrated Peaks (shortcut `K`, icon `Mountain`), Rivers (shortcut `Y`, icon `Waves`), and Lakes (shortcut `J`, icon `Droplet`) toolbar items via their respective editor plugins (`PointPlacementPlugin.ts`, `RouteEditPlugin.ts`, `SubdivisionDrawPlugin.ts`).
   - **Drawing & Placement Canvas Integration**: Updated [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), [useSubdivisionDraw.ts](src/components/maps/editor/hooks/useSubdivisionDraw.ts), and [useMapEditor.ts](src/hooks/useMapEditor.ts) to support polygon drawing for Lakes, click placement coordinates for Peaks, and route waypoints path construction for Rivers.
 - **Achievements Auto-Resync (Achievements System v2)**:
   - **On-Mount Collector Resync**: Modified the achievements page (`src/app/achievements/page.tsx`, since removed) to automatically trigger the `syncMyCollectorAchievements` mutation on mount, evaluating live percentiles against the country distribution and immediately unlocking earned achievements.
@@ -2851,21 +2851,21 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Implemented centralized event delegation in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), routing map interaction events (`click`, `mousemove`, `mousedown`, `mouseup`, `contextmenu`, `dblclick`) dynamically to the active plugin's `mapEvents` hooks.
   - Unified the snapping pipeline by defining a shared `snapPoint` resolver context callback in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), eliminating duplicated, copy-pasted guide-snapping math inside [useSubdivisionDraw.ts](src/components/maps/editor/hooks/useSubdivisionDraw.ts) and [useSubdivisionVertexEdit.ts](src/components/maps/editor/hooks/useSubdivisionVertexEdit.ts).
   - Cleaned up event logic and options bar references across components to support dynamic toolbar items registration.
-  - Grouped Select/Pan (Select/Hand) and Lasso/Magic Wand (Lasso/Wand) into nested toolbar group items in [MapEditorToolbar.tsx](src/components/maps/editor/MapEditorToolbar.tsx). Added right-click, click-and-hold (long-press) flyouts, caret indicators, and active sub-tool memory.
-  - Merged Highlight Gaps and Highlight Empty Regions into a single toggle state, and moved the toggle button from the options bar to the Map Controls Header in [EditorHeader.tsx](src/components/maps/editor/components/EditorHeader.tsx) (next to Toggle Grid and Center on Country).
+  - Grouped Select/Pan (Select/Hand) and Lasso/Magic Wand (Lasso/Wand) into nested toolbar group items in `MapEditorToolbar.tsx`. Added right-click, click-and-hold (long-press) flyouts, caret indicators, and active sub-tool memory.
+  - Merged Highlight Gaps and Highlight Empty Regions into a single toggle state, and moved the toggle button from the options bar to the Map Controls Header in `EditorHeader.tsx` (next to Toggle Grid and Center on Country).
 
 - **Map Editor Advanced Toolbar, Measuring, Lasso, & Subdivision Operations (Plans 042-044)**:
   - Added new editor modes (`"lasso-select"`, `"ruler"`, `"paint-fill"`, `"pan"`) to `EditorMode` in [useMapEditor.ts](src/hooks/useMapEditor.ts).
-  - Added new tool buttons for Hand, Lasso Select, Ruler, and Paint Fill in [MapEditorToolbar.tsx](src/components/maps/editor/MapEditorToolbar.tsx) with custom keyboard shortcuts (`H`, `M`, `U`, `G`).
+  - Added new tool buttons for Hand, Lasso Select, Ruler, and Paint Fill in `MapEditorToolbar.tsx` with custom keyboard shortcuts (`H`, `M`, `U`, `G`).
   - Blocked point feature dragging in non-editable states (hand, lasso-select, ruler, paint-fill) inside [usePointDrag.ts](src/components/maps/editor/hooks/usePointDrag.ts) while enabling intuitive dragging during standard editing modes.
   - Implemented dynamic MapLibre sources and style layers for Lasso Select (dashed outline + semi-transparent fill) and Ruler (segment lines + segment midpoint geodesic distance text tags) in [useMapLayers.ts](src/components/maps/editor/hooks/useMapLayers.ts).
   - Implemented client-side mouse-dragging lasso selection tracking, point-by-point ruler measurement, and paint bucket subdivision coloring within [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx).
-  - Created customizable Options Bar controls for the new tools (including custom color picker, geodesic total distance calculation, and clear triggers) inside [ToolOptionsBar.tsx](src/components/maps/editor/ToolOptionsBar.tsx).
+  - Created customizable Options Bar controls for the new tools (including custom color picker, geodesic total distance calculation, and clear triggers) inside `ToolOptionsBar.tsx`.
   - Integrated `haversineDistance` and wired lasso, ruler, and paint fill state properties down to the map and options bar in `EnhancedMapEditorContent.tsx`.
   - Implemented selection click prioritization (point markers prioritized over region polygons in small bounding box queries) in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx).
   - Prevented coordinate jumps with optimistic client-side updates upon marker drag releases inside [useMapEditor.ts](src/hooks/useMapEditor.ts).
-  - Added visual highlighting for gaps/negative space and empty subdivisions, complete with an auto-centroid city creation helper inside [useMapEditor.ts](src/hooks/useMapEditor.ts) and [ToolOptionsBar.tsx](src/components/maps/editor/ToolOptionsBar.tsx).
-  - Added support for subdivision splitting/merging, city splitting/merging, slider-based population scaling, and group orbit rotations inside [useMapEditor.ts](src/hooks/useMapEditor.ts) and [ToolOptionsBar.tsx](src/components/maps/editor/ToolOptionsBar.tsx).
+  - Added visual highlighting for gaps/negative space and empty subdivisions, complete with an auto-centroid city creation helper inside [useMapEditor.ts](src/hooks/useMapEditor.ts) and `ToolOptionsBar.tsx`.
+  - Added support for subdivision splitting/merging, city splitting/merging, slider-based population scaling, and group orbit rotations inside [useMapEditor.ts](src/hooks/useMapEditor.ts) and `ToolOptionsBar.tsx`.
 
 - **Geography Report / Analyzer & Named Features (Plan C-2)**:
   - Added new models (`Peak`, `NamedRiver`, `NamedLake`) to [maps.prisma](prisma/schema/maps.prisma) with back-relations in [core.prisma](prisma/schema/core.prisma) to support named geographical features.
@@ -2873,7 +2873,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Added the `namedFeaturesRouter` in [namedFeatures.ts](src/server/api/routers/geo/features/namedFeatures.ts) to handle feature queries, updates, and cache invalidation.
   - Implemented PostGIS clipping queries in [geo-profile.ts](src/server/api/routers/geo/core/geo-profile.ts) to accurately clip rivers/lakes to country bounds (resolving the global hydro count bug) and to compute local superlatives.
   - Created a comprehensive Geographic Profile UI card in `GeographyContent.tsx` and detailed tabbed modals in `GeographyReportModal.tsx` showcasing border lengths, climate/elevation zones, and local superlatives.
-  - Integrated Peak, River, and Lake tools into the vertical map editor toolbar rail inside [MapEditorToolbar.tsx](src/components/maps/editor/MapEditorToolbar.tsx) with custom properties forms.
+  - Integrated Peak, River, and Lake tools into the vertical map editor toolbar rail inside `MapEditorToolbar.tsx` with custom properties forms.
   - Added robust unit test coverage in `named-features.test.ts` to validate geometry conversions, validations, and database mutations.
 
 - **Main Map Zoom-Dependent LOD & Country Focus Filters**:
@@ -3811,8 +3811,8 @@ We refactored `MapEditorOverlay.tsx` (~3,417 lines) into a cleaner layout consis
 
 ##### 2. Extracted Subcomponents
 
-- **[EditorHeader.tsx](src/components/maps/editor/components/EditorHeader.tsx)**: Handles the header toolbar bar with path breadcrumbs, badges, action triggers for Undo/Redo commands, grid toggles, simplify actions, and recalculate buttons.
-- **[LinkageValidationPanel.tsx](src/components/maps/editor/components/LinkageValidationPanel.tsx)**: Displays the linkage validation issues list, unlinked country geometry lists, and auto-matching triggers.
+- **`EditorHeader.tsx`**: Handles the header toolbar bar with path breadcrumbs, badges, action triggers for Undo/Redo commands, grid toggles, simplify actions, and recalculate buttons.
+- **`LinkageValidationPanel.tsx`**: Displays the linkage validation issues list, unlinked country geometry lists, and auto-matching triggers.
 - **[SovereigntyPanel.tsx](src/components/maps/editor/components/SovereigntyPanel.tsx)**: Hosts sovereignty relationship lists, search filters, and autonomy detail edit forms.
 
 ##### 3. Extracted Utilities and Helpers
@@ -4000,7 +4000,7 @@ We resolved the following final list of bugs reported in the latest iteration:
 
 - **Problem**: Editor panels were hardcoded in vertical desktop orientations on the left/right sides, with no way to lay them out horizontally or customize/arrange which tabs reside in which panel.
 - **Solution**: Refactored panel layout structure to be dynamic, resizable, dockable, and user-arrangeable:
-  - **[EditorPanel.tsx](src/components/maps/editor/EditorPanel.tsx)**:
+  - **`EditorPanel.tsx`**:
     - Added support for dynamic docking placements: `"left" | "right" | "bottom"`.
     - Added layout toggles in the tab bar headers (Left, Bottom, Right chevron arrows) to easily swap dock positions.
     - Implemented a horizontal layout option for bottom-docking: runs 100% width and supports vertical resize handles dragging to adjust height from 120px to 500px.
@@ -4019,7 +4019,7 @@ We resolved the following final list of bugs reported in the latest iteration:
 ##### Key Actions
 
 - **State Delegate Extraction**: Delegated all local state hook variables, refs, queries, and mutations to the custom `useMapEditorOverlayState` hook.
-- **Outsourced Right Panel Content**: Extracted `renderRightPanelContent` into a dedicated [PropertiesPanelContent.tsx](src/components/maps/editor/components/PropertiesPanelContent.tsx) subcomponent, removing local imports of `BorderEditorPanel`, `FeaturePropertyPanel`, and `JsonViewer` from the main overlay coordinator.
+- **Outsourced Right Panel Content**: Extracted `renderRightPanelContent` into a dedicated `PropertiesPanelContent.tsx` subcomponent, removing local imports of `BorderEditorPanel`, `FeaturePropertyPanel`, and `JsonViewer` from the main overlay coordinator.
 - **Consolidated Panel slots**: Merged the duplicate render declarations `renderPanelA` and `renderPanelB` in `MapEditorOverlay.tsx` into a single, clean `renderPanel("panelA" | "panelB")` function.
 - **Resolved Hidden UI Bugs**:
   - Identified that `FeaturePropertyPanel` expects `error` (for validation errors) and `pendingPointInfo`/`isPendingPointInfoLoading` (for terrain elevation/climate data).
@@ -4060,7 +4060,7 @@ We resolved the following final list of bugs reported in the latest iteration:
     - If one panel in the stack is collapsed, it renders as a compact, inline tab-header strip (`h-9`), allowing the expanded panel to take `flex-1` and occupy the rest of the dock height/width.
     - If both panels are collapsed, they both render as compact inline strips.
   - **Inline Stacked Collapsed Layout**:
-    - Updated [EditorPanel.tsx](src/components/maps/editor/EditorPanel.tsx) with a new prop `isStacked?: boolean`.
+    - Updated `EditorPanel.tsx` with a new prop `isStacked?: boolean`.
     - When `collapsed` and `isStacked` are both true, the panel renders as a clean `h-9` inline tab-header bar listing all current tab icons (so the user knows what tabs are inside) and an "Expand" button.
 - **Verification**: Verified clean single-file typescript compilation and clean ESLint status across all modified components.
 

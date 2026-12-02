@@ -1,6 +1,5 @@
 import { carveCountryRegions } from "~/server/modules/maps/region-fit";
-import { withMapChange } from "~/server/modules/maps/map-change-log";
-import type { PrismaClient } from "@prisma/client";
+import { withMapChange, nationRealmId } from "~/server/modules/maps/map-change-log";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
@@ -12,15 +11,6 @@ import { clipAndValidatePolygon, checkNameUniqueness } from "~/lib/maps/geo-vali
 import { syncGeographicDemographics } from "~/lib/country-geo/sync";
 import { assertFound, assertOwnCountry } from "../../core/shared";
 import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
-
-/** The realm a nation's edit is logged under: its own realm (Ixnay when it has none). */
-async function nationRealmId(db: Pick<PrismaClient, "country">, countryId: string) {
-  const country = await db.country.findUnique({
-    where: { id: countryId },
-    select: { realmId: true },
-  });
-  return country?.realmId ?? DEFAULT_REALM_ID;
-}
 
 export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
   /**

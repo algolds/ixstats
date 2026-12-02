@@ -4,6 +4,7 @@
  * has been edited since (owner ruling 2026-12-01: block and explain, never silently undo someone else's work).
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 
 export type LoggedTable =
   | "MapLayer"
@@ -222,3 +223,12 @@ export async function listMapChanges(
   const items = rows.slice(0, page.limit);
   return { items, nextCursor: rows.length > page.limit ? items.at(-1)?.id : undefined };
 }
+
+/** The realm and name of the nation a country-keyed edit belongs to, for its log entry. */
+export async function nationLogContext(db: Pick<PrismaClient, "country">, countryId: string) {
+  const country = await db.country.findUnique({ where: { id: countryId }, select: { realmId: true, name: true } });
+  return { realmId: country?.realmId ?? DEFAULT_REALM_ID, name: country?.name ?? "the nation" };
+}
+
+export const nationRealmId = async (db: Pick<PrismaClient, "country">, countryId: string) =>
+  (await nationLogContext(db, countryId)).realmId;

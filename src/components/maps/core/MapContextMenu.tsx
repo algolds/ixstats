@@ -146,7 +146,7 @@ export function useMapContextArea(o: MapContextOptions) {
         {o.onOpenWorldEditor && (
           <DropdownMenuItem onSelect={editHere(o.onOpenWorldEditor)}>
             <Globe aria-hidden />
-            Open the world editor here
+            Edit the realm map here
           </DropdownMenuItem>
         )}
       </>

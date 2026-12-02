@@ -21,23 +21,18 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "Tools",
     shortcuts: [
-      { keys: "V", description: "Select" },
-      { keys: "M", description: "Lasso / marquee select" },
-      { keys: "C / 1", description: "Add city" },
-      { keys: "R / 2", description: "Draw region" },
-      { keys: "P / 3", description: "Add point of interest" },
-      { keys: "T / 4", description: "Draw route" },
-      { keys: "K", description: "Add mountain peak" },
-      { keys: "Y", description: "Draw river" },
-      { keys: "J", description: "Draw lake" },
-      { keys: "U", description: "Ruler (measure distance & elevation)" },
-      { keys: "I", description: "Import provinces (SVG/PNG)" },
+      { keys: "V", description: "Select (click or lasso, picked in the dock)" },
+      { keys: "E", description: "Shape: reshape, split, merge, brush or trace a nation or region" },
+      { keys: "R", description: "Draw a region" },
+      { keys: "C", description: "Place a city, place, peak or label" },
+      { keys: "W", description: "Draw a river, lake or route" },
+      { keys: "U", description: "Measure distance and elevation" },
     ],
   },
   {
     title: "Selection",
     shortcuts: [
-      { keys: "Shift + Click", description: "Add / remove a feature from the selection" },
+      { keys: "Shift + Click", description: "Add a feature to the selection or take it out" },
       { keys: "Shift + Drag", description: "Box-select features" },
       { keys: "Ctrl + A", description: "Select all features" },
       { keys: "Ctrl + D", description: "Deselect all" },
@@ -49,7 +44,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "Drawing",
     shortcuts: [
-      { keys: "Enter", description: "Finish route / apply region split" },
+      { keys: "Enter", description: "Finish a route or split a region" },
       { keys: "Backspace", description: "Remove last vertex while drawing a region or lake" },
       {
         keys: "Ctrl + Z",
@@ -57,13 +52,13 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       },
       { keys: "Shift + Drag", description: "Lock vertex drag to an axis" },
       { keys: "Space + Drag", description: "Pan the map in any tool" },
-      { keys: "Escape", description: "Cancel drawing, then leave the tool" },
+      { keys: "Escape", description: "Cancel drawing, leave the tool, then ask to leave shape editing" },
     ],
   },
   {
     title: "Edit",
     shortcuts: [
-      { keys: "Ctrl + Z", description: "Undo (all feature edits, moves and bulk operations)" },
+      { keys: "Ctrl + Z", description: "Undo your edits from this session, including the latest border save" },
       { keys: "Ctrl + Shift + Z / Ctrl + Y", description: "Redo" },
       { keys: "Ctrl + S", description: "Save the open form" },
     ],
@@ -71,9 +66,8 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "View",
     shortcuts: [
-      { keys: "G", description: "Toggle coordinate grid" },
-      { keys: "H", description: "Highlight gaps & regions without cities" },
-      { keys: "F", description: "Hide / show side panels" },
+      { keys: "G", description: "Show or hide the grid" },
+      { keys: "H", description: "Show gaps and regions without cities" },
       { keys: "?", description: "Show this sheet" },
     ],
   },

@@ -1,8 +1,6 @@
 import { z } from "zod";
-import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
-import { withMapChange } from "~/server/modules/maps/map-change-log";
-import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { withMapChange, nationRealmId } from "~/server/modules/maps/map-change-log";
 import { GEO_FEATURE_INVALIDATE_KEYS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { ActivityGenerator } from "~/lib/activity";
@@ -19,15 +17,6 @@ import {
 } from "~/lib/maps/wiki-link-fields";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 import { assertFound, assertOwnCountry, coordinatesSchema } from "../core/shared";
-
-/** The realm a nation's edit is logged under: its own realm (Ixnay when it has none). */
-async function nationRealmId(db: Pick<PrismaClient, "country">, countryId: string) {
-  const country = await db.country.findUnique({
-    where: { id: countryId },
-    select: { realmId: true },
-  });
-  return country?.realmId ?? DEFAULT_REALM_ID;
-}
 
 export const geoFeaturesPoisRouter = createTRPCRouter({
   /**

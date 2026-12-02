@@ -11,17 +11,7 @@ import { MAX_PNG_BASE64_LENGTH, MAX_PNG_BYTES, PngDecodeError } from "~/lib/maps
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateAllRealmMaps, invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { assertOwnCountry } from "../core/shared";
-import { withMapChange, type RowRef } from "~/server/modules/maps/map-change-log";
-import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
-
-/** The realm and name a nation's edit is logged under: its own realm (Ixnay when it has none). */
-async function nationLogContext(db: PrismaClient, countryId: string) {
-  const country = await db.country.findUnique({
-    where: { id: countryId },
-    select: { realmId: true, name: true },
-  });
-  return { realmId: country?.realmId ?? DEFAULT_REALM_ID, name: country?.name ?? "the nation" };
-}
+import { withMapChange, type RowRef, nationLogContext } from "~/server/modules/maps/map-change-log";
 
 /** SVG markup or base64 PNG for the import, from the upload record or the direct input. */
 async function resolveImportContent(
