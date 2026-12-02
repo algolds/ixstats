@@ -1,4 +1,5 @@
 import { fitCountryRegions } from "~/server/modules/maps/region-fit";
+import { withMapChange } from "~/server/modules/maps/map-change-log";
 import { z } from "zod";
 import { createTRPCRouter, adminProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
@@ -236,46 +237,80 @@ export const geoEditorBordersRouter = createTRPCRouter({
         // Wrap primary + neighbor updates in a single transaction so a partial
         // failure rolls back everything (no half-moved shared border). Each nation's regions follow its outline.
         let regionsResized = 0;
-        await ctx.db.$transaction(async (tx) => {
-          await tx.mapLayer.update({
-            where: { id: feature.id },
-            data: {
-              geometry: input.proposedGeometry as any,
-              centroid,
-              boundingBox: bbox,
-              areaSqKm: area,
-            },
-          });
-          if (feature.countryId) {
-            regionsResized += await fitCountryRegions(tx, feature.countryId, geom, calculateArea);
-          }
-
-          for (const nUpdate of neighborUpdates) {
-            const neighborRow = neighborByFeatureId.get(nUpdate.featureId);
-            if (!neighborRow) continue;
-            const nGeom = nUpdate.geometry as unknown as
-              import("geojson").Polygon | import("geojson").MultiPolygon;
-            await validateGeometryValid(ctx.db, nUpdate.geometry);
-            const nCentroid = calculateCentroid(nGeom);
-            const nBbox = calculateBBox(nGeom);
-            const nArea = calculateArea(nGeom);
-
+        // Logged with every row it may touch (the nation, its neighbours, and their regions) so History can revert it
+        const touchedCountries = [
+          feature.countryId,
+          ...neighborRows.map((r) => r.countryId),
+        ].filter((id): id is string => !!id);
+        const touchedRegions = await ctx.db.subdivision.findMany({
+          where: { countryId: { in: touchedCountries }, status: "approved" },
+          select: { id: true },
+        });
+        const neighbourNames =
+          neighborRows.length > 0 ? ` and ${neighborRows.length} neighbours` : "";
+        const { changeId } = await withMapChange(
+          ctx.db,
+          {
+            realmId,
+            userId: ctx.auth?.userId ?? "system",
+            countryId: feature.countryId,
+            kind: "shape",
+            summary: `Saved ${feature.displayName ?? input.featureId}'s border${neighbourNames}`,
+          },
+          [
+            { table: "MapLayer", id: feature.id },
+            ...neighborRows.map((r) => ({ table: "MapLayer" as const, id: r.id })),
+            ...touchedRegions.map((r) => ({ table: "Subdivision" as const, id: r.id })),
+          ],
+          async () => ({ result: await saveBorders() })
+        );
+        async function saveBorders() {
+          return ctx.db.$transaction(async (tx) => {
             await tx.mapLayer.update({
-              where: { id: neighborRow.id },
+              where: { id: feature.id },
               data: {
-                geometry: nUpdate.geometry as any,
-                centroid: nCentroid,
-                boundingBox: nBbox,
-                areaSqKm: nArea,
+                geometry: input.proposedGeometry as any,
+                centroid,
+                boundingBox: bbox,
+                areaSqKm: area,
               },
             });
-
-            if (neighborRow.countryId) {
-              await syncCountryGeometryFromMapLayer(tx, neighborRow.countryId);
-              regionsResized += await fitCountryRegions(tx, neighborRow.countryId, nGeom, calculateArea);
+            if (feature.countryId) {
+              regionsResized += await fitCountryRegions(tx, feature.countryId, geom, calculateArea);
             }
-          }
-        });
+
+            for (const nUpdate of neighborUpdates) {
+              const neighborRow = neighborByFeatureId.get(nUpdate.featureId);
+              if (!neighborRow) continue;
+              const nGeom = nUpdate.geometry as unknown as
+                import("geojson").Polygon | import("geojson").MultiPolygon;
+              await validateGeometryValid(ctx.db, nUpdate.geometry);
+              const nCentroid = calculateCentroid(nGeom);
+              const nBbox = calculateBBox(nGeom);
+              const nArea = calculateArea(nGeom);
+
+              await tx.mapLayer.update({
+                where: { id: neighborRow.id },
+                data: {
+                  geometry: nUpdate.geometry as any,
+                  centroid: nCentroid,
+                  boundingBox: nBbox,
+                  areaSqKm: nArea,
+                },
+              });
+
+              if (neighborRow.countryId) {
+                await syncCountryGeometryFromMapLayer(tx, neighborRow.countryId);
+                regionsResized += await fitCountryRegions(
+                  tx,
+                  neighborRow.countryId,
+                  nGeom,
+                  calculateArea
+                );
+              }
+            }
+          });
+        }
 
         // The borders are committed: the map version moves even if the Country sync or history below fails
         try {
@@ -307,7 +342,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
           where: { id: borderSessionId(ctx.auth!.userId ?? "system", realmId, input.featureId) },
         });
 
-        return { applied: true, editRequestId: null, regionsResized };
+        return { applied: true, editRequestId: null, regionsResized, changeId };
       }
 
       // Create edit request for review: refused now, as the direct path is, if PostGIS finds the border invalid
@@ -330,7 +365,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
         },
       });
 
-      return { applied: false, editRequestId: editRequest.id, regionsResized: 0 };
+      return { applied: false, editRequestId: editRequest.id, regionsResized: 0, changeId: null };
     }),
 
   /** Split a country into two new features. */

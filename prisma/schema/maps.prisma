@@ -314,6 +314,29 @@ model MapEditRequest {
   @@map("map_edit_requests")
 }
 
+/// The realm map's change log (docs/superpowers/specs/2026-12-01-world-editor-cleanup-design.md §9): every saved editor
+/// edit with before and after snapshots of the rows it touched, so History can list it and revert it while nothing it
+/// touched has been edited since. `features` is [{ table, id }]; `before`/`after` map "table:id" to the row (null =
+/// the row did not exist).
+model MapChangeLog {
+  id         String    @id @default(cuid())
+  realmId    String
+  userId     String
+  countryId  String?
+  kind       String
+  summary    String
+  features   Json
+  before     Json
+  after      Json?
+  revertedAt DateTime?
+  revertedBy String?
+  createdAt  DateTime  @default(now())
+
+  @@index([realmId, createdAt])
+  @@index([countryId, createdAt])
+  @@map("map_change_log")
+}
+
 /// IxMaps - Border editor sessions for tracking in-progress edits
 model MapEditorSession {
   id          String    @id @default(cuid())

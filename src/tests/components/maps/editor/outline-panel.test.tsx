@@ -68,7 +68,7 @@ function makeState(patch: Partial<Record<string, unknown>>) {
 
 const renderPanel = (state: MapEditorOverlayReturnState, onSelectNation = jest.fn()) =>
   render(
-    <OutlinePanel state={state} filter="" labelsRealm={null} onSelectNation={onSelectNation} onFlyTo={jest.fn()} />
+    <OutlinePanel state={state} filter="" labelsRealm={null} onSelectNation={onSelectNation} onFlyTo={jest.fn()} onSelectLabel={jest.fn()} />
   );
 
 describe("editor outline", () => {

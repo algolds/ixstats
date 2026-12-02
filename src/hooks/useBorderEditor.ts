@@ -66,12 +66,15 @@ export interface BorderEditorState {
   pendingDraft: BorderDraft | null;
   /** Dragging a vertex on a shared border moves the neighbour's matching vertex too (off: carve into it) */
   moveSharedEdges: boolean;
+  /** The latest saved border, as a change-log entry Undo can revert; kept across leaving shape editing */
+  lastSaved: { changeId: string; at: number } | null;
 }
 
 export interface BorderEditorActions {
   loadFeature: (featureId: string) => void;
   setMode: (mode: BorderEditMode) => void;
   setMoveSharedEdges: (on: boolean) => void;
+  clearLastSaved: () => void;
   handleMapClick: (lng: number, lat: number) => void;
   /** Moves the dragged vertex to the pointer; returns what to draw, no React state changes. */
   handleVertexDrag: (ref: VertexRef, pointer: Position) => BorderDragFrame | null;
@@ -136,6 +139,7 @@ const INITIAL_STATE: BorderEditorState = {
   traceStart: null,
   pendingDraft: null,
   moveSharedEdges: true,
+  lastSaved: null,
 };
 
 /**
@@ -459,6 +463,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
           dirtyNeighbors: {},
           originalNeighborGeometries: s.neighborGeometries,
           undoStackState: createUndoStack(),
+          lastSaved: result.changeId ? { changeId: result.changeId, at: Date.now() } : s.lastSaved,
         }));
       }
 
@@ -504,8 +509,10 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
   );
 
   const reset = useCallback(() => {
-    setState(INITIAL_STATE);
+    setState((s) => ({ ...INITIAL_STATE, moveSharedEdges: s.moveSharedEdges, lastSaved: s.lastSaved }));
   }, []);
+
+  const clearLastSaved = useCallback(() => setState((s) => (s.lastSaved ? { ...s, lastSaved: null } : s)), []);
 
   const revert = useCallback(() => {
     setState((s) => {
@@ -630,6 +637,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
       loadFeature,
       setMode,
       setMoveSharedEdges,
+      clearLastSaved,
       handleMapClick,
       handleVertexDrag,
       commitDrag,
@@ -657,6 +665,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
       loadFeature,
       setMode,
       setMoveSharedEdges,
+      clearLastSaved,
       handleMapClick,
       handleVertexDrag,
       commitDrag,

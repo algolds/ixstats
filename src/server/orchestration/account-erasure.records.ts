@@ -194,6 +194,9 @@ async function eraseMiscRows(tx: Tx, ids: ErasureIds): Promise<void> {
   await tx.customGovernmentType.deleteMany({ where });
   await tx.cardCategorySuggestion.updateMany({ where, data: { note: null } });
   await eraseMapEditRequests(tx, ids);
+  // The map's change log keeps its map snapshots (realm data, not personal data) but forgets who made or reverted it
+  await tx.mapChangeLog.updateMany({ where, data: { userId: "erased" } });
+  await tx.mapChangeLog.updateMany({ where: { revertedBy: both(ids) }, data: { revertedBy: "erased" } });
   await tx.contract.updateMany({
     where: { disputedByUserId: both(ids) },
     data: { disputeReason: null },

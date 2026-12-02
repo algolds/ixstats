@@ -36,6 +36,7 @@ import {
 import { DraftBar, ShapeOptions } from "./shell/ShapeDock";
 import { EditorMoreMenu } from "./shell/EditorMoreMenu";
 import { useToolRail } from "./shell/useToolRail";
+import { useShapeUndo } from "./shell/useShapeUndo";
 import { useEditorMenuActions } from "./shell/useEditorMenuActions";
 import { OutlinePanel } from "./outline/OutlinePanel";
 import { SearchField } from "~/components/ui/search-field";
@@ -107,6 +108,7 @@ export default function MapEditorOverlay({
     placingLabel: shownLabel?.kind === "new" && editor.mode === "view" && activeEditorMode !== "border_edit",
     onPlaceLabel: () => focusLabel({ kind: "new" }),
   });
+  const shapeUndo = useShapeUndo(state);
   const { importGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const menu = useEditorMenuActions(state, mapRef, {
     onImportGeoJSON: () => importInputRef.current?.click(),
@@ -144,6 +146,7 @@ export default function MapEditorOverlay({
 
   useEditorKeyboardShortcuts({
     ...state,
+    shapeUndo: shapeUndo.shapeIsNewest ? shapeUndo.undoShape : null,
     selectSlot: rail.selectSlot,
     leaveShape: () => void leaveShape(),
   });
@@ -260,13 +263,13 @@ export default function MapEditorOverlay({
         title={isWorldMode ? (display?.realmName ?? "World map") : countryTitle(state, countryId)}
         onDone={state.handleRequestExit}
         history={{
-          canUndo: editor.historyCanUndo,
+          canUndo: editor.historyCanUndo || shapeUndo.shapeIsNewest,
           canRedo: editor.historyCanRedo,
-          undoLabel: actions[position]?.description,
+          undoLabel: shapeUndo.shapeIsNewest ? "border save" : actions[position]?.description,
           redoLabel: actions[position + 1]?.description,
-          onUndo: () => void editor.undo(),
+          onUndo: shapeUndo.shapeIsNewest ? shapeUndo.undoShape : () => void editor.undo(),
           onRedo: () => void editor.redo(),
-          busy: editor.isMutating,
+          busy: editor.isMutating || shapeUndo.busy,
         }}
         status={saveStatusOf(editor)}
         error={editor.mutationError}

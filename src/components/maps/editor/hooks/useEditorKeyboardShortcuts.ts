@@ -24,6 +24,8 @@ export interface EditorKeyState {
   selectSlot: (slot: ToolSlotId) => void;
   /** Leaves shape editing, asking first when there are unsaved shape changes */
   leaveShape: () => void;
+  /** Undoes the latest border save on the server, when it is newer than the newest feature edit */
+  shapeUndo: (() => void) | null;
   setShowGrid: ReturnType<typeof useEditorToolState>["setShowGrid"];
   setShowShortcuts: ReturnType<typeof useEditorToolState>["setShowShortcuts"];
   showShortcuts: boolean;
@@ -109,6 +111,7 @@ function handleUndoRedoKey(e: KeyboardEvent, ref: StateRef, key: string) {
   else if (ed.mode === "add-route" && ed.routeWaypoints.length > 0) ed.undoLastWaypoint();
   else if (ed.mode === "add-river" && ed.riverPath.length > 0) ed.undoLastRiverPoint();
   else if (ed.mode === "split-subdivision" && ed.splitLine.length > 0) ed.undoLastSplitPoint();
+  else if (k.shapeUndo) k.shapeUndo();
   else void ed.undo();
 }
 

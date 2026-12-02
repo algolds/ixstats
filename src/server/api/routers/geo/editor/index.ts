@@ -10,16 +10,19 @@
  *  - queue:      edit-request review queue (approve/reject) and per-country edit history
  *  - borders:    border editor sessions, drafts, submit, split/merge
  *  - mapImport:  background realm map imports (PNG, SVG, GeoJSON), dry runs, apply and rollback
+ *  - history:    the realm map's change log and guarded revert
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { geoEditorLinkageRouter } from "./linkage";
 import { geoEditorQueueRouter } from "./queue";
 import { geoEditorBordersRouter } from "./borders";
 import { geoEditorMapImportRouter } from "./map-import";
+import { geoEditorHistoryRouter } from "./history";
 
 export const geoEditorRouter = mergeRouters(
   geoEditorLinkageRouter,
   geoEditorQueueRouter,
   geoEditorBordersRouter,
-  geoEditorMapImportRouter
+  geoEditorMapImportRouter,
+  geoEditorHistoryRouter
 );

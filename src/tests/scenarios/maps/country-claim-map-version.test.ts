@@ -176,7 +176,7 @@ describe("a region is drawn, checked, made a nation and its border approved", ()
 
     // The good redraw moves both borders, measures each on Eurth (a quarter of Earth's area), and moves the map once
     events.length = 0;
-    expect(await redraw(box(0, 3), box(3, 4))).toEqual({ applied: true, editRequestId: null, regionsResized: 0 });
+    expect(await redraw(box(0, 3), box(3, 4))).toEqual({ applied: true, editRequestId: null, regionsResized: 0, changeId: expect.any(String) });
     expect(region(db, "west").geometry).toEqual(box(0, 3));
     expect(region(db, "west").areaSqKm).toBeCloseTo(calculateArea(box(0, 3)) / 4, 6);
     expect(region(db, "east").areaSqKm).toBeCloseTo(calculateArea(box(3, 4)) / 4, 6);

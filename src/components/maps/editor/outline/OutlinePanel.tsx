@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
-import { HistoryPanel } from "../components/HistoryPanel";
+import { HistoryList } from "./HistoryList";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import { LayersSection } from "./LayersSection";
 import { NationOutline } from "./NationOutline";
@@ -48,11 +48,7 @@ export function OutlinePanel({ state, filter, labelsRealm, onSelectNation, onFly
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view === "history" ? (
-          <HistoryPanel
-            history={state.editor.history}
-            jumpToHistoryPosition={state.editor.jumpToHistoryPosition}
-            isMutating={state.editor.isMutating}
-          />
+          <HistoryList />
         ) : atRealm ? (
           <RealmOutline
             state={state}
