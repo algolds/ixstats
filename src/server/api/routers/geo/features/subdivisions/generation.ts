@@ -6,7 +6,19 @@ import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { clipAndValidatePolygon, COUNTRY_BORDER_SQL } from "~/lib/maps/geo-validation";
 import { generateProvinces } from "~/lib/maps/province-generator";
 import { syncGeographicDemographics } from "~/lib/country-geo/sync";
+import type { PrismaClient } from "@prisma/client";
+import { withMapChange, type RowRef } from "~/server/modules/maps/map-change-log";
+import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { assertOwnCountry } from "../../core/shared";
+
+/** The realm and name a nation's edit is logged under: its own realm (Ixnay when it has none). */
+async function nationLogContext(db: Pick<PrismaClient, "country">, countryId: string) {
+  const country = await db.country.findUnique({
+    where: { id: countryId },
+    select: { realmId: true, name: true },
+  });
+  return { realmId: country?.realmId ?? DEFAULT_REALM_ID, name: country?.name ?? "the nation" };
+}
 
 export const geoFeaturesSubdivisionsGenerationRouter = createTRPCRouter({
   /**
@@ -122,42 +134,59 @@ export const geoFeaturesSubdivisionsGenerationRouter = createTRPCRouter({
       }
 
       const names = input.names ?? [];
-      let created = 0;
-      let skipped = 0;
+      const { realmId, name: countryName } = await nationLogContext(ctx.db, input.countryId);
 
-      // Clip each cell to the country border and create a Subdivision
-      for (let i = 0; i < rawCells.length; i++) {
-        const cell = rawCells[i]!;
-        const clipped = await clipAndValidatePolygon(
-          ctx.db as any,
-          input.countryId,
-          cell as unknown as Record<string, unknown>,
-          `Generated Province ${i + 1}`
-        );
-        const name = names[i] || `Province ${i + 1}`;
+      // Clip each cell to the country border and create a Subdivision; the new regions are logged
+      const { result: counts } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          countryId: input.countryId,
+          kind: "regions-generated",
+          summary: `Generated ${rawCells.length} regions for ${countryName}`,
+        },
+        [],
+        async () => {
+          let created = 0;
+          let skipped = 0;
+          const createdRefs: RowRef[] = [];
+          for (let i = 0; i < rawCells.length; i++) {
+            const cell = rawCells[i]!;
+            const clipped = await clipAndValidatePolygon(
+              ctx.db as any,
+              input.countryId,
+              cell as unknown as Record<string, unknown>,
+              `Generated Province ${i + 1}`
+            );
+            const name = names[i] || `Province ${i + 1}`;
 
-        try {
-          await ctx.db.subdivision.create({
-            data: {
-              name,
-              countryId: input.countryId,
-              type: "province",
-              level: 1,
-              geometry: clipped,
-              status: "approved",
-              submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-            },
-          });
-          created++;
-        } catch {
-          skipped++;
+            try {
+              const sub = await ctx.db.subdivision.create({
+                data: {
+                  name,
+                  countryId: input.countryId,
+                  type: "province",
+                  level: 1,
+                  geometry: clipped,
+                  status: "approved",
+                  submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+                },
+              });
+              createdRefs.push({ table: "Subdivision", id: sub.id });
+              created++;
+            } catch {
+              skipped++;
+            }
+          }
+          return { result: { created, skipped }, created: createdRefs };
         }
-      }
+      );
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
       broadcastMapUpdate("subdivision", input.countryId);
       await syncGeographicDemographics(ctx.db, input.countryId);
 
-      return { created, skipped, totalCells: rawCells.length };
+      return { created: counts.created, skipped: counts.skipped, totalCells: rawCells.length };
     }),
 });

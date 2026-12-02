@@ -1,5 +1,8 @@
 import { z } from "zod";
+import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
+import { withMapChange } from "~/server/modules/maps/map-change-log";
+import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { GEO_FEATURE_INVALIDATE_KEYS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { ActivityGenerator } from "~/lib/activity";
@@ -16,6 +19,15 @@ import {
 } from "~/lib/maps/wiki-link-fields";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 import { assertFound, assertOwnCountry, coordinatesSchema } from "../core/shared";
+
+/** The realm a nation's edit is logged under: its own realm (Ixnay when it has none). */
+async function nationRealmId(db: Pick<PrismaClient, "country">, countryId: string) {
+  const country = await db.country.findUnique({
+    where: { id: countryId },
+    select: { realmId: true },
+  });
+  return country?.realmId ?? DEFAULT_REALM_ID;
+}
 
 export const geoFeaturesPoisRouter = createTRPCRouter({
   /**
@@ -56,20 +68,35 @@ export const geoFeaturesPoisRouter = createTRPCRouter({
       );
       await checkNameUniqueness(ctx.db as any, input.countryId, input.name, "poi");
 
-      const poi = await ctx.db.pointOfInterest.create({
-        data: {
-          name: input.name,
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: poi } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
           countryId: input.countryId,
-          category: input.category,
-          coordinates: input.coordinates,
-          description: input.description,
-          icon: input.icon,
-          ...normalizeFeatureWikiCreate(input),
-          status: "approved",
-          submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-          metadata: (input.metadata ?? {}) as any,
+          kind: "place",
+          summary: `Added place ${input.name}`,
         },
-      });
+        [],
+        async () => {
+          const created = await ctx.db.pointOfInterest.create({
+            data: {
+              name: input.name,
+              countryId: input.countryId,
+              category: input.category,
+              coordinates: input.coordinates,
+              description: input.description,
+              icon: input.icon,
+              ...normalizeFeatureWikiCreate(input),
+              status: "approved",
+              submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+              metadata: (input.metadata ?? {}) as any,
+            },
+          });
+          return { result: created, created: [{ table: "PointOfInterest", id: created.id }] };
+        }
+      );
 
       try {
         const country = await ctx.db.country.findUnique({
@@ -155,18 +182,32 @@ export const geoFeaturesPoisRouter = createTRPCRouter({
         await checkNameUniqueness(ctx.db as any, input.countryId, input.name, "poi", input.poiId);
       }
 
-      const updated = await ctx.db.pointOfInterest.update({
-        where: { id: input.poiId },
-        data: {
-          ...(input.name && { name: input.name }),
-          ...(input.category && { category: input.category }),
-          ...(input.coordinates && { coordinates: input.coordinates }),
-          ...(input.description !== undefined && { description: input.description }),
-          ...(input.icon !== undefined && { icon: input.icon }),
-          ...normalizeFeatureWikiUpdate(input, poi),
-          ...(input.metadata !== undefined && { metadata: input.metadata as any }),
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: updated } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          countryId: input.countryId,
+          kind: "place",
+          summary: input.name ? `Renamed place ${input.name}` : `Edited place ${poi.name}`,
         },
-      });
+        [{ table: "PointOfInterest", id: poi.id }],
+        async () => ({
+          result: await ctx.db.pointOfInterest.update({
+            where: { id: input.poiId },
+            data: {
+              ...(input.name && { name: input.name }),
+              ...(input.category && { category: input.category }),
+              ...(input.coordinates && { coordinates: input.coordinates }),
+              ...(input.description !== undefined && { description: input.description }),
+              ...(input.icon !== undefined && { icon: input.icon }),
+              ...normalizeFeatureWikiUpdate(input, poi),
+              ...(input.metadata !== undefined && { metadata: input.metadata as any }),
+            },
+          }),
+        })
+      );
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
       broadcastMapUpdate("poi", input.countryId);
@@ -198,7 +239,21 @@ export const geoFeaturesPoisRouter = createTRPCRouter({
         "Point of interest not found"
       );
 
-      await ctx.db.pointOfInterest.delete({ where: { id: input.poiId } });
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          countryId: input.countryId,
+          kind: "place",
+          summary: `Deleted place ${poi.name}`,
+        },
+        [{ table: "PointOfInterest", id: poi.id }],
+        async () => ({
+          result: await ctx.db.pointOfInterest.delete({ where: { id: input.poiId } }),
+        })
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
       broadcastMapUpdate("poi", input.countryId);
 

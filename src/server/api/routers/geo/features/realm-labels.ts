@@ -13,6 +13,7 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput } from "~/server/api/trpc/realm-scope";
+import { withMapChange } from "~/server/modules/maps/map-change-log";
 import { GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { REALM_LABEL_RANKS, REALM_LABEL_TYPES, realmLabelRank } from "~/lib/maps/realm-labels";
@@ -44,7 +45,7 @@ async function afterLabelWrite(realmId: string) {
 async function requireRealmLabel(db: PrismaClient, labelId: string, realmId: string) {
   const label = await db.mapLabel.findFirst({
     where: { id: labelId, realmId, countryId: null },
-    select: { id: true, metadata: true },
+    select: { id: true, text: true, metadata: true },
   });
   if (!label) throw new TRPCError({ code: "NOT_FOUND", message: "Label not found" });
   return label;
@@ -84,16 +85,25 @@ export const geoFeaturesRealmLabelsRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
-      const label = await ctx.db.mapLabel.create({
-        data: {
-          ...realmLabelData(input),
-          realmId,
-          countryId: null,
-          status: "approved",
-          submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-        },
-        select: LABEL_SELECT,
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { result: label } = await withMapChange(
+        ctx.db,
+        { realmId, userId, kind: "label", summary: `Added label ${input.text}` },
+        [],
+        async () => {
+          const created = await ctx.db.mapLabel.create({
+            data: {
+              ...realmLabelData(input),
+              realmId,
+              countryId: null,
+              status: "approved",
+              submittedBy: userId,
+            },
+            select: LABEL_SELECT,
+          });
+          return { result: created, created: [{ table: "MapLabel", id: created.id }] };
+        }
+      );
       await afterLabelWrite(realmId);
       return label;
     }),
@@ -110,14 +120,27 @@ export const geoFeaturesRealmLabelsRouter = createTRPCRouter({
       const realmId = await editableMapRealmId(ctx, input.realm);
       const existing = await requireRealmLabel(ctx.db, input.labelId, realmId);
       const { realm: _realm, labelId, rank, ...changes } = input;
-      const label = await ctx.db.mapLabel.update({
-        where: { id: labelId },
-        data: {
-          ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)),
-          ...(rank ? { metadata: withRank(existing.metadata, rank) } : {}),
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const { result: label } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
+          kind: "label",
+          summary: input.text ? `Renamed label ${input.text}` : `Edited label ${existing.text}`,
         },
-        select: LABEL_SELECT,
-      });
+        [{ table: "MapLabel", id: labelId }],
+        async () => ({
+          result: await ctx.db.mapLabel.update({
+            where: { id: labelId },
+            data: {
+              ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)),
+              ...(rank ? { metadata: withRank(existing.metadata, rank) } : {}),
+            },
+            select: LABEL_SELECT,
+          }),
+        })
+      );
       await afterLabelWrite(realmId);
       return label;
     }),
@@ -126,8 +149,14 @@ export const geoFeaturesRealmLabelsRouter = createTRPCRouter({
     .input(z.object({ ...realmScopeInput.shape, labelId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
-      await requireRealmLabel(ctx.db, input.labelId, realmId);
-      await ctx.db.mapLabel.delete({ where: { id: input.labelId } });
+      const existing = await requireRealmLabel(ctx.db, input.labelId, realmId);
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      await withMapChange(
+        ctx.db,
+        { realmId, userId, kind: "label", summary: `Deleted label ${existing.text}` },
+        [{ table: "MapLabel", id: input.labelId }],
+        async () => ({ result: await ctx.db.mapLabel.delete({ where: { id: input.labelId } }) })
+      );
       await afterLabelWrite(realmId);
       return { id: input.labelId, deleted: true };
     }),

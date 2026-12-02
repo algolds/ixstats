@@ -11,6 +11,17 @@ import { MAX_PNG_BASE64_LENGTH, MAX_PNG_BYTES, PngDecodeError } from "~/lib/maps
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateAllRealmMaps, invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { assertOwnCountry } from "../core/shared";
+import { withMapChange, type RowRef } from "~/server/modules/maps/map-change-log";
+import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+
+/** The realm and name a nation's edit is logged under: its own realm (Ixnay when it has none). */
+async function nationLogContext(db: PrismaClient, countryId: string) {
+  const country = await db.country.findUnique({
+    where: { id: countryId },
+    select: { realmId: true, name: true },
+  });
+  return { realmId: country?.realmId ?? DEFAULT_REALM_ID, name: country?.name ?? "the nation" };
+}
 
 /** SVG markup or base64 PNG for the import, from the upload record or the direct input. */
 async function resolveImportContent(
@@ -215,93 +226,127 @@ export const geoAdminProvincesRouter = createTRPCRouter({
 
       const plan = buildProvinceMergePlan(input.provinces, existing, input.replaceExisting);
 
-      const result = await ctx.db.$transaction(async (tx) => {
-        // Optionally delete existing subdivisions
-        if (input.replaceExisting) {
-          await tx.subdivision.deleteMany({
-            where: { countryId: input.countryId },
-          });
-        }
+      // Logged with every region the import replaces or updates; the regions it creates are logged as created
+      const { realmId, name: countryName } = await nationLogContext(ctx.db, input.countryId);
+      const replacedIds = input.replaceExisting
+        ? (
+            await ctx.db.subdivision.findMany({
+              where: { countryId: input.countryId },
+              select: { id: true },
+            })
+          ).map((r) => r.id)
+        : [];
+      const touches: RowRef[] = [
+        ...replacedIds,
+        ...plan.flatMap(({ existingId }) => (existingId ? [existingId] : [])),
+      ].map((id) => ({ table: "Subdivision" as const, id }));
 
-        const { repairGeometryGeoJSON } = await import("~/lib/maps/geo-validation");
-
-        const created: Array<{ id: string; name: string }> = [];
-        let createdCount = 0;
-        let updatedCount = 0;
-
-        for (const { province, existingId } of plan) {
-          const repairedGeom = await repairGeometryGeoJSON(tx as any, province.geometry);
-
-          const fields = {
-            type: province.type,
-            level: province.level,
-            geometry: repairedGeom as any,
-            capital: province.capital,
-            population: province.population,
-            color: province.color,
-            status: "approved",
-          };
-          const subdivision = existingId
-            ? await tx.subdivision.update({ where: { id: existingId }, data: fields })
-            : await tx.subdivision.create({
-                data: {
-                  ...fields,
-                  name: province.name,
-                  countryId: input.countryId,
-                  submittedBy: userId,
-                },
+      const { result } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "regions-imported",
+          summary: `Imported ${input.provinces.length} regions for ${countryName}`,
+        },
+        touches,
+        () =>
+          ctx.db.$transaction(async (tx) => {
+            // Optionally delete existing subdivisions
+            if (input.replaceExisting) {
+              await tx.subdivision.deleteMany({
+                where: { countryId: input.countryId },
               });
-          if (existingId) updatedCount++;
-          else createdCount++;
-          created.push({ id: subdivision.id, name: subdivision.name });
-
-          const coordinates = (repairedGeom as any)?.coordinates;
-          if (coordinates && coordinates.length > 0) {
-            try {
-              await tx.$executeRawUnsafe(
-                `UPDATE subdivisions SET geom_postgis = ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($1), 4326)) WHERE id = $2`,
-                JSON.stringify(repairedGeom),
-                subdivision.id
-              );
-            } catch (err) {
-              console.warn(
-                `[commitProvinceImport] Failed to manually sync PostGIS geometry for ${existingId ? "updated" : "created"} subdivision ${subdivision.name}:`,
-                err
-              );
             }
-          }
-        }
 
-        // Batch create/upsert cities
-        let citiesCreated = 0;
-        if (input.cities && input.cities.length > 0) {
-          const { upsertCity } = await import("~/lib/country-geo");
-          for (const city of input.cities) {
-            try {
-              await upsertCity(tx, input.countryId, {
-                name: city.name,
-                type: "city",
-                coordinates: city.coordinates,
-                isNationalCapital: city.isCapital,
-              });
-              citiesCreated++;
-            } catch (err) {
-              console.error(
-                `[commitProvinceImport] Failed to upsert city "${city.name}":`,
-                err instanceof Error ? err.message : err
-              );
+            const { repairGeometryGeoJSON } = await import("~/lib/maps/geo-validation");
+
+            const created: Array<{ id: string; name: string }> = [];
+            const createdRefs: RowRef[] = [];
+            let createdCount = 0;
+            let updatedCount = 0;
+
+            for (const { province, existingId } of plan) {
+              const repairedGeom = await repairGeometryGeoJSON(tx as any, province.geometry);
+
+              const fields = {
+                type: province.type,
+                level: province.level,
+                geometry: repairedGeom as any,
+                capital: province.capital,
+                population: province.population,
+                color: province.color,
+                status: "approved",
+              };
+              const subdivision = existingId
+                ? await tx.subdivision.update({ where: { id: existingId }, data: fields })
+                : await tx.subdivision.create({
+                    data: {
+                      ...fields,
+                      name: province.name,
+                      countryId: input.countryId,
+                      submittedBy: userId,
+                    },
+                  });
+              if (existingId) updatedCount++;
+              else {
+                createdCount++;
+                createdRefs.push({ table: "Subdivision", id: subdivision.id });
+              }
+              created.push({ id: subdivision.id, name: subdivision.name });
+
+              const coordinates = (repairedGeom as any)?.coordinates;
+              if (coordinates && coordinates.length > 0) {
+                try {
+                  await tx.$executeRawUnsafe(
+                    `UPDATE subdivisions SET geom_postgis = ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($1), 4326)) WHERE id = $2`,
+                    JSON.stringify(repairedGeom),
+                    subdivision.id
+                  );
+                } catch (err) {
+                  console.warn(
+                    `[commitProvinceImport] Failed to manually sync PostGIS geometry for ${existingId ? "updated" : "created"} subdivision ${subdivision.name}:`,
+                    err
+                  );
+                }
+              }
             }
-          }
-        }
 
-        return {
-          created: createdCount,
-          updated: updatedCount,
-          replaced: input.replaceExisting,
-          subdivisions: created,
-          citiesCreated,
-        };
-      });
+            // Batch create/upsert cities
+            let citiesCreated = 0;
+            if (input.cities && input.cities.length > 0) {
+              const { upsertCity } = await import("~/lib/country-geo");
+              for (const city of input.cities) {
+                try {
+                  await upsertCity(tx, input.countryId, {
+                    name: city.name,
+                    type: "city",
+                    coordinates: city.coordinates,
+                    isNationalCapital: city.isCapital,
+                  });
+                  citiesCreated++;
+                } catch (err) {
+                  console.error(
+                    `[commitProvinceImport] Failed to upsert city "${city.name}":`,
+                    err instanceof Error ? err.message : err
+                  );
+                }
+              }
+            }
+
+            return {
+              result: {
+                created: createdCount,
+                updated: updatedCount,
+                replaced: input.replaceExisting,
+                subdivisions: created,
+                citiesCreated,
+              },
+              created: createdRefs,
+            };
+          })
+      );
 
       // An import bumps the map version too: the detail queries (subdivisions, cities) key on it
       const country = await ctx.db.country.findUnique({

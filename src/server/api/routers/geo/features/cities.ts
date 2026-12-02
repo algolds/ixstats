@@ -1,5 +1,8 @@
 import { z } from "zod";
+import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
+import { withMapChange, type RowRef } from "~/server/modules/maps/map-change-log";
+import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { GEO_FEATURE_INVALIDATE_KEYS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import {
@@ -16,6 +19,15 @@ import {
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 import { assertFound, assertOwnCountry, coordinatesSchema } from "../core/shared";
 import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
+
+/** The realm and name a nation's edit is logged under: its own realm (Ixnay when it has none). */
+async function nationLogContext(db: Pick<PrismaClient, "country">, countryId: string) {
+  const country = await db.country.findUnique({
+    where: { id: countryId },
+    select: { realmId: true, name: true },
+  });
+  return { realmId: country?.realmId ?? DEFAULT_REALM_ID, name: country?.name ?? "the nation" };
+}
 
 export const geoFeaturesCitiesRouter = createTRPCRouter({
   /**
@@ -58,29 +70,53 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
       );
       await checkNameUniqueness(ctx.db as any, input.countryId, input.name, "city");
 
-      // If marking as capital, clear any existing capital for this country
-      if (input.isNationalCapital) {
-        await ctx.db.city.updateMany({
-          where: { countryId: input.countryId, isNationalCapital: true },
-          data: { isNationalCapital: false },
-        });
-      }
-
-      const city = await ctx.db.city.create({
-        data: {
-          name: input.name,
+      // A new national capital clears the current one(s): those cities are logged too
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const clearedCapitals: RowRef[] = input.isNationalCapital
+        ? (
+            await ctx.db.city.findMany({
+              where: { countryId: input.countryId, isNationalCapital: true },
+              select: { id: true },
+            })
+          ).map((c) => ({ table: "City" as const, id: c.id }))
+        : [];
+      const { result: city } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
           countryId: input.countryId,
-          type: input.cityType,
-          coordinates: input.coordinates,
-          population: input.population,
-          isNationalCapital: input.isNationalCapital,
-          isSubdivisionCapital: input.isSubdivisionCapital,
-          subdivisionId: input.subdivisionId,
-          ...normalizeFeatureWikiCreate(input),
-          status: "approved",
-          submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          kind: "city",
+          summary: `Added city ${input.name}`,
         },
-      });
+        clearedCapitals,
+        async () => {
+          // If marking as capital, clear any existing capital for this country
+          if (input.isNationalCapital) {
+            await ctx.db.city.updateMany({
+              where: { countryId: input.countryId, isNationalCapital: true },
+              data: { isNationalCapital: false },
+            });
+          }
+
+          const created = await ctx.db.city.create({
+            data: {
+              name: input.name,
+              countryId: input.countryId,
+              type: input.cityType,
+              coordinates: input.coordinates,
+              population: input.population,
+              isNationalCapital: input.isNationalCapital,
+              isSubdivisionCapital: input.isSubdivisionCapital,
+              subdivisionId: input.subdivisionId,
+              ...normalizeFeatureWikiCreate(input),
+              status: "approved",
+              submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+            },
+          });
+          return { result: created, created: [{ table: "City", id: created.id }] };
+        }
+      );
 
       // Invalidate map caches so the public map updates
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
@@ -148,22 +184,37 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
         await checkNameUniqueness(ctx.db as any, input.countryId, input.name, "city", input.cityId);
       }
 
-      const updated = await ctx.db.city.update({
-        where: { id: input.cityId },
-        data: {
-          ...(input.name && { name: input.name }),
-          ...(input.cityType && { type: input.cityType }),
-          ...(input.coordinates && { coordinates: input.coordinates }),
-          ...(input.population !== undefined && { population: input.population }),
-          ...(input.isNationalCapital !== undefined && {
-            isNationalCapital: input.isNationalCapital,
-          }),
-          ...(input.isSubdivisionCapital !== undefined && {
-            isSubdivisionCapital: input.isSubdivisionCapital,
-          }),
-          ...normalizeFeatureWikiUpdate(input, existing),
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      const { result: updated } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          countryId: input.countryId,
+          kind: "city",
+          summary: input.name ? `Renamed city ${input.name}` : `Edited city ${existing.name}`,
         },
-      });
+        [{ table: "City", id: existing.id }],
+        async () => {
+          const changed = await ctx.db.city.update({
+            where: { id: input.cityId },
+            data: {
+              ...(input.name && { name: input.name }),
+              ...(input.cityType && { type: input.cityType }),
+              ...(input.coordinates && { coordinates: input.coordinates }),
+              ...(input.population !== undefined && { population: input.population }),
+              ...(input.isNationalCapital !== undefined && {
+                isNationalCapital: input.isNationalCapital,
+              }),
+              ...(input.isSubdivisionCapital !== undefined && {
+                isSubdivisionCapital: input.isSubdivisionCapital,
+              }),
+              ...normalizeFeatureWikiUpdate(input, existing),
+            },
+          });
+          return { result: changed };
+        }
+      );
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
       broadcastMapUpdate("city", input.countryId);
@@ -197,7 +248,19 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
       assertOwnerMayEdit(ctx, city, "city");
 
       const wasCapital = city.isNationalCapital;
-      await ctx.db.city.delete({ where: { id: input.cityId } });
+      const { realmId } = await nationLogContext(ctx.db, input.countryId);
+      await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          countryId: input.countryId,
+          kind: "city",
+          summary: `Deleted city ${city.name}`,
+        },
+        [{ table: "City", id: city.id }],
+        async () => ({ result: await ctx.db.city.delete({ where: { id: input.cityId } }) })
+      );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
       if (wasCapital) {
         await invalidateCache(["geoCore.getCapitalCities"]);

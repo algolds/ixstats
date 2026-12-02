@@ -1,5 +1,8 @@
 import { z } from "zod";
+import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
+import { withMapChange } from "~/server/modules/maps/map-change-log";
+import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { upsertPeak, upsertNamedRiver, upsertNamedLake } from "~/lib/country-geo/named-features";
@@ -7,6 +10,26 @@ import { normalizeFeatureWikiUpdate } from "~/lib/maps/wiki-link-fields";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 import { assertFound, assertOwnCountry, coordinatesSchema } from "../core/shared";
 import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
+
+/** The realm a nation's edit is logged under: its own realm (Ixnay when it has none). */
+async function nationRealmId(db: Pick<PrismaClient, "country">, countryId: string) {
+  const country = await db.country.findUnique({
+    where: { id: countryId },
+    select: { realmId: true },
+  });
+  return country?.realmId ?? DEFAULT_REALM_ID;
+}
+
+/** A logged named feature's change: who made it, in which realm and nation, and what History says. */
+function featureChange(
+  realmId: string,
+  userId: string,
+  countryId: string,
+  kind: "peak" | "river" | "lake",
+  summary: string
+) {
+  return { realmId, userId, countryId, kind, summary };
+}
 
 export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
   // ─── Peak CRUD ───
@@ -26,10 +49,20 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       assertOwnCountry(ctx, input.countryId);
 
-      const peak = await upsertPeak(ctx.db, input.countryId, {
-        ...input,
-        submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: peak } = await withMapChange(
+        ctx.db,
+        featureChange(realmId, userId, input.countryId, "peak", `Added peak ${input.name}`),
+        [],
+        async () => {
+          const created = await upsertPeak(ctx.db, input.countryId, {
+            ...input,
+            submittedBy: userId,
+          });
+          return { result: created, created: [{ table: "Peak", id: created.id }] };
+        }
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("peak", input.countryId);
@@ -63,18 +96,33 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       assertOwnerMayEdit(ctx, existing, "peak");
       const wiki = normalizeFeatureWikiUpdate(input, existing);
 
-      const peak = await upsertPeak(ctx.db, input.countryId, {
-        id: input.peakId,
-        name: input.name ?? existing.name,
-        coordinates: input.coordinates ?? existing.coordinates,
-        elevation: input.elevation ?? existing.elevation,
-        prominence: input.prominence !== undefined ? input.prominence : existing.prominence,
-        subdivisionId:
-          input.subdivisionId !== undefined ? input.subdivisionId : existing.subdivisionId,
-        wikiPageTitle:
-          wiki.wikiPageTitle !== undefined ? wiki.wikiPageTitle : existing.wikiPageTitle,
-        wikiSource: wiki.wikiSource !== undefined ? wiki.wikiSource : existing.wikiSource,
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: peak } = await withMapChange(
+        ctx.db,
+        featureChange(
+          realmId,
+          userId,
+          input.countryId,
+          "peak",
+          input.name ? `Renamed peak ${input.name}` : `Edited peak ${existing.name}`
+        ),
+        [{ table: "Peak", id: existing.id }],
+        async () => ({
+          result: await upsertPeak(ctx.db, input.countryId, {
+            id: input.peakId,
+            name: input.name ?? existing.name,
+            coordinates: input.coordinates ?? existing.coordinates,
+            elevation: input.elevation ?? existing.elevation,
+            prominence: input.prominence !== undefined ? input.prominence : existing.prominence,
+            subdivisionId:
+              input.subdivisionId !== undefined ? input.subdivisionId : existing.subdivisionId,
+            wikiPageTitle:
+              wiki.wikiPageTitle !== undefined ? wiki.wikiPageTitle : existing.wikiPageTitle,
+            wikiSource: wiki.wikiSource !== undefined ? wiki.wikiSource : existing.wikiSource,
+          }),
+        })
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("peak", input.countryId);
@@ -100,7 +148,14 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
       assertOwnerMayEdit(ctx, existing, "peak");
 
-      await ctx.db.peak.delete({ where: { id: input.peakId } });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      await withMapChange(
+        ctx.db,
+        featureChange(realmId, userId, input.countryId, "peak", `Deleted peak ${existing.name}`),
+        [{ table: "Peak", id: existing.id }],
+        async () => ({ result: await ctx.db.peak.delete({ where: { id: input.peakId } }) })
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("peak", input.countryId);
@@ -122,10 +177,20 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       assertOwnCountry(ctx, input.countryId);
 
-      const river = await upsertNamedRiver(ctx.db, input.countryId, {
-        ...input,
-        submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: river } = await withMapChange(
+        ctx.db,
+        featureChange(realmId, userId, input.countryId, "river", `Added river ${input.name}`),
+        [],
+        async () => {
+          const created = await upsertNamedRiver(ctx.db, input.countryId, {
+            ...input,
+            submittedBy: userId,
+          });
+          return { result: created, created: [{ table: "NamedRiver", id: created.id }] };
+        }
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("river", input.countryId);
@@ -156,14 +221,29 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       assertOwnerMayEdit(ctx, existing, "river");
       const wiki = normalizeFeatureWikiUpdate(input, existing);
 
-      const river = await upsertNamedRiver(ctx.db, input.countryId, {
-        id: input.riverId,
-        name: input.name ?? existing.name,
-        geometry: input.geometry ?? existing.geometry,
-        wikiPageTitle:
-          wiki.wikiPageTitle !== undefined ? wiki.wikiPageTitle : existing.wikiPageTitle,
-        wikiSource: wiki.wikiSource !== undefined ? wiki.wikiSource : existing.wikiSource,
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: river } = await withMapChange(
+        ctx.db,
+        featureChange(
+          realmId,
+          userId,
+          input.countryId,
+          "river",
+          input.name ? `Renamed river ${input.name}` : `Edited river ${existing.name}`
+        ),
+        [{ table: "NamedRiver", id: existing.id }],
+        async () => ({
+          result: await upsertNamedRiver(ctx.db, input.countryId, {
+            id: input.riverId,
+            name: input.name ?? existing.name,
+            geometry: input.geometry ?? existing.geometry,
+            wikiPageTitle:
+              wiki.wikiPageTitle !== undefined ? wiki.wikiPageTitle : existing.wikiPageTitle,
+            wikiSource: wiki.wikiSource !== undefined ? wiki.wikiSource : existing.wikiSource,
+          }),
+        })
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("river", input.countryId);
@@ -189,7 +269,14 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
       assertOwnerMayEdit(ctx, existing, "river");
 
-      await ctx.db.namedRiver.delete({ where: { id: input.riverId } });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      await withMapChange(
+        ctx.db,
+        featureChange(realmId, userId, input.countryId, "river", `Deleted river ${existing.name}`),
+        [{ table: "NamedRiver", id: existing.id }],
+        async () => ({ result: await ctx.db.namedRiver.delete({ where: { id: input.riverId } }) })
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("river", input.countryId);
@@ -212,10 +299,20 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       assertOwnCountry(ctx, input.countryId);
 
-      const lake = await upsertNamedLake(ctx.db, input.countryId, {
-        ...input,
-        submittedBy: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: lake } = await withMapChange(
+        ctx.db,
+        featureChange(realmId, userId, input.countryId, "lake", `Added lake ${input.name}`),
+        [],
+        async () => {
+          const created = await upsertNamedLake(ctx.db, input.countryId, {
+            ...input,
+            submittedBy: userId,
+          });
+          return { result: created, created: [{ table: "NamedLake", id: created.id }] };
+        }
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("lake", input.countryId);
@@ -247,15 +344,30 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       assertOwnerMayEdit(ctx, existing, "lake");
       const wiki = normalizeFeatureWikiUpdate(input, existing);
 
-      const lake = await upsertNamedLake(ctx.db, input.countryId, {
-        id: input.lakeId,
-        name: input.name ?? existing.name,
-        geometry: input.geometry ?? existing.geometry,
-        maxDepthM: input.maxDepthM !== undefined ? input.maxDepthM : existing.maxDepthM,
-        wikiPageTitle:
-          wiki.wikiPageTitle !== undefined ? wiki.wikiPageTitle : existing.wikiPageTitle,
-        wikiSource: wiki.wikiSource !== undefined ? wiki.wikiSource : existing.wikiSource,
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      const { result: lake } = await withMapChange(
+        ctx.db,
+        featureChange(
+          realmId,
+          userId,
+          input.countryId,
+          "lake",
+          input.name ? `Renamed lake ${input.name}` : `Edited lake ${existing.name}`
+        ),
+        [{ table: "NamedLake", id: existing.id }],
+        async () => ({
+          result: await upsertNamedLake(ctx.db, input.countryId, {
+            id: input.lakeId,
+            name: input.name ?? existing.name,
+            geometry: input.geometry ?? existing.geometry,
+            maxDepthM: input.maxDepthM !== undefined ? input.maxDepthM : existing.maxDepthM,
+            wikiPageTitle:
+              wiki.wikiPageTitle !== undefined ? wiki.wikiPageTitle : existing.wikiPageTitle,
+            wikiSource: wiki.wikiSource !== undefined ? wiki.wikiSource : existing.wikiSource,
+          }),
+        })
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("lake", input.countryId);
@@ -281,7 +393,14 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
       assertOwnerMayEdit(ctx, existing, "lake");
 
-      await ctx.db.namedLake.delete({ where: { id: input.lakeId } });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      const realmId = await nationRealmId(ctx.db, input.countryId);
+      await withMapChange(
+        ctx.db,
+        featureChange(realmId, userId, input.countryId, "lake", `Deleted lake ${existing.name}`),
+        [{ table: "NamedLake", id: existing.id }],
+        async () => ({ result: await ctx.db.namedLake.delete({ where: { id: input.lakeId } }) })
+      );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
       broadcastMapUpdate("lake", input.countryId);

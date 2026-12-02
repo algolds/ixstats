@@ -265,6 +265,8 @@ describe("renaming a slot", () => {
   /** Every model answers empty; `$transaction(fn)` runs fn against the same db; the feature is the slot's region. */
   function slotDb(country: Partial<typeof SLOT> | null = {}): Db {
     const models = new Map<string, ModelMock>();
+    // The rename is written to the realm change log like any editor write
+    models.set("mapChangeLog", { create: jest.fn(async () => ({ id: "log1" })) });
     const queryRaw = jest.fn().mockResolvedValue([{ id: SLOT.id }]);
     const db = new Proxy({} as Db, {
       get: (_t, name) => {

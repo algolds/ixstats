@@ -10,6 +10,7 @@ import { RealmRegionError } from "~/server/modules/realms/realms.region";
 import { renameGeneratedSlot } from "~/server/modules/realms/realms.slot-rename";
 import { createNationFromShape } from "~/server/modules/realms/realms.shape-nation";
 import { invalidateCache } from "~/lib/cache";
+import { withMapChange } from "~/server/modules/maps/map-change-log";
 import { TRPCError } from "@trpc/server";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
@@ -50,10 +51,24 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
       const country = await assertCountryInFeatureRealm(ctx.db, input.countryId, realmId);
 
       // Update map layer with country link
-      await ctx.db.mapLayer.update({
-        where: { id: mapLayer.id },
-        data: { countryId: input.countryId },
-      });
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "link",
+          summary: `Linked shape ${mapLayer.displayName ?? input.featureId} to ${country.name}`,
+        },
+        [{ table: "MapLayer", id: mapLayer.id }],
+        async () => ({
+          result: await ctx.db.mapLayer.update({
+            where: { id: mapLayer.id },
+            data: { countryId: input.countryId },
+          }),
+        })
+      );
 
       // Update country with geometry + area. The link is stored: the map version moves even if the sync fails.
       try {
@@ -81,10 +96,23 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
 
       const previousCountryId = mapLayer.countryId;
 
-      await ctx.db.mapLayer.update({
-        where: { id: mapLayer.id },
-        data: { countryId: null },
-      });
+      await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          countryId: previousCountryId,
+          kind: "link",
+          summary: `Unlinked shape ${mapLayer.displayName ?? input.featureId}`,
+        },
+        [{ table: "MapLayer", id: mapLayer.id }],
+        async () => ({
+          result: await ctx.db.mapLayer.update({
+            where: { id: mapLayer.id },
+            data: { countryId: null },
+          }),
+        })
+      );
 
       // Clear geometry + area from country. The unlink is stored: the map version moves even if the sync fails.
       try {
@@ -192,13 +220,25 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
 
       // A generated slot is its country: the nation is renamed first and in the same transaction, so a refused
       // name (taken) leaves the region as it was
-      const slotRenamed = await ctx.db
-        .$transaction(async (tx) => {
-          const followed = await renameGeneratedSlot(tx, realmId, targetCountryId, newName);
-          await tx.mapLayer.update({ where: { id: feature.id }, data: updateData });
-          return followed;
-        })
-        .catch(regionError);
+      const { result: slotRenamed } = await withMapChange(
+        ctx.db,
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          countryId: targetCountryId ?? null,
+          kind: "link",
+          summary: newName
+            ? `Renamed shape ${newName}`
+            : `Edited shape ${feature.displayName ?? input.featureId}`,
+        },
+        [{ table: "MapLayer", id: feature.id }],
+        () =>
+          ctx.db.$transaction(async (tx) => {
+            const followed = await renameGeneratedSlot(tx, realmId, targetCountryId, newName);
+            await tx.mapLayer.update({ where: { id: feature.id }, data: updateData });
+            return { result: followed };
+          })
+      ).catch(regionError);
       if (slotRenamed) await invalidateCache(["countries."]).catch(() => undefined);
 
       // The region is stored: the map version moves even if a nation write or sync below fails
@@ -261,11 +301,23 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
     .input(z.object({ featureId: z.string(), name: z.string().min(1), ...realmScopeInput.shape }))
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
-      const created = await createNationFromShape(
+      // The shape the nation is made from is logged; the new nation is not (its id is known only after the write)
+      const shape = await ctx.db.mapLayer.findFirst({
+        where: { layerType: "political", featureId: input.featureId, isActive: true, realmId },
+        select: { id: true },
+      });
+      const { result: created } = await withMapChange(
         ctx.db,
-        ctx.user as RealmActor,
-        realmId,
-        input
+        {
+          realmId,
+          userId: ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system",
+          kind: "link",
+          summary: `Created nation ${input.name} from shape`,
+        },
+        shape ? [{ table: "MapLayer", id: shape.id }] : [],
+        async () => ({
+          result: await createNationFromShape(ctx.db, ctx.user as RealmActor, realmId, input),
+        })
       ).catch(regionError);
       // The link is stored: the map version moves even if the sync fails
       try {
