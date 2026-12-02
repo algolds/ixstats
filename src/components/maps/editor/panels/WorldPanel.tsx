@@ -26,11 +26,16 @@ import { WorldLockUnknownNotice, WorldLockedNotice } from "./WorldLockedNotice";
 import { WorldSourceSection, type RealmMapState } from "./WorldSourceSection";
 import { WorldProgress, WorldStats } from "./WorldStatsSection";
 
+/** A guided step of generating a world. Without one, the panel shows every section. */
+export type WorldPanelStep = "start" | "tune" | "preview" | "apply";
+
 interface WorldPanelProps {
   /** The map the draft is drawn on; null until it is up */
   map: MapLibreMap | null;
   /** Starts the generator's worker; tests pass a fake */
   createWorker?: WorldWorkerFactory;
+  /** Shows only this step's sections (the lock notices always show); undefined shows all of them */
+  step?: WorldPanelStep;
 }
 
 type Display = NonNullable<ReturnType<typeof useRealmMapDisplay>>;
@@ -66,7 +71,9 @@ function RealmWorldPanel({
   display,
   map,
   createWorker = createWorldWorker,
+  step,
 }: WorldPanelProps & { display: Display }) {
+  const shows = (section: WorldPanelStep) => step === undefined || step === section;
   const generator = useWorldGenerator(createWorker);
   const { active } = useWorldPreview(map, generator.result);
 
@@ -129,55 +136,67 @@ function RealmWorldPanel({
       )}
       {lock.phase === "failed" && <WorldLockUnknownNotice />}
 
-      <WorldSourceSection
-        controls={controls}
-        seed={recipe.seed}
-        realmMap={realmMapState(hasRealmMap, {
-          ready: realmMapReady,
-          pending: loaded.isPending,
-          failed: mapFailed,
-        })}
-        realmSlug={display.realmSlug}
-        onRetryMap={retryMap}
-        onPickSource={recipe.pickSource}
-        onPickPreset={recipe.pickPreset}
-        onCommitSeed={recipe.commitSeed}
-        onReroll={recipe.reroll}
-      />
-
-      <WorldBasicControls
-        controls={controls}
-        available={available}
-        onLive={recipe.setLive}
-        onCommit={recipe.apply}
-      />
-      <WorldAdvancedSection
-        realmSlug={display.realmSlug}
-        controls={controls}
-        available={available}
-        onLive={recipe.setLive}
-        onCommit={recipe.apply}
-      />
-
-      <WorldProgress view={generator} hasWorld={hasWorld} onGenerate={recipe.generateNow} />
-      {generator.result && <WorldStats stats={generator.result.stats} />}
-
-      {hasWorld && (
-        <Button variant="ghost" size="sm" className="self-start" onClick={recipe.discard}>
-          Discard draft
-        </Button>
+      {shows("start") && (
+        <WorldSourceSection
+          controls={controls}
+          seed={recipe.seed}
+          realmMap={realmMapState(hasRealmMap, {
+            ready: realmMapReady,
+            pending: loaded.isPending,
+            failed: mapFailed,
+          })}
+          realmSlug={display.realmSlug}
+          onRetryMap={retryMap}
+          onPickSource={recipe.pickSource}
+          onPickPreset={recipe.pickPreset}
+          onCommitSeed={recipe.commitSeed}
+          onReroll={recipe.reroll}
+        />
       )}
 
-      <WorldApplyRegion
-        realm={{ id: display.realmId, slug: display.realmSlug }}
-        result={generator.result}
-        source={controls.source}
-        generating={generating}
-        stale={recipe.stale || generator.state === "error"}
-        mapVersion={loaded.version}
-        lock={lock}
-        onDiscardDraft={recipe.discard}
-      />
+      {shows("tune") && (
+        <>
+          <WorldBasicControls
+            controls={controls}
+            available={available}
+            onLive={recipe.setLive}
+            onCommit={recipe.apply}
+          />
+          <WorldAdvancedSection
+            realmSlug={display.realmSlug}
+            controls={controls}
+            available={available}
+            onLive={recipe.setLive}
+            onCommit={recipe.apply}
+          />
+        </>
+      )}
+
+      {shows("preview") && (
+        <>
+          <WorldProgress view={generator} hasWorld={hasWorld} onGenerate={recipe.generateNow} />
+          {generator.result && <WorldStats stats={generator.result.stats} />}
+
+          {hasWorld && (
+            <Button variant="ghost" size="sm" className="self-start" onClick={recipe.discard}>
+              Discard draft
+            </Button>
+          )}
+        </>
+      )}
+
+      {shows("apply") && (
+        <WorldApplyRegion
+          realm={{ id: display.realmId, slug: display.realmSlug }}
+          result={generator.result}
+          source={controls.source}
+          generating={generating}
+          stale={recipe.stale || generator.state === "error"}
+          mapVersion={loaded.version}
+          lock={lock}
+          onDiscardDraft={recipe.discard}
+        />
+      )}
     </div>
   );
 }

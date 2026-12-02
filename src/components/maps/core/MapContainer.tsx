@@ -12,7 +12,12 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useIsAdmin } from "~/hooks/usePermissions";
-import { mapQueryWithEditor, wantsRealmMapEditor } from "~/lib/maps/realm-world-editor";
+import {
+  mapQueryWithEditor,
+  mapQueryWithoutWorldGenerator,
+  wantsRealmMapEditor,
+  wantsRealmWorldEditor,
+} from "~/lib/maps/realm-world-editor";
 import { useNotify } from "~/hooks/useNotify";
 import { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import { useMapLiveSync } from "~/hooks/useMapLiveSync";
@@ -64,6 +69,11 @@ const IxWorldMap = dynamic(() => import("./IxWorldMap"), {
 const MapEditorOverlay = dynamic(() => import("~/components/maps/editor/MapEditorOverlay"), {
   ssr: false,
 });
+
+const GenerateWorldOverlay = dynamic(
+  () => import("~/components/maps/world/GenerateWorldOverlay").then((m) => m.GenerateWorldOverlay),
+  { ssr: false }
+);
 
 interface MapContainerProps {
   className?: string;
@@ -394,6 +404,8 @@ export function MapContainer({
   // `?edit` (or the legacy `?editor=labels` / `?editor=world`, from links): open the world editor once the map is up.
   const searchParams = useSearchParams();
   const openEditorFromLink = wantsRealmMapEditor(searchParams);
+  // `?generate` (or the legacy `?editor=world`): the Generate world page runs over the live map instead
+  const generatingWorld = wantsRealmWorldEditor(searchParams);
   const mayEditRealmMap = isAdmin || !!realmDisplay?.canEdit;
   const openedEditor = useRef(false);
   const { mapEngineReady, setIsWorldEditing } = state;
@@ -417,6 +429,10 @@ export function MapContainer({
   const closeWorldEditor = () => {
     setIsWorldEditing(false);
     setEditorAddress(false);
+  };
+  const exitWorldGenerator = () => {
+    const query = mapQueryWithoutWorldGenerator(searchParams.toString());
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
   const {
@@ -575,7 +591,7 @@ export function MapContainer({
 
   return (
     <div className={`absolute inset-0 pb-[env(safe-area-inset-bottom)] ${className}`}>
-      {toolsVisible && tourIdle && (
+      {toolsVisible && !generatingWorld && tourIdle && (
         <MapsHalo
           realm={realm}
           projectionMode={effectiveProjection}
@@ -598,7 +614,9 @@ export function MapContainer({
           controls and panels around it keep the ordinary menu */}
       <div
         className="absolute inset-0"
-        {...(toolsVisible && !isEditing && !state.isWorldEditing ? mapArea : {})}
+        {...(toolsVisible && !generatingWorld && !isEditing && !state.isWorldEditing
+          ? mapArea
+          : {})}
       >
         <IxWorldMap
           ref={mapRef}
@@ -642,7 +660,7 @@ export function MapContainer({
         pin={pin}
         mapRef={mapRef}
         measureToolRef={measureToolRef}
-        showControls={showControls}
+        showControls={showControls && !generatingWorld}
         toolsVisible={toolsVisible}
         tourIdle={tourIdle}
         visibleLayers={effectiveVisibleLayers}
@@ -669,7 +687,7 @@ export function MapContainer({
           sidePanelOpen ? "max-sm:hidden" : ""
         }`}
       >
-        {showControls && (
+        {showControls && !generatingWorld && (
           <RealmMapScale
             map={state.mapEngineReady ? mapInstance : null}
             radiusKm={realmDisplay?.radiusKm ?? EARTH_RADIUS_KM}
@@ -708,7 +726,7 @@ export function MapContainer({
         tour={tour}
         tourAvailable={ixnay}
         showLoading={showLoading}
-        showControls={showControls}
+        showControls={showControls && !generatingWorld}
         mapReady={mapReady}
         isWelcomeOpen={isWelcomeOpen}
         onCloseWelcome={() => setIsWelcomeOpen(false)}
@@ -724,6 +742,10 @@ export function MapContainer({
         mapInstance={mapInstance}
         onCloseWorldEditor={closeWorldEditor}
       />
+
+      {generatingWorld && state.mapEngineReady && (
+        <GenerateWorldOverlay map={mapInstance} onExit={exitWorldGenerator} />
+      )}
     </div>
   );
 }
