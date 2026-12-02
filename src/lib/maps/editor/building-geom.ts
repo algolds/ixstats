@@ -130,13 +130,33 @@ export function unionPolygons(geoms: readonly Polygonal[]): Polygonal | null {
   return acc ? ((cleanPolygonGeometry(acc.geometry) as Polygonal | null) ?? acc.geometry) : null;
 }
 
-/** Clips `target` strictly to `landMask`. Returns null when `target` is fully outside land. */
 export function clipPolygonToMask(target: Polygonal, landMask: Polygonal | null): Polygonal | null {
   if (!landMask) return null;
   try {
     const clipped = turfIntersect(featureCollection([asFeature(target), asFeature(landMask)]));
     if (!clipped?.geometry) return null;
     return (cleanPolygonGeometry(clipped.geometry) as Polygonal | null) ?? null;
+  } catch {
+    return target;
+  }
+}
+
+const bboxesOverlap = (a: Polygonal, b: Polygonal) => {
+  const [aw, as, ae, an] = turfBBox(a);
+  const [bw, bs, be, bn] = turfBBox(b);
+  return aw <= be && bw <= ae && as <= bn && bs <= an;
+};
+
+/**
+ * `target` minus the cut-away area: unchanged (the same object) when they don't overlap, null when nothing is left.
+ * A coastline cut takes only the cut area from nations and regions, never re-clips them to the whole land mask.
+ */
+export function subtractArea(target: Polygonal, cut: Polygonal): Polygonal | null {
+  if (!bboxesOverlap(target, cut)) return target;
+  try {
+    const rest = turfDifference(featureCollection([asFeature(target), asFeature(cut)]));
+    if (!rest?.geometry) return null;
+    return (cleanPolygonGeometry(rest.geometry) as Polygonal | null) ?? null;
   } catch {
     return target;
   }

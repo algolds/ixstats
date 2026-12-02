@@ -19,7 +19,7 @@ import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
 import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import {
   applyCoastlineEdit,
-  clipPolygonToMask,
+  subtractArea,
   generateTerrainBandsInArea,
   snapPolygonToNeighborsAndCoast,
   transformAreaPoint,
@@ -428,7 +428,6 @@ export async function editRealmCoastline(
     db.mapLayer.findMany({
       where: { realmId, layerType: "background", isActive: true },
       select: { id: true, featureId: true, geometry: true },
-      take: 2000,
     }),
     db.mapLayer.findMany({
       where: { realmId, layerType: "political", isActive: true },
@@ -441,16 +440,18 @@ export async function editRealmCoastline(
     .filter((r) => isPolygonal(r.geometry))
     .map((r) => ({ id: r.id, geometry: r.geometry as unknown as Polygonal }));
 
-  const coastResult = applyCoastlineEdit(landFeatures, editGeom, input.operation);
   const shouldClip = input.operation === "cut" || input.operation === "remove-island";
+  // Without land there is nothing to cut, and a half-loaded mask would shave real coasts
+  if (shouldClip && landFeatures.length === 0) throw new Error("This realm has no land layer to cut from");
+  const coastResult = applyCoastlineEdit(landFeatures, editGeom, input.operation);
 
   const clippedPolitical: Array<{ id: string; countryId: string | null; geometry: Polygonal | null }> = [];
   const countryIdsForClip = new Set<string>();
   if (shouldClip) {
     for (const p of politicalRows) {
       if (!isPolygonal(p.geometry)) continue;
-      const clipped = clipPolygonToMask(p.geometry, coastResult.landMask);
-      if (JSON.stringify(clipped) !== JSON.stringify(p.geometry)) {
+      const clipped = subtractArea(p.geometry, editGeom);
+      if (clipped !== p.geometry) {
         clippedPolitical.push({ id: p.id, countryId: p.countryId, geometry: clipped });
         if (p.countryId) countryIdsForClip.add(p.countryId);
       }
@@ -468,8 +469,8 @@ export async function editRealmCoastline(
   const clippedSubs: Array<{ id: string; geometry: Polygonal | null }> = [];
   for (const s of subdivisions) {
     if (!isPolygonal(s.geometry)) continue;
-    const clipped = clipPolygonToMask(s.geometry, coastResult.landMask);
-    if (JSON.stringify(clipped) !== JSON.stringify(s.geometry)) {
+    const clipped = subtractArea(s.geometry, editGeom);
+    if (clipped !== s.geometry) {
       clippedSubs.push({ id: s.id, geometry: clipped });
     }
   }

@@ -1,7 +1,7 @@
 import type { Polygon } from "geojson";
 import {
   applyCoastlineEdit,
-  clipPolygonToMask,
+  subtractArea,
   generateTerrainBandsInArea,
   snapPolygonToNeighborsAndCoast,
   transformAreaPolygons,
@@ -35,9 +35,14 @@ describe("Batch 3 geometry helpers", () => {
     const cut = applyCoastlineEdit(land, rect(6, -1, 12, 11), "cut");
     expect(cut.updated).toHaveLength(1);
     const nation = rect(4, 2, 9, 8);
-    const clipped = clipPolygonToMask(nation, cut.landMask) as Polygon;
+    const clipped = subtractArea(nation, rect(6, -1, 12, 11)) as Polygon;
     const maxX = Math.max(...clipped.coordinates[0]!.map((p) => p[0]!));
     expect(maxX).toBeCloseTo(6, 4);
+    // A nation away from the cut is the same object (untouched), even where it does not match the land layer
+    const far = rect(-5, 2, -1, 8);
+    expect(subtractArea(far, rect(6, -1, 12, 11))).toBe(far);
+    // Cut away entirely
+    expect(subtractArea(rect(7, 2, 9, 4), rect(6, -1, 12, 11))).toBeNull();
   });
 
   it("moves, rotates, and scales adjacent nations around one shared pivot keeping shared borders identical", () => {
