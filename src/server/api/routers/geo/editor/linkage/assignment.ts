@@ -86,7 +86,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
       } finally {
         await invalidateRealmMap(ctx.db, realmId);
       }
-      broadcastMapUpdate("linkage", input.countryId, realmId);
+      if (!inDraft) broadcastMapUpdate("linkage", input.countryId, realmId);
 
       return {
         featureId: input.featureId,
@@ -102,12 +102,6 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
     .input(z.object({ featureId: z.string(), ...realmScopeInput.shape }))
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
-      if (await isDraftRealm(ctx.db, realmId)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Publish the draft before creating a live nation record from a draft shape",
-        });
-      }
       const mapLayer = await requirePoliticalLayer(ctx.db, input.featureId, realmId);
 
       const previousCountryId = mapLayer.countryId;
@@ -139,7 +133,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
       } finally {
         await invalidateRealmMap(ctx.db, realmId);
       }
-      broadcastMapUpdate("linkage", previousCountryId ?? undefined, realmId);
+      if (!inDraft) broadcastMapUpdate("linkage", previousCountryId ?? undefined, realmId);
 
       return { featureId: input.featureId, previousCountryId };
     }),
@@ -211,12 +205,6 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
-      if (await isDraftRealm(ctx.db, realmId)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Publish the draft before creating a live nation record from a draft shape",
-        });
-      }
       const renamesNation = !!ctx.user && isSiteAdmin(ctx.user as RealmActor);
       const feature = assertFound(
         await ctx.db.mapLayer.findFirst({
@@ -316,7 +304,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
         await invalidateRealmMap(ctx.db, realmId);
       }
 
-      if (input.countryId !== undefined) {
+      if (!inDraft && input.countryId !== undefined) {
         broadcastMapUpdate("linkage", input.countryId ?? undefined, realmId);
       }
 

@@ -292,6 +292,7 @@ function loadSceneLayers(db: PrismaClient, realmId: string) {
     db.mapLayer.findMany({
       where: { realmId, isActive: true, layerType: { in: SCENE_LAYER_TYPES } },
       orderBy: [{ layerType: "asc" }, { featureId: "asc" }],
+      take: 50_000,
       select: {
         layerType: true,
         featureId: true,

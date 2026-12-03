@@ -11,7 +11,7 @@ import {
 import { api } from "~/trpc/react";
 import { EARTH_RADIUS_KM, scaleAreaToRadius } from "~/lib/maps/planet";
 import type { MapLayerType } from "~/lib/maps/map-config";
-import { RELIEF_LAYER_ID } from "~/lib/maps/raster-tiles";
+import { RELIEF_LAYER_ID, TERRAIN_LAYER_ID } from "~/lib/maps/raster-tiles";
 import type { RealmRasterLayer } from "~/lib/maps/realm-map-settings";
 import { useMapRealm } from "../MapRealmContext";
 import type { IxWorldMapRef } from "../IxWorldMap";
@@ -83,6 +83,10 @@ export function shownRasterLayers(
 
 const NO_RASTER_LAYERS: readonly RealmRasterLayer[] = [];
 
+/** Art mode: one of the realm's art base maps is shown (the Terrain base map is not art: it keeps names and borders). */
+export const isArtMode = (shown: readonly RealmRasterLayer[]): boolean =>
+  shown.some((l) => l.kind === "base" && l.id !== TERRAIN_LAYER_ID);
+
 // The choices live outside any component: the map's layer panel and the editor's Layers panel are separate parts
 // of the page (the editor is sometimes above the map, sometimes below it) and must show one set of switches.
 interface Choice {
@@ -112,12 +116,14 @@ function choose(realmId: string | null, change: (current: Choice) => Choice) {
 }
 
 /**
- * A base map carries its own shading, so the relief starts off while one is shown and returns with the standard
- * style, unless the viewer has chosen it either way.
+ * A realm's art base map carries its own shading, so the relief starts off while one is shown and returns with the
+ * standard style or the Terrain base map (which is made to sit under it), unless the viewer has chosen it either way.
  */
 function withBase({ selection, reliefChosen }: Choice, base: string | null): Choice {
   const others = selection.overlays.filter((id) => id !== RELIEF_LAYER_ID);
-  const relief = reliefChosen ? selection.overlays.includes(RELIEF_LAYER_ID) : base === null;
+  const relief = reliefChosen
+    ? selection.overlays.includes(RELIEF_LAYER_ID)
+    : base === null || base === TERRAIN_LAYER_ID;
   return {
     reliefChosen,
     selection: { base, overlays: relief ? [...others, RELIEF_LAYER_ID] : others },
@@ -127,7 +133,8 @@ function withBase({ selection, reliefChosen }: Choice, base: string | null): Cho
 /**
  * The raster art switches of the realm a map shows. Each realm opens with no base map and its relief shown (off
  * under a base map unless the viewer chooses it); a choice lasts for the session, for everything that shows the
- * realm's switches. "Art mode" is on while a base map is shown: the art carries names, flags and borders.
+ * realm's switches. "Art mode" is on while an art base map is shown: the art carries names, flags and borders. The
+ * Terrain base map instead turns on the Terrain style (`terrainStyle`).
  */
 export function useRealmRasterSelection(display: ReturnType<typeof useRealmMapDisplay>) {
   const layers = display?.rasterLayers ?? NO_RASTER_LAYERS;
@@ -160,7 +167,8 @@ export function useRealmRasterSelection(display: ReturnType<typeof useRealmMapDi
     layers,
     selection,
     shown,
-    artMode: shown.some((l) => l.kind === "base"),
+    artMode: isArtMode(shown),
+    terrainStyle: shown.some((l) => l.id === TERRAIN_LAYER_ID),
     setBase,
     toggleOverlay,
   };

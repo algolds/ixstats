@@ -222,6 +222,10 @@ export function useMapState({
   }, [userCountryId, notify]);
 
   const handleOpenWorldEditor = useCallback(() => {
+    setSelectedCountry(null);
+    setSelectedFeature(null);
+    setSelectedRouteId(null);
+    setStoryPinModalId(null);
     setIsWorldEditing(true);
   }, []);
 

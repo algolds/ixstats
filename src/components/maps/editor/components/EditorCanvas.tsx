@@ -11,7 +11,10 @@ import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import { toPolygonGeometry } from "~/components/maps/editor/utils/map-helpers";
 import { RegionHoverTooltip } from "~/components/maps/editor/components/RegionHoverTooltip";
 import { HypsometricElevationHUD } from "~/components/maps/editor/components/HypsometricElevationHUD";
+import { EditorZoomControls } from "~/components/maps/editor/components/EditorZoomControls";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
+import { useRealmPlanetRadius } from "~/components/maps/core/hooks/useRealmMapDisplay";
+import { RealmMapScale } from "~/components/maps/core/RealmMapScale";
 import { EditorErrorBoundary } from "~/components/maps/editor/utils/editor-overlay-helpers";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
@@ -219,18 +222,21 @@ function CountryEditorMap({
 
 function CanvasOverlays({
   state,
+  isWorldMode,
   activeEditorMap,
   initialMapInstance,
   historicalYear,
   viewportRef,
 }: {
   state: MapEditorOverlayReturnState;
+  isWorldMode: boolean;
   activeEditorMap: MapLibreMap | null;
   initialMapInstance: MapLibreMap | null | undefined;
   historicalYear: number | null | undefined;
   viewportRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const { editor, importer, mapInstance, layerStates, transportRouteData } = state;
+  const radiusKm = useRealmPlanetRadius();
   const transportMap = activeEditorMap ?? mapInstance ?? initialMapInstance;
   const [portalTarget, setPortalTarget] = React.useState<HTMLDivElement | null>(null);
 
@@ -253,6 +259,23 @@ function CanvasOverlays({
             ? createPortal(elevationHud, portalTarget)
             : null
           : elevationHud)}
+
+      {transportMap &&
+        portalTarget &&
+        createPortal(
+          <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden sm:block">
+            <RealmMapScale map={transportMap} radiusKm={radiusKm} />
+          </div>,
+          portalTarget
+        )}
+
+      {isWorldMode &&
+        transportMap &&
+        portalTarget &&
+        createPortal(
+          <EditorZoomControls map={transportMap} className="absolute top-3 right-3 z-10" />,
+          portalTarget
+        )}
 
       {editor.mode === "import-provinces" &&
         importer.currentProvinces.length > 0 &&
@@ -331,7 +354,7 @@ export function EditorCanvas({
           <div className="pointer-events-none h-full w-full" />
         ) : (
           <MapContainer
-            showControls={true}
+            showControls={false}
             showTools={false}
             showPopup={false}
             selectedCountryId={state.activeCountryId}
@@ -347,6 +370,7 @@ export function EditorCanvas({
         )}
         <CanvasOverlays
           state={state}
+          isWorldMode={isWorldMode}
           activeEditorMap={activeEditorMap}
           initialMapInstance={initialMapInstance}
           historicalYear={historicalYear}

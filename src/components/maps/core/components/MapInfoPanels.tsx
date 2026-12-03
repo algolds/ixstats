@@ -32,6 +32,8 @@ export function MapInfoPanels({
   canEdit,
 }: MapInfoPanelsProps) {
   const { selectedCountry, selectedFeature, storyPinModalId, selectedRouteId } = state;
+  const editing = state.isEditing || state.isWorldEditing;
+  if (editing) return null;
   return (
     <>
       {pin.isPinToolActive && pin.pinPosition && (
@@ -75,7 +77,7 @@ export function MapInfoPanels({
         />
       )}
 
-      {selectedRouteId && !state.isEditing && (
+      {selectedRouteId && (
         <RouteInfoPanel
           routeId={selectedRouteId}
           onClose={() => state.setSelectedRouteId(null)}

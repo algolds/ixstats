@@ -2,10 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { api, type RouterInputs } from "~/trpc/react";
-import type { FeatureType } from "~/hooks/map-editor/editor-types";
+import { STORY_PIN_CATEGORY_IDS, oneOf, type FeatureType } from "~/hooks/map-editor/editor-types";
 import { formKindForMode } from "~/lib/maps/editor/feature-fields";
 import type { ToolSlotId, ToolVariant } from "~/lib/maps/editor/tool-slots";
-import { FeatureInspector, type FeaturePropertyUpdates } from "../components/inspector/FeatureInspector";
+import {
+  FeatureInspector,
+  type FeaturePropertyUpdates,
+} from "../components/inspector/FeatureInspector";
 import { useFeatureWikiLink } from "../hooks/useEditorOverlayServices";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import type { EditorFeature, MapEditorInstance } from "../types/editor-state";
@@ -26,7 +29,9 @@ const TransportPropertyForm = dynamic(
 );
 
 type RouteStatus = "planned" | "under_construction" | "operational" | "abandoned";
-type RouteUpdate = { mutateAsync: (input: RouterInputs["transport"]["updateRoute"]) => Promise<object> };
+type RouteUpdate = {
+  mutateAsync: (input: RouterInputs["transport"]["updateRoute"]) => Promise<object>;
+};
 
 const str = (v: FeaturePropertyUpdates[string]) => (typeof v === "string" ? v : undefined);
 const num = (v: FeaturePropertyUpdates[string]) => (typeof v === "number" ? v : undefined);
@@ -58,9 +63,17 @@ async function applyFeatureUpdate(
         capital: str(u.capital),
         population: num(u.population),
       }),
-    poi: () => editor.submitEditPOI({ name, category: str(u.category), description: str(u.description) }),
-    storyPin: () => editor.submitEditPOI({ name }),
-    peak: () => editor.submitEditPeak({ name, elevation: num(u.elevation) ?? num(u.elevationMeters) }),
+    poi: () =>
+      editor.submitEditPOI({ name, category: str(u.category), description: str(u.description) }),
+    storyPin: () =>
+      editor.submitEditStoryPin({
+        title: name,
+        category: oneOf(STORY_PIN_CATEGORY_IDS, str(u.category)),
+        content: str(u.description) ?? str(u.content),
+        ixTimeYear: num(u.ixTimeYear),
+      }),
+    peak: () =>
+      editor.submitEditPeak({ name, elevation: num(u.elevation) ?? num(u.elevationMeters) }),
     river: () => editor.submitEditRiver({ name }),
     lake: () => editor.submitEditLake({ name }),
   };
@@ -76,14 +89,24 @@ async function applyFeatureUpdate(
     status: str(u.status) as RouteStatus | undefined,
     isInternational: bool(u.isInternational),
   });
-  editor.setSelectedFeature({ ...feat, name: name ?? feat.name, properties: { ...feat.properties, ...u } });
+  editor.setSelectedFeature({
+    ...feat,
+    name: name ?? feat.name,
+    properties: { ...feat.properties, ...u },
+  });
 }
 
 /** Drops keys whose value is undefined, so a partial edit never clears what it did not touch. */
 const defined = <T extends object>(patch: T) =>
   Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as Partial<T>;
 
-function SelectedFeature({ state, feature }: { state: MapEditorOverlayReturnState; feature: EditorFeature }) {
+function SelectedFeature({
+  state,
+  feature,
+}: {
+  state: MapEditorOverlayReturnState;
+  feature: EditorFeature;
+}) {
   const { editor, activeCountryId } = state;
   const utils = api.useUtils();
   const updateRoute = api.transport.updateRoute.useMutation({
@@ -116,18 +139,27 @@ function SelectedFeature({ state, feature }: { state: MapEditorOverlayReturnStat
           editor.setMode("view");
         }}
         onUpdateFeature={onUpdate}
-        onUpdateCoordinates={(coords) => editor.updatePointCoordinates(feature.type, feature.id, coords)}
+        onUpdateCoordinates={(coords) =>
+          editor.updatePointCoordinates(feature.type, feature.id, coords)
+        }
         onDelete={() => void state.handleDeleteFeature(feature)}
-        onSnapCoastline={feature.type === "city" ? () => void editor.snapCityToCoastline(feature.id) : undefined}
+        onSnapCoastline={
+          feature.type === "city" ? () => void editor.snapCityToCoastline(feature.id) : undefined
+        }
         onDuplicate={() => editor.duplicateFeature(feature)}
         onPromoteCapital={editor.promoteCapital}
         onReverseRoute={editor.reverseRoute}
         onEditRoute={state.handleEditRoute}
         onSplitCity={feature.type === "city" ? () => void editor.splitCity(feature.id) : undefined}
-        onSnapBorder={feature.type === "city" ? () => void editor.snapCityToSubdivisionBorder() : undefined}
+        onSnapBorder={
+          feature.type === "city" ? () => void editor.snapCityToSubdivisionBorder() : undefined
+        }
         onCopyCoords={
           feature.coordinates
-            ? () => void navigator.clipboard.writeText(feature.coordinates!.map((c) => c.toFixed(5)).join(", "))
+            ? () =>
+                void navigator.clipboard.writeText(
+                  feature.coordinates!.map((c) => c.toFixed(5)).join(", ")
+                )
             : undefined
         }
         onScatterCities={
@@ -137,7 +169,8 @@ function SelectedFeature({ state, feature }: { state: MapEditorOverlayReturnStat
         }
         onTransformRegion={
           feature.type === "subdivision"
-            ? (type, factor) => void editor.applyGeometryTransformation(feature.id, { type, factor })
+            ? (type, factor) =>
+                void editor.applyGeometryTransformation(feature.id, { type, factor })
             : undefined
         }
         isPickingLocation={editor.isPickingLocation}
@@ -189,12 +222,19 @@ export function InspectorPanel(props: InspectorPanelProps) {
   const { state } = props;
   const { editor } = state;
   if (editor.selectedIds.size > 1) {
-    return <MultiSelectionInspector editor={editor} onDeleteAll={() => void state.requestDeleteSelection()} />;
+    return (
+      <MultiSelectionInspector
+        editor={editor}
+        onDeleteAll={() => void state.requestDeleteSelection()}
+      />
+    );
   }
-  if (editor.mode === "add-route" || editor.mode === "edit-route") return <RouteTool state={state} />;
+  if (editor.mode === "add-route" || editor.mode === "edit-route")
+    return <RouteTool state={state} />;
   const placing = formKindForMode(editor.mode);
   if (placing) return <PlacementInspector key={placing} editor={editor} kind={placing} />;
-  if (editor.selectedFeature) return <SelectedFeature state={state} feature={editor.selectedFeature} />;
+  if (editor.selectedFeature)
+    return <SelectedFeature state={state} feature={editor.selectedFeature} />;
   if (props.labelFocus?.kind === "request" && props.labelsRealm) {
     return (
       <RequestInspector

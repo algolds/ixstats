@@ -255,6 +255,7 @@ export function MapControls({
           <MapSettingsPopover
             projectionMode={projectionMode}
             onProjectionChange={onProjectionChange}
+            hasTerrain={hasTerrain}
           />
         )}
       </FacetMaterial>

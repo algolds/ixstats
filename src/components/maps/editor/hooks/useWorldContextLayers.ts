@@ -103,7 +103,7 @@ function addContextLayer(
         type: "line",
         source: sourceId,
         paint: {
-          "line-color": config.strokeColor ?? "var(--color-sky-600)",
+          "line-color": config.strokeColor ?? "#0284c7",
           "line-width": lineWidth,
           "line-opacity": lineOpacity,
         },
@@ -157,7 +157,13 @@ function syncContextLayerVisibility(map: MapLibreMap, worldMapLayers: MapLayerDa
     const fillLayerId = `fill-${type}`;
 
     if (config.type === "line") {
-      setLayerOpacity(map, fillLayerId, "line-opacity", isVisible ? 0.7 : 0);
+      if (map.getLayer(fillLayerId)) {
+        map.setPaintProperty(
+          fillLayerId,
+          "line-opacity",
+          isVisible ? (type === "rivers" ? RIVER_OPACITY : 0.7) : 0
+        );
+      }
     } else if (config.type === "fill") {
       // Altitude relief is fully opaque when no political layer sits on top of it.
       const fillOpacity = type === "altitudes" && !politicalVisible ? 1.0 : config.fillOpacity;

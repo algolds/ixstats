@@ -18,6 +18,10 @@ jest.mock("~/server/modules/maps/realm-dem", () => ({
   planRealmDem: jest.fn().mockResolvedValue(null),
   applyRealmDem: jest.fn(),
 }));
+jest.mock("~/server/modules/maps/realm-terrain-base", () => ({
+  planRealmTerrainBase: jest.fn(),
+  applyRealmTerrainBase: jest.fn(),
+}));
 jest.mock("~/lib/system/job-lock", () => ({
   withJobLock: jest.fn(async (_db: unknown, _name: string, fn: () => Promise<unknown>) => ({
     ran: true,
@@ -53,6 +57,10 @@ import { seedRealmLabels } from "~/server/modules/maps/realm-labels";
 import type { PrismaClient } from "@prisma/client";
 import { runReliefStep } from "~/server/modules/maps/realm-map-pipeline.relief";
 import { applyRealmDem, planRealmDem } from "~/server/modules/maps/realm-dem";
+import {
+  applyRealmTerrainBase,
+  planRealmTerrainBase,
+} from "~/server/modules/maps/realm-terrain-base";
 import {
   applyRealmRelief,
   planRealmRelief,
@@ -536,10 +544,29 @@ describe("the relief step", () => {
         .mocked(applyRealmRelief)
         .mockResolvedValue({ ...plan().entry, built: false, tiles: 0, skipped: 0 });
       jest.mocked(applyRealmDem).mockResolvedValue({ ...dem.entry, built: true, tiles: 5461 });
+      const terrain = {
+        entry: {
+          id: "terrain",
+          label: "Terrain",
+          kind: "base" as const,
+          version: "0123456789abcdef",
+          maxZoom: 5,
+        },
+        image: new Uint8Array(),
+        built: false,
+        changed: true,
+        previous: undefined,
+      };
+      jest.mocked(planRealmTerrainBase).mockResolvedValue(terrain);
+      jest.mocked(applyRealmTerrainBase).mockResolvedValue({ tiles: 1365 });
       const report = await runReliefStep(context(false));
       expect(report.status).toBe("changed");
       expect(applyRealmDem).toHaveBeenCalledWith(db, "r1", dem);
       expect(report.details.join("\n")).toMatch(/elevation: .*5461 tiles/);
+      // The Terrain base map is coloured from the elevation model's own heights
+      expect(planRealmTerrainBase).toHaveBeenCalledWith(db, "r1", dem.grid);
+      expect(applyRealmTerrainBase).toHaveBeenCalledWith(db, "r1", terrain);
+      expect(report.details.join("\n")).toMatch(/terrain: .*1365 tiles/);
     });
   });
 });

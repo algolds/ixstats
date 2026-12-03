@@ -261,20 +261,33 @@ function addFillLayers(
   if (layer.type === "political") addSovereigntyLayers(map, layer, sourceId);
 }
 
-/** Hover highlight on the political fill: over `rest` normally, over nothing in art mode. */
-const politicalFillOpacity = (rest: number, artMode: boolean): ExpressionSpecification => [
+/** Hover highlight on the political fill: over `rest` normally, over nothing when the fill gives way (`clear`). */
+export const politicalFillOpacity = (rest: number, clear: boolean): ExpressionSpecification => [
   "case",
   ["boolean", ["feature-state", "hover"], false],
-  artMode ? 0.35 : 0.6,
-  artMode ? 0 : rest,
+  clear ? 0.35 : 0.6,
+  clear ? 0 : rest,
 ];
+
+/** How the map is styled: the standard IxWorld look, a realm's art base map, or the Terrain base map. */
+export type MapLook = "standard" | "art" | "terrain";
+
+/** Layers the Terrain base map replaces: its land colour stands in for the land, elevation and climate fills. */
+const TERRAIN_REPLACES: ReadonlySet<MapLayerType> = new Set([
+  "background",
+  "altitudes",
+  "climate",
+  "biomes",
+  "icecaps",
+]);
 
 /**
  * The political layer's look. In art mode (a realm's base map art is shown, which carries names and borders of its
- * own) the fill is transparent except under the pointer and the borders are hidden; the selected country keeps its
- * own highlight layer.
+ * own) the fill is transparent except under the pointer and the borders are hidden; the Terrain look keeps the
+ * borders and drops the fill the same way, so the land colour and relief show. The selected country keeps its own
+ * highlight layer.
  */
-function applyPoliticalVisibility(map: MapLibreMap, isVisible: boolean, artMode: boolean) {
+function applyPoliticalVisibility(map: MapLibreMap, isVisible: boolean, look: MapLook) {
   const config = LAYER_CONFIGS.political;
   const setVisibility = (id: string, visible: boolean) =>
     map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
@@ -282,11 +295,11 @@ function applyPoliticalVisibility(map: MapLibreMap, isVisible: boolean, artMode:
     map.setPaintProperty(
       "fill-political",
       "fill-opacity",
-      isVisible ? politicalFillOpacity(config.fillOpacity, artMode) : 0
+      isVisible ? politicalFillOpacity(config.fillOpacity, look !== "standard") : 0
     );
   }
   for (const id of ["stroke-political", "sovereignty-border"]) {
-    if (map.getLayer(id)) setVisibility(id, isVisible && !artMode);
+    if (map.getLayer(id)) setVisibility(id, isVisible && look !== "art");
   }
   if (map.getLayer("stroke-political"))
     map.setPaintProperty("stroke-political", "line-opacity", 0.8);
@@ -315,7 +328,7 @@ function applyLayerVisibility(
   map: MapLibreMap,
   layers: MapLayerData[],
   labelsVisible: boolean,
-  artMode: boolean
+  look: MapLook
 ) {
   const politicalVisible = layers.some((l) => l.type === "political" && l.visible);
   const setVisibility = (id: string, visible: boolean) =>
@@ -324,7 +337,8 @@ function applyLayerVisibility(
   for (const type of MAP_LAYER_TYPES) {
     const config = LAYER_CONFIGS[type];
     if (type === "country_labels" || type === "political" || !config) continue;
-    const isVisible = !!layers.find((l) => l.type === type)?.visible;
+    const replaced = look === "terrain" && TERRAIN_REPLACES.has(type);
+    const isVisible = !replaced && !!layers.find((l) => l.type === type)?.visible;
     const fillLayerId = `fill-${type}`;
     const strokeLayerId = `stroke-${type}`;
 
@@ -343,7 +357,7 @@ function applyLayerVisibility(
       setVisibility(strokeLayerId, isVisible);
     }
   }
-  applyPoliticalVisibility(map, politicalVisible, artMode);
+  applyPoliticalVisibility(map, politicalVisible, look);
 
   if (map.getLayer("country-name-labels")) {
     const labelsLayer = layers.find((l) => l.type === "country_labels");
@@ -368,8 +382,9 @@ interface UseWorldMapLayersProps {
   labelsVisible?: boolean;
   /** The realm and map version whose vector tiles draw the decorative layers; undefined until known. */
   tileSource?: TileSource;
-  /** A realm's base map art is shown: political fills and borders give way to the art's. */
-  artMode?: boolean;
+  /** "art": a realm's art base map is shown (political fills and borders give way to the art's); "terrain": the
+   * Terrain base map (country fills and the land, elevation and climate fills give way, borders stay). */
+  look?: MapLook;
 }
 
 export function useWorldMapLayers({
@@ -385,7 +400,7 @@ export function useWorldMapLayers({
   showPrimeMeridian = false,
   labelsVisible = true,
   tileSource,
-  artMode = false,
+  look = "standard",
 }: UseWorldMapLayersProps) {
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -466,7 +481,7 @@ export function useWorldMapLayers({
       }
     }
 
-    applyLayerVisibility(map, layers, labelsVisible, artMode);
+    applyLayerVisibility(map, layers, labelsVisible, look);
   }, [
     map,
     isLoaded,
@@ -476,7 +491,7 @@ export function useWorldMapLayers({
     labelFeaturesRef,
     theme,
     labelsVisible,
-    artMode,
+    look,
   ]);
 
   useDecorativeTiles(map, isLoaded, tileSource, projectionMode === "mercator");

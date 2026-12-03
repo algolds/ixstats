@@ -19,7 +19,13 @@ import { validateGeometryValid } from "~/lib/maps/geo-validation";
 import { restorableBorderDraft } from "~/lib/maps/border-draft";
 import { rebuildAdjacency } from "~/lib/maps/adjacency";
 import { DEFAULT_REALM_ID } from "~/server/modules/realms";
-import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
+import {
+  realmScopeInput,
+  requireMapPowerRealmId,
+  viewerRealmId,
+} from "~/server/api/trpc/realm-scope";
+import { mergeCountryShapes, splitCountryShape } from "~/server/modules/maps/border-mutations";
 import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
 import type { RealmActor } from "~/server/modules/realms/realms.access";
 import { playerBorderProblem } from "~/server/modules/maps/border-requests";
@@ -117,6 +123,24 @@ async function borderEditAccess(ctx: BorderCtx, realm: string | undefined, featu
   const realmId = await viewerRealmId(ctx, realm);
   const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
   if ((await realmMapAccess(ctx.db, actor, realmId)).canEdit) return { realmId, isEditor: true };
+  // Never allow players to open border sessions or file requests against archived or private draft realms.
+  if (typeof ctx.db.realm?.findUnique === "function") {
+    const realmRow = await ctx.db.realm.findUnique({
+      where: { id: realmId },
+      select: { status: true },
+    });
+    if (
+      realmRow?.status &&
+      (realmRow.status === "archived" ||
+        realmRow.status === "closed" ||
+        realmRow.status === MAP_DRAFT_REALM_STATUS)
+    ) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Borders cannot be edited on an archived or preview-only map",
+      });
+    }
+  }
   const own = ctx.user?.countryId
     ? await ctx.db.mapLayer.findFirst({
         where: {
@@ -377,6 +401,12 @@ export const geoEditorBordersRouter = createTRPCRouter({
           return plans;
         }
         async function saveBorders() {
+          // Validate all neighbor geometries BEFORE opening the transaction so we never hold tx locks
+          // while awaiting queries on the outer pool.
+          for (const nUpdate of neighborUpdates) {
+            if (!neighborByFeatureId.has(nUpdate.featureId)) continue;
+            await validateGeometryValid(ctx.db, nUpdate.geometry);
+          }
           const regionPlans = inDraftRealm ? new Map() : await planRegions();
           return ctx.db.$transaction(
             async (tx) => {
@@ -402,7 +432,6 @@ export const geoEditorBordersRouter = createTRPCRouter({
                 if (!neighborRow) continue;
                 const nGeom = nUpdate.geometry as unknown as
                   import("geojson").Polygon | import("geojson").MultiPolygon;
-                await validateGeometryValid(ctx.db, nUpdate.geometry);
                 const nCentroid = calculateCentroid(nGeom);
                 const nBbox = calculateBBox(nGeom);
                 const nArea = calculateArea(nGeom);
@@ -418,7 +447,6 @@ export const geoEditorBordersRouter = createTRPCRouter({
                 });
 
                 if (!inDraftRealm && neighborRow.countryId) {
-                  await syncCountryGeometryFromMapLayer(tx, neighborRow.countryId);
                   regionsResized += await writeRegionChanges(
                     tx,
                     regionPlans.get(neighborRow.countryId) ?? [],
@@ -456,6 +484,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
             for (const nUpdate of neighborUpdates) {
               const neighborRow = neighborByFeatureId.get(nUpdate.featureId);
               if (neighborRow?.countryId) {
+                await syncCountryGeometryFromMapLayer(ctx.db, neighborRow.countryId);
                 await syncMeasuredFactsToCountry(ctx.db, neighborRow.countryId).catch(
                   () => undefined
                 );
@@ -465,7 +494,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
         } finally {
           await invalidateRealmMap(ctx.db, realmId);
         }
-        broadcastMapUpdate("borders", feature.countryId ?? undefined, realmId);
+        if (!inDraftRealm) broadcastMapUpdate("borders", feature.countryId ?? undefined, realmId);
 
         // Clean up session
         await ctx.db.mapEditorSession.deleteMany({
@@ -510,106 +539,12 @@ export const geoEditorBordersRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const realmId = await editableMapRealmId(ctx, input.realm);
-      const feature = assertFound(
-        await ctx.db.mapLayer.findFirst({
-          where: { layerType: "political", featureId: input.featureId, isActive: true, realmId },
-        }),
-        `Feature not found: ${input.featureId}`
-      );
-
-      const {
-        splitPolygon,
-        calculateArea: flatArea,
-        calculateCentroid,
-        calculateBBox,
-      } = await import("~/lib/maps/border-editor");
-      const calculateArea = await realmAreaOf(ctx.db, realmId, flatArea);
-      const geometry = feature.geometry as unknown as
-        import("geojson").Polygon | import("geojson").MultiPolygon;
-      const result = splitPolygon(geometry, input.splitLine);
-
-      if (!result) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Split line does not properly intersect the feature",
-        });
-      }
-
-      const [geomA, geomB] = result;
-      const areaA = calculateArea(geomA);
-      const areaB = calculateArea(geomB);
-      const featureIdA = input.nameA.replace(/\s+/g, "_");
-      const featureIdB = input.nameB.replace(/\s+/g, "_");
-      // Capture before the transaction nulls the original feature's link.
-      const originalCountryId = feature.countryId;
-      // The larger part keeps the original's nation, so the sync below does not clear its outline
-      const aKeepsNation = areaA >= areaB;
-
-      await ctx.db.$transaction(async (tx) => {
-        // Deactivate and rename original to prevent unique constraint violation
-        await tx.mapLayer.update({
-          where: { id: feature.id },
-          data: {
-            isActive: false,
-            featureId: `${feature.featureId}_deactivated_${Date.now()}`,
-            countryId: null,
-          },
-        });
-
-        // Create two new features
-        await tx.mapLayer.createMany({
-          data: [
-            {
-              realmId,
-              layerType: "political",
-              featureId: featureIdA,
-              displayName: input.nameA,
-              geometry: geomA as object,
-              properties: { id: featureIdA, name: input.nameA },
-              centroid: calculateCentroid(geomA),
-              boundingBox: calculateBBox(geomA),
-              areaSqKm: areaA,
-              countryId: aKeepsNation ? originalCountryId : null,
-              isActive: true,
-            },
-            {
-              realmId,
-              layerType: "political",
-              featureId: featureIdB,
-              displayName: input.nameB,
-              geometry: geomB as object,
-              properties: { id: featureIdB, name: input.nameB },
-              centroid: calculateCentroid(geomB),
-              boundingBox: calculateBBox(geomB),
-              areaSqKm: areaB,
-              countryId: aKeepsNation ? null : originalCountryId,
-              isActive: true,
-            },
-          ],
-        });
-      });
-
-      // The split is committed: the map version moves even if the Country sync fails
-      try {
-        if (originalCountryId) {
-          await syncCountryGeometryFromMapLayer(ctx.db, originalCountryId);
-        }
-      } finally {
-        await invalidateRealmMap(ctx.db, realmId);
-      }
-      broadcastMapUpdate("borders", undefined, realmId);
-
-      return {
-        originalFeatureId: input.featureId,
-        newFeatures: [
-          { featureId: featureIdA, name: input.nameA },
-          { featureId: featureIdB, name: input.nameB },
-        ],
-      };
+      const realmId = await requireMapPowerRealmId(ctx, input.realm, "map_delete_shape");
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      return splitCountryShape(ctx.db, realmId, userId, input);
     }),
 
-  /** Merge two or more countries into one. */
+  /** Merge two or more countries into one (requires `map_delete_shape`). */
   mergeCountries: rateLimitedMutationProcedure
     .input(
       z.object({
@@ -619,95 +554,9 @@ export const geoEditorBordersRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const realmId = await editableMapRealmId(ctx, input.realm);
-      const features = await ctx.db.mapLayer.findMany({
-        where: {
-          layerType: "political",
-          featureId: { in: input.featureIds },
-          isActive: true,
-          realmId,
-        },
-      });
-
-      if (features.length !== input.featureIds.length) {
-        const found = new Set(features.map((f) => f.featureId));
-        const missing = input.featureIds.filter((id) => !found.has(id));
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: `Features not found: ${missing.join(", ")}`,
-        });
-      }
-
-      const {
-        mergeGeometries,
-        calculateArea: flatArea,
-        calculateCentroid,
-        calculateBBox,
-      } = await import("~/lib/maps/border-editor");
-      const calculateArea = await realmAreaOf(ctx.db, realmId, flatArea);
-
-      // Merge all geometries
-      type GeoType = import("geojson").Polygon | import("geojson").MultiPolygon;
-      let merged = features[0]!.geometry as unknown as GeoType;
-      for (let i = 1; i < features.length; i++) {
-        merged = mergeGeometries(merged, features[i]!.geometry as unknown as GeoType);
-      }
-
-      const newFeatureId = input.newName.replace(/\s+/g, "_");
-      const countryIds = Array.from(
-        new Set(features.map((f) => f.countryId).filter(Boolean))
-      ) as string[];
-      // The merged feature keeps the largest linked source's nation, so its outline is not cleared
-      const keptCountryId =
-        features.filter((f) => f.countryId).sort((a, b) => (b.areaSqKm ?? 0) - (a.areaSqKm ?? 0))[0]
-          ?.countryId ?? null;
-
-      await ctx.db.$transaction(async (tx) => {
-        // Deactivate and rename originals to prevent unique constraint violation
-        for (const f of features) {
-          await tx.mapLayer.update({
-            where: { id: f.id },
-            data: {
-              isActive: false,
-              featureId: `${f.featureId}_deactivated_${Date.now()}`,
-              countryId: null,
-            },
-          });
-        }
-
-        // Create merged feature
-        await tx.mapLayer.create({
-          data: {
-            realmId,
-            layerType: "political",
-            featureId: newFeatureId,
-            displayName: input.newName,
-            geometry: merged as object,
-            properties: { id: newFeatureId, name: input.newName },
-            centroid: calculateCentroid(merged),
-            boundingBox: calculateBBox(merged),
-            areaSqKm: calculateArea(merged),
-            countryId: keptCountryId,
-            isActive: true,
-          },
-        });
-      });
-
-      // Sync geometries of any country that was linked to the merged features. The merge is committed: the map
-      // version moves even if a sync fails.
-      try {
-        for (const countryId of countryIds) {
-          await syncCountryGeometryFromMapLayer(ctx.db, countryId);
-        }
-      } finally {
-        await invalidateRealmMap(ctx.db, realmId);
-      }
-      broadcastMapUpdate("borders", undefined, realmId);
-
-      return {
-        mergedFeatures: input.featureIds,
-        newFeature: { featureId: newFeatureId, name: input.newName },
-      };
+      const realmId = await requireMapPowerRealmId(ctx, input.realm, "map_delete_shape");
+      const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
+      return mergeCountryShapes(ctx.db, realmId, userId, input);
     }),
 
   /** Clean up the current editor geometry (dedupe vertices, remove spikes). */

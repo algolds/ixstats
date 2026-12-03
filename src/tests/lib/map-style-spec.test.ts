@@ -14,13 +14,15 @@ import {
   type StyleSpecification,
 } from "@maplibre/maplibre-gl-style-spec";
 import { getStyleForTheme, type MapTheme } from "~/lib/map-styles/registry";
-import { MAP_DEFAULTS } from "~/lib/maps/map-config";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { MAP_DEFAULTS, MAP_SYMBOL_FONTS } from "~/lib/maps/map-config";
 import { matchExpression } from "~/lib/maps/match-expression";
 
 const FONTS = {
   regular: ["DejaVu Sans Regular"],
   bold: ["DejaVu Sans Bold"],
-  sans: ["DejaVu Sans"],
+  sans: ["DejaVu Sans Regular"],
 };
 const GLYPHS = "https://example.com/glyphs/{fontstack}/{range}.pbf";
 
@@ -78,5 +80,15 @@ describe("a match expression built from data", () => {
     expect(problems(styleColouredBy(expression))).toEqual([]);
     // the expression written naively is one MapLibre refuses
     expect(problems(styleColouredBy(naive))).not.toEqual([]);
+  });
+});
+
+describe("the self-hosted map fonts", () => {
+  it("serve glyphs for every font stack the symbol layers ask for", () => {
+    // ponytail: checks the first range only; every glyph folder ships 0-255 first
+    const missing = Object.values(MAP_SYMBOL_FONTS)
+      .flat()
+      .filter((font) => !existsSync(join(process.cwd(), "public", "fonts", font, "0-255.pbf")));
+    expect(missing).toEqual([]);
   });
 });

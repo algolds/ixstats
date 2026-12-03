@@ -4,6 +4,7 @@ import type { MapLayerData } from "../IxWorldMap";
 import type { MapTheme } from "~/lib/map-styles/registry";
 import type { RealmRasterLayer } from "~/lib/maps/realm-map-settings";
 import { FLAT_RASTER_QUERY, rasterTilePath } from "~/lib/maps/raster-tiles";
+import { currentMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { withBasePath } from "~/lib/base-path";
 import { syncBaseImage, syncRasterLayers } from "../utils/realm-map-layers";
 
@@ -50,8 +51,15 @@ export function useRealmMapLayers({
   useEffect(() => {
     if (!map || !isLoaded) return;
     // Absolute: MapLibre fetches tiles from its worker, where relative URLs don't resolve
+    const previewToken = currentMapPreviewToken();
+    const query = [
+      flat ? FLAT_RASTER_QUERY.slice(1) : null,
+      previewToken ? `preview=${encodeURIComponent(previewToken)}` : null,
+    ]
+      .filter(Boolean)
+      .join("&");
     const urlFor = (layer: RealmRasterLayer) =>
-      `${window.location.origin}${withBasePath(rasterTilePath(rasterRealmId ?? "", layer))}${flat ? FLAT_RASTER_QUERY : ""}`;
+      `${window.location.origin}${withBasePath(rasterTilePath(rasterRealmId ?? "", layer))}${query ? `?${query}` : ""}`;
     try {
       syncRasterLayers(map, rasterRealmId ? rasterLayers : NO_RASTERS, urlFor);
     } catch (err) {

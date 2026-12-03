@@ -37,6 +37,8 @@ interface EditorTopBarProps {
   /** When the last save landed: "Saved" fades out about 3 s after it */
   savedAt?: number | null;
   onDone: () => void;
+  /** Optional desktop panel toggles (Outline, History) placed beside Done. */
+  leadingControls?: ReactNode;
   history: HistoryControl;
   status: SaveStatus;
   /** The save error, shown when status is "error" */
@@ -44,6 +46,7 @@ interface EditorTopBarProps {
   onDismissError?: () => void;
   search?: ReactNode;
   presence?: ReactNode;
+  settings?: ReactNode;
   menu?: ReactNode;
 }
 
@@ -89,12 +92,14 @@ export function EditorTopBar({
   crumbs = [],
   savedAt,
   onDone,
+  leadingControls,
   history,
   status,
   error,
   onDismissError,
   search,
   presence,
+  settings,
   menu,
 }: EditorTopBarProps) {
   return (
@@ -106,6 +111,9 @@ export function EditorTopBar({
         <ArrowLeft aria-hidden />
         Done
       </Button>
+      {leadingControls && (
+        <div className="hidden items-center gap-0.5 sm:flex">{leadingControls}</div>
+      )}
       <Breadcrumb className="min-w-0">
         <BreadcrumbList className="flex-nowrap">
           {crumbs.map((crumb, i) => (
@@ -155,6 +163,7 @@ export function EditorTopBar({
         {presence}
         <StatusText status={status} error={error} onDismissError={onDismissError} savedAt={savedAt} />
         {search && <div className="hidden w-56 md:block">{search}</div>}
+        {settings}
         {menu}
       </div>
     </FacetMaterial>

@@ -6,16 +6,25 @@ import {
   colorReliefRamp,
   HILLSHADE_PAINT,
   TERRAIN_SKY,
-  terrainFrame,
+  terrainOn,
   type TerrainPrefs,
 } from "~/lib/maps/terrain";
 
-/** Hillshade and colour relief read one copy of the DEM, the 3D terrain another (MapLibre renders both better). */
+/**
+ * The colour relief reads the full elevation model (it tints the sea by depth); the hillshade and the 3D terrain
+ * read its land-only tiles (`land=1`: the sea floor at sea level), each through its own source as MapLibre renders
+ * hillshade and terrain best from separate sources.
+ */
 const DEM_SOURCE = "realm-dem";
+const LAND_SOURCE = "realm-dem-land";
 const TERRAIN_SOURCE = "realm-dem-terrain";
+const SOURCES = [DEM_SOURCE, LAND_SOURCE, TERRAIN_SOURCE] as const;
 export const COLOR_RELIEF_LAYER = "realm-color-relief";
 export const HILLSHADE_LAYER = "realm-hillshade";
 const POLITICAL_FILL = "fill-political";
+
+/** `url` with `land=1` added to its query. */
+const landUrl = (url: string) => `${url}${url.includes("?") ? "&" : "?"}land=1`;
 
 /** The layer just above the elevation bands (the colour relief covers them), else just under the political fill. */
 function aboveAltitudes(map: MapLibreMap): string | undefined {
@@ -33,24 +42,26 @@ function aboveAltitudes(map: MapLibreMap): string | undefined {
 function dropTerrain(map: MapLibreMap): void {
   if (map.getTerrain()) map.setTerrain(null);
   for (const id of [COLOR_RELIEF_LAYER, HILLSHADE_LAYER]) if (map.getLayer(id)) map.removeLayer(id);
-  for (const id of [DEM_SOURCE, TERRAIN_SOURCE]) if (map.getSource(id)) map.removeSource(id);
+  for (const id of SOURCES) if (map.getSource(id)) map.removeSource(id);
 }
 
-/** Point both DEM sources at `url`, rebuilding them when it changed (a new version, or flat mode). */
+/** Point the DEM sources at `url` (and its land-only tiles), rebuilding them when it changed. */
 function syncSources(map: MapLibreMap, url: string): void {
   const current = map.getSource(DEM_SOURCE) as { tiles?: string[] } | undefined;
   if (current && current.tiles?.[0] !== url) dropTerrain(map);
-  const spec = {
+  const spec = (tiles: string) => ({
     type: "raster-dem" as const,
-    tiles: [url],
+    tiles: [tiles],
     tileSize: RASTER_TILE_SIZE,
     maxzoom: DEM_MAX_ZOOM,
     encoding: "terrarium" as const,
-  };
-  if (!map.getSource(DEM_SOURCE)) map.addSource(DEM_SOURCE, spec);
-  if (!map.getSource(TERRAIN_SOURCE)) map.addSource(TERRAIN_SOURCE, spec);
+  });
+  if (!map.getSource(DEM_SOURCE)) map.addSource(DEM_SOURCE, spec(url));
+  if (!map.getSource(LAND_SOURCE)) map.addSource(LAND_SOURCE, spec(landUrl(url)));
+  if (!map.getSource(TERRAIN_SOURCE)) map.addSource(TERRAIN_SOURCE, spec(landUrl(url)));
 }
 
+/** Add `id` (or move it into place), or remove it when not shown. */
 function syncLayer(
   map: MapLibreMap,
   id: string,
@@ -66,24 +77,30 @@ function syncLayer(
   else add();
 }
 
+interface TerrainLayers {
+  demUrl: string | null;
+  hillshade: boolean;
+  colorRelief: boolean;
+  terrainStyle: boolean;
+}
+
 /** The DEM's sources and its colour relief and hillshade layers as asked (all removed without a DEM). */
 function syncTerrainLayers(
   map: MapLibreMap,
-  demUrl: string | null,
-  hillshade: boolean,
-  colorRelief: boolean
-): void {
+  { demUrl, hillshade, colorRelief, terrainStyle }: TerrainLayers
+) {
   try {
     if (!demUrl) {
       dropTerrain(map);
       return;
     }
     syncSources(map, demUrl);
+    const ramp = colorReliefRamp(terrainStyle);
     const colorReliefLayer = {
       id: COLOR_RELIEF_LAYER,
       type: "color-relief" as const,
       source: DEM_SOURCE,
-      paint: { "color-relief-color": colorReliefRamp() },
+      paint: { "color-relief-color": ramp },
     };
     syncLayer(
       map,
@@ -92,11 +109,13 @@ function syncTerrainLayers(
       () => map.addLayer(colorReliefLayer, aboveAltitudes(map)),
       () => aboveAltitudes(map)
     );
+    if (map.getLayer(COLOR_RELIEF_LAYER))
+      map.setPaintProperty(COLOR_RELIEF_LAYER, "color-relief-color", ramp);
     const underPolitical = () => (map.getLayer(POLITICAL_FILL) ? POLITICAL_FILL : undefined);
     const hillshadeLayer = {
       id: HILLSHADE_LAYER,
       type: "hillshade" as const,
-      source: DEM_SOURCE,
+      source: LAND_SOURCE,
       paint: HILLSHADE_PAINT,
     };
     syncLayer(
@@ -131,8 +150,10 @@ export interface RealmTerrainOptions {
   demUrl: string | null;
   /** Shade the land (the Relief switch). */
   hillshade: boolean;
-  /** Colour the land and sea by height (off under a base map's art). */
+  /** Colour the land and sea by height (off under a realm's art base map). */
   colorRelief: boolean;
+  /** The Terrain base map is shown: the colour relief tints the sea only. */
+  terrainStyle: boolean;
   prefs: TerrainPrefs;
   /** A style swap (theme) or new data layers drop or reorder custom layers: sync again after them. */
   theme: unknown;
@@ -140,8 +161,9 @@ export interface RealmTerrainOptions {
 }
 
 /**
- * The realm's terrain on the world map: GPU hillshade and colour relief from its DEM, and 3D terrain that rises past
- * TERRAIN_ZOOM with the camera tilting in (terrainFrame), rotation and tilt by right-drag or Ctrl-drag while 3D is on. Without a DEM nothing is added and the baked relief overlay shows instead.
+ * The realm's terrain on the world map: GPU hillshade (land only) and colour relief from its DEM, and 3D terrain
+ * while the viewer tilts the camera (right-drag or Ctrl-drag, two-finger drag on touch), flat again when they tilt
+ * back. Without a DEM nothing is added and the baked relief overlay shows instead.
  */
 export function useRealmTerrain({
   map,
@@ -149,33 +171,28 @@ export function useRealmTerrain({
   demUrl,
   hillshade,
   colorRelief,
+  terrainStyle,
   prefs,
   theme,
   layers,
 }: RealmTerrainOptions) {
   useEffect(() => {
-    if (map && isLoaded) syncTerrainLayers(map, demUrl, hillshade, colorRelief);
-  }, [map, isLoaded, demUrl, hillshade, colorRelief, theme, layers]);
+    if (map && isLoaded) syncTerrainLayers(map, { demUrl, hillshade, colorRelief, terrainStyle });
+  }, [map, isLoaded, demUrl, hillshade, colorRelief, terrainStyle, theme, layers]);
 
   const { mode, exaggeration } = prefs;
   useEffect(() => {
     if (!map || !isLoaded || !demUrl) return;
-    let prevZoom = map.getZoom();
-    const frame = () => {
-      const zoom = map.getZoom();
-      const { terrain, pitchTo } = terrainFrame(mode, prevZoom, zoom, map.getPitch());
-      prevZoom = zoom;
-      setTerrain(map, terrain, exaggeration);
-      if (pitchTo !== null) map.easeTo({ pitch: pitchTo, duration: 900 });
-    };
+    const frame = () => setTerrain(map, terrainOn(mode, map.getPitch()), exaggeration);
     frame();
-    const rotate = mode === "auto";
-    if (rotate) map.dragRotate.enable();
-    else if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 600 });
-    map.on("zoomend", frame);
+    const tilt = mode === "auto";
+    if (tilt) map.dragRotate.enable();
+    else if (map.getPitch() > 0 || map.getBearing() !== 0)
+      map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
+    map.on("pitch", frame);
     return () => {
-      map.off("zoomend", frame);
-      if (rotate) map.dragRotate.disable();
+      map.off("pitch", frame);
+      if (tilt) map.dragRotate.disable();
     };
   }, [map, isLoaded, demUrl, mode, exaggeration, theme]);
 }

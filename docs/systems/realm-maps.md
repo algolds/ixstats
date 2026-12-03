@@ -336,7 +336,6 @@ self-hosted glyphs have no oblique face, so labels are drawn upright.
 
 ### Not done yet
 
-- Per-realm overrides of the fixed elevation and climate colour keys (`getZoneByColor`, `resolveClimateFromColor`):
-  every realm still reads Ixnay's keys.
+- Per-realm overrides of the fixed elevation colour key (`getZoneByColor`): climate keys (`RealmMapSettings.climateKey`) are per-realm, while elevation band colours still read Ixnay's default key.
 - A few country-id lookups of `MapLayer` (`getCountryGeometry`, the edit queue, province imports) do not filter by
   realm; country ids are unique and cross-realm links are refused (`assertCountryInFeatureRealm`).

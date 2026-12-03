@@ -118,12 +118,16 @@ export default function WorldMapPage() {
     return styleLayersToMapLayerTypes(style.layers);
   }, [layersParam, layerParam, styleMeta, styleParam]);
 
+  const isEditParam = searchParams.has("edit");
+
   // In embed mode: hide navigation, controls, use full viewport
   const containerClass = isEmbed ? "h-dvh w-dvw" : "h-dvh";
 
   return (
     <div className={`relative ${containerClass}`} data-maps-page>
-      <DraftPreviewBanner realm={realm} previewToken={previewToken} map={mapInstance} />
+      {!isEditParam && (
+        <DraftPreviewBanner realm={realm} previewToken={previewToken} map={mapInstance} />
+      )}
       <MapContainer
         showControls={embedControls || !isEmbed}
         showTools={!isEmbed}

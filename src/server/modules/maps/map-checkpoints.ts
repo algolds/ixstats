@@ -199,8 +199,11 @@ export async function reconstructSnapshotAtDate(
   targetDate: Date
 ): Promise<RealmMapSnapshot> {
   const [liveLayers, liveLabels, entries] = await Promise.all([
-    db.mapLayer.findMany({ where: { realmId, isActive: true } }),
-    db.mapLabel.findMany({ where: { realmId, countryId: null, status: "approved" } }),
+    db.mapLayer.findMany({ where: { realmId, isActive: true }, take: 50_000 }),
+    db.mapLabel.findMany({
+      where: { realmId, countryId: null, status: "approved" },
+      take: 10_000,
+    }),
     db.mapChangeLog.findMany({
       where: {
         realmId,

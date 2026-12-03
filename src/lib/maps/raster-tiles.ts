@@ -22,6 +22,13 @@ export const RELIEF_LAYER_ID = "relief";
 /** The zoom the relief layer is built to (MapLibre overzooms past it): no relief tile exists above it. */
 export const RELIEF_MAX_ZOOM = 5;
 
+/**
+ * The Terrain base map (kind `base`): natural land colour from the realm's climate, with bare rock and snow by
+ * height and latitude, transparent over the sea. Unlike the realm's art bases it keeps the map's labels and borders
+ * and sits under the GPU hillshade (src/server/modules/maps/realm-terrain-base.ts).
+ */
+export const TERRAIN_LAYER_ID = "terrain";
+
 /** The first zoom whose world (256·2^z px) is at least as wide as the image; MapLibre overzooms past it. */
 export function rasterMaxZoom(imageWidth: number): number {
   let z = 0;

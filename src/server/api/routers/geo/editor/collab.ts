@@ -1,6 +1,6 @@
 /**
  * Collaboration router (Batch 6: Working together):
- * - Live editor presence heartbeat & leave (broadcasts over /api/sse/map-updates)
+ * - Live editor presence heartbeat & leave (broadcasts over /api/sse/map-collab)
  * - Soft-lock visibility while reshaping a nation
  * - Realm-admin-only pinned Map Notes (listed under Needs attention until resolved)
  */

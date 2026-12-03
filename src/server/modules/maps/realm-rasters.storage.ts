@@ -54,6 +54,28 @@ export function flatRasterTileFile(dir: string, z: number, x: number, y: number)
     : null;
 }
 
+/**
+ * An elevation model tile with the sea floor at sea level (the hillshade and 3D terrain read it, so the sea stays
+ * flat), composed on first ask and kept in the version's `land/` (or `flat-land/`) folder.
+ */
+export function landDemTileFile(
+  dir: string,
+  z: number,
+  x: number,
+  y: number,
+  flat: boolean
+): string | null {
+  return isRasterTileCoord(z, x, y)
+    ? path.join(
+        /*turbopackIgnore: true*/ dir,
+        flat ? "flat-land" : "land",
+        String(z),
+        String(x),
+        `${y}.webp`
+      )
+    : null;
+}
+
 export const RASTER_LEGEND_FILE = "legend.webp";
 
 /** Whether a built version's folder exists. */

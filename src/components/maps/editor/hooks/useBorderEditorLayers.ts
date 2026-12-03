@@ -348,6 +348,22 @@ export function useBorderEditorLayers({
       safeSetData("active-feature", collection([featureOf(frame.geometry)]));
     });
 
+    const brushCursor = coalesceToFrame((lngLat: [number, number]) => {
+      safeSetData(
+        "brush-cursor",
+        collection([
+          {
+            type: "Feature",
+            geometry: {
+              type: "Polygon",
+              coordinates: [getCircleCoords(lngLat, latest.current.brushRadius)],
+            },
+            properties: {},
+          },
+        ])
+      );
+    });
+
     const handleMousemove = (e: MapLayerMouseEvent) => {
       const current = latest.current.mode;
       const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
@@ -355,19 +371,7 @@ export function useBorderEditorLayers({
 
       if (current === "brush") {
         canvas.style.cursor = "crosshair";
-        safeSetData(
-          "brush-cursor",
-          collection([
-            {
-              type: "Feature",
-              geometry: {
-                type: "Polygon",
-                coordinates: [getCircleCoords(lngLat, latest.current.brushRadius)],
-              },
-              properties: {},
-            },
-          ])
-        );
+        brushCursor.schedule(lngLat);
         if (isBrushing.current && latest.current.brushTargetId) {
           brushStrokePoints.current.push(lngLat);
         }
@@ -407,6 +411,8 @@ export function useBorderEditorLayers({
     listeners.onMap("mousedown", handleBrushMousedown);
     listeners.onMap("mousemove", handleMousemove);
     listeners.onMap("mouseup", handleMouseup);
+    listeners.onDom(window, "mouseup", handleMouseup);
+    listeners.onDom(window, "blur", handleMouseup);
     // MapLibre 6 only fires mouseenter/mouseleave per layer, so the cursor leaving the whole
     // canvas is the container's native DOM event.
     listeners.onDom(map.getContainer(), "mouseleave", finishBrushing);
@@ -419,6 +425,7 @@ export function useBorderEditorLayers({
 
     return () => {
       vertexDrag.cancel();
+      brushCursor.cancel();
       map.off("styledata", addSourcesAndLayers);
       listeners.dispose();
 

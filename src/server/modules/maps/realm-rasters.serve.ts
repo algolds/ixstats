@@ -12,6 +12,7 @@ import { MERCATOR_MAX_LAT } from "~/lib/maps/realm-map-settings";
 import { PRIVATE_TILE_CACHE, resolveTileRealm } from "./realm-tile-access";
 import {
   flatRasterTileFile,
+  landDemTileFile,
   rasterTileFile,
   rasterVersionDir,
   rasterVersionExists,
@@ -118,6 +119,47 @@ export async function composeFlatRasterTile(
   );
   await keepFile(out, bytes);
   return bytes;
+}
+
+/** Terrarium RGB of 0 m: `R·256 + G + B/256 − 32768` with R = 128. */
+const SEA_LEVEL_RGB = [128, 0, 0] as const;
+
+/**
+ * An elevation model tile z/x/y (`flat`: the flat map's) with every height below sea level raised to 0, so the
+ * hillshade and 3D terrain leave the sea flat while the colour relief still reads the sea floor from the full tile.
+ * Read from the version's own tile (a flat one composed first if this version predates them); kept in `land/`.
+ */
+export async function composeLandDemTile(
+  dir: string,
+  z: number,
+  x: number,
+  y: number,
+  flat: boolean
+): Promise<Uint8Array | null> {
+  const out = landDemTileFile(dir, z, x, y, flat);
+  const source = flat ? flatRasterTileFile(dir, z, x, y) : rasterTileFile(dir, z, x, y);
+  if (!out || !source) return null;
+  const bytes =
+    (await readRasterFile(source)) ??
+    (flat ? await composeFlatRasterTile(dir, z, x, y, true) : null);
+  if (!bytes) return null;
+  const { default: sharp } = await import("sharp");
+  const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += info.channels) {
+    // Below sea level: R < 128 (whole metres under 32768)
+    if (data[i]! < SEA_LEVEL_RGB[0]) {
+      data[i] = SEA_LEVEL_RGB[0];
+      data[i + 1] = SEA_LEVEL_RGB[1];
+      data[i + 2] = SEA_LEVEL_RGB[2];
+    }
+  }
+  const land = new Uint8Array(
+    await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
+      .webp({ lossless: true, effort: 2 })
+      .toBuffer()
+  );
+  await keepFile(out, land);
+  return land;
 }
 
 /**

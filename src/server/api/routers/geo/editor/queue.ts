@@ -159,10 +159,32 @@ async function applyBorderAdjust(
   await writeRegionChanges(db, regionPlan, calculateArea);
 
   // The geometry is stored: the map version moves even if a step after it fails (a NULL realm is Ixnay's)
+  const targetRealmId = mapLayer.realmId ?? DEFAULT_REALM_ID;
+  const inDraft = await isDraftRealm(db, targetRealmId).catch(() => false);
   try {
-    await recordBorderAdjust(db, edit, mapLayer, proposed.geometry as object, actorId, reviewNote);
+    if (!inDraft) {
+      await recordBorderAdjust(db, edit, mapLayer, proposed.geometry as object, actorId, reviewNote);
+    }
   } finally {
-    await invalidateRealmMap(db, mapLayer.realmId ?? DEFAULT_REALM_ID);
+    await invalidateRealmMap(db, targetRealmId);
+  }
+}
+
+async function assertTargetOwnedByCountry(
+  findFirst:
+    | ((args: { where: { id: string; countryId: string }; select: { id: true } }) => Promise<unknown>)
+    | undefined,
+  id: string,
+  countryId: string,
+  label: string
+) {
+  if (typeof findFirst !== "function") return;
+  const owned = await findFirst({ where: { id, countryId }, select: { id: true } });
+  if (!owned) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: `${label} does not belong to the requested country`,
+    });
   }
 }
 
@@ -180,16 +202,31 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
           submittedBy: edit.userId ?? "system",
         },
       }),
-    update: (id) =>
-      db.subdivision.update({
+    update: async (id) => {
+      await assertTargetOwnedByCountry(
+        db.subdivision.findFirst?.bind(db.subdivision),
+        id,
+        edit.countryId,
+        "Subdivision"
+      );
+      return db.subdivision.update({
         where: { id },
         data: {
           name: p.name as string | undefined,
           type: p.type as string | undefined,
           geometry: p.geometry as any,
         },
-      }),
-    remove: (id) => db.subdivision.delete({ where: { id } }),
+      });
+    },
+    remove: async (id) => {
+      await assertTargetOwnedByCountry(
+        db.subdivision.findFirst?.bind(db.subdivision),
+        id,
+        edit.countryId,
+        "Subdivision"
+      );
+      return db.subdivision.delete({ where: { id } });
+    },
   });
 }
 
@@ -212,8 +249,24 @@ function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
           submittedBy: edit.userId ?? "system",
         },
       }),
-    update: (id) => db.city.update({ where: { id }, data: fields }),
-    remove: (id) => db.city.delete({ where: { id } }),
+    update: async (id) => {
+      await assertTargetOwnedByCountry(
+        db.city.findFirst?.bind(db.city),
+        id,
+        edit.countryId,
+        "City"
+      );
+      return db.city.update({ where: { id }, data: fields });
+    },
+    remove: async (id) => {
+      await assertTargetOwnedByCountry(
+        db.city.findFirst?.bind(db.city),
+        id,
+        edit.countryId,
+        "City"
+      );
+      return db.city.delete({ where: { id } });
+    },
   });
 }
 
@@ -268,8 +321,24 @@ function applyPoiEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
       });
       await announceNewPoi(db, edit.countryId, poi);
     },
-    update: (id) => db.pointOfInterest.update({ where: { id }, data: fields }),
-    remove: (id) => db.pointOfInterest.delete({ where: { id } }),
+    update: async (id) => {
+      await assertTargetOwnedByCountry(
+        db.pointOfInterest.findFirst?.bind(db.pointOfInterest),
+        id,
+        edit.countryId,
+        "Point of interest"
+      );
+      return db.pointOfInterest.update({ where: { id }, data: fields });
+    },
+    remove: async (id) => {
+      await assertTargetOwnedByCountry(
+        db.pointOfInterest.findFirst?.bind(db.pointOfInterest),
+        id,
+        edit.countryId,
+        "Point of interest"
+      );
+      return db.pointOfInterest.delete({ where: { id } });
+    },
   });
 }
 
@@ -337,7 +406,9 @@ async function approveEditRequest(
     ],
     async () => ({ result: await applyApproval(db, edit, input, reviewerId) })
   );
-  await recordReview(db, input, "approved", reviewerId);
+  if (typeof db.mapEditRequest.updateMany !== "function") {
+    await recordReview(db, input, "approved", reviewerId);
+  }
   if (
     edit.countryId &&
     (edit.editType === "border_adjust" || edit.editType === "subdivision" || edit.editType === "city")
@@ -377,21 +448,31 @@ async function applyApproval(
   reviewerId: string
 ) {
   const proposed = edit.proposedData as Proposed;
-  const claim = () => claimReview(db, input, "approved", reviewerId);
+  const runAtomic = async (work: (txDb: PrismaClient) => Promise<void>) => {
+    if (typeof db.$transaction === "function") {
+      await db.$transaction(async (tx) => {
+        const txDb = tx as unknown as PrismaClient;
+        await claimReview(txDb, input, "approved", reviewerId);
+        await work(txDb);
+      });
+    } else {
+      await claimReview(db, input, "approved", reviewerId);
+      await work(db);
+    }
+  };
 
   if (edit.editType === "border_adjust" && edit.operation === "update") {
-    await applyBorderAdjust(db, edit, proposed, reviewerId ?? "system", input.reviewNote, claim);
+    await applyBorderAdjust(db, edit, proposed, reviewerId ?? "system", input.reviewNote, () =>
+      claimReview(db, input, "approved", reviewerId)
+    );
   } else if (edit.editType === "subdivision") {
-    await claim();
-    await applySubdivisionEdit(db, edit, proposed);
+    await runAtomic((txDb) => applySubdivisionEdit(txDb, edit, proposed));
   } else if (edit.editType === "city") {
-    await claim();
-    await applyCityEdit(db, edit, proposed);
+    await runAtomic((txDb) => applyCityEdit(txDb, edit, proposed));
   } else if (edit.editType === "poi") {
-    await claim();
-    await applyPoiEdit(db, edit, proposed);
+    await runAtomic((txDb) => applyPoiEdit(txDb, edit, proposed));
   } else {
-    await claim();
+    await claimReview(db, input, "approved", reviewerId);
   }
 }
 

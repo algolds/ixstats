@@ -1,6 +1,7 @@
 "use client";
 
 import type { RefObject } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { api } from "~/trpc/react";
 import { useNotify } from "~/hooks/useNotify";
 import { describeQueuedGeoProfiles } from "~/lib/maps/geo-profile-queue";
@@ -27,7 +28,10 @@ interface MenuHandlers {
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
 
 /** Saves the map's current centre and zoom as the realm's default view. */
-function useSaveDefaultView(mapRef: RefObject<EditorMapRef | null>) {
+function useSaveDefaultView(
+  mapRef: RefObject<EditorMapRef | null>,
+  editorMap?: MapLibreMap | null
+) {
   const notify = useNotify();
   const utils = api.useUtils();
   const save = api.realms.map.updateSettings.useMutation({
@@ -38,7 +42,7 @@ function useSaveDefaultView(mapRef: RefObject<EditorMapRef | null>) {
     onError: (error) => notify.error("Could not save the default view", error.message),
   });
   return (realm: string) => {
-    const map = mapRef.current?.getMap();
+    const map = editorMap ?? mapRef.current?.getMap();
     if (!map) return;
     const center = map.getCenter().wrap();
     save.mutate({
@@ -105,11 +109,12 @@ function useAdminActions(state: MapEditorOverlayReturnState): MenuAction[] {
 export function useEditorMenuActions(
   state: MapEditorOverlayReturnState,
   mapRef: RefObject<EditorMapRef | null>,
-  handlers: MenuHandlers
+  handlers: MenuHandlers,
+  editorMap?: MapLibreMap | null
 ): { items: MenuAction[]; adminItems: MenuAction[] } {
   const { editor, isWorldMode, activeCountryId } = state;
   const display = useRealmMapDisplay();
-  const saveView = useSaveDefaultView(mapRef);
+  const saveView = useSaveDefaultView(mapRef, editorMap);
   const { exportGeoJSON } = useGeoJsonTransfer(editor, state.countryInfo?.name);
   const adminItems = useAdminActions(state);
   const hasNation = !isWorldMode || !!activeCountryId;

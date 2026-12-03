@@ -71,14 +71,18 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
   const inDraft = !!draft;
   const selectedKind = selectionKindOf(state);
   const selectionKind = inDraft && selectedKind === "region" ? null : selectedKind;
+  // World mode runs on the world map without an interior EditorMap canvas, so nation-interior tools
+  // (regions, cities/POIs/peaks, rivers/lakes/routes, ruler, lasso) belong in the nation editor.
+  const hasInteriorCanvas = !state.isWorldMode;
   const hasNation =
-    !inDraft && (state.isWorldMode ? !!state.mapSelectedCountry && state.hasGeometry : !state.toolsDisabled);
+    !inDraft && hasInteriorCanvas && !state.toolsDisabled;
   const ctx: SlotContext = {
     selectionKind,
     hasNation,
     canLabel: labels.canLabel,
     isPhone,
     isCountryEditor: !state.isWorldMode,
+    hasInteriorCanvas,
   };
 
   const active: ToolSlotId | null = labels.placingLabel
@@ -109,7 +113,7 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
 
   const pick = async (slot: ToolSlotId, chosen?: ToolVariant) => {
     if (!slotEnabled(slot, ctx)) return;
-    const allowed = variantsFor(slot, selectionKind, hasNation, !state.isWorldMode);
+    const allowed = variantsFor(slot, selectionKind, hasNation, !state.isWorldMode, hasInteriorCanvas);
     if (chosen && allowed.length > 0 && !allowed.some((v) => v.id === chosen)) return;
     const fallback = allowed[0]?.id ?? lastVariant[slot];
     const next =
@@ -139,6 +143,12 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     enabled: (slot: ToolSlotId) => slotEnabled(slot, ctx),
     disabledHint: (slot: ToolSlotId) => {
       if (isPhone && slot !== "select" && slot !== "place") return "Use a larger screen to edit shapes";
+      if (!hasInteriorCanvas && (slot === "region" || slot === "water" || slot === "measure")) {
+        return "Open the nation editor to edit regions, water, and measurements";
+      }
+      if (!hasInteriorCanvas && slot === "place" && !labels.canLabel) {
+        return "Open the nation editor to place cities and points of interest";
+      }
       if (inDraft && (slot === "region" || slot === "place" || slot === "water")) {
         return "Regions and places are edited on the live map, not in a draft";
       }
@@ -149,6 +159,7 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     pickTool: (slot: ToolSlotId, variant: ToolVariant) => void pick(slot, variant),
     /** The variant a slot shows: the one in use, else the last picked */
     variantOf: (slot: ToolSlotId) => (slot === active && variant) || lastVariant[slot],
-    variantsOf: (slot: ToolSlotId) => variantsFor(slot, selectionKind, hasNation, !state.isWorldMode),
+    variantsOf: (slot: ToolSlotId) =>
+      variantsFor(slot, selectionKind, hasNation, !state.isWorldMode, hasInteriorCanvas),
   };
 }

@@ -154,9 +154,70 @@ function orderRefsForRestore(refs: readonly RowRef[], before: Snapshot): RowRef[
   return [...upserts, ...deletes];
 }
 
+function batchReader(
+  db: Db,
+  table: LoggedTable
+): ((ids: string[]) => Promise<Array<{ id: string }>>) | null {
+  const fetch = <T extends { id: string }>(
+    delegate: { findMany?: (args: { where: { id: { in: string[] } }; take: number }) => Promise<T[]> } | undefined
+  ) =>
+    typeof delegate?.findMany === "function"
+      ? (ids: string[]) => delegate.findMany!({ where: { id: { in: ids } }, take: ids.length })
+      : null;
+  switch (table) {
+    case "MapLayer":
+      return fetch(db.mapLayer);
+    case "Subdivision":
+      return fetch(db.subdivision);
+    case "City":
+      return fetch(db.city);
+    case "PointOfInterest":
+      return fetch(db.pointOfInterest);
+    case "Peak":
+      return fetch(db.peak);
+    case "NamedRiver":
+      return fetch(db.namedRiver);
+    case "NamedLake":
+      return fetch(db.namedLake);
+    case "MapLabel":
+      return fetch(db.mapLabel);
+    case "StoryPin":
+      return fetch(db.storyPin);
+    case "TransportRoute":
+      return fetch(db.transportRoute);
+  }
+}
+
 export async function snapshotRows(db: Db, rows: readonly RowRef[]): Promise<Snapshot> {
-  const entries = await Promise.all(rows.map(async (r) => [key(r), await readRow(db, r)] as const));
-  return Object.fromEntries(entries);
+  if (rows.length === 0) return {};
+  const byTable = new Map<LoggedTable, string[]>();
+  const out: Snapshot = {};
+  for (const r of rows) {
+    out[key(r)] = null;
+    const list = byTable.get(r.table);
+    if (list) list.push(r.id);
+    else byTable.set(r.table, [r.id]);
+  }
+
+  await Promise.all(
+    [...byTable.entries()].map(async ([table, ids]) => {
+      const uniqueIds = [...new Set(ids)];
+      const batch = uniqueIds.length > 1 ? batchReader(db, table) : null;
+      if (batch) {
+        const fetched = await batch(uniqueIds);
+        for (const row of fetched) {
+          out[`${table}:${row.id}`] = toJson(row);
+        }
+        return;
+      }
+      await Promise.all(
+        uniqueIds.map(async (id) => {
+          out[`${table}:${id}`] = await readRow(db, { table, id });
+        })
+      );
+    })
+  );
+  return out;
 }
 
 export interface ChangeInput {

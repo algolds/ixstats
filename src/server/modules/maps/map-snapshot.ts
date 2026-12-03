@@ -117,12 +117,16 @@ export function parseRealmSnapshot(raw: Prisma.JsonValue): RealmMapSnapshot {
   };
 }
 
+const MAX_SNAPSHOT_LAYERS = 50_000;
+const MAX_SNAPSHOT_LABELS = 10_000;
+
 /** Captures a full point-in-time snapshot of a realm's active map layers and realm labels. */
 export async function captureRealmSnapshot(db: Db, realmId: string): Promise<RealmMapSnapshot> {
   const [layers, labels] = await Promise.all([
     db.mapLayer.findMany({
       where: { realmId, isActive: true },
       orderBy: [{ layerType: "asc" }, { featureId: "asc" }],
+      take: MAX_SNAPSHOT_LAYERS,
       select: {
         layerType: true,
         featureId: true,
@@ -140,6 +144,7 @@ export async function captureRealmSnapshot(db: Db, realmId: string): Promise<Rea
     db.mapLabel.findMany({
       where: { realmId, countryId: null, status: "approved" },
       orderBy: { id: "asc" },
+      take: MAX_SNAPSHOT_LABELS,
       select: {
         id: true,
         text: true,
@@ -303,10 +308,10 @@ async function snapshotMapRowsBatched(
 
   const [layers, labels, others] = await Promise.all([
     layerIds.length > 0 && typeof tx.mapLayer?.findMany === "function"
-      ? tx.mapLayer.findMany({ where: { id: { in: layerIds } } })
+      ? tx.mapLayer.findMany({ where: { id: { in: layerIds } }, take: layerIds.length })
       : Promise.resolve(null),
     labelIds.length > 0 && typeof tx.mapLabel?.findMany === "function"
-      ? tx.mapLabel.findMany({ where: { id: { in: labelIds } } })
+      ? tx.mapLabel.findMany({ where: { id: { in: labelIds } }, take: labelIds.length })
       : Promise.resolve(null),
     otherRefs.length > 0 ? snapshotRows(tx, otherRefs) : Promise.resolve({}),
   ]);
@@ -356,8 +361,11 @@ export async function applySnapshotToRealm(
   // Load ALL MapLayer rows (including `isActive: false`) so restoring a previously deactivated
   // `(realmId, layerType, featureId)` reactivates/updates it instead of hitting P2002 unique violations.
   const [allRealmLayers, liveLabels] = await Promise.all([
-    db.mapLayer.findMany({ where: { realmId } }),
-    db.mapLabel.findMany({ where: { realmId, countryId: null, status: "approved" } }),
+    db.mapLayer.findMany({ where: { realmId }, take: MAX_SNAPSHOT_LAYERS }),
+    db.mapLabel.findMany({
+      where: { realmId, countryId: null, status: "approved" },
+      take: MAX_SNAPSHOT_LABELS,
+    }),
   ]);
 
   const liveLayerByKey = new Map(allRealmLayers.map((r) => [layerNaturalKey(r), r]));

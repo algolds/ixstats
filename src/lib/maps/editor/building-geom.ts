@@ -90,7 +90,9 @@ export function snapPolygonToNeighborsAndCoast(
     return (cleanPolygonGeometry(drawn) as Polygonal | null) ?? drawn;
   }
   const refVertices: Array<[number, number]> = [];
-  for (const r of references) collectVertices(r, refVertices);
+  for (const r of references) {
+    if (bboxesOverlap(drawn, r, toleranceDeg)) collectVertices(r, refVertices);
+  }
   if (refVertices.length === 0) return drawn;
 
   const tolSq = toleranceDeg * toleranceDeg;
@@ -141,10 +143,10 @@ export function clipPolygonToMask(target: Polygonal, landMask: Polygonal | null)
   }
 }
 
-const bboxesOverlap = (a: Polygonal, b: Polygonal) => {
+export const bboxesOverlap = (a: Polygonal, b: Polygonal, pad = 0) => {
   const [aw, as, ae, an] = turfBBox(a);
   const [bw, bs, be, bn] = turfBBox(b);
-  return aw <= be && bw <= ae && as <= bn && bs <= an;
+  return aw - pad <= be && bw - pad <= ae && as - pad <= bn && bs - pad <= an;
 };
 
 /**
@@ -181,8 +183,10 @@ export interface CoastlineEditResult {
 export function applyCoastlineEdit(
   landFeatures: readonly CoastlineFeature[],
   editPolygon: Polygonal,
-  operation: CoastlineOperation
+  operation: CoastlineOperation,
+  options?: { includeLandMask?: boolean }
 ): CoastlineEditResult {
+  const includeLandMask = options?.includeLandMask ?? true;
   const editFeat = asFeature(editPolygon);
   const updated: Array<{ id: string; geometry: Polygonal }> = [];
   const removedIds: string[] = [];
@@ -192,16 +196,23 @@ export function applyCoastlineEdit(
   if (operation === "add-island") {
     const clean = (cleanPolygonGeometry(editPolygon) as Polygonal | null) ?? editPolygon;
     added.push(clean);
-    for (const f of landFeatures) surviving.push(f.geometry);
-    surviving.push(clean);
-    return { updated, removedIds, added, landMask: unionPolygons(surviving) };
+    if (includeLandMask) {
+      for (const f of landFeatures) surviving.push(f.geometry);
+      surviving.push(clean);
+    }
+    return {
+      updated,
+      removedIds,
+      added,
+      landMask: includeLandMask ? unionPolygons(surviving) : null,
+    };
   }
 
   if (operation === "grow") {
     const cleanEdit = (cleanPolygonGeometry(editPolygon) as Polygonal | null) ?? editPolygon;
     if (landFeatures.length === 0) {
       added.push(cleanEdit);
-      return { updated, removedIds, added, landMask: cleanEdit };
+      return { updated, removedIds, added, landMask: includeLandMask ? cleanEdit : null };
     }
     // Union ALL existing land features that intersect the drawn growth polygon so multi-continent
     // realms grow the right continent (and bridge islands cleanly).
@@ -209,10 +220,12 @@ export function applyCoastlineEdit(
     const untouched: CoastlineFeature[] = [];
     for (const f of landFeatures) {
       let hits = false;
-      try {
-        hits = turfIntersect(featureCollection([asFeature(f.geometry), editFeat])) !== null;
-      } catch {
-        hits = false;
+      if (bboxesOverlap(f.geometry, editPolygon)) {
+        try {
+          hits = turfIntersect(featureCollection([asFeature(f.geometry), editFeat])) !== null;
+        } catch {
+          hits = false;
+        }
       }
       if (hits) intersecting.push(f);
       else untouched.push(f);
@@ -221,9 +234,16 @@ export function applyCoastlineEdit(
     if (intersecting.length === 0) {
       // Drawn outside all existing landmasses: create a new landmass/island
       added.push(cleanEdit);
-      for (const f of landFeatures) surviving.push(f.geometry);
-      surviving.push(cleanEdit);
-      return { updated, removedIds, added, landMask: unionPolygons(surviving) };
+      if (includeLandMask) {
+        for (const f of landFeatures) surviving.push(f.geometry);
+        surviving.push(cleanEdit);
+      }
+      return {
+        updated,
+        removedIds,
+        added,
+        landMask: includeLandMask ? unionPolygons(surviving) : null,
+      };
     }
 
     const primary = intersecting[0]!;
@@ -239,13 +259,24 @@ export function applyCoastlineEdit(
       (cleanPolygonGeometry(mergedAcc.geometry) as Polygonal | null) ?? mergedAcc.geometry;
     updated.push({ id: primary.id, geometry: nextGeom });
     for (const extra of intersecting.slice(1)) removedIds.push(extra.id);
-    surviving.push(nextGeom);
-    for (const f of untouched) surviving.push(f.geometry);
-    return { updated, removedIds, added, landMask: unionPolygons(surviving) };
+    if (includeLandMask) {
+      surviving.push(nextGeom);
+      for (const f of untouched) surviving.push(f.geometry);
+    }
+    return {
+      updated,
+      removedIds,
+      added,
+      landMask: includeLandMask ? unionPolygons(surviving) : null,
+    };
   }
 
   // "cut" or "remove-island": subtract editPolygon from every intersecting land feature
   for (const f of landFeatures) {
+    if (!bboxesOverlap(f.geometry, editPolygon)) {
+      if (includeLandMask) surviving.push(f.geometry);
+      continue;
+    }
     let diff: Feature<Polygonal> | null = null;
     try {
       diff = turfDifference(featureCollection([asFeature(f.geometry), editFeat])) as Feature<Polygonal> | null;
@@ -264,10 +295,15 @@ export function applyCoastlineEdit(
     if (JSON.stringify(cleaned) !== JSON.stringify(f.geometry)) {
       updated.push({ id: f.id, geometry: cleaned });
     }
-    surviving.push(cleaned);
+    if (includeLandMask) surviving.push(cleaned);
   }
 
-  return { updated, removedIds, added, landMask: unionPolygons(surviving) };
+  return {
+    updated,
+    removedIds,
+    added,
+    landMask: includeLandMask ? unionPolygons(surviving) : null,
+  };
 }
 
 /** Transforms a single `[lng, lat]` point around `pivot` using the same affine math as `transformAreaPolygons`. */

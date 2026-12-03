@@ -258,10 +258,10 @@ export function useMapFeatureMutations({
       })
     );
 
-  const submitEditStoryPin = () =>
+  const submitEditStoryPin = (overrides?: Partial<StoryPinFormData>) =>
     edit(
       storyPin,
-      undefined,
+      overrides,
       (scope, feature, form) =>
         m.storyPin.update.mutateAsync({
           ...scope,
@@ -271,7 +271,7 @@ export function useMapFeatureMutations({
           content: form.content,
           ixTimeYear: form.ixTimeYear,
           category: form.category,
-          ...toWikiEditFields(form, true),
+          ...toWikiEditFields(form, !overrides),
         })
     );
 
@@ -288,10 +288,10 @@ export function useMapFeatureMutations({
       })
     );
 
-  const submitEditMapLabel = () =>
+  const submitEditMapLabel = (overrides?: Partial<MapLabelFormData>) =>
     edit(
       mapLabel,
-      undefined,
+      overrides,
       (scope, feature, form) =>
         m.mapLabel.update.mutateAsync({
           ...scope,
@@ -301,7 +301,7 @@ export function useMapFeatureMutations({
           coordinates: feature.coordinates!,
           fontSize: form.fontSize,
           color: form.color,
-          ...toWikiEditFields(form, true),
+          ...toWikiEditFields(form, !overrides),
         })
     );
 

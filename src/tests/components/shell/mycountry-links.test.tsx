@@ -80,6 +80,15 @@ describe("MyCountry sidebar links", () => {
     expect(withCountryRows(apps, "/countries/x")[0]).toBe(apps[0]);
   });
 
+  it("withCountryRows adds the country rows once, however often it is applied", () => {
+    // The rail resolves its app and hands it to the popover SourceList, which resolves it again
+    const once = withCountryRows([getApp("mycountry")], "/countries/x");
+    const twice = withCountryRows(once, "/countries/y");
+    const ids = twice[0]!.sections.map((s) => s.id);
+    expect(ids).toEqual([...new Set(ids)]);
+    expect(twice[0]!.sections.find((s) => s.id === "public-profile")?.href).toBe("/countries/y");
+  });
+
   it("uses contextual backHref for 'All apps' and renders all Settings groups open while keeping Admin groups collapsible", () => {
     const { unmount } = render(
       <SourceList {...list} apps={[getApp("settings")]} pathname="/settings" backHref="/vault" />

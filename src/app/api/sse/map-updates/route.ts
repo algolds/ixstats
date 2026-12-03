@@ -12,7 +12,7 @@
  */
 
 import { mapUpdateBus } from "~/lib/maps/map-update-bus";
-import { resolveEventRealm } from "~/server/modules/maps/map-event-realm";
+import { isPublicEventRealm, resolveEventRealm } from "~/server/modules/maps/map-event-realm";
 import { db } from "~/server/db";
 import { mapUpdateStreams } from "./connection-limit";
 
@@ -46,7 +46,9 @@ export async function GET(request: Request) {
       const unsubscribe = mapUpdateBus.subscribe((event) => {
         if (closed) return;
         void resolveEventRealm(db, event)
-          .then((resolved) => {
+          .then(async (resolved) => {
+            if (closed) return;
+            if (resolved.realmId && !(await isPublicEventRealm(db, resolved.realmId))) return;
             if (closed) return;
             const data = JSON.stringify(resolved);
             controller.enqueue(encoder.encode(`event: map_data_changed\ndata: ${data}\n\n`));

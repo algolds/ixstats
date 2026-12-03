@@ -4,16 +4,22 @@ import type {
   CityFormData,
   SubdivisionFormData,
   POIFormData,
+  StoryPinFormData,
+  MapLabelFormData,
   PeakFormData,
   NamedRiverFormData,
   NamedLakeFormData,
 } from "./editor-types";
+import { MAP_LABEL_TYPE_IDS, STORY_PIN_CATEGORY_IDS, oneOf } from "./editor-types";
+import { DEFAULT_MAP_LABEL, DEFAULT_STORY_PIN } from "./map-editor-defaults";
 
 interface FeatureEditState {
   mode: EditorMode;
   cityForm?: CityFormData;
   subdivisionForm?: SubdivisionFormData;
   poiForm?: POIFormData;
+  storyPinForm?: StoryPinFormData;
+  mapLabelForm?: MapLabelFormData;
   peakForm?: PeakFormData;
   riverForm?: NamedRiverFormData;
   lakeForm?: NamedLakeFormData;
@@ -90,6 +96,20 @@ export function mapFeatureToEditState(feature: EditorFeature): FeatureEditState 
     case "storyPin":
       return {
         mode: "edit-poi",
+        storyPinForm: {
+          ...DEFAULT_STORY_PIN,
+          title: feature.name,
+          content: getString(p.content) || getString(p.description) || "",
+          contentFormat: p.contentFormat === "markdown" ? "markdown" : "plain",
+          category: oneOf(STORY_PIN_CATEGORY_IDS, getString(p.category)) ?? "cultural",
+          importance: getNumber(p.importance) ?? DEFAULT_STORY_PIN.importance,
+          eraLabel: getString(p.eraLabel),
+          storylineId: getString(p.storylineId),
+          ixTimeYear: getNumber(p.ixTimeYear),
+          wikiPageTitle: getString(p.wikiPageTitle),
+          wikiSource: getString(p.wikiSource),
+          coordinates: feature.coordinates,
+        },
         poiForm: {
           name: feature.name,
           category: getString(p.category) || "cultural",
@@ -108,7 +128,25 @@ export function mapFeatureToEditState(feature: EditorFeature): FeatureEditState 
       };
 
     case "mapLabel":
-      return { mode: "view" };
+      return {
+        mode: "view",
+        mapLabelForm: {
+          ...DEFAULT_MAP_LABEL,
+          text: feature.name,
+          labelType: oneOf(MAP_LABEL_TYPE_IDS, getString(p.labelType)) ?? "region",
+          fontSize: getNumber(p.fontSize) || 14,
+          color: getString(p.color) || "#000000",
+          rotation: getNumber(p.rotation) ?? DEFAULT_MAP_LABEL.rotation,
+          letterSpacing: getNumber(p.letterSpacing) ?? DEFAULT_MAP_LABEL.letterSpacing,
+          fontWeight: getString(p.fontWeight) || DEFAULT_MAP_LABEL.fontWeight,
+          opacity: getNumber(p.opacity) ?? DEFAULT_MAP_LABEL.opacity,
+          minZoom: getNumber(p.minZoom) ?? DEFAULT_MAP_LABEL.minZoom,
+          maxZoom: getNumber(p.maxZoom) ?? DEFAULT_MAP_LABEL.maxZoom,
+          wikiPageTitle: getString(p.wikiPageTitle),
+          wikiSource: getString(p.wikiSource),
+          coordinates: feature.coordinates,
+        },
+      };
 
     case "peak":
       return {

@@ -335,6 +335,7 @@ interface AutoSelectInput {
   featureList: ReturnType<typeof useEditorGeoDataState>["featureList"];
   setMapSelectedCountry: (country: SelectedCountry) => void;
   mapRef: React.RefObject<EditorMapRef | null>;
+  editorMap?: import("maplibre-gl").Map | null;
 }
 
 /** World mode: selects (and flies to) the shape linked to the active country. */
@@ -345,14 +346,23 @@ export function useAutoSelectLinkedFeature({
   featureList,
   setMapSelectedCountry,
   mapRef,
+  editorMap,
 }: AutoSelectInput) {
   useEffect(() => {
     if (!isWorldMode || !activeCountryId || mapSelectedCountry || !featureList) return;
     const linkedFeature = featureList.find((f) => f.countryId === activeCountryId);
     if (!linkedFeature) return;
     setMapSelectedCountry(linkedFeature);
-    if (mapRef.current && (linkedFeature.centroidLng || linkedFeature.centroidLat)) {
-      mapRef.current.flyTo(linkedFeature.centroidLng, linkedFeature.centroidLat, 5);
+    if (linkedFeature.centroidLng || linkedFeature.centroidLat) {
+      if (mapRef.current) {
+        mapRef.current.flyTo(linkedFeature.centroidLng, linkedFeature.centroidLat, 5);
+      } else if (editorMap) {
+        editorMap.flyTo({
+          center: [linkedFeature.centroidLng, linkedFeature.centroidLat],
+          zoom: 5,
+          duration: 600,
+        });
+      }
     }
   }, [
     isWorldMode,
@@ -360,6 +370,7 @@ export function useAutoSelectLinkedFeature({
     mapSelectedCountry,
     featureList,
     mapRef,
+    editorMap,
     setMapSelectedCountry,
   ]);
 }

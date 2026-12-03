@@ -195,23 +195,68 @@ function syncPoliticalHover(
   onCountryHover?.(toCountry(props));
 }
 
+function syncCountryNameTooltip(
+  map: MapLibreMap,
+  hover: HoverState,
+  popup: Popup | null,
+  e: MapMouseEvent
+) {
+  const feature = map.queryRenderedFeatures(e.point, { layers: ["fill-political"] })[0];
+  const name = feature ? String(feature.properties?._displayName ?? "") : "";
+  if (!name) {
+    if (hover.overlayKey) {
+      hover.overlayKey = null;
+      popup?.remove();
+    }
+    return;
+  }
+  const key = `country:${feature?.properties?._id ?? name}`;
+  if (key !== hover.overlayKey) {
+    hover.overlayKey = key;
+    popup?.setLngLat(e.lngLat).setHTML(`<strong>${escHtml(name)}</strong>`).addTo(map);
+  } else {
+    popup?.setLngLat(e.lngLat);
+  }
+}
+
 interface HoverContext {
   map: MapLibreMap;
   hover: HoverState;
   popup: Popup | null;
   isMeasuring: boolean;
   onCountryHover: CountryHoverHandler;
+  /** World Editor mode: `"drawing"` suppresses all hover tooltips/cursors; `"select"` shows a clean country name tooltip only. */
+  editorInteractionMode?: "select" | "drawing";
 }
 
 /** Pointer moved over the map: update polygon, marker and subdivision highlights + tooltip. */
 export function updateHover(
-  { map, hover, popup, isMeasuring, onCountryHover }: HoverContext,
+  { map, hover, popup, isMeasuring, onCountryHover, editorInteractionMode }: HoverContext,
   e: MapMouseEvent
 ) {
   const canvas = map.getCanvas();
+  if (editorInteractionMode === "drawing") {
+    clearAllHover(map, hover, popup, onCountryHover);
+    return;
+  }
   if (!isPointOnGlobeOrMap(map, e.point)) {
     clearAllHover(map, hover, popup, onCountryHover);
     if (!isMeasuring) canvas.style.cursor = "default";
+    return;
+  }
+
+  if (editorInteractionMode === "select") {
+    clearSubdivisionHover(map, hover);
+    syncCountryNameTooltip(map, hover, popup, e);
+    syncPoliticalHover(
+      map,
+      hover,
+      e,
+      (cursor) => {
+        if (!isMeasuring) canvas.style.cursor = cursor;
+      },
+      onCountryHover
+    );
     return;
   }
 

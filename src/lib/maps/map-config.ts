@@ -613,7 +613,7 @@ export const MAP_SYMBOL_FONTS =
     : {
         regular: ["DejaVu Sans Regular"] as [string],
         bold: ["DejaVu Sans Bold"] as [string],
-        sans: ["DejaVu Sans"] as [string],
+        sans: ["DejaVu Sans Regular"] as [string],
       };
 
 import { getStyleForTheme, type MapTheme } from "~/lib/map-styles/registry";

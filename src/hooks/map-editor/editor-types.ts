@@ -102,33 +102,39 @@ export interface POIFormData {
   storylineId?: string;
 }
 
-type StoryPinCategory =
-  | "battle"
-  | "founding"
-  | "treaty"
-  | "cultural"
-  | "religious"
-  | "natural"
-  | "trade"
-  | "exploration"
-  | "naval"
-  | "settlement"
-  | "government"
-  | "biography"
-  | "linguistic"
-  | "upheaval";
+export const STORY_PIN_CATEGORY_IDS = [
+  "battle",
+  "founding",
+  "treaty",
+  "cultural",
+  "religious",
+  "natural",
+  "trade",
+  "exploration",
+  "naval",
+  "settlement",
+  "government",
+  "biography",
+  "linguistic",
+  "upheaval",
+] as const;
 
-type MapLabelType =
-  | "mountain_range"
-  | "strait"
-  | "bay"
-  | "peninsula"
-  | "plateau"
-  | "valley"
-  | "desert"
-  | "sea"
-  | "region"
-  | "historical";
+type StoryPinCategory = (typeof STORY_PIN_CATEGORY_IDS)[number];
+
+export const MAP_LABEL_TYPE_IDS = [
+  "mountain_range",
+  "strait",
+  "bay",
+  "peninsula",
+  "plateau",
+  "valley",
+  "desert",
+  "sea",
+  "region",
+  "historical",
+] as const;
+
+type MapLabelType = (typeof MAP_LABEL_TYPE_IDS)[number];
 
 export interface StoryPinFormData {
   title: string;
@@ -293,4 +299,12 @@ export function buildDuplicateInput(feature: EditorFeature): DuplicateInput {
   };
 
   return builders[feature.type]?.() ?? { name };
+}
+
+/** `value` when it is one of `allowed`, else undefined. */
+export function oneOf<T extends string>(
+  allowed: readonly T[],
+  value: string | undefined
+): T | undefined {
+  return (allowed as readonly string[]).includes(value ?? "") ? (value as T) : undefined;
 }

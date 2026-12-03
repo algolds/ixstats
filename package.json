@@ -115,6 +115,7 @@
     "test": "jest",
     "test:ci": "bun --no-env-file scripts/verification/run-jest-with-quarantine.ts",
     "test:coverage": "jest --coverage",
+    "test:maps": "jest src/tests/components/maps/ src/tests/lib/maps/ src/tests/server/maps/ src/tests/hooks/use-border-editor.test.tsx src/tests/hooks/use-map-layer-data.test.tsx src/tests/hooks/map-editor-data.test.ts src/tests/app/api/ src/tests/server/realms/realm-map-permissions.test.ts",
     "test:quarantine:verify": "bun --no-env-file scripts/verification/run-jest-with-quarantine.ts --verify-quarantine",
     "test:watch": "jest --watch",
     "ts:check:server": "tsc --noEmit -p tsconfig.server.json",

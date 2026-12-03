@@ -24,9 +24,6 @@ export interface BandsGrid {
   zones: ZoneLimits[];
 }
 
-/** Grey per zone value: far enough apart that rounding a pixel back to its zone cannot cross to another. */
-const GREY_STEP = Math.floor(255 / ELEVATION_ZONES.length);
-
 /** A ring pulled out by this many pixels past the map's edge is drawn again on the far side. */
 const SEAM_TOLERANCE_PX = 0.5;
 
@@ -179,17 +176,31 @@ export async function rasterizeBands(
 ): Promise<BandsGrid | null> {
   const bands = drawnBands(features, width, height);
   if (bands.length === 0) return null;
+  const pathsByClass = ELEVATION_ZONES.map((_, zone) =>
+    bands.filter((b) => b.zone === zone).flatMap((b) => b.paths)
+  );
+  const zoneGrid = await drawClassGrid(pathsByClass, width, height);
+  return { zoneGrid, zones: zoneLimits(bands) };
+}
 
-  const groups = ELEVATION_ZONES.map((_, zone) => {
-    const paths = bands.filter((b) => b.zone === zone).flatMap((b) => b.paths);
-    const grey = (zone + 1) * GREY_STEP;
-    return paths.length > 0 ? `<g fill="rgb(${grey},${grey},${grey})">${paths.join("")}</g>` : "";
+/**
+ * Paths drawn as a class grid: `pathsByClass[k]` fills class k + 1, later classes over earlier ones, 0 where none
+ * is. Greys far enough apart that rounding a pixel back to its class cannot cross to another; no anti-aliasing.
+ */
+async function drawClassGrid(
+  pathsByClass: readonly (readonly string[])[],
+  width: number,
+  height: number
+): Promise<Uint8Array> {
+  const step = Math.floor(255 / pathsByClass.length);
+  const groups = pathsByClass.map((list, i) => {
+    const grey = (i + 1) * step;
+    return list.length > 0 ? `<g fill="rgb(${grey},${grey},${grey})">${list.join("")}</g>` : "";
   });
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
     `<g shape-rendering="crispEdges" fill-rule="evenodd"><rect width="${width}" height="${height}" fill="#000"/>` +
     `${groups.join("")}</g></svg>`;
-
   const sharp = (await import("sharp")).default;
   const { data, info } = await sharp(Buffer.from(svg))
     .removeAlpha()
@@ -197,11 +208,31 @@ export async function rasterizeBands(
     .raw()
     .toBuffer({ resolveWithObject: true });
   if (info.width !== width || info.height !== height) {
-    throw new Error(`Altitude bands drew as ${info.width}×${info.height}, not ${width}×${height}`);
+    throw new Error(`Map features drew as ${info.width}×${info.height}, not ${width}×${height}`);
   }
-  const zoneGrid = new Uint8Array(data.length);
-  for (let i = 0; i < data.length; i++) zoneGrid[i] = Math.round(data[i]! / GREY_STEP);
-  return { zoneGrid, zones: zoneLimits(bands) };
+  const grid = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) grid[i] = Math.round(data[i]! / step);
+  return grid;
+}
+
+/**
+ * Features drawn as a class grid `width` x `height`: each pixel holds the class (1..`classCount`) of the last feature
+ * drawn over it, 0 where none is (or `classOf` returns null). Drawn like the bands: no anti-aliasing, seam-aware.
+ */
+export async function rasterizeClasses(
+  features: readonly Feature<Geometry | null>[],
+  classOf: (feature: Feature<Geometry | null>) => number | null,
+  classCount: number,
+  width: number,
+  height: number
+): Promise<Uint8Array> {
+  const pathsByClass: string[][] = Array.from({ length: classCount }, () => []);
+  for (const feature of features) {
+    const value = classOf(feature);
+    if (value === null || value < 1 || value > classCount) continue;
+    pathsByClass[value - 1]!.push(...featureElements(feature, width, height));
+  }
+  return drawClassGrid(pathsByClass, width, height);
 }
 
 /** The realm's active altitude features, from the `geometry` column. */

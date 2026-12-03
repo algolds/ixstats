@@ -2,7 +2,9 @@ import { useEffect, useCallback, useRef } from "react";
 import type { ExpressionSpecification, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { isWorldDraftShown } from "~/lib/maps/world-draft-layers";
+import { LAYER_CONFIGS } from "~/lib/maps/map-config";
 import type { SelectedCountry, SelectedFeature, HoveredCountry, MapLayerData } from "../IxWorldMap";
+import { politicalFillOpacity, type MapLook } from "./useWorldMapLayers";
 import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
 import { computeCountryLabelFade } from "../utils/label-fade";
 import {
@@ -20,8 +22,10 @@ interface UseWorldMapInteractionsProps {
   isLoaded: boolean;
   layers: MapLayerData[];
   geographyFilter?: { type: "continent" | "region"; value: string } | null;
+  look?: MapLook;
   topCountryNames?: Set<string>;
   selectedCountryId?: string | null;
+  editorInteractionMode?: "select" | "drawing";
   isMeasuring?: boolean;
   onCountryClick?: (country: SelectedCountry | null) => void;
   onCountryHover?: (country: HoveredCountry | null) => void;
@@ -97,10 +101,11 @@ function coalesceToFrame<T>(handler: (arg: T) => void) {
   };
 }
 
-/** Dim countries outside the active continent/region filter (or restore the default look). */
-function applyGeographyFilter(
+/** Dim countries outside the active continent/region filter (or restore the active look's resting opacity). */
+export function applyGeographyFilter(
   map: MapLibreMap,
-  filter: UseWorldMapInteractionsProps["geographyFilter"]
+  filter: UseWorldMapInteractionsProps["geographyFilter"],
+  look: MapLook
 ) {
   const matches: ExpressionSpecification | undefined = filter
     ? ["==", ["get", filter.type === "continent" ? "_continent" : "_region"], filter.value]
@@ -110,8 +115,7 @@ function applyGeographyFilter(
     "fill-opacity",
     matches
       ? ["case", matches, 0.6, 0.08]
-      : // matches the configuration POLITICAL layer opacity
-        ["case", ["boolean", ["feature-state", "hover"], false], 0.6, 0.12]
+      : politicalFillOpacity(LAYER_CONFIGS.political.fillOpacity, look !== "standard")
   );
   if (map.getLayer("country-name-labels")) {
     map.setPaintProperty(
@@ -170,8 +174,10 @@ export function useWorldMapInteractions({
   isLoaded,
   layers,
   geographyFilter,
+  look = "standard",
   topCountryNames,
   selectedCountryId,
+  editorInteractionMode,
   isMeasuring = false,
   onCountryClick,
   onCountryHover,
@@ -234,12 +240,19 @@ export function useWorldMapInteractions({
           popup: tooltipPopupRef.current,
           isMeasuring,
           onCountryHover: handlersRef.current.onCountryHover,
+          editorInteractionMode,
         },
         e
       );
     },
-    [map, isMeasuring, tooltipPopupRef]
+    [map, isMeasuring, tooltipPopupRef, editorInteractionMode]
   );
+
+  // Immediately drop any lingering hover highlight / tooltip when entering an active drawing/border tool.
+  useEffect(() => {
+    if (!map || !isLoaded || editorInteractionMode !== "drawing") return;
+    clearAllHover(map, hoverRef.current, tooltipPopupRef.current, handlersRef.current.onCountryHover);
+  }, [map, isLoaded, editorInteractionMode, tooltipPopupRef]);
 
   const handleClick = useCallback(
     (e: MapMouseEvent) => {
@@ -252,9 +265,14 @@ export function useWorldMapInteractions({
 
       if (!isPointOnGlobeOrMap(map, e.point)) return;
 
-      const feature = pickOverlayFeature(map, e.point);
-      onFeatureClick?.(feature);
-      if (!feature && map.getLayer("fill-political")) onCountryClick?.(pickCountry(map, e.point));
+      // Only hit-test viewer overlay pins/cities when a feature-click handler is active; otherwise let
+      // clicks over city/capital markers fall through cleanly to the country polygon underneath.
+      const feature = onFeatureClick ? pickOverlayFeature(map, e.point) : null;
+      if (feature) {
+        onFeatureClick?.(feature);
+        return;
+      }
+      if (map.getLayer("fill-political")) onCountryClick?.(pickCountry(map, e.point));
     },
     [map, tooltipPopupRef]
   );
@@ -325,8 +343,8 @@ export function useWorldMapInteractions({
   useEffect(() => {
     if (!map || !isLoaded || !map.getLayer("fill-political")) return;
     if (layers.find((l) => l.type === "political")?.visible === false) return;
-    applyGeographyFilter(map, geographyFilter);
-  }, [map, isLoaded, geographyFilter, layers]);
+    applyGeographyFilter(map, geographyFilter, look);
+  }, [map, isLoaded, geographyFilter, layers, look]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;

@@ -19,6 +19,7 @@ import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
 import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import {
   applyCoastlineEdit,
+  bboxesOverlap,
   subtractArea,
   generateTerrainBandsInArea,
   snapPolygonToNeighborsAndCoast,
@@ -496,6 +497,7 @@ export async function editRealmCoastline(
     db.mapLayer.findMany({
       where: { realmId, layerType: "background", isActive: true },
       select: { id: true, featureId: true, geometry: true },
+      take: 10_000,
     }),
     db.mapLayer.findMany({
       where: { realmId, layerType: "political", isActive: true },
@@ -511,7 +513,9 @@ export async function editRealmCoastline(
   const shouldClip = input.operation === "cut" || input.operation === "remove-island";
   // Without land there is nothing to cut, and a half-loaded mask would shave real coasts
   if (shouldClip && landFeatures.length === 0) throw new Error("This realm has no land layer to cut from");
-  const coastResult = applyCoastlineEdit(landFeatures, editGeom, input.operation);
+  const coastResult = applyCoastlineEdit(landFeatures, editGeom, input.operation, {
+    includeLandMask: false,
+  });
 
   const clippedPolitical: Array<{ id: string; countryId: string | null; geometry: Polygonal | null }> = [];
   const countryIdsForClip = new Set<string>();
@@ -927,15 +931,17 @@ export async function generateTerrainInArea(
     db.mapLayer.findMany({
       where: { realmId, layerType: "background", isActive: true },
       select: { geometry: true },
-      take: 2000,
+      take: 10_000,
     }),
     db.mapLayer.findMany({
       where: { realmId, layerType: "altitudes", isActive: true },
       select: { id: true, geometry: true },
-      take: 5000,
+      take: 50_000,
     }),
   ]);
-  const landGeoms = landRows.flatMap((r) => (isPolygonal(r.geometry) ? [r.geometry] : []));
+  const landGeoms = landRows.flatMap((r) =>
+    isPolygonal(r.geometry) && bboxesOverlap(r.geometry, area) ? [r.geometry] : []
+  );
   const landMask = landGeoms.length > 0 ? unionPolygons(landGeoms) : null;
 
   const bands = generateTerrainBandsInArea(area, { ...input, landMask });
@@ -944,7 +950,7 @@ export async function generateTerrainInArea(
   const areaFeat: Feature<Polygonal> = { type: "Feature", properties: {}, geometry: area };
   const clippedExisting: Array<{ id: string; geometry: Polygonal | null }> = [];
   for (const row of existingAltitudes) {
-    if (!isPolygonal(row.geometry)) continue;
+    if (!isPolygonal(row.geometry) || !bboxesOverlap(row.geometry, area)) continue;
     try {
       const diff = turfDifference(
         featureCollection([{ type: "Feature", properties: {}, geometry: row.geometry as Geometry } as Feature<Polygonal>, areaFeat])

@@ -138,6 +138,25 @@ function fullyTransparent(tile: Uint8Array): boolean {
   return true;
 }
 
+/** Max concurrent sharp WebP tile encodes per row to bound memory and libvips queue depth. */
+export const TILE_ENCODE_CONCURRENCY = 6;
+
+/** Runs `worker(0..count-1)` with at most `limit` tasks in flight at once. */
+export async function runBounded(
+  count: number,
+  limit: number,
+  worker: (index: number) => Promise<void>
+): Promise<void> {
+  let next = 0;
+  const runners = Array.from({ length: Math.min(count, Math.max(1, limit)) }, async () => {
+    while (next < count) {
+      const idx = next++;
+      await worker(idx);
+    }
+  });
+  await Promise.all(runners);
+}
+
 async function writeTiles(
   dir: string,
   z: number,
@@ -151,19 +170,17 @@ async function writeTiles(
   let skipped = 0;
   for (let ty = 0; ty < size; ty++) {
     const strip = remapRows(source, tileSourceRows(z, ty, source.height));
-    await Promise.all(
-      Array.from({ length: size }, async (_, tx) => {
-        const pixels = tileOf(strip, source.width, tx * RASTER_TILE_SIZE);
-        if (skipTransparent && fullyTransparent(pixels)) {
-          skipped++;
-          return;
-        }
-        const file = rasterTileFile(dir, z, tx, ty)!;
-        const webp = await sharp(pixels, { raw }).webp(options).toBuffer();
-        await mkdir(path.dirname(file), { recursive: true });
-        await writeFile(file, webp);
-      })
-    );
+    await runBounded(size, TILE_ENCODE_CONCURRENCY, async (tx) => {
+      const pixels = tileOf(strip, source.width, tx * RASTER_TILE_SIZE);
+      if (skipTransparent && fullyTransparent(pixels)) {
+        skipped++;
+        return;
+      }
+      const file = rasterTileFile(dir, z, tx, ty)!;
+      const webp = await sharp(pixels, { raw }).webp(options).toBuffer();
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, webp);
+    });
   }
   return { written: size * size - skipped, skipped };
 }

@@ -14,7 +14,6 @@ import {
   type UndoStack,
   type VertexRef,
   type AltitudeSnapResult,
-  type NeighborChanges,
   createUndoStack,
   pushUndo,
   canUndo,
@@ -32,6 +31,11 @@ import {
   naturalizeGeometry,
   simplifyGeometry,
 } from "~/lib/maps/border-editor";
+import {
+  applyNeighborUndoChanges,
+  collectTraceFeatures,
+  spliceTracedVertices,
+} from "~/lib/maps/border-trace-splice";
 import { traceAlongLayer } from "~/lib/maps/border-trace";
 import type { TraceFeature } from "~/lib/maps/border-trace";
 
@@ -142,27 +146,6 @@ const INITIAL_STATE: BorderEditorState = {
   lastSaved: null,
 };
 
-/**
- * Neighbour outlines with one undo entry's neighbour changes rolled back ("before") or replayed ("after").
- * A neighbour back on its loaded outline is no longer dirty.
- */
-function withNeighborChanges(
-  s: BorderEditorState,
-  changes: NeighborChanges | undefined,
-  side: "before" | "after"
-): Pick<BorderEditorState, "neighborGeometries" | "dirtyNeighbors"> {
-  const moved = Object.fromEntries(
-    Object.entries(changes ?? {}).map(([fid, change]) => [fid, change[side]])
-  );
-  const dirty = Object.entries({ ...s.dirtyNeighbors, ...moved }).filter(
-    ([fid, g]) => g !== s.originalNeighborGeometries[fid]
-  );
-  return {
-    neighborGeometries: { ...s.neighborGeometries, ...moved },
-    dirtyNeighbors: Object.fromEntries(dirty),
-  };
-}
-
 /** The editor state with `geometry` as the new outline, one undo step on. */
 function withEdit(
   s: BorderEditorState,
@@ -212,14 +195,18 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
   >(undefined);
   /** Currently visible layer IDs (used to filter to "rivers" etc.). */
   const traceVisibleLayersRef = useRef<Set<string>>(new Set());
+  /** Monotonic counter invalidating in-flight `loadFeature` responses after a newer load or reset. */
+  const loadSeqRef = useRef(0);
 
   const loadFeature = useCallback(
     (featureId: string) => {
+      const seq = ++loadSeqRef.current;
       setState((s) => ({ ...s, isLoading: true, error: null }));
       startSession(
         { featureId, realm },
         {
           onSuccess: (data) => {
+            if (loadSeqRef.current !== seq) return;
             const geom = data.feature.geometry as unknown as Polygon | MultiPolygon;
             const neighborGeoms: Record<string, Polygon | MultiPolygon> = {};
             const rawNeighbors = data.neighbors as Array<{
@@ -256,6 +243,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
             }));
           },
           onError: (err) => {
+            if (loadSeqRef.current !== seq) return;
             setState((s) => ({ ...s, isLoading: false, error: err.message }));
           },
         }
@@ -314,46 +302,15 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
           return { ...s, traceStart: [lng, lat] };
         }
 
-        const traceLayers = traceLayersRef.current;
-        const visibleLayers = traceVisibleLayersRef.current;
-        const traceLayerTypes = ["rivers", "lakes"];
-        const features: TraceFeature[] = [];
-        if (traceLayers) {
-          for (const layerType of traceLayerTypes) {
-            if (!visibleLayers.has(layerType)) continue;
-            const layer = traceLayers.find((l) => l.type === layerType);
-            if (layer?.data?.features) {
-              for (const f of layer.data.features) {
-                if (
-                  f.geometry &&
-                  (f.geometry.type === "LineString" || f.geometry.type === "MultiLineString")
-                ) {
-                  features.push(f as TraceFeature);
-                }
-              }
-            }
-          }
-        }
-
+        const features = collectTraceFeatures(
+          traceLayersRef.current,
+          traceVisibleLayersRef.current
+        );
         const traced = traceAlongLayer(prev, [lng, lat], features, 0.05);
-        if (traced.length === 0) {
-          return s;
-        }
+        if (traced.length === 0) return s;
 
-        // Find the edge nearest to the first trace point and splice the run in
-        const nearestEdge = findNearestEdge(s.geometry, prev);
-        if (!nearestEdge) {
-          return { ...s, traceStart: null };
-        }
-
-        // Insert all traced vertices one by one starting after the nearest edge
-        let newGeom = s.geometry;
-        for (let i = 0; i < traced.length; i++) {
-          const currentEdge = findNearestEdge(newGeom, traced[i]!);
-          if (currentEdge) {
-            newGeom = addVertex(newGeom, currentEdge.ref, traced[i]!);
-          }
-        }
+        const newGeom = spliceTracedVertices(s.geometry, prev, traced);
+        if (!newGeom) return { ...s, traceStart: null };
 
         const newStack = pushUndo(s.undoStackState, "snap", s.geometry, newGeom);
         return {
@@ -401,7 +358,13 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
       const entry = s.undoStackState.entries[s.undoStackState.position];
       return {
         ...s,
-        ...withNeighborChanges(s, entry?.neighbors, "before"),
+        ...applyNeighborUndoChanges(
+          s.neighborGeometries,
+          s.dirtyNeighbors,
+          s.originalNeighborGeometries,
+          entry?.neighbors,
+          "before"
+        ),
         geometry: prevGeom,
         undoStackState: undoStack(s.undoStackState),
         isDirty: true,
@@ -418,7 +381,13 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
       const entry = s.undoStackState.entries[s.undoStackState.position + 1];
       return {
         ...s,
-        ...withNeighborChanges(s, entry?.neighbors, "after"),
+        ...applyNeighborUndoChanges(
+          s.neighborGeometries,
+          s.dirtyNeighbors,
+          s.originalNeighborGeometries,
+          entry?.neighbors,
+          "after"
+        ),
         geometry: nextGeom,
         undoStackState: redoStack(s.undoStackState),
         isDirty: true,
@@ -456,15 +425,21 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
 
       if (result.applied) {
         await refreshMapViews(utils);
-        setState((s) => ({
-          ...s,
-          originalGeometry: s.geometry,
-          isDirty: false,
-          dirtyNeighbors: {},
-          originalNeighborGeometries: s.neighborGeometries,
-          undoStackState: createUndoStack(),
-          lastSaved: result.changeId ? { changeId: result.changeId, at: Date.now() } : s.lastSaved,
-        }));
+        setState((s) => {
+          if (s.featureId !== featureId) return s;
+          const stillMatches = s.geometry === geometry && s.dirtyNeighbors === dirtyNeighbors;
+          return {
+            ...s,
+            originalGeometry: geometry,
+            originalNeighborGeometries: stillMatches
+              ? s.neighborGeometries
+              : s.originalNeighborGeometries,
+            isDirty: stillMatches ? false : s.isDirty,
+            dirtyNeighbors: stillMatches ? {} : s.dirtyNeighbors,
+            undoStackState: stillMatches ? createUndoStack() : s.undoStackState,
+            lastSaved: result.changeId ? { changeId: result.changeId, at: Date.now() } : s.lastSaved,
+          };
+        });
       }
 
       return result;
@@ -509,6 +484,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
   );
 
   const reset = useCallback(() => {
+    loadSeqRef.current += 1;
     setState((s) => ({ ...INITIAL_STATE, moveSharedEdges: s.moveSharedEdges, lastSaved: s.lastSaved }));
   }, []);
 

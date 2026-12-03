@@ -64,7 +64,7 @@ The page itself only resolves URL params and renders `<MapContainer>` with `show
 
 | Area | Contents |
 |------|----------|
-| Top centre | Dynamic Island: greeting, search, help & tour, notifications, settings (theme, projection) |
+| Top centre | Halo (`MapsHalo`): greeting, search, help & tour, notifications, settings (theme, projection, 3D terrain) |
 | Top left | Toolbar: Layers, Analytics, Labels, Measure, Pin, Edit Map / World Editor (panels close on Esc or a click outside) |
 | Right (desktop) | Country / feature panel (`w-96`); the timeline pill and credits move left of it while it is open |
 | Bottom (mobile) | Snap bottom sheet — peek → half → full; drag the handle or tap it (it is also a keyboard button) |
@@ -83,7 +83,7 @@ The geo API is split into **6 router namespaces** (91 procedures across 36 files
 |-----------|---------------|--------------------------------------------|
 | `geoCore` | 20 | `getMapBundleMarkers`, `getMapBundleDetail`, `getWorldMapAsOf`, `getCountryGeometry`, `getPointInfo`, `listCountries`, `searchFeatures`, `getCountryGeoProfile`, `getRegionalChoropleth`, `getCrisisRiskMap`, `getGeopoliticalOverlay`, `getHistoryRange` |
 | `geoFeatures` | 39 | `createCity`, `updateCity`, `updatePOI`, `getAllMapLabels`, `updateMapLabel`, `getAllStoryPins`, `getStoryPinFull`, `updateStoryPin`, `createPeak`, `createNamedRiver`, `createNamedLake`, `simplifySubdivisions` |
-| `geoEditor` | 19 | `assignCountryGeometry`, `createCountryFromShape`, `updateFeatureProperties`, `getFeatureDetails`, `validateLinkage`, `repairLinkage`, `unlinkCountryGeometry`, `mapImport.*` |
+| `geoEditor` | 55+ | `submitBorderEdit`, `splitCountry`, `mergeCountries`, `assignCountryGeometry`, `createCountryFromShape`, `validateLinkage`, `repairLinkage`, `unlinkCountryGeometry`, `history`, `revertChange`, `drafts`, `checkpoints`, `building` (coastline/area/terrain), `output` (`/api/map-render`), `sync`, `collab` (`/api/sse/map-collab`), `mapImport.*` |
 | `geoAdmin` | 5 | `parseProvinceUpload`, `commitProvinceImport`, `parseCitySvg`, `commitCityImport` |
 | `geoSovereignty` | 5 | `getSovereigntyRelations`, `createSovereignty`, `updateSovereignty`, `deleteSovereignty` |
 | `geoWiki` | 3 | `getFeatureWikiIntro`, `parseWikiInfobox`, `searchWikiPages` |

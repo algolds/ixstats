@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import type { FeatureCollection } from "geojson";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { confirmEditorAction } from "~/components/maps/editor/components/EditorConfirmDialog";
 import type {
   EditorFeature,
@@ -14,6 +15,7 @@ import { routeVertices } from "~/components/maps/editor/utils/map-helpers";
 interface UseEditorSelectionStateProps {
   editor: MapEditorInstance;
   mapRef: React.RefObject<EditorMapRef | null>;
+  editorMap?: MapLibreMap | null;
   transportRouteData?: FeatureCollection | null;
 }
 
@@ -34,16 +36,20 @@ function extendBounds(b: Bounds, lng: number, lat: number) {
 }
 
 /** Frames a route: tiny routes fly in, others fit their bounds. */
-function frameRoute(mapRef: UseEditorSelectionStateProps["mapRef"], coords: [number, number][]) {
+function frameRoute(
+  mapRef: UseEditorSelectionStateProps["mapRef"],
+  coords: [number, number][],
+  editorMap?: MapLibreMap | null
+) {
   const bounds = emptyBounds();
   for (const [lng, lat] of coords) extendBounds(bounds, lng, lat);
   const { minLng, minLat, maxLng, maxLat } = bounds;
 
-  const map = mapRef.current?.getMap();
+  const map = editorMap ?? mapRef.current?.getMap();
   if (!map) {
     mapRef.current?.flyTo((minLng + maxLng) / 2, (minLat + maxLat) / 2, 9);
   } else if (Math.abs(maxLng - minLng) < 0.001 && Math.abs(maxLat - minLat) < 0.001) {
-    mapRef.current?.flyTo(minLng, minLat, 11);
+    map.flyTo({ center: [minLng, minLat], zoom: 11, duration: 1000 });
   } else {
     map.fitBounds(
       [
@@ -58,6 +64,7 @@ function frameRoute(mapRef: UseEditorSelectionStateProps["mapRef"], coords: [num
 export function useEditorSelectionState({
   editor,
   mapRef,
+  editorMap,
   transportRouteData,
 }: UseEditorSelectionStateProps) {
   const [contextMenu, setContextMenu] = useState<EditorContextMenuData | null>(null);
@@ -101,10 +108,10 @@ export function useEditorSelectionState({
       if (coords.length > 0) {
         // Start route node editing right away so vertex pins and midpoint handles appear.
         editor.startRouteEdit(routeId, coords);
-        frameRoute(mapRef, coords);
+        frameRoute(mapRef, coords, editorMap);
       }
     },
-    [editor, mapRef, transportRouteData]
+    [editor, mapRef, editorMap, transportRouteData]
   );
 
   const handleRouteClick = useCallback(
@@ -118,10 +125,12 @@ export function useEditorSelectionState({
   const zoomToFeature = useCallback(
     (feature: EditorFeature) => {
       const ref = mapRef.current;
-      if (!ref) return;
+      const map = editorMap ?? ref?.getMap();
+      if (!ref && !map) return;
       if (feature.coordinates) {
-        const map = ref.getMap();
-        ref.flyTo(feature.coordinates[0], feature.coordinates[1], Math.max(map?.getZoom() ?? 0, 8));
+        const nextZoom = Math.max(map?.getZoom() ?? 0, 8);
+        if (ref) ref.flyTo(feature.coordinates[0], feature.coordinates[1], nextZoom);
+        else map?.flyTo({ center: [feature.coordinates[0], feature.coordinates[1]], zoom: nextZoom, duration: 700 });
         return;
       }
       if (!feature.geometry) return;
@@ -137,7 +146,6 @@ export function useEditorSelectionState({
       visit((feature.geometry as { coordinates?: unknown }).coordinates);
       const { minLng, minLat, maxLng, maxLat } = bounds;
       if (!Number.isFinite(minLng)) return;
-      const map = ref.getMap();
       if (map) {
         map.fitBounds(
           [
@@ -147,10 +155,10 @@ export function useEditorSelectionState({
           { padding: 80, duration: 700, maxZoom: 11 }
         );
       } else {
-        ref.flyTo((minLng + maxLng) / 2, (minLat + maxLat) / 2, 7);
+        ref?.flyTo((minLng + maxLng) / 2, (minLat + maxLat) / 2, 7);
       }
     },
-    [mapRef]
+    [mapRef, editorMap]
   );
 
   const handleSelectFeature = useCallback(

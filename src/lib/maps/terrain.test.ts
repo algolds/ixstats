@@ -2,29 +2,27 @@ import {
   colorReliefRamp,
   DEFAULT_TERRAIN,
   readTerrainPrefs,
-  TERRAIN_ZOOM,
-  terrainFrame,
-  TILT_PITCH,
+  TERRAIN_PITCH,
+  terrainOn,
   writeTerrainPrefs,
 } from "./terrain";
 
-describe("terrainFrame", () => {
-  it("tilts a flat camera once, when zooming in past the tilt zoom", () => {
-    expect(terrainFrame("auto", 3, 4.5, 0)).toEqual({ terrain: true, pitchTo: TILT_PITCH });
-    expect(terrainFrame("auto", 4.5, 5, 0)).toEqual({ terrain: true, pitchTo: null });
-    expect(terrainFrame("auto", 3, 4.5, 30)).toEqual({ terrain: true, pitchTo: null });
+describe("terrainOn", () => {
+  it("is 3D only while the camera is tilted, and never in 2D mode", () => {
+    expect(terrainOn("auto", 0)).toBe(false);
+    expect(terrainOn("auto", TERRAIN_PITCH)).toBe(true);
+    expect(terrainOn("auto", 60)).toBe(true);
+    expect(terrainOn("off", 60)).toBe(false);
   });
+});
 
-  it("flattens the camera and drops terrain when zooming back out", () => {
-    expect(terrainFrame("auto", 5, 2, 45)).toEqual({ terrain: false, pitchTo: 0 });
-    expect(terrainFrame("auto", 2, 1, 0)).toEqual({ terrain: false, pitchTo: null });
-    expect(terrainFrame("auto", 4, TERRAIN_ZOOM, 45).terrain).toBe(true);
-  });
-
-  it("keeps a 2D map flat", () => {
-    expect(terrainFrame("off", 3, 6, 20)).toEqual({ terrain: false, pitchTo: 0 });
-    expect(terrainFrame("off", 3, 6, 0)).toEqual({ terrain: false, pitchTo: null });
-  });
+it("gives the Terrain style an opaque sea that lightens toward the coast and leaves land clear", () => {
+  const ramp = colorReliefRamp(true) as unknown[];
+  const colour = (at: number) => ramp[ramp.indexOf(at) + 1];
+  expect(colour(-6000)).toMatch(/^#[0-9a-f]{6}$/);
+  expect(colour(-1)).not.toBe(colour(-6000));
+  expect(colour(0)).toBe("rgba(0, 0, 0, 0)");
+  expect(ramp.indexOf(0)).toBe(ramp.length - 2);
 });
 
 it("ramps from a transparent sea level up through the elevation key, in rising order", () => {

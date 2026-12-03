@@ -39,7 +39,11 @@ import {
 } from "~/lib/worldgen/relief";
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
-import { pruneRasterVersions } from "./realm-rasters.build";
+import {
+  pruneRasterVersions,
+  runBounded,
+  TILE_ENCODE_CONCURRENCY,
+} from "./realm-rasters.build";
 import {
   flatRasterTileFile,
   rasterTileFile,
@@ -132,7 +136,8 @@ export async function demGrid(
     addDetail(grid, 1);
     return grid;
   }
-  return bandHeights(realmId, await loadAltitudeBands(db, realmId), DEM_GRID_WIDTH);
+  const features = "features" in source ? source.features : await loadAltitudeBands(db, realmId);
+  return bandHeights(realmId, features, DEM_GRID_WIDTH);
 }
 
 function demVersion(grid: HeightGrid): string {
@@ -191,18 +196,16 @@ async function writeDemTiles(grid: HeightGrid, dir: string): Promise<number> {
   for (let z = 0; z <= DEM_MAX_ZOOM; z++) {
     const size = 2 ** z;
     for (let ty = 0; ty < size; ty++) {
-      await Promise.all(
-        Array.from({ length: size }, async (_, tx) => {
-          for (const flat of [false, true]) {
-            const file = (flat ? flatRasterTileFile : rasterTileFile)(temporary, z, tx, ty)!;
-            const webp = await sharp(demTile(levels, z, tx, ty, flat), { raw })
-              .webp({ lossless: true, effort: 2 })
-              .toBuffer();
-            await mkdir(path.dirname(file), { recursive: true });
-            await writeFile(file, webp);
-          }
-        })
-      );
+      await runBounded(size, TILE_ENCODE_CONCURRENCY, async (tx) => {
+        for (const flat of [false, true]) {
+          const file = (flat ? flatRasterTileFile : rasterTileFile)(temporary, z, tx, ty)!;
+          const webp = await sharp(demTile(levels, z, tx, ty, flat), { raw })
+            .webp({ lossless: true, effort: 2 })
+            .toBuffer();
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, webp);
+        }
+      });
       tiles += 2 * size;
     }
   }

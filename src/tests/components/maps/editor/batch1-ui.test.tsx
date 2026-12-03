@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { EditorTopBar } from "~/components/maps/editor/shell/EditorTopBar";
 import { EditorSearch } from "~/components/maps/editor/shell/EditorSearch";
+import { MapSettingsPopover } from "~/components/maps/core/components/MapSettingsPopover";
 import { HistoryList } from "~/components/maps/editor/outline/HistoryList";
 
 const mockSearchHits = [
@@ -98,9 +99,11 @@ describe("EditorTopBar breadcrumbs and save status", () => {
         onDone={jest.fn()}
         history={history}
         status="saving"
+        settings={<MapSettingsPopover buttonSize="icon-sm" align="end" />}
       />
     );
     expect(screen.getByText("Saving…").className).not.toContain("facet-fade-out");
+    expect(screen.getByRole("button", { name: "Map settings" })).toBeInTheDocument();
   });
 });
 

@@ -152,6 +152,8 @@ export interface SlotContext {
   canLabel: boolean;
   isPhone: boolean;
   isCountryEditor: boolean;
+  /** False in World Mode where only the world map canvas (no interior EditorMap) is mounted. */
+  hasInteriorCanvas?: boolean;
 }
 
 const PHONE_SLOTS: ReadonlySet<ToolSlotId> = new Set(["select", "place", "measure"]);
@@ -159,6 +161,7 @@ const NATION_SLOTS: ReadonlySet<ToolSlotId> = new Set(["region", "place", "water
 
 export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
   if (ctx.isPhone && !PHONE_SLOTS.has(slot)) return false;
+  if (ctx.hasInteriorCanvas === false && slot === "measure") return false;
   if (!ctx.hasNation && NATION_SLOTS.has(slot)) return slot === "place" && ctx.canLabel;
   if (slot === "shape") return ctx.selectionKind === "nation" || ctx.selectionKind === "region";
   return true;
@@ -198,9 +201,11 @@ export function variantsFor(
   slot: ToolSlotId,
   selectionKind: SlotContext["selectionKind"],
   hasNation = true,
-  countryEditor = false
+  countryEditor = false,
+  hasInteriorCanvas = true
 ) {
   const variants = TOOL_SLOTS.find((s) => s.id === slot)?.variants ?? [];
+  if (slot === "select" && !hasInteriorCanvas) return variants.filter((v) => v.id === "click");
   if (slot === "shape" && selectionKind === "nation" && countryEditor) return variants.filter((v) => v.id === "reshape");
   if (slot === "shape" && selectionKind === "region") return variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id));
   if (slot === "place" && !hasNation) return variants.filter((v) => v.id === "label");

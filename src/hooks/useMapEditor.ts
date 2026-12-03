@@ -143,16 +143,12 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
   // Route / river / split-line drawing
   const [riverPath, setRiverPath] = useState<[number, number][]>([]);
   const [splitLine, setSplitLine] = useState<[number, number][]>([]);
-  const [draggingVertexIndex, setDraggingVertexIndex] = useState<number | null>(null);
-  const [snapTarget, setSnapTarget] = useState<[number, number] | null>(null);
-  const [isSnapEnabled, setIsSnapEnabled] = useState(true);
 
   // Gaps & Negative Space
   const [showGaps, setShowGaps] = useState(false);
 
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
-  const [validationErrors] = useState<Record<string, string>>({});
 
   /**
    * Mode switch that also clears the per-mode scratch state (river/split lines). The ref is the mode as of the last
@@ -433,6 +429,8 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     if (state.cityForm) setCityForm(state.cityForm);
     if (state.subdivisionForm) setSubdivisionForm(state.subdivisionForm);
     if (state.poiForm) setPOIForm(state.poiForm);
+    if (state.storyPinForm) setStoryPinForm(state.storyPinForm);
+    if (state.mapLabelForm) setMapLabelForm(state.mapLabelForm);
     if (state.peakForm) setPeakForm(state.peakForm);
     if (state.riverForm) setRiverForm(state.riverForm);
     if (state.lakeForm) setLakeForm(state.lakeForm);
@@ -582,8 +580,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     linkage,
     linkageLoading,
     featuresLoading,
-    pendingPointInfo: null,
-    isPendingPointInfoLoading: false,
     handleMapClick,
     handleDrawComplete,
     submitCity,
@@ -611,7 +607,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     mutationError,
     setMutationError,
     lastSavedAt,
-    validationErrors,
     refetchFeatures,
     routeWaypoints,
     setRouteWaypoints,
@@ -624,12 +619,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     editingRouteId,
     editingRouteVertices,
     setEditingRouteVertices,
-    draggingVertexIndex,
-    setDraggingVertexIndex,
-    snapTarget,
-    setSnapTarget,
-    isSnapEnabled,
-    setIsSnapEnabled,
     finishRoute: routes.finishRoute,
     undoLastWaypoint: routes.undoLastWaypoint,
     clearRouteWaypoints: routes.clearRouteWaypoints,

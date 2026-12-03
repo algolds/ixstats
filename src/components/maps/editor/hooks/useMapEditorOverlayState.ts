@@ -8,7 +8,8 @@ import { useProvinceImporter } from "~/hooks/useProvinceImporter";
 import { useBorderEditor } from "~/hooks/useBorderEditor";
 import { useShallowStable } from "~/hooks/useShallowStable";
 import { api } from "~/trpc/react";
-import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
+import type { MapLayerData, SelectedCountry } from "~/components/maps/core/IxWorldMap";
+import type { MapLayerType } from "~/lib/maps/map-config";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { EditorMode } from "~/hooks/map-editor/editor-types";
@@ -39,6 +40,13 @@ interface UseMapEditorOverlayStateProps {
   onExit: () => void;
   isWorldMode?: boolean;
   mapRef: React.RefObject<EditorMapRef | null>;
+  /** Shared live MapLibre instance in World Mode when reusing the parent MapContainer. */
+  sharedWorldMap?: import("maplibre-gl").Map | null;
+  /** Already-loaded layers from parent MapContainer (avoids redundant GeoJSON + SSE on open). */
+  parentMapLayers?: MapLayerData[];
+  /** Shared parent MapContainer layer visibility (when reusing the live world map). */
+  sharedVisibleLayers?: Set<MapLayerType>;
+  onToggleSharedLayer?: (layer: MapLayerType) => void;
 }
 
 export function useMapEditorOverlayState({
@@ -46,10 +54,15 @@ export function useMapEditorOverlayState({
   onExit,
   isWorldMode = false,
   mapRef,
+  sharedWorldMap,
+  parentMapLayers,
+  sharedVisibleLayers,
+  onToggleSharedLayer,
 }: UseMapEditorOverlayStateProps) {
   const realm = useMapRealm();
-  // Real-time sync: refetch the map's data when a change lands in the realm being edited
-  useMapLiveSync(realm);
+  const reusesParent = isWorldMode && !!sharedWorldMap;
+  // Real-time sync: parent MapContainer already runs useMapLiveSync when reusing its map
+  useMapLiveSync(realm, { enabled: !reusesParent });
 
   const [activeCountryId, setActiveCountryId] = useState<string | null>(countryId || null);
   const [activeEditorMode, setActiveEditorMode] = useState<"view" | "border_edit">("view");
@@ -57,18 +70,23 @@ export function useMapEditorOverlayState({
 
   const [borderState, borderActions] = useBorderEditor();
   const [mapInstance, setMapInstance] = useEditorMapInstance(mapRef);
-  // Background layers (coastline, rivers, relief) — also feed snapping and the coast-snap tool.
-  // The country editor draws terrain from tiles, so its GeoJSON (for snapping) loads once that map
-  // is up rather than ahead of it. World mode draws through the /maps viewer and loads it at once.
+  // Background layers (coastline, rivers, political) — feed snapping and coast/river trace.
+  // Never fetch 4,068+ altitudes polygons as GeoJSON (rendered via vector tiles / DEM), and defer
+  // tiled river/lake GeoJSON until border trace or editor map needs them.
+  const needsTraceGeo = borderState.mode === "trace";
   const {
-    mapLayers: editorMapLayers,
+    mapLayers: fetchedMapLayers,
     toggleLayer: rawToggleEditorLayer,
     visibleLayers: editorVisibleLayers,
   } = useMapData(
-    ["background", "altitudes", "rivers", "lakes", "political", "country_labels"],
+    ["background", "rivers", "lakes", "political", "country_labels"],
     realm,
-    { deferTiled: !isWorldMode && !mapInstance }
+    { deferTiled: !needsTraceGeo && (reusesParent || !mapInstance) }
   );
+  const editorMapLayers =
+    reusesParent && !needsTraceGeo && parentMapLayers && parentMapLayers.length > 0
+      ? parentMapLayers
+      : fetchedMapLayers;
   const scopedCountryId = !isWorldMode || activeCountryId ? activeCountryId : undefined;
   const editor = useMapEditor(scopedCountryId || undefined, {
     skipLinkageGate: isWorldMode,
@@ -95,6 +113,7 @@ export function useMapEditorOverlayState({
   const selection = useEditorSelectionState({
     editor,
     mapRef,
+    editorMap: sharedWorldMap,
     transportRouteData,
   });
 
@@ -129,6 +148,7 @@ export function useMapEditorOverlayState({
     featureList: geo.featureList,
     setMapSelectedCountry,
     mapRef,
+    editorMap: sharedWorldMap,
   });
 
   // Set by EditorMap while a region reshape has moves that are not saved yet.
@@ -164,9 +184,16 @@ export function useMapEditorOverlayState({
     { enabled: !!activeCountryId, staleTime: 5 * 60_000 }
   );
 
+  const effectiveVisibleLayers = sharedVisibleLayers ?? editorVisibleLayers;
   const toggleEditorLayer = useCallback(
-    (layer: string) => rawToggleEditorLayer(layer as Parameters<typeof rawToggleEditorLayer>[0]),
-    [rawToggleEditorLayer]
+    (layer: string) => {
+      if (onToggleSharedLayer) {
+        onToggleSharedLayer(layer as MapLayerType);
+        return;
+      }
+      rawToggleEditorLayer(layer as Parameters<typeof rawToggleEditorLayer>[0]);
+    },
+    [onToggleSharedLayer, rawToggleEditorLayer]
   );
   const worldMapLayers = editorMapLayers;
 
@@ -175,9 +202,9 @@ export function useMapEditorOverlayState({
   useEffect(() => {
     setTraceLayerSource(
       worldMapLayers as Parameters<typeof borderActions.setTraceLayerSource>[0],
-      editorVisibleLayers
+      effectiveVisibleLayers
     );
-  }, [worldMapLayers, editorVisibleLayers, setTraceLayerSource]);
+  }, [worldMapLayers, effectiveVisibleLayers, setTraceLayerSource]);
 
   const handleEditRoute = useEditRoute(transportRouteData, editor);
 
@@ -188,10 +215,24 @@ export function useMapEditorOverlayState({
       "add-city": editor.submitCity,
       "add-subdivision": editor.submitSubdivision,
       "add-poi": editor.submitPOI,
+      "add-peak": editor.submitPeak,
+      "add-river": editor.submitRiver,
+      "add-lake": editor.submitLake,
       "edit-city": editor.submitEditCity,
       "edit-subdivision": editor.submitEditSubdivision,
-      "edit-poi": editor.submitEditPOI,
+      "edit-poi": () =>
+        editor.selectedFeature?.type === "storyPin"
+          ? editor.submitEditStoryPin()
+          : editor.submitEditPOI(),
+      "edit-peak": editor.submitEditPeak,
+      "edit-river": editor.submitEditRiver,
+      "edit-lake": editor.submitEditLake,
+      "edit-route": editor.commitRouteEdit,
     };
+    if (editor.mode === "view" && editor.selectedFeature?.type === "mapLabel") {
+      void editor.submitEditMapLabel();
+      return;
+    }
     submitters[editor.mode]?.();
   }, [editor]);
 
@@ -242,7 +283,7 @@ export function useMapEditorOverlayState({
     mapInstance,
     setMapInstance,
     worldMapLayers,
-    editorVisibleLayers,
+    editorVisibleLayers: effectiveVisibleLayers,
     toggleEditorLayer,
     transportRouteData,
     requestDeleteSelection,

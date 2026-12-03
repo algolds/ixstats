@@ -13,6 +13,7 @@
  * `world` job, the pipeline's `relief` step and the World tab's "Rebuild relief" all call this. Server only.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Feature, Geometry } from "geojson";
 import {
   RELIEF_LAYER_ID,
   RELIEF_MAX_ZOOM,
@@ -58,8 +59,11 @@ const TILES = {
 
 type ReliefDb = Pick<PrismaClient, "realm" | "mapLayer" | "$queryRaw">;
 
-/** Where the heights come from: a generated world's cells (packed `[lng, lat, h, ...]`), or the realm's stored bands. */
-export type ReliefSource = { cells: Float32Array } | { bands: true };
+/** Where the heights come from: a generated world's cells, stored bands, or preloaded band features. */
+export type ReliefSource =
+  | { cells: Float32Array }
+  | { bands: true }
+  | { features: readonly Feature<Geometry | null>[] };
 
 export interface ReliefPlan {
   /** The settings entry the layer gets. */
@@ -90,7 +94,8 @@ async function heightGrid(
   source: ReliefSource
 ): Promise<HeightGrid | null> {
   if ("cells" in source) return heightsFromCells(source.cells, GRID_WIDTH);
-  const bands = await rasterizeBands(await loadAltitudeBands(db, realmId), GRID_WIDTH, GRID_HEIGHT);
+  const features = "features" in source ? source.features : await loadAltitudeBands(db, realmId);
+  const bands = await rasterizeBands(features, GRID_WIDTH, GRID_HEIGHT);
   return bands && heightsFromBands(bands.zoneGrid, GRID_WIDTH, GRID_HEIGHT, bands.zones);
 }
 

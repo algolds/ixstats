@@ -19,7 +19,7 @@ export interface VertexRef {
   coord: Position;
 }
 
-interface EdgeRef {
+export interface EdgeRef {
   ringIndex: number;
   startIndex: number;
   endIndex: number;

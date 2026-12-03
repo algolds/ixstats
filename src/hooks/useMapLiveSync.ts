@@ -48,7 +48,8 @@ const REFETCH: Record<MapSyncQuery, (utils: Utils) => void> = {
 };
 
 /** @param realm realm slug the map shows (`?realm=`); undefined = the viewer's realm */
-export function useMapLiveSync(realm?: string) {
+export function useMapLiveSync(realm?: string, options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const utils = api.useUtils();
   const { mapVersion } = useRealmMapVersion(realm);
   const realmIdRef = useRef<string | undefined>(undefined);
@@ -122,6 +123,7 @@ export function useMapLiveSync(realm?: string) {
   }, [utils]);
 
   useEffect(() => {
+    if (!enabled) return;
     isMountedRef.current = true;
     connect();
 
@@ -134,5 +136,5 @@ export function useMapLiveSync(realm?: string) {
         esRef.current = null;
       }
     };
-  }, [connect]);
+  }, [connect, enabled]);
 }

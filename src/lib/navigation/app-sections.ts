@@ -614,10 +614,14 @@ export function getApp(id: AppId): AppDefinition {
   return app;
 }
 
+/** The rows `withCountryRows` adds to MyCountry. */
+const COUNTRY_ROW_IDS: ReadonlySet<string> = new Set(["public-profile", "editor", "map-editor"]);
+
 /**
  * MyCountry's rows for the user's own country, which exist once the country is known: its public profile
  * and the editor. They are destinations, so they are rows like any section and the app name keeps the
- * whole row. Other apps, and every app while no country is known, come back as they were.
+ * whole row. Other apps, and every app while no country is known, come back as they were. Applying it to
+ * an app that already has them replaces them (the rail resolves its app, then the popover list does again).
  */
 export function withCountryRows(
   apps: readonly AppDefinition[],
@@ -635,7 +639,7 @@ export function withCountryRows(
       ? {
           ...app,
           sections: [
-            ...app.sections,
+            ...app.sections.filter((section) => !COUNTRY_ROW_IDS.has(section.id)),
             {
               id: "public-profile",
               label: "Public profile",

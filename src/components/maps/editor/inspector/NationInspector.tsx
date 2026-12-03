@@ -147,7 +147,7 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
         realm={realm}
         featureId={nation.featureId}
         displayName={name}
-        onDeleted={() => state.setMapSelectedCountry(null)}
+        onDeleted={() => state.handleMapSelect(null)}
       />
 
       {generatorOpen && (
@@ -286,7 +286,7 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
           <WorldSlotTools
             countryId={nation.countryId}
             countryName={name}
-            onDeleted={() => state.setMapSelectedCountry(null)}
+            onDeleted={() => state.handleMapSelect(null)}
           />
         </Section>
       )}

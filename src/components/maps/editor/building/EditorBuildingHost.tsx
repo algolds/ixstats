@@ -183,5 +183,5 @@ export function useEditorBuilding({
     />
   ) : null;
 
-  return { openSheet, banner, sheet };
+  return { openSheet, banner, sheet, isSketching: !!sketchTarget && !sheetOpen };
 }

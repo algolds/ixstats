@@ -58,11 +58,16 @@ export function demLevels(grid: HeightGrid): HeightGrid[] {
   ) {
     throw new Error(`A DEM grid is 256·2^n by half that, got ${grid.width}×${grid.height}`);
   }
+  const cached = demLevelCache.get(grid);
+  if (cached) return cached;
   const levels = [grid];
   while (levels[levels.length - 1]!.width > RASTER_TILE_SIZE)
     levels.push(halve(levels[levels.length - 1]!));
+  demLevelCache.set(grid, levels);
   return levels;
 }
+
+const demLevelCache = new WeakMap<HeightGrid, HeightGrid[]>();
 
 /** The narrowest level at least as wide as zoom z's world (the widest when none is). */
 function levelFor(levels: readonly HeightGrid[], z: number): HeightGrid {

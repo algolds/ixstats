@@ -370,13 +370,13 @@ describe("world-mode border editing is realm-scoped", () => {
       where: { id: "ml1" },
       data: { geometry },
     });
-    expect(db.mapEditRequest!.update!.mock.calls[0][0].data.status).toBe("approved");
+    expect(db.mapEditRequest!.updateMany!.mock.calls[0][0].data.status).toBe("approved");
 
     db.mapLayer!.findFirst!.mockResolvedValue(null);
     await expect(queue.approveEdit({ editId: "req1" })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
-    expect(db.mapEditRequest!.update).toHaveBeenCalledTimes(1);
+    expect(db.mapEditRequest!.updateMany).toHaveBeenCalledTimes(1);
 
     // Concurrent review that loses the pending claim refuses without applying feature mutations
     db.mapLayer!.findFirst!.mockResolvedValue({ id: "ml1", areaSqKm: null, realmId: EURTH });

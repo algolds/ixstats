@@ -22,6 +22,7 @@ import { useRealmMapLayers } from "./hooks/useRealmMapLayers";
 import { useRealmTerrain } from "./hooks/useRealmTerrain";
 import { DEFAULT_TERRAIN, type TerrainPrefs } from "~/lib/maps/terrain";
 import { FLAT_RASTER_QUERY, rasterTilePath } from "~/lib/maps/raster-tiles";
+import { currentMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { withBasePath } from "~/lib/base-path";
 import { Card } from "~/components/ui/card";
 
@@ -117,6 +118,7 @@ interface IxWorldMapProps {
   onFeatureClick?: (feature: SelectedFeature | null) => void;
   onReady?: () => void;
   selectedCountryId?: string | null;
+  editorInteractionMode?: "select" | "drawing";
   isMeasuring?: boolean;
   initialCenter?: [number, number];
   initialZoom?: number;
@@ -143,6 +145,8 @@ interface IxWorldMapProps {
   rasterLayers?: readonly RealmRasterLayer[];
   /** A base map's art is shown: political fills and borders give way to it. */
   artMode?: boolean;
+  /** The Terrain base map is shown: country, land and elevation fills give way to its land colour; borders stay. */
+  terrainStyle?: boolean;
   /** The realm's elevation model (raster layer of kind `dem`): hillshade, colour relief and 3D terrain read it. */
   demLayer?: RealmRasterLayer | null;
   /** Shade the land from the elevation model (the Relief switch). */
@@ -171,6 +175,7 @@ const IxWorldMap = memo(
       onFeatureClick,
       onReady,
       selectedCountryId,
+      editorInteractionMode,
       isMeasuring = false,
       initialCenter,
       initialZoom,
@@ -189,6 +194,7 @@ const IxWorldMap = memo(
       rasterRealmId,
       rasterLayers,
       artMode = false,
+      terrainStyle = false,
       demLayer = null,
       hillshade = true,
       terrain = DEFAULT_TERRAIN,
@@ -230,6 +236,8 @@ const IxWorldMap = memo(
       }
     }, [theme, isLoaded]);
 
+    const mapLook = artMode ? "art" : terrainStyle ? "terrain" : "standard";
+
     const { updateDistanceFade } = useWorldMapInteractions({
       map: mapRef.current,
       isLoaded,
@@ -237,7 +245,9 @@ const IxWorldMap = memo(
       geographyFilter,
       topCountryNames,
       selectedCountryId,
+      editorInteractionMode,
       isMeasuring,
+      look: mapLook,
       onCountryClick,
       onCountryHover,
       onMapClick,
@@ -267,7 +277,7 @@ const IxWorldMap = memo(
       showPrimeMeridian: ixnay,
       labelsVisible,
       tileSource,
-      artMode,
+      look: mapLook,
     });
 
     useRealmMapLayers({
@@ -282,9 +292,14 @@ const IxWorldMap = memo(
     });
 
     // Absolute, like the raster art: MapLibre fetches DEM tiles from its worker
+    const previewToken = currentMapPreviewToken();
+    const demQueryParts: string[] = [];
+    if (projectionMode === "mercator") demQueryParts.push(FLAT_RASTER_QUERY.replace(/^\?/, ""));
+    if (previewToken) demQueryParts.push(`preview=${encodeURIComponent(previewToken)}`);
+    const demQuery = demQueryParts.length > 0 ? `?${demQueryParts.join("&")}` : "";
     const demUrl =
       demLayer && rasterRealmId
-        ? `${window.location.origin}${withBasePath(rasterTilePath(rasterRealmId, demLayer))}${projectionMode === "mercator" ? FLAT_RASTER_QUERY : ""}`
+        ? `${window.location.origin}${withBasePath(rasterTilePath(rasterRealmId, demLayer))}${demQuery}`
         : null;
     useRealmTerrain({
       map: mapRef.current,
@@ -292,6 +307,7 @@ const IxWorldMap = memo(
       demUrl,
       hillshade,
       colorRelief: !artMode,
+      terrainStyle,
       prefs: terrain,
       theme,
       layers,
