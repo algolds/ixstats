@@ -46,8 +46,8 @@ export function NationAutoMaps({ countryId, realmSlug }: NationAutoMapsProps) {
 
   const copyPermanent = async () => {
     if (!permanentUrl) return;
+    const full = typeof window !== "undefined" ? `${window.location.origin}${permanentUrl}` : permanentUrl;
     try {
-      const full = typeof window !== "undefined" ? `${window.location.origin}${permanentUrl}` : permanentUrl;
       await navigator.clipboard.writeText(full);
       notify.success("Permanent map URL copied", "Always serves the latest border render.");
     } catch {

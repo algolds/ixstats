@@ -156,7 +156,7 @@ export async function computeCountryMeasuredFacts(
     db.realm.findUnique({ where: { id: country.realmId }, select: { settings: true } }),
     db.mapLayer.findMany({
       where: { realmId: country.realmId, countryId, layerType: "political", isActive: true },
-      select: { areaSqKm: true, geometry: true },
+      select: { id: true, areaSqKm: true },
     }),
     db.subdivision.findMany({
       where: { countryId, status: "approved" },
@@ -178,7 +178,12 @@ export async function computeCountryMeasuredFacts(
 
   const radiusKm = realmRadiusKm(realm?.settings);
   const factsSource = realmFactsSource(realm?.settings);
-  const measuredAreaSqKm = layerAreaSqKm(layers, radiusKm);
+  // Geometry is heavy; only rows without a cached area need it.
+  const uncached = layers.filter((l) => !(typeof l.areaSqKm === "number" && l.areaSqKm > 0)).map((l) => l.id);
+  const shapes = uncached.length
+    ? await db.mapLayer.findMany({ where: { id: { in: uncached } }, select: { areaSqKm: true, geometry: true } })
+    : [];
+  const measuredAreaSqKm = layerAreaSqKm([...layers.map((l) => ({ ...l, geometry: null })), ...shapes], radiusKm);
   const statedAreaSqKm =
     country.landArea ?? (country.areaSqMi ? Math.round(country.areaSqMi / SQ_KM_TO_SQ_MI) : null);
 

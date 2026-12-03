@@ -166,7 +166,6 @@
   "src/hooks/lore/useLoreWriter.ts": 1,
   "src/hooks/map-editor/useMapEditorBulkOps.ts": 1,
   "src/hooks/map-editor/useMapEditorRoutes.ts": 1,
-  "src/hooks/map-editor/useMapEditorTransforms.ts": 1,
   "src/hooks/useActiveCosmetics.ts": 1,
   "src/hooks/useBorderAutosave.ts": 1,
   "src/hooks/useBorderEditor.ts": 1,

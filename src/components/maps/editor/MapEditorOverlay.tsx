@@ -126,10 +126,14 @@ export default function MapEditorOverlay({
     placingLabel: shownLabel?.kind === "new" && editor.mode === "view" && activeEditorMode !== "border_edit",
     onPlaceLabel: () => focusLabel({ kind: "new" }),
   });
-  const lastSavedAt = Math.max(editor.lastSavedAt?.getTime() ?? 0, borderState.lastSaved?.at ?? 0) || null;
+  // The editor's map as state (the world map, or the country editor's own), never read from a ref during render
+  const editorMap = isWorldMode ? sharedWorldMap : state.mapInstance;
+  // plain ternaries: the compiler can't yet compile `?.` + `??` inside this call
+  const featureSavedAt = editor.lastSavedAt ? editor.lastSavedAt.getTime() : 0;
+  const shapeSavedAt = borderState.lastSaved ? borderState.lastSaved.at : 0;
+  const lastSavedAt = Math.max(featureSavedAt, shapeSavedAt) || null;
   const fitBBox = ([w, s, e, n]: [number, number, number, number]) => {
-    const targetMap = isWorldMode ? sharedWorldMap : mapRef.current?.getMap();
-    targetMap?.fitBounds([w, s, e, n], { padding: 80, maxZoom: 8 });
+    editorMap?.fitBounds([w, s, e, n], { padding: 80, maxZoom: 8 });
   };
   const refreshAfterRevert = () => {
     // a shape open for editing would show stale geometry once the server changed underneath it
@@ -142,7 +146,7 @@ export default function MapEditorOverlay({
     onFit: fitBBox,
     onStepped: refreshAfterRevert,
   });
-  const highlight = useOutlineHoverHighlight(() => (isWorldMode ? sharedWorldMap : mapRef.current?.getMap()));
+  const highlight = useOutlineHoverHighlight(() => editorMap);
   const flyTo = (lng: number, lat: number) => {
     if (isWorldMode && sharedWorldMap) {
       sharedWorldMap.flyTo({ center: [lng, lat], zoom: 5, duration: 600 });
@@ -153,7 +157,7 @@ export default function MapEditorOverlay({
   const collab = useEditorCollab({
     isWorldMode,
     canEdit: !!display?.canEdit,
-    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    map: editorMap,
     selectedNation: state.mapSelectedCountry
       ? {
           featureId: state.mapSelectedCountry.featureId,
@@ -173,7 +177,7 @@ export default function MapEditorOverlay({
   const drafts = useEditorDrafts({
     isWorldMode,
     canRestoreCheckpoint: display?.mapPowers ? display.mapPowers.map_restore_checkpoint : true,
-    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    map: editorMap,
     activeReshapers: collab.activeReshapers,
     onFitBBox: fitBBox,
     onMapChanged: refreshAfterRevert,
@@ -182,7 +186,7 @@ export default function MapEditorOverlay({
     isWorldMode,
     canEdit: !!display?.canEdit,
     canEditCoastline: display?.mapPowers ? display.mapPowers.map_coastline : true,
-    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    map: editorMap,
     nations: (state.featureList ?? []).map((n) => ({
       featureId: n.featureId,
       displayName: n.displayName,
@@ -192,7 +196,7 @@ export default function MapEditorOverlay({
     onMapChanged: refreshAfterRevert,
   });
   const output = useEditorOutput({
-    map: isWorldMode ? sharedWorldMap : mapRef.current?.getMap(),
+    map: editorMap,
     canEdit: !!display?.canEdit,
     selectedNation: state.activeCountryId
       ? { id: state.activeCountryId, name: countryTitle(state, countryId) }

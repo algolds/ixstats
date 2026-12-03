@@ -45,7 +45,9 @@ export function useEditorBuilding({
   const [sketchTarget, setSketchTarget] = useState<SketchRequest | null>(null);
   const [sketchPoints, setSketchPoints] = useState<Array<[number, number]>>([]);
   const traceUrlRef = useRef<string | null>(null);
-  traceUrlRef.current = trace?.url ?? null;
+  useEffect(() => {
+    traceUrlRef.current = trace?.url ?? null;
+  }, [trace?.url]);
 
   useEffect(() => {
     return () => {
