@@ -1,6 +1,6 @@
 /** History's kind filter: each choice and the change-log kinds it covers. */
 export const HISTORY_KIND_GROUPS = {
-  borders: ["shape", "link", "request-approved", "nation-created", "nation-shape-deleted", "coastline", "area-transform"],
+  borders: ["shape", "identity", "link", "request-approved", "nation-created", "nation-shape-deleted", "coastline", "area-transform"],
   regions: ["region", "regions-generated", "terrain-area"],
   places: ["city", "place", "peak", "river", "lake", "route", "pin", "realm-river", "realm-lake", "realm-route"],
   labels: ["label", "nation-label"],

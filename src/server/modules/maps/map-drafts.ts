@@ -137,6 +137,8 @@ export async function getDraftContext(
   };
 }
 
+const MAX_OPEN_DRAFTS = 5;
+
 /** Creates a named private draft by copying the source realm's map into a hidden `map_draft` realm. */
 export async function createDraft(
   db: PrismaClient,
@@ -153,6 +155,9 @@ export async function createDraft(
     throw new Error("Create drafts from the live realm map, not from another draft");
   }
 
+  // Each draft holds a full copy of the realm map
+  const open = await db.mapDraft.count({ where: { sourceRealmId, status: "open" } });
+  if (open >= MAX_OPEN_DRAFTS) throw new Error(`A realm can have ${MAX_OPEN_DRAFTS} open drafts: publish or discard one first`);
   const trimmed = name.trim();
   const baseSnapshot = await captureRealmSnapshot(db, sourceRealmId);
   const draftSlug = makeDraftSlug(source.slug);

@@ -66,6 +66,24 @@ async function nationsWithOtherShapes(
   return new Set(others.flatMap((o) => (o.countryId ? [o.countryId] : [])));
 }
 
+/**
+ * A draft carries shapes and labels, not regions or places, so publish could not move, clip or unlink them. In a
+ * draft, refuse the edits that would leave a nation's regions and places behind (ponytail: drafting regions is the
+ * upgrade path).
+ */
+async function refuseDraftWithDependents(
+  db: Pick<PrismaClient, "subdivision" | "city">,
+  countryIds: readonly string[],
+  what: string
+) {
+  if (countryIds.length === 0) return;
+  const where = { countryId: { in: [...countryIds] } };
+  const [regions, cities] = await Promise.all([db.subdivision.count({ where }), db.city.count({ where })]);
+  if (regions + cities > 0) {
+    throw new Error(`${what} with regions or cities is done on the live map: a draft can't carry their regions and places yet`);
+  }
+}
+
 const pointInShapes = (raw: Prisma.JsonValue, shapes: readonly Polygonal[]) =>
   Array.isArray(raw) &&
   raw.length >= 2 &&
@@ -340,6 +358,7 @@ export async function deleteNationShape(
 
   const inDraft = await isDraftRealm(db, realmId);
   const countryId = shape.countryId;
+  if (inDraft && countryId) await refuseDraftWithDependents(db, [countryId], "Deleting a nation's shape");
   const shapes = isPolygonal(shape.geometry) ? [shape.geometry] : [];
   const split = countryId ? await nationsWithOtherShapes(db, realmId, [countryId], [shape.id]) : new Set<string>();
   // While editing a private draft realm, keep live regions & places untouched (deferred until publish).
@@ -508,6 +527,7 @@ export async function editRealmCoastline(
   }
 
   const inDraft = await isDraftRealm(db, realmId);
+  if (inDraft) await refuseDraftWithDependents(db, [...countryIdsForClip], "Cutting the coast of nations");
   const subdivisions =
     !inDraft && countryIdsForClip.size > 0
       ? await db.subdivision.findMany({
@@ -726,6 +746,7 @@ export async function transformSelectedNations(
 
   const inDraft = await isDraftRealm(db, realmId);
   const countryIds = polyNations.flatMap((p) => (p.countryId ? [p.countryId] : []));
+  if (inDraft) await refuseDraftWithDependents(db, countryIds, "Moving nations");
   const subs =
     !inDraft && countryIds.length > 0
       ? await db.subdivision.findMany({

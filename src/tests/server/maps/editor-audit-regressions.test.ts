@@ -329,7 +329,8 @@ describe("Audit regressions: cross-realm IDOR & draft isolation", () => {
         findMany: jest.fn(async () => [{ id: "ml-draft", featureId: "solaria" }]),
         delete: layerDelete,
       },
-      subdivision: { findMany: jest.fn(async () => []), deleteMany: subDeleteMany },
+      subdivision: { findMany: jest.fn(async () => []), deleteMany: subDeleteMany, count: jest.fn(async () => 0) },
+      city: { count: jest.fn(async () => 0) },
       mapChangeLog: { create: jest.fn(async () => ({ id: "chg-del" })) },
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(txObj)),
     } as unknown as PrismaClient;
@@ -338,6 +339,11 @@ describe("Audit regressions: cross-realm IDOR & draft isolation", () => {
     expect(res?.deletedFeatureId).toBe("solaria");
     expect(layerDelete).toHaveBeenCalledTimes(1);
     expect(subDeleteMany).not.toHaveBeenCalled();
+
+    // A nation with regions: the draft can't carry them, so the delete is refused rather than half-applied
+    (db.subdivision.count as jest.Mock).mockResolvedValueOnce(3);
+    await expect(deleteNationShape(db, "draft-1", "solaria", "clerk-1")).rejects.toThrow(/live map/);
+    expect(layerDelete).toHaveBeenCalledTimes(1);
   });
 });
 

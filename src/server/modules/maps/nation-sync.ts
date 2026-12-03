@@ -180,7 +180,8 @@ export async function syncNationIdentityFromMap(
       realmId,
       userId,
       countryId: layer.countryId,
-      kind: "shape",
+      // a live rename or flag change also writes the Country row (not revertable from History)
+      kind: !inDraft && layer.country && (trimmedName || normalizedFlag !== undefined) ? "identity" : "shape",
       summary,
     },
     touchedRefs,

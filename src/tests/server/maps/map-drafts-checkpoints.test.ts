@@ -214,6 +214,8 @@ function makeFakeDb() {
       },
     },
     mapDraft: {
+      count: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...mapDrafts.values()].filter((r) => matches(r, where)).length,
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const id = nextId("dr");
         const now = new Date();

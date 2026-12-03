@@ -60,6 +60,7 @@ async function viewer(ctx: Ctx, realm?: string) {
 const REVERT_MESSAGES = {
   forbidden: "You can revert only your own changes on your current nation",
   "already-reverted": "That change was already reverted",
+  identity: "Renames and flags are changed back in the nation inspector",
   "not-found": "That change is not in this realm's history",
   "changed-outside": "Changed since outside the editor (an import or a rebuild): it can no longer be reverted safely",
 } as const;
@@ -102,6 +103,7 @@ export const geoEditorHistoryRouter = createTRPCRouter({
           canRevert:
             !v.isReadOnly &&
             !i.revertedAt &&
+            i.kind !== "identity" &&
             (v.canRevertOthers ||
               (i.userId === v.userId && Boolean(v.countryId && i.countryId === v.countryId))),
         })),

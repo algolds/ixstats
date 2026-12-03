@@ -19,10 +19,12 @@ export interface LogRow {
 }
 
 export const isUndoKind = (kind: string) => kind === "revert" || kind === "redo";
+/** Renames and flags change the Country row too, which the log does not hold: Undo steps past them */
+const notUndoable = (kind: string) => isUndoKind(kind) || kind === "identity";
 
 /** The viewer's Undo and Redo targets from their own entries, newest first. */
 export function undoTargets<T extends LogRow>(own: readonly T[]): { undo: T | null; redo: T | null } {
-  const undo = own.find((r) => !isUndoKind(r.kind) && !r.revertedAt) ?? null;
+  const undo = own.find((r) => !notUndoable(r.kind) && !r.revertedAt) ?? null;
   const newestEdit = own.findIndex((r) => !isUndoKind(r.kind));
   const newer = newestEdit === -1 ? own : own.slice(0, newestEdit);
   const redo = newer.find((r) => r.kind === "revert" && !r.revertedAt) ?? null;

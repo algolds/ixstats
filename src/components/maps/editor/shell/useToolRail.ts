@@ -15,6 +15,8 @@ import {
   type ToolVariant,
 } from "~/lib/maps/editor/tool-slots";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
+import { api } from "~/trpc/react";
+import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
 import { hasUnsavedShapeWork } from "~/lib/maps/editor/draft-guard";
 
@@ -64,10 +66,13 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
   const { editor, borderState, borderActions } = state;
   const [lastVariant, setLastVariant] = useState(FIRST_VARIANTS);
   const inShape = state.activeEditorMode === "border_edit";
-  const selectionKind = selectionKindOf(state);
-  const hasNation = state.isWorldMode
-    ? !!state.mapSelectedCountry && state.hasGeometry
-    : !state.toolsDisabled;
+  // A draft copies the map's shapes and labels only: regions, places and nation water would save to the live map
+  const { data: draft } = api.geoEditor.draftContext.useQuery({ realm: useMapRealm() }, { enabled: state.isWorldMode });
+  const inDraft = !!draft;
+  const selectedKind = selectionKindOf(state);
+  const selectionKind = inDraft && selectedKind === "region" ? null : selectedKind;
+  const hasNation =
+    !inDraft && (state.isWorldMode ? !!state.mapSelectedCountry && state.hasGeometry : !state.toolsDisabled);
   const ctx: SlotContext = {
     selectionKind,
     hasNation,
@@ -134,6 +139,9 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     enabled: (slot: ToolSlotId) => slotEnabled(slot, ctx),
     disabledHint: (slot: ToolSlotId) => {
       if (isPhone && slot !== "select" && slot !== "place") return "Use a larger screen to edit shapes";
+      if (inDraft && (slot === "region" || slot === "place" || slot === "water")) {
+        return "Regions and places are edited on the live map, not in a draft";
+      }
       if (slot === "shape") return "Select a nation or region first";
       return slot === "region" || slot === "place" || slot === "water" ? "Select a nation first" : undefined;
     },

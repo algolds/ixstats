@@ -38,9 +38,10 @@ export const geoEditorOutputRouter = createTRPCRouter({
       if (input?.countryId && !input?.realm) {
         const country = await ctx.db.country.findUnique({
           where: { id: input.countryId },
-          select: { realmId: true },
+          select: { realm: { select: { slug: true } } },
         });
-        realmId = country?.realmId ?? (await viewerRealmId(ctx, undefined));
+        // through the realm's slug, so a hidden (draft, generating, private) realm stays hidden
+        realmId = await viewerRealmId(ctx, country?.realm?.slug ?? undefined);
       } else {
         realmId = await viewerRealmId(ctx, input?.realm);
       }

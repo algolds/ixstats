@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { clearLayerCache, clearRealmLayerCache } from "./layer-cache";
 
 // One place that says "this realm's map changed". Every write path that changes what a realm's map layers hold
@@ -123,12 +124,13 @@ export async function invalidateRealmMap(db: VersionWriter, realmId: string): Pr
   clearRealmLayerCache(realmId);
   runHooks(realmId);
   const rows = await db.$queryRaw<
-    Array<{ mapVersion: number }>
-  >`UPDATE "realms" SET "mapVersion" = GREATEST("mapVersion" + 1, (extract(epoch from now()))::int) WHERE "id" = ${realmId} RETURNING "mapVersion"`;
+    Array<{ mapVersion: number; status: string | null }>
+  >`UPDATE "realms" SET "mapVersion" = GREATEST("mapVersion" + 1, (extract(epoch from now()))::int) WHERE "id" = ${realmId} RETURNING "mapVersion", "status"`;
   versionMemo.delete(realmId);
   epoch++;
   await dropMapReads();
-  broadcastMapUpdate("version", undefined, realmId);
+  // The public map-update stream never names a private draft realm
+  if (rows[0]?.status !== MAP_DRAFT_REALM_STATUS) broadcastMapUpdate("version", undefined, realmId);
   return rows[0]?.mapVersion ?? 0;
 }
 

@@ -228,8 +228,10 @@ export function editedSince(entry: ChangeEntry, all: readonly ChangeEntry[]): Ch
 export function revertBlocker(
   entry: ChangeEntry,
   viewer: { userId: string; isRealmEditor: boolean; ownedCountryId?: string | null }
-): "forbidden" | "already-reverted" | null {
+): "forbidden" | "already-reverted" | "identity" | null {
   if (entry.revertedAt || entry.kind === "redo") return "already-reverted";
+  // A rename or flag also changed the Country row, which the log does not hold: changed back in the inspector
+  if (entry.kind === "identity") return "identity";
   if (viewer.isRealmEditor) return null;
   if (viewer.userId !== entry.userId) return "forbidden";
   if (viewer.ownedCountryId !== undefined) {
@@ -266,7 +268,7 @@ const asSnapshot = (value: Prisma.JsonValue | null): Snapshot =>
 export type RevertResult =
   | { ok: true; bbox: [number, number, number, number] | null }
   | { ok: false; reason: "edited-since"; entryId: string; byUserId: string }
-  | { ok: false; reason: "forbidden" | "already-reverted" | "not-found" | "changed-outside" };
+  | { ok: false; reason: "forbidden" | "already-reverted" | "identity" | "not-found" | "changed-outside" };
 
 /** Columns that change on every write and say nothing about the row's content. */
 const VOLATILE = new Set(["updatedAt"]);
@@ -454,14 +456,21 @@ export async function listMapChanges(db: PrismaClient, filter: HistoryFilter, pa
     ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
     select: { id: true, userId: true, countryId: true, kind: true, summary: true, groupId: true, createdAt: true, revertedAt: true },
   });
-  const seenGroups = new Set<string>();
+  // A group shows once, as its newest entry, on whichever page that entry falls (not again on the next page)
+  const groupIds = [...new Set(rows.flatMap((r) => (r.groupId ? [r.groupId] : [])))];
+  const members = groupIds.length
+    ? await db.mapChangeLog.findMany({ where: { groupId: { in: groupIds } }, select: { id: true, groupId: true, createdAt: true } })
+    : [];
+  const newestOf = new Map<string, { id: string; at: number }>();
+  for (const m of members) {
+    const cur = newestOf.get(m.groupId!);
+    const at = m.createdAt.getTime();
+    if (!cur || at > cur.at || (at === cur.at && m.id > cur.id)) newestOf.set(m.groupId!, { id: m.id, at });
+  }
   const collapsed: typeof rows = [];
   let hasMore = false;
   for (const r of rows) {
-    if (r.groupId) {
-      if (seenGroups.has(r.groupId)) continue;
-      seenGroups.add(r.groupId);
-    }
+    if (r.groupId && newestOf.get(r.groupId)?.id !== r.id) continue;
     if (collapsed.length >= page.limit) {
       hasMore = true;
       break;
@@ -481,7 +490,7 @@ export async function undoState(db: PrismaClient, realmId: string, userId: strin
       select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
     }),
     db.mapChangeLog.findFirst({
-      where: { realmId, userId, revertedAt: null, kind: { notIn: ["revert", "redo"] } },
+      where: { realmId, userId, revertedAt: null, kind: { notIn: ["revert", "redo", "identity"] } },
       orderBy: { createdAt: "desc" },
       select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
     }),

@@ -64,7 +64,8 @@ export const geoEditorMapImportRouter = createTRPCRouter({
       ]);
       return {
         realm: { id: realm.id, slug: realm.slug, name: realm.name },
-        mapSettings: realmMapSettings(realm),
+        // notes are for realm map editors; an import-only officer gets the rest
+        mapSettings: { ...realmMapSettings(realm), notes: undefined },
         nations: candidates,
         jobs,
         imports,

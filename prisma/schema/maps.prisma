@@ -338,6 +338,7 @@ model MapChangeLog {
 
   @@index([realmId, createdAt])
   @@index([countryId, createdAt])
+  @@index([realmId, userId, createdAt])
   @@index([groupId])
   @@map("map_change_log")
 }
