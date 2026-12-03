@@ -345,8 +345,11 @@ export {
 
 // Define explicit types for complex fields
 interface CalculatedStats {
+  /** The engine's annual GDP per capita growth (decimal). */
   gdpGrowth: number;
   populationGrowth: number;
+  /** GDP's own growth: per-capita and population growth compounded (decimal). */
+  totalGdpGrowth?: number;
   inflation: number;
   economicTier?: string;
   populationTier?: string;

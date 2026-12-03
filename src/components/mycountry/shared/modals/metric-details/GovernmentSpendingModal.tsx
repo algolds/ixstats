@@ -18,6 +18,7 @@ import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip }
 import { FACET_CHART_COLORS, FacetChartTooltip } from "~/components/ui/chart";
 import { BaseMetricDetailsModal } from "./BaseMetricDetailsModal";
 import { MetricModalLayout } from "./MetricModalLayout";
+import { money, moneyScale, percent, recorded } from "~/lib/format/recorded";
 import type { MetricModalTab } from "./types";
 
 interface GovernmentSpendingModalProps {
@@ -37,8 +38,6 @@ const SPENDING_COLORS = FACET_CHART_COLORS;
 type EconomicData = ReturnType<typeof useCountryEconomicData>;
 type SpendingViewProps = Pick<EconomicData, "countryData" | "economyData">;
 
-const billions = (amount: number) => `$${(amount / 1e9).toFixed(1)}B`;
-
 function SpendingOverview({
   countryData,
   economyData,
@@ -46,10 +45,15 @@ function SpendingOverview({
 }: SpendingViewProps & { governmentBudget: number | null | undefined }) {
   const fiscal = economyData?.fiscal;
   const spending = economyData?.spending;
-  const gdp = countryData?.currentTotalGdp || 0;
-  const totalBudget = governmentBudget || spending?.totalSpending || 0;
-  const spendingGdpPercent = spending?.spendingGDPPercent || (totalBudget / (gdp || 1)) * 100;
-  const debtRatio = fiscal?.totalDebtGDPRatio || 0;
+  const gdp = recorded(countryData?.currentTotalGdp);
+  const totalBudget = recorded(governmentBudget) ?? recorded(spending?.totalSpending);
+  const spendingGdpPercent =
+    recorded(spending?.spendingGDPPercent) ??
+    (totalBudget != null && gdp != null ? (totalBudget / gdp) * 100 : null);
+  const debtRatio = recorded(fiscal?.totalDebtGDPRatio);
+  const population = recorded(countryData?.currentPopulation);
+  const budget = moneyScale(totalBudget);
+  const balance = moneyScale(fiscal?.budgetDeficitSurplus);
 
   return (
     <MetricModalLayout variant="economy">
@@ -57,23 +61,24 @@ function SpendingOverview({
         <MetricModalLayout.Panel
           icon={Landmark}
           title="Budget summary"
-          subtitle="Government fiscal allocation and spending summary."
+          subtitle="What the government collects, spends and owes."
           contentClassName="flex flex-1 flex-col justify-center"
         >
           <MetricModalLayout.TileGrid>
             <MetricModalLayout.Tile
-              value={billions(fiscal?.governmentRevenueTotal || 0)}
+              value={money(fiscal?.governmentRevenueTotal)}
               label="Tax revenue"
             />
             <MetricModalLayout.Tile
-              tone="text-green"
-              value={`${(fiscal?.taxRevenueGDPPercent || 0).toFixed(1)}%`}
-              label="Revenue % GDP"
+              value={percent(fiscal?.taxRevenueGDPPercent)}
+              label="Revenue, share of GDP"
             />
-            <MetricModalLayout.Tile value={billions((debtRatio / 100) * gdp)} label="Public debt" />
             <MetricModalLayout.Tile
-              tone="text-destructive"
-              value={`${debtRatio.toFixed(1)}%`}
+              value={money(debtRatio != null && gdp != null ? (debtRatio / 100) * gdp : null)}
+              label="Public debt"
+            />
+            <MetricModalLayout.Tile
+              value={percent(debtRatio)}
               label={
                 economyData?.estimated?.totalDebtGDPRatio
                   ? `Debt to GDP (${ESTIMATED_FIGURE_NOTE.toLowerCase()})`
@@ -93,15 +98,15 @@ function SpendingOverview({
       <MetricModalLayout.Sidebar>
         <MetricModalLayout.StatCard
           label="Total budget"
-          value={totalBudget / 1e9}
+          value={budget.value}
           prefix="$"
-          suffix="B"
+          suffix={budget.suffix}
           decimalPlaces={1}
           icon={Wallet}
           variant="economy"
         />
         <MetricModalLayout.StatCard
-          label="Budget % GDP"
+          label="Budget, share of GDP"
           value={spendingGdpPercent}
           suffix="%"
           decimalPlaces={1}
@@ -110,16 +115,16 @@ function SpendingOverview({
         />
         <MetricModalLayout.StatCard
           label="Budget balance"
-          value={(fiscal?.budgetDeficitSurplus || 0) / 1e9}
+          value={balance.value}
           prefix="$"
-          suffix="B"
+          suffix={balance.suffix}
           decimalPlaces={1}
           icon={Scale}
           variant="economy"
         />
         <MetricModalLayout.StatCard
-          label="Per capita spending"
-          value={totalBudget / (countryData?.currentPopulation || 1)}
+          label="Spending per person"
+          value={totalBudget != null && population != null ? totalBudget / population : null}
           prefix="$"
           decimalPlaces={0}
           icon={DollarSign}
@@ -175,10 +180,7 @@ function SpendingBreakdown({ economyData }: Pick<SpendingViewProps, "economyData
                 </Pie>
                 <Tooltip
                   content={
-                    <FacetChartTooltip
-                      hideLabel
-                      valueFormatter={(val) => `${val.toFixed(1)}%`}
-                    />
+                    <FacetChartTooltip hideLabel valueFormatter={(val) => `${val.toFixed(1)}%`} />
                   }
                 />
               </RechartsPieChart>

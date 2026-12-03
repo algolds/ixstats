@@ -120,41 +120,38 @@ function PerformanceSummary({ metrics }: { metrics: PerformanceMetrics }) {
   return (
     <MetricModalLayout.Panel
       icon={BarChart3}
-      title="Demographics performance summary"
-      subtitle="Key growth metrics and global ranking statistics."
+      title="Population performance"
+      subtitle="Growth over the last five years, and how the population compares."
       contentClassName="flex flex-1 flex-col justify-center"
     >
       <MetricModalLayout.TileGrid columns="grid-cols-1 md:grid-cols-3">
         <Card variant="well" padding="none" className={tileClass}>
           <div className="text-caption text-label-secondary mb-1 flex items-center justify-center gap-2">
             <GrowthIcon className={cn("h-4 w-4", signedTone(metrics.growth))} />
-            Recent growth
+            Annual growth
           </div>
           <span className={cn("text-title-2", signedTone(metrics.growth))}>
             {metrics.growth > 0 ? "+" : ""}
-            {metrics.growth.toFixed(3)}%
+            {metrics.growth.toFixed(2)}%
           </span>
         </Card>
 
         <Card variant="well" padding="none" className={tileClass}>
           <span className="text-caption text-label-secondary mb-1 block">vs global average</span>
-          <span
-            className={cn(
-              "text-title-2",
-              metrics.globalComparison > 0 ? "text-green" : "text-destructive"
-            )}
-          >
+          <span className={cn("text-title-2", signedTone(metrics.globalComparison))}>
             {metrics.globalComparison > 0 ? "+" : ""}
             {metrics.globalComparison.toFixed(1)}%
           </span>
           <span className="text-label-secondary text-footnote mt-0.5">
-            Avg: {formatPopulation(metrics.globalAverage)}
+            Average {formatPopulation(metrics.globalAverage)}
           </span>
         </Card>
 
         <Card variant="well" padding="none" className={tileClass}>
           <span className="text-caption text-label-secondary mb-1 block">World ranking</span>
-          <span className="text-label text-title-2">#{metrics.rank}</span>
+          <span className="text-label text-title-2">
+            {metrics.rank == null ? "–" : `#${metrics.rank}`}
+          </span>
           <span className="text-label-secondary text-footnote mt-0.5">
             of {metrics.totalCountries} countries
           </span>
@@ -202,7 +199,7 @@ function PopulationOverview({
           label="Growth rate"
           value={country.populationGrowthRate * 100}
           suffix="%"
-          decimalPlaces={3}
+          decimalPlaces={2}
           icon={TrendingUp}
           variant="social"
         />
@@ -218,7 +215,7 @@ function PopulationOverview({
           label={
             <div className="flex items-center justify-between">
               <span className="text-footnote text-label-secondary font-medium">
-                Demographics classification
+                Population tier
               </span>
               <TierInfoPopover currentIndex={tierIndex} />
             </div>
@@ -257,16 +254,12 @@ function PopulationTrends({
         <MetricModalLayout.Panel
           contentClassName=""
           icon={Activity}
-          title="Population Growth Trends"
-          titleExtra={
-            country && (
-              <Badge variant="outline" className="ml-2">
-                Live: {(country.populationGrowthRate * 100).toFixed(3)}% · Trailing:{" "}
-                {trailing?.toFixed(3)}%
-              </Badge>
-            )
-          }
-          subtitle={`Population development over time with ${chartData.length} data points · Live rate from sim · Trailing from last interval delta`}
+          title="Population trends"
+          subtitle={`${chartData.length} recorded ${chartData.length === 1 ? "point" : "points"}${
+            country
+              ? `, growing ${(country.populationGrowthRate * 100).toFixed(2)}% a year now`
+              : ""
+          }`}
         >
           <div className="h-[350px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -283,9 +276,9 @@ function PopulationTrends({
             value={formatPopulation(Math.max(...chartData.map((d) => d.population)))}
           />
           <MetricModalLayout.Highlight
-            label="Recent growth"
-            tone="text-green"
-            value={trailing ? `${trailing.toFixed(3)}%` : "N/A"}
+            label="Annual growth"
+            tone={trailing == null ? undefined : signedTone(trailing)}
+            value={trailing == null ? "–" : `${trailing > 0 ? "+" : ""}${trailing.toFixed(2)}%`}
           />
         </MetricModalLayout.Highlights>
       </MetricModalLayout.Sidebar>
@@ -316,7 +309,11 @@ function PopulationComparison({
           ) : comparison.length > 0 ? (
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={comparison.slice(0, 10)} layout="vertical" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+                <BarChart
+                  data={comparison.slice(0, 10)}
+                  layout="vertical"
+                  margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
+                >
                   <CartesianGrid
                     horizontal={false}
                     strokeDasharray="3 3"
@@ -349,12 +346,14 @@ function PopulationComparison({
                       />
                     }
                   />
-                  <Bar
-                    dataKey="population"
-                    name="Population"
-                    fill={POPULATION_COLOR}
-                    radius={[0, 4, 4, 0]}
-                  />
+                  <Bar dataKey="population" name="Population" radius={[0, 4, 4, 0]}>
+                    {comparison.slice(0, 10).map((row) => (
+                      <Cell
+                        key={row.fullName}
+                        fill={row.isCurrentCountry ? POPULATION_COLOR : "var(--color-fill-2)"}
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -453,12 +452,16 @@ export function PopulationDetailsModal({
   } = api.countries.getByIdWithEconomicData.useQuery({ id: countryId }, options);
   const { data: historicalData, isLoading: isHistoricalLoading } =
     api.historical.getCountryHistory.useQuery({ countryId }, options);
+  // Compared within the country's own realm (the map can show another realm's nation), once it is known.
+  const realm = { realm: economicData?.realm?.slug ?? undefined };
+  const realmOptions = { ...options, enabled: isOpen && !!economicData };
   const { data: globalStats, isLoading: isGlobalLoading } = api.countries.getGlobalStats.useQuery(
-    undefined,
-    options
+    realm,
+    realmOptions
   );
+  // The whole ranked list (up to the procedure's cap) so the rank is real; the chart shows the top ten.
   const { data: topCountries, isLoading: isTopCountriesLoading } =
-    api.countries.getTopCountriesByPopulation.useQuery({ limit: 15 }, options);
+    api.countries.getTopCountriesByPopulation.useQuery({ limit: 100, ...realm }, realmOptions);
 
   const country: PopulationCountryData | null | undefined = economicData;
   // The chart's windows and years run on the country's realm clock and calendar (it may be another realm's,
@@ -481,7 +484,7 @@ export function PopulationDetailsModal({
   const comparison: ComparisonRow[] = country
     ? (topCountries ?? [])
         .map((c) => ({
-          name: c.name.length > 12 ? c.name.substring(0, 9) + "..." : c.name,
+          name: c.name.length > 12 ? `${c.name.substring(0, 11)}…` : c.name,
           fullName: c.name,
           population: c.currentPopulation,
           isCurrentCountry: c.id === countryId,

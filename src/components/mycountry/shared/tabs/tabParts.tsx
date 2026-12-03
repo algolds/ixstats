@@ -158,8 +158,6 @@ export function MetricToggleGrid({
 interface ToggleMetricProps {
   variant?: MetricVariant;
   label: string;
-  /** Renders the label as an eyebrow rather than a caption. */
-  eyebrow?: boolean;
   /** Remounts (and so re-animates) the value when it changes. */
   valueKey: string;
   value: React.ReactNode;
@@ -178,7 +176,6 @@ interface ToggleMetricProps {
 export function ToggleMetric({
   variant = "card",
   label,
-  eyebrow,
   valueKey,
   value,
   valueClassName = "text-title-3",
@@ -192,11 +189,7 @@ export function ToggleMetric({
   const valueClass = cn("text-label", valueClassName, onValueClick && "hover:underline");
   const body = (
     <>
-      {eyebrow ? (
-        <span className="text-footnote text-label-secondary block font-medium">{label}</span>
-      ) : (
-        <span className="text-caption text-label-secondary block">{label}</span>
-      )}
+      <span className="text-caption text-label-secondary block">{label}</span>
       <div
         className={cn("flex items-center gap-2", variant === "card" && "mt-0.5")}
         onClick={
@@ -290,24 +283,18 @@ export function StatGrid({
   stats,
   columns = "four",
   inset = false,
-  eyebrow = false,
   valueClassName = "text-headline",
 }: {
   stats: StatCell[];
   columns?: keyof typeof STAT_GRID_COLUMNS;
   /** Uses the inset card surface instead of the flat fill. */
   inset?: boolean;
-  eyebrow?: boolean;
   valueClassName?: string;
 }) {
   const className = cn("grid gap-4 p-3", STAT_GRID_COLUMNS[columns]);
   const cells = stats.map((stat) => (
     <div key={stat.label} className="min-w-0">
-      {eyebrow ? (
-        <span className="text-footnote text-label-secondary block font-medium">{stat.label}</span>
-      ) : (
-        <span className="text-caption text-label-secondary block">{stat.label}</span>
-      )}
+      <span className="text-caption text-label-secondary block">{stat.label}</span>
       <p className={cn(stat.tone ?? "text-label", valueClassName, "mt-0.5")}>{stat.value}</p>
       <p className="text-label-secondary text-footnote mt-0.5">{stat.detail}</p>
     </div>
@@ -317,7 +304,9 @@ export function StatGrid({
       {cells}
     </Card>
   ) : (
-    <div className={cn("border-separator/60 border-y py-3", STAT_GRID_COLUMNS[columns], "grid gap-4")}>
+    <div
+      className={cn("border-separator/60 border-y py-3", STAT_GRID_COLUMNS[columns], "grid gap-4")}
+    >
       {cells}
     </div>
   );

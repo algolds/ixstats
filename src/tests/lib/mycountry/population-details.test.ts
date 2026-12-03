@@ -11,8 +11,10 @@ import { IXNAY_CALENDAR, formatRealmDate } from "~/lib/realms/realm-clock";
 
 const AT = Date.UTC(2041, 5, 2);
 
-function point(population: number): PopulationChartDataPoint {
-  return toChartPoint({ population }, AT, IXNAY_CALENDAR);
+const YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
+
+function point(population: number, years = 0): PopulationChartDataPoint {
+  return toChartPoint({ population }, AT + years * YEAR_MS, IXNAY_CALENDAR);
 }
 
 const country: PopulationCountryData = {
@@ -53,11 +55,11 @@ describe("toChartPoint", () => {
 });
 
 describe("computePerformance", () => {
-  it("uses the last two chart points for growth and compares with the global average", () => {
+  it("annualises growth across the window and compares with the global average", () => {
     expect(
       computePerformance(
         country,
-        [point(1), point(100), point(110)],
+        [point(100), point(105, 1), point(121, 2)],
         { count: 4, totalPopulation: 40_000_000 },
         2,
         10
@@ -67,12 +69,12 @@ describe("computePerformance", () => {
       globalComparison: 100,
       globalAverage: 10_000_000,
       rank: 3,
-      totalCountries: 10,
+      totalCountries: 4,
       density: 50,
     });
   });
 
-  it("falls back to the live rate, rank 1, one nation and the stored density", () => {
+  it("falls back to the live rate under a quarter, no rank off the list, one nation and the stored density", () => {
     const fallback = computePerformance(
       { ...country, populationDensity: 7, landArea: null },
       [point(0), point(10)],
@@ -84,7 +86,7 @@ describe("computePerformance", () => {
       growth: 1,
       globalComparison: 0,
       globalAverage: 0,
-      rank: 1,
+      rank: null,
       totalCountries: 1,
       density: 7,
     });

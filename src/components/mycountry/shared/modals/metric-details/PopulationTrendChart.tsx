@@ -1,18 +1,9 @@
 "use client";
 
-import {
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Area,
-  Line,
-  ComposedChart,
-  Bar,
-} from "recharts";
+import { XAxis, YAxis, CartesianGrid, Tooltip, Area, Line, ComposedChart, Bar } from "recharts";
 import { FACET_AXIS_TICK, FacetChartTooltip } from "~/components/ui/chart";
 import { formatPopulation } from "~/lib/utils/format-utils";
-import { realmYear } from "~/lib/realms/nation-time";
+import { formatRealmMonth, realmYear } from "~/lib/realms/nation-time";
 import type { RealmCalendar } from "~/lib/realms/realm-clock";
 import type { PopulationChartDataPoint } from "~/lib/mycountry/population-details";
 import type { ChartType } from "./types";
@@ -29,7 +20,11 @@ export function PopulationTrendChart({
   chartType: ChartType;
   calendar: RealmCalendar;
 }) {
-  const yearOf = (ts: unknown) => realmYear(ts as number, calendar);
+  // Under two years of history, years would repeat on every tick: label months instead.
+  const spanMs = (data.at(-1)?.timestamp ?? 0) - (data[0]?.timestamp ?? 0);
+  const byMonth = spanMs < 2 * 365.25 * 24 * 60 * 60 * 1000;
+  const tickLabel = (ts: unknown) =>
+    byMonth ? formatRealmMonth(ts as number, calendar) : String(realmYear(ts as number, calendar));
   const showsArea = chartType === "area" || chartType === "composed";
   const populationSeries = {
     line: (
@@ -84,7 +79,7 @@ export function PopulationTrendChart({
         type="number"
         scale="time"
         name="Time"
-        tickFormatter={(ts) => String(yearOf(ts))}
+        tickFormatter={tickLabel}
         tickCount={6}
         axisLine={false}
         tickLine={false}
@@ -112,7 +107,7 @@ export function PopulationTrendChart({
         cursor={{ stroke: "var(--color-separator)", strokeWidth: 1 }}
         content={
           <FacetChartTooltip
-            labelFormatter={(label) => `Year ${yearOf(label)}`}
+            labelFormatter={(label) => formatRealmMonth(label as number, calendar)}
             valueFormatter={(val, name) =>
               name === "Population" || name === "population"
                 ? formatPopulation(val)

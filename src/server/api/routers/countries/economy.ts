@@ -23,6 +23,7 @@ import {
   resolveCountryRefId,
 } from "./utils";
 import { withoutStandIns } from "~/server/shared/country-helpers";
+import { totalGdpGrowth } from "~/lib/economy/effective-growth";
 import { loadEffectiveEconomicFigures } from "~/server/shared/economic-figures";
 import { hasCountryWriteAccess } from "~/server/shared/country-authorization";
 import { redactEconomicBudget } from "~/lib/country/public-record";
@@ -324,6 +325,9 @@ export const economyProcedures = {
           // The engine's rate (tier cap, diminishing returns), not the static input.
           gdpGrowth: newStats.effectiveGdpGrowth ?? 0,
           populationGrowth: newStats.populationGrowthRate || 0,
+          // GDP's own growth: per-capita growth compounded with population growth ("GDP growth" in the UI).
+          totalGdpGrowth:
+            totalGdpGrowth(newStats.effectiveGdpGrowth ?? 0, newStats.populationGrowthRate) ?? 0,
         },
         projections: projections.map((p) => ({
           year: ixYear(p.ixTime),

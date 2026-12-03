@@ -17,6 +17,8 @@ import { formatCompactCurrency, formatExactCurrency, formatPercent } from "~/lib
 import { StatUp as TrendingUp, Building } from "iconoir-react";
 import { SectorBreakdownCard } from "~/components/mycountry/shared/primitives";
 import { tradeFigures } from "~/lib/economy/trade-figures";
+import { recorded } from "~/lib/format/recorded";
+import { sentenceCase } from "~/lib/format/sentence-case";
 import { parseSectorBreakdown } from "~/lib/economy/sector-breakdown";
 import { EconomyTradeSection } from "./EconomyTradeSection";
 import { EmptyState } from "~/components/ui/empty-state";
@@ -38,14 +40,14 @@ function GdpMetric({
   return (
     <ToggleMetric
       variant="button"
-      label={isPerCapita ? "GDP per Capita" : "Total GDP"}
+      label={isPerCapita ? "GDP per capita" : "Total GDP"}
       valueKey={metricView.economyGdp}
       value={isPerCapita ? gdpPerCapita : compactGdp}
-      aside={<GrowthBadge value={(country.calculatedStats?.gdpGrowth ?? 0) * 100} />}
+      aside={<GrowthBadge value={(country.calculatedStats?.totalGdpGrowth ?? 0) * 100} />}
       detail={
         isPerCapita
-          ? `${country.economicTier ? `${country.economicTier} · ` : ""}${compactGdp} total`
-          : `Per capita: ${gdpPerCapita}`
+          ? `${country.economicTier ? `${sentenceCase(country.economicTier)} · ` : ""}${compactGdp} total`
+          : `${gdpPerCapita} per person`
       }
       onToggle={() => toggleView(setMetricViewAction, "economyGdp", "perCapita", "total")}
       onValueClick={() =>
@@ -63,25 +65,33 @@ function FiscalMetric({
   setMetricViewAction,
   openMetricModalAction,
 }: MetricProps) {
-  const budgetBalance = economyData?.fiscal?.budgetDeficitSurplus ?? 0;
+  // 0 is how an unrecorded figure is stored: it reads "–", never a balanced budget or no tax.
+  const budgetBalance = recorded(economyData?.fiscal?.budgetDeficitSurplus);
+  const taxShare = recorded(economyData?.fiscal?.taxRevenueGDPPercent);
   const isBalance = metricView.fiscal === "balance";
 
   return (
     <ToggleMetric
       variant="button"
-      label={isBalance ? "Budget Balance" : "Tax Revenue"}
+      label={isBalance ? "Budget balance" : "Tax revenue"}
       valueKey={metricView.fiscal}
       value={
         isBalance
-          ? formatCompactCurrency(budgetBalance, "N/A", currency)
-          : formatPercent(economyData?.fiscal?.taxRevenueGDPPercent ?? 0)
+          ? formatCompactCurrency(budgetBalance, "–", currency)
+          : taxShare == null
+            ? "–"
+            : formatPercent(taxShare)
       }
       detail={
         isBalance
-          ? budgetBalance >= 0
-            ? "Fiscal Surplus"
-            : "Fiscal Deficit"
-          : "Tax revenue % of GDP"
+          ? budgetBalance == null
+            ? "Not recorded"
+            : budgetBalance >= 0
+              ? "Surplus"
+              : "Deficit"
+          : taxShare == null
+            ? "Not recorded"
+            : "Share of GDP"
       }
       onToggle={() => toggleView(setMetricViewAction, "fiscal", "balance", "revenue")}
       onValueClick={() => openMetricModalAction("government-spending", country.id)}
@@ -104,7 +114,7 @@ function TradeMetric({
   return (
     <ToggleMetric
       variant="button"
-      label={isImports ? "Total Imports" : "Total Exports"}
+      label={isImports ? "Total imports" : "Total exports"}
       valueKey={metricView.trade}
       value={
         amount == null ? (
@@ -112,13 +122,13 @@ function TradeMetric({
             –
           </span>
         ) : (
-          formatCompactCurrency(amount, "N/A", currency)
+          formatCompactCurrency(amount, "–", currency)
         )
       }
       detail={
         trade.balance == null
           ? "Net balance not recorded"
-          : `Net balance: ${trade.balance >= 0 ? "Surplus" : "Deficit"}`
+          : `Trade ${trade.balance >= 0 ? "surplus" : "deficit"}`
       }
       onToggle={() => toggleView(setMetricViewAction, "trade", "imports", "exports")}
       onValueClick={() => openMetricModalAction("total-gdp", country.id)}

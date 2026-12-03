@@ -15,6 +15,7 @@ import {
   useAccordion,
 } from "./tabParts";
 import { formatCompactCurrency, formatPercent, toTitleCase } from "~/lib/utils";
+import { recorded } from "~/lib/format/recorded";
 import { stripHtml } from "~/lib/utils/sanitize-html";
 import { motion, AnimatePresence } from "motion/react";
 import { Building, Crown, NavArrowRight as ChevronRight } from "iconoir-react";
@@ -87,8 +88,7 @@ function LeadershipMetric({
   return (
     <ToggleMetric
       variant="button"
-      eyebrow
-      label={isGovernment ? "Head of Government" : "Head of State"}
+      label={isGovernment ? "Head of government" : "Head of state"}
       valueKey={metricView.structure}
       valueClassName="text-headline max-w-full truncate"
       value={head || "Not recorded"}
@@ -111,16 +111,19 @@ function BudgetMetric({
   openMetricModalAction,
 }: MetricProps) {
   const isPercentage = metricView.budget === "percentage";
+  const spendingShare = recorded(economyData?.spending?.spendingGDPPercent);
 
   return (
     <ToggleMetric
       variant="button"
-      label={isPercentage ? "Spending % of GDP" : "Total Spending"}
+      label={isPercentage ? "Spending, share of GDP" : "Total spending"}
       valueKey={metricView.budget}
       value={
         isPercentage
-          ? formatPercent(economyData?.spending?.spendingGDPPercent ?? 0)
-          : formatCompactCurrency(economyData?.spending?.totalSpending ?? 0, "N/A", currency)
+          ? spendingShare == null
+            ? "–"
+            : formatPercent(spendingShare)
+          : formatCompactCurrency(recorded(economyData?.spending?.totalSpending), "–", currency)
       }
       detail={isPercentage ? "Public sector share" : "Annual expenditure"}
       onToggle={() => toggleView(setMetricViewAction, "budget", "percentage", "spending")}
@@ -137,21 +140,26 @@ function DebtMetric({
   setMetricViewAction,
   openMetricModalAction,
 }: MetricProps) {
-  const debtRatio = economyData?.fiscal?.totalDebtGDPRatio ?? 0;
+  // 0 is how an unrecorded ratio is stored: it reads "–", never a debt-free state.
+  const debtRatio = recorded(economyData?.fiscal?.totalDebtGDPRatio);
+  const gdp = recorded(economyData?.core.nominalGDP);
   const isRatio = metricView.debt === "ratio";
-  const ratioNote = debtRatio < 60 ? "Healthy ratio (<60%)" : "High debt ratio (>60%)";
+  const ratioNote =
+    debtRatio == null ? "Not recorded" : debtRatio < 60 ? "Under 60%, healthy" : "Over 60%, high";
 
   return (
     <ToggleMetric
       variant="button"
-      label={isRatio ? "Debt to GDP Ratio" : "Total Public Debt"}
+      label={isRatio ? "Debt to GDP" : "Public debt"}
       valueKey={metricView.debt}
       value={
         isRatio
-          ? formatPercent(debtRatio)
+          ? debtRatio == null
+            ? "–"
+            : formatPercent(debtRatio)
           : formatCompactCurrency(
-              (economyData?.core.nominalGDP ?? 0) * (debtRatio / 100),
-              "N/A",
+              debtRatio != null && gdp != null ? gdp * (debtRatio / 100) : null,
+              "–",
               currency
             )
       }
@@ -160,7 +168,9 @@ function DebtMetric({
           ? ESTIMATED_FIGURE_NOTE
           : isRatio
             ? ratioNote
-            : "Outstanding public debt"
+            : debtRatio == null
+              ? "Not recorded"
+              : "Outstanding public debt"
       }
       onToggle={() => toggleView(setMetricViewAction, "debt", "ratio", "total")}
       onValueClick={() => openMetricModalAction("debt", country.id)}
@@ -201,7 +211,6 @@ function StructureSection({
     <CollapsibleSection icon={Crown} title="State structure" {...section("structure")}>
       <StatGrid
         inset
-        eyebrow
         valueClassName="text-caption truncate font-semibold"
         stats={[
           {
@@ -238,20 +247,20 @@ function StructureSection({
           sectors={[
             officeRow(
               "hos",
-              "Head of State",
+              "Head of state",
               "amber",
               governmentStructure?.headOfState || "Not recorded"
             ),
             officeRow(
               "hog",
-              "Head of Government",
+              "Head of government",
               "blue",
               governmentStructure?.headOfGovernment || "Not recorded"
             ),
           ]}
         />
         <SectorBreakdownCard
-          title="Legislative & judicial"
+          title="Legislature and judiciary"
           subtitle="Legislative chambers and high court"
           layout="list"
           showProgressBars={false}

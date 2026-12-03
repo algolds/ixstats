@@ -16,6 +16,8 @@ import { XAxis, YAxis, CartesianGrid, BarChart, Bar, ResponsiveContainer, Toolti
 import { FACET_AXIS_TICK, FacetChartTooltip } from "~/components/ui/chart";
 import { BaseMetricDetailsModal } from "./BaseMetricDetailsModal";
 import { MetricModalLayout } from "./MetricModalLayout";
+import { money, percent, recorded } from "~/lib/format/recorded";
+import { formatCompactCurrency, formatCompactNumber } from "~/lib/utils/format-utils";
 import type { MetricModalTab } from "./types";
 
 interface LaborDetailsModalProps {
@@ -36,40 +38,39 @@ type LaborViewProps = Pick<EconomicData, "countryData"> & {
 };
 
 function LaborOverview({ labor, countryData, estimated }: LaborViewProps & { estimated: boolean }) {
-  const workforce = labor?.totalWorkforce || 0;
-  const peopleAt = (ratePercent: number | undefined) =>
-    (((ratePercent || 0) * workforce) / 100).toLocaleString(undefined, {
-      maximumFractionDigits: 0,
-    });
+  const workforce = recorded(labor?.totalWorkforce);
+  const population = recorded(countryData?.currentPopulation);
+  // People at a rate of the workforce, compact ("72.4M"), or "–" when either is not recorded.
+  const peopleAt = (ratePercent: number | undefined) => {
+    const rate = recorded(ratePercent);
+    return rate == null || workforce == null
+      ? "–"
+      : formatCompactNumber((rate * workforce) / 100, "–");
+  };
 
   return (
     <MetricModalLayout variant="labor">
       <MetricModalLayout.MainArea>
         <MetricModalLayout.Panel
           icon={Briefcase}
-          title="Labor force composition"
-          subtitle="Workforce composition and national employment statistics."
+          title="Labor force"
+          subtitle="Who works, who is looking, and what they earn."
           contentClassName="flex flex-1 flex-col justify-center"
         >
           <MetricModalLayout.TileGrid>
             <MetricModalLayout.Tile
-              value={`${((workforce / (countryData?.currentPopulation || 1)) * 100).toFixed(1)}%`}
-              label="Of population"
+              value={
+                workforce != null && population != null
+                  ? percent((workforce / population) * 100)
+                  : "–"
+              }
+              label="Share of population"
             />
+            <MetricModalLayout.Tile value={peopleAt(labor?.employmentRate)} label="Employed" />
+            <MetricModalLayout.Tile value={peopleAt(labor?.unemploymentRate)} label="Unemployed" />
             <MetricModalLayout.Tile
-              tone="text-green"
-              value={peopleAt(labor?.employmentRate)}
-              label="Employed"
-            />
-            <MetricModalLayout.Tile
-              tone="text-destructive"
-              value={peopleAt(labor?.unemploymentRate)}
-              label="Unemployed"
-            />
-            <MetricModalLayout.Tile
-              tone="text-green"
-              value={`$${(labor?.averageAnnualIncome || 0).toLocaleString()}`}
-              label="Avg. Income"
+              value={money(labor?.averageAnnualIncome)}
+              label="Average income"
             />
           </MetricModalLayout.TileGrid>
 
@@ -91,7 +92,7 @@ function LaborOverview({ labor, countryData, estimated }: LaborViewProps & { est
         />
         <MetricModalLayout.StatCard
           label="Participation rate"
-          value={labor?.laborForceParticipationRate || 0}
+          value={recorded(labor?.laborForceParticipationRate)}
           suffix="%"
           decimalPlaces={1}
           icon={Activity}
@@ -99,7 +100,7 @@ function LaborOverview({ labor, countryData, estimated }: LaborViewProps & { est
         />
         <MetricModalLayout.StatCard
           label="Employment rate"
-          value={labor?.employmentRate || 0}
+          value={recorded(labor?.employmentRate)}
           suffix="%"
           decimalPlaces={1}
           icon={TrendingUp}
@@ -111,7 +112,7 @@ function LaborOverview({ labor, countryData, estimated }: LaborViewProps & { est
               ? `Unemployment rate (${ESTIMATED_FIGURE_NOTE.toLowerCase()})`
               : "Unemployment rate"
           }
-          value={labor?.unemploymentRate || 0}
+          value={recorded(labor?.unemploymentRate)}
           suffix="%"
           decimalPlaces={1}
           icon={TrendingDown}
@@ -142,7 +143,11 @@ function LaborBreakdown({ labor, countryData }: LaborViewProps) {
           {sectorData.length > 0 ? (
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={sectorData} layout="vertical" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+                <BarChart
+                  data={sectorData}
+                  layout="vertical"
+                  margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
+                >
                   <CartesianGrid
                     horizontal={false}
                     strokeDasharray="3 3"
@@ -165,9 +170,7 @@ function LaborBreakdown({ labor, countryData }: LaborViewProps) {
                   />
                   <Tooltip
                     cursor={{ fill: "var(--color-fill-4)" }}
-                    content={
-                      <FacetChartTooltip valueFormatter={(val) => `${val.toFixed(1)}%`} />
-                    }
+                    content={<FacetChartTooltip valueFormatter={(val) => `${val.toFixed(1)}%`} />}
                   />
                   <Bar
                     dataKey="value"
@@ -194,15 +197,18 @@ function LaborBreakdown({ labor, countryData }: LaborViewProps) {
         >
           <MetricModalLayout.Metric
             label="GDP per worker"
-            value={`$${((countryData?.currentTotalGdp || 0) / (labor?.totalWorkforce || 1)).toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+            value={
+              countryData?.currentTotalGdp && labor?.totalWorkforce
+                ? formatCompactCurrency(countryData.currentTotalGdp / labor.totalWorkforce, "–")
+                : "–"
+            }
           />
           <MetricModalLayout.Metric
             label="Productivity index"
-            tone="text-green"
             value={labor?.skillsAndProductivity?.laborProductivityIndex?.toFixed(2) ?? "–"}
           />
           <MetricModalLayout.Metric
-            label="Avg. Education"
+            label="Average schooling"
             value={
               labor?.skillsAndProductivity?.averageEducationYears
                 ? `${labor.skillsAndProductivity.averageEducationYears.toFixed(1)} years`

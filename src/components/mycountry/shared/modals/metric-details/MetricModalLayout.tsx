@@ -104,7 +104,8 @@ MetricModalLayout.Loading = function MetricModalLoading({
 // 3. Stat Card Component
 interface StatCardProps {
   label: string;
-  value: number;
+  /** Null when the figure is not recorded: shows "–", never a made-up 0. */
+  value: number | null;
   prefix?: string;
   suffix?: string;
   decimalPlaces?: number;
@@ -136,9 +137,15 @@ MetricModalLayout.StatCard = function MetricModalStatCard({
       </div>
       <div className="mt-2 flex items-baseline gap-2">
         <span className="text-label text-title-1 tabular-nums">
-          {prefix}
-          <NumberFlowDisplay value={value} decimalPlaces={decimalPlaces} className="inline" />
-          {suffix}
+          {value == null || !Number.isFinite(value) ? (
+            "–"
+          ) : (
+            <>
+              {prefix}
+              <NumberFlowDisplay value={value} decimalPlaces={decimalPlaces} className="inline" />
+              {suffix}
+            </>
+          )}
         </span>
         {trend !== undefined && (
           <span
@@ -223,7 +230,6 @@ MetricModalLayout.SidePanel = function MetricModalSidePanel({
 const TILE_LABEL = {
   stat: "text-caption text-label-secondary mt-1 block",
   footnote: "text-label-secondary text-footnote mt-1",
-  eyebrow: "text-footnote text-label-secondary mt-1 block font-medium",
 } as const;
 
 MetricModalLayout.Tile = function MetricModalTile({

@@ -234,12 +234,20 @@ export function CountryOverviewTab({
         />
         <StatCard
           icon={TrendingUp}
-          label="Growth"
-          value={summary.gdpGrowth != null ? `${(summary.gdpGrowth * 100).toFixed(1)}%` : "–"}
+          label="GDP growth"
+          value={
+            summary.gdpGrowth != null
+              ? `${summary.gdpGrowth > 0 ? "+" : ""}${(summary.gdpGrowth * 100).toFixed(1)}%`
+              : "–"
+          }
           onClick={() => setActiveModal("gdp")}
         />
         <StatCard icon={MapPin} label="Land area" value={formatArea(summary.landArea)} />
-        <StatCard icon={Crown} label="Economic tier" value={summary.economicTier ? sentenceCase(summary.economicTier) : "–"} />
+        <StatCard
+          icon={Crown}
+          label="Economic tier"
+          value={summary.economicTier ? sentenceCase(summary.economicTier) : "–"}
+        />
         {summary.capitalCity && (
           <div className="col-span-2">
             <StatCard icon={City} label="Capital" value={summary.capitalCity} />
@@ -294,24 +302,27 @@ export function CountryOverviewTab({
       {sovereignty.subjects.length > 0 && (
         <OverviewSection title={`Domains (${sovereignty.subjects.length})`} icon={Shield}>
           <div className="mt-1 flex flex-wrap gap-1">
-            {(allDomains
-              ? sovereignty.subjects
-              : sovereignty.subjects.slice(0, DOMAINS_SHOWN)
-            ).map((s) => (
-              <CountryPill
-                key={s.countryId}
-                name={s.name}
-                flag={s.flag}
-                suffix={
-                  <span className="text-label-secondary text-footnote">
-                    ({SOVEREIGNTY_LABELS[s.relationshipType ?? ""]?.short ?? s.relationshipType})
-                  </span>
-                }
-                onClick={() =>
-                  onNeighborClick?.({ featureId: "", countryId: s.countryId, displayName: s.name })
-                }
-              />
-            ))}
+            {(allDomains ? sovereignty.subjects : sovereignty.subjects.slice(0, DOMAINS_SHOWN)).map(
+              (s) => (
+                <CountryPill
+                  key={s.countryId}
+                  name={s.name}
+                  flag={s.flag}
+                  suffix={
+                    <span className="text-label-secondary text-footnote">
+                      ({SOVEREIGNTY_LABELS[s.relationshipType ?? ""]?.short ?? s.relationshipType})
+                    </span>
+                  }
+                  onClick={() =>
+                    onNeighborClick?.({
+                      featureId: "",
+                      countryId: s.countryId,
+                      displayName: s.name,
+                    })
+                  }
+                />
+              )
+            )}
           </div>
           {sovereignty.subjects.length > DOMAINS_SHOWN && (
             <Button

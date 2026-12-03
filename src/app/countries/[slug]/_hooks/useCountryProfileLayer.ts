@@ -323,7 +323,8 @@ function buildVitals(c: Loose) {
     populationGrowth: realNumber(c.populationGrowthRate, zero),
     gdpTotal: realNumber(c.currentTotalGdp),
     gdpPerCapita: realNumber(c.currentGdpPerCapita),
-    gdpGrowth: realNumber(c.adjustedGdpGrowth, zero),
+    // The engine's GDP growth (per capita and population compounded), never the static input before caps.
+    gdpGrowth: realNumber(c.calculatedStats?.totalGdpGrowth, zero),
     economicTier: str(c.economicTier),
     populationTier: str(c.populationTier),
     landArea: realNumber(c.landArea),

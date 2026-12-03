@@ -15,6 +15,7 @@ import { FACET_CHART_COLORS } from "~/components/ui/chart";
 import { BaseMetricDetailsModal } from "./BaseMetricDetailsModal";
 import type { MetricModalTab } from "./types";
 import { MetricModalLayout } from "./MetricModalLayout";
+import { percent, recorded } from "~/lib/format/recorded";
 
 interface DemographicsHealthModalProps {
   isOpen: boolean;
@@ -42,59 +43,60 @@ function getHealthLevel(lifeExpectancy: number) {
   return HEALTH_LEVELS.find((level) => lifeExpectancy >= level.atLeast) ?? NOT_RECORDED;
 }
 
-/** A percentage with one decimal, or an en dash when the value is missing or zero. */
-const percentOrDash = (value: number | undefined | null, digits: number) =>
-  value ? `${value.toFixed(digits)}%` : "–";
-
 type EconomicData = ReturnType<typeof useCountryEconomicData>;
 type DemographicsViewProps = Pick<EconomicData, "countryData"> & {
   demographics: NonNullable<EconomicData["economyData"]>["demographics"] | undefined;
 };
 
 function DemographicsOverview({ demographics, countryData }: DemographicsViewProps) {
-  const lifeExpectancy = demographics?.lifeExpectancy || countryData?.lifeExpectancy || 0;
-  const healthLevel = getHealthLevel(lifeExpectancy);
-  const perThousand = (rate: number | null | undefined) => `${(rate || 0).toFixed(1)}/1k`;
+  const lifeExpectancy =
+    recorded(demographics?.lifeExpectancy) ?? recorded(countryData?.lifeExpectancy);
+  const healthLevel = lifeExpectancy == null ? null : getHealthLevel(lifeExpectancy);
+  const birthRate = recorded(demographics?.birthRate);
+  const deathRate = recorded(demographics?.deathRate);
+  // Per 1,000 people; "–" when not recorded (a migration rate of 0 is not recorded either).
+  const perThousand = (rate: number | null | undefined) => {
+    const v = rate == null || !Number.isFinite(rate) ? null : rate;
+    return v == null ? "–" : `${v.toFixed(1)} per 1,000`;
+  };
 
   return (
     <MetricModalLayout variant="demographics">
       <MetricModalLayout.MainArea>
         <MetricModalLayout.Panel
           icon={Activity}
-          title="Health & vitality"
-          subtitle="Population health indicators and quality of life metrics."
+          title="Health and vitality"
+          subtitle="Births, deaths and movement, per 1,000 people a year."
           contentClassName="flex flex-1 flex-col justify-center"
         >
           <MetricModalLayout.TileGrid>
             <MetricModalLayout.Tile
-              tone="text-destructive"
               valueClassName="tabular-nums"
-              value={perThousand(demographics?.deathRate)}
+              value={perThousand(deathRate)}
               label="Death rate"
             />
             <MetricModalLayout.Tile
-              tone="text-green"
               valueClassName="tabular-nums"
-              value={perThousand((demographics?.birthRate || 0) - (demographics?.deathRate || 0))}
+              value={perThousand(
+                birthRate != null && deathRate != null ? birthRate - deathRate : null
+              )}
               label="Natural growth"
             />
             <MetricModalLayout.Tile
               valueClassName="tabular-nums"
-              value={perThousand(demographics?.migrationRate)}
+              value={perThousand(recorded(demographics?.migrationRate))}
               label="Migration rate"
             />
             <MetricModalLayout.Tile
               valueClassName="tabular-nums"
-              value={
-                demographics?.dependencyRatio ? `${demographics.dependencyRatio.toFixed(0)}%` : "–"
-              }
+              value={percent(demographics?.dependencyRatio, 0)}
               label="Dependency ratio"
             />
           </MetricModalLayout.TileGrid>
 
           <MetricModalLayout.Note icon={Info}>
-            Health and Demographics track the biological vitality of your citizens. Balanced median
-            age supports stable labor pipelines, while natural population growth sustains
+            Health and demographics track the vitality of the population. A balanced median age
+            supports stable labor pipelines, while natural population growth sustains
             resource-consumption curves and tax bases.
           </MetricModalLayout.Note>
         </MetricModalLayout.Panel>
@@ -104,33 +106,32 @@ function DemographicsOverview({ demographics, countryData }: DemographicsViewPro
         <MetricModalLayout.StatCard
           label="Life expectancy"
           value={lifeExpectancy}
-          suffix=" yrs"
+          suffix=" years"
           decimalPlaces={1}
           icon={Heart}
           variant="demographics"
         />
         <MetricModalLayout.StatCard
-          label="Birth rate"
-          value={demographics?.birthRate || 0}
-          suffix=" /1k"
+          label="Birth rate, per 1,000"
+          value={birthRate}
           decimalPlaces={1}
           icon={Baby}
           variant="demographics"
         />
         <MetricModalLayout.StatCard
           label="Median age"
-          value={demographics?.medianAge || countryData?.medianAge || 0}
-          suffix=" yrs"
+          value={recorded(demographics?.medianAge) ?? recorded(countryData?.medianAge)}
+          suffix=" years"
           decimalPlaces={1}
           icon={Clock}
           variant="demographics"
         />
         <MetricModalLayout.Classification
           label="Health status"
-          value={healthLevel.label}
-          tone={healthLevel.color}
+          value={healthLevel?.label ?? "Not recorded"}
+          tone={healthLevel?.color}
           icon={Stethoscope}
-          description="General wellness index and public health quality level."
+          description="Read from life expectancy."
         />
       </MetricModalLayout.Sidebar>
     </MetricModalLayout>
@@ -159,8 +160,7 @@ function EducationAttainment({ levels }: { levels: EducationLevel[] }) {
                 aria-hidden="true"
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{
-                  backgroundColor:
-                    level.color || FACET_CHART_COLORS[i % FACET_CHART_COLORS.length],
+                  backgroundColor: level.color || FACET_CHART_COLORS[i % FACET_CHART_COLORS.length],
                 }}
               />
               <span>{level.level}</span>
@@ -194,22 +194,21 @@ function DemographicsDetails({ demographics }: Pick<DemographicsViewProps, "demo
           <MetricModalLayout.TileGrid>
             <MetricModalLayout.Tile
               value={agePct((g) => g.includes("0-14"))}
-              label="0-14 Years"
+              label="Ages 0–14"
               labelStyle="footnote"
             />
             <MetricModalLayout.Tile
-              tone="text-green"
               value={agePct((g) => g.includes("15-64") || g.includes("15-"))}
-              label="15-64 Years"
+              label="Ages 15–64"
               labelStyle="footnote"
             />
             <MetricModalLayout.Tile
               value={agePct((g) => g.includes("65"))}
-              label="65+ Years"
+              label="Ages 65 and over"
               labelStyle="footnote"
             />
             <MetricModalLayout.Tile
-              value={percentOrDash(demographics?.dependencyRatio, 0)}
+              value={percent(demographics?.dependencyRatio, 0)}
               label="Dependency ratio"
               labelStyle="footnote"
             />
@@ -222,21 +221,19 @@ function DemographicsDetails({ demographics }: Pick<DemographicsViewProps, "demo
       <MetricModalLayout.Sidebar>
         <MetricModalLayout.SidePanel
           title="Societal structure"
-          subtitle="Education & urbanization benchmarks"
+          subtitle="Literacy, and where people live"
         >
           <MetricModalLayout.Metric
             label="Literacy rate"
-            tone="text-green"
-            value={percentOrDash(demographics?.literacyRate, 1)}
+            value={percent(demographics?.literacyRate)}
           />
           <MetricModalLayout.Metric
             label="Urban population"
-            value={percentOrDash(demographics?.urbanRuralSplit?.urban, 1)}
+            value={percent(demographics?.urbanRuralSplit?.urban)}
           />
           <MetricModalLayout.Metric
             label="Rural population"
-            tone="text-green"
-            value={percentOrDash(demographics?.urbanRuralSplit?.rural, 1)}
+            value={percent(demographics?.urbanRuralSplit?.rural)}
           />
         </MetricModalLayout.SidePanel>
       </MetricModalLayout.Sidebar>

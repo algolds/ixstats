@@ -23,3 +23,15 @@ export function effectiveGrowthOf(row: {
   if (realised != null && Number.isFinite(realised)) return realised;
   return row.adjustedGdpGrowth ?? null;
 }
+
+/**
+ * GDP's own growth from the engine's two rates (decimals): it grows GDP per capita at the effective rate and
+ * population at its own, so total GDP grows by both compounded. Null without a per-capita rate.
+ */
+export function totalGdpGrowth(
+  perCapitaGrowth: number | null | undefined,
+  populationGrowth: number | null | undefined
+): number | null {
+  if (perCapitaGrowth == null || !Number.isFinite(perCapitaGrowth)) return null;
+  return (1 + perCapitaGrowth) * (1 + (populationGrowth ?? 0)) - 1;
+}

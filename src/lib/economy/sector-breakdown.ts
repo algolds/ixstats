@@ -16,9 +16,10 @@ export interface RecordedSector {
   share: number;
 }
 
+/** A share is a percent: above 100 it is some other figure (the profile object's `totalGDP`), not a sector. */
 function toShare(value: unknown): number | null {
   const n = typeof value === "string" ? Number(value) : value;
-  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
+  return typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 100 ? n : null;
 }
 
 export function parseSectorBreakdown(raw: unknown): RecordedSector[] {

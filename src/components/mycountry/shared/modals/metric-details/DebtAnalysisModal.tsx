@@ -15,6 +15,7 @@ import { useCountryEconomicData } from "~/hooks/useCountryEconomicData";
 import { BaseMetricDetailsModal } from "./BaseMetricDetailsModal";
 import type { MetricModalTab } from "./types";
 import { MetricModalLayout } from "./MetricModalLayout";
+import { money, moneyScale, percent, recorded } from "~/lib/format/recorded";
 
 interface DebtAnalysisModalProps {
   isOpen: boolean;
@@ -41,12 +42,17 @@ type DebtViewProps = Pick<EconomicData, "countryData"> & {
 };
 
 function DebtOverview({ fiscal, countryData, estimated }: DebtViewProps & { estimated: boolean }) {
-  const debtToGdp = fiscal?.totalDebtGDPRatio || 0;
-  const interest = fiscal?.debtServiceCosts || 0;
-  const gdp = countryData?.currentTotalGdp || 0;
-  const publicDebt = gdp * (debtToGdp / 100);
-  const population = countryData?.currentPopulation || 1;
-  const riskLevel = RISK_LEVELS.find((level) => debtToGdp < level.below) ?? RISK_LEVELS[0]!;
+  const debtToGdp = recorded(fiscal?.totalDebtGDPRatio);
+  const interest = recorded(fiscal?.debtServiceCosts);
+  const gdp = recorded(countryData?.currentTotalGdp);
+  const revenue = recorded(fiscal?.governmentRevenueTotal);
+  const population = recorded(countryData?.currentPopulation);
+  const publicDebt = gdp != null && debtToGdp != null ? gdp * (debtToGdp / 100) : null;
+  const debt = moneyScale(publicDebt);
+  const riskLevel =
+    debtToGdp == null
+      ? null
+      : (RISK_LEVELS.find((level) => debtToGdp < level.below) ?? RISK_LEVELS[0]!);
 
   return (
     <MetricModalLayout variant="economy">
@@ -54,33 +60,30 @@ function DebtOverview({ fiscal, countryData, estimated }: DebtViewProps & { esti
         <MetricModalLayout.Panel
           icon={Scale}
           title="Fiscal position"
-          subtitle="Debt sustainability and interest burden indicators."
+          subtitle="How heavy the debt is, and what it costs to carry."
           contentClassName="flex flex-1 flex-col justify-center"
         >
           <MetricModalLayout.TileGrid>
+            <MetricModalLayout.Tile value={money(interest)} label="Annual interest" />
             <MetricModalLayout.Tile
-              value={`$${(interest / 1e9).toFixed(1)}B`}
-              label="Annual interest"
+              value={interest != null && gdp != null ? percent((interest / gdp) * 100, 2) : "–"}
+              label="Interest, share of GDP"
             />
             <MetricModalLayout.Tile
-              value={`${((interest / (gdp || 1)) * 100).toFixed(2)}%`}
-              label="Interest/GDP"
+              value={
+                interest != null && revenue != null ? percent((interest / revenue) * 100) : "–"
+              }
+              label="Interest, share of revenue"
             />
             <MetricModalLayout.Tile
-              tone="text-green"
-              value={`${((interest / (fiscal?.governmentRevenueTotal || 1)) * 100).toFixed(1)}%`}
-              label="Interest/Rev"
-            />
-            <MetricModalLayout.Tile
-              tone={riskLevel.color}
-              value={riskLevel.label}
+              tone={riskLevel?.color}
+              value={riskLevel?.label ?? "–"}
               label="Assessment"
-              labelStyle="eyebrow"
             />
           </MetricModalLayout.TileGrid>
 
           <MetricModalLayout.Note icon={Info}>
-            National public debt indicates cumulative fiscal deficits. Highly elevated Debt-to-GDP
+            National public debt indicates cumulative fiscal deficits. Highly elevated debt-to-GDP
             ratios place pressure on currency stability and crowd out private investment through
             interest service fees, while low debt reserves can limit stimulus capability during
             crises.
@@ -91,9 +94,9 @@ function DebtOverview({ fiscal, countryData, estimated }: DebtViewProps & { esti
       <MetricModalLayout.Sidebar>
         <MetricModalLayout.StatCard
           label="Public debt"
-          value={publicDebt / 1e12}
+          value={debt.value}
           prefix="$"
-          suffix=" T"
+          suffix={debt.suffix}
           decimalPlaces={2}
           icon={Landmark}
           variant="economy"
@@ -107,8 +110,8 @@ function DebtOverview({ fiscal, countryData, estimated }: DebtViewProps & { esti
           variant="economy"
         />
         <MetricModalLayout.StatCard
-          label="Debt per capita"
-          value={publicDebt / population}
+          label="Debt per person"
+          value={publicDebt != null && population != null ? publicDebt / population : null}
           prefix="$"
           decimalPlaces={0}
           icon={DollarSign}
@@ -116,10 +119,10 @@ function DebtOverview({ fiscal, countryData, estimated }: DebtViewProps & { esti
         />
         <MetricModalLayout.Classification
           label="Risk classification"
-          value={riskLevel.label}
-          tone={riskLevel.color}
+          value={riskLevel?.label ?? "Not recorded"}
+          tone={riskLevel?.color}
           icon={AlertTriangle}
-          description="Calculated rating based on macroeconomic capacity parameters."
+          description="Read from debt as a share of GDP."
         />
       </MetricModalLayout.Sidebar>
     </MetricModalLayout>
@@ -168,11 +171,11 @@ function DebtDetails({ fiscal }: Pick<DebtViewProps, "fiscal">) {
           <MetricModalLayout.Metric
             label="Annual interest"
             tone="text-destructive"
-            value={`$${((fiscal?.debtServiceCosts || 0) / 1e9).toFixed(1)}B`}
+            value={money(fiscal?.debtServiceCosts)}
           />
           <MetricModalLayout.Metric
             label="Average interest rate"
-            value={fiscal?.interestRates ? `${fiscal.interestRates.toFixed(2)}%` : "–"}
+            value={percent(fiscal?.interestRates, 2)}
           />
         </MetricModalLayout.SidePanel>
       </MetricModalLayout.Sidebar>

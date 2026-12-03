@@ -6,7 +6,11 @@ import { TRPCError } from "@trpc/server";
 import { realmScopeInput, realmWhere, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { DEFAULT_INFLATION_RATE } from "~/lib/economy/calculations";
 import { clocksForRealms, pickClock } from "~/server/shared/realm-time";
-import { LATEST_GROWTH_SELECT, effectiveGrowthOf } from "~/lib/economy/effective-growth";
+import {
+  LATEST_GROWTH_SELECT,
+  effectiveGrowthOf,
+  totalGdpGrowth,
+} from "~/lib/economy/effective-growth";
 import { pickForExposure } from "~/lib/countries/exposure-pick";
 
 const MAP_SUMMARY_SELECT = {
@@ -22,6 +26,7 @@ const MAP_SUMMARY_SELECT = {
   currentGdpPerCapita: true,
   currentTotalGdp: true,
   ...LATEST_GROWTH_SELECT,
+  populationGrowthRate: true,
   landArea: true,
   leader: true,
   governmentType: true,
@@ -42,7 +47,8 @@ function mapSummary(c: Prisma.CountryGetPayload<{ select: typeof MAP_SUMMARY_SEL
     population: c.currentPopulation,
     gdpPerCapita: c.currentGdpPerCapita,
     totalGdp: c.currentTotalGdp,
-    gdpGrowth: effectiveGrowthOf(c),
+    /** GDP's own growth (per capita and population compounded), as a decimal. */
+    gdpGrowth: totalGdpGrowth(effectiveGrowthOf(c), c.populationGrowthRate),
     landArea: c.landArea,
     leader: c.leader,
     governmentType: c.governmentType,
