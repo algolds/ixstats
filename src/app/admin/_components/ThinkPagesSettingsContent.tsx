@@ -117,7 +117,7 @@ function PlatformSettingsTab() {
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-label-secondary text-eyebrow">Total social posts</p>
+          <p className="text-label-secondary text-caption">Total social posts</p>
           {statsLoading ? (
             <Skeleton className="mt-1 h-7 w-20" />
           ) : (
@@ -128,7 +128,7 @@ function PlatformSettingsTab() {
         </Card>
 
         <Card className="p-4">
-          <p className="text-label-secondary text-eyebrow">Registered accounts</p>
+          <p className="text-label-secondary text-caption">Registered accounts</p>
           {statsLoading ? (
             <Skeleton className="mt-1 h-7 w-20" />
           ) : (
@@ -139,7 +139,7 @@ function PlatformSettingsTab() {
         </Card>
 
         <Card className="p-4">
-          <p className="text-label-secondary text-eyebrow">Weekly growth</p>
+          <p className="text-label-secondary text-caption">Weekly growth</p>
           {statsLoading ? (
             <Skeleton className="mt-1 h-7 w-20" />
           ) : (

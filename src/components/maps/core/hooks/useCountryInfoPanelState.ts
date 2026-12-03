@@ -7,17 +7,15 @@ import { api } from "~/trpc/react";
 import type { NeighborTarget, SelectedCountry } from "../IxWorldMap";
 import { useMapRealm } from "../MapRealmContext";
 
-import { formatNumber, formatPopulation, formatCurrency } from "~/lib/utils/format-utils";
-
-export { formatNumber, formatPopulation };
+import { formatCurrency } from "~/lib/utils/format-utils";
 
 export function formatGdpPerCapita(n: number | null | undefined): string {
-  if (n == null) return "—";
+  if (n == null) return "–";
   return formatCurrency(n, "USD", false);
 }
 
 export function formatArea(n: number | null | undefined): string {
-  if (n == null) return "—";
+  if (n == null) return "–";
   return `${n.toLocaleString(undefined, { maximumFractionDigits: 0 })} km²`;
 }
 

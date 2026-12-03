@@ -68,7 +68,7 @@ const TransportOverlay = lazy(() =>
 
 const WEALTH_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Wealth Map — GDP per Capita",
+  title: "GDP per capita",
   stops: [
     { color: "#94a3b8", label: "Low" },
     { color: "#6ee7b7", label: "" },
@@ -80,7 +80,7 @@ const WEALTH_LEGEND: OverlayLegend = {
 
 const POPULATION_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Population Density",
+  title: "Population density",
   stops: [
     { color: "#e0f2fe", label: "Sparse" },
     { color: "#7dd3fc", label: "" },
@@ -92,7 +92,7 @@ const POPULATION_LEGEND: OverlayLegend = {
 
 const CRISES_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Crisis Risk",
+  title: "Crisis risk",
   stops: [
     { color: "#22c55e", label: "Low" },
     { color: "#facc15", label: "Moderate" },
@@ -103,7 +103,7 @@ const CRISES_LEGEND: OverlayLegend = {
 
 const DIPLOMACY_LEGEND: OverlayLegend = {
   type: "line-legend",
-  title: "Diplomatic Relations",
+  title: "Diplomatic relations",
   lines: [
     { color: "#22c55e", style: "solid", label: "Friendly" },
     { color: "#f59e0b", style: "dashed", label: "Neutral" },
@@ -113,7 +113,7 @@ const DIPLOMACY_LEGEND: OverlayLegend = {
 
 const TRANSPORT_LEGEND: OverlayLegend = {
   type: "line-legend",
-  title: "Transport Network",
+  title: "Transport network",
   lines: [
     { color: "#374151", style: "solid", label: "Rail" },
     { color: "#f97316", style: "solid", label: "Highway" },
@@ -125,7 +125,7 @@ const TRANSPORT_LEGEND: OverlayLegend = {
 // New overlays reuse the choropleth fill renderer with their own legend titles.
 const ECONOMIC_TIER_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Economic Tier — GDP per Capita",
+  title: "Economic tier by GDP per capita",
   stops: [
     { color: "#94a3b8", label: "Low" },
     { color: "#6ee7b7", label: "" },
@@ -137,7 +137,7 @@ const ECONOMIC_TIER_LEGEND: OverlayLegend = {
 
 const VITALITY_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Economic Vitality",
+  title: "Economic vitality",
   stops: [
     { color: "#94a3b8", label: "Low" },
     { color: "#6ee7b7", label: "" },
@@ -151,7 +151,7 @@ const VITALITY_LEGEND: OverlayLegend = {
 // Green-only gradient so the two wealth-adjacent legends don't collide visually.
 const HEALTH_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Health Map — National Health Index",
+  title: "National health index",
   stops: [
     { color: "#bbf7d0", label: "Low" },
     { color: "#86efac", label: "" },
@@ -169,7 +169,7 @@ const HEALTH_LEGEND: OverlayLegend = {
 // extend the helper with a "diverging" scale option and update this legend.
 const TRADE_BALANCE_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Trade Balance (surplus → deficit)",
+  title: "Trade balance, surplus to deficit",
   stops: [
     { color: "#e0f2fe", label: "Surplus" },
     { color: "#7dd3fc", label: "" },
@@ -181,7 +181,7 @@ const TRADE_BALANCE_LEGEND: OverlayLegend = {
 
 const CANON_DENSITY_LEGEND: OverlayLegend = {
   type: "gradient",
-  title: "Canon Density — Story Heat",
+  title: "Canon density",
   stops: [
     { color: "#fef9c3", label: "Quiet" },
     { color: "#fde047", label: "" },
@@ -226,7 +226,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   pois: {
     id: "pois",
-    label: "Points of Interest",
+    label: "Points of interest",
     category: "feature",
     icon: MapPin,
     defaultVisible: true,
@@ -240,14 +240,14 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   storyPins: {
     id: "storyPins",
-    label: "Story Pins",
+    label: "Story pins",
     category: "feature",
     icon: BookOpen,
     defaultVisible: true,
   },
   mapLabels: {
     id: "mapLabels",
-    label: "Map Labels",
+    label: "Map labels",
     category: "feature",
     icon: Tag,
     defaultVisible: true,
@@ -256,7 +256,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   // Fill overlays (recolor fill-political; mutually exclusive)
   wealth: {
     id: "wealth",
-    label: "Wealth Map",
+    label: "Wealth map",
     category: "fill",
     icon: TrendingUp,
     defaultVisible: false,
@@ -271,7 +271,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   population: {
     id: "population",
-    label: "Population Density",
+    label: "Population density",
     category: "fill",
     icon: Users,
     defaultVisible: false,
@@ -286,7 +286,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   crises: {
     id: "crises",
-    label: "Crisis Hotspots",
+    label: "Crisis hotspots",
     category: "fill",
     icon: AlertTriangle,
     defaultVisible: false,
@@ -311,7 +311,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   // Analytics overlays (independent layers; combinable; default-off)
   diplomacy: {
     id: "diplomacy",
-    label: "Diplomatic Network",
+    label: "Diplomatic network",
     category: "analytics",
     icon: Network,
     defaultVisible: false,
@@ -337,7 +337,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   transport: {
     id: "transport",
-    label: "Transport Routes",
+    label: "Transport routes",
     category: "analytics",
     icon: Truck,
     defaultVisible: false,
@@ -359,7 +359,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   // NEW overlays — prove the ~30-line registry path (reuse ChoroplethOverlay)
   economicTier: {
     id: "economicTier",
-    label: "Economic Tier",
+    label: "Economic tier",
     category: "fill",
     icon: Activity,
     defaultVisible: false,
@@ -374,7 +374,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   vitality: {
     id: "vitality",
-    label: "Economic Vitality",
+    label: "Economic vitality",
     category: "fill",
     icon: Gauge,
     defaultVisible: false,
@@ -389,7 +389,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   health: {
     id: "health",
-    label: "Health Map",
+    label: "Health map",
     category: "fill",
     icon: Heart,
     defaultVisible: false,
@@ -404,7 +404,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   tradeBalance: {
     id: "tradeBalance",
-    label: "Trade Balance",
+    label: "Trade balance",
     category: "fill",
     icon: Scale,
     defaultVisible: false,
@@ -419,7 +419,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   canonDensity: {
     id: "canonDensity",
-    label: "Canon Density",
+    label: "Canon density",
     category: "fill",
     icon: Flame,
     defaultVisible: false,

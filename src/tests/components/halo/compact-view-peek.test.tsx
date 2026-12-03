@@ -20,9 +20,6 @@ jest.mock("~/hooks/useContextHour", () => ({
 jest.mock("~/hooks/useHydrated", () => ({
   useHydrated: () => true,
 }));
-jest.mock("~/hooks/useMessageUnreadCount", () => ({
-  useMessageUnreadCount: () => ({ totalUnread: 0 }),
-}));
 jest.mock("~/components/ui/pretext", () => ({
   PreText: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));

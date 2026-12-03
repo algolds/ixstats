@@ -144,7 +144,7 @@ export function PollManager({ onCreateNew }: PollManagerProps) {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h4 className="text-label text-headline">{poll.question}</h4>
-                      <Badge variant="outline" className="bg-fill-3 border-separator text-eyebrow">
+                      <Badge variant="outline" className="bg-fill-3 border-separator text-caption">
                         {poll.pollType === "choice"
                           ? "Choice"
                           : poll.pollType === "feature-poll"
@@ -152,7 +152,7 @@ export function PollManager({ onCreateNew }: PollManagerProps) {
                             : "Upvote Board"}
                       </Badge>
                       <Badge
-                        className={`text-eyebrow border ${
+                        className={`text-caption border ${
                           poll.isActive && !isExpired
                             ? "border-green/35 bg-green/10 text-green hover:bg-green/20"
                             : isExpired
@@ -177,7 +177,7 @@ export function PollManager({ onCreateNew }: PollManagerProps) {
 
                   <div className="bg-fill-4 border-separator rounded-row flex shrink-0 items-center gap-4 self-start border p-2 md:self-auto">
                     <div className="flex items-center gap-2">
-                      <span className="text-label-secondary text-eyebrow">Active:</span>
+                      <span className="text-label-secondary text-caption">Active:</span>
                       <Switch
                         checked={poll.isActive}
                         onCheckedChange={() => handleToggleActive(poll.id, poll.isActive)}
@@ -289,7 +289,7 @@ export function PollManager({ onCreateNew }: PollManagerProps) {
                     );
                   })}
                 </div>
-                <div className="border-separator text-label-secondary text-eyebrow mt-4 flex justify-between border-t pt-3">
+                <div className="border-separator text-label-secondary text-caption mt-4 flex justify-between border-t pt-3">
                   <span>Total Option Votes Cast: {votesCount}</span>
                   {poll.multiple && <span className="text-poll">Multiple selection enabled</span>}
                 </div>

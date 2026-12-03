@@ -30,8 +30,6 @@ import {
 import type { SettingsViewProps } from "../types";
 import { useActiveDIPlugin } from "../plugin-context";
 import { useCanOpenAdmin } from "~/hooks/usePermissions";
-import { SegmentedControl } from "~/components/ui/segmented-control";
-import { setHaloMaterial, useHaloMaterial, type HaloMaterial } from "../halo-material";
 import { PreText } from "~/components/ui/pretext";
 import { useSoundSettings } from "~/hooks/useSoundSettings";
 import { soundCues } from "~/lib/sound/cuelume";
@@ -40,10 +38,6 @@ import { useHaloSize, SIZE_PRESETS } from "../HaloPrimitives";
 import { useLocalPref, ToggleSwitch, SectionLabel } from "./settings/SettingsControls";
 import { HaloViewHeader, HaloWell } from "./shared/HaloViewParts";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
-const HALO_MATERIAL_OPTIONS = [
-  { value: "lens", label: "Lens" },
-  { value: "chrome", label: "Chrome, Lens inside" },
-] as const satisfies ReadonlyArray<{ value: HaloMaterial; label: string }>;
 
 const NEXT_THEME_NAME = { light: "light", dark: "dark", system: "automatic" } as const;
 
@@ -66,7 +60,6 @@ export function SettingsView({ onClose }: SettingsViewProps) {
   const activePlugin = useActiveDIPlugin();
   const isOnWikiPage = activePlugin?.id === "wiki";
   const isAdmin = useCanOpenAdmin();
-  const material = useHaloMaterial();
 
   // Dynamic Island Popover Width Sizing via Apple HIG physics
   const { setSize } = useHaloSize();
@@ -123,6 +116,13 @@ export function SettingsView({ onClose }: SettingsViewProps) {
       >
         {/* Primary Left Column (Always persistent in the same place) */}
         <div className="min-w-0 space-y-2">
+          {activePlugin?.settings && (
+            <HaloWell className="space-y-1 p-2">
+              <SectionLabel>{activePlugin.settings.title}</SectionLabel>
+              <div className="px-1 pb-1">{activePlugin.settings.content}</div>
+            </HaloWell>
+          )}
+
           {/* Appearance */}
           <HaloWell className="space-y-1 p-2">
             <SectionLabel>Appearance</SectionLabel>
@@ -263,21 +263,6 @@ export function SettingsView({ onClose }: SettingsViewProps) {
               </FacetListSection>
             </FacetList>
           </HaloWell>
-
-          {/* Temporary: admins compare the two island materials; remove once one is chosen. */}
-          {isAdmin && (
-            <HaloWell className="space-y-2 p-2">
-              <SectionLabel>Halo material</SectionLabel>
-              <SegmentedControl
-                aria-label="Halo material"
-                size="sm"
-                fullWidth
-                value={material}
-                onValueChange={setHaloMaterial}
-                options={HALO_MATERIAL_OPTIONS}
-              />
-            </HaloWell>
-          )}
 
           {/* Account */}
           {isSignedIn ? (

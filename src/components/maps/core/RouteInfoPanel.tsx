@@ -14,7 +14,7 @@ import {
   MapPin,
   Dashboard as Gauge,
   Clock,
-  ModernTv as Mountain,
+  Triangle as Mountain,
   Calendar,
   SystemRestart as Loader2,
   Trash as Trash2,
@@ -25,7 +25,6 @@ import {
   Wind,
 } from "iconoir-react";
 import { api, type RouterOutputs } from "~/trpc/react";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { Badge, type BadgeVariant } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -333,7 +332,7 @@ function RouteStats({
     <div className="text-footnote space-y-2 px-4 py-3">
       <StatRow icon={Gauge} label="Length">
         <span className="font-medium tabular-nums">
-          {route.lengthKm?.toLocaleString() ?? "—"} km
+          {route.lengthKm?.toLocaleString() ?? "–"} km
         </span>
       </StatRow>
 
@@ -412,7 +411,7 @@ function SeaTransitDetails({
   const effect = sea.largestEffect;
   return (
     <div className="border-separator text-footnote space-y-2 border-t px-4 py-3">
-      <Eyebrow className="mb-2 block">Transit details</Eyebrow>
+      <h3 className="text-subhead text-label-secondary mb-2">Transit details</h3>
       <StatRow icon={Clock} label="Total time">
         <span className="text-label font-semibold tabular-nums">{formattedTime}</span>
       </StatRow>
@@ -651,7 +650,7 @@ export const RouteInfoPanel = memo(function RouteInfoPanel({
 
         {Boolean(route.stopsResolved?.length) && (
           <div className="border-separator border-t px-4 py-3">
-            <Eyebrow className="mb-2 block">Stops ({route.stopsResolved.length})</Eyebrow>
+            <h3 className="text-subhead text-label-secondary mb-2">Stops ({route.stopsResolved.length})</h3>
             <div className="space-y-1">
               {route.stopsResolved.map((stop, i) => (
                 <div key={i} className="text-footnote flex items-center gap-2">

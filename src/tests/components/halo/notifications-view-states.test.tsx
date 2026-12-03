@@ -19,14 +19,11 @@ const idle = (): QueryState => ({
 });
 
 let notificationsQuery: QueryState = idle();
-let messagesQuery: QueryState = idle();
 let mockCountry: { id: string; name: string } | null = null;
 let mockPendingTotal = 0;
 const mockPush = jest.fn();
 const markAllAsReadAsync = jest.fn();
-const markAllMessagesAsync = jest.fn();
 const mockNotify = { success: jest.fn(), error: jest.fn() };
-let mockMessageUnread = 0;
 
 jest.mock("~/trpc/react", () => ({
   api: {
@@ -50,12 +47,6 @@ jest.mock("~/trpc/react", () => ({
         useQuery: () => ({ data: { total: mockPendingTotal, urgent: 0 }, isLoading: false }),
       },
     },
-    messages: {
-      getConversationsByFolder: { useQuery: () => messagesQuery },
-      markAllAsRead: {
-        useMutation: () => ({ mutateAsync: markAllMessagesAsync, isPending: false }),
-      },
-    },
   },
 }));
 jest.mock("next/navigation", () => ({
@@ -73,9 +64,6 @@ jest.mock("~/components/halo/HaloPrimitives", () => ({
   useHaloSize: () => ({ size: "tall", setSize: jest.fn() }),
 }));
 jest.mock("~/hooks/useNotify", () => ({ useNotify: () => mockNotify }));
-jest.mock("~/hooks/useMessageUnreadCount", () => ({
-  useMessageUnreadCount: () => ({ totalUnread: mockMessageUnread }),
-}));
 jest.mock("~/hooks/useContextHour", () => ({ useContextHour: () => 9 }));
 jest.mock("~/hooks/useHydrated", () => ({ useHydrated: () => true }));
 jest.mock("~/components/wiki-os/shared/WikiContext", () => ({
@@ -99,21 +87,14 @@ function resetStore() {
 
 beforeEach(() => {
   notificationsQuery = idle();
-  messagesQuery = idle();
   mockCountry = null;
   mockPendingTotal = 0;
   mockPush.mockReset();
-  mockMessageUnread = 0;
   markAllAsReadAsync.mockReset();
-  markAllMessagesAsync.mockReset();
   mockNotify.success.mockReset();
   mockNotify.error.mockReset();
   resetStore();
 });
-
-// Radix tabs activate on mouse down.
-const openMessagesTab = () =>
-  fireEvent.mouseDown(screen.getByRole("tab", { name: /Messages/ }), { button: 0 });
 
 describe("NotificationsView states", () => {
   it("shows skeletons, not the empty copy, while notifications load", () => {
@@ -138,20 +119,10 @@ describe("NotificationsView states", () => {
     expect(screen.getByText("No notifications")).toBeInTheDocument();
   });
 
-  it("shows message skeletons and a message retry on the Messages tab", () => {
-    messagesQuery = { ...idle(), isLoading: true };
-    const { unmount } = render(<NotificationsView onClose={jest.fn()} />);
-    openMessagesTab();
-    expect(screen.queryByText("No recent messages")).toBeNull();
-    expect(screen.getByRole("status", { name: "Loading messages" })).toBeInTheDocument();
-    unmount();
-
-    messagesQuery = { ...idle(), isError: true };
+  it("holds notifications only: messages live in the Messages app", () => {
+    notificationsQuery = { ...idle(), data: { notifications: [], unreadCount: 0 } };
     render(<NotificationsView onClose={jest.fn()} />);
-    openMessagesTab();
-    expect(screen.getByText("Couldn't load messages")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(messagesQuery.refetch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("tab", { name: /Messages/ })).toBeNull();
   });
 
   describe("Read all", () => {
@@ -233,7 +204,6 @@ describe("unread count", () => {
 describe("pinned national issues row", () => {
   beforeEach(() => {
     notificationsQuery = { ...idle(), data: { notifications: [], unreadCount: 0 } };
-    messagesQuery = { ...idle(), data: { conversations: [] } };
   });
 
   it("stays hidden when the viewer has no nation or zero pending issues", () => {
@@ -260,9 +230,6 @@ describe("pinned national issues row", () => {
     fireEvent.click(row);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith("/mycountry/executive");
-
-    openMessagesTab();
-    expect(screen.queryByRole("button", { name: "3 national issues are waiting" })).toBeNull();
 
     render(
       <CompactView

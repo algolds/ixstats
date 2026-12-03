@@ -380,7 +380,7 @@ export const EXTRA_HALO_COMMANDS: readonly ScopedExtraCommand[] = [
     icon: CheckCircle,
     category: "System",
     actionId: "mark-all-read",
-    description: "Clear all unread notification and message badges",
+    description: "Clear every unread notification",
     keywords: ["read all", "clear notifications", "dismiss alerts", "inbox clean"],
   },
   {

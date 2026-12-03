@@ -26,4 +26,4 @@ The dashboard's player widget can show a count of active crises. That count come
 
 ## Crisis Hotspots on the map
 
-The **Crisis Hotspots** overlay on [IxMaps](/help/world/maps) colours nations by an estimated crisis risk worked out from their geography (terrain, climate and similar factors). It's a risk estimate, not a list of crises that are happening.
+The **Crisis hotspots** overlay on [IxWorld](/help/world/maps) colours nations by an estimated crisis risk worked out from their geography (terrain, climate and similar factors). It's a risk estimate, not a list of crises that are happening.

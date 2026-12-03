@@ -9,7 +9,6 @@
  * new overlay's legend ships with its registry entry — no edits here required.
  */
 
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { FacetMaterial } from "~/components/ui/facet";
 import { OVERLAY_LIST } from "~/lib/maps/overlay-registry";
 import type { OverlayLegend } from "~/lib/maps/overlay-types";
@@ -40,7 +39,7 @@ export function AnalyticsLegend({ overlayVisibility, overlayData }: AnalyticsLeg
       className="rounded-row pointer-events-auto max-w-[16rem] px-3 py-2"
     >
       <div className="flex items-center justify-between gap-3">
-        <Eyebrow>{legend.title}</Eyebrow>
+        <h3 className="text-label text-footnote font-semibold">{legend.title}</h3>
         {isLoading && <span className="text-label-secondary text-footnote">Loading…</span>}
       </div>
 

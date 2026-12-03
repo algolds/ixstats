@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { Card } from "~/components/ui/card";
 
 interface StorylineTimelineProps {
@@ -31,7 +30,7 @@ export function StorylineTimeline({
 
   return (
     <Card className="p-4">
-      <Eyebrow className="mb-3 block">{storylineTitle}</Eyebrow>
+      <h3 className="text-label text-headline mb-3">{storylineTitle}</h3>
       <div className="relative space-y-0">
         {pins.map((pin, i) => {
           const isCurrent = pin.id === currentPinId;

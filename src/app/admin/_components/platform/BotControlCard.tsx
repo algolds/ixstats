@@ -336,14 +336,14 @@ export function BotControlCard({
               <Loader2 className="text-label-secondary h-3.5 w-3.5 animate-spin" />
             )}
             {isAvailable ? (
-              <Badge variant="success" className="text-eyebrow">
+              <Badge variant="success" className="text-caption">
                 <span className="bg-green mr-2 h-1.5 w-1.5 rounded-full" />
                 Daemon active
               </Badge>
             ) : (
               <Badge
                 variant="outline"
-                className="border-separator bg-fill-4 text-label-secondary text-eyebrow"
+                className="border-separator bg-fill-4 text-label-secondary text-caption"
               >
                 Offline
               </Badge>
@@ -392,7 +392,7 @@ export function BotControlCard({
                         <Badge
                           variant={isOnline ? "secondary" : "destructive"}
                           className={cn(
-                            "text-eyebrow px-2 py-0",
+                            "text-caption px-2 py-0",
                             isOnline
                               ? "border-green/20 bg-green/10 text-green"
                               : "border-red/20 bg-red/10 text-red"
@@ -506,13 +506,13 @@ export function BotControlCard({
 
               <div className="border-separator text-caption grid grid-cols-2 gap-3 border-b pb-3">
                 <div className="space-y-0.5">
-                  <span className="text-label-secondary text-eyebrow block">Health status</span>
+                  <span className="text-label-secondary text-caption block">Health status</span>
                   <span className="text-label block truncate font-semibold">
                     {botStatus?.botHealth?.message || "No report available"}
                   </span>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="text-label-secondary text-eyebrow block">Sync time</span>
+                  <span className="text-label-secondary text-caption block">Sync time</span>
                   <span className="text-label block font-semibold">
                     {lastBotSync ? lastBotSync.toLocaleTimeString() : "Never synced"}
                   </span>
@@ -520,7 +520,7 @@ export function BotControlCard({
               </div>
 
               <div className="space-y-2">
-                <span className="text-label-secondary text-eyebrow block">
+                <span className="text-label-secondary text-caption block">
                   Execution override controls
                 </span>
                 <div className="grid grid-cols-3 gap-2">
@@ -567,7 +567,7 @@ export function BotControlCard({
               </div>
 
               <div className="space-y-2">
-                <span className="text-label-secondary text-eyebrow block">
+                <span className="text-label-secondary text-caption block">
                   Time synchronization
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -653,7 +653,7 @@ export function BotControlCard({
                       <Separator className="border-separator" />
 
                       <div className="bg-fill-4 border-separator rounded-control space-y-3 border p-3">
-                        <span className="text-label-secondary text-eyebrow block">
+                        <span className="text-label-secondary text-caption block">
                           Mock user settings
                         </span>
                         <div className="grid grid-cols-2 gap-3">
@@ -708,7 +708,7 @@ export function BotControlCard({
 
                       {selectedCommand.options && selectedCommand.options.length > 0 && (
                         <div className="border-separator space-y-4 border-t pt-4">
-                          <span className="text-label-secondary text-eyebrow block">
+                          <span className="text-label-secondary text-caption block">
                             Command options
                           </span>
                           <div className="space-y-3">
@@ -738,7 +738,7 @@ export function BotControlCard({
                       {simulationResult && (
                         <div className="border-separator space-y-4 border-t pt-4">
                           <div className="flex items-center justify-between">
-                            <span className="text-label-secondary text-eyebrow">
+                            <span className="text-label-secondary text-caption">
                               Output console preview
                             </span>
                             <div className="flex items-center gap-2">
@@ -762,7 +762,7 @@ export function BotControlCard({
                                 <div className="space-y-2">
                                   <div className="rounded-control border-separator bg-surface-secondary text-footnote text-label-secondary md:text-body space-y-4 border p-4 font-sans">
                                     <div className="flex items-start gap-3">
-                                      <div className="bg-blue text-eyebrow text-on-blue flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-sans select-none">
+                                      <div className="bg-blue text-caption text-on-blue flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-sans select-none">
                                         IX
                                       </div>
                                       <div className="min-w-0 flex-1 space-y-1">
@@ -770,7 +770,7 @@ export function BotControlCard({
                                           <span className="text-label cursor-pointer font-semibold hover:underline">
                                             IxTimeBot
                                           </span>
-                                          <span className="bg-discord rounded-control-sm text-eyebrow text-label ml-2 px-1 py-0.5 leading-none select-none">
+                                          <span className="bg-discord rounded-control-sm text-caption text-label ml-2 px-1 py-0.5 leading-none select-none">
                                             BOT
                                           </span>
                                           <span className="text-footnote text-label-secondary ml-2 select-none">
@@ -842,7 +842,7 @@ export function BotControlCard({
                                                                 f.inline ? "" : "col-span-full"
                                                               )}
                                                             >
-                                                              <div className="text-eyebrow text-label opacity-90">
+                                                              <div className="text-caption text-label opacity-90">
                                                                 {f.name}
                                                               </div>
                                                               <div className="text-footnote text-label-secondary break-words whitespace-pre-wrap">
@@ -956,13 +956,13 @@ export function BotControlCard({
                         </TableCell>
                         <TableCell className="px-4">
                           {isAdm ? (
-                            <Badge variant="warning" className="text-eyebrow px-2 py-0">
+                            <Badge variant="warning" className="text-caption px-2 py-0">
                               Admin permit
                             </Badge>
                           ) : (
                             <Badge
                               variant="outline"
-                              className="border-separator bg-fill-4 text-label-secondary text-eyebrow px-2 py-0"
+                              className="border-separator bg-fill-4 text-label-secondary text-caption px-2 py-0"
                             >
                               Default
                             </Badge>

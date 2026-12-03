@@ -268,7 +268,7 @@ export function AwardsManagerSection() {
               </div>
 
               <div className="border-separator space-y-3 border-t pt-3">
-                <span className="text-eyebrow text-yellow">Medal icon builder</span>
+                <h3 className="text-subhead text-yellow font-medium">Medal icon builder</h3>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
@@ -339,7 +339,7 @@ export function AwardsManagerSection() {
                 )}
 
                 <div className="border-separator bg-fill-4 rounded-row flex flex-col items-center justify-center border p-4">
-                  <span className="text-label-secondary text-eyebrow mb-2 select-none">
+                  <span className="text-label-secondary text-caption mb-2 select-none">
                     Live medal preview
                   </span>
                   <div className="border-separator bg-surface duration-fast relative flex h-14 w-14 items-center justify-center rounded-full border transition-[color,background-color,border-color,box-shadow,opacity,scale,translate]">
@@ -369,7 +369,7 @@ export function AwardsManagerSection() {
                   <span className="text-label text-caption mt-2 max-w-[15rem] truncate">
                     {name || "Award Title"}
                   </span>
-                  <span className="text-label-secondary text-eyebrow mt-0.5">
+                  <span className="text-label-secondary text-caption mt-0.5">
                     {category.replace("_", " ")}
                   </span>
                 </div>
@@ -512,7 +512,7 @@ export function AwardsManagerSection() {
                         <TableCell className="px-4">
                           <span
                             className={cn(
-                              "rounded-control-sm text-eyebrow border px-2 py-0.5",
+                              "rounded-control-sm text-caption border px-2 py-0.5",
                               typeColors[winner.type] || "bg-fill-3 text-label-secondary"
                             )}
                           >

@@ -499,13 +499,10 @@ export function MapContainer({
         hideEditButtons={hideEditButtons}
         onEditMap={handleOpenMyEditorWithUser}
         onOpenWorldEditor={openWorldEditor}
-        projectionMode={effectiveProjection}
-        onProjectionChange={handleProjectionChange}
         radiusKm={realmDisplay?.radiusKm}
         layerTypes={realmDisplay?.isIxnay ? undefined : realmDisplay?.layerTypes}
         climateKey={realmDisplay?.climateKey}
         raster={rasterControls}
-        hasTerrain={!!demLayer}
       />
 
       {/* Bottom-left stack: analytics legend and the scale with the cursor's coordinates; hidden while

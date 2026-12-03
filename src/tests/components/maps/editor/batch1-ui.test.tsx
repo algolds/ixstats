@@ -99,7 +99,7 @@ describe("EditorTopBar breadcrumbs and save status", () => {
         onDone={jest.fn()}
         history={history}
         status="saving"
-        settings={<MapSettingsPopover buttonSize="icon-sm" align="end" />}
+        settings={<MapSettingsPopover />}
       />
     );
     expect(screen.getByText("Saving…").className).not.toContain("facet-fade-out");

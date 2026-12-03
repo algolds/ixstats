@@ -3,7 +3,7 @@
 import { FacetMaterial } from "~/components/ui/facet";
 import { Button } from "~/components/ui/button";
 import React from "react";
-import { ModernTv as Mountain, Xmark as X } from "iconoir-react";
+import { Triangle as Mountain, Xmark as X } from "iconoir-react";
 import { useTransientMapStore } from "~/components/maps/editor/utils/transientStore";
 
 interface HypsometricElevationHUDProps {

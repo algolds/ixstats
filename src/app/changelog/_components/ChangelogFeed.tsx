@@ -203,7 +203,7 @@ export function ChangelogFeed({ releases }: { releases: Release[] }) {
                         <div className="flex items-center justify-between gap-2">
                           <span
                             className={cn(
-                              "rounded-control-sm text-eyebrow inline-flex items-center gap-2 border px-2 py-0.5",
+                              "rounded-control-sm text-caption inline-flex items-center gap-2 border px-2 py-0.5",
                               catMeta.badgeBg
                             )}
                           >
@@ -223,7 +223,7 @@ export function ChangelogFeed({ releases }: { releases: Release[] }) {
                         {/* Bullet Highlights */}
                         {item.highlights && item.highlights.length > 0 && (
                           <div className="border-separator bg-fill-4 rounded-row space-y-2 border p-3">
-                            <span className="text-label-secondary text-eyebrow">Highlights</span>
+                            <h4 className="text-label-secondary text-footnote font-medium">Highlights</h4>
                             <ul className="space-y-1">
                               {item.highlights.map((highlight, idx) => (
                                 <li

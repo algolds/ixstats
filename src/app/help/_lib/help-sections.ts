@@ -346,10 +346,10 @@ export const helpSections: HelpSection[] = [
     articles: [
       {
         id: "maps",
-        title: "IxMaps: The World Map",
+        title: "IxWorld: The world map",
         description: "Explore the globe, switch overlays, and find any nation.",
         path: "/help/world/maps",
-        tags: ["maps", "ixmaps", "atlas", "overlays"],
+        tags: ["maps", "ixworld", "ixmaps", "atlas", "overlays"],
       },
       {
         id: "realms",

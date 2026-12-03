@@ -298,7 +298,7 @@ export function IntelligenceTemplatesPanel() {
                   </TableCell>
                   <TableCell className="px-4">
                     <span
-                      className={`rounded-control-sm text-eyebrow inline-block border px-2 py-0.5 ${
+                      className={`rounded-control-sm text-caption inline-block border px-2 py-0.5 ${
                         template.classification === "RESTRICTED"
                           ? "border-yellow/30 bg-yellow/10 text-yellow"
                           : "border-teal/30 bg-teal/10 text-teal"

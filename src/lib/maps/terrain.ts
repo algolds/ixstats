@@ -1,6 +1,6 @@
 /**
  * The world map's terrain from a realm's elevation model (src/lib/maps/dem.ts): GPU hillshade, a continuous colour
- * relief (the sea tinted by depth; land in the elevation key's colours outside the Terrain style) and 3D terrain
+ * relief (land in the elevation key's colours; the Terrain style's sea instead) and 3D terrain
  * while the camera is tilted. Pure, client-safe: style values, the 3D rule and the viewer's stored choice.
  */
 import type {
@@ -31,20 +31,6 @@ export const terrainOn = (mode: TerrainMode, pitch: number): boolean =>
 
 const opaque = (hex: string) => hex.slice(0, 7);
 
-/** The sea, darkening gently with depth and clear at the coast, so the map's own sea shows through. */
-const SEA_WASH = [
-  -6000,
-  "rgba(6, 22, 46, 0.45)",
-  -2500,
-  "rgba(12, 34, 64, 0.32)",
-  -200,
-  "rgba(24, 60, 100, 0.14)",
-  -1,
-  "rgba(40, 90, 130, 0.04)",
-  0,
-  "rgba(0, 0, 0, 0)",
-] as const;
-
 /** The Terrain style's sea: an even, opaque blue, a shade lighter along the coast than in deep water. */
 const TERRAIN_SEA = [
   -6000,
@@ -60,8 +46,9 @@ const TERRAIN_SEA = [
 ] as const;
 
 /**
- * The colour relief. The standard style: the sea wash, then on land each elevation band's key colour at its middle
- * (the first at the coast), blended between them. The Terrain style (`terrainStyle`): its sea only, land left to
+ * The colour relief. The standard style: the sea left clear (the bathymetry is approximate, and tinting by it showed
+ * blotches and coastal halos), then on land each elevation band's key colour at its middle (the first at the coast),
+ * blended between them. The Terrain style (`terrainStyle`): its sea only, land left to
  * the Terrain base map.
  */
 export function colorReliefRamp(terrainStyle = false): ExpressionSpecification {
@@ -75,7 +62,8 @@ export function colorReliefRamp(terrainStyle = false): ExpressionSpecification {
     "interpolate",
     ["linear"],
     ["elevation"],
-    ...SEA_WASH,
+    0,
+    "rgba(0, 0, 0, 0)",
     ...land,
   ] as ExpressionSpecification;
 }

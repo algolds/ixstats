@@ -3,7 +3,7 @@ title: Realms & Claiming a Nation
 description: The worlds nations live in, realm pages and boards, and how to claim a nation.
 badge: The World
 prevHref: /help/world/maps
-prevLabel: IxMaps: The World Map
+prevLabel: IxWorld: The world map
 nextHref: /help/world/countries
 nextLabel: Exploring Countries
 ---

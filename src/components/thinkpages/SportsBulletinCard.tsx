@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Trophy, NavArrowRight as ChevronRight, Shield, Flash as Zap } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { cn } from "~/lib/utils";
 import type { SportsBulletinData } from "~/lib/sports/feed-bulletins";
@@ -46,8 +45,8 @@ function ChampionBanner({ name, id }: { name: string; id?: string | number | nul
           <Trophy className="size-6" aria-hidden="true" />
         </div>
         <div>
-          <Eyebrow className="text-yellow">League champion</Eyebrow>
           <h3 className="text-title-3 text-label">{name}</h3>
+          <p className="text-footnote text-yellow">League champion</p>
         </div>
       </div>
       {id && (

@@ -14,7 +14,6 @@ import { formatRealmDate, type RealmClockReader } from "~/lib/realms/realm-clock
 import { useHistoryRange, useTimelineClock } from "./hooks/useTimelineClock";
 import { Slider } from "~/components/ui/slider";
 import { Button } from "~/components/ui/button";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { FacetMaterial } from "~/components/ui/facet";
 
 export interface TimelineScrubberProps {
@@ -133,7 +132,7 @@ export function TimelineScrubber({
         className="rounded-card p-4"
       >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <Eyebrow>Historical timeline</Eyebrow>
+          <h3 className="text-label text-subhead font-semibold">Historical timeline</h3>
           <div className="flex items-center gap-1">
             {!isAtNow && (
               <Button type="button" variant="outline" size="xs" onClick={() => onChange(null)}>

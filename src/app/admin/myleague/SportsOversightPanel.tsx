@@ -566,7 +566,7 @@ function AINarratorLab() {
 
                 <label className="rounded-control border-separator bg-surface flex cursor-pointer items-center justify-between gap-3 border p-2">
                   <span>
-                    <span className="text-label-secondary text-eyebrow block">Reasoning mode</span>
+                    <span className="text-label-secondary text-caption block">Reasoning mode</span>
                     <span className="text-label-secondary text-footnote block">
                       Higher quality, much slower. Off = fast commentary.
                     </span>
@@ -1184,25 +1184,25 @@ export default function SportsOversightPanel() {
               <TabsContent value="info" className="mt-6 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-fill-4 border-separator rounded-row border p-4">
-                    <span className="text-label-secondary text-eyebrow block">Archetype</span>
+                    <span className="text-label-secondary text-caption block">Archetype</span>
                     <span className="text-label text-headline capitalize">
                       {managedLeague.archetype}
                     </span>
                   </div>
                   <div className="bg-fill-4 border-separator rounded-row border p-4">
-                    <span className="text-label-secondary text-eyebrow block">Teams count</span>
+                    <span className="text-label-secondary text-caption block">Teams count</span>
                     <span className="text-label text-headline">
                       {managedLeague.teamCount} Teams
                     </span>
                   </div>
                   <div className="bg-fill-4 border-separator rounded-row border p-4">
-                    <span className="text-label-secondary text-eyebrow block">promotion Zone</span>
+                    <span className="text-label-secondary text-caption block">Promotion zone</span>
                     <span className="text-label text-headline">
                       {managedLeague.promotionCount} Teams
                     </span>
                   </div>
                   <div className="bg-fill-4 border-separator rounded-row border p-4">
-                    <span className="text-label-secondary text-eyebrow block">relegation Zone</span>
+                    <span className="text-label-secondary text-caption block">Relegation zone</span>
                     <span className="text-label text-headline">
                       {managedLeague.relegationCount} Teams
                     </span>

@@ -33,8 +33,6 @@ const mockAuth = { signOut: jest.fn() };
 const mockTheme = { toggleTheme: jest.fn(), toggleCompactMode: jest.fn() };
 const mockPush = jest.fn();
 const mockMarkAllNotifsMutate = jest.fn();
-const mockMarkAllMessagesMutate = jest.fn();
-const mockInvalidateFolderCounts = jest.fn();
 let mockUser: typeof mockSignedOut | typeof mockSignedIn = mockSignedOut;
 let mockIsAdmin = false;
 let mockPathname = "/";
@@ -50,19 +48,10 @@ jest.mock("~/trpc/react", () => ({
         getUserNotifications: { invalidate: jest.fn() },
         getUnreadCount: { invalidate: jest.fn() },
       },
-      messages: {
-        getConversationsByFolder: { invalidate: jest.fn() },
-        getFolderCounts: { invalidate: mockInvalidateFolderCounts },
-      },
     }),
     notifications: {
       markAllAsRead: {
         useMutation: () => ({ mutate: mockMarkAllNotifsMutate }),
-      },
-    },
-    messages: {
-      markAllAsRead: {
-        useMutation: () => ({ mutate: mockMarkAllMessagesMutate }),
       },
     },
     countries: {
@@ -148,8 +137,6 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockPush.mockReset();
   mockMarkAllNotifsMutate.mockReset();
-  mockMarkAllMessagesMutate.mockReset();
-  mockInvalidateFolderCounts.mockReset();
   mockUser = mockSignedOut;
   mockIsAdmin = false;
   mockPathname = "/";
@@ -347,13 +334,8 @@ describe("Halo search commands by viewer", () => {
     expect(found).not.toContain("Sign up");
   });
 
-  it("syncs mark-all-read to server notifications and messages mutations and invalidates folder counts", () => {
+  it("syncs mark-all-read to the server's notifications only", () => {
     mockUser = mockSignedIn;
-    mockMarkAllMessagesMutate.mockImplementation(
-      (_input: unknown, opts?: { onSettled?: () => void }) => {
-        opts?.onSettled?.();
-      }
-    );
 
     const hook = openSearch();
     const entry = search(hook, "mark all", "commands").find(
@@ -366,8 +348,6 @@ describe("Halo search commands by viewer", () => {
       { userId: "user-1" },
       expect.objectContaining({ onSettled: expect.any(Function) })
     );
-    expect(mockMarkAllMessagesMutate).toHaveBeenCalledTimes(1);
-    expect(mockInvalidateFolderCounts).toHaveBeenCalledTimes(1);
   });
 
   it("hides the Admin panel from non-admins", () => {

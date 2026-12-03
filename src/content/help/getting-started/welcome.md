@@ -24,7 +24,7 @@ The idea is the same: make a country, give it character, tell its story. The dif
 
 - **Numbers are modelled.** GDP, population, growth and tax revenue come from an economic model, not a one-line stat. See [How Your Economy Is Calculated](/help/economy/calculations).
 - **Issues are one of several tools.** Alongside [national issues](/help/gameplay/national-issues) you declare your own [directives](/help/mycountry/executive), run [politics and elections](/help/mycountry/politics), and handle [diplomacy](/help/mycountry/diplomacy).
-- **Your nation is on a map.** Every nation has territory on [IxMaps](/help/world/maps), and you can add cities, provinces and routes to yours.
+- **Your nation is on a map.** Every nation has territory on [IxWorld](/help/world/maps), and you can add cities, provinces and routes to yours.
 - **Your NationStates cards can come with you.** [Import your deck](/help/vault/ns-import) into the Vault.
 
 ## Where things live

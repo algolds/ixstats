@@ -16,7 +16,6 @@ import { handleProfileHref } from "~/lib/thinkpages-forum/links";
 import { timeAgo } from "~/lib/format/compact";
 import { cn } from "~/lib/utils";
 import { HaloWell } from "../shared/HaloViewParts";
-import { useHaloMaterial, WELL_MATERIAL } from "../../halo-material";
 
 /** The base role every player has; the Passport leaves it unlabelled, and so does Halo. */
 const BASE_ROLE_LEVEL = 100;
@@ -65,7 +64,6 @@ export function PassportSide({ onClose, onNavigate }: PassportSideProps) {
   const { data: profile } = api.users.getProfile.useQuery(undefined, { enabled: !!userId });
   const cosmetics = useUserCosmetics(userId);
   const drafts = useWikiDrafts(userId);
-  const material = useHaloMaterial();
 
   const role = profile?.role;
   const roleBadge = role && role.level < BASE_ROLE_LEVEL ? role.displayName : null;
@@ -111,7 +109,7 @@ export function PassportSide({ onClose, onNavigate }: PassportSideProps) {
       )}
 
       {/* Renders nothing below two nations, so it carries its own well rather than sitting in an empty one. */}
-      <NationSwitcher className={cn(WELL_MATERIAL[material], "rounded-row p-2")} />
+      <NationSwitcher className="facet-well rounded-row p-2" />
 
       {drafts.length > 0 && (
         <HaloWell aria-labelledby="halo-wiki-drafts">

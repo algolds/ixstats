@@ -23,7 +23,7 @@ export function SettingsGroup({
       {(title || description || action) && (
         <div className="flex items-center justify-between px-2 pb-0.5">
           <div className="min-w-0 flex-1 space-y-0.5">
-            {title && <h3 className="text-eyebrow">{title}</h3>}
+            {title && <h3 className="text-subhead text-label-secondary">{title}</h3>}
             {description && (
               <p className="text-muted-foreground/70 text-xs font-medium">{description}</p>
             )}

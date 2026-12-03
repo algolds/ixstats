@@ -93,7 +93,7 @@ function BlurbStatsSummary() {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <Card className="p-4">
-        <p className="text-label-secondary text-eyebrow">Total responses</p>
+        <p className="text-label-secondary text-caption">Total responses</p>
         {countLoading ? (
           <Skeleton className="mt-1 h-7 w-16" />
         ) : (
@@ -104,7 +104,7 @@ function BlurbStatsSummary() {
       </Card>
 
       <Card className="p-4">
-        <p className="text-label-secondary text-eyebrow">Active prompts</p>
+        <p className="text-label-secondary text-caption">Active prompts</p>
         {activeLoading ? (
           <Skeleton className="mt-1 h-7 w-16" />
         ) : (
@@ -113,7 +113,7 @@ function BlurbStatsSummary() {
       </Card>
 
       <Card className="p-4">
-        <p className="text-label-secondary text-eyebrow">All prompts catalog</p>
+        <p className="text-label-secondary text-caption">All prompts catalog</p>
         {allLoading ? (
           <Skeleton className="mt-1 h-7 w-16" />
         ) : (

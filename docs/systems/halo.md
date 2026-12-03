@@ -1,10 +1,10 @@
 # Halo: Facet UI contextual overlay and command palette
 
-Halo is the contextual floating island and command palette for IxStates, providing quick search, unified notifications and messages, quick settings, and domain-specific plugin overlays.
+Halo is the contextual floating island and command palette for IxStates, providing quick search, notifications, quick settings, and domain-specific plugin overlays.
 
 ## What Halo is
 
-`ShellHalo` mounts Halo top-centre above the content column (`left: var(--shell-sidebar-width)`, `right: var(--shell-inspector-width)`), leaving primary navigation to `AppSidebar` and `TabBar`. In its collapsed pill it shows the IxTime clock, greeting or active plugin breadcrumb, navigation loading feedback, and triggers for Search, Notifications, Settings, and the viewer's Account panel (`"mycountry"` mode). Expanding Halo morphs the frosted Lens capsule (`facet-lens facet-lens-frosted`) into a non-modal dialog (`role="dialog"`, `aria-modal="false"`) whose sections sit on solid wells (`HaloWell`) across built-in views and route-registered plugin views. On `/maps` the maps plugin (`src/components/halo/plugins/maps/MapsHalo.tsx`) adds the map's commands and a place search (a plugin's async `search`, listed after its commands); embedded maps (`?embed=true`) show no Halo.
+`ShellHalo` mounts Halo top-centre above the content column (`left: var(--shell-sidebar-width)`, `right: var(--shell-inspector-width)`), leaving primary navigation to `AppSidebar` and `TabBar`. In its collapsed pill it shows the IxTime clock, greeting or active plugin breadcrumb, navigation loading feedback, and triggers for Search, Notifications, Settings, and the viewer's Account panel (`"mycountry"` mode). Expanding Halo morphs the frosted Lens capsule (`facet-lens facet-lens-frosted`) into a non-modal dialog (`role="dialog"`, `aria-modal="false"`) whose sections sit on solid wells (`HaloWell`) across built-in views and route-registered plugin views. On `/maps` the maps plugin (`src/components/halo/plugins/maps/MapsHalo.tsx`) adds the map's commands, a place search (a plugin's async `search`, listed after its commands) and the map's view settings (projection, 3D terrain) at the top of Halo's Settings; embedded maps (`?embed=true`) show no Halo.
 
 ## Versions
 
@@ -23,7 +23,6 @@ Generated from `find src/components/halo src/lib/halo -type f | sort`:
 - `src/components/halo/HaloTourContext.tsx`: Guided tour step state and custom event dispatch for Halo walkthroughs
 - `src/components/halo/HaloTourTooltip.tsx`: Anchored onboarding tooltip callout with skip and next controls
 - `src/components/halo/country-actions.ts`: Shared `COUNTRY_ACTIONS` table and `countryProfilePath` helper used across country views
-- `src/components/halo/halo-material.ts`: `HaloMaterial`, `useHaloMaterial`, `setHaloMaterial`, `ISLAND_MATERIAL`, and `WELL_MATERIAL` helpers for the Lens island and admin material comparison toggle
 - `src/components/halo/halo-registry.ts`: Command types, `SystemActionId`, and `commandsFor` wrapper over `commandsFromApps`
 - `src/components/halo/hooks.ts`: `useDynamicIslandState` hook wiring `haloReducer`, debounced queries, `searchCatalog`, server-synced `mark-all-read`, and global shortcuts
 - `src/components/halo/index.tsx`: `CommandPalette` root component, chromeless `NavTray` gating, dialog focus management, outside-pointer dismiss, and deterministic size sync
@@ -55,9 +54,9 @@ Generated from `find src/components/halo src/lib/halo -type f | sort`:
 - `src/components/halo/views/CompactView.tsx`: Collapsed pill with center button, persistent right-rail Account trigger when a plugin owns center, chromeless `Apps` trigger, toast peek, and right action rail
 - `src/components/halo/views/ExpandedView.tsx`: Lazy-loaded view router (`next/dynamic`, `AnimatePresence mode="popLayout"`) switching built-in (`SearchView`, `NotificationsView`, `SettingsView`, `AccountView`) and `plugin:*` views
 - `src/components/halo/views/NavTray.tsx`: Chromeless quick-navigation popover tray derived from `getVisibleApps` and `TAB_BAR_PRIORITY` on `FacetMaterial` + `HaloWell`
-- `src/components/halo/views/NotificationsView.tsx`: Alert and direct-message inbox tray with pinned pending national issues (`PendingIssuesRow`), unread counts, grouping, and swipe rows
+- `src/components/halo/views/NotificationsView.tsx`: Notifications tray (messages live in the Messages app, not Halo) with pinned pending national issues (`PendingIssuesRow`), unread counts, grouping, and swipe rows
 - `src/components/halo/views/SearchView.tsx`: Accessible combobox/listbox command palette and search view
-- `src/components/halo/views/SettingsView.tsx`: Quick settings panel on `HaloWell`s for appearance, sound, admin Halo material comparison, account settings, and Wiki reader preferences
+- `src/components/halo/views/SettingsView.tsx`: Quick settings panel on `HaloWell`s: the active plugin's own settings first (`DIPlugin.settings`; the map's projection and 3D terrain on `/maps`), then appearance, sound, account settings, and Wiki reader preferences
 - `src/components/halo/views/account/AccountView.tsx`: Expanded account panel (`"mycountry"` mode) switching between `MyCountry` (`NationSide`) and `Passport` (`PassportSide`) with remembered side in `localStorage`
 - `src/components/halo/views/account/NationSide.tsx`: Shared `PosterHeader` (`MyCountryLogomark` Premium badge beside the country name, realm emblem pill), `VitalityStrip`, `EditNationMenu`, `ShareCountryButton`, 4-tile `ManageGrid` (`Manage MyCountry`), and `OpenIn` for the viewer's nation
 - `src/components/halo/views/account/PassportSide.tsx`: Shared `PassportCompactFace` on a Facet Lens monogram and guilloché stage (`ixnayid.getMyPassportCard`), `NationSwitcher`, Wiki drafts, account shortcuts, and Sign out
@@ -66,7 +65,6 @@ Generated from `find src/components/halo src/lib/halo -type f | sort`:
 - `src/components/halo/views/index.ts`: Barrel export for `CompactView` and `ExpandedView`
 - `src/components/halo/views/settings/SettingsControls.tsx`: `useLocalPref`, `ToggleSwitch`, and `SectionLabel` helpers for `SettingsView`
 - `src/components/halo/views/shared/HaloViewParts.tsx`: Shared `HaloViewHeader`, `HaloCloseButton`, `HaloWell`, and `HaloEmpty` primitives
-- `src/components/halo/views/tray/MessageTrayItem.tsx`: Swipeable conversation row in the Messages tab of `NotificationsView`
 - `src/components/halo/views/tray/NotificationRow.tsx`: Swipeable alert row with expandable details in `NotificationsView`
 - `src/components/halo/views/tray/PendingIssuesRow.tsx`: Pinned non-swipeable row for pending national issues (`api.nationalIssues.getPendingCount`) routing to `/mycountry/executive`
 - `src/components/halo/views/tray/types.ts`: Notification item types, relative-time formatter, and category icon/colour helpers
@@ -187,7 +185,7 @@ Command entries derive from the sidebar navigation model (`APPS` and `getVisible
 - **Viewer commands:** `commandEntriesFor({ isAdmin, signedIn, pathname, searchApps })` prepends viewer-specific entries (`Sign in` and `Sign up` when signed out, `Sign out` when signed in, plus `Country profile` when viewing `/countries/<slug>`) ahead of `commandsFromVisibleApps(searchApps)` (or `commandsFor(isAdmin)`) so they are not truncated under the 3-per-category `"all"` cap.
 - **Per-filter limits and ordering:** `searchCatalog(query, filter, sources, { wikiFirst, pluginId })` returns up to 3 matches per source when `filter === "all"` and up to 12 when a single filter is selected (`All | Wiki | Countries | Realms | Commands`, capped at 12 total). Under `"all"`, results are ordered `[pluginMatches, realms, countries, commands, wiki]` by default, or `[pluginMatches, wiki, realms, countries, commands]` when `wikiFirst` is true (active Wiki plugin). Wiki queries run once the debounced query is at least 2 characters.
 - **Initial filter on Wiki pages:** Opening Search checks `localStorage["wikios:dynamicSearchWiki"]` (default `true`); when enabled on a Wiki page, Search starts on the `"wiki"` filter, otherwise `"all"`.
-- **Execution:** Plugin commands execute `cmd.run()`, open `plugin:${cmd.pluginView}`, or navigate to `cmd.path`; realm, country, and route entries navigate client-side via `navigateWithBasePath(path, router)` (preserving React state and Halo's layout morph); `#mycountry`, `#notifications`, and `#settings` switch Halo views; `actionId` entries (`toggle-theme`, `toggle-sound`, `toggle-compact`, `toggle-sidebar`, `daily-reward`, `open-feedback`, `mark-all-read`, `reload-data`, `random-wiki`, `sign-out`, `random-country`) run when activated via `Enter` or click (`mark-all-read` clears client store + server notifications/messages and invalidates unread counts across both Halo and Sidebar/TabBar).
+- **Execution:** Plugin commands execute `cmd.run()`, open `plugin:${cmd.pluginView}`, or navigate to `cmd.path`; realm, country, and route entries navigate client-side via `navigateWithBasePath(path, router)` (preserving React state and Halo's layout morph); `#mycountry`, `#notifications`, and `#settings` switch Halo views; `actionId` entries (`toggle-theme`, `toggle-sound`, `toggle-compact`, `toggle-sidebar`, `daily-reward`, `open-feedback`, `mark-all-read`, `reload-data`, `random-wiki`, `sign-out`, `random-country`) run when activated via `Enter` or click (`mark-all-read` clears the client store and server notifications and invalidates their unread counts; messages are left to the Messages app).
 - **Route verification:** [`src/tests/components/halo/halo-registry-routes.test.ts`](../../src/tests/components/halo/halo-registry-routes.test.ts) verifies that every derived palette and `NavTray` path resolves to a real `src/app/**/page.tsx` route without duplicates.
 
 ## Keyboard

@@ -104,7 +104,7 @@ export function CalculationSimulator({
 
             {sandboxResult.intermediateSteps && (
               <div className="border-separator mt-3 border-t pt-2">
-                <p className="text-label-secondary text-eyebrow mb-1">Intermediate variables</p>
+                <p className="text-label-secondary text-caption mb-1">Intermediate variables</p>
                 <div className="text-footnote grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {Object.entries(sandboxResult.intermediateSteps).map(([k, v]) => (
                     <div key={k} className="flex justify-between tabular-nums">

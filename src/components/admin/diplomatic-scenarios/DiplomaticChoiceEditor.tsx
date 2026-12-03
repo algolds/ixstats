@@ -97,7 +97,7 @@ export function DiplomaticChoiceEditor({
                         <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
                           {choice.effects && Object.keys(choice.effects).length > 0 && (
                             <div>
-                              <span className="text-label-secondary text-eyebrow mb-1 block">
+                              <span className="text-label-secondary text-caption mb-1 block">
                                 Effects
                               </span>
                               <JsonViewer
@@ -110,7 +110,7 @@ export function DiplomaticChoiceEditor({
                           {choice.predictedOutcomes &&
                             Object.keys(choice.predictedOutcomes).length > 0 && (
                               <div>
-                                <span className="text-label-secondary text-eyebrow mb-1 block">
+                                <span className="text-label-secondary text-caption mb-1 block">
                                   Predicted outcomes
                                 </span>
                                 <JsonViewer

@@ -14,7 +14,7 @@ import { assetUrl } from "~/lib/base-path";
 
 const COUNTRY_TABS = [
   { value: "overview", label: "Overview" },
-  { value: "info", label: "Info" },
+  { value: "info", label: "Wiki" },
 ];
 
 const GeoProfileContent = dynamic(
@@ -124,11 +124,8 @@ export function CountryPeekContent({ state }: { state: PanelState }) {
         <h3 className="text-label text-headline truncate">{state.displayName}</h3>
         {state.summary && (
           <div className="text-label-secondary text-footnote flex gap-3">
-            <span>
-              GDP:{" "}
-              {formatCompactCurrency(state.summary.totalGdp ?? (state.summary as any).gdp, "—")}
-            </span>
-            <span>Pop: {formatCompactNumber(state.summary.population, "—")}</span>
+            <span>GDP {formatCompactCurrency(state.summary.totalGdp, "–")}</span>
+            <span>Population {formatCompactNumber(state.summary.population, "–")}</span>
           </div>
         )}
       </div>

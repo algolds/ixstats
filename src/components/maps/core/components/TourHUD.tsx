@@ -11,7 +11,6 @@ import {
 } from "iconoir-react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { FacetMaterial } from "~/components/ui/facet";
 import { Skeleton } from "~/components/ui/skeleton";
 import type { TourStep, TourState } from "../hooks/useMapTour";
@@ -87,7 +86,7 @@ export function TourHUD({
   if (!isVisible || !currentStepData) return null;
 
   const quickStats = [
-    { icon: MapPin, label: "Capital", value: capital || "—" },
+    { icon: MapPin, label: "Capital", value: capital || "–" },
     { icon: Users, label: "Population", value: formatPopulation(stats?.population) },
     { icon: TrendingUp, label: "GDP (total)", value: formatCurrency(stats?.totalGdp ?? 0) },
   ];
@@ -117,9 +116,9 @@ export function TourHUD({
               )}
               <div>
                 <h3 className="text-label text-title-3">{currentStepData.name}</h3>
-                <Eyebrow className="block">
+                <p className="text-footnote text-label-secondary">
                   Step {currentStepIndex + 1} of {totalSteps}
-                </Eyebrow>
+                </p>
               </div>
             </div>
             <Button
@@ -150,10 +149,10 @@ export function TourHUD({
               {quickStats.map(({ icon: Icon, label, value }) => (
                 <Card variant="well" key={label} className="space-y-1 p-2 text-center">
                   <dt>
-                    <Eyebrow className="flex items-center justify-center gap-1">
-                      <Icon className="h-3 w-3" aria-hidden />
+                    <span className="text-footnote text-label-secondary flex items-center justify-center gap-1">
+                      <Icon className="size-3" aria-hidden />
                       {label}
-                    </Eyebrow>
+                    </span>
                   </dt>
                   <dd>
                     {statsLoading ? (

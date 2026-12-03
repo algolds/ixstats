@@ -1402,7 +1402,7 @@ export function CountryInspector() {
 
               {mockEffects.length > 0 && (
                 <div className="border-separator max-h-[140px] space-y-2 overflow-y-auto border-t pt-3 pr-1">
-                  <div className="text-eyebrow text-indigo">Added mock effects</div>
+                  <h4 className="text-subhead text-indigo font-medium">Added mock effects</h4>
                   {mockEffects.map((eff) => (
                     <div
                       key={eff.id}

@@ -5,7 +5,6 @@ import { Xmark } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { EmptyState } from "~/components/ui/empty-state";
 import { cn } from "~/lib/utils";
-import { useHaloMaterial, WELL_MATERIAL } from "../../halo-material";
 
 export interface HaloCloseButtonProps {
   onClick: () => void;
@@ -68,15 +67,14 @@ export interface HaloWellProps {
 }
 
 /**
- * One section of an expanded Halo view. Sections are wells, separated by spacing rather than hairlines; the material
- * follows the island (solid on the Lens island, Lens on the Chrome comparison island).
+ * One section of an expanded Halo view: a solid well on the Lens island, separated by spacing rather than
+ * hairlines.
  */
 export function HaloWell({ children, className, ...props }: HaloWellProps) {
-  const material = useHaloMaterial();
   return (
     <section
       data-slot="halo-well"
-      className={cn(WELL_MATERIAL[material], "rounded-row p-3", className)}
+      className={cn("facet-well rounded-row p-3", className)}
       {...props}
     >
       {children}

@@ -66,7 +66,7 @@ As the owner you can also:
 
 ## Other ways to explore
 
-- [IxMaps](/help/world/maps) to see nations on the globe.
+- [IxWorld](/help/world/maps) to see nations on the globe.
 - [Leaderboards](/help/gameplay/leaderboards) to rank them.
 - [Economic Modeling](/help/economy/modeling) on any nation, to project its economy.
 - The [wiki](/help/wiki/wikios) for each nation's full lore.

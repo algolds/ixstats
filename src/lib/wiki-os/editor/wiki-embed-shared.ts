@@ -1,5 +1,5 @@
 /**
- * Shared CSS + JS for IxMaps wiki embeds.
+ * Shared CSS + JS for IxWorld wiki embeds.
  *
  * Mirrors the IxStats MediaWiki PHP extension so both platforms
  * produce identical embed UX. The classic MediaWiki page injects

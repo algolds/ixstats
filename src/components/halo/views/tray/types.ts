@@ -15,8 +15,6 @@ import {
   Package,
 } from "iconoir-react";
 
-export type NotificationTab = "alerts" | "messages";
-
 export interface NotificationItem {
   id: string;
   title: string;

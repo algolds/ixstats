@@ -141,7 +141,7 @@ export function TimeControlCard({
 
       <CardContent className="space-y-4">
         <div className="rounded-control border-blue/20 bg-blue/5 space-y-2 border p-4">
-          <div className="text-eyebrow text-blue flex items-center gap-2">
+          <div className="text-subhead text-blue flex items-center gap-2 font-medium">
             <span className="relative flex h-2 w-2">
               <span className="bg-blue absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"></span>
               <span className="bg-blue relative inline-flex h-2 w-2 rounded-full"></span>
@@ -183,7 +183,7 @@ export function TimeControlCard({
             step={0.1}
             className="cursor-grab py-1 active:cursor-grabbing"
           />
-          <div className="text-label-secondary text-eyebrow flex justify-between">
+          <div className="text-label-secondary text-caption flex justify-between">
             <span>Paused</span>
             <span>2x (Default)</span>
             <span>4x</span>

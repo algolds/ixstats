@@ -304,7 +304,7 @@ export function EconomicArchetypesPanel() {
                   <TableCell className="px-4">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`rounded-control-sm text-eyebrow px-2 py-0.5 ${
+                        className={`rounded-control-sm text-caption px-2 py-0.5 ${
                           archetype.era === "modern"
                             ? "border-blue/20 bg-blue/10 text-blue border"
                             : "border-yellow/20 bg-yellow/10 text-yellow border"

@@ -36,7 +36,6 @@ import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Switch } from "~/components/ui/switch";
 import { Progress } from "~/components/ui/progress";
 import { EmptyState } from "~/components/ui/empty-state";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { SearchField } from "~/components/ui/search-field";
 import { Card } from "~/components/ui/card";
 
@@ -195,7 +194,7 @@ export function FacetShowcase() {
         />
         <div className="grid gap-4 lg:grid-cols-2">
           <Card padding="md" className="space-y-3">
-            <Eyebrow>Card</Eyebrow>
+            <h3 className="text-headline text-label">Card</h3>
             <p className="text-body text-label">
               Opaque <code className="font-mono">surface</code> with a hairline and{" "}
               <code className="font-mono">rounded-card</code>.
@@ -354,7 +353,6 @@ export function FacetShowcase() {
                 {label}
               </p>
             ))}
-            <Eyebrow>Eyebrow: footnote label</Eyebrow>
           </Card>
           <Card padding="md" className="space-y-4">
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">

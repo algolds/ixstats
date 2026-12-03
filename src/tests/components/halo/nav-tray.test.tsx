@@ -33,9 +33,6 @@ jest.mock("~/hooks/useSoundSettings", () => ({
 jest.mock("~/hooks/useNotify", () => ({ useNotify: () => ({}) }));
 jest.mock("~/hooks/usePermissions", () => ({ useCanOpenAdmin: () => false }));
 jest.mock("~/hooks/useContextHour", () => ({ useContextHour: () => 10 }));
-jest.mock("~/hooks/useMessageUnreadCount", () => ({
-  useMessageUnreadCount: () => ({ totalUnread: 0 }),
-}));
 jest.mock("~/hooks/usePlayAsTarget", () => ({ usePlayAsTarget: () => "" }));
 
 jest.mock("~/components/providers/FacetMotionConfig", () => ({

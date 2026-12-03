@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { navigateWithBasePath } from "~/lib/base-path";
@@ -17,28 +16,18 @@ import {
   NavArrowRight as ChevronRight,
   Expand as Maximize2,
   Compress as Minimize2,
-  ChatBubble as MessageCircle,
 } from "iconoir-react";
-import { useMessageUnreadCount } from "~/hooks/useMessageUnreadCount";
 import type { NotificationsViewProps } from "../types";
 import { PreText } from "~/components/ui/pretext";
 import { cn } from "~/lib/utils";
 import { useHaloSize, SIZE_PRESETS } from "../HaloPrimitives";
 import { SwipeableGroup } from "~/components/ui/facet/swipeable/SwipeableRow";
-import { MessageTrayItem, type MessageTrayConversation } from "./tray/MessageTrayItem";
 import { NotificationRow } from "./tray/NotificationRow";
-import {
-  type NotificationItem,
-  type NotificationTab,
-  getIcon,
-  getColors,
-  relativeTime,
-} from "./tray/types";
+import { type NotificationItem, getIcon, getColors, relativeTime } from "./tray/types";
 import { soundCues } from "~/lib/sound/cuelume";
 import { REDUCED_MOTION_FADE, tweenFast } from "~/lib/design/motion";
 import { useFacetReducedMotion } from "~/components/providers/FacetMotionConfig";
 import { Button, focusRing, hitSlop } from "~/components/ui/button";
-import { SegmentedControl } from "~/components/ui/segmented-control";
 import { Skeleton } from "~/components/ui/skeleton";
 import { HaloEmpty, HaloViewHeader, HaloWell } from "./shared/HaloViewParts";
 
@@ -88,20 +77,6 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
     }
   );
 
-  const {
-    data: messagesData,
-    isLoading: messagesLoading,
-    isError: messagesError,
-    refetch: refetchMessages,
-  } = api.messages.getConversationsByFolder.useQuery(
-    { folder: "inbox", limit: 8 },
-    {
-      enabled: !!user?.id,
-      staleTime: 30 * 1000,
-      refetchOnWindowFocus: false,
-    }
-  );
-
   // No input → invalidates every getUserNotifications list size (Halo, dashboard, messages).
   const invalidateNotifications = () => {
     void utils.notifications.getUserNotifications.invalidate();
@@ -116,21 +91,10 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
   const markAllAsReadMutation = api.notifications.markAllAsRead.useMutation({
     onSettled: invalidateNotifications,
   });
-  const markAllMessagesMutation = api.messages.markAllAsRead.useMutation({
-    onSuccess: () => {
-      void refetchMessages();
-      void utils.messages.getFolderCounts?.invalidate?.();
-    },
-  });
 
   const unreadNotifications = notificationsData?.unreadCount || 0;
   const enhancedUnreadCount = enhancedStats.unread || 0;
-  const { totalUnread: messageUnreadCount } = useMessageUnreadCount();
-  const totalAlertsUnreadCount = unreadNotifications + enhancedUnreadCount;
-  const totalUnreadCount = totalAlertsUnreadCount + messageUnreadCount;
-
-  // Default active tab to whichever has unread, defaulting to alerts
-  const [activeTab, setActiveTab] = useState<NotificationTab>("alerts");
+  const totalUnreadCount = unreadNotifications + enhancedUnreadCount;
 
   // Merge & group
 
@@ -182,12 +146,6 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
     return { groups: grps };
   }, [notificationsData?.notifications, locallyDismissedIds, enhancedNotifications]);
 
-  const conversationsList: MessageTrayConversation[] = useMemo(() => {
-    return (messagesData?.conversations || []).filter(
-      (c: MessageTrayConversation) => !locallyDismissedIds.has(c.id)
-    );
-  }, [messagesData?.conversations, locallyDismissedIds]);
-
   // Actions
 
   const handleMarkRead = (n: NotificationItem) => {
@@ -214,21 +172,12 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
     }
   };
 
-  const handleDismissMessage = (conv: MessageTrayConversation) => {
-    setLocallyDismissedIds((prev) => {
-      const next = new Set(prev);
-      next.add(conv.id);
-      return next;
-    });
-  };
-
   const handleMarkAllRead = async () => {
     const pending: Promise<unknown>[] = [];
     if (user?.id && unreadNotifications > 0) {
       pending.push(markAllAsReadMutation.mutateAsync({ userId: user.id }));
     }
     if (enhancedUnreadCount > 0) markAllEnhancedAsRead();
-    if (messageUnreadCount > 0) pending.push(markAllMessagesMutation.mutateAsync());
     const results = await Promise.allSettled(pending);
     if (results.every((r) => r.status === "fulfilled")) notify.success("All marked as read");
     else notify.error("Couldn't mark everything as read");
@@ -242,10 +191,6 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
     if (n.source === "enhanced") recordEngagement(n.id, "click");
   };
 
-  const handleMessageClick = (conv: MessageTrayConversation) => {
-    navigateWithBasePath(`/messages?conversation=${conv.id}`, router);
-  };
-
   const toggleGroup = (key: string) => {
     setCollapsedGroups((prev) => {
       const next = new Set(prev);
@@ -254,11 +199,6 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
       return next;
     });
   };
-
-  const tabs: Array<{ id: NotificationTab; label: string; icon: typeof Bell; unread: number }> = [
-    { id: "alerts", label: "Notifications", icon: Bell, unread: totalAlertsUnreadCount },
-    { id: "messages", label: "Messages", icon: MessageCircle, unread: messageUnreadCount },
-  ];
 
   return (
     <div className="space-y-3 p-3">
@@ -287,9 +227,9 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() => void handleMarkAllRead()}
-                disabled={markAllAsReadMutation.isPending || markAllMessagesMutation.isPending}
+                disabled={markAllAsReadMutation.isPending}
                 className="text-label-secondary hover:text-label"
-                title="Mark all notifications and messages as read"
+                title="Mark all notifications as read"
               >
                 <CheckCircle aria-hidden className="text-green" />
                 <PreText className="text-inherit" whiteSpace="nowrap">
@@ -318,188 +258,119 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
         }}
       />
 
-      {/* Segmented Filter Pills (Notifications vs Messages) */}
-      <SegmentedControl
-        aria-label="Inbox"
-        asTabs
-        fullWidth
-        size="sm"
-        value={activeTab}
-        onValueChange={setActiveTab}
-        options={tabs.map((tab) => {
-          const Icon = tab.icon;
-          return {
-            value: tab.id,
-            label: tab.label,
-            icon: <Icon aria-hidden />,
-            badge: tab.unread > 0 ? (tab.unread > 9 ? "9+" : tab.unread) : undefined,
-            badgeLabel: tab.unread > 0 ? `${tab.unread} unread` : undefined,
-          };
-        })}
-      />
-
       {/* Main Content Area */}
       <div
         className={cn("space-y-2 overflow-y-auto pr-0.5", isUltra ? "max-h-[540px]" : "max-h-80")}
         style={{ scrollbarWidth: "thin" }}
       >
-        {activeTab === "messages" ? (
-          /* Messages View */
-          <HaloWell className="p-2">
-            {conversationsList.length > 0 ? (
-              <div className="space-y-1">
-                {conversationsList.map((conv) => (
-                  <MessageTrayItem
-                    key={conv.id}
-                    conversation={conv}
-                    relativeTime={relativeTime}
-                    onClick={handleMessageClick}
-                    onDismiss={handleDismissMessage}
-                  />
-                ))}
-              </div>
-            ) : messagesLoading ? (
-              <TrayLoading label="Loading messages" />
-            ) : messagesError ? (
+        <div className="space-y-2">
+          <PendingIssuesRow
+            onOpen={() => {
+              onClose();
+              navigateWithBasePath("/mycountry/executive", router);
+            }}
+          />
+          {groups.length > 0 ? (
+            groups.map((group) => {
+              const groupCollapsed = collapsedGroups.has(group.label);
+              return (
+                <HaloWell key={group.label} className="space-y-1 p-2">
+                  {/* Group header */}
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.label)}
+                    aria-expanded={!groupCollapsed}
+                    className={cn(
+                      "hover:bg-fill-4 rounded-control-sm relative flex w-full cursor-pointer items-center justify-between px-1 py-0.5 transition-colors",
+                      focusRing,
+                      hitSlop
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <motion.div
+                        animate={{ rotate: groupCollapsed ? 0 : 90 }}
+                        transition={reduceMotion ? { duration: 0 } : tweenFast}
+                      >
+                        <ChevronRight className="text-label-tertiary h-3 w-3" />
+                      </motion.div>
+                      <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
+                        {group.label}
+                      </PreText>
+                    </div>
+                    <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
+                      {String(group.items.length)}
+                    </PreText>
+                  </button>
+
+                  {/* Items */}
+                  <AnimatePresence>
+                    {!groupCollapsed && (
+                      <motion.div
+                        initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        animate={reduceMotion ? { opacity: 1 } : { height: "auto", opacity: 1 }}
+                        exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        transition={reduceMotion ? REDUCED_MOTION_FADE : tweenFast}
+                        className="space-y-1 overflow-hidden"
+                      >
+                        <SwipeableGroup>
+                          {group.items.map((n: NotificationItem, i: number) => {
+                            const Icon = getIcon(n);
+                            const colors = getColors(n);
+                            const isRead = n.status === "read" || Boolean(n.read);
+                            const key = n.id ? `${n.source}-${n.id}` : `${n.source}-${i}`;
+
+                            return (
+                              <NotificationRow
+                                key={key}
+                                n={n}
+                                isRead={isRead}
+                                colors={colors}
+                                Icon={Icon}
+                                handleDismiss={handleDismiss}
+                                handleClick={handleClick}
+                                relativeTime={relativeTime}
+                                isExpanded={expandedNotificationId === key}
+                                onExpandToggle={() => {
+                                  setExpandedNotificationId(
+                                    expandedNotificationId === key ? null : key
+                                  );
+                                }}
+                              />
+                            );
+                          })}
+                        </SwipeableGroup>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </HaloWell>
+              );
+            })
+          ) : notificationsLoading ? (
+            <HaloWell className="p-2">
+              <TrayLoading label="Loading notifications" />
+            </HaloWell>
+          ) : notificationsError ? (
+            <HaloWell>
               <HaloEmpty
-                title="Couldn't load messages"
+                title="Couldn't load notifications"
                 action={
                   <Button
                     type="button"
                     variant="default"
                     size="sm"
-                    onClick={() => void refetchMessages()}
+                    onClick={() => void refetchNotifications()}
                   >
                     Try again
                   </Button>
                 }
               />
-            ) : (
-              <HaloEmpty
-                icon={<MessageCircle />}
-                title="No recent messages"
-                action={
-                  <Link
-                    href="/messages"
-                    className="text-tint text-caption inline-block font-semibold hover:underline"
-                  >
-                    Start a conversation
-                  </Link>
-                }
-              />
-            )}
-          </HaloWell>
-        ) : (
-          /* Notifications View */
-          <div className="space-y-2">
-            <PendingIssuesRow
-              onOpen={() => {
-                onClose();
-                navigateWithBasePath("/mycountry/executive", router);
-              }}
-            />
-            {groups.length > 0 ? (
-              groups.map((group) => {
-                const groupCollapsed = collapsedGroups.has(group.label);
-                return (
-                  <HaloWell key={group.label} className="space-y-1 p-2">
-                    {/* Group header */}
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group.label)}
-                      aria-expanded={!groupCollapsed}
-                      className={cn(
-                        "hover:bg-fill-4 rounded-control-sm relative flex w-full cursor-pointer items-center justify-between px-1 py-0.5 transition-colors",
-                        focusRing,
-                        hitSlop
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        <motion.div
-                          animate={{ rotate: groupCollapsed ? 0 : 90 }}
-                          transition={reduceMotion ? { duration: 0 } : tweenFast}
-                        >
-                          <ChevronRight className="text-label-tertiary h-3 w-3" />
-                        </motion.div>
-                        <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
-                          {group.label}
-                        </PreText>
-                      </div>
-                      <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
-                        {String(group.items.length)}
-                      </PreText>
-                    </button>
-
-                    {/* Items */}
-                    <AnimatePresence>
-                      {!groupCollapsed && (
-                        <motion.div
-                          initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                          animate={reduceMotion ? { opacity: 1 } : { height: "auto", opacity: 1 }}
-                          exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                          transition={reduceMotion ? REDUCED_MOTION_FADE : tweenFast}
-                          className="space-y-1 overflow-hidden"
-                        >
-                          <SwipeableGroup>
-                            {group.items.map((n: NotificationItem, i: number) => {
-                              const Icon = getIcon(n);
-                              const colors = getColors(n);
-                              const isRead = n.status === "read" || Boolean(n.read);
-                              const key = n.id ? `${n.source}-${n.id}` : `${n.source}-${i}`;
-
-                              return (
-                                <NotificationRow
-                                  key={key}
-                                  n={n}
-                                  isRead={isRead}
-                                  colors={colors}
-                                  Icon={Icon}
-                                  handleDismiss={handleDismiss}
-                                  handleClick={handleClick}
-                                  relativeTime={relativeTime}
-                                  isExpanded={expandedNotificationId === key}
-                                  onExpandToggle={() => {
-                                    setExpandedNotificationId(
-                                      expandedNotificationId === key ? null : key
-                                    );
-                                  }}
-                                />
-                              );
-                            })}
-                          </SwipeableGroup>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </HaloWell>
-                );
-              })
-            ) : notificationsLoading ? (
-              <HaloWell className="p-2">
-                <TrayLoading label="Loading notifications" />
-              </HaloWell>
-            ) : notificationsError ? (
-              <HaloWell>
-                <HaloEmpty
-                  title="Couldn't load notifications"
-                  action={
-                    <Button
-                      type="button"
-                      variant="default"
-                      size="sm"
-                      onClick={() => void refetchNotifications()}
-                    >
-                      Try again
-                    </Button>
-                  }
-                />
-              </HaloWell>
-            ) : (
-              <HaloWell>
-                <HaloEmpty icon={<Bell />} title="No notifications" />
-              </HaloWell>
-            )}
-          </div>
-        )}
+            </HaloWell>
+          ) : (
+            <HaloWell>
+              <HaloEmpty icon={<Bell />} title="No notifications" />
+            </HaloWell>
+          )}
+        </div>
       </div>
     </div>
   );

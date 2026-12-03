@@ -267,7 +267,7 @@ export const ResolverInspectorNode = React.memo(function ResolverInspectorNode({
         {singleResult && (
           <div className="space-y-3">
             <div className="bg-fill-4 rounded-control text-footnote space-y-1 border p-3 text-center">
-              <p className="text-label-secondary text-eyebrow">Simulated result</p>
+              <p className="text-label-secondary text-caption">Simulated result</p>
               <div className="text-title-2">
                 {teamAName} {singleResult.homeScore} - {singleResult.awayScore} {teamBName}
               </div>

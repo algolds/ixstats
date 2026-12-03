@@ -77,7 +77,7 @@ export function VaultPurchaseLogs() {
           return (
             <Badge
               variant="outline"
-              className={`text-eyebrow px-2 py-0 ${
+              className={`text-caption px-2 py-0 ${
                 isUpgrade
                   ? "border-green/20 bg-green/5 text-green"
                   : "border-purple/20 bg-purple/5 text-purple"

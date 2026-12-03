@@ -18,7 +18,6 @@ import type { SelectedFeature } from "./IxWorldMap";
 import { SnapBottomSheet } from "./SnapBottomSheet";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { formatPopulation } from "~/lib/utils/format-utils";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
@@ -207,8 +206,7 @@ export const FeatureInfoPanel = memo(function FeatureInfoPanel({
 
         {!isCity && !isStoryPin && feature.description && (
           <Card className="mb-3 px-3 py-2">
-            <Eyebrow className="block">Description</Eyebrow>
-            <p className="text-label text-footnote mt-0.5 leading-relaxed">{feature.description}</p>
+            <p className="text-label text-footnote leading-relaxed">{feature.description}</p>
           </Card>
         )}
 

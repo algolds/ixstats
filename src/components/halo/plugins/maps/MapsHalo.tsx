@@ -24,6 +24,7 @@ import {
 import { useDIPlugin } from "~/components/halo/plugin-context";
 import type { PluginCommand } from "~/components/halo/types";
 import type { ProjectionMode } from "~/lib/maps/map-config";
+import { MapViewSettings } from "~/components/maps/core/components/MapViewSettings";
 import { api } from "~/trpc/react";
 
 /** A place the map search found (`geoCore.searchFeatures`). */
@@ -172,6 +173,17 @@ export function MapsHalo({ realm, onSearchResult, ...rest }: MapsHaloProps) {
     priority: 5,
     commands: mapCommands(rest),
     search,
+    // The map's view settings live in Halo's Settings (the map toolbar has no settings button).
+    settings: {
+      title: "Map",
+      content: (
+        <MapViewSettings
+          projectionMode={rest.projectionMode}
+          onProjectionChange={rest.onProjectionChange}
+          hasTerrain={rest.terrainOn !== undefined}
+        />
+      ),
+    },
   });
   return null;
 }

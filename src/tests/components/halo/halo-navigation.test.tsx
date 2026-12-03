@@ -11,7 +11,6 @@ import { SettingsView } from "~/components/halo/views/SettingsView";
 const mockPush = jest.fn();
 
 let mockNotifications: Array<Record<string, unknown>> = [];
-let mockConversations: Array<Record<string, unknown>> = [];
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -38,17 +37,6 @@ jest.mock("~/trpc/react", () => ({
       },
       markAsRead: { useMutation: () => ({ mutate: jest.fn() }) },
       dismissNotification: { useMutation: () => ({ mutate: jest.fn() }) },
-      markAllAsRead: { useMutation: () => ({ mutateAsync: jest.fn(), isPending: false }) },
-    },
-    messages: {
-      getConversationsByFolder: {
-        useQuery: () => ({
-          data: { conversations: mockConversations },
-          isLoading: false,
-          isError: false,
-          refetch: jest.fn(),
-        }),
-      },
       markAllAsRead: { useMutation: () => ({ mutateAsync: jest.fn(), isPending: false }) },
     },
     nationalIssues: {
@@ -147,9 +135,6 @@ jest.mock("~/hooks/usePermissions", () => ({
 jest.mock("~/hooks/useNotify", () => ({
   useNotify: () => ({ success: jest.fn(), error: jest.fn() }),
 }));
-jest.mock("~/hooks/useMessageUnreadCount", () => ({
-  useMessageUnreadCount: () => ({ totalUnread: 0 }),
-}));
 jest.mock("~/components/shared/country-actions/CountryActionsProvider", () => ({
   useOpenCountryActions: () => jest.fn(),
 }));
@@ -166,11 +151,10 @@ jest.mock("~/components/ui/pretext", () => ({
 beforeEach(() => {
   mockPush.mockReset();
   mockNotifications = [];
-  mockConversations = [];
 });
 
 describe("Halo views router navigation (Step 3)", () => {
-  it("uses router.push for relative notification and message URLs and hard navigation for external URLs", () => {
+  it("uses router.push for relative notification URLs and hard navigation for external URLs", () => {
     const nowIso = new Date().toISOString();
     mockNotifications = [
       {
@@ -190,15 +174,6 @@ describe("Halo views router navigation (Step 3)", () => {
         createdAt: nowIso,
       },
     ];
-    mockConversations = [
-      {
-        id: "conv-42",
-        name: "Diplomatic channel",
-        unreadCount: 1,
-        lastMessage: null,
-      },
-    ];
-
     const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
     try {
       render(
@@ -217,14 +192,6 @@ describe("Halo views router navigation (Step 3)", () => {
       fireEvent.click(openBtns[openBtns.length - 1]!);
       expect(mockPush).not.toHaveBeenCalled();
       expect(consoleErrorSpy).toHaveBeenCalled();
-
-      // Messages tab -> conversation click
-      mockPush.mockReset();
-      consoleErrorSpy.mockClear();
-      fireEvent.mouseDown(screen.getByRole("tab", { name: /Messages/i }), { button: 0 });
-      fireEvent.click(screen.getByRole("button", { name: /Diplomatic channel/i }));
-      expect(mockPush).toHaveBeenCalledWith("/messages?conversation=conv-42");
-      expect(consoleErrorSpy).not.toHaveBeenCalled();
     } finally {
       consoleErrorSpy.mockRestore();
     }

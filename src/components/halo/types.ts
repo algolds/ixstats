@@ -81,6 +81,8 @@ export interface DIPlugin<F = unknown, C = unknown> {
    * Already matched by the source, so Halo shows them as returned.
    */
   search?: (query: string) => Promise<readonly PluginCommand[]>;
+  /** The page's own settings, shown first in Halo's Settings view as one section (the map's view, for one). */
+  settings?: { title: string; content: React.ReactNode };
   accentColor?: string;
   filter?: F;
   context?: C;

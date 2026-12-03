@@ -4,7 +4,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import {
   Xmark as X,
   MapPin,
-  ModernTv as Mountain,
+  Triangle as Mountain,
   Cloud,
   WhiteFlag as Flag,
   Map,
@@ -12,7 +12,7 @@ import {
 import type { ClientPointQueryResult } from "~/lib/maps/map-point-query";
 import type { PinPosition } from "~/hooks/useMapPinInfo";
 import { getZoneByColor, isLandBand } from "~/lib/maps/elevation-config";
-import { Eyebrow } from "~/components/ui/eyebrow";
+import { formatLatLng } from "~/lib/maps/map-view-link";
 import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
 
@@ -60,12 +60,6 @@ interface MapPinInfoPanelProps {
   onClose: () => void;
 }
 
-function formatCoord(value: number, type: "lat" | "lng"): string {
-  const abs = Math.abs(value);
-  const dir = type === "lat" ? (value >= 0 ? "N" : "S") : value >= 0 ? "E" : "W";
-  return `${abs.toFixed(4)}${dir}`;
-}
-
 function InfoRow({
   icon: Icon,
   label,
@@ -84,7 +78,7 @@ function InfoRow({
     <div className="flex items-start gap-2 py-2">
       <Icon className="text-label-secondary mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
-        <Eyebrow className="block">{label}</Eyebrow>
+        <span className="text-footnote text-label-secondary block">{label}</span>
         {serverLoading && !value ? (
           <Skeleton className="mt-0.5 h-4 w-24 rounded-xs" />
         ) : (
@@ -183,14 +177,14 @@ export default function MapPinInfoPanel({
       <div className="border-separator flex items-center justify-between border-b px-4 py-2">
         <div className="flex items-center gap-2">
           <MapPin className="text-blue h-4 w-4" aria-hidden />
-          <h3 className="text-label text-headline">Pin info</h3>
+          <h3 className="text-label text-headline">What's here</h3>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={onClose}
-          aria-label="Close pin info"
+          aria-label="Close"
           className="text-label-secondary h-8 w-8 rounded-full"
         >
           <X aria-hidden />
@@ -198,8 +192,8 @@ export default function MapPinInfoPanel({
       </div>
 
       <div className="border-separator border-b px-4 py-2">
-        <div className="text-label-secondary text-footnote font-mono">
-          {formatCoord(pinPosition.lat, "lat")}, {formatCoord(pinPosition.lng, "lng")}
+        <div className="text-label-secondary text-footnote tabular-nums">
+          {formatLatLng(pinPosition.lng, pinPosition.lat)}
         </div>
       </div>
 
@@ -210,7 +204,7 @@ export default function MapPinInfoPanel({
       </div>
 
       <div className="px-4 py-2 text-center">
-        <span className="text-label-secondary text-footnote">Tap map to update pin</span>
+        <span className="text-label-secondary text-footnote">Select another place to move the pin</span>
       </div>
     </>
   );

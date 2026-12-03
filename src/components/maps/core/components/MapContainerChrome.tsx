@@ -112,16 +112,12 @@ export interface MapToolbarsProps {
   hideEditButtons: boolean;
   onEditMap: () => void;
   onOpenWorldEditor: () => void;
-  projectionMode: ProjectionMode;
-  onProjectionChange: (mode: ProjectionMode) => void;
   /** The realm's planet radius (km), for the measure tool. */
   radiusKm: number | undefined;
   /** The realm's vector layer types (undefined on Ixnay: every switch), climate key and raster art switches. */
   layerTypes: readonly string[] | undefined;
   climateKey: ClimateKey | null | undefined;
   raster: RasterControls | undefined;
-  /** The realm has an elevation model: offer the 3D terrain settings. */
-  hasTerrain: boolean;
 }
 
 export function MapToolbars({
@@ -140,13 +136,10 @@ export function MapToolbars({
   hideEditButtons,
   onEditMap,
   onOpenWorldEditor,
-  projectionMode,
-  onProjectionChange,
   radiusKm,
   layerTypes,
   climateKey,
   raster,
-  hasTerrain,
 }: MapToolbarsProps) {
   const isMobile = useIsMobile();
   const editAllowed = !hideEditButtons && !state.isEditing && !state.isWorldEditing;
@@ -174,9 +167,6 @@ export function MapToolbars({
           layerTypes={layerTypes}
           climateKey={climateKey}
           raster={raster}
-          projectionMode={projectionMode}
-          onProjectionChange={onProjectionChange}
-          hasTerrain={hasTerrain}
         />
       )}
 

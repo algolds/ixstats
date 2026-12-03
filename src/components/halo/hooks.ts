@@ -31,7 +31,6 @@ import {
 const useTrpcUtilsSafe = typeof api.useUtils === "function" ? api.useUtils : () => null;
 const useMarkAllNotificationsMutationSafe =
   api.notifications?.markAllAsRead?.useMutation ?? (() => null);
-const useMarkAllMessagesMutationSafe = api.messages?.markAllAsRead?.useMutation ?? (() => null);
 
 /**
  * Shared state management hook for the Halo (Dynamic Island) system.
@@ -47,7 +46,6 @@ export function useDynamicIslandState(options?: { searchApps?: readonly AppDefin
   const markAllNotificationsAsRead = useNotificationStore((s) => s.markAllAsRead);
   const trpcUtils = useTrpcUtilsSafe();
   const markAllServerNotifications = useMarkAllNotificationsMutationSafe();
-  const markAllServerMessages = useMarkAllMessagesMutationSafe();
   const pathname = usePathname();
   const router = useRouter();
   const activePlugin = useActiveDIPlugin();
@@ -188,14 +186,6 @@ export function useDynamicIslandState(options?: { searchApps?: readonly AppDefin
                 },
               }
             );
-          }
-          if (user?.id && markAllServerMessages) {
-            markAllServerMessages.mutate(undefined, {
-              onSettled: () => {
-                void trpcUtils?.messages?.getConversationsByFolder?.invalidate?.();
-                void trpcUtils?.messages?.getFolderCounts?.invalidate?.();
-              },
-            });
           }
           notify.success?.("All notifications marked as read");
           return;

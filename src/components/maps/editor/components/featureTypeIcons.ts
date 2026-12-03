@@ -3,7 +3,7 @@ import {
   Hexagon,
   PathArrow as Route,
   Bank as Landmark,
-  ModernTv as Mountain,
+  Triangle as Mountain,
   SeaWaves as Waves,
   Droplet,
 } from "iconoir-react";

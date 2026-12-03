@@ -165,7 +165,7 @@ function AdminNotificationRow({ n, handleDelete, deleteMutation }: AdminNotifica
                 {!n.read && <span className="bg-blue h-1.5 w-1.5 animate-pulse rounded-full" />}
                 <Badge
                   variant="outline"
-                  className="text-label-secondary border-separator text-eyebrow h-4 px-2 py-0"
+                  className="text-label-secondary border-separator text-caption h-4 px-2 py-0"
                 >
                   {n.category || n.type || "system"}
                 </Badge>
@@ -223,7 +223,7 @@ function AdminNotificationRow({ n, handleDelete, deleteMutation }: AdminNotifica
         <div className="rounded-b-row border-separator bg-fill-3 space-y-3 border-t p-4 pl-[52px]">
           {n.message && (
             <div className="space-y-1">
-              <span className="text-label-secondary text-eyebrow">Full message</span>
+              <span className="text-label-secondary text-caption">Full message</span>
               <p className="text-label text-caption leading-relaxed whitespace-pre-wrap select-text">
                 {n.message}
               </p>
@@ -231,7 +231,7 @@ function AdminNotificationRow({ n, handleDelete, deleteMutation }: AdminNotifica
           )}
           {n.description && !n.message && (
             <div className="space-y-1">
-              <span className="text-label-secondary text-eyebrow">Description</span>
+              <span className="text-label-secondary text-caption">Description</span>
               <p className="text-label text-caption leading-relaxed whitespace-pre-wrap select-text">
                 {n.description}
               </p>

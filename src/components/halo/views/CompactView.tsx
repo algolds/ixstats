@@ -5,13 +5,13 @@ import { HaloContainer } from "../HaloPrimitives";
 import { useToastQueueStore } from "~/stores/toastQueueStore";
 import { Search, Bell, Settings, ProfileCircle, ViewGrid } from "iconoir-react";
 import { HaloIconButton } from "./compact/HaloIconButton";
+import { isApplePlatform } from "~/lib/platform";
 import { NarratorProgress } from "./compact/NarratorProgress";
 import { useUser } from "~/context/auth-context";
 import { useContextHour } from "~/hooks/useContextHour";
 import { greetingForHour } from "~/lib/time/greeting";
 import { api } from "~/trpc/react";
 import { useNotificationStore } from "~/stores/notificationStore";
-import { useMessageUnreadCount } from "~/hooks/useMessageUnreadCount";
 import type { CompactViewProps } from "../types";
 import { useWikiContext } from "~/components/wiki-os/shared/WikiContext";
 
@@ -30,11 +30,6 @@ function NavLoadingIcon({ className }: { className?: string }) {
       <IOSActivityIndicator size="sm" className="scale-75" />
     </span>
   );
-}
-
-function isApplePlatform(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 
 export function CompactView({
@@ -107,9 +102,7 @@ export function CompactView({
 
   const unreadNotifications = unreadData?.count ?? 0;
   const enhancedUnreadCount = enhancedStats.unread || 0;
-  const { totalUnread: messageUnreadCount } = useMessageUnreadCount();
-  const notificationUnreadCount = unreadNotifications + enhancedUnreadCount;
-  const totalUnreadCount = notificationUnreadCount + messageUnreadCount;
+  const totalUnreadCount = unreadNotifications + enhancedUnreadCount;
   const portraitSrc = user?.imageUrl ? assetUrl(user.imageUrl) : undefined;
 
   return (

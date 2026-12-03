@@ -25,11 +25,11 @@ it("gives the Terrain style an opaque sea that lightens toward the coast and lea
   expect(ramp.indexOf(0)).toBe(ramp.length - 2);
 });
 
-it("ramps from a transparent sea level up through the elevation key, in rising order", () => {
+it("leaves the sea clear and ramps from sea level up through the elevation key, in rising order", () => {
   const ramp: readonly unknown[] = colorReliefRamp();
+  expect(ramp.slice(3, 5)).toEqual([0, "rgba(0, 0, 0, 0)"]);
   const stops = ramp.slice(3).filter((_, i) => i % 2 === 0) as number[];
   for (let i = 1; i < stops.length; i++) expect(stops[i]!).toBeGreaterThan(stops[i - 1]!);
-  expect(ramp[ramp.indexOf(0) + 1]).toBe("rgba(0, 0, 0, 0)");
   expect(ramp.at(-1)).toMatch(/^#[0-9a-f]{6}$/);
 });
 

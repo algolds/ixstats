@@ -11,7 +11,7 @@ import {
 } from "~/lib/maps/terrain";
 
 /**
- * The colour relief reads the full elevation model (it tints the sea by depth); the hillshade and the 3D terrain
+ * The colour relief reads the full elevation model (the Terrain style tints the sea by depth); the hillshade and the 3D terrain
  * read its land-only tiles (`land=1`: the sea floor at sea level), each through its own source as MapLibre renders
  * hillshade and terrain best from separate sources.
  */
@@ -150,7 +150,7 @@ export interface RealmTerrainOptions {
   demUrl: string | null;
   /** Shade the land (the Relief switch). */
   hillshade: boolean;
-  /** Colour the land and sea by height (off under a realm's art base map). */
+  /** Colour the land by height (the Terrain style: the sea by depth) (off under a realm's art base map). */
   colorRelief: boolean;
   /** The Terrain base map is shown: the colour relief tints the sea only. */
   terrainStyle: boolean;

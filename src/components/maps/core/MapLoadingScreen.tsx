@@ -53,13 +53,13 @@ export function MapLoadingScreen({ isReady }: MapLoadingScreenProps) {
             >
               <img
                 src={withBasePath("/images/ix-logo.svg?v=2")}
-                alt="IxMaps"
+                alt=""
                 className="h-10 w-10 opacity-90 brightness-0 dark:invert"
               />
             </FacetMaterial>
 
             <div className="space-y-2">
-              <h2 className="text-label text-title-2 sm:text-title-1">IxMaps</h2>
+              <h2 className="text-label text-title-2 sm:text-title-1">IxWorld</h2>
               <p className="text-label-secondary text-caption">Initializing the world...</p>
             </div>
 

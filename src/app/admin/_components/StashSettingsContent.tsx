@@ -23,7 +23,7 @@ export function StashSettingsContent() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Card className="p-4">
-          <p className="text-label-secondary text-eyebrow">Total stashed articles</p>
+          <p className="text-label-secondary text-caption">Total stashed articles</p>
           {statsLoading ? (
             <Skeleton className="mt-1 h-7 w-20" />
           ) : (
@@ -34,7 +34,7 @@ export function StashSettingsContent() {
         </Card>
 
         <Card className="p-4">
-          <p className="text-label-secondary text-eyebrow">Text highlight marks</p>
+          <p className="text-label-secondary text-caption">Text highlight marks</p>
           {statsLoading ? (
             <Skeleton className="mt-1 h-7 w-20" />
           ) : (

@@ -286,14 +286,14 @@ function NationalIssuesPanel() {
                       </TableCell>
                       <TableCell className="px-4">
                         <span
-                          className={`rounded-control-sm text-eyebrow inline-block border px-2 py-0.5 ${DOMAIN_COLORS[t.domain] || ""}`}
+                          className={`rounded-control-sm text-caption inline-block border px-2 py-0.5 ${DOMAIN_COLORS[t.domain] || ""}`}
                         >
                           {t.domain}
                         </span>
                       </TableCell>
                       <TableCell className="px-4">
                         <span
-                          className={`rounded-control-sm text-eyebrow inline-block border px-2 py-0.5 ${SEVERITY_COLORS[t.severity] || ""}`}
+                          className={`rounded-control-sm text-caption inline-block border px-2 py-0.5 ${SEVERITY_COLORS[t.severity] || ""}`}
                         >
                           {t.severity}
                         </span>
@@ -374,7 +374,7 @@ function NationalIssuesPanel() {
                       </TableCell>
                       <TableCell className="px-4">
                         <span
-                          className={`rounded-control-sm text-eyebrow inline-block border px-2 py-0.5 ${STATUS_COLORS[issue.status] || ""}`}
+                          className={`rounded-control-sm text-caption inline-block border px-2 py-0.5 ${STATUS_COLORS[issue.status] || ""}`}
                         >
                           {issue.status}
                         </span>

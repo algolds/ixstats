@@ -53,7 +53,7 @@ export default function WorldMapPage() {
   const isEmbed = searchParams.get("embed") === "true";
 
   usePageTitle({
-    title: isEmbed ? "World Map" : isStandalone ? "IxMaps" : "World Map",
+    title: isEmbed ? "World Map" : isStandalone ? "IxWorld" : "World Map",
   });
 
   const countryIdParam = searchParams.get("country") || undefined;

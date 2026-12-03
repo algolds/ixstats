@@ -228,7 +228,7 @@ export default function SportsSeederPanel() {
                             <span className="text-title-3">{preset.icon}</span>
                             {preset.name}
                           </span>
-                          <Badge variant="secondary" className="text-eyebrow">
+                          <Badge variant="secondary" className="text-caption">
                             {preset.teams} teams
                           </Badge>
                         </div>
@@ -318,7 +318,7 @@ export default function SportsSeederPanel() {
                   <Cpu className="text-green h-3.5 w-3.5" />
                   Sports presets engine
                 </span>
-                <Badge variant="success" className="text-eyebrow">
+                <Badge variant="success" className="text-caption">
                   Operational
                 </Badge>
               </div>
@@ -327,7 +327,7 @@ export default function SportsSeederPanel() {
                   <Sparkles className="text-green h-3.5 w-3.5" />
                   AI Commentary Narrator
                 </span>
-                <Badge variant="success" className="text-eyebrow">
+                <Badge variant="success" className="text-caption">
                   Connected
                 </Badge>
               </div>
@@ -336,7 +336,7 @@ export default function SportsSeederPanel() {
                   <Database className="text-green h-3.5 w-3.5" />
                   Redis cache connection
                 </span>
-                <Badge variant="success" className="text-eyebrow">
+                <Badge variant="success" className="text-caption">
                   Online
                 </Badge>
               </div>
@@ -345,7 +345,7 @@ export default function SportsSeederPanel() {
                   <Trophy className="text-green h-3.5 w-3.5" />
                   Simulation kernel status
                 </span>
-                <Badge variant="success" className="text-eyebrow">
+                <Badge variant="success" className="text-caption">
                   Active loop
                 </Badge>
               </div>

@@ -31,7 +31,6 @@ import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-lis
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { Switch } from "~/components/ui/switch";
 import { Slider } from "~/components/ui/slider";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { TEXT_SCALE_MAX, TEXT_SCALE_MIN } from "~/lib/design/appearance";
 import { SettingsHeader } from "../SettingsHeader";
 
@@ -166,7 +165,7 @@ export function AppearanceAccessibilityPanel() {
               </div>
               {/* Live preview: text styles scale with --text-scale, so this tracks the slider. */}
               <div className="rounded-row bg-surface-secondary flex flex-col gap-1 p-3">
-                <Eyebrow>Preview</Eyebrow>
+                <span className="text-footnote text-label-secondary">Preview</span>
                 <span className="text-title-3 text-label">Quarterly budget</span>
                 <span className="text-body text-label-secondary">
                   Text across IxStates is shown at {textPercent}% of the default size.

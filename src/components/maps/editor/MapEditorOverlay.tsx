@@ -611,8 +611,6 @@ export default function MapEditorOverlay({
             projectionMode={projectionMode}
             onProjectionChange={onProjectionChange}
             hasTerrain={hasTerrain}
-            buttonSize="icon-sm"
-            align="end"
           />
         }
         menu={<EditorMoreMenu items={menu.items} adminItems={menu.adminItems} />}

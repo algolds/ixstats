@@ -56,7 +56,7 @@ export const LAYER_CONFIGS: Record<MapLayerType, LayerConfig> = {
     type: "fill",
   },
   climate: {
-    label: "Climate Zones",
+    label: "Climate zones",
     zIndex: 2,
     defaultVisible: false,
     fillColor: "from-property",
@@ -100,7 +100,7 @@ export const LAYER_CONFIGS: Record<MapLayerType, LayerConfig> = {
     type: "line",
   },
   icecaps: {
-    label: "Ice Caps",
+    label: "Ice caps",
     zIndex: 6,
     defaultVisible: false,
     fillColor: "#f0f4f8",
@@ -116,7 +116,7 @@ export const LAYER_CONFIGS: Record<MapLayerType, LayerConfig> = {
     type: "fill",
   },
   trade_routes: {
-    label: "Trade Routes",
+    label: "Trade routes",
     zIndex: 7,
     defaultVisible: false,
     fillColor: "#8B4513",
@@ -126,7 +126,7 @@ export const LAYER_CONFIGS: Record<MapLayerType, LayerConfig> = {
     type: "line",
   },
   country_labels: {
-    label: "Country Names",
+    label: "Country names",
     zIndex: 8,
     defaultVisible: true,
     fillColor: "#000",

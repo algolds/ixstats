@@ -95,6 +95,14 @@ describe("WikiHtmlContent links under the base path", () => {
     expect(link.getAttribute("title")).toBe("Foo (page does not exist)");
     mockMissing = undefined;
   });
+
+  it('with redLinks="text" a link to a missing page reads as plain text', async () => {
+    mockMissing = ["Foo"];
+    const { container } = render(<WikiHtmlContent html={html} redLinks="text" />);
+    await waitFor(() => expect(container.querySelector('a[href$="/wiki/Foo"]')).toBeNull());
+    expect(container.textContent).toContain("Foo");
+    mockMissing = undefined;
+  });
 });
 
 describe("WikiHtmlContent wiki embed cards", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Group as Users,
@@ -12,31 +12,32 @@ import {
   Tournament as Swords,
   Shield,
   EditPencil as Pencil,
-  OpenNewWindow as ExternalLink,
 } from "iconoir-react";
 import { StatCard } from "~/components/maps/core/components/StatCard";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { SOVEREIGNTY_TYPE_MAP } from "~/lib/maps/map-config";
 import { sanitizeWikiContent } from "~/lib/utils";
 import { WikiHtmlContent } from "~/components/wiki-os/reader/WikiLinkPreview";
-import { toTitleCase } from "~/lib/utils";
+import { sentenceCase } from "~/lib/format/sentence-case";
 import type { NeighborTarget } from "../IxWorldMap";
 import {
-  formatPopulation,
-  formatNumber,
   formatGdpPerCapita,
   formatArea,
+  type useCountryInfoPanelState,
 } from "~/components/maps/core/hooks/useCountryInfoPanelState";
+import { formatCompactCurrency, formatCompactNumber } from "~/lib/utils/format-utils";
 import { Card } from "~/components/ui/card";
 import { assetUrl } from "~/lib/base-path";
 
+type PanelState = ReturnType<typeof useCountryInfoPanelState>;
+type Sovereignty = PanelState["sovereignty"];
+
 interface CountryOverviewTabProps {
-  summary: any;
-  sovereignty: any;
-  neighbors: any[];
-  wikiRichIntro: any;
+  summary: NonNullable<PanelState["summary"]>;
+  sovereignty: Sovereignty;
+  neighbors: PanelState["neighbors"];
+  wikiRichIntro: PanelState["wikiRichIntro"];
   isOwner: boolean;
   onNeighborClick?: (neighbor: NeighborTarget) => void;
   onGeographyFilter?: (filter: { type: "continent" | "region"; value: string } | null) => void;
@@ -65,13 +66,14 @@ function OverviewSection({
   children: ReactNode;
 }) {
   return (
-    <div className="mt-3">
-      <Eyebrow className={Icon ? "flex items-center gap-2" : "block"}>
-        {Icon && <Icon className="h-3 w-3" />}
+    <section className="mt-4">
+      {/* Grouped-list header (FacetListSection's), not an eyebrow */}
+      <h3 className="text-subhead text-label-secondary flex items-center gap-2">
+        {Icon && <Icon aria-hidden className="size-3.5" />}
         {title}
-      </Eyebrow>
+      </h3>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -109,7 +111,7 @@ function SovereignSection({
   sovereign,
   onNeighborClick,
 }: {
-  sovereign: any;
+  sovereign: NonNullable<Sovereignty["sovereign"]>;
   onNeighborClick?: (neighbor: NeighborTarget) => void;
 }) {
   const autonomy =
@@ -158,12 +160,8 @@ function SovereignSection({
   );
 }
 
-interface Domain {
-  countryId: string;
-  name: string;
-  flag?: string | null;
-  relationshipType?: string;
-}
+/** Domains listed before "Show all": a long list would push the rest of the sheet out of view. */
+const DOMAINS_SHOWN = 6;
 
 export function CountryOverviewTab({
   summary,
@@ -177,6 +175,7 @@ export function CountryOverviewTab({
   setActiveTab,
   setActiveModal,
 }: CountryOverviewTabProps) {
+  const [allDomains, setAllDomains] = useState(false);
   const geographyFilters = [
     { type: "continent", value: knownPlace(summary.continent) },
     { type: "region", value: knownPlace(summary.region) },
@@ -196,6 +195,7 @@ export function CountryOverviewTab({
       {wikiRichIntro?.paragraphs?.[0] && (
         <div className="mb-3">
           <WikiHtmlContent
+            redLinks="text"
             as="p"
             className="text-label-secondary text-footnote line-clamp-3 leading-relaxed"
             html={sanitizeWikiContent(wikiRichIntro.paragraphs[0])}
@@ -217,29 +217,29 @@ export function CountryOverviewTab({
         <StatCard
           icon={Users}
           label="Population"
-          value={formatPopulation(summary.population)}
+          value={formatCompactNumber(summary.population, "–")}
           onClick={() => setActiveModal("population")}
         />
         <StatCard
           icon={DollarSign}
           label="GDP"
-          value={formatNumber(summary.totalGdp)}
+          value={formatCompactCurrency(summary.totalGdp, "–")}
           onClick={() => setActiveModal("gdp")}
         />
         <StatCard
           icon={DollarSign}
-          label="GDP/Capita"
+          label="GDP per capita"
           value={formatGdpPerCapita(summary.gdpPerCapita)}
           onClick={() => setActiveModal("gdp")}
         />
         <StatCard
           icon={TrendingUp}
           label="Growth"
-          value={summary.gdpGrowth != null ? `${(summary.gdpGrowth * 100).toFixed(1)}%` : "—"}
+          value={summary.gdpGrowth != null ? `${(summary.gdpGrowth * 100).toFixed(1)}%` : "–"}
           onClick={() => setActiveModal("gdp")}
         />
         <StatCard icon={MapPin} label="Land area" value={formatArea(summary.landArea)} />
-        <StatCard icon={Crown} label="Econ. Tier" value={summary.economicTier ?? "—"} />
+        <StatCard icon={Crown} label="Economic tier" value={summary.economicTier ? sentenceCase(summary.economicTier) : "–"} />
         {summary.capitalCity && (
           <div className="col-span-2">
             <StatCard icon={City} label="Capital" value={summary.capitalCity} />
@@ -248,8 +248,7 @@ export function CountryOverviewTab({
       </div>
 
       {geographyFilters.some((f) => f.value) && (
-        <div className="mt-4">
-          <Eyebrow className="block">Geography</Eyebrow>
+        <OverviewSection title="Geography">
           <div className="mt-1 flex flex-wrap gap-2">
             {geographyFilters.map(
               ({ type, value }) =>
@@ -266,26 +265,25 @@ export function CountryOverviewTab({
                 )
             )}
           </div>
-        </div>
+        </OverviewSection>
       )}
 
       {(summary.leader || summary.governmentType) && (
         <OverviewSection title="Government">
-          <div className="text-label-secondary text-footnote mt-1 space-y-0.5">
+          <dl className="text-footnote mt-1 space-y-1">
             {summary.leader && (
-              <p>
-                Leader: <span className="text-label font-medium">{summary.leader}</span>
-              </p>
+              <div className="flex gap-3">
+                <dt className="text-label-secondary w-12 shrink-0">Leader</dt>
+                <dd className="text-label font-medium">{summary.leader}</dd>
+              </div>
             )}
             {summary.governmentType && (
-              <p>
-                Type:{" "}
-                <span className="text-label font-medium">
-                  {toTitleCase(summary.governmentType)}
-                </span>
-              </p>
+              <div className="flex gap-3">
+                <dt className="text-label-secondary w-12 shrink-0">Type</dt>
+                <dd className="text-label font-medium">{sentenceCase(summary.governmentType)}</dd>
+              </div>
             )}
-          </div>
+          </dl>
         </OverviewSection>
       )}
 
@@ -296,7 +294,10 @@ export function CountryOverviewTab({
       {sovereignty.subjects.length > 0 && (
         <OverviewSection title={`Domains (${sovereignty.subjects.length})`} icon={Shield}>
           <div className="mt-1 flex flex-wrap gap-1">
-            {sovereignty.subjects.map((s: Domain) => (
+            {(allDomains
+              ? sovereignty.subjects
+              : sovereignty.subjects.slice(0, DOMAINS_SHOWN)
+            ).map((s) => (
               <CountryPill
                 key={s.countryId}
                 name={s.name}
@@ -312,6 +313,18 @@ export function CountryOverviewTab({
               />
             ))}
           </div>
+          {sovereignty.subjects.length > DOMAINS_SHOWN && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => setAllDomains((v) => !v)}
+              aria-expanded={allDomains}
+              className="mt-1 h-auto px-0"
+            >
+              {allDomains ? "Show fewer" : `Show all ${sovereignty.subjects.length}`}
+            </Button>
+          )}
         </OverviewSection>
       )}
 
@@ -339,10 +352,7 @@ export function CountryOverviewTab({
         )}
         {summary.slug && (
           <Button asChild size="sm" className="bg-tint text-on-tint hover:bg-tint-hover">
-            <Link href={`/countries/${summary.slug}`}>
-              View full profile
-              <ExternalLink aria-hidden />
-            </Link>
+            <Link href={`/countries/${summary.slug}`}>View full profile</Link>
           </Button>
         )}
       </div>

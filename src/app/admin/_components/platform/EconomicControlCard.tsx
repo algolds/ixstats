@@ -128,7 +128,7 @@ export function EconomicControlCard({
             step={0.001}
             className="cursor-grab py-1 active:cursor-grabbing"
           />
-          <div className="text-label-secondary text-eyebrow flex justify-between">
+          <div className="text-label-secondary text-caption flex justify-between">
             <span>-50%</span>
             <span>0%</span>
             <span>+3.21%</span>
@@ -168,7 +168,7 @@ export function EconomicControlCard({
             step={0.001}
             className="cursor-grab py-1 active:cursor-grabbing"
           />
-          <div className="text-label-secondary text-eyebrow flex justify-between">
+          <div className="text-label-secondary text-caption flex justify-between">
             <span>0%</span>
             <span>2% (default)</span>
             <span>5%</span>
@@ -221,7 +221,7 @@ export function EconomicControlCard({
                   step={0.01}
                   className="cursor-grab py-1 active:cursor-grabbing"
                 />
-                <div className="text-label-secondary text-eyebrow flex justify-between">
+                <div className="text-label-secondary text-caption flex justify-between">
                   <span>Weak (0.1)</span>
                   <span>Default (0.5)</span>
                   <span>Strong (1.0)</span>
@@ -246,7 +246,7 @@ export function EconomicControlCard({
                 step={0.005}
                 className="cursor-grab py-1 active:cursor-grabbing"
               />
-              <div className="text-label-secondary text-eyebrow flex justify-between">
+              <div className="text-label-secondary text-caption flex justify-between">
                 <span>-20%</span>
                 <span>-10% (default)</span>
                 <span>0%</span>
@@ -327,7 +327,7 @@ export function EconomicControlCard({
         <Separator className="border-separator" />
 
         <div className="space-y-3">
-          <span className="text-label-secondary text-eyebrow block">Calculation automation</span>
+          <h3 className="text-subhead text-label-secondary">Calculation automation</h3>
           <div className="space-y-3">
             <div className="border-separator bg-surface rounded-control flex items-center justify-between border p-3">
               <div className="space-y-0.5">

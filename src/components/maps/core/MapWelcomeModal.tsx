@@ -13,7 +13,6 @@ import {
   Navigator as Navigation,
 } from "iconoir-react";
 import { GlossaryTerm } from "~/components/maps/core/GlossaryTerm";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -26,6 +25,7 @@ import { useRealmClock } from "~/hooks/useRealmClock";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { formatRealmDate } from "~/lib/realms/realm-clock";
 import { IXWORLD_VERSION } from "~/lib/buildVersion";
+import { isApplePlatform } from "~/lib/platform";
 import { wikiReaderPath } from "~/lib/wiki-os/config";
 import { Card } from "~/components/ui/card";
 import { SlidePage, TipCard, WelcomeFooter } from "~/components/maps/shared/WelcomeDialogParts";
@@ -44,32 +44,32 @@ interface MapWelcomeModalProps {
 const TIPS = [
   {
     icon: Globe,
-    title: "Select a Nation",
+    title: "Select a nation",
     description:
       "Click any country to view its profile: territory, provinces, neighbors and demographics. Each nation links to its full wiki entry.",
   },
   {
     icon: Layers,
-    title: "Examine the Geography",
+    title: "Examine the geography",
     description:
       "Use the layer panel to switch between political borders, climate zones, elevation, and river systems.",
   },
   {
     icon: MapPin,
-    title: "Inspect Any Location",
+    title: "Inspect any location",
     description:
       "Activate the pin tool and drop it anywhere. Get a full readout: elevation, climate, controlling nation and nearby points of interest.",
   },
   {
     icon: Ruler,
-    title: "Measure the World",
+    title: "Measure the world",
     description:
       "Use the ruler to calculate distance between any two points. Plan supply lines, estimate travel time, or size up a rival's borders.",
   },
 ];
 
 const SHORTCUTS = [
-  { keys: ["Ctrl", "K"], action: "Open search" },
+  { keys: ["Mod", "K"], action: "Open search" }, // Mod: ⌘ on Apple platforms, Ctrl elsewhere
   { keys: ["+", "−"], action: "Zoom in / out" },
   { keys: ["R"], action: "Reset view" },
   { keys: ["G"], action: "Toggle globe/flat" },
@@ -80,6 +80,7 @@ const TOTAL_PAGES = 2; // Tips page + Shortcuts page
 
 /** Shortcuts page. */
 function ShortcutsPage() {
+  const mod = isApplePlatform() ? "⌘" : "Ctrl";
   return (
     <SlidePage from="right">
       <h3 className="text-label text-headline mb-3 flex items-center gap-2">
@@ -99,7 +100,7 @@ function ShortcutsPage() {
                   key={k}
                   className="bg-fill-3 text-label border-separator text-footnote rounded-control-sm inline-flex h-5 min-w-[22px] items-center justify-center border px-2 tabular-nums"
                 >
-                  {k}
+                  {k === "Mod" ? mod : k}
                 </kbd>
               ))}
             </div>
@@ -138,7 +139,7 @@ function useIxnayClockNote(): { today: string; pace: string } {
     [clock]
   );
   const multiplier = clock?.multiplier ?? 2;
-  return { today, pace: multiplier === 0 ? "is paused" : `moves at ${multiplier}x real time` };
+  return { today, pace: multiplier === 0 ? "is paused" : `moves at ${multiplier}× real time` };
 }
 
 function WorldNotes() {
@@ -235,20 +236,24 @@ export function MapWelcomeModal({
 
   return (
     <Dialog open={show} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="rounded-card gap-0 overflow-hidden p-0 sm:max-w-lg">
+      {/* It opens by itself: focus the dialog, not its first link, so no focus ring shows until the viewer tabs */}
+      <DialogContent
+        className="rounded-card gap-0 overflow-hidden p-0 sm:max-w-lg"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.focus();
+        }}
+      >
         <DialogHeader className="flex-row items-center justify-between gap-3 px-6 pt-6 pr-12 pb-4 text-left">
           <div className="flex items-center gap-3">
             <Globe className="text-tint h-6 w-6 shrink-0" aria-hidden />
             <div>
-              <DialogTitle>Welcome to IxMaps</DialogTitle>
+              <DialogTitle>Welcome to IxWorld</DialogTitle>
               <DialogDescription className="text-footnote">
-                Explore an interactive & collaborative worldbuilding map
+                Explore an interactive, collaborative worldbuilding map
               </DialogDescription>
             </div>
           </div>
-          <Badge variant="default" className="tabular-nums">
-            v{IXWORLD_VERSION}
-          </Badge>
         </DialogHeader>
 
         <div className="px-6 pb-2">

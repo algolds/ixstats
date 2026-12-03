@@ -38,9 +38,6 @@ jest.mock("~/hooks/useSoundSettings", () => ({ useSoundSettings: () => ({}) }));
 jest.mock("~/hooks/useNotify", () => ({ useNotify: () => ({}) }));
 jest.mock("~/hooks/usePermissions", () => ({ useCanOpenAdmin: () => false }));
 jest.mock("~/hooks/useContextHour", () => ({ useContextHour: () => 9 }));
-jest.mock("~/hooks/useMessageUnreadCount", () => ({
-  useMessageUnreadCount: () => ({ totalUnread: 0 }),
-}));
 jest.mock("~/components/wiki-os/shared/WikiContext", () => ({
   useWikiContext: () => ({
     activeSectionId: null,

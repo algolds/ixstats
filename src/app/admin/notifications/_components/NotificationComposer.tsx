@@ -553,7 +553,7 @@ export function NotificationComposer() {
             {form.mode === "platform_alert" && (
               <div className="rounded-row border-red/30 bg-red/[0.06] border p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-eyebrow text-red flex items-center gap-2">
+                  <span className="text-subhead text-red flex items-center gap-2 font-medium">
                     <Shield className="h-3 w-3" />
                     {form.level} Priority Alert
                   </span>
@@ -569,7 +569,7 @@ export function NotificationComposer() {
             {form.mode === "system_message" && (
               <div className="rounded-row border-yellow/30 bg-yellow/[0.06] border p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-eyebrow text-yellow flex items-center gap-2">
+                  <span className="text-subhead text-yellow flex items-center gap-2 font-medium">
                     <Crown className="h-3 w-3" />
                     System Dispatch • {form.category}
                   </span>
@@ -592,7 +592,7 @@ export function NotificationComposer() {
             {form.mode === "direct_message" && (
               <div className="rounded-row border-indigo/30 bg-indigo/[0.06] border p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-eyebrow text-indigo flex items-center gap-2">
+                  <span className="text-subhead text-indigo flex items-center gap-2 font-medium">
                     <Globe className="h-3 w-3" />
                     {form.classification}
                     {" // "}

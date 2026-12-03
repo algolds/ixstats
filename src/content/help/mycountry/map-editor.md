@@ -8,7 +8,7 @@ prevLabel: The Country Editor
 
 ## What the map editor is for
 
-The map editor lets you fill in your own nation on the world map: cities, provinces and other subdivisions, points of interest, named peaks, rivers and lakes, map labels, story pins and transport routes. You can open it in place on [IxMaps](/maps), or full-screen at [/mycountry/map-editor](/mycountry/map-editor) (also linked from the **Editor** toggle and the **Territory** card in MyCountry).
+The map editor lets you fill in your own nation on the world map: cities, provinces and other subdivisions, points of interest, named peaks, rivers and lakes, map labels, story pins and transport routes. You can open it in place on [IxWorld](/maps), or full-screen at [/mycountry/map-editor](/mycountry/map-editor) (also linked from the **Editor** toggle and the **Territory** card in MyCountry).
 
 You can only edit the nation you own. National borders and coastlines are maintained by the map admins.
 

@@ -1,14 +1,14 @@
 ---
-title: IxMaps: The World Map
+title: IxWorld: The world map
 description: Explore the globe, switch overlays, and find any nation.
 badge: The World
 nextHref: /help/world/realms
 nextLabel: Realms & Claiming a Nation
 ---
 
-## What IxMaps is
+## What IxWorld is
 
-[IxMaps](/maps) is the interactive map of Ixnay. Zoomed out it is a globe; as you zoom in it flattens into a regular map. Every nation has territory on it, and you can open the map for another realm from that realm's page (see [Realms & Claiming a Nation](/help/world/realms)).
+[IxWorld](/maps) is the interactive map of Ixnay. Zoomed out it is a globe; as you zoom in it flattens into a regular map. Every nation has territory on it, and you can open the map for another realm from that realm's page (see [Realms & Claiming a Nation](/help/world/realms)).
 
 ## Finding a nation
 
@@ -18,24 +18,24 @@ nextLabel: Realms & Claiming a Nation
 
 ## Overlays
 
-Colour overlays shade every nation by one measure, and only one of them is on at a time. Open **Layers** in the top-left toolbar to switch them, and read the legend in the bottom-left corner.
+Colour overlays shade every nation by one measure, and only one of them is on at a time. Open **Analytics** in the top-left toolbar to switch them, and read the legend in the bottom-left corner.
 
 | Overlay | What it shows |
 | --- | --- |
-| Wealth Map | GDP per capita |
-| Population Density | Sparse to dense |
-| Economic Tier | Nations shaded by economic tier |
-| Economic Vitality | Overall economic health |
-| Health Map | National health |
-| Trade Balance | Surplus to deficit |
-| Canon Density | How densely a nation is covered by canon stories |
-| Crisis Hotspots | An estimated crisis risk from geography, not a list of live crises |
-| Diplomatic Network | Friendly, neutral and hostile relationships |
-| Transport Routes | Rail, highways, roads and shipping |
+| Wealth map | GDP per capita |
+| Population density | Sparse to dense |
+| Economic tier | Nations shaded by economic tier |
+| Economic vitality | Overall economic health |
+| Health map | National health |
+| Trade balance | Surplus to deficit |
+| Canon density | How densely a nation is covered by canon stories |
+| Crisis hotspots | An estimated crisis risk from geography, not a list of live crises |
+| Diplomatic network | Friendly, neutral and hostile relationships |
+| Transport routes | Rail, highways, roads and shipping |
 
 ## Tools and shortcuts
 
-The map has a **Measure** tool (M) for point-to-point distance and a **Pin** tool for point info. Pan with the arrow keys or WASD, zoom with + and -, press R to reset the view, P to cycle the projection and ? for the full shortcut list. Shortcuts are ignored while you are typing.
+The map has a **Measure** tool (M) for point-to-point distance and a **Pin** tool for point info. Pan with the arrow keys or WASD, zoom with + and -, press R to reset the view, P to cycle the projection and ? for the full shortcut list. The projection and 3D terrain are also under **Settings** in the island at the top of the screen. Shortcuts are ignored while you are typing.
 
 ## The timeline
 

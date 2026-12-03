@@ -26,7 +26,6 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { WikiLinkButton } from "~/components/maps/shared/WikiLinkButton";
 import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { FACET_PROSE } from "~/components/maps/shared/facet-prose";
 import { cn } from "~/lib/utils/cn";
 import { Card } from "~/components/ui/card";
@@ -87,9 +86,9 @@ function StoryGallery({
   ];
   return (
     <div>
-      <Eyebrow className="mb-2 flex items-center gap-1">
-        <Eye className="h-3 w-3" aria-hidden /> Gallery
-      </Eyebrow>
+      <h3 className="text-subhead text-label-secondary mb-2 flex items-center gap-2">
+        <Eye className="size-3.5" aria-hidden /> Gallery
+      </h3>
       <div className="flex gap-2 overflow-x-auto pb-2">
         {items.map((item) => (
           <button
@@ -166,10 +165,10 @@ function StoryPinHeader({
 function WikiIntroCard({ intro, wikiUrl }: { intro: string; wikiUrl: string | null | undefined }) {
   return (
     <Card variant="well" className="p-4">
-      <Eyebrow className="mb-2 flex items-center gap-2">
-        <BookOpen className="h-3.5 w-3.5" aria-hidden />
+      <h3 className="text-subhead text-label-secondary mb-2 flex items-center gap-2">
+        <BookOpen className="size-3.5" aria-hidden />
         From the wiki
-      </Eyebrow>
+      </h3>
       <p className="text-label text-footnote leading-relaxed">{intro}</p>
       {wikiUrl && (
         <WikiLinkButton url={wikiUrl} externalIcon variant="link" size="xs" className="mt-1 px-0">
@@ -205,7 +204,7 @@ function StoryPinSidebar({
 
       {relatedPins && relatedPins.length > 0 && (
         <div>
-          <Eyebrow className="mb-2 block">Related events</Eyebrow>
+          <h3 className="text-subhead text-label-secondary mb-2">Related events</h3>
           <div className="space-y-2">
             {relatedPins.slice(0, 5).map((rp) => (
               <RelatedPinCard key={rp.id} pin={rp} onNavigate={onNavigate} />

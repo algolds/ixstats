@@ -19,7 +19,6 @@ import { REDUCED_MOTION_FADE, springSmooth, tweenExit } from "~/lib/design/motio
 import { useFacetReducedMotion } from "~/components/providers/FacetMotionConfig";
 import { FacetMaterial } from "~/components/ui/facet";
 import { focusRing } from "~/components/ui/button";
-import { useHaloMaterial } from "../halo-material";
 import { HaloWell } from "./shared/HaloViewParts";
 
 /**
@@ -60,7 +59,6 @@ export interface NavTrayProps {
 
 export function NavTray({ isOpen, onClose, apps }: NavTrayProps) {
   const pathname = usePathname();
-  const material = useHaloMaterial();
   const normalized = stripBasePath(pathname || "/");
   const trayRef = React.useRef<HTMLDivElement>(null);
   const reduceMotion = useFacetReducedMotion();
@@ -96,7 +94,7 @@ export function NavTray({ isOpen, onClose, apps }: NavTrayProps) {
           key="nav-tray"
           ref={trayRef}
           aria-label="Quick navigation"
-          className="z-popover pointer-events-auto absolute top-full left-1/2 mt-3 w-[280px] -translate-x-1/2"
+          className="z-popover pointer-events-auto absolute top-full left-1/2 mt-3 w-[304px] -translate-x-1/2"
           initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }}
           animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
           exit={
@@ -106,14 +104,11 @@ export function NavTray({ isOpen, onClose, apps }: NavTrayProps) {
           }
           transition={reduceMotion ? REDUCED_MOTION_FADE : springSmooth}
         >
-          {/* The island's material: Lens, frosted so app names hold over the page (Chrome for the comparison). */}
+          {/* The island's material: Lens, frosted so app names hold over the page. */}
           <FacetMaterial
-            layer={material === "lens" ? "lens" : "chrome"}
+            layer="lens"
             data-expanded="true"
-            className={cn(
-              "rounded-sheet isolate space-y-2 overflow-hidden p-2",
-              material === "lens" && "facet-lens-frosted"
-            )}
+            className="facet-lens-frosted rounded-sheet isolate space-y-2 overflow-hidden p-2"
           >
             {/* Primary nav grid */}
             <HaloWell className="grid grid-cols-2 gap-1 p-1.5">
@@ -141,35 +136,20 @@ export function NavTray({ isOpen, onClose, apps }: NavTrayProps) {
                           : "text-label-secondary hover:bg-fill-4 hover:text-label"
                       }`}
                     >
+                      {/* Every app wears its own tint (the link's data-app), stronger when it is the current one */}
                       <div
-                        className={`rounded-control-sm duration-fast flex size-8 shrink-0 items-center justify-center transition-colors ${
-                          active ? "" : "bg-fill-4 group-hover:bg-fill-3"
+                        aria-hidden="true"
+                        className={`rounded-control-sm duration-fast text-tint flex size-8 shrink-0 items-center justify-center transition-colors ${
+                          active ? "bg-tint/20" : "bg-tint/10 group-hover:bg-tint/15"
                         }`}
-                        style={
-                          active
-                            ? {
-                                backgroundColor: "color-mix(in srgb, var(--tint) 19%, transparent)",
-                              }
-                            : undefined
-                        }
                       >
-                        <div
-                          aria-hidden="true"
-                          className="flex items-center justify-center"
-                          style={active ? { color: "var(--tint)" } : undefined}
-                        >
-                          <Icon className="size-4" />
-                        </div>
+                        <Icon className="size-4" />
                       </div>
                       <PreText className="text-caption font-medium" whiteSpace="nowrap">
                         {item.label}
                       </PreText>
                       {active && (
-                        <div
-                          aria-hidden="true"
-                          className="ml-auto size-1.5 rounded-full"
-                          style={{ backgroundColor: "var(--tint)" }}
-                        />
+                        <div aria-hidden="true" className="bg-tint ml-auto size-1.5 rounded-full" />
                       )}
                     </Link>
                   </motion.div>

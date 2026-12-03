@@ -8,10 +8,13 @@ import { WikiHtmlContent } from "~/components/wiki-os/reader/WikiLinkPreview";
 import { Button } from "~/components/ui/button";
 import { WikiLinkButton } from "~/components/maps/shared/WikiLinkButton";
 import type { SelectedCountry } from "../IxWorldMap";
+import type { useCountryInfoPanelState } from "../hooks/useCountryInfoPanelState";
+
+type PanelState = ReturnType<typeof useCountryInfoPanelState>;
 
 interface UnclaimedTerritoryViewProps {
   country: SelectedCountry;
-  wikiRichIntro: any;
+  wikiRichIntro: PanelState["wikiRichIntro"];
   introExpanded: boolean;
   setIntroExpanded: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -28,6 +31,7 @@ export function UnclaimedTerritoryView({
         <div className="mb-3 space-y-2">
           {wikiRichIntro.paragraphs.slice(0, introExpanded ? 5 : 1).map((p: string, i: number) => (
             <WikiHtmlContent
+              redLinks="text"
               key={i}
               as="p"
               className="text-label-secondary text-footnote leading-relaxed"

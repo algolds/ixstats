@@ -2,7 +2,6 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { AccountView } from "~/components/halo/views/account/AccountView";
-import { setHaloMaterial } from "~/components/halo/halo-material";
 import { saveDraft } from "~/lib/wiki-os/editor/draft-store";
 
 const mockPush = jest.fn();
@@ -103,7 +102,6 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
-  setHaloMaterial("lens");
   mockPassportCardQuery.mockReturnValue({ data: sampleCard, isLoading: false });
   mockMyNationsQuery.mockReturnValue({ data: { activeCountryId: "c1", realms: [] } });
   mockCountryBasicQuery.mockReturnValue({
@@ -349,8 +347,7 @@ describe("PassportSide", () => {
     expect(mockPush).toHaveBeenCalledWith("/vault");
     unmount();
 
-    // Base role ("Member", level 100) gets no role badge; Passport keeps its Lens surface across material modes.
-    setHaloMaterial("chrome");
+    // Base role ("Member", level 100) gets no role badge; Passport keeps its Lens surface.
     mockProfileQuery.mockReturnValue({
       data: {
         countryId: "c1",

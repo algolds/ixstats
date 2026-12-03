@@ -98,7 +98,7 @@ export function FacetMobileCard<T extends Record<string, any>>({
               col.mobileLabel || (typeof col.header === "string" ? col.header : col.key);
             return (
               <div key={col.key} className="flex min-w-0 flex-col gap-0.5">
-                <dt className="text-eyebrow text-label-secondary truncate">{label}</dt>
+                <dt className="text-caption text-label-secondary truncate">{label}</dt>
                 <dd
                   className={cn(
                     "text-footnote text-label truncate font-medium tabular-nums",

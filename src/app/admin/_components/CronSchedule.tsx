@@ -1,7 +1,6 @@
 import * as React from "react";
 import { format } from "date-fns";
 import { cn } from "~/lib/utils";
-import { Eyebrow } from "~/components/ui/eyebrow";
 
 const FIELD_NAMES = ["Minute", "Hour", "Day (Month)", "Month", "Day (Week)"] as const;
 const FIELD_RANGES: [number, number][] = [
@@ -233,7 +232,7 @@ function CronSchedule({
 
           return (
             <div key={FIELD_NAMES[i]} className="flex flex-col items-center gap-2 px-2 py-3">
-              <Eyebrow>{FIELD_NAMES[i]}</Eyebrow>
+              <span className="text-caption text-label-secondary">{FIELD_NAMES[i]}</span>
               <span className="text-label text-headline tabular-nums">{field}</span>
               <span className="text-label-secondary text-footnote text-center">{description}</span>
             </div>
@@ -243,7 +242,7 @@ function CronSchedule({
 
       {nextRuns.length > 0 && (
         <div className="border-separator border-t px-4 py-3">
-          <p className="text-label-secondary text-eyebrow mb-2">
+          <p className="text-label-secondary text-caption mb-2">
             Next {nextRuns.length === 1 ? "run" : `${nextRuns.length} runs`}
           </p>
           <ol className="flex flex-col gap-1">

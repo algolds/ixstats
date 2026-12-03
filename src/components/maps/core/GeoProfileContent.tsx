@@ -2,10 +2,10 @@
 
 /** Geography tab of CountryInfoPanel: climate, elevation, hydrology, modifiers, resources and risk (CSS bars only). */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
-  Dashboard as Thermometer,
-  ModernTv as Mountain,
+  TemperatureHigh,
+  Triangle as Peak,
   StatUp as TrendingUp,
   StatDown as TrendingDown,
   Minus,
@@ -30,7 +30,6 @@ import {
   CLIMATE_TYPES,
 } from "~/lib/worldgen/climate-system";
 import { Badge } from "~/components/ui/badge";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { GeoProfileSkeleton } from "./components/GeoProfileSkeleton";
 import { Button } from "~/components/ui/button";
 import { Stat } from "~/components/ui/stat";
@@ -67,6 +66,16 @@ const RESOURCE_ICONS: Record<string, typeof Fish> = {
   agricultural: Wheat,
 };
 
+/** A section's title: the grouped-list header (FacetListSection's), not an eyebrow. */
+function SectionHeading({ icon: Icon, children }: { icon?: typeof Fish; children: ReactNode }) {
+  return (
+    <h3 className="text-subhead text-label-secondary flex items-center gap-2">
+      {Icon && <Icon aria-hidden className="size-3.5" />}
+      {children}
+    </h3>
+  );
+}
+
 const RISK_LABELS: Record<string, string> = {
   hurricane: "Hurricane",
   earthquake: "Earthquake",
@@ -77,16 +86,19 @@ const RISK_LABELS: Record<string, string> = {
   famine: "Famine",
 };
 
-function ModifierBadge({ label, value }: { label: string; value: number }) {
+/** `costs`: a rise is bad (a building cost), so it is red, not green. */
+function ModifierBadge({ label, value, costs = false }: { label: string; value: number; costs?: boolean }) {
   const isUp = value > 1.005;
   const isDown = value < 0.995;
-  const color = isUp ? "text-green" : isDown ? "text-destructive" : "text-label-secondary";
+  const good = costs ? isDown : isUp;
+  const bad = costs ? isUp : isDown;
+  const color = good ? "text-green" : bad ? "text-destructive" : "text-label-secondary";
   const Icon = isUp ? TrendingUp : isDown ? TrendingDown : Minus;
 
   return (
     <Badge variant="outline" className="gap-2 py-1">
       <span className="text-label-secondary">{label}</span>
-      <span className={`font-semibold tabular-nums ${color}`}>x{value.toFixed(2)}</span>
+      <span className={`font-semibold tabular-nums ${color}`}>×{value.toFixed(2)}</span>
       <Icon className={color} aria-hidden />
     </Badge>
   );
@@ -94,7 +106,7 @@ function ModifierBadge({ label, value }: { label: string; value: number }) {
 
 function RiskBadge({ type, score }: { type: string; score: number }) {
   const label = RISK_LABELS[type] ?? type;
-  const level = score >= 0.6 ? "High" : score >= 0.3 ? "Med" : "Low";
+  const level = score >= 0.6 ? "High" : score >= 0.3 ? "Medium" : "Low";
   const color =
     score >= 0.6
       ? "border-destructive/30 text-destructive"
@@ -128,7 +140,7 @@ function ZoneLegendRow({ row }: { row: ZoneRow }) {
   return (
     <>
       <ZoneSwatch color={row.color} />
-      <span className="text-label flex-1 truncate">{row.label}</span>
+      <span className="text-label flex-1 truncate text-left">{row.label}</span>
       <span className="text-label font-medium tabular-nums">{row.percentArea}%</span>
       {row.detail && <span className="text-label-secondary tabular-nums">{row.detail}</span>}
     </>
@@ -153,7 +165,7 @@ function ZoneSection({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <Eyebrow>{title}</Eyebrow>
+        <SectionHeading>{title}</SectionHeading>
         {rows.length > 1 && (
           <span className="text-label-secondary text-footnote">{rows.length} zones</span>
         )}
@@ -259,66 +271,69 @@ export function GeoProfileContent({ countryId }: GeoProfileContentProps) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2">
         <Card className="px-3 py-2">
-          <Eyebrow className="flex items-center gap-2">
-            <Wheat className="h-3 w-3" />
-            Arable land
-          </Eyebrow>
-          <div
-            className={`text-headline mt-0.5 ${
-              profile.derived.arableLandPercent > 50
-                ? "text-green"
-                : profile.derived.arableLandPercent > 20
-                  ? "text-yellow"
-                  : "text-destructive"
-            }`}
-          >
-            {profile.derived.arableLandPercent}%
-          </div>
-        </Card>
-
-        <Card className="px-3 py-2">
-          <Eyebrow className="flex items-center gap-2">
-            <Anchor className="h-3 w-3" />
-            {profile.derived.isIsland
-              ? "Island"
-              : profile.derived.coastlineKm > 0
-                ? "Coastal"
-                : "Borders"}
-          </Eyebrow>
-          <div className="text-label text-headline mt-0.5">
-            {profile.derived.coastlineKm > 0 ? (
-              <span>{profile.derived.coastlineKm.toLocaleString()} km coast</span>
-            ) : (
-              <span className="text-yellow">{profile.neighbors?.length ?? 0} neighbors</span>
-            )}
-          </div>
-        </Card>
-
-        <Card className="px-3 py-2">
           <Stat
             size="sm"
-            label="Mean temp"
-            value={<>{profile.climate.estMeanTempC}°C</>}
-            icon={<Thermometer className="size-3.5" />}
+            label="Arable land"
+            value={
+              <span
+                className={
+                  profile.derived.arableLandPercent > 50
+                    ? "text-green"
+                    : profile.derived.arableLandPercent > 20
+                      ? "text-yellow"
+                      : "text-destructive"
+                }
+              >
+                {profile.derived.arableLandPercent}%
+              </span>
+            }
+            icon={<Wheat className="size-3.5" />}
           />
         </Card>
 
         <Card className="px-3 py-2">
           <Stat
             size="sm"
-            label="Mean elev"
-            value={elevationZones.length > 0 ? <>{profile.elevation.meanElev}m</> : "No data"}
-            icon={<Mountain className="size-3.5" />}
+            label={
+              profile.derived.coastlineKm > 0
+                ? profile.derived.isIsland
+                  ? "Island coastline"
+                  : "Coastline"
+                : "Landlocked"
+            }
+            value={
+              profile.derived.coastlineKm > 0
+                ? `${profile.derived.coastlineKm.toLocaleString()} km`
+                : `${profile.neighbors?.length ?? 0} neighbours`
+            }
+            icon={<Anchor className="size-3.5" />}
+          />
+        </Card>
+
+        <Card className="px-3 py-2">
+          <Stat
+            size="sm"
+            label="Mean temperature"
+            value={<>{profile.climate.estMeanTempC}°C</>}
+            icon={<TemperatureHigh className="size-3.5" />}
+          />
+        </Card>
+
+        <Card className="px-3 py-2">
+          <Stat
+            size="sm"
+            label="Mean elevation"
+            value={
+              elevationZones.length > 0 ? `${profile.elevation.meanElev.toLocaleString()} m` : "No data"
+            }
+            icon={<Peak className="size-3.5" />}
           />
         </Card>
       </div>
 
       {profile.neighbors && profile.neighbors.length > 0 && (
         <div>
-          <Eyebrow>
-            <MapPin className="mr-1 inline h-3 w-3" />
-            Borders ({profile.neighbors.length})
-          </Eyebrow>
+          <SectionHeading icon={MapPin}>Borders ({profile.neighbors.length})</SectionHeading>
           <div className="mt-1 flex flex-wrap gap-1">
             {profile.neighbors.map(
               (n: { id: string; name: string; slug: string | null; sharedBorderKm: number }) => (
@@ -359,7 +374,7 @@ export function GeoProfileContent({ countryId }: GeoProfileContentProps) {
             label: z.name,
             percentArea: z.percentArea,
             color: getElevationColor(z.name),
-            detail: `${z.minElev}–${z.maxElev}m`,
+            detail: `${z.minElev.toLocaleString()}–${z.maxElev.toLocaleString()} m`,
           }))}
           dominantIndex={elevationZones.reduce(
             (best, z, i) => (z.areaSqKm > elevationZones[best]!.areaSqKm ? i : best),
@@ -371,22 +386,22 @@ export function GeoProfileContent({ countryId }: GeoProfileContentProps) {
       <div className="text-footnote flex flex-wrap gap-x-4 gap-y-0.5">
         <span className="text-label-secondary">
           {profile.hydro.riverCount} rivers · {profile.hydro.lakeCount} lakes ·{" "}
-          {profile.climate.estAnnualPrecipMm} mm/yr precip
+          {profile.climate.estAnnualPrecipMm.toLocaleString()} mm of rain a year
         </span>
       </div>
 
       <div>
-        <Eyebrow>Geographic modifiers</Eyebrow>
+        <SectionHeading>Geographic modifiers</SectionHeading>
         <div className="mt-2 flex flex-wrap gap-2">
           <ModifierBadge label="GDP" value={profile.economic.gdpModifier} />
           <ModifierBadge label="Trade" value={profile.economic.tradeModifier} />
-          <ModifierBadge label="Infra" value={profile.economic.infraCostModifier} />
+          <ModifierBadge label="Building costs" value={profile.economic.infraCostModifier} costs />
         </div>
       </div>
 
       {resources && resources.length > 0 && (
         <div>
-          <Eyebrow>Resources ({resources.length})</Eyebrow>
+          <SectionHeading>Resources ({resources.length})</SectionHeading>
           <div className="mt-2 space-y-1">
             {resources.map((r) => {
               const Icon = RESOURCE_ICONS[r.resourceType] ?? Gem;
@@ -424,10 +439,7 @@ export function GeoProfileContent({ countryId }: GeoProfileContentProps) {
 
       {topRisks.length > 0 && (
         <div>
-          <Eyebrow className="flex items-center gap-2">
-            <AlertTriangle className="h-3 w-3" />
-            Risk profile
-          </Eyebrow>
+          <SectionHeading icon={AlertTriangle}>Risk profile</SectionHeading>
           <div className="mt-2 flex flex-wrap gap-1">
             {topRisks.map(([type, score]) => (
               <RiskBadge key={type} type={type} score={score} />
@@ -439,7 +451,7 @@ export function GeoProfileContent({ countryId }: GeoProfileContentProps) {
       <div className="text-label-secondary border-separator text-footnote flex flex-wrap gap-x-4 gap-y-0.5 border-t pt-2">
         <span>{profile.area.areaKm2.toLocaleString()} km²</span>
         <span>
-          {profile.area.nsSpanKm} x {profile.area.ewSpanKm} km
+          {profile.area.nsSpanKm.toLocaleString()} × {profile.area.ewSpanKm.toLocaleString()} km
         </span>
       </div>
     </div>

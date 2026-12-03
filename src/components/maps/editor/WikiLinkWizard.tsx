@@ -6,7 +6,6 @@
  * but disabled, and a search in it says why instead of "no pages".
  */
 
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { Button } from "~/components/ui/button";
 import { useState } from "react";
 import {
@@ -130,7 +129,7 @@ function InfoboxCard({
 
       {infobox?.hasInfobox && (
         <>
-          <Eyebrow className="block">{infobox.templateName}</Eyebrow>
+          <span className="text-footnote text-label-secondary block">{infobox.templateName}</span>
           <div className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">
             {infobox.fields
               .filter((f) => f.cleanValue && f.fieldType !== "unknown")

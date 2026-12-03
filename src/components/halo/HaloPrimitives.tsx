@@ -15,7 +15,6 @@ import { cn } from "~/lib/utils/cn";
 import { REDUCED_MOTION_FADE, springSnappy, tweenExit } from "~/lib/design/motion";
 import { useFacetReducedMotion } from "~/components/providers/FacetMotionConfig";
 import { usePlayAsTarget } from "~/hooks/usePlayAsTarget";
-import { ISLAND_MATERIAL, useHaloMaterial } from "./halo-material";
 import { type SizePresets, type Preset, SIZE_PRESETS, DynamicIslandSizePresets } from "./presets";
 
 // The island morphs with the snappy spring: it answers a press directly, at the same settle
@@ -102,7 +101,6 @@ const DynamicIslandContent = ({
 
   const isImpersonating = usePlayAsTarget() !== "";
   const reduceMotion = useFacetReducedMotion();
-  const material = useHaloMaterial();
   const islandRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -122,11 +120,10 @@ const DynamicIslandContent = ({
         }}
         data-expanded={!isCompact ? "true" : undefined}
         data-reduced-motion={reduceMotion ? "true" : undefined}
-        data-material={material}
         // Halo is Facet's one Chrome surface made of Lens: liquid glass refracting the page, frosted so text
-        // holds over anything. Sections inside sit on solid wells. (`chrome` is the admins' comparison.)
+        // holds over anything. Sections inside sit on solid wells.
         className={cn(
-          ISLAND_MATERIAL[material],
+          "facet-lens facet-lens-frosted",
           "relative mx-auto items-center justify-center text-center",
           isImpersonating && "ring-destructive ring-2"
         )}

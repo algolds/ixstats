@@ -90,6 +90,6 @@ The geo API is split into **6 router namespaces** (91 procedures across 36 files
 
 > Note: the old single `geo.ts` router was split into the six `geo*` sub-routers above (May 2026 deduplication), and plan 312 (September 2026) deleted zero-caller procedures; counts are as of 2026-09-29. Related routers outside `geo/`: `countryGeo`, `transport`, `realms`.
 
-## Standalone IxMaps deployment
+## Standalone IxWorld deployment
 
-The same code is deployed standalone as **IxMaps** at **maps.ixwiki.com** (port 3002, empty base path). It uses one shared Next.js build that serves both the full app and the maps-only site, switching on hostname (`standalone-detection.ts`). Deployment is handled by `scripts/deploy-ixworld.sh` with PM2 config `ecosystem.ixworld.config.cjs` (server-local, gitignored).
+The same code is deployed standalone as **IxWorld** at **maps.ixwiki.com** (port 3002, empty base path). It uses one shared Next.js build that serves both the full app and the maps-only site, switching on hostname (`standalone-detection.ts`). Deployment is handled by `scripts/deploy-ixworld.sh` with PM2 config `ecosystem.ixworld.config.cjs` (server-local, gitignored).

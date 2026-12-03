@@ -14,7 +14,6 @@ import {
 } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { FacetMaterial } from "~/components/ui/facet";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { cn } from "~/lib/utils/cn";
@@ -24,8 +23,6 @@ import { overlaysByCategory } from "~/lib/maps/overlay-registry";
 import { rasterLegendPath } from "~/lib/maps/raster-tiles";
 import { withBasePath } from "~/lib/base-path";
 import type { OverlayVisibility } from "./IxWorldMap";
-import type { ProjectionMode } from "~/lib/maps/map-config";
-import { MapSettingsPopover } from "./components/MapSettingsPopover";
 import type { RasterSelection } from "./hooks/useRealmMapDisplay";
 
 /** A realm's raster art switches: one base map (or none) and the overlays. */
@@ -69,11 +66,6 @@ interface MapControlsProps {
   climateKey?: ClimateKey | null;
   /** The realm's raster art switches, when it has any. */
   raster?: RasterControls;
-  /** Projection, for the settings popover (absent: no settings button). */
-  projectionMode?: ProjectionMode;
-  onProjectionChange?: (mode: ProjectionMode) => void;
-  /** The realm has an elevation model: the settings offer 3D terrain. */
-  hasTerrain?: boolean;
 }
 
 const TOGGLEABLE_LAYERS: MapLayerType[] = ["political", "climate", "rivers", "lakes", "icecaps"];
@@ -131,9 +123,6 @@ export function MapControls({
   layerTypes,
   climateKey,
   raster,
-  projectionMode,
-  onProjectionChange,
-  hasTerrain = false,
 }: MapControlsProps) {
   const [openPanel, setOpenPanel] = useState<PanelId>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -248,14 +237,6 @@ export function MapControls({
             isActive={false}
             variant="default"
             onClick={onOpenWorldEditor}
-          />
-        )}
-
-        {projectionMode && onProjectionChange && (
-          <MapSettingsPopover
-            projectionMode={projectionMode}
-            onProjectionChange={onProjectionChange}
-            hasTerrain={hasTerrain}
           />
         )}
       </FacetMaterial>
@@ -485,7 +466,7 @@ function DropdownPanel({ children, label }: { children: React.ReactNode; label: 
 function PanelSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="[&+&]:border-separator [&+&]:mt-2 [&+&]:border-t [&+&]:pt-2">
-      <Eyebrow className="block px-2 pb-0.5">{title}</Eyebrow>
+      <h3 className="text-subhead text-label-secondary px-2 pb-0.5">{title}</h3>
       {children}
     </div>
   );
@@ -540,7 +521,7 @@ function ToggleAllRow({
         <Eye className="text-label-secondary size-3.5" aria-hidden />
       )}
       <span className="text-label text-caption">
-        {anyFeatureOn ? "Hide All Markers" : "Show All Markers"}
+        {anyFeatureOn ? "Hide all markers" : "Show all markers"}
       </span>
     </Button>
   );

@@ -312,7 +312,7 @@ export function VaultStoreControl() {
                     <div className="flex gap-2">
                       <Badge
                         variant="outline"
-                        className={`text-eyebrow px-2 py-0 ${getQualityBadge(item.quality)}`}
+                        className={`text-caption px-2 py-0 ${getQualityBadge(item.quality)}`}
                       >
                         {item.quality}
                       </Badge>

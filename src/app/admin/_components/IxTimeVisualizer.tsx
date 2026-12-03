@@ -31,7 +31,6 @@ import { Switch } from "~/components/ui/switch";
 import { IxTime } from "~/lib/ixtime";
 import { IxTimeAccuracyVerifier, type TimeSimulationResult } from "~/lib/ixtime";
 import { IxTimeSyncManager, type MasterTimeState, type SyncStatus } from "~/lib/ixtime";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import {
   Table,
   TableHeader,
@@ -380,7 +379,7 @@ export function IxTimeVisualizer() {
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft className="text-blue h-4 w-4" />
-                <span className="text-label-secondary text-eyebrow">
+                <span className="text-label-secondary text-caption">
                   IRL / IxTime Date Converter
                 </span>
               </div>
@@ -441,7 +440,7 @@ export function IxTimeVisualizer() {
 
                 {converterResult && (
                   <div className="rounded-control-sm border-blue/20 bg-blue/5 mt-3 border px-3 py-2">
-                    <span className="text-label-secondary text-eyebrow">
+                    <span className="text-label-secondary text-caption">
                       {converterMode === "irl-to-ix" ? "IxTime Date:" : "IRL Date:"}
                     </span>
                     <div className="text-headline text-blue tabular-nums">{converterResult}</div>
@@ -535,7 +534,7 @@ export function IxTimeVisualizer() {
                 aria-expanded={showDiagnostics}
                 className="text-label-secondary hover:text-label w-full justify-between px-2 text-left"
               >
-                <span className="text-eyebrow">Diagnostics & testing</span>
+                <span className="text-subhead font-medium">Diagnostics & testing</span>
                 {showDiagnostics ? (
                   <ChevronUp aria-hidden className="h-4 w-4" />
                 ) : (
@@ -555,7 +554,7 @@ export function IxTimeVisualizer() {
                           <div className="text-title-2 tabular-nums">
                             {accuracyStatus.accuracy.toFixed(6)}%
                           </div>
-                          <div className="text-label-secondary text-eyebrow">Target: ≥99.9998%</div>
+                          <div className="text-label-secondary text-caption">Target: ≥99.9998%</div>
                         </div>
                         <div className="text-right">
                           <Badge
@@ -672,25 +671,25 @@ export function IxTimeVisualizer() {
                               <div className="text-headline text-green">
                                 {simulationResults.passedTests}
                               </div>
-                              <Eyebrow className="block">Passed</Eyebrow>
+                              <span className="text-caption text-label-secondary block">Passed</span>
                             </div>
                             <div>
                               <div className="text-headline text-red">
                                 {simulationResults.failedTests}
                               </div>
-                              <Eyebrow className="block">Failed</Eyebrow>
+                              <span className="text-caption text-label-secondary block">Failed</span>
                             </div>
                             <div>
                               <div className="text-headline tabular-nums">
                                 {simulationResults.overallAccuracy.toFixed(1)}%
                               </div>
-                              <Eyebrow className="block">Accuracy</Eyebrow>
+                              <span className="text-caption text-label-secondary block">Accuracy</span>
                             </div>
                             <div>
                               <div className="text-headline tabular-nums">
                                 {simulationResults.averageExecutionTime.toFixed(0)}ms
                               </div>
-                              <Eyebrow className="block">Avg time</Eyebrow>
+                              <span className="text-caption text-label-secondary block">Avg time</span>
                             </div>
                           </div>
                           {simulationResults.criticalIssues.length > 0 && (

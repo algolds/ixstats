@@ -125,9 +125,6 @@ jest.mock("~/components/shared/flags/UnifiedCountryFlag", () => ({
   UnifiedCountryFlag: () => null,
 }));
 jest.mock("~/hooks/useContextHour", () => ({ useContextHour: () => 9 }));
-jest.mock("~/hooks/useMessageUnreadCount", () => ({
-  useMessageUnreadCount: () => ({ totalUnread: 0 }),
-}));
 jest.mock("~/components/wiki-os/shared/WikiContext", () => ({
   useWikiContext: () => mockWikiContext,
 }));
@@ -400,7 +397,7 @@ describe("Sign-out button, chapter tick tooltips, and metric aria-pressed (Step 
     expect(signOutBtn.tagName).toBe("BUTTON");
   });
 
-  it("switches MyCountry and Passport sides via SegmentedControl with zero nested buttons, and gates Halo material to admins", async () => {
+  it("switches MyCountry and Passport sides via SegmentedControl with zero nested buttons, and Halo is always Lens", async () => {
     mockSignedIn = true;
     mockUserObj = { id: "u1", firstName: "Ada" };
     mockProfileData = {
@@ -425,16 +422,7 @@ describe("Sign-out button, chapter tick tooltips, and metric aria-pressed (Step 
     expect(container.querySelectorAll("button button")).toHaveLength(0);
     unmount();
 
-    // Non-admin does not see Halo material toggle in SettingsView
-    const { unmount: unmountSettings } = render(
-      <HaloProvider initialSize={SIZE_PRESETS.MEDIUM}>
-        <SettingsView onClose={jest.fn()} />
-      </HaloProvider>
-    );
-    expect(screen.queryByRole("radiogroup", { name: "Halo material" })).toBeNull();
-    unmountSettings();
-
-    // Admin sees Halo material toggle and can switch between Lens and Chrome + Lens
+    // The island is Lens for everyone, admins included: there is no material switch.
     mockCanOpenAdmin = true;
     const { container: haloContainer } = render(
       <HaloProvider initialSize={SIZE_PRESETS.MEDIUM}>
@@ -445,8 +433,7 @@ describe("Sign-out button, chapter tick tooltips, and metric aria-pressed (Step 
     );
     const island = haloContainer.querySelector("#dynamic-island-halo");
     expect(island?.className).toContain("facet-lens");
-    fireEvent.click(screen.getByRole("radio", { name: "Chrome, Lens inside" }));
-    expect(island?.className).toContain("facet-chrome");
+    expect(screen.queryByRole("radiogroup", { name: "Halo material" })).toBeNull();
   });
 
   it("renders WikiNarratorPlayer chapter ticks as labelled buttons without custom hover span", () => {

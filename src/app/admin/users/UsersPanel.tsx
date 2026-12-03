@@ -152,7 +152,7 @@ export function UsersPanel() {
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-eyebrow text-red">Active admin impersonation session</span>
+                <h3 className="text-subhead text-red font-medium">Active admin impersonation session</h3>
                 <Badge variant="destructive">Playing as</Badge>
               </div>
               <p className="text-footnote text-label mt-0.5">

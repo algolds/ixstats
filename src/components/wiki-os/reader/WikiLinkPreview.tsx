@@ -42,6 +42,8 @@ interface WikiHtmlContentProps {
   className?: string;
   /** HTML tag to use for wrapper */
   as?: "div" | "p" | "span";
+  /** "text": links to missing pages read as plain text (a compact preview, as Wikipedia's mobile reader does). */
+  redLinks?: "link" | "text";
 }
 
 const parseStyleString = (styleStr: string): Record<string, string> => {
@@ -68,6 +70,13 @@ const STRICT_TABLE_ELEMENTS = new Set([
 ]);
 
 const NO_MISSING_PAGES: ReadonlySet<string> = new Set();
+
+/** How wiki links render: the titles found missing, and whether a missing one is a red link or plain text. */
+interface LinkRendering {
+  missing: ReadonlySet<string>;
+  redLinksAsText?: boolean;
+}
+const NO_LINK_RENDERING: LinkRendering = { missing: NO_MISSING_PAGES };
 const RED_LINK_CLASS =
   "text-destructive underline decoration-destructive/30 transition-colors hover:decoration-destructive";
 
@@ -103,11 +112,12 @@ function collectWikiLinkTitles(root: Element): string[] {
 function renderWikiLink(
   element: HTMLElement,
   index: number,
-  missing: ReadonlySet<string>
+  links: LinkRendering
 ): React.ReactNode {
   const href = element.getAttribute("href") || "";
   const title = wikiLinkTitle(href);
-  const isRedLink = title !== null && missing.has(title);
+  const isRedLink = title !== null && links.missing.has(title);
+  if (isRedLink && links.redLinksAsText) return <span key={index}>{renderChildren(element, links)}</span>;
   const className = isRedLink
     ? RED_LINK_CLASS
     : element.className ||
@@ -121,14 +131,14 @@ function renderWikiLink(
       title={isRedLink ? `${title} (page does not exist)` : undefined}
     >
       {Array.from(element.childNodes).map((child, childIdx) =>
-        domNodeToReact(child, childIdx, missing)
+        domNodeToReact(child, childIdx, links)
       )}
     </Link>
   );
 }
 
-const renderChildren = (element: HTMLElement, missing: ReadonlySet<string>) =>
-  Array.from(element.childNodes).map((child, childIdx) => domNodeToReact(child, childIdx, missing));
+const renderChildren = (element: HTMLElement, links: LinkRendering) =>
+  Array.from(element.childNodes).map((child, childIdx) => domNodeToReact(child, childIdx, links));
 
 const EMBED_CARD_CLASS =
   "rounded-card border-separator bg-fill-4 hover:border-separator flex items-center gap-4 border p-4 transition-[color,background-color,border-color,box-shadow,opacity,scale,translate] duration-200";
@@ -267,7 +277,7 @@ function elementProps(
 function domNodeToReact(
   node: Node,
   index: number,
-  missing: ReadonlySet<string> = NO_MISSING_PAGES
+  links: LinkRendering = NO_LINK_RENDERING
 ): React.ReactNode {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent;
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -284,7 +294,7 @@ function domNodeToReact(
   }
 
   if (tagName === "a") {
-    if (href.startsWith("/wiki/")) return renderWikiLink(element, index, missing);
+    if (href.startsWith("/wiki/")) return renderWikiLink(element, index, links);
 
     if (href.startsWith("/hashtags/")) {
       return (
@@ -293,7 +303,7 @@ function domNodeToReact(
           href={ixstatesLinkHref(href)}
           className={element.className || "text-tint cursor-pointer font-medium hover:underline"}
         >
-          {renderChildren(element, missing)}
+          {renderChildren(element, links)}
         </Link>
       );
     }
@@ -306,7 +316,7 @@ function domNodeToReact(
     if (href.startsWith("/") && !element.getAttribute("target")) {
       return (
         <Link key={index} href={ixstatesLinkHref(href)} className={element.className}>
-          {renderChildren(element, missing)}
+          {renderChildren(element, links)}
         </Link>
       );
     }
@@ -319,7 +329,7 @@ function domNodeToReact(
       (child) =>
         !dropWhitespaceText || child.nodeType !== Node.TEXT_NODE || child.textContent?.trim()
     )
-    .map((child, childIdx) => domNodeToReact(child, childIdx, missing))
+    .map((child, childIdx) => domNodeToReact(child, childIdx, links))
     .filter((child) => child !== null && child !== undefined);
 
   const props = elementProps(element, index);
@@ -588,7 +598,12 @@ function MentionPopover({
   );
 }
 
-export function WikiHtmlContent({ html, className = "", as: Tag = "div" }: WikiHtmlContentProps) {
+export function WikiHtmlContent({
+  html,
+  className = "",
+  as: Tag = "div",
+  redLinks = "link",
+}: WikiHtmlContentProps) {
   const isMounted = useHydrated();
   // the server's and the first client render's HTML: one object per string, or React 19 writes it again
   const rawMarkup = useHtmlMarkup(html);
@@ -619,13 +634,15 @@ export function WikiHtmlContent({ html, className = "", as: Tag = "div" }: WikiH
     if (!root) return null;
     try {
       return Array.from(root.childNodes)
-        .map((node, idx) => domNodeToReact(node, idx, missing))
+        .map((node, idx) =>
+          domNodeToReact(node, idx, { missing, redLinksAsText: redLinks === "text" })
+        )
         .filter((node) => node !== null && node !== undefined);
     } catch (err) {
       console.warn("Failed to render HTML in WikiHtmlContent:", err);
       return null;
     }
-  }, [root, missing]);
+  }, [root, missing, redLinks]);
 
   if (!isMounted || !parsedContent) {
     return <Tag className={className} dangerouslySetInnerHTML={rawMarkup} />;

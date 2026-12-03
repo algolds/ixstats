@@ -7,13 +7,15 @@ import { sanitizeWikiContent } from "~/lib/utils";
 import { WikiHtmlContent } from "~/components/wiki-os/reader/WikiLinkPreview";
 import { Button } from "~/components/ui/button";
 import { WikiAnchor, WikiLinkButton } from "~/components/maps/shared/WikiLinkButton";
-import { Eyebrow } from "~/components/ui/eyebrow";
 import { iiwikiImageSrc } from "~/lib/wiki-os/sister-media";
+import type { useCountryInfoPanelState } from "../hooks/useCountryInfoPanelState";
+
+type PanelState = ReturnType<typeof useCountryInfoPanelState>;
 
 interface CountryInfoTabProps {
-  wikiRichIntro: any;
-  wikiSections: any[];
-  wikiImages: any[];
+  wikiRichIntro: PanelState["wikiRichIntro"];
+  wikiSections: NonNullable<PanelState["wikiSections"]>;
+  wikiImages: NonNullable<PanelState["wikiImages"]>;
   displayName: string;
   introExpanded: boolean;
   setIntroExpanded: Dispatch<SetStateAction<boolean>>;
@@ -35,6 +37,7 @@ export function CountryInfoTab({
         <div className="space-y-2">
           {wikiRichIntro.paragraphs.slice(0, introExpanded ? 5 : 2).map((p: string, i: number) => (
             <WikiHtmlContent
+              redLinks="text"
               key={i}
               as="p"
               className="text-label-secondary text-footnote leading-relaxed"
@@ -57,10 +60,10 @@ export function CountryInfoTab({
 
       {wikiSections.length > 0 && (
         <div>
-          <Eyebrow className="flex items-center gap-2">
-            <BookOpen className="h-3 w-3" />
-            Table of contents ({wikiSections.filter((s) => s.level === 2).length})
-          </Eyebrow>
+          <h3 className="text-subhead text-label-secondary flex items-center gap-2">
+            <BookOpen aria-hidden className="size-3.5" />
+            Contents ({wikiSections.filter((s) => s.level === 2).length})
+          </h3>
           <div className="mt-2 space-y-1">
             {wikiSections
               .filter((s) => s.level <= 3)
@@ -100,10 +103,10 @@ export function CountryInfoTab({
 
       {wikiImages && wikiImages.length > 0 && (
         <div>
-          <Eyebrow className="flex items-center gap-2">
-            <ImageIcon className="h-3 w-3" />
+          <h3 className="text-subhead text-label-secondary flex items-center gap-2">
+            <ImageIcon aria-hidden className="size-3.5" />
             Media ({wikiImages.length})
-          </Eyebrow>
+          </h3>
           <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
             {wikiImages.slice(0, 12).map((img, i) => (
               <button

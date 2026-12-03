@@ -205,8 +205,8 @@ export const RostersInspectorNode = React.memo(function RostersInspectorNode({
             <Card className="border-yellow/20 bg-yellow/5 flex flex-col gap-6 py-6">
               <CardContent className="space-y-2 p-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-eyebrow text-yellow">Patron Saint Ritual (Cost: ₷100)</p>
-                  <Badge variant="warning">BLESSING BOOST: +5 ELO</Badge>
+                  <h4 className="text-subhead text-yellow font-medium">Patron saint ritual, ₷100</h4>
+                  <Badge variant="warning">Blessing boost: +5 Elo</Badge>
                 </div>
                 <div className="flex gap-2">
                   <ValueSelect
