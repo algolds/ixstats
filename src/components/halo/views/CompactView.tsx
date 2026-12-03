@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { HaloContainer } from "../HaloPrimitives";
 
 import { useToastQueueStore } from "~/stores/toastQueueStore";
-import { Search, Bell, Settings, ProfileCircle, ViewGrid } from "iconoir-react";
+import { Search, Bell, Settings, ProfileCircle } from "iconoir-react";
 import { HaloIconButton } from "./compact/HaloIconButton";
 import { isApplePlatform } from "~/lib/platform";
 import { NarratorProgress } from "./compact/NarratorProgress";
@@ -41,9 +41,6 @@ export function CompactView({
   pluginCenterActions,
   pluginActions,
   pluginBadge,
-  showNavTrayTrigger = false,
-  navTrayOpen = false,
-  onToggleNavTray,
 }: CompactViewProps) {
   const { user, isLoaded, isSignedIn } = useUser();
   const hasPluginCenter = Boolean(activePlugin && pluginCenter);
@@ -192,16 +189,6 @@ export function CompactView({
         {/* Right-Side Action Icons Group with Optional Narrator Progress Underneath */}
         <div className="relative flex shrink-0 flex-col items-center justify-center">
           <div className="flex items-center gap-0.5">
-            {showNavTrayTrigger && onToggleNavTray && (
-              <HaloIconButton
-                label="Apps"
-                icon={ViewGrid}
-                triggerFor="nav-tray"
-                expanded={navTrayOpen}
-                onClick={onToggleNavTray}
-              />
-            )}
-
             <HaloIconButton
               label="Search"
               icon={isNavLoading ? NavLoadingIcon : Search}

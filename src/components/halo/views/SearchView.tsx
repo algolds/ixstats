@@ -10,6 +10,7 @@ import { Badge, type BadgeVariant } from "~/components/ui/badge";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { Skeleton } from "~/components/ui/skeleton";
 import { HaloEmpty, HaloViewHeader, HaloWell } from "./shared/HaloViewParts";
+import { LauncherApps } from "./LauncherApps";
 
 const FILTERS: { value: SearchFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -74,17 +75,24 @@ export function SearchView({
   searchResults,
   isSearchPending = false,
   closeDropdown,
+  apps,
 }: SearchViewProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
+  const hasQuery = searchQuery.trim().length > 0;
+  // Before anything is typed the apps grid leads, and the list keeps only this page's commands (the curated
+  // destinations are the apps above it); typing searches the apps with everything else.
+  const launcher = !hasQuery && searchFilter === "all";
+  const shown = launcher
+    ? searchResults.filter((r) => r.metadata?.category === "On this page")
+    : searchResults;
   // The active row belongs to one result list; a new list starts again at the top.
   const [active, setActive] = useState<{ forResults: SearchResult[]; index: number }>({
     forResults: searchResults,
     index: 0,
   });
   const activeIndex = active.forResults === searchResults ? active.index : 0;
-  const activeId = searchResults.length > 0 ? `${listId}-${activeIndex}` : undefined;
-  const hasQuery = searchQuery.trim().length > 0;
+  const activeId = shown.length > 0 ? `${listId}-${activeIndex}` : undefined;
   const hasDebouncedQuery = debouncedSearchQuery.trim().length > 0;
   const appleKeys = isApplePlatform();
 
@@ -108,7 +116,7 @@ export function SearchView({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    const count = searchResults.length;
+    const count = shown.length;
     const canCycleFilterPlain = searchQuery.length === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey;
     const canCycleFilterAlt = e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey;
 
@@ -133,7 +141,7 @@ export function SearchView({
       moveTo((activeIndex - 1 + count) % count);
     } else if (count > 0 && e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      const chosen = searchResults[activeIndex];
+      const chosen = shown[activeIndex];
       if (chosen) run(chosen);
     }
   };
@@ -168,8 +176,8 @@ export function SearchView({
             ref={searchInputRef}
             type="search"
             role="combobox"
-            aria-expanded={searchResults.length > 0}
-            aria-controls={searchResults.length > 0 ? listId : undefined}
+            aria-expanded={shown.length > 0}
+            aria-controls={shown.length > 0 ? listId : undefined}
             aria-activedescendant={activeId}
             aria-autocomplete="list"
             aria-label="Search IxStates"
@@ -206,120 +214,124 @@ export function SearchView({
         />
       </HaloWell>
 
+      {launcher && <LauncherApps apps={apps} onOpen={closeDropdown} />}
+
       {/* Results list */}
       {hasQuery && !isSearchPending && (
         <p className="sr-only" aria-live="polite">
-          {searchResults.length === 1 ? "1 result" : `${searchResults.length} results`}
+          {shown.length === 1 ? "1 result" : `${shown.length} results`}
         </p>
       )}
-      <HaloWell className="max-h-[380px] overflow-y-auto p-2">
-        {searchResults.length > 0 ? (
-          <div role="listbox" id={listId} aria-label="Results" className="space-y-1">
-            {searchResults.map((result, i) => {
-              const Icon = result.icon;
-              const cat =
-                (result.metadata?.category as string) ||
-                (result.type === "country" ? "Country" : "Command");
-              const categoryApp = CATEGORY_APP[cat];
-              const badgeVariant = categoryApp ? "secondary" : (CATEGORY_BADGE[cat] ?? "default");
+      {!(launcher && shown.length === 0) && (
+        <HaloWell className="max-h-[380px] overflow-y-auto p-2">
+          {shown.length > 0 ? (
+            <div role="listbox" id={listId} aria-label="Results" className="space-y-1">
+              {shown.map((result, i) => {
+                const Icon = result.icon;
+                const cat =
+                  (result.metadata?.category as string) ||
+                  (result.type === "country" ? "Country" : "Command");
+                const categoryApp = CATEGORY_APP[cat];
+                const badgeVariant = categoryApp ? "secondary" : (CATEGORY_BADGE[cat] ?? "default");
 
-              return (
-                <button
-                  type="button"
-                  key={result.id}
-                  role="option"
-                  id={`${listId}-${i}`}
-                  aria-selected={i === activeIndex}
-                  tabIndex={-1}
-                  onClick={() => run(result)}
-                  className={`group rounded-row hover:bg-fill-3 focus-visible:outline-tint flex w-full items-center gap-3 p-3 text-left select-none focus-visible:outline-2 ${
-                    i === activeIndex ? "bg-fill-3" : ""
-                  }`}
-                >
-                  {/* Icon, Realm Crest, or Flag */}
-                  <div className="rounded-control bg-fill-4 flex h-9 w-9 shrink-0 items-center justify-center">
-                    {result.type === "country" && result.metadata?.flagUrl ? (
-                      <UnifiedCountryFlag
-                        flagUrl={result.metadata.flagUrl as string}
-                        countryName={result.title}
-                        className="rounded-control-sm h-5 w-7 object-cover"
-                      />
-                    ) : result.type === "realm" && result.metadata?.thumbnail ? (
-                      <img
-                        src={assetUrl(result.metadata.thumbnail as string) ?? undefined}
-                        alt=""
-                        className="rounded-control-sm h-6 w-6 object-cover"
-                      />
-                    ) : result.type === "realm" ? (
-                      <RealmsLogomark className="text-label-secondary group-hover:text-label h-4 w-4 transition-colors" />
-                    ) : Icon ? (
-                      <Icon className="text-label-secondary group-hover:text-label h-4 w-4 transition-colors" />
-                    ) : (
-                      <Search className="text-label-tertiary h-4 w-4" />
-                    )}
-                  </div>
-
-                  {/* Title + description */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <PreText
-                        className="text-label text-body group-hover:text-tint block truncate font-medium transition-colors"
-                        whiteSpace="nowrap"
-                      >
-                        {result.title}
-                      </PreText>
-                      <Badge variant={badgeVariant} data-app={categoryApp}>
-                        {CATEGORY_LABEL[cat] ?? cat}
-                      </Badge>
+                return (
+                  <button
+                    type="button"
+                    key={result.id}
+                    role="option"
+                    id={`${listId}-${i}`}
+                    aria-selected={i === activeIndex}
+                    tabIndex={-1}
+                    onClick={() => run(result)}
+                    className={`group rounded-row hover:bg-fill-3 focus-visible:outline-tint flex w-full items-center gap-3 p-3 text-left select-none focus-visible:outline-2 ${
+                      i === activeIndex ? "bg-fill-3" : ""
+                    }`}
+                  >
+                    {/* Icon, Realm Crest, or Flag */}
+                    <div className="rounded-control bg-fill-4 flex h-9 w-9 shrink-0 items-center justify-center">
+                      {result.type === "country" && result.metadata?.flagUrl ? (
+                        <UnifiedCountryFlag
+                          flagUrl={result.metadata.flagUrl as string}
+                          countryName={result.title}
+                          className="rounded-control-sm h-5 w-7 object-cover"
+                        />
+                      ) : result.type === "realm" && result.metadata?.thumbnail ? (
+                        <img
+                          src={assetUrl(result.metadata.thumbnail as string) ?? undefined}
+                          alt=""
+                          className="rounded-control-sm h-6 w-6 object-cover"
+                        />
+                      ) : result.type === "realm" ? (
+                        <RealmsLogomark className="text-label-secondary group-hover:text-label h-4 w-4 transition-colors" />
+                      ) : Icon ? (
+                        <Icon className="text-label-secondary group-hover:text-label h-4 w-4 transition-colors" />
+                      ) : (
+                        <Search className="text-label-tertiary h-4 w-4" />
+                      )}
                     </div>
-                    {result.description && (
-                      <PreText
-                        className="text-label-secondary text-footnote block truncate"
-                        whiteSpace="nowrap"
-                      >
-                        {result.description}
-                      </PreText>
-                    )}
-                  </div>
 
-                  {/* Arrow */}
-                  <NavArrowRight className="text-label-tertiary group-hover:text-label-secondary h-4 w-4 shrink-0 transition-colors" />
-                </button>
-              );
-            })}
-          </div>
-        ) : isSearchPending ? (
-          /* ── Still searching / loading filter list ─────────────── */
-          <div className="space-y-1" aria-busy="true">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : hasDebouncedQuery ? (
-          /* ── No results ─────────────────────────────────────────── */
-          <HaloEmpty
-            icon={<Search />}
-            title={`Nothing found for "${debouncedSearchQuery}"${searchFilter !== "all" ? ` in ${searchFilter}.` : ""}`}
-            action={
-              searchFilter !== "all" ? (
-                <Button
-                  type="button"
-                  variant="link"
-                  onClick={() => setSearchFilter?.("all")}
-                  className="h-auto p-0"
-                >
-                  Search all
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          /* ── Empty state (when a filter catalog has no items) ──── */
-          <HaloEmpty
-            title={`Type to search ${searchFilter === "all" ? "realms, countries, wiki, and commands" : searchFilter}`}
-          />
-        )}
-      </HaloWell>
+                    {/* Title + description */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <PreText
+                          className="text-label text-body group-hover:text-tint block truncate font-medium transition-colors"
+                          whiteSpace="nowrap"
+                        >
+                          {result.title}
+                        </PreText>
+                        <Badge variant={badgeVariant} data-app={categoryApp}>
+                          {CATEGORY_LABEL[cat] ?? cat}
+                        </Badge>
+                      </div>
+                      {result.description && (
+                        <PreText
+                          className="text-label-secondary text-footnote block truncate"
+                          whiteSpace="nowrap"
+                        >
+                          {result.description}
+                        </PreText>
+                      )}
+                    </div>
+
+                    {/* Arrow */}
+                    <NavArrowRight className="text-label-tertiary group-hover:text-label-secondary h-4 w-4 shrink-0 transition-colors" />
+                  </button>
+                );
+              })}
+            </div>
+          ) : isSearchPending ? (
+            /* ── Still searching / loading filter list ─────────────── */
+            <div className="space-y-1" aria-busy="true">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : hasDebouncedQuery ? (
+            /* ── No results ─────────────────────────────────────────── */
+            <HaloEmpty
+              icon={<Search />}
+              title={`Nothing found for "${debouncedSearchQuery}"${searchFilter !== "all" ? ` in ${searchFilter}.` : ""}`}
+              action={
+                searchFilter !== "all" ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    onClick={() => setSearchFilter?.("all")}
+                    className="h-auto p-0"
+                  >
+                    Search all
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            /* ── Empty state (when a filter catalog has no items) ──── */
+            <HaloEmpty
+              title={`Type to search ${searchFilter === "all" ? "realms, countries, wiki, and commands" : searchFilter}`}
+            />
+          )}
+        </HaloWell>
+      )}
 
       {/* Quiet keyboard legend */}
       <div className="text-label-secondary text-footnote flex flex-wrap items-center justify-between gap-2 px-1">

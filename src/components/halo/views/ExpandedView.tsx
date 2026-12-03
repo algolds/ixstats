@@ -52,6 +52,7 @@ export function ExpandedView({
   searchResults,
   isSearchPending,
   activePlugin,
+  apps,
 }: ExpandedViewProps & { activePlugin?: DIPlugin | null }) {
   const targetUser = usePlayAsTarget();
   const isImpersonating = targetUser !== "";
@@ -122,6 +123,7 @@ export function ExpandedView({
               searchResults={searchResults}
               isSearchPending={isSearchPending}
               closeDropdown={onClose}
+              apps={apps}
             />
           </HaloContainer>
         )}

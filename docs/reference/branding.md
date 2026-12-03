@@ -387,7 +387,7 @@ Global contextual UI overlay system with plugin architecture. _(Formerly "Dynami
 | ------------ | ------------------------------------- |
 | **Location** | `src/components/halo/`       |
 | **Plugins**  | Wiki, Forum, MyCountry, Builder, Sports (no Maps plugin; `src/components/halo/plugins/`) |
-| **Views**    | CompactView, ExpandedView, NavTray, NotificationsView, SearchView, SettingsView |
+| **Views**    | CompactView, ExpandedView, LauncherApps, NotificationsView, SearchView, SettingsView |
 | **Docs**     | `docs/systems/halo.md`                |
 
 ---
@@ -533,7 +533,7 @@ Entry-point pages that aggregate content from multiple systems. Not branded prod
 | Help                | `#fb923c`  | `["#fb923c", "#f97316", "#fdba74"]` | `text-orange-400`  |
 | Intelligence        | `#6366f1`  | `["#6366f1", "#4f46e5", "#818cf8"]` | `text-indigo-400`  |
 
-### 8.2 Halo NavTray Section Colors
+### 8.2 Halo Launcher Section Colors
 
 | Route         | Accent Hex | Label      |
 | ------------- | ---------- | ---------- |

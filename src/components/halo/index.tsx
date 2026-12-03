@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { stripBasePath } from "~/lib/base-path";
 import { motion, type PanInfo } from "motion/react";
 import { Halo, useHaloSize, SIZE_PRESETS, HaloProvider, type SizePresets } from "./HaloPrimitives";
-import { CompactView, ExpandedView, NavTray } from "./views";
+import { CompactView, ExpandedView } from "./views";
 import { useDynamicIslandState } from "./hooks";
 import type { CommandPaletteProps, ViewMode } from "./types";
 import { isChromelessPath, type AppDefinition } from "~/lib/navigation/app-sections";
@@ -61,8 +61,6 @@ function CommandPaletteContent({
   trayApps?: readonly AppDefinition[];
 }) {
   const { setSize } = useHaloSize();
-  // The pathname the tray was opened on; navigating elsewhere closes it without an effect
-  const [navTrayAt, setNavTrayAt] = useState<{ path: string | null } | null>(null);
   const [pillBounce, setPillBounce] = useState(false);
   const [isNavLoading, setIsNavLoading] = useState(false);
 
@@ -97,7 +95,6 @@ function CommandPaletteContent({
   const diPathname = usePathname();
   const normalizedDiPath = stripBasePath(diPathname || "/");
   const isChromeless = isChromelessPath(normalizedDiPath);
-  const navTrayOpen = isChromeless && navTrayAt !== null && navTrayAt.path === diPathname;
 
   // Plugin system: read active plugin
   const activePlugin = useActiveDIPlugin();
@@ -117,15 +114,13 @@ function CommandPaletteContent({
     );
   }, [setSize, ownsWikiCenter, isExpanded, expandedMode, hasActiveSection]);
 
-  // Downward pull gesture opens NavTray below the island on chromeless routes
+  // A downward pull opens the launcher (search with the apps grid) on chromeless routes, which have no sidebar
   const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (!isChromeless || isExpanded) return;
     if (info.offset.y > 30 || info.velocity.y > 200) {
       setPillBounce(true);
       setTimeout(() => setPillBounce(false), 300);
-      setNavTrayAt({ path: diPathname });
-    } else if (navTrayOpen && (info.offset.y < -20 || info.velocity.y < -150)) {
-      setNavTrayAt(null);
+      openFromTrigger("search");
     }
   };
 
@@ -139,7 +134,6 @@ function CommandPaletteContent({
   const lastTriggerRef = useRef<string | null>(null);
 
   const openFromTrigger = (nextMode: ViewMode, triggerOverride?: string) => {
-    setNavTrayAt(null);
     lastTriggerRef.current =
       nextMode === "compact"
         ? null
@@ -162,7 +156,7 @@ function CommandPaletteContent({
 
   return (
     <div className="relative">
-      {/* DI pill — chromeless routes allow a downward pull for the quick-navigation tray. During the
+      {/* DI pill — chromeless routes allow a downward pull for the launcher. During the
           walkthrough the island carries a static tint ring instead of a looping pulse. */}
       <motion.div
         data-tour-highlight={isTourActive ? "true" : undefined}
@@ -190,13 +184,6 @@ function CommandPaletteContent({
                 pluginCenterActions={activePlugin?.centerActions}
                 pluginActions={activePlugin?.actions}
                 pluginBadge={activePlugin?.badge}
-                showNavTrayTrigger={isChromeless}
-                navTrayOpen={navTrayOpen && !isExpanded}
-                onToggleNavTray={() =>
-                  setNavTrayAt((prev) =>
-                    prev !== null && prev.path === diPathname ? null : { path: diPathname }
-                  )
-                }
               />
             </div>
           ) : (
@@ -213,20 +200,12 @@ function CommandPaletteContent({
                 searchResults={searchResults}
                 isSearchPending={isSearchPending}
                 activePlugin={activePlugin}
+                apps={trayApps}
               />
             </div>
           )}
         </Halo>
       </motion.div>
-
-      {/* Quick navigation tray (chromeless routes only, where AppSidebar / TabBar are absent) */}
-      {isChromeless && (
-        <NavTray
-          isOpen={navTrayOpen && !isExpanded}
-          onClose={() => setNavTrayAt(null)}
-          apps={trayApps}
-        />
-      )}
 
       {/* Walkthrough tooltip overlay */}
       <HaloTourTooltip />

@@ -2,7 +2,6 @@ import React from "react";
 import { act, render, screen } from "@testing-library/react";
 import { CommandPalette } from "~/components/halo";
 import { Halo, HaloContainer, HaloProvider, SIZE_PRESETS } from "~/components/halo/HaloPrimitives";
-import { NavTray } from "~/components/halo/views/NavTray";
 import { REDUCED_MOTION_FADE, springSnappy } from "~/lib/design/motion";
 
 let reducedMotion = true;
@@ -163,14 +162,6 @@ describe("Halo under Reduce Motion", () => {
     });
   });
 
-  it("drops item stagger delays in NavTray under reduced motion", () => {
-    render(<NavTray isOpen onClose={jest.fn()} />);
-    const itemMotions = captured.filter((c) => c.tag === "div");
-    expect(itemMotions.length).toBeGreaterThan(0);
-    for (const item of itemMotions) {
-      expect(item.transition).toEqual(REDUCED_MOTION_FADE);
-    }
-  });
 });
 
 describe("Halo navigation activity", () => {

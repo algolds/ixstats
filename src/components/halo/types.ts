@@ -101,10 +101,6 @@ export interface CompactViewProps {
   pluginCenterActions?: React.ReactNode;
   pluginActions?: DIAction[];
   pluginBadge?: DIBadge;
-  // Chromeless quick-navigation tray trigger
-  showNavTrayTrigger?: boolean;
-  navTrayOpen?: boolean;
-  onToggleNavTray?: () => void;
 }
 
 export type CountrySummary = {
@@ -142,6 +138,8 @@ export interface SearchViewProps {
   /** True while a debounce, the countries list or the wiki query is still in flight. */
   isSearchPending?: boolean;
   closeDropdown: () => void;
+  /** The viewer's apps for the grid shown before anything is typed. */
+  apps?: readonly AppDefinition[];
 }
 
 export interface NotificationsViewProps {
@@ -165,4 +163,5 @@ export interface ExpandedViewProps {
   isSearchPending?: boolean;
   countriesData?: CountriesData;
   activePlugin?: DIPlugin | null;
+  apps?: readonly AppDefinition[];
 }

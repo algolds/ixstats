@@ -1,15 +1,15 @@
 /** @jest-environment node */
 /**
- * Every derived palette and nav-tray destination must resolve to a real page, and the palette must not repeat one.
+ * Every derived palette and launcher app destination must resolve to a real page, and the palette must not repeat one.
  * Route patterns come from walking `src/app` for `page.tsx` files, the way Next.js builds its routes.
  */
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { splitNavTrayApps } from "~/components/halo/views/NavTray";
+import { launcherApps } from "~/components/halo/views/LauncherApps";
 import { commandsFromApps } from "~/lib/halo/commands-from-apps";
 import { getVisibleApps } from "~/lib/navigation/app-sections";
 
-// NavTray pulls in pretext, an ESM-only package Jest cannot parse. The routes do not depend on its text layout.
+// LauncherApps pulls in pretext, an ESM-only package Jest cannot parse. The routes do not depend on its text layout.
 jest.mock("~/components/ui/pretext", () => ({ PreText: () => null }));
 
 const APP_DIR = join(__dirname, "..", "..", "..", "app");
@@ -65,14 +65,14 @@ const derivedCommands = commandsFromApps({
   ownsNation: true,
   countryHref: "/countries/aphis",
 });
-const tray = splitNavTrayApps(
+const launcher = launcherApps(
   getVisibleApps({ signedIn: true, isAdmin: true, canOpenAdmin: true })
 );
 
 const paletteRaw = derivedCommands.map((entry) => entry.path);
-const navRaw = [...tray.primary, ...tray.secondary].map((item) => item.href);
+const navRaw = launcher.map((item) => item.href);
 
-describe("halo registry and nav tray routes", () => {
+describe("halo registry and launcher routes", () => {
   it("points every palette and nav entry at a page that exists", () => {
     const unresolved = routedPaths([...paletteRaw, ...navRaw]).filter(
       (path) => !resolves(path.split("?")[0] ?? path)

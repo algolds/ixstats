@@ -22,8 +22,6 @@ interface HaloIconButtonProps {
   triggerFor?: string;
   /** Optional platform shortcut hint rendered inside the tooltip (`⌘K`, `⌘,`). */
   shortcut?: string;
-  /** Toggle disclosure state for non-dialog popovers such as `NavTray`. */
-  expanded?: boolean;
 }
 
 /** A compact Halo action: 28px on fine pointers, 44px wide on touch so neighbouring hit areas meet without overlap. */
@@ -36,7 +34,6 @@ export function HaloIconButton({
   iconClassName,
   triggerFor,
   shortcut,
-  expanded,
 }: HaloIconButtonProps) {
   const unread = badge ?? 0;
   const hasBadge = unread > 0;
@@ -49,8 +46,7 @@ export function HaloIconButton({
           size="icon-sm"
           onClick={onClick}
           aria-label={hasBadge ? `${label}, ${unread} unread` : label}
-          aria-haspopup={triggerFor && expanded === undefined ? "dialog" : undefined}
-          aria-expanded={expanded}
+          aria-haspopup={triggerFor ? "dialog" : undefined}
           data-halo-trigger={triggerFor}
           className="text-label-secondary hover:text-label hover:bg-fill-4 focus-visible:-outline-offset-2 pointer-coarse:w-11"
         >
