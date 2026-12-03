@@ -11,8 +11,7 @@ import {
 } from "~/lib/maps/terrain";
 
 /**
- * The colour relief reads the full elevation model (the Terrain style tints the sea by depth); the hillshade and the 3D terrain
- * read its land-only tiles (`land=1`: the sea floor at sea level), each through its own source as MapLibre renders
+ * The colour relief reads the full elevation model; the hillshade and the 3D terrain read its land-only tiles (`land=1`: the sea floor at sea level), each through its own source as MapLibre renders
  * hillshade and terrain best from separate sources.
  */
 const DEM_SOURCE = "realm-dem";
@@ -81,13 +80,12 @@ interface TerrainLayers {
   demUrl: string | null;
   hillshade: boolean;
   colorRelief: boolean;
-  terrainStyle: boolean;
 }
 
 /** The DEM's sources and its colour relief and hillshade layers as asked (all removed without a DEM). */
 function syncTerrainLayers(
   map: MapLibreMap,
-  { demUrl, hillshade, colorRelief, terrainStyle }: TerrainLayers
+  { demUrl, hillshade, colorRelief }: TerrainLayers
 ) {
   try {
     if (!demUrl) {
@@ -95,7 +93,7 @@ function syncTerrainLayers(
       return;
     }
     syncSources(map, demUrl);
-    const ramp = colorReliefRamp(terrainStyle);
+    const ramp = colorReliefRamp();
     const colorReliefLayer = {
       id: COLOR_RELIEF_LAYER,
       type: "color-relief" as const,
@@ -109,8 +107,6 @@ function syncTerrainLayers(
       () => map.addLayer(colorReliefLayer, aboveAltitudes(map)),
       () => aboveAltitudes(map)
     );
-    if (map.getLayer(COLOR_RELIEF_LAYER))
-      map.setPaintProperty(COLOR_RELIEF_LAYER, "color-relief-color", ramp);
     const underPolitical = () => (map.getLayer(POLITICAL_FILL) ? POLITICAL_FILL : undefined);
     const hillshadeLayer = {
       id: HILLSHADE_LAYER,
@@ -150,10 +146,8 @@ export interface RealmTerrainOptions {
   demUrl: string | null;
   /** Shade the land (the Relief switch). */
   hillshade: boolean;
-  /** Colour the land by height (the Terrain style: the sea by depth) (off under a realm's art base map). */
+  /** Colour the land by height (off under a realm's art base map and the Terrain base map). */
   colorRelief: boolean;
-  /** The Terrain base map is shown: the colour relief tints the sea only. */
-  terrainStyle: boolean;
   prefs: TerrainPrefs;
   /** A style swap (theme) or new data layers drop or reorder custom layers: sync again after them. */
   theme: unknown;
@@ -171,14 +165,13 @@ export function useRealmTerrain({
   demUrl,
   hillshade,
   colorRelief,
-  terrainStyle,
   prefs,
   theme,
   layers,
 }: RealmTerrainOptions) {
   useEffect(() => {
-    if (map && isLoaded) syncTerrainLayers(map, { demUrl, hillshade, colorRelief, terrainStyle });
-  }, [map, isLoaded, demUrl, hillshade, colorRelief, terrainStyle, theme, layers]);
+    if (map && isLoaded) syncTerrainLayers(map, { demUrl, hillshade, colorRelief });
+  }, [map, isLoaded, demUrl, hillshade, colorRelief, theme, layers]);
 
   const { mode, exaggeration } = prefs;
   useEffect(() => {

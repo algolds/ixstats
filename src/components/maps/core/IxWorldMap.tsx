@@ -306,8 +306,8 @@ const IxWorldMap = memo(
       isLoaded,
       demUrl,
       hillshade,
-      colorRelief: !artMode,
-      terrainStyle,
+      // The Terrain base map brings its own land colour, and the sea stays the map's own
+      colorRelief: !artMode && !terrainStyle,
       prefs: terrain,
       theme,
       layers,

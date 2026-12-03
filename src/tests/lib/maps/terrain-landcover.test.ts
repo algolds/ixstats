@@ -1,4 +1,9 @@
-import { climateColor, landcoverPixels, snowlineAt } from "~/lib/maps/terrain-landcover";
+import {
+  climateColor,
+  LANDCOVER_CLIMATES,
+  landcoverPixels,
+  snowlineAt,
+} from "~/lib/maps/terrain-landcover";
 
 const W = 64;
 const H = 32;
@@ -16,6 +21,15 @@ describe("the snow line", () => {
     expect(snowlineAt(-45)).toBe(3500);
     expect(snowlineAt(52.5)).toBeCloseTo((3500 + 2200) / 2);
     expect(snowlineAt(90)).toBe(0);
+  });
+});
+
+describe("the climate colours", () => {
+  it("give every zone its own shade, so the climate map stays readable", () => {
+    const colours = LANDCOVER_CLIMATES.map((_, i) => climateColor(i + 1));
+    colours.forEach((a, i) =>
+      colours.slice(i + 1).forEach((b) => expect(Math.hypot(...a.map((v, k) => v - b[k]!))).toBeGreaterThanOrEqual(20))
+    );
   });
 });
 
@@ -59,6 +73,16 @@ describe("the Terrain base map's pixels", () => {
     const tropical = at(out, 10, H / 2);
     expect(Math.min(polar[0]!, polar[1]!, polar[2]!)).toBeGreaterThan(235);
     expect(Math.min(tropical[0]!, tropical[1]!, tropical[2]!)).toBeLessThan(235);
+  });
+
+  it("greens and darkens a valley floor against the flat ground around it", () => {
+    const heights = grid((x) => (x === 32 ? 100 : 600));
+    const out = landcoverPixels(heights, new Uint8Array(W * H).fill(3));
+    const [vr, vg, vb] = at(out, 32, 16);
+    const flat = at(out, 10, 16);
+    expect(flat.slice(0, 3)).toEqual([...climateColor(3)]);
+    expect(vr! + vg! + vb!).toBeLessThan(flat[0]! + flat[1]! + flat[2]!);
+    expect(vg! - vr!).toBeGreaterThan(flat[1]! - flat[0]!);
   });
 
   it("refuses a climate grid of another size", () => {

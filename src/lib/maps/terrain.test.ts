@@ -16,15 +16,6 @@ describe("terrainOn", () => {
   });
 });
 
-it("gives the Terrain style an opaque sea that lightens toward the coast and leaves land clear", () => {
-  const ramp = colorReliefRamp(true) as unknown[];
-  const colour = (at: number) => ramp[ramp.indexOf(at) + 1];
-  expect(colour(-6000)).toMatch(/^#[0-9a-f]{6}$/);
-  expect(colour(-1)).not.toBe(colour(-6000));
-  expect(colour(0)).toBe("rgba(0, 0, 0, 0)");
-  expect(ramp.indexOf(0)).toBe(ramp.length - 2);
-});
-
 it("leaves the sea clear and ramps from sea level up through the elevation key, in rising order", () => {
   const ramp: readonly unknown[] = colorReliefRamp();
   expect(ramp.slice(3, 5)).toEqual([0, "rgba(0, 0, 0, 0)"]);

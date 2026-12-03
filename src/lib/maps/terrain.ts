@@ -1,7 +1,7 @@
 /**
  * The world map's terrain from a realm's elevation model (src/lib/maps/dem.ts): GPU hillshade, a continuous colour
- * relief (land in the elevation key's colours; the Terrain style's sea instead) and 3D terrain
- * while the camera is tilted. Pure, client-safe: style values, the 3D rule and the viewer's stored choice.
+ * relief (land in the elevation key's colours; none under the Terrain base map) and 3D terrain while the camera is
+ * tilted. Pure, client-safe: style values, the 3D rule and the viewer's stored choice.
  */
 import type {
   ExpressionSpecification,
@@ -31,29 +31,11 @@ export const terrainOn = (mode: TerrainMode, pitch: number): boolean =>
 
 const opaque = (hex: string) => hex.slice(0, 7);
 
-/** The Terrain style's sea: an even, opaque blue, a shade lighter along the coast than in deep water. */
-const TERRAIN_SEA = [
-  -6000,
-  "#8bb7d9",
-  -2500,
-  "#94bfdf",
-  -200,
-  "#a6cdea",
-  -1,
-  "#b3d6ee",
-  0,
-  "rgba(0, 0, 0, 0)",
-] as const;
-
 /**
- * The colour relief. The standard style: the sea left clear (the bathymetry is approximate, and tinting by it showed
- * blotches and coastal halos), then on land each elevation band's key colour at its middle (the first at the coast),
- * blended between them. The Terrain style (`terrainStyle`): its sea only, land left to
- * the Terrain base map.
+ * The colour relief: the sea left clear (the bathymetry is approximate, and tinting by it showed blotches and coastal
+ * halos), then on land each elevation band's key colour at its middle (the first at the coast), blended between them.
  */
-export function colorReliefRamp(terrainStyle = false): ExpressionSpecification {
-  if (terrainStyle)
-    return ["interpolate", ["linear"], ["elevation"], ...TERRAIN_SEA] as ExpressionSpecification;
+export function colorReliefRamp(): ExpressionSpecification {
   const land = ELEVATION_ZONES.flatMap((zone, i) => [
     i === 0 ? 0.5 : (zone.elevationMin + Math.min(zone.elevationMax, 7000)) / 2,
     opaque(zone.color),
