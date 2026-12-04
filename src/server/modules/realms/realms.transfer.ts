@@ -114,7 +114,7 @@ async function applyTransfer(
 
   // The founder decides who may read an unpublished realm's tiles: drop the remembered access (after the commit;
   // a failing version bump never undoes the handover either)
-  await invalidateRealmMap(db, realm.id).catch((e: Error) =>
+  await invalidateRealmMap(db, realm.id, { physical: false }).catch((e: Error) =>
     console.error("[realms] map invalidation after handover failed:", e)
   );
 

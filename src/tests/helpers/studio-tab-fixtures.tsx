@@ -69,6 +69,7 @@ export function studioValue(over: Partial<StudioContextValue> = {}): StudioConte
     fit: {
       state: "off",
       landMaskLayers: {},
+      hasBorders: false,
       mapVersion: undefined,
       maskKey: undefined,
       retry: noop,

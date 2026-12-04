@@ -85,6 +85,38 @@ export interface SketchRequest {
   label: string;
   operation?: CoastlineOperation;
   waterKind?: "river" | "lake" | "route";
+  /** The Continent creator's mode for this area */
+  mode?: ContinentPatchMode;
+  /** A ready-made area around a right-click, resizable in the Continent creator */
+  quick?: {
+    center: [number, number];
+    radiusKm: number;
+    /** Its starting radius, for the slider's range */
+    baseKm: number;
+  };
+}
+
+/** The ready-made area's starting radius on an Earth-sized planet; scaled to the realm's planet. */
+export const QUICK_AREA_KM = 750;
+
+/**
+ * A round area of `radiusKm` around `center` on a planet of `planetRadiusKm`, as 32 open-ring `[lng, lat]` points
+ * (the continent generator roughens its coast). Latitudes clamp short of the poles.
+ */
+export function quickAreaRing(
+  [lng, lat]: [number, number],
+  radiusKm: number,
+  planetRadiusKm: number
+): Array<[number, number]> {
+  const deg = (radiusKm / planetRadiusKm) * (180 / Math.PI);
+  const squeeze = Math.max(Math.cos((lat * Math.PI) / 180), 0.05);
+  return Array.from({ length: 32 }, (_, i) => {
+    const t = (i / 32) * 2 * Math.PI;
+    return [
+      lng + (deg * Math.cos(t)) / squeeze,
+      Math.max(-85, Math.min(85, lat + deg * Math.sin(t))),
+    ];
+  });
 }
 
 export function closedPolygon(

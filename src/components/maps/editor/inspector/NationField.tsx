@@ -21,14 +21,24 @@ interface NationFieldProps {
   /** Absent where the viewer may not create nations */
   onCreate?: (name: string) => void;
   busy?: boolean;
+  /** Opens the picker on mount (a right-click's MyCountry link…) */
+  defaultOpen?: boolean;
 }
 
 /**
  * Which nation a shape belongs to, in one searchable field: pick a nation to link it, None to unlink it, or create
  * a nation named what you typed from this shape.
  */
-export function NationField({ value, nations, onLink, onUnlink, onCreate, busy }: NationFieldProps) {
-  const [open, setOpen] = useState(false);
+export function NationField({
+  value,
+  nations,
+  onLink,
+  onUnlink,
+  onCreate,
+  busy,
+  defaultOpen = false,
+}: NationFieldProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const close = () => {
@@ -38,13 +48,13 @@ export function NationField({ value, nations, onLink, onUnlink, onCreate, busy }
 
   return (
     <div className="space-y-1">
-      <Label className="text-subhead">Nation</Label>
+      <Label className="text-subhead">MyCountry link</Label>
       <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
         <PopoverTrigger asChild>
-          <Button variant="outline" className="w-full justify-between" disabled={busy} aria-label="Nation">
+          <Button variant="outline" className="w-full justify-between" disabled={busy} aria-label="MyCountry link">
             <span className="flex min-w-0 items-center gap-2 truncate">
               {!value && <WarningTriangle className="text-warning h-4 w-4 shrink-0" aria-hidden />}
-              {value?.name ?? "No nation"}
+              {value?.name ?? "Not linked to a MyCountry nation"}
             </span>
             <NavArrowDown aria-hidden />
           </Button>

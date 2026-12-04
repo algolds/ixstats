@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, beforeEach } from "@jest/globals";
 import { ByteBoundedCache } from "~/lib/cache/byte-bounded-cache";
+import { deleteKeysByPattern } from "~/lib/cache/redis-client";
 import {
   cacheRealmKey,
   createCacheMiddlewareFactory,
@@ -233,6 +234,82 @@ describe("the global cache's Redis tier", () => {
     await globalCache.clear();
     expect([...store.keys()].sort()).toEqual(["feed:1", "ratelimit:x"]);
     expect(redis.flushdb).not.toHaveBeenCalled();
+  });
+});
+
+describe("invalidateCache's Redis walk", () => {
+  const glob = (pattern: string) =>
+    new RegExp(
+      `^${pattern
+        .split("*")
+        .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+        .join(".*")}$`
+    );
+  function redisStub(keys: string[]) {
+    const store = new Map(keys.map((key) => [key, "{}"]));
+    const redis = {
+      status: "ready",
+      scan: jest.fn(
+        async (
+          _cursor: string,
+          _match: "MATCH",
+          pattern: string,
+          _countToken: "COUNT",
+          _count: number
+        ) => ["0", [...store.keys()].filter((key) => glob(pattern).test(key))]
+      ),
+      unlink: jest.fn(
+        async (...doomed: string[]) => doomed.filter((key) => store.delete(key)).length
+      ),
+    };
+    return { store, redis };
+  }
+
+  function loadWith(redis: object) {
+    let invalidateCache!: typeof import("~/lib/cache/trpc-cache").invalidateCache;
+    jest.isolateModules(() => {
+      jest.doMock("~/lib/cache/redis-client", () => ({
+        ...jest.requireActual("~/lib/cache/redis-client"),
+        getSharedRedis: () => redis,
+        isRedisReady: (client: { status: string } | null) => client?.status === "ready",
+      }));
+      invalidateCache = require("~/lib/cache/trpc-cache").invalidateCache;
+    });
+    return invalidateCache;
+  }
+
+  it("drops the keys of every pattern in one walk and leaves other trpc and non-trpc keys", async () => {
+    const { store, redis } = redisStub([
+      "trpc:static:geoCore.getMapBundleDetail:abc",
+      "trpc:slow:countries.getAll:r:realm_x:def",
+      "trpc:slow:geoCore.listCountries:ghi",
+      "acs:a",
+    ]);
+    const invalidateCache = loadWith(redis);
+
+    await invalidateCache(["geoCore.getMapBundleDetail", "countries."]);
+
+    expect([...store.keys()].sort()).toEqual(["acs:a", "trpc:slow:geoCore.listCountries:ghi"]);
+    expect(redis.scan).toHaveBeenCalledTimes(1);
+    expect(redis.scan).toHaveBeenCalledWith("0", "MATCH", "trpc:*", "COUNT", 250);
+  });
+
+  it("does not scan at all for no patterns", async () => {
+    const { redis } = redisStub(["trpc:slow:countries.getAll:abc"]);
+    const invalidateCache = loadWith(redis);
+
+    await invalidateCache([]);
+
+    expect(redis.scan).not.toHaveBeenCalled();
+  });
+
+  it("deleteKeysByPattern without a filter still unlinks every matched key", async () => {
+    const { store, redis } = redisStub(["x1", "x2", "y1"]);
+
+    const deleted = await deleteKeysByPattern(redis as never, "x*");
+
+    expect(deleted).toBe(2);
+    expect([...store.keys()]).toEqual(["y1"]);
   });
 });
 

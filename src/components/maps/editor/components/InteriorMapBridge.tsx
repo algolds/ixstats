@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { EditorFeature } from "~/hooks/useMapEditor";
@@ -39,6 +40,16 @@ interface InteriorMapBridgeProps {
  * peaks, rivers, lakes, story pins, gaps, draw/reshape/split/route/point-drag/lasso/ruler)
  * directly onto an existing shared MapLibre instance without creating a second WebGL context.
  */
+
+/** Outside the component: the React Compiler skips value blocks inside try/catch */
+function styleLoaded(map: MapLibreMap): boolean {
+  try {
+    return typeof map.isStyleLoaded === "function" ? Boolean(map.isStyleLoaded()) : true;
+  } catch {
+    return true;
+  }
+}
+
 export function InteriorMapBridge({
   map,
   state,
@@ -61,16 +72,11 @@ export function InteriorMapBridge({
   } = state;
 
   const mapRef = useRef<MapLibreMap | null>(map);
-  // oxlint-disable-next-line -- keep mapRef synchronized for interaction hooks
-  mapRef.current = map;
+  useEffect(() => {
+    mapRef.current = map;
+  }, [map]);
 
-  const [isLoaded, setIsLoaded] = useState<boolean>(() => {
-    try {
-      return typeof map.isStyleLoaded === "function" ? map.isStyleLoaded() : true;
-    } catch {
-      return true;
-    }
-  });
+  const [isLoaded, setIsLoaded] = useState(() => styleLoaded(map));
   const [portalTarget, setPortalTarget] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -79,13 +85,7 @@ export function InteriorMapBridge({
 
   useEffect(() => {
     const syncLoaded = () => {
-      try {
-        if (typeof map.isStyleLoaded !== "function" || map.isStyleLoaded()) {
-          setIsLoaded(true);
-        }
-      } catch {
-        setIsLoaded(true);
-      }
+      if (styleLoaded(map)) setIsLoaded(true);
     };
     syncLoaded();
     map.on?.("load", syncLoaded);
@@ -104,10 +104,9 @@ export function InteriorMapBridge({
   const gridZoomBucket = useZoomBucket(mapRef, isLoaded);
 
   const features = activeCountryId ? editor.allFeatures : EMPTY_FEATURES;
-  const countryGeometry = useMemo(
-    () => (activeCountryId ? toPolygonGeometry(editor.countryGeo?.geometry as object | null) : null),
-    [activeCountryId, editor.countryGeo?.geometry]
-  );
+  const countryGeometry = activeCountryId
+    ? toPolygonGeometry(editor.countryGeo?.geometry as object | null)
+    : null;
 
   const activePolyline =
     editor.mode === "split-subdivision"
@@ -116,40 +115,32 @@ export function InteriorMapBridge({
         ? editor.riverPath
         : editor.routeWaypoints;
 
-  const handleMapClick = React.useCallback(
-    (lng: number, lat: number) => editor.handleMapClick([lng, lat]),
-    [editor]
-  );
+  const handleMapClick = (lng: number, lat: number) => editor.handleMapClick([lng, lat]);
 
-  const handleUpdatePointCoordinates = React.useCallback(
-    (
-      id: string,
-      type: "city" | "poi" | "storyPin" | "mapLabel" | "peak",
-      coords: [number, number]
-    ) => editor.updatePointCoordinates(type, id, coords),
-    [editor]
-  );
+  const handleUpdatePointCoordinates = (
+    id: string,
+    type: "city" | "poi" | "storyPin" | "mapLabel" | "peak",
+    coords: [number, number]
+  ) => editor.updatePointCoordinates(type, id, coords);
 
-  const handleFeatureContextMenu = React.useCallback(
-    (feature: EditorFeature, screenPos: { x: number; y: number }) => {
-      setContextMenu({
-        x: screenPos.x,
-        y: screenPos.y,
-        feature: {
-          ...feature,
-          wikiPageTitle:
-            typeof feature.properties?.wikiPageTitle === "string"
-              ? feature.properties.wikiPageTitle
-              : null,
-          wikiSource:
-            typeof feature.properties?.wikiSource === "string"
-              ? feature.properties.wikiSource
-              : null,
-        },
-      });
-    },
-    [setContextMenu]
-  );
+  const handleFeatureContextMenu = (
+    feature: EditorFeature,
+    screenPos: { x: number; y: number }
+  ) => {
+    setContextMenu({
+      x: screenPos.x,
+      y: screenPos.y,
+      feature: {
+        ...feature,
+        wikiPageTitle:
+          typeof feature.properties?.wikiPageTitle === "string"
+            ? feature.properties.wikiPageTitle
+            : null,
+        wikiSource:
+          typeof feature.properties?.wikiSource === "string" ? feature.properties.wikiSource : null,
+      },
+    });
+  };
 
   useMapLayers({
     map,

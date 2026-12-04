@@ -432,6 +432,10 @@ async function approveEditRequest(
   if (typeof db.mapEditRequest.updateMany !== "function") {
     await recordReview(db, input, "approved", reviewerId);
   }
+  // Regions, cities and places are in the map's markers and detail, keyed by the map version (a border moves it itself)
+  if (table && edit.editType !== "border_adjust") {
+    await invalidateRealmMap(db, edit.realmId ?? DEFAULT_REALM_ID, { physical: false });
+  }
   if (
     edit.countryId &&
     (edit.editType === "border_adjust" || edit.editType === "subdivision" || edit.editType === "city")

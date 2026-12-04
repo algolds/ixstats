@@ -43,8 +43,9 @@ export async function assertNoLockingClaims(
  * locks it. Throws a MapImportError (FORBIDDEN, NOT_FOUND, BAD_REQUEST or CONFLICT) otherwise. `claims: false` skips
  * the lock, for work that leaves the realm's nations alone (rebuilding its relief).
  *
- * `layers` is the admin layer choice: only physical layers are written, so no claim can lock it and Ixnay is allowed,
- * but only for a site admin (a founder or officer sending it is FORBIDDEN). An archived realm is refused as ever.
+ * `layers` is a physical-only layer choice: only physical layers are written, so no claim can lock it. Anyone who may
+ * generate the realm's world may send it (a founder can rebuild relief and water on a claimed realm); on Ixnay only a
+ * site admin, and only with `layers` or `ixnay`. Archived realms and map drafts are refused.
  */
 export async function assertWorldImportAllowed(
   db: Pick<PrismaClient, "realm" | "realmClaim">,

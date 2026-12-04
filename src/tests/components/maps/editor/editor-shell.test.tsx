@@ -6,7 +6,7 @@ import { useToolRail } from "~/components/maps/editor/shell/useToolRail";
 import type { MapEditorOverlayReturnState } from "~/components/maps/editor/hooks/useMapEditorOverlayState";
 import { stubResizeObserver } from "~/tests/helpers/resize-observer";
 
-const mockDraftContextQuery = jest.fn(() => ({ data: null }));
+const mockDraftContextQuery = jest.fn((..._args: unknown[]) => ({ data: null }));
 jest.mock("~/trpc/react", () => ({
   api: {
     geoEditor: {
@@ -134,7 +134,14 @@ describe("Plan 473 unified World Mode interior canvas & LayersSection sync", () 
     const state = makeWorldState({
       activeCountryId: null,
       isUnclaimed: true,
-      mapSelectedCountry: { featureId: "wildlands", countryId: null, displayName: "Wildlands" },
+      mapSelectedCountry: {
+        featureId: "wildlands",
+        countryId: null,
+        displayName: "Wildlands",
+        fillColor: "#888888",
+        centroidLng: 0,
+        centroidLat: 0,
+      },
     });
     const { result } = renderHook(() =>
       useToolRail(state, false, { canLabel: true, placingLabel: false, onPlaceLabel: jest.fn() })

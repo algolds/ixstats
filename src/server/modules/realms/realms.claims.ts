@@ -115,7 +115,14 @@ type ClaimsDb = Pick<
 >;
 type ClaimsTx = Pick<
   Prisma.TransactionClient,
-  "country" | "user" | "realmClaim" | "mapLayer" | "nationalIdentity" | "nationMaterialHold"
+  | "country"
+  | "user"
+  | "realmClaim"
+  | "mapLayer"
+  | "nationalIdentity"
+  | "nationMaterialHold"
+  | "$queryRaw"
+  | "$queryRawUnsafe"
 >;
 
 /** A nation page of a realm's lore index — the claimable unit before its Country exists. */
@@ -407,7 +414,7 @@ async function handOver(
 async function refreshClaimedMap(db: ClaimsDb, mapRealmId: string | null): Promise<void> {
   if (!mapRealmId) return;
   try {
-    await invalidateRealmMap(db, mapRealmId);
+    await invalidateRealmMap(db, mapRealmId, { physical: false });
   } catch (error) {
     console.error(`[claims] map version bump failed for realm ${mapRealmId}:`, error);
   }

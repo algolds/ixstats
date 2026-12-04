@@ -15,13 +15,21 @@ import type { EditorFeature, MapEditorInstance } from "../types/editor-state";
 import { CountryInspector } from "./CountryInspector";
 import { EmptyInspector } from "./EmptyInspector";
 import { MultiSelectionInspector } from "./MultiSelectionInspector";
+import { HydrologyInspector } from "./HydrologyInspector";
 import { NationInspector } from "./NationInspector";
+import type { NationAction } from "../WorldContextItems";
 import { PlacementInspector } from "./PlacementInspector";
 import { RealmLabelInspector, type LabelFocus } from "./RealmLabelInspector";
 import { RequestInspector } from "./RequestInspector";
 
 /** What the inspector was asked to show besides the selection: a realm label, or a player request. */
-export type InspectorFocus = LabelFocus | { kind: "request"; id: string };
+export type InspectorFocus =
+  | LabelFocus
+  | { kind: "request"; id: string }
+  /** A right-click's nation item: the nation inspector opens that control (`n` makes each ask new) */
+  | { kind: "nation"; action: NationAction; n: number }
+  /** "Generate rivers here": the generated hydrology preview around a point */
+  | { kind: "hydrology"; center: [number, number]; n: number };
 
 const TransportPropertyForm = dynamic(
   () => import("../properties/TransportPropertyForm").then((m) => m.TransportPropertyForm),
@@ -211,6 +219,8 @@ interface InspectorPanelProps {
   /** Realm slug for reviewing pending player requests (includes Ixnay for site admins). */
   requestRealm?: string | null;
   canApproveRequests?: boolean;
+  /** May rebuild the relief (`map_coastline`), which works out a missing drainage */
+  canRecomputeDrainage?: boolean;
   onLabelFocus: (focus: InspectorFocus | null) => void;
   map: import("maplibre-gl").Map | null;
   mapCentre: () => [number, number] | null;
@@ -252,7 +262,18 @@ export function InspectorPanel(props: InspectorPanelProps) {
     );
   }
   const focus = props.labelFocus;
-  if (focus && focus.kind !== "request" && props.labelsRealm) {
+  if (focus?.kind === "hydrology") {
+    return (
+      <HydrologyInspector
+        key={focus.n}
+        map={props.map}
+        center={focus.center}
+        canRecompute={!!props.canRecomputeDrainage}
+        onDone={() => props.onLabelFocus(null)}
+      />
+    );
+  }
+  if (focus && focus.kind !== "request" && focus.kind !== "nation" && props.labelsRealm) {
     return (
       <RealmLabelInspector
         realm={props.labelsRealm}
@@ -265,11 +286,15 @@ export function InspectorPanel(props: InspectorPanelProps) {
   if (state.isWorldMode && state.mapSelectedCountry) {
     return (
       <NationInspector
-        key={state.mapSelectedCountry.featureId}
+        key={`${state.mapSelectedCountry.featureId}:${focus?.kind === "nation" ? focus.n : 0}`}
+        intent={focus?.kind === "nation" ? focus.action : null}
         state={state}
         nation={state.mapSelectedCountry}
         onEditShape={props.onEditShape}
         onFlyTo={props.onFlyTo}
+        requestRealm={reqRealm ?? null}
+        canApproveRequests={!!props.canApproveRequests}
+        onOpenRequest={(id) => props.onLabelFocus({ kind: "request", id })}
       />
     );
   }

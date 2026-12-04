@@ -240,6 +240,7 @@ describe("the Ship tab's apply to a realm", () => {
     fit: {
       state: "ready",
       landMaskLayers: {},
+      hasBorders: false,
       mapVersion: 5,
       maskKey: `${realm}:5`,
       retry: jest.fn(),

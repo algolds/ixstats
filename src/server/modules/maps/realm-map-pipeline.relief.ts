@@ -12,7 +12,8 @@ import {
   type StepReport,
 } from "./realm-map-pipeline.context";
 import { applyRealmRelief, planRealmRelief, type ReliefSource } from "./realm-relief";
-import { applyRealmDem, planRealmDem } from "./realm-dem";
+import { applyRealmDem, planRealmDem, type DemPlan } from "./realm-dem";
+import { ensureRealmDrainage } from "./realm-drainage";
 import { loadAltitudeBands } from "./realm-relief.bands";
 import { applyRealmTerrainBase, planRealmTerrainBase } from "./realm-terrain-base";
 
@@ -33,6 +34,8 @@ export async function runReliefStep(ctx: StepContext): Promise<StepReport> {
   ctx.progress(0.2, "Shaping the elevation model");
   const dem = await planRealmDem(ctx.db, ctx.realm.id, source);
   const terrain = dem && (await planRealmTerrainBase(ctx.db, ctx.realm.id, dem.grid));
+  // Before the unchanged check: a realm whose relief is built but has no drainage yet gets it on any rebuild
+  const drainage = dem && !ctx.dryRun ? await drainageFor(ctx, dem) : null;
 
   const layer = `relief: version ${plan.entry.version}, z0–${plan.entry.maxZoom}`;
   const demLayer = dem
@@ -46,8 +49,8 @@ export async function runReliefStep(ctx: StepContext): Promise<StepReport> {
   ];
   if (planned.every(([, p]) => !p?.changed)) {
     return {
-      status: "unchanged",
-      summary: `${layer}, ${demLayer}, ${terrainLayer}, unchanged`,
+      status: drainage === "written" ? "changed" : "unchanged",
+      summary: `${layer}, ${demLayer}, ${terrainLayer}, unchanged${drainage === "written" ? "; drainage worked out" : ""}`,
       details: [],
     };
   }
@@ -73,6 +76,8 @@ export async function runReliefStep(ctx: StepContext): Promise<StepReport> {
         ]
       : []),
     ...(builtTerrain ? [`${terrainLayer}: ${builtTerrain.tiles} tiles written`] : []),
+    ...(drainage === "written" ? ["drainage: rivers and lakes worked out"] : []),
+    ...(drainage === "failed" ? ["drainage: could not be worked out (see the server log)"] : []),
   ];
   const tiles = built.tiles + (builtDem?.tiles ?? 0) + (builtTerrain?.tiles ?? 0);
   return {
@@ -81,4 +86,16 @@ export async function runReliefStep(ctx: StepContext): Promise<StepReport> {
     details: capDetails(lines),
     counts: { tiles, skipped: built.skipped },
   };
+}
+
+/** The drainage of the planned elevation model, stored beside it; a failure leaves the relief build alone. */
+async function drainageFor(ctx: StepContext, dem: DemPlan): Promise<"written" | "kept" | "failed"> {
+  ctx.progress(0.25, "Working out rivers and lakes");
+  return ensureRealmDrainage(ctx.realm.id, dem.entry.version, dem.grid, dem.previous).then(
+    (written) => (written ? "written" : "kept"),
+    (error: unknown) => {
+      console.error(`[relief] drainage of realm ${ctx.realm.id} failed`, error);
+      return "failed";
+    }
+  );
 }

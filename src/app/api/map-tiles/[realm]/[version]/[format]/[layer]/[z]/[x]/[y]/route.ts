@@ -26,10 +26,13 @@ const digits = (segment: string) => (/^\d{1,9}$/.test(segment) ? Number(segment)
 /** The format segment, `f<n>` (tile-format.ts), as its number, else NaN. */
 const formatNumber = (segment: string) => digits(segment.startsWith("f") ? segment.slice(1) : "");
 
-/** The realm's current map version, read fresh: it decides whether a missing tile may be stored. */
-async function currentMapVersion(realmId: string): Promise<number> {
-  const row = await db.realm.findUnique({ where: { id: realmId }, select: { mapVersion: true } });
-  return row?.mapVersion ?? 0;
+/** The realm's current physical version (Realm.physicalVersion), read fresh: it decides whether a missing tile may be stored. */
+async function currentPhysicalVersion(realmId: string): Promise<number> {
+  const row = await db.realm.findUnique({
+    where: { id: realmId },
+    select: { physicalVersion: true },
+  });
+  return row?.physicalVersion ?? 0;
 }
 
 /**
@@ -53,7 +56,7 @@ interface TileParams {
 }
 
 /**
- * One vector tile of a realm's decorative map layer (altitudes, rivers, lakes) at a map version and tile format
+ * One vector tile of a realm's decorative map layer (altitudes, rivers, lakes) at a physical version and tile format
  * (`f<n>`, tile-format.ts). The URL names both, so Ixnay's and published realms' tiles are immutable when it names
  * the realm by id and this build's format; an unpublished realm's are never cached, and a URL of another format gets
  * this build's tile, not stored under that URL. Tiles are rendered once per version and format and served from the
@@ -62,13 +65,13 @@ interface TileParams {
 export async function GET(request: NextRequest, { params }: { params: Promise<TileParams> }) {
   const { realm, version, format, layer, z, x, y } = await params;
   const previewToken = request.nextUrl?.searchParams?.get("preview") ?? undefined;
-  const [zn, xn, yn, mapVersion] = [digits(z), digits(x), digits(y), parseMapVersion(version)];
+  const [zn, xn, yn, physicalVersion] = [digits(z), digits(x), digits(y), parseMapVersion(version)];
   // `<layer>.flat` asks for the layer's Plate Carrée tile (flat maps)
   const key = parseTileLayerKey(layer);
   if (
     !key ||
     !isTileCoord(zn, xn, yn) ||
-    mapVersion === null ||
+    physicalVersion === null ||
     Number.isNaN(formatNumber(format))
   ) {
     return notFound();
@@ -77,10 +80,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<Ti
     const target = await resolveTileRealm(realm, previewToken);
     if (!target) return notFound();
     const tile = await getTile(
-      [target.id, mapVersion, tileLayerKey(key.layer, key.flat), zn, xn, yn],
+      [target.id, physicalVersion, tileLayerKey(key.layer, key.flat), zn, xn, yn],
       {
         render: () => buildTile(db, target.id, key.layer, zn, xn, yn, key.flat),
-        currentVersion: () => currentMapVersion(target.id),
+        currentVersion: () => currentPhysicalVersion(target.id),
       }
     );
     if (!tile) return notFound();

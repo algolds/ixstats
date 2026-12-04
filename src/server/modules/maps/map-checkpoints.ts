@@ -58,11 +58,21 @@ function parseSummary(raw: Prisma.JsonValue): SnapshotSummary {
 }
 
 /** Lists a realm's checkpoints newest first (metadata only, without snapshot payloads). */
-export async function listCheckpoints(db: PrismaClient, realmId: string): Promise<CheckpointMeta[]> {
+export async function listCheckpoints(
+  db: PrismaClient,
+  realmId: string
+): Promise<CheckpointMeta[]> {
   const rows = await db.mapCheckpoint.findMany({
     where: { realmId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { id: true, realmId: true, name: true, createdBy: true, summary: true, createdAt: true },
+    select: {
+      id: true,
+      realmId: true,
+      name: true,
+      createdBy: true,
+      summary: true,
+      createdAt: true,
+    },
   });
   return rows.map((r) => ({ ...r, summary: parseSummary(r.summary) }));
 }
@@ -87,7 +97,14 @@ export async function createCheckpoint(
         snapshot: snapshot as unknown as Prisma.InputJsonValue,
         summary: summary as unknown as Prisma.InputJsonValue,
       },
-      select: { id: true, realmId: true, name: true, createdBy: true, summary: true, createdAt: true },
+      select: {
+        id: true,
+        realmId: true,
+        name: true,
+        createdBy: true,
+        summary: true,
+        createdAt: true,
+      },
     });
 
     const overflow = await client.mapCheckpoint.findMany({
@@ -272,10 +289,16 @@ export async function reconstructSnapshotAtDate(
       take: 10_000,
     }),
     typeof db.namedRiver?.findMany === "function"
-      ? db.namedRiver.findMany({ where: { realmId, countryId: null, status: "approved" }, take: 10_000 })
+      ? db.namedRiver.findMany({
+          where: { realmId, countryId: null, status: "approved" },
+          take: 10_000,
+        })
       : Promise.resolve([]),
     typeof db.namedLake?.findMany === "function"
-      ? db.namedLake.findMany({ where: { realmId, countryId: null, status: "approved" }, take: 10_000 })
+      ? db.namedLake.findMany({
+          where: { realmId, countryId: null, status: "approved" },
+          take: 10_000,
+        })
       : Promise.resolve([]),
     typeof db.transportRoute?.findMany === "function"
       ? db.transportRoute.findMany({ where: { realmId, countryId: null }, take: 10_000 })
@@ -311,25 +334,26 @@ export async function reconstructSnapshotAtDate(
   let cursor: { id: string; createdAt: Date } | null = null;
   const seenIds = new Set<string>();
   for (let page = 0; page < RECONSTRUCT_MAX_BATCHES; page++) {
-    const batch = await db.mapChangeLog.findMany({
-      where: cursor
-        ? {
-            realmId,
-            AND: [
-              { createdAt: { gt: targetDate } },
-              {
-                OR: [
-                  { createdAt: { lt: cursor.createdAt } },
-                  { createdAt: cursor.createdAt, id: { lt: cursor.id } },
-                ],
-              },
-            ],
-          }
-        : { realmId, createdAt: { gt: targetDate } },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: RECONSTRUCT_BATCH_SIZE,
-      select: { id: true, createdAt: true, before: true },
-    });
+    const batch: Array<{ id: string; createdAt: Date; before: Prisma.JsonValue }> =
+      await db.mapChangeLog.findMany({
+        where: cursor
+          ? {
+              realmId,
+              AND: [
+                { createdAt: { gt: targetDate } },
+                {
+                  OR: [
+                    { createdAt: { lt: cursor.createdAt } },
+                    { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+                  ],
+                },
+              ],
+            }
+          : { realmId, createdAt: { gt: targetDate } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: RECONSTRUCT_BATCH_SIZE,
+        select: { id: true, createdAt: true, before: true },
+      });
     if (batch.length === 0) break;
 
     let appliedInBatch = 0;
@@ -338,7 +362,8 @@ export async function reconstructSnapshotAtDate(
       if (seenIds.has(entryId)) continue;
       seenIds.add(entryId);
       appliedInBatch++;
-      if (!entry.before || typeof entry.before !== "object" || Array.isArray(entry.before)) continue;
+      if (!entry.before || typeof entry.before !== "object" || Array.isArray(entry.before))
+        continue;
       const before = entry.before as Record<string, Prisma.JsonObject | null>;
       for (const [k, row] of Object.entries(before)) {
         if (k.startsWith("MapLayer:")) {
@@ -371,7 +396,7 @@ export async function reconstructSnapshotAtDate(
     }
 
     if (batch.length < RECONSTRUCT_BATCH_SIZE || appliedInBatch === 0) break;
-    const last = batch[batch.length - 1]!;
+    const last: (typeof batch)[number] = batch[batch.length - 1]!;
     if (typeof last.id !== "string" || !(last.createdAt instanceof Date)) break;
     cursor = { id: last.id, createdAt: last.createdAt };
   }

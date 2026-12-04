@@ -10,6 +10,7 @@ import type { PrismaClient } from "@prisma/client";
 import { ByteBoundedCache } from "~/lib/cache/byte-bounded-cache";
 import { packFeatureCollection } from "~/lib/maps/geojson-pack";
 import { LAYER_FORMAT_VERSION } from "~/lib/maps/layer-format";
+import { layerVersion } from "~/lib/maps/map-version";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { getCompressionForLayer, type ZoomBucket } from "./layer-lod";
 import { loadLayerWithFallback } from "./layer-loader";
@@ -81,14 +82,15 @@ export function packedLayerAt(
   return build;
 }
 
-/** The realm's layer at its current map version, as the packed JSON string the layer route sends. */
+/** The realm's layer at its current version (the layer's own counter), as the packed JSON string the layer route sends. */
 export async function getPackedLayer(
   db: DeliveryDb,
   realmId: string,
   layer: string,
   bucket: ZoomBucket
 ): Promise<string> {
-  return packedLayerAt(db, realmId, await getRealmMapVersion(db, realmId), layer, bucket);
+  const versions = await getRealmMapVersion(db, realmId);
+  return packedLayerAt(db, realmId, layerVersion(layer, versions), layer, bucket);
 }
 
 /** The layers /maps asks for as GeoJSON on first paint (the rest are vector tiles or load when switched on). */

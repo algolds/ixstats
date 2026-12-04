@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { MoreHoriz } from "iconoir-react";
@@ -32,6 +32,8 @@ import { WorldSlotTools } from "../components/WorldSlotTools";
 import { DeleteNationShapeDialog } from "../building/DeleteNationShapeDialog";
 import { InlineTextField } from "./InlineTextField";
 import { NationField } from "./NationField";
+import type { NationAction } from "../WorldContextItems";
+import { NationChanges } from "./NationChanges";
 import { TechnicalDetails } from "./TechnicalDetails";
 import { InspectorSection as Section } from "./InspectorSection";
 import { InspectorHeader } from "./InspectorHeader";
@@ -42,20 +44,50 @@ interface NationInspectorProps {
   nation: SelectedCountry;
   onEditShape: () => void;
   onFlyTo: (lng: number, lat: number) => void;
+  /** Set when the viewer reviews this realm's player requests */
+  requestRealm: string | null;
+  canApproveRequests: boolean;
+  onOpenRequest: (requestId: string) => void;
+  /** A right-click's ask: the control to open as this inspector mounts */
+  intent?: NationAction | null;
+}
+
+/** Opens the colour input's picker (needs the right-click's user activation), else focuses it. */
+function openColourPicker(el: HTMLInputElement | null) {
+  if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  try {
+    el.showPicker();
+  } catch {
+    el.focus();
+  }
 }
 
 const area = (km2: number | null | undefined) =>
   typeof km2 === "number" ? `${Math.round(km2).toLocaleString()} km²` : null;
 
 /** A selected nation: who it is and what you can do with it first, details in sections below. */
-export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationInspectorProps) {
+export function NationInspector({
+  state,
+  nation,
+  onEditShape,
+  onFlyTo,
+  requestRealm,
+  canApproveRequests,
+  onOpenRequest,
+  intent = null,
+}: NationInspectorProps) {
   const router = useRouter();
   const realm = useMapRealm();
   const display = useRealmMapDisplay();
   const notify = useNotify();
   const utils = api.useUtils();
-  const [generatorOpen, setGeneratorOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [generatorOpen, setGeneratorOpen] = useState(intent === "generate");
+  const [deleteOpen, setDeleteOpen] = useState(intent === "delete");
+  const editShapeOnMount = useEffectEvent(() => {
+    if (intent === "edit-shape") onEditShape();
+  });
+  useEffect(() => editShapeOnMount(), []);
   const [pickedColor, setPickedColor] = useState<string | null>(null);
   const { editor, featureDetails, updatePropertiesMutation, isAdmin } = state;
   const { data: syncedIdentity } = api.geoEditor.getNationIdentity.useQuery({
@@ -107,13 +139,11 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
         }
       />
 
-      <div className="flex items-center gap-2 px-3 pb-3">
-        <Button onClick={onEditShape}>Edit shape</Button>
-        {claimed && (
-          <Button variant="outline" onClick={() => setGeneratorOpen((v) => !v)}>
-            Generate regions
-          </Button>
-        )}
+      {/* One action and the menu: three buttons do not fit the 320px inspector */}
+      <div className="flex items-center gap-2 p-3">
+        <Button className="min-w-0 flex-1" onClick={onEditShape}>
+          Edit shape
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="More nation actions">
@@ -125,7 +155,10 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
               Zoom to nation
             </DropdownMenuItem>
             {claimed && (
-              <DropdownMenuItem onSelect={() => editor.setMode("import-provinces")}>Import regions…</DropdownMenuItem>
+              <>
+                <DropdownMenuItem onSelect={() => setGeneratorOpen(true)}>Generate regions…</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => editor.setMode("import-provinces")}>Import regions…</DropdownMenuItem>
+              </>
             )}
             {isAdmin && (
               <DropdownMenuItem onSelect={() => router.push(`/admin/geography?featureId=${nation.featureId}`)}>
@@ -224,6 +257,7 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
           <div className="flex items-center gap-2">
             <input
               id="nation-map-color"
+              ref={intent === "recolour" ? openColourPicker : undefined}
               type="color"
               aria-label="Map colour"
               value={currentFill}
@@ -246,6 +280,7 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
           </div>
         </div>
         <NationField
+          defaultOpen={intent === "link"}
           value={linked ? { id: linked.id, name: linked.name } : null}
           nations={(state.countries ?? []).map((c) => ({ id: c.id, name: c.name }))}
           busy={state.assignMutation.isPending || state.createCountryFromShapePending}
@@ -263,6 +298,15 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
           />
         )}
       </Section>
+
+      <NationChanges
+        realm={realm}
+        realmSlug={display?.realmSlug ?? null}
+        nation={{ featureId: nation.featureId, layerId: featureDetails?.id ?? null, countryId: nation.countryId }}
+        requestRealm={requestRealm}
+        canApprove={canApproveRequests}
+        onOpenRequest={onOpenRequest}
+      />
 
       {claimed && (
         <Section title={`Regions · ${regionCount}`}>

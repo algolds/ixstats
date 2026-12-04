@@ -6,7 +6,7 @@
  * itself, not the controls and panels around it (they keep the ordinary menu).
  */
 
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import {
   Copy,
   EditPencil,
@@ -35,17 +35,38 @@ import { formatLatLng, mapViewLink } from "~/lib/maps/map-view-link";
 import type { IxWorldMapRef, SelectedCountry } from "./IxWorldMap";
 import { isPointOnGlobeOrMap, pickCountry } from "./utils/world-map-hit-testing";
 
+/** The place a right-click landed on, for an editor's own items. */
+export interface MapContextHere {
+  map: MapLibreMap;
+  lng: number;
+  lat: number;
+  /** The nation shape under the click, if any */
+  country: SelectedCountry | null;
+  /** Land (the realm's landmass layer) under the click; a nation shape counts as land */
+  onLand: boolean;
+}
+
 export interface MapContextOptions {
   mapRef: RefObject<IxWorldMapRef | null>;
   visibleLayers: ReadonlySet<string>;
-  onWhatsHere: (lng: number, lat: number) => void;
-  onMeasureFrom: (start: [number, number]) => void;
+  /** Absent where the pin readout is not mounted (the world editor) */
+  onWhatsHere?: (lng: number, lat: number) => void;
+  /** Absent where the measure tool is not mounted (the world editor, whose M is Merge) */
+  onMeasureFrom?: (start: [number, number]) => void;
   onSelectCountry: (country: SelectedCountry) => void;
   onResetView: () => void;
   /** Present when the viewer may edit their nation's borders. */
   onEditMap?: () => void;
   /** Present when the viewer may edit this realm's world. */
   onOpenWorldEditor?: () => void;
+  /** The world editor's items for the place (nation actions, building here); replaces the viewer's Zoom to */
+  editorItems?: (here: MapContextHere) => ReactNode;
+}
+
+/** True when the realm's landmass layer is drawn under the canvas pixel. */
+function isLandAt(map: MapLibreMap, pt: { x: number; y: number }): boolean {
+  if (!map.getLayer("fill-background")) return false;
+  return map.queryRenderedFeatures([pt.x, pt.y], { layers: ["fill-background"] }).length > 0;
 }
 
 /** The canvas pixel under a viewport point, or null when the point is off the map or off the globe's disc. */
@@ -82,6 +103,13 @@ export function useMapContextArea(o: MapContextOptions) {
     const { lng, lat } = map.unproject([pt.x, pt.y]);
     const country = pickCountry(map, [pt.x, pt.y]);
     const name = country?.displayName;
+    const editor = o.editorItems?.({
+      map,
+      lng,
+      lat,
+      country,
+      onLand: !!country || isLandAt(map, pt),
+    });
     const editHere = (open: () => void) => () => {
       map.jumpTo({ center: [lng, lat] });
       open();
@@ -102,17 +130,19 @@ export function useMapContextArea(o: MapContextOptions) {
           {formatLatLng(lng, lat)}
           {name ? ` · ${name}` : ""}
         </DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => o.onWhatsHere(lng, lat)}>
-          <MapPin aria-hidden />
-          What&apos;s here
-        </DropdownMenuItem>
+        {o.onWhatsHere && (
+          <DropdownMenuItem onSelect={() => o.onWhatsHere?.(lng, lat)}>
+            <MapPin aria-hidden />
+            What&apos;s here
+          </DropdownMenuItem>
+        )}
         {country?.countryId && (
           <DropdownMenuItem onSelect={() => openCountry({ id: country.countryId!, name })}>
             <Globe aria-hidden />
             Open {name}
           </DropdownMenuItem>
         )}
-        {country && (
+        {country && !o.editorItems && (
           <DropdownMenuItem onSelect={() => o.onSelectCountry(country)}>
             <ZoomIn aria-hidden />
             Zoom to {name}
@@ -122,10 +152,12 @@ export function useMapContextArea(o: MapContextOptions) {
           <Position aria-hidden />
           Center here
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => o.onMeasureFrom([lng, lat])}>
-          <Ruler aria-hidden />
-          Measure from here
-        </DropdownMenuItem>
+        {o.onMeasureFrom && (
+          <DropdownMenuItem onSelect={() => o.onMeasureFrom?.([lng, lat])}>
+            <Ruler aria-hidden />
+            Measure from here
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => copy(`${lat.toFixed(5)}, ${lng.toFixed(5)}`, "Coordinates copied")}
@@ -148,6 +180,12 @@ export function useMapContextArea(o: MapContextOptions) {
             <Globe aria-hidden />
             Edit the realm map here
           </DropdownMenuItem>
+        )}
+        {editor && (
+          <>
+            <DropdownMenuSeparator />
+            {editor}
+          </>
         )}
       </>
     );

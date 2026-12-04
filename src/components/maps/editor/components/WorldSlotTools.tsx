@@ -40,7 +40,7 @@ export function WorldSlotTools({ countryId, countryName, onDeleted }: WorldSlotT
     onSuccess: () => {
       notify.success(`${countryName} deleted`, "Its land stays on the map, with no nation.");
       invalidateMapViews(utils, { list: true });
-      void utils.countries.getAll.invalidate();
+      void utils.countries.getSelectList.invalidate();
       onDeleted();
     },
     onError: (error) => notify.error("Could not delete the slot", error.message),

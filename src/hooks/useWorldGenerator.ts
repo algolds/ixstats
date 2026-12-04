@@ -74,7 +74,7 @@ export function useWorldGenerator(createWorker: WorldWorkerFactory): WorldGenera
   const generate = useCallback<WorldGenerator["generate"]>(
     (params, seed, options) => {
       if (!mounted.current) return;
-      session.current ??= new WorldGenSession(createWorker, setView);
+      if (!session.current) session.current = new WorldGenSession(createWorker, setView);
       session.current.generate(params, seed, options);
     },
     [createWorker]
@@ -105,7 +105,7 @@ export function useWorldGenerator(createWorker: WorldWorkerFactory): WorldGenera
   const generateContinentPatch = useCallback<WorldGenerator["generateContinentPatch"]>(
     (input) => {
       if (!mounted.current) return Promise.reject(new Error("The world generator was disposed"));
-      session.current ??= new WorldGenSession(createWorker, setView);
+      if (!session.current) session.current = new WorldGenSession(createWorker, setView);
       return session.current.generateContinentPatch(input);
     },
     [createWorker]

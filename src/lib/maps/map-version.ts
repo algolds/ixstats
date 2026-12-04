@@ -8,3 +8,18 @@ export function parseMapVersion(segment: string): number | null {
   const version = Number(segment);
   return version <= MAX_MAP_VERSION ? version : null;
 }
+
+/** Layers drawn from the physical map; they keep their URLs across political edits (Realm.physicalVersion). */
+export const PHYSICAL_LAYERS: ReadonlySet<string> = new Set([
+  "background",
+  "icecaps",
+  "altitudes",
+  "climate",
+  "biomes",
+  "rivers",
+  "lakes",
+]);
+
+/** The counter a layer's URLs carry: physical layers follow `physicalVersion`, everything else `version`. */
+export const layerVersion = (layer: string, v: { version: number; physicalVersion: number }) =>
+  PHYSICAL_LAYERS.has(layer) ? v.physicalVersion : v.version;

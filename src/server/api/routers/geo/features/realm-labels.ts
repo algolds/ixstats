@@ -40,7 +40,7 @@ const LABEL_SELECT = {
 
 async function afterLabelWrite(db: PrismaClient, realmId: string) {
   await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
-  await invalidateRealmMap(db, realmId).catch(() => undefined);
+  await invalidateRealmMap(db, realmId, { physical: false }).catch(() => undefined);
   if (!(await isDraftRealm(db, realmId).catch(() => false))) {
     broadcastMapUpdate("mapLabel", undefined, realmId);
   }

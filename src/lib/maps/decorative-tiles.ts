@@ -37,10 +37,17 @@ export function isTileCoord(z: number, x: number, y: number): boolean {
   return x >= 0 && x < size && y >= 0 && y < size;
 }
 
-/** The realm a map's tiles come from and its map version: a new version is a new tile URL. */
+/** The realm a map's tiles come from and its physical version: a new physical version is a new tile URL. */
 export interface TileSource {
   realmId: string;
   version: number;
+}
+
+/** The tile source of a realm's map versions: the tiles (altitudes, rivers, lakes) are physical layers. */
+export function tileSourceOf(
+  versions: { realmId: string; physicalVersion: number } | undefined
+): TileSource | undefined {
+  return versions && { realmId: versions.realmId, version: versions.physicalVersion };
 }
 
 /** Absolute tile URL template (MapLibre fetches tiles from its worker, where relative URLs don't resolve). It names

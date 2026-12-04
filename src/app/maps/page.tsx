@@ -22,7 +22,7 @@
  */
 
 import { useMemo, useState } from "react";
-import dynamic from "next/dynamic";
+import nextDynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { MapContainer } from "~/components/maps/core/MapContainer";
 import { usePageTitle } from "~/hooks/usePageTitle";
@@ -32,7 +32,7 @@ import { setMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { MAP_LAYER_TYPES, type MapLayerType } from "~/lib/maps/map-config";
 import { pickRealmStyle } from "~/lib/maps/realm-map-styles";
 
-const DraftPreviewBanner = dynamic(
+const DraftPreviewBanner = nextDynamic(
   () =>
     import("~/components/maps/editor/drafts/DraftPreviewBanner").then(
       (m) => m.DraftPreviewBanner

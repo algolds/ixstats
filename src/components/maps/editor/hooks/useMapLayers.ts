@@ -28,6 +28,7 @@ import { useMapOverlayLayers } from "./useMapOverlayLayers";
 import { useWorldContextLayers } from "./useWorldContextLayers";
 import { useDecorativeTiles } from "~/components/maps/core/hooks/useDecorativeTiles";
 import { useRealmMapVersion } from "~/hooks/useRealmMapVersion";
+import { tileSourceOf } from "~/lib/maps/decorative-tiles";
 import type { MapTheme } from "~/lib/map-styles/registry";
 
 interface UseMapLayersProps {
@@ -242,7 +243,11 @@ export function useMapLayers({
   useWorldContextLayers(sharedWorldMap ? null : map, isLoaded, worldMapLayers, theme);
   // Terrain from the same vector tiles as /maps. Only owned by the standalone nation editor map;
   // in World Mode IxWorldMap already owns the base world layers and decorative tiles.
-  useDecorativeTiles(sharedWorldMap ? null : map, isLoaded, useRealmMapVersion().mapVersion);
+  useDecorativeTiles(
+    sharedWorldMap ? null : map,
+    isLoaded,
+    tileSourceOf(useRealmMapVersion().mapVersion)
+  );
 
   // Country boundary and (in standalone country editor) the dimmed non-player mask around it.
   useEffect(() => {

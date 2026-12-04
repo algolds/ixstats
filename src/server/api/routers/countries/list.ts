@@ -65,6 +65,7 @@ export const listProcedures = {
       z.object({
         search: z.string().optional(),
         limit: z.number().optional().default(20),
+        excludeDemo: z.boolean().optional(),
         ...realmScopeInput.shape,
       })
     )
@@ -72,6 +73,7 @@ export const listProcedures = {
       const countries = await ctx.db.country.findMany({
         where: {
           ...(await realmWhere(ctx, input.realm)),
+          ...(input.excludeDemo ? { isDemo: false } : {}),
           name: input.search ? { contains: input.search, mode: "insensitive" } : undefined,
         },
         take: input.limit,

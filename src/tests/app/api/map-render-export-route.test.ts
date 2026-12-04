@@ -165,6 +165,9 @@ describe("GET /api/map-render/[realm]/export.geojson", () => {
 
     const streamed = await createWholeRealmGeoJsonStream(fakeDb, "realm-1");
     expect(streamed.filename).toBe("aurelia-whole-map.geojson");
+    // backpressure: no rows are read until the client reads past the header
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fakeDb.mapLayer.findMany).not.toHaveBeenCalled();
     const body = await new Response(streamed.stream).text();
     const parsed = JSON.parse(body) as {
       type: string;

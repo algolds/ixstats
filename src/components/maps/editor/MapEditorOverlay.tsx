@@ -12,6 +12,7 @@ import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { EditorCanvas } from "./components/EditorCanvas";
 import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
+import { useFitSelectedNation } from "./hooks/useFitSelectedNation";
 import { InspectorPanel } from "./inspector/InspectorPanel";
 import type { InspectorFocus } from "./inspector/InspectorPanel";
 import { CursorTerrainProbe } from "./components/CursorTerrainProbe";
@@ -44,6 +45,8 @@ import { useEditorSync } from "./sync/EditorSyncHost";
 import { useEditorCollab } from "./collab/EditorCollabHost";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
+import type { MapContextHere } from "~/components/maps/core/MapContextMenu";
+import { WorldContextItems, type NationAction } from "./WorldContextItems";
 
 interface MapEditorOverlayProps {
   countryId?: string;
@@ -57,6 +60,8 @@ interface MapEditorOverlayProps {
   hasTerrain?: boolean;
   /** Shared parent map country-click sink registered while the world editor reuses the viewer map. */
   worldCountryClickRef?: React.RefObject<((country: SelectedCountry | null) => void) | null>;
+  /** The shared map's right-click menu: the editor's items for the place clicked, registered while open. */
+  worldContextItemsRef?: React.RefObject<((here: MapContextHere) => React.ReactNode) | null>;
   /** Shared parent MapContainer layer visibility (so Outline Layers toggles update the reused map). */
   sharedVisibleLayers?: Set<MapLayerType>;
   onToggleSharedLayer?: (layer: MapLayerType) => void;
@@ -103,6 +108,7 @@ export default function MapEditorOverlay({
   onProjectionChange,
   hasTerrain = false,
   worldCountryClickRef,
+  worldContextItemsRef,
   sharedVisibleLayers,
   onToggleSharedLayer,
   onWorldEditorUiChange,
@@ -160,6 +166,8 @@ export default function MapEditorOverlay({
   });
   // The editor's map as state (the world map, or the country editor's own), never read from a ref during render
   const editorMap = isWorldMode ? sharedWorldMap : state.mapInstance;
+  // Every nation selection (map click, outline, search) fits the world map to it
+  useFitSelectedNation(isWorldMode ? sharedWorldMap : null, state.mapSelectedCountry, state.featureDetails);
   // plain ternaries: the compiler can't yet compile `?.` + `??` inside this call
   const featureSavedAt = editor.lastSavedAt ? editor.lastSavedAt.getTime() : 0;
   const shapeSavedAt = borderState.lastSaved ? borderState.lastSaved.at : 0;
@@ -346,6 +354,42 @@ export default function MapEditorOverlay({
     };
   }, [worldCountryClickRef]);
 
+  /** Selects the nation, then has its inspector open the asked-for control (a right-click's nation items) */
+  const nationAction = async (country: SelectedCountry, action: NationAction) => {
+    if (!(await pickNationFromMap(country))) return;
+    setLabelFocus({ focus: { kind: "nation", action, n: Date.now() }, nationAt: country.featureId });
+  };
+
+  // Re-registered every render, like the menu's own area, so the items always see current powers and state
+  useEffect(() => {
+    if (!worldContextItemsRef) return;
+    const items = (here: MapContextHere) =>
+      mapClickPaused ? null : (
+        <WorldContextItems
+          here={here}
+          actions={{
+            canEdit: !!display?.canEdit,
+            canCoastline: Boolean(display?.mapPowers?.map_coastline),
+            canDeleteShape: display?.mapPowers ? display.mapPowers.map_delete_shape : true,
+            onSelectNation: (country) => void pickNationFromMap(country),
+            onNationAction: (country, action) => void nationAction(country, action),
+            onSketch: building.startSketch,
+            onQuickArea: building.startQuickArea,
+            onGenerateHydrology: (center) =>
+              setLabelFocus({
+                focus: { kind: "hydrology", center, n: Date.now() },
+                nationAt: nationNow,
+              }),
+            onRecomputeDrainage: building.recomputeDrainage,
+          }}
+        />
+      );
+    worldContextItemsRef.current = items;
+    return () => {
+      if (worldContextItemsRef.current === items) worldContextItemsRef.current = null;
+    };
+  });
+
   /** Confirms if another co-editor currently holds a soft-lock before entering shape editing. */
   const confirmSoftLock = async () => {
     if (!collab.activeLock || activeEditorMode === "border_edit") return true;
@@ -425,6 +469,7 @@ export default function MapEditorOverlay({
       labelsRealm={labelsRealm}
       requestRealm={notesRealm ?? labelsRealm}
       canApproveRequests={Boolean(display?.mapPowers?.map_approve)}
+      canRecomputeDrainage={Boolean(display?.mapPowers?.map_coastline)}
       onLabelFocus={focusLabel}
       mapCentre={() => {
         const c = editorMap?.getCenter().wrap();

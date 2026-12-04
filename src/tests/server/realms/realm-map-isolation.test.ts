@@ -613,8 +613,14 @@ describe("auto-match stays in the edited realm", () => {
       },
       mapLayer: {
         findMany: pagedFindMany(regions),
+        // the History entry's before/after read of the linked region
+        findUnique: jest.fn(
+          async ({ where }: { where: { id: string } }) =>
+            regions.find((r) => r.id === where.id) ?? null
+        ),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      mapChangeLog: { create: jest.fn().mockResolvedValue({ id: "chg_1" }) },
       country: {
         findMany: jest.fn(async (args: { where: { id?: { in: string[] } }; take?: number }) =>
           args.where.id?.in
@@ -664,7 +670,7 @@ describe("auto-match stays in the edited realm", () => {
     });
     it("links reviewed matches, refusing nations of another realm", async () => {
       const { caller, db } = setup({
-        regions: [],
+        regions: [region("m_ostai", "Ostai")],
         countries: [{ id: "c_ost", name: "Ostia", wikiPageTitle: null, externalSourceKey: null }],
       });
       await expect(
@@ -683,6 +689,11 @@ describe("auto-match stays in the edited realm", () => {
       });
       expect(db.mapLayer.updateMany).toHaveBeenCalledTimes(1);
       expect(db.mapLayer.updateMany.mock.calls[0][0].where.featureId).toBe("Ostai");
+      // one History entry for the linked region
+      expect(db.mapChangeLog.create).toHaveBeenCalledTimes(1);
+      expect(db.mapChangeLog.create.mock.calls[0][0].data.features).toEqual([
+        { table: "MapLayer", id: "m_ostai" },
+      ]);
     });
   });
 });

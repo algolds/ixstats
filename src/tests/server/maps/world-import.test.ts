@@ -506,9 +506,8 @@ describe("a world through the job runner", () => {
   it("defaultRelief builds terrain base map alongside relief and dem on world apply", async () => {
     const { buildRealmRelief } = await import("~/server/modules/maps/realm-relief");
     const { planRealmDem, applyRealmDem } = await import("~/server/modules/maps/realm-dem");
-    const { planRealmTerrainBase, applyRealmTerrainBase } = await import(
-      "~/server/modules/maps/realm-terrain-base"
-    );
+    const { planRealmTerrainBase, applyRealmTerrainBase } =
+      await import("~/server/modules/maps/realm-terrain-base");
 
     const buildReliefMock = jest.mocked(buildRealmRelief).mockResolvedValue({
       id: "relief",
@@ -547,8 +546,6 @@ describe("a world through the job runner", () => {
     };
     const planTerrainMock = jest.mocked(planRealmTerrainBase).mockResolvedValue(fakeTerrainPlan);
     const applyTerrainMock = jest.mocked(applyRealmTerrainBase).mockResolvedValue({
-      ...fakeTerrainPlan.entry,
-      built: true,
       tiles: 2,
     });
 

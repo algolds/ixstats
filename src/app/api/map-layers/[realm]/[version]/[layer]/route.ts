@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "~/server/db";
 import { LAYER_FORMAT_VERSION } from "~/lib/maps/layer-format";
 import { MAP_LAYER_TYPES } from "~/lib/maps/map-config";
-import { parseMapVersion } from "~/lib/maps/map-version";
+import { layerVersion, parseMapVersion } from "~/lib/maps/map-version";
 import type { ZoomBucket } from "~/server/modules/maps/layer-lod";
 import { packedLayerAt } from "~/server/modules/maps/layer-delivery";
 import { PRIVATE_TILE_CACHE, resolveTileRealm } from "~/server/modules/maps/realm-tile-access";
@@ -63,7 +63,7 @@ export async function GET(
     if (!target) return notFound();
 
     const { id: realmId } = target;
-    const version = await getRealmMapVersion(db, realmId);
+    const version = layerVersion(layer, await getRealmMapVersion(db, realmId));
     if (target.access === "private") {
       const body = await packedLayerAt(db, realmId, version, layer, bucket);
       return new NextResponse(body, {

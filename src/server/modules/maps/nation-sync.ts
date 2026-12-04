@@ -258,7 +258,7 @@ export async function syncNationIdentityFromMap(
     }
   );
 
-  await invalidateRealmMap(db, realmId);
+  await invalidateRealmMap(db, realmId, { physical: false });
   return result;
 }
 
@@ -292,6 +292,6 @@ export async function syncCountryMapColorFromCountry(
       data: { properties: props as Prisma.InputJsonValue },
     });
   }
-  if (layers.length > 0) await invalidateRealmMap(db, country.realmId);
+  if (layers.length > 0) await invalidateRealmMap(db, country.realmId, { physical: false });
   return { updated: layers.length, fillColor };
 }

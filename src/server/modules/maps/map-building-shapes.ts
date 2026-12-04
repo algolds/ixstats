@@ -120,7 +120,7 @@ export async function createNationShape(
   if (!inDraft && created.countryId) {
     await syncCountryGeometryFromMapLayer(db, created.countryId).catch(() => undefined);
   }
-  await invalidateRealmMap(db, realmId);
+  await invalidateRealmMap(db, realmId, { physical: false });
   return created;
 }
 
@@ -320,7 +320,7 @@ export async function deleteNationShape(
   if (!inDraft && countryId) {
     await syncCountryGeometryFromMapLayer(db, countryId).catch(() => undefined);
   }
-  await invalidateRealmMap(db, realmId);
+  await invalidateRealmMap(db, realmId, { physical: false });
 
   return {
     changeId,

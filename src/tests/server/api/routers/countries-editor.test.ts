@@ -520,7 +520,9 @@ describe("what each save writes", () => {
       update: { countryId },
       create: { oldSlug: "testland", countryId },
     });
-    expect(invalidateRealmMap).toHaveBeenCalledWith(expect.anything(), "realm_1");
+    expect(invalidateRealmMap).toHaveBeenCalledWith(expect.anything(), "realm_1", {
+      physical: false,
+    });
   });
 
   it("rename takes the next free slug, and refuses a name another nation of the realm has", async () => {

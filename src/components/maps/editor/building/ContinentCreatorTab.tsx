@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { DiceFive, EditPencil, Eye, Mountain } from "iconoir-react";
+import { DiceFive, EditPencil, Eye, Triangle as Mountain } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -70,6 +70,38 @@ const NATION_PREVIEW_LAYERS: SourcelessLayer[] = [
   },
 ];
 
+/** Outside the component: the React Compiler skips value blocks inside try/catch */
+function drawContinentPreview(map: MapLibreMap, preview: ContinentPatchResult) {
+  try {
+    upsertGeoJSONLayers(
+      map,
+      "editor-continent-preview-land",
+      preview.layers.background.features.length > 0 ? preview.layers.background : EMPTY_FC,
+      LAND_PREVIEW_LAYERS
+    );
+    upsertGeoJSONLayers(
+      map,
+      "editor-continent-preview-alt",
+      preview.layers.altitudes.features.length > 0 ? preview.layers.altitudes : EMPTY_FC,
+      ALT_PREVIEW_LAYERS
+    );
+    upsertGeoJSONLayers(
+      map,
+      "editor-continent-preview-rivers",
+      preview.layers.rivers.features.length > 0 ? preview.layers.rivers : EMPTY_FC,
+      RIVER_PREVIEW_LAYERS
+    );
+    upsertGeoJSONLayers(
+      map,
+      "editor-continent-preview-nations",
+      preview.layers.political.features.length > 0 ? preview.layers.political : EMPTY_FC,
+      NATION_PREVIEW_LAYERS
+    );
+  } catch {
+    // Style may be reloading.
+  }
+}
+
 function clearContinentPreview(map: MapLibreMap | null | undefined) {
   if (!map) return;
   try {
@@ -93,6 +125,9 @@ interface ContinentCreatorTabProps {
   map?: MapLibreMap | null;
   canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
+  /** Set for a ready-made area from a right-click: it previews at once and gets a Size slider */
+  quick?: SketchRequest["quick"];
+  onResizeQuick?: (radiusKm: number) => void;
   draft?: ContinentCreatorDraft;
   onDraftChange?: (next: ContinentCreatorDraft) => void;
   onStartSketch: (req: SketchRequest) => void;
@@ -110,6 +145,8 @@ export function ContinentCreatorTab({
   map,
   canEditCoastline = true,
   sketchPoints,
+  quick,
+  onResizeQuick,
   draft,
   onDraftChange,
   onStartSketch,
@@ -139,34 +176,7 @@ export function ContinentCreatorTab({
       clearContinentPreview(map);
       return;
     }
-    try {
-      upsertGeoJSONLayers(
-        map,
-        "editor-continent-preview-land",
-        preview.layers.background.features.length > 0 ? preview.layers.background : EMPTY_FC,
-        LAND_PREVIEW_LAYERS
-      );
-      upsertGeoJSONLayers(
-        map,
-        "editor-continent-preview-alt",
-        preview.layers.altitudes.features.length > 0 ? preview.layers.altitudes : EMPTY_FC,
-        ALT_PREVIEW_LAYERS
-      );
-      upsertGeoJSONLayers(
-        map,
-        "editor-continent-preview-rivers",
-        preview.layers.rivers.features.length > 0 ? preview.layers.rivers : EMPTY_FC,
-        RIVER_PREVIEW_LAYERS
-      );
-      upsertGeoJSONLayers(
-        map,
-        "editor-continent-preview-nations",
-        preview.layers.political.features.length > 0 ? preview.layers.political : EMPTY_FC,
-        NATION_PREVIEW_LAYERS
-      );
-    } catch {
-      // Style may be reloading.
-    }
+    drawContinentPreview(map, preview);
     return () => clearContinentPreview(map);
   }, [map, preview]);
 
@@ -188,13 +198,12 @@ export function ContinentCreatorTab({
     onError: (err) => notify.error("Could not apply continent patch", err.message),
   });
 
-  const handlePreview = async () => {
-    if (!area) return;
-    setPreviewing(true);
-    try {
-      const seed = Math.max(1, Number(form.seed) || 2048);
-      const result = await generator.generateContinentPatch({
-        areaPolygon: area,
+  /** Generates the preview in the worker and draws it; state changes only once it settles */
+  const runPreview = (areaPolygon: NonNullable<typeof area>) => {
+    const seed = Math.max(1, Number(form.seed) || 2048);
+    return generator
+      .generateContinentPatch({
+        areaPolygon,
         mode: form.mode,
         params: {
           seed,
@@ -207,14 +216,29 @@ export function ContinentCreatorTab({
           includeNations: form.mode === "new-continent" && form.includeNations,
           nationCount: form.nationCount,
         },
-      });
-      setPreview(result);
-    } catch (err) {
-      notify.error("Preview failed", err instanceof Error ? err.message : "Could not generate preview");
-    } finally {
-      setPreviewing(false);
-    }
+      })
+      .then(setPreview, (err: unknown) =>
+        notify.error(
+          "Preview failed",
+          err instanceof Error ? err.message : "Could not generate preview"
+        )
+      );
   };
+
+  // A promise chain, not try/finally: the React Compiler skips functions with a finally clause
+  const handlePreview = () => {
+    if (!area) return;
+    setPreviewing(true);
+    void runPreview(area).finally(() => setPreviewing(false));
+  };
+
+  // A ready-made area previews when it opens and after each resize
+  const previewQuick = useEffectEvent(() => {
+    if (area) void runPreview(area);
+  });
+  useEffect(() => {
+    if (quick) previewQuick();
+  }, [quick]);
 
   const applyButton = (
     <Button
@@ -286,8 +310,25 @@ export function ContinentCreatorTab({
           <EditPencil className="size-4" aria-hidden />
           {area ? `Redraw area (${sketchPoints.length} pts)` : "Draw area on map"}
         </Button>
-        {area && <Badge variant="secondary">{sketchPoints.length} pts</Badge>}
+        {area && !quick && <Badge variant="secondary">{sketchPoints.length} pts</Badge>}
       </div>
+
+      {quick && onResizeQuick && (
+        <div>
+          <span className="text-caption text-label-secondary block tabular-nums">
+            Size ({Math.round(quick.radiusKm * 2).toLocaleString()} km across)
+          </span>
+          <Slider
+            aria-label="Area size"
+            min={Math.round(quick.baseKm / 4)}
+            max={Math.round(quick.baseKm * 3)}
+            step={Math.max(1, Math.round(quick.baseKm / 40))}
+            defaultValue={[quick.radiusKm]}
+            onValueCommit={([v]) => v !== undefined && onResizeQuick(v)}
+            className="py-2"
+          />
+        </div>
+      )}
 
       {form.mode === "new-continent" && (
         <Input
@@ -331,7 +372,9 @@ export function ContinentCreatorTab({
             max={100}
             step={5}
             value={[form.reliefStrength]}
-            onValueChange={([v]) => v !== undefined && setForm((p) => ({ ...p, reliefStrength: v }))}
+            onValueChange={([v]) =>
+              v !== undefined && setForm((p) => ({ ...p, reliefStrength: v }))
+            }
             className="py-2"
           />
         </div>
@@ -345,7 +388,9 @@ export function ContinentCreatorTab({
             max={6}
             step={1}
             value={[form.mountainChains]}
-            onValueChange={([v]) => v !== undefined && setForm((p) => ({ ...p, mountainChains: v }))}
+            onValueChange={([v]) =>
+              v !== undefined && setForm((p) => ({ ...p, mountainChains: v }))
+            }
             className="py-2"
           />
         </div>
@@ -418,7 +463,7 @@ export function ContinentCreatorTab({
       )}
 
       {preview && (
-        <div className="bg-fill-3/40 border-separator text-caption text-label-secondary flex flex-wrap gap-2 rounded-control border p-2 tabular-nums">
+        <div className="bg-fill-3/40 border-separator text-caption text-label-secondary rounded-control flex flex-wrap gap-2 border p-2 tabular-nums">
           <span>{preview.stats.altitudeBands} elevation bands</span>
           <span>·</span>
           <span>{preview.stats.climateZones} climates</span>
@@ -439,7 +484,7 @@ export function ContinentCreatorTab({
           type="button"
           variant="outline"
           disabled={!area || previewing || applyMutation.isPending}
-          onClick={() => void handlePreview()}
+          onClick={handlePreview}
         >
           <Eye className="size-4" aria-hidden />
           {previewing ? "Previewing…" : "Preview"}

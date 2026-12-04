@@ -92,7 +92,7 @@ const ixnayFirst = <T extends { id: string }>(realms: T[]): T[] =>
   [...realms].sort((a, b) => Number(b.id === DEFAULT_REALM_ID) - Number(a.id === DEFAULT_REALM_ID));
 
 /**
- * The `map-tiles` cron job: pre-renders z0 to z3 for every published realm whose current map version is not done,
+ * The `map-tiles` cron job: pre-renders z0 to z3 for every published realm whose current physical version is not done,
  * then removes outlived version folders of every realm. Returns the counts the cron run records.
  */
 export async function runMapTilePrerender(
@@ -109,17 +109,17 @@ export async function runMapTilePrerender(
   // A system realm has no map.
   const realms = await db.realm.findMany({
     where: { isSystem: false },
-    select: { id: true, status: true, mapVersion: true },
+    select: { id: true, status: true, physicalVersion: true },
   });
-  for (const { id, status, mapVersion } of ixnayFirst(realms)) {
+  for (const { id, status, physicalVersion } of ixnayFirst(realms)) {
     const published = id === DEFAULT_REALM_ID || !isUnpublishedStatus(status);
-    if (published && !(await isTileVersionDone(id, mapVersion))) {
-      if (await prerenderVersion(db, id, mapVersion, result, { deadline, now })) {
-        await markTileVersionDone(id, mapVersion);
+    if (published && !(await isTileVersionDone(id, physicalVersion))) {
+      if (await prerenderVersion(db, id, physicalVersion, result, { deadline, now })) {
+        await markTileVersionDone(id, physicalVersion);
         result.versionsCompleted++;
       }
     }
-    result.removedVersions += await removeStaleTileVersions(id, mapVersion, now());
+    result.removedVersions += await removeStaleTileVersions(id, physicalVersion, now());
   }
   return result;
 }

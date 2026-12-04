@@ -22,6 +22,11 @@ const proposedShape = (data: object | null): Area | null => {
   return g?.type === "Polygon" || g?.type === "MultiPolygon" ? (g as Area) : null;
 };
 
+/** Outside the effect's try: the React Compiler skips a `||` inside try/catch */
+const previewTint = () =>
+  getComputedStyle(document.documentElement).getPropertyValue("--color-tint").trim() ||
+  "hsl(217 91% 60%)";
+
 /** Draws the requested outline on the map (dashed, in the tint) while the request is open. */
 function useRequestPreview(map: MapLibreMap | null, shape: Area | null) {
   useEffect(() => {
@@ -37,9 +42,7 @@ function useRequestPreview(map: MapLibreMap | null, shape: Area | null) {
     const mount = () => {
       if (!map.isStyleLoaded()) return;
       try {
-        const tint =
-          getComputedStyle(document.documentElement).getPropertyValue("--color-tint").trim() ||
-          "hsl(217 91% 60%)";
+        const tint = previewTint();
         if (map.getSource(SOURCE)) {
           (map.getSource(SOURCE) as import("maplibre-gl").GeoJSONSource).setData(toFeature(shape));
         } else {
@@ -97,7 +100,8 @@ export function RequestInspector({
     notify.success(`Request ${verb}`);
     onDone();
   };
-  const onError = (error: { message: string }) => notify.error("Could not review the request", error.message);
+  const onError = (error: { message: string }) =>
+    notify.error("Could not review the request", error.message);
   const approve = api.geoEditor.realmApproveEdit.useMutation({
     onSuccess: settled("approved"),
     onError,
@@ -107,7 +111,10 @@ export function RequestInspector({
     onError,
   });
 
-  if (!request) return <p className="text-footnote text-label-secondary p-4">This request was already reviewed.</p>;
+  if (!request)
+    return (
+      <p className="text-footnote text-label-secondary p-4">This request was already reviewed.</p>
+    );
   const busy = approve.isPending || reject.isPending;
   const input = { realm, editId: requestId, reviewNote: note.trim() || undefined };
   return (
@@ -120,7 +127,8 @@ export function RequestInspector({
       />
       <div className="space-y-3 p-3">
         <p className="text-callout text-label">
-          Asks to change {request.editType === "border_adjust" ? "its border" : `a ${request.editType}`} ·{" "}
+          Asks to change{" "}
+          {request.editType === "border_adjust" ? "its border" : `a ${request.editType}`} ·{" "}
           {new Date(request.createdAt).toLocaleDateString()}
         </p>
         {shape && (
@@ -139,11 +147,17 @@ export function RequestInspector({
           <Label htmlFor="review-note" className="text-subhead">
             Note to the player
           </Label>
-          <Textarea id="review-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Textarea
+            id="review-note"
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </div>
         {!canApprove && (
           <p className="text-caption-1 text-label-secondary">
-            Reviewing player requests requires the Approve border requests permission from the realm founder.
+            Reviewing player requests requires the Approve border requests permission from the realm
+            founder.
           </p>
         )}
         <div className="flex justify-end gap-2">

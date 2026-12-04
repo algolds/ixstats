@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import {
   createTRPCRouter,
   protectedProcedure,
@@ -29,7 +30,7 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
         owner?.forumUsername ??
         (isSiteAdmin(ctx.user as RealmActor) ? owner?.clerkUserId : null) ??
         null;
-      const [mapLayers, countries] = await Promise.all([
+      const [mapLayers, countries, geometryRows] = await Promise.all([
         ctx.db.mapLayer.findMany({
           where: { layerType: "political", isActive: true, realmId },
           take: 50_000,
@@ -50,11 +51,16 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
             slug: true,
             flag: true,
             landArea: true,
-            geometry: true,
             owner: { select: { clerkUserId: true, forumUsername: true } },
           },
         }),
+        ctx.db.country.findMany({
+          where: { isDemo: false, realmId, geometry: { not: Prisma.AnyNull } },
+          take: 50_000,
+          select: { id: true },
+        }),
       ]);
+      const withGeometry = new Set(geometryRows.map((c) => c.id));
 
       const mapLayerByCountryId = new Map(
         mapLayers.filter((l) => l.countryId).map((l) => [l.countryId!, l])
@@ -81,7 +87,7 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
 
         if (!mapLayer) {
           // Country has no linked map feature
-          if (country.geometry || (country.landArea && country.landArea > 0)) {
+          if (withGeometry.has(country.id) || (country.landArea && country.landArea > 0)) {
             issues.push({
               type: "orphan_geometry",
               countryId: country.id,
@@ -98,7 +104,7 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
           }
         } else {
           // Country IS linked — check data sync
-          if (!country.geometry) {
+          if (!withGeometry.has(country.id)) {
             issues.push({
               type: "missing_geometry_sync",
               countryId: country.id,
@@ -162,7 +168,7 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
           countryId: c.id,
           countryName: c.name,
           countryFlag: normalizeFlagUrl(c.flag),
-          hasGeometry: !!c.geometry,
+          hasGeometry: withGeometry.has(c.id),
           hasLandArea: !!(c.landArea && c.landArea > 0),
           hasOwner: c.owner !== null,
           ownerName: ownerLabel(c.owner),
@@ -327,7 +333,7 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
           repaired = 1;
         }
       } finally {
-        await invalidateRealmMap(ctx.db, realmId);
+        await invalidateRealmMap(ctx.db, realmId, { physical: false });
       }
 
       return { repaired };

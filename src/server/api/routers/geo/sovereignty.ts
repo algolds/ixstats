@@ -28,7 +28,7 @@ async function refreshSovereigntyMaps(db: PrismaClient, relation: Relation): Pro
     : [];
   const realmIds = [...new Set(countries.map((c) => c.realmId))];
   if (realmIds.length === 0) return invalidateAllRealmMaps(db);
-  for (const realmId of realmIds) await invalidateRealmMap(db, realmId);
+  for (const realmId of realmIds) await invalidateRealmMap(db, realmId, { physical: false });
 }
 
 export const geoSovereigntyRouter = createTRPCRouter({

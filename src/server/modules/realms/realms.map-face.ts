@@ -242,7 +242,7 @@ export async function getRealmMapFace(
   realmId: string,
   now = Date.now()
 ): Promise<RealmMapFace | null> {
-  const version = await getRealmMapVersion(db, realmId);
+  const { version } = await getRealmMapVersion(db, realmId);
   return cachedBuild(faceCache, realmId, version, () => buildFace(db, realmId), "map face", now);
 }
 
@@ -297,6 +297,6 @@ export async function getRealmMapGeo(
   realmId: string,
   now = Date.now()
 ): Promise<RealmMapGeo | null> {
-  const version = await getRealmMapVersion(db, realmId);
+  const { version } = await getRealmMapVersion(db, realmId);
   return cachedBuild(geoCache, realmId, version, () => buildGeo(db, realmId), "hero map", now);
 }

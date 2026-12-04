@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useEffect, useEffectEvent, useDeferredValue } from "react";
+import { useRef, useState, useEffect, useEffectEvent, useDeferredValue, type ReactNode } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -17,7 +17,7 @@ import { useMapLiveSync } from "~/hooks/useMapLiveSync";
 import { api } from "~/trpc/react";
 import type { RasterControls } from "./MapControls";
 import { MapsHalo } from "~/components/halo/plugins/maps/MapsHalo";
-import { useMapContextArea } from "./MapContextMenu";
+import { useMapContextArea, type MapContextHere } from "./MapContextMenu";
 import { toggleTerrain, useTerrainPrefs } from "./hooks/useTerrainPrefs";
 import { RELIEF_LAYER_ID } from "~/lib/maps/raster-tiles";
 import { overlaysByCategory } from "~/lib/maps/overlay-registry";
@@ -25,7 +25,7 @@ import { AnalyticsLegend } from "./AnalyticsLegend";
 import type { MeasureToolRef } from "./MeasureTool";
 import { MapKeyboardControls } from "./MapKeyboardControls";
 import { MapRealmProvider } from "./MapRealmContext";
-import type { MapLayerType } from "~/lib/maps/map-config";
+import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
 import { MAP_DEFAULTS, mapHomeCenter } from "~/lib/maps/map-config";
 import type { RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import type { SelectedCountry, IxWorldMapRef, MapLayerData } from "./IxWorldMap";
@@ -151,6 +151,8 @@ export function MapContainer({
   const mapRef = useRef<IxWorldMapRef>(null);
   const measureToolRef = useRef<MeasureToolRef>(null);
   const worldCountryClickRef = useRef<((country: SelectedCountry | null) => void) | null>(null);
+  // The world editor's right-click items, registered by its overlay while it is open
+  const worldContextItemsRef = useRef<((here: MapContextHere) => ReactNode) | null>(null);
 
   useMapLiveSync(realm);
 
@@ -209,9 +211,18 @@ export function MapContainer({
   const mayEditRealmMap = isAdmin || !!realmDisplay?.canEdit;
   const openedEditor = useRef(false);
   const { mapEngineReady, setIsWorldEditing } = state;
+  // The world editor opens flat; closing it gives the map back the projection it had.
+  const projectionBeforeEditor = useRef<ProjectionMode | null>(null);
+  const flattenForEditor = () => {
+    if (projectionBeforeEditor.current === null)
+      projectionBeforeEditor.current = state.projectionMode;
+    setProjectionMode("mercator");
+  };
+  const flattenFromLink = useEffectEvent(flattenForEditor);
   useEffect(() => {
     if (openedEditor.current || !openEditorFromLink || !mayEditRealmMap || !mapEngineReady) return;
     openedEditor.current = true;
+    flattenFromLink();
     setIsWorldEditing(true);
   }, [openEditorFromLink, mayEditRealmMap, mapEngineReady, setIsWorldEditing]);
 
@@ -224,11 +235,14 @@ export function MapContainer({
   };
   const openWorldEditor = () => {
     pin.clearPin();
+    flattenForEditor();
     state.handleOpenWorldEditor();
     setEditorAddress(true);
   };
   const closeWorldEditor = () => {
     setIsWorldEditing(false);
+    setProjectionMode(projectionBeforeEditor.current ?? "dynamic");
+    projectionBeforeEditor.current = null;
     setWorldEditorUi({ selectedCountryId: null, interactionMode: "select" });
     setEditorAddress(false);
   };
@@ -383,12 +397,17 @@ export function MapContainer({
   const mapArea = useMapContextArea({
     mapRef,
     visibleLayers: effectiveVisibleLayers,
-    onWhatsHere: whatsHere,
-    onMeasureFrom: (start) => measureToolRef.current?.startAt(start),
+    onWhatsHere: state.isWorldEditing ? undefined : whatsHere,
+    onMeasureFrom: state.isWorldEditing
+      ? undefined
+      : (start) => measureToolRef.current?.startAt(start),
     onSelectCountry: state.handleCountryClick,
     onResetView: resetView,
     onEditMap: onEditMapHere,
     onOpenWorldEditor,
+    editorItems: state.isWorldEditing
+      ? (here) => worldContextItemsRef.current?.(here) ?? null
+      : undefined,
   });
 
   if (error) {
@@ -434,7 +453,7 @@ export function MapContainer({
           controls and panels around it keep the ordinary menu */}
       <div
         className={`absolute inset-0 ${anyEditing ? "[&_.maplibregl-ctrl-attrib]:hidden" : ""}`}
-        {...(toolsVisible && !generatingWorld && !anyEditing ? mapArea : {})}
+        {...(toolsVisible && !generatingWorld && !isEditing ? mapArea : {})}
       >
         <IxWorldMap
           ref={mapRef}
@@ -580,6 +599,7 @@ export function MapContainer({
         onProjectionChange={handleProjectionChange}
         hasTerrain={!!demLayer}
         worldCountryClickRef={worldCountryClickRef}
+        worldContextItemsRef={worldContextItemsRef}
         sharedVisibleLayers={effectiveVisibleLayers}
         onToggleSharedLayer={effectiveToggleLayer}
         onWorldEditorUiChange={handleWorldEditorUiChange}

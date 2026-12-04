@@ -36,6 +36,7 @@ import {
   upsertNamedRiver,
   upsertPeak,
 } from "~/lib/country-geo";
+import { Prisma } from "@prisma/client";
 import { refreshGeographicResources } from "~/lib/maps/geographic-resources";
 import { snapPointToCountryBorder, validatePointContainment } from "~/lib/maps/geo-validation";
 
@@ -65,14 +66,17 @@ describe("a nation's outline and metrics from its linked regions", () => {
     { result: { geometry, wide } },
   ];
 
-  function dbWith(unionRows: object[], regions: object[]) {
+  /** A realm whose map is the record (`factsSource: "map"`) unless told otherwise. */
+  function dbWith(unionRows: object[], regions: object[], factsSource: "map" | "player" = "map") {
     return {
       // the once-per-process probe for atlas_country_union: present
       $queryRaw: jest.fn().mockResolvedValue([{ present: true }]),
       $queryRawUnsafe: jest.fn().mockResolvedValue(unionRows),
       mapLayer: { findMany: jest.fn().mockResolvedValue(regions) },
       country: {
-        findUnique: jest.fn().mockResolvedValue({ realmId: "r_eurth" }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ realmId: "r_eurth", realm: { settings: { map: { factsSource } } } }),
         update: jest.fn().mockResolvedValue({}),
       },
     };
@@ -84,7 +88,7 @@ describe("a nation's outline and metrics from its linked regions", () => {
       region(3000, [0.5, 0.5], [0, 0, 1, 1]),
       region(1000, [170.5, 0.5], [170, 0, 171, 1]),
     ]);
-    await syncCountryGeometryFromMapLayer(db, "c1");
+    await syncCountryGeometryFromMapLayer(db as never, "c1");
 
     expect(db.mapLayer.findMany.mock.calls[0][0].where).toEqual({
       layerType: "political",
@@ -106,6 +110,24 @@ describe("a nation's outline and metrics from its linked regions", () => {
         landArea: 4000,
         areaSqMi: 4000 * 0.386102,
       },
+    });
+  });
+
+  it("a realm whose nations state their own facts keeps the stated land area; the outline, centre and box still follow the map", async () => {
+    const db = dbWith(unionOf(square(0, 0)), [region(3000, [0.5, 0.5], [0, 0, 1, 1])], "player");
+    await syncCountryGeometryFromMapLayer(db as never, "c1");
+    expect(db.country.update).toHaveBeenCalledWith({
+      where: { id: "c1" },
+      data: { geometry: square(0, 0), centroid: [0.5, 0.5], boundingBox: [0, 0, 1, 1] },
+    });
+  });
+
+  it("a nation left with no regions loses only its cached outline, centre and box", async () => {
+    const db = dbWith(unionOf(null), []);
+    await syncCountryGeometryFromMapLayer(db as never, "c1");
+    expect(db.country.update).toHaveBeenCalledWith({
+      where: { id: "c1" },
+      data: { geometry: Prisma.DbNull, centroid: Prisma.DbNull, boundingBox: Prisma.DbNull },
     });
   });
 
@@ -163,7 +185,7 @@ describe("a nation's outline and metrics from its linked regions", () => {
       db.$queryRaw.mockResolvedValue([{ present: unionFunction }]);
       const sync = unionFunction ? syncCountryGeometryFromMapLayer : await freshSync();
 
-      await sync(db, "c1");
+      await sync(db as never, "c1");
 
       expect(db.$queryRawUnsafe).toHaveBeenCalledTimes(unionCalls);
       expect(db.country.update).toHaveBeenCalledWith({ where: { id: "c1" }, data });

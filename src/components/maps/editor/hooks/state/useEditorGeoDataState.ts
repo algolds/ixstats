@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { api } from "~/trpc/react";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { notifyFromStore } from "~/hooks/useNotify";
 import { confirmEditorAction } from "~/components/maps/editor/components/EditorConfirmDialog";
 import type { PropertiesPanelCountry } from "~/components/maps/editor/types/editor-state";
-import { invalidateMapViews, notifySuccess } from "./geo-invalidation";
+import { invalidateMapViews, notifyFailure, notifySuccess } from "./geo-invalidation";
 import { useEditorFeatureProperties } from "./useEditorFeatureProperties";
 import { useEditorSovereigntyState } from "./useEditorSovereigntyState";
 
@@ -36,7 +36,6 @@ export function useEditorGeoDataState({
   // Linkage / assignment
   const [featureSearch, setFeatureSearch] = useState("");
   const [featureFilter, setFeatureFilter] = useState<"all" | "linked" | "unlinked">("all");
-  const [assigningFeatureId, setAssigningFeatureId] = useState<string | null>(null);
   const [assignCountryId, setAssignCountryId] = useState("");
   const [unlinkedFeatureIdToAssign, setUnlinkedFeatureIdToAssign] = useState("");
   const [validationTab, setValidationTab] = useState<"issues" | "linked" | "unlinked" | "features">(
@@ -48,8 +47,8 @@ export function useEditorGeoDataState({
     { enabled: isWorldMode }
   );
 
-  const { data: dbCountries } = api.countries.getAll.useQuery(
-    { limit: 500, realm },
+  const { data: selectList } = api.countries.getSelectList.useQuery(
+    { limit: 500, realm, excludeDemo: true },
     { enabled: isWorldMode, staleTime: 60_000 }
   );
 
@@ -71,9 +70,8 @@ export function useEditorGeoDataState({
       invalidateMapViews(utils, { list: true });
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
-      void utils.countries.getAll.invalidate();
+      void utils.countries.getSelectList.invalidate();
       refetchValidation();
-      setAssigningFeatureId(null);
       setAssignCountryId("");
     },
     onError: (err) => notifyFromStore(notifyFailure("Could not link shape", err.message)),
@@ -109,16 +107,10 @@ export function useEditorGeoDataState({
     repairLinkageOptions("Auto-matching complete")
   );
 
-  useEffect(() => {
-    setAssigningFeatureId(null);
-  }, [activeCountryId]);
-
-  const countries = useMemo<PropertiesPanelCountry[]>(() => {
-    const list: PropertiesPanelCountry[] = Array.isArray(dbCountries)
-      ? (dbCountries as PropertiesPanelCountry[])
-      : ((dbCountries as { countries?: PropertiesPanelCountry[] })?.countries ?? []);
-    return [...list].sort((a, b) => a.name.localeCompare(b.name));
-  }, [dbCountries]);
+  const countries: PropertiesPanelCountry[] = (selectList ?? []).map(({ id, name }) => ({
+    id,
+    name,
+  }));
 
   const availableCountries = useMemo(() => {
     if (!featureList) return [];
@@ -171,8 +163,6 @@ export function useEditorGeoDataState({
     setFeatureSearch,
     featureFilter,
     setFeatureFilter,
-    assigningFeatureId,
-    setAssigningFeatureId,
     assignCountryId,
     setAssignCountryId,
     unlinkedFeatureIdToAssign,
@@ -180,7 +170,6 @@ export function useEditorGeoDataState({
     validationTab,
     setValidationTab,
     featureList,
-    dbCountries,
     validationData,
     refetchValidation,
     assignMutation,

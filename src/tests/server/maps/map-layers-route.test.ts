@@ -78,15 +78,18 @@ const parse = (body: string) => JSON.parse(body) as PackedFeatureCollection;
 /** The realm the route's database holds (null: none), and its map version. */
 let realmRow: { id: string; status: string; ownerId: string } | null;
 let mapVersion: number;
+/** The physical counter; it follows `mapVersion` unless a test says a political-only edit moved just `mapVersion`. */
+let physicalVersion: number;
 
 beforeEach(async () => {
   jest.clearAllMocks();
   mockFormat = 1;
   mapVersion = 3;
+  physicalVersion = 3;
   realmRow = { id: "r_eurth", status: "active", ownerId: "clerk_owner" };
   realmFindUnique.mockImplementation(async ({ select }: { select: object }) => {
     if (!realmRow) return null;
-    return "mapVersion" in select ? { mapVersion } : realmRow;
+    return "mapVersion" in select ? { mapVersion, physicalVersion } : realmRow;
   });
   auth.mockResolvedValue({ userId: null });
   userFind.mockResolvedValue(null);
@@ -170,6 +173,21 @@ describe("GET /api/map-layers", () => {
     ]);
   });
 
+  it("keeps a physical layer's URL valid after a political-only bump, and no longer names a political layer's old URL", async () => {
+    mapVersion = 9;
+    physicalVersion = 3;
+    const background = await get("default", "3", "background", "?bucket=1");
+    expect([background.headers.get("etag"), background.headers.get("cache-control")]).toEqual([
+      '"default-3-f1-background-1"',
+      IMMUTABLE,
+    ]);
+    const political = await get("default", "3", "political", "?bucket=1");
+    expect([political.headers.get("etag"), political.headers.get("cache-control")]).toEqual([
+      '"default-9-f1-political-1"',
+      REVALIDATE,
+    ]);
+  });
+
   it("names the loader format in the tag and the URL: after a deploy that changes it, an old tag gets the new build and another format's URL stays out of the one-year cache", async () => {
     expect((await get("default", "3", "political")).headers.get("etag")).toBe(
       '"default-3-f1-political-1"'
@@ -248,7 +266,10 @@ describe("the packed layer cache (getPackedLayer)", () => {
     return {
       realm: {
         findUnique: jest.fn(({ where }: { where: { id: string } }) =>
-          Promise.resolve({ mapVersion: versions[where.id] ?? 0 })
+          Promise.resolve({
+            mapVersion: versions[where.id] ?? 0,
+            physicalVersion: versions[where.id] ?? 0,
+          })
         ),
       },
       $queryRaw: jest.fn(async (_s: TemplateStringsArray, id: string) => {

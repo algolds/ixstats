@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { api } from "~/trpc/react";
 import { useMapDataBatched } from "~/hooks/useMapDataBatched";
 import { useRealmMapVersion } from "~/hooks/useRealmMapVersion";
+import { tileSourceOf } from "~/lib/maps/decorative-tiles";
 import type { MapLayerType } from "~/lib/maps/map-config";
 import type { RouterOutputs } from "~/trpc/react";
 import type { SelectedCountry, IxWorldMapRef } from "../IxWorldMap";
@@ -78,8 +79,8 @@ export function useMapDataQueries({
     overlayFeatures: batchedOverlayFeatures,
     capitalsGeoJson: batchedCapitalsGeoJson,
   } = useMapDataBatched(initialLayers, currentZoom, realm);
-  // The realm and map version the decorative vector tiles are fetched at (a map edit is a new URL)
-  const { mapVersion: tileSource } = useRealmMapVersion(realm);
+  // The realm and physical version the decorative vector tiles are fetched at (a physical map edit is a new URL)
+  const tileSource = tileSourceOf(useRealmMapVersion(realm).mapVersion);
 
   const cacheOpts = { staleTime: 5 * 60_000, gcTime: 30 * 60_000 };
   const { data: storyPinsGeoJson } = api.geoFeatures.getAllStoryPins.useQuery(

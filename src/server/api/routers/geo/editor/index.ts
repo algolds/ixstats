@@ -27,6 +27,7 @@ import { geoEditorHistoryRouter } from "./history";
 import { geoEditorDraftsRouter } from "./drafts";
 import { geoEditorCheckpointsRouter } from "./checkpoints";
 import { geoEditorBuildingRouter } from "./building";
+import { geoEditorDrainageRouter } from "./drainage";
 import { geoEditorOutputRouter } from "./output";
 import { geoEditorSyncRouter } from "./sync";
 import { geoEditorCollabRouter } from "./collab";
@@ -40,6 +41,7 @@ export const geoEditorRouter = mergeRouters(
   geoEditorDraftsRouter,
   geoEditorCheckpointsRouter,
   geoEditorBuildingRouter,
+  geoEditorDrainageRouter,
   geoEditorOutputRouter,
   geoEditorSyncRouter,
   geoEditorCollabRouter

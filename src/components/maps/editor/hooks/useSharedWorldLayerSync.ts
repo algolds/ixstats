@@ -17,11 +17,7 @@ interface SharedLayerBinding {
  */
 export const SHARED_WORLD_LAYER_BINDINGS: Record<string, SharedLayerBinding> = {
   border: {
-    visibilityLayers: [
-      "stroke-political",
-      "sovereignty-border",
-      "selected-country-outline",
-    ],
+    visibilityLayers: ["stroke-political", "sovereignty-border", "selected-country-outline"],
     opacityTargets: [
       { id: "stroke-political", prop: "line-opacity", base: 0.8 },
       { id: "sovereignty-border", prop: "line-opacity", base: 0.7 },
@@ -136,6 +132,32 @@ function applySharedWorldLayerStates(
   }
 }
 
+/** Gives the touched layers back their default visibility and opacity (outside the hook: the React Compiler
+ * skips loops like these). */
+function restoreSharedWorldLayers(
+  map: MapLibreMap,
+  touchedVisibility: Set<string>,
+  touchedOpacity: Map<string, { prop: PaintOpacityProp; base: number }>
+) {
+  for (const id of touchedVisibility) {
+    try {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+    } catch {
+      // Map torn down.
+    }
+  }
+  for (const [compoundKey, { prop, base }] of touchedOpacity) {
+    const id = compoundKey.slice(0, compoundKey.lastIndexOf(":"));
+    try {
+      if (map.getLayer(id)) map.setPaintProperty(id, prop as "line-opacity", base);
+    } catch {
+      // Map torn down.
+    }
+  }
+  touchedVisibility.clear();
+  touchedOpacity.clear();
+}
+
 /**
  * Syncs the LayersSection visibility & opacity toggles onto the shared IxWorldMap layers
  * in World Mode, and restores default visibility/opacity when exiting the editor.
@@ -144,10 +166,6 @@ export function useSharedWorldLayerSync(
   map: MapLibreMap | null,
   layerStates: Record<string, LayerStateRecord>
 ) {
-  const statesRef = useRef(layerStates);
-  // oxlint-disable-next-line -- latest-value ref read by styledata callback
-  statesRef.current = layerStates;
-
   const touchedVisibilityRef = useRef<Set<string>>(new Set());
   const touchedOpacityRef = useRef<Map<string, { prop: PaintOpacityProp; base: number }>>(
     new Map()
@@ -158,7 +176,7 @@ export function useSharedWorldLayerSync(
     const apply = () =>
       applySharedWorldLayerStates(
         map,
-        statesRef.current,
+        layerStates,
         touchedVisibilityRef.current,
         touchedOpacityRef.current
       );
@@ -173,24 +191,6 @@ export function useSharedWorldLayerSync(
     if (!map) return;
     const touchedVisibility = touchedVisibilityRef.current;
     const touchedOpacity = touchedOpacityRef.current;
-    return () => {
-      for (const id of touchedVisibility) {
-        try {
-          if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
-        } catch {
-          // Map torn down.
-        }
-      }
-      for (const [compoundKey, { prop, base }] of touchedOpacity) {
-        const id = compoundKey.slice(0, compoundKey.lastIndexOf(":"));
-        try {
-          if (map.getLayer(id)) map.setPaintProperty(id, prop as "line-opacity", base);
-        } catch {
-          // Map torn down.
-        }
-      }
-      touchedVisibility.clear();
-      touchedOpacity.clear();
-    };
+    return () => restoreSharedWorldLayers(map, touchedVisibility, touchedOpacity);
   }, [map]);
 }

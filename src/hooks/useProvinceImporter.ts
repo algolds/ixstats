@@ -124,8 +124,8 @@ export function useProvinceImporter(countryId: string) {
     onSuccess: (data) => {
       void utils.geoCore.getCountryFeatures.invalidate();
       void utils.realms.map.version.invalidate();
-      void utils.geoCore.getMapBundleMarkers.invalidate();
-      void utils.geoCore.getMapBundleDetail.invalidate();
+      void utils.geoCore.getMapBundleMarkers.invalidate(undefined, { refetchType: "none" });
+      void utils.geoCore.getMapBundleDetail.invalidate(undefined, { refetchType: "none" });
       void utils.geoCore.getCapitalCities.invalidate();
       void utils.geoCore.getCountryGeometry.invalidate();
 
@@ -145,8 +145,8 @@ export function useProvinceImporter(countryId: string) {
       // invalidations the map never visually updates after an import.
       void utils.geoCore.getCountryFeatures.invalidate();
       void utils.realms.map.version.invalidate();
-      void utils.geoCore.getMapBundleMarkers.invalidate();
-      void utils.geoCore.getMapBundleDetail.invalidate();
+      void utils.geoCore.getMapBundleMarkers.invalidate(undefined, { refetchType: "none" });
+      void utils.geoCore.getMapBundleDetail.invalidate(undefined, { refetchType: "none" });
       void utils.geoCore.getCapitalCities.invalidate();
       void utils.geoCore.getCountryGeometry.invalidate();
       void utils.geoAdmin.getProvinceImportPreview.invalidate();

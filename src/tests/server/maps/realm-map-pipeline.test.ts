@@ -18,6 +18,9 @@ jest.mock("~/server/modules/maps/realm-dem", () => ({
   planRealmDem: jest.fn().mockResolvedValue(null),
   applyRealmDem: jest.fn(),
 }));
+jest.mock("~/server/modules/maps/realm-drainage", () => ({
+  ensureRealmDrainage: jest.fn().mockResolvedValue(true),
+}));
 jest.mock("~/server/modules/maps/realm-terrain-base", () => ({
   planRealmTerrainBase: jest.fn(),
   applyRealmTerrainBase: jest.fn(),
@@ -57,6 +60,7 @@ import { seedRealmLabels } from "~/server/modules/maps/realm-labels";
 import type { PrismaClient } from "@prisma/client";
 import { runReliefStep } from "~/server/modules/maps/realm-map-pipeline.relief";
 import { applyRealmDem, planRealmDem } from "~/server/modules/maps/realm-dem";
+import { ensureRealmDrainage } from "~/server/modules/maps/realm-drainage";
 import {
   applyRealmTerrainBase,
   planRealmTerrainBase,
@@ -567,6 +571,47 @@ describe("the relief step", () => {
       expect(planRealmTerrainBase).toHaveBeenCalledWith(db, "r1", dem.grid);
       expect(applyRealmTerrainBase).toHaveBeenCalledWith(db, "r1", terrain);
       expect(report.details.join("\n")).toMatch(/terrain: .*1365 tiles/);
+      // Rivers and lakes are worked out from the same heights, keyed to the elevation version
+      expect(ensureRealmDrainage).toHaveBeenCalledWith(
+        "r1",
+        dem.entry.version,
+        dem.grid,
+        undefined
+      );
+      expect(report.details.join("\n")).toMatch(/drainage: rivers and lakes worked out/);
+    });
+
+    it("works out a built relief's missing drainage even when no tiles change", async () => {
+      jest.mocked(planRealmRelief).mockResolvedValue(plan({ built: true, changed: false }));
+      jest.mocked(planRealmDem).mockResolvedValue({
+        entry: {
+          id: "dem",
+          label: "Elevation",
+          kind: "dem",
+          version: "abcdef0123456789",
+          maxZoom: 6,
+        },
+        built: true,
+        changed: false,
+        previous: "abcdef0123456789",
+        grid: { width: 0, height: 0, metres: new Float32Array() },
+      });
+      jest.mocked(planRealmTerrainBase).mockResolvedValue({
+        entry: {
+          id: "terrain",
+          label: "Terrain",
+          kind: "base",
+          version: "0123456789abcdef",
+          maxZoom: 5,
+        },
+        image: new Uint8Array(),
+        built: true,
+        changed: false,
+        previous: "0123456789abcdef",
+      });
+      const report = await runReliefStep(context(false));
+      expect(report.status).toBe("changed");
+      expect(report.summary).toMatch(/drainage worked out/);
     });
   });
 });

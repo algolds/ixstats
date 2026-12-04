@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Feature, Polygon } from "geojson";
 import { Button } from "~/components/ui/button";
@@ -44,6 +44,8 @@ interface WorldPanelProps {
 }
 
 type Display = NonNullable<ReturnType<typeof useRealmMapDisplay>>;
+
+const NO_POINTS: Array<[number, number]> = [];
 
 const PHYSICAL_LAYER_CHOICES: readonly { id: PhysicalLayer; label: string }[] = [
   { id: "altitudes", label: "Elevation bands & relief" },
@@ -166,12 +168,11 @@ function RealmWorldPanel({
   // Continent sketching state (full-world "Sketch" source)
   const [sketchedContinents, setSketchedContinents] = useState<Feature<Polygon>[]>([]);
   const [sketchVersion, setSketchVersion] = useState(0);
-  const [drawingSketch, setDrawingSketch] = useState(false);
-  const [sketchPoints, setSketchPoints] = useState<Array<[number, number]>>([]);
-  const addSketchPoint = useCallback((pt: [number, number]) => {
-    setSketchPoints((prev) => [...prev, pt]);
-  }, []);
-  useWorldSketchOverlay(map, drawingSketch, "polygon", sketchPoints, addSketchPoint);
+  // The continent being drawn: null when not drawing
+  const [drawPoints, setDrawPoints] = useState<Array<[number, number]> | null>(null);
+  const sketchPoints = drawPoints ?? NO_POINTS;
+  const addSketchPoint = (pt: [number, number]) => setDrawPoints((prev) => prev && [...prev, pt]);
+  useWorldSketchOverlay(map, drawPoints !== null, "polygon", sketchPoints, addSketchPoint);
 
   const sketchLandMaskLayers = useMemo<LandMaskLayers | null>(
     () =>
@@ -229,22 +230,15 @@ function RealmWorldPanel({
     controls.source === "realm-map" ? effectiveKeepBorders : false
   );
   const hasWorld = generator.result !== null;
-  const claimedPhysicalMode =
-    status?.lockReason === "claims" && controls.source === "realm-map";
+  const claimedPhysicalMode = status?.lockReason === "claims" && controls.source === "realm-map";
 
   const sketchControls = {
     continentCount: sketchedContinents.length,
-    drawing: drawingSketch,
+    drawing: drawPoints !== null,
     pointCount: sketchPoints.length,
-    onStartDraw: () => {
-      setSketchPoints([]);
-      setDrawingSketch(true);
-    },
-    onUndoPoint: () => setSketchPoints((prev) => prev.slice(0, -1)),
-    onCancelDraw: () => {
-      setDrawingSketch(false);
-      setSketchPoints([]);
-    },
+    onStartDraw: () => setDrawPoints([]),
+    onUndoPoint: () => setDrawPoints((prev) => prev && prev.slice(0, -1)),
+    onCancelDraw: () => setDrawPoints(null),
     onFinishDraw: () => {
       if (sketchPoints.length < 3) return;
       const poly: Feature<Polygon> = {
@@ -254,14 +248,12 @@ function RealmWorldPanel({
       };
       setSketchedContinents((prev) => [...prev, poly]);
       setSketchVersion((v) => v + 1);
-      setDrawingSketch(false);
-      setSketchPoints([]);
+      setDrawPoints(null);
     },
     onClearAll: () => {
       setSketchedContinents([]);
       setSketchVersion((v) => v + 1);
-      setDrawingSketch(false);
-      setSketchPoints([]);
+      setDrawPoints(null);
     },
     onUploadMask: (file: File) => {
       void decodeMaskPngToFeatures(file).then((feats) => {
@@ -345,7 +337,7 @@ function RealmWorldPanel({
       {/* Keep WorldApplyRegion mounted across steps (hidden when not on Apply) so clicking Back preserves uploads. */}
       <div className={shows("apply") ? "space-y-3" : "hidden"}>
         {claimedPhysicalMode && (
-          <div className="bg-fill-3/40 border-separator space-y-2 rounded-control border p-2.5">
+          <div className="bg-fill-3/40 border-separator rounded-control space-y-2 border p-2.5">
             <p className="text-caption text-label font-medium">
               Regenerate physical layers (claimed nations stay untouched)
             </p>

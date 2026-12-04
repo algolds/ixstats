@@ -549,9 +549,10 @@ describe("approved nation-page claims take their map region (decision 11)", () =
       data: expect.objectContaining({
         geometry: rows[1]!.geometry,
         centroid: rows[1]!.centroid,
-        landArea: 1000,
       }),
     });
+    // the realm keeps its nations' stated facts (factsSource "player"), so the map does not set the land area
+    expect(tx.country.update.mock.calls[0][0].data).not.toHaveProperty("landArea");
   });
   it("never takes another realm's region, one already linked, or an inactive one", async () => {
     const rows = [

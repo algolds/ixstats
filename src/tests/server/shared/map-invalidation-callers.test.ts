@@ -13,7 +13,10 @@
  */
 // `jest` is the injected global on purpose: @swc/jest only hoists jest.mock() on the global.
 jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
-jest.mock("~/server/db", () => ({ db: {} }));
+// the border approval posts to the activity feed through the global client
+jest.mock("~/server/db", () => ({
+  db: { activityFeed: { create: jest.fn().mockResolvedValue({}) } },
+}));
 jest.mock("~/server/shared/map-invalidation", () => ({
   ...jest.requireActual("~/server/shared/map-invalidation"),
   invalidateRealmMap: jest.fn().mockResolvedValue(1),
@@ -220,6 +223,23 @@ const WRITE_PATHS: WritePath[] = [
       return createCallerFactory(geoEditorQueueRouter)(ctxAs(db)).approveEdit({ editId: "req1" });
     },
   },
+  ...(["subdivision", "city", "poi"] as const).map((editType) => ({
+    name: `approved ${editType} edit (queue): markers and detail are keyed by the version`,
+    realm: EURTH,
+    run: (db: Db) => {
+      db.mapEditRequest!.findUnique!.mockResolvedValue({
+        id: "req1",
+        status: "pending",
+        editType,
+        operation: "create",
+        countryId: "c1",
+        realmId: EURTH,
+        targetId: null,
+        proposedData: { name: "New", geometry: rect(0, 1), coordinates: [0, 0] },
+      });
+      return createCallerFactory(geoEditorQueueRouter)(ctxAs(db)).approveEdit({ editId: "req1" });
+    },
+  })),
   {
     name: "approved border edit on a legacy NULL-realm layer (Ixnay)",
     realm: DEFAULT_REALM_ID,
@@ -416,7 +436,11 @@ describe("a country save moves the map only when the political layer reads what 
   }
 
   it.each([
-    ["a column the political layer does not read (a flag)", { flag: "https://example.com/f.svg" }, false],
+    [
+      "a column the political layer does not read (a flag)",
+      { flag: "https://example.com/f.svg" },
+      false,
+    ],
     ["a column it reads set to the same value (the name)", { name: "Old" }, false],
     ["a new name", { name: "New" }, true],
   ])("%s: moves it %s", async (_what, updates, moves) => {
@@ -504,7 +528,9 @@ describe("invalidateRealmMap and getRealmMapVersion themselves", () => {
     return {
       $queryRaw: jest.fn().mockResolvedValue([{ mapVersion: version }]),
       $executeRaw: jest.fn().mockResolvedValue(1),
-      realm: { findUnique: jest.fn().mockResolvedValue({ mapVersion: version }) },
+      realm: {
+        findUnique: jest.fn().mockResolvedValue({ mapVersion: version, physicalVersion: version }),
+      },
     };
   }
 
@@ -569,19 +595,19 @@ describe("invalidateRealmMap and getRealmMapVersion themselves", () => {
 
   it("drops the memoised version on a bump, so the next read sees the new version", async () => {
     const db = versionDb(5);
-    expect(await real.getRealmMapVersion(db, "memo-c")).toBe(5);
+    expect(await real.getRealmMapVersion(db, "memo-c")).toEqual({ version: 5, physicalVersion: 5 });
     db.$queryRaw.mockResolvedValue([{ mapVersion: 6 }]);
-    db.realm.findUnique.mockResolvedValue({ mapVersion: 6 });
+    db.realm.findUnique.mockResolvedValue({ mapVersion: 6, physicalVersion: 6 });
 
     await real.invalidateRealmMap(db, "memo-c");
 
-    expect(await real.getRealmMapVersion(db, "memo-c")).toBe(6);
+    expect(await real.getRealmMapVersion(db, "memo-c")).toEqual({ version: 6, physicalVersion: 6 });
     expect(db.realm.findUnique).toHaveBeenCalledTimes(2);
   });
 
   it("does not memoise a read that a bump overtook", async () => {
     const db = versionDb(1);
-    let release: (row: { mapVersion: number }) => void = () => undefined;
+    let release: (row: { mapVersion: number; physicalVersion: number }) => void = () => undefined;
     db.realm.findUnique.mockReturnValueOnce(
       new Promise((resolve) => {
         release = resolve;
@@ -589,10 +615,44 @@ describe("invalidateRealmMap and getRealmMapVersion themselves", () => {
     );
     const stale = real.getRealmMapVersion(db, "memo-e");
     await real.invalidateRealmMap(db, "memo-e");
-    release({ mapVersion: 1 });
-    expect(await stale).toBe(1);
+    release({ mapVersion: 1, physicalVersion: 1 });
+    expect(await stale).toEqual({ version: 1, physicalVersion: 1 });
 
-    db.realm.findUnique.mockResolvedValue({ mapVersion: 2 });
-    expect(await real.getRealmMapVersion(db, "memo-e")).toBe(2);
+    db.realm.findUnique.mockResolvedValue({ mapVersion: 2, physicalVersion: 2 });
+    expect(await real.getRealmMapVersion(db, "memo-e")).toEqual({ version: 2, physicalVersion: 2 });
+  });
+
+  const sqlOf = (db: ReturnType<typeof versionDb>) =>
+    (db.$queryRaw.mock.calls[0]![0] as TemplateStringsArray).join("?");
+
+  it("bumps both counters by default and mapVersion alone with physical: false", async () => {
+    const both = versionDb();
+    await real.invalidateRealmMap(both, "r-both");
+    expect(sqlOf(both)).toContain('"physicalVersion" = GREATEST("physicalVersion" + 1');
+    expect(sqlOf(both)).toContain('"mapVersion" = GREATEST("mapVersion" + 1');
+
+    const political = versionDb();
+    await real.invalidateRealmMap(political, "r-pol", { physical: false });
+    expect(sqlOf(political)).toContain('"mapVersion" = GREATEST("mapVersion" + 1');
+    expect(sqlOf(political)).not.toContain("physicalVersion");
+  });
+
+  it("bumps both counters for every realm", async () => {
+    const db = versionDb();
+    await real.invalidateAllRealmMaps(db);
+    expect((db.$executeRaw.mock.calls[0]![0] as TemplateStringsArray).join("?")).toContain(
+      '"physicalVersion" = GREATEST("physicalVersion" + 1'
+    );
+  });
+
+  it("returns both versions and memoises them", async () => {
+    const db = versionDb(7);
+    db.realm.findUnique.mockResolvedValue({ mapVersion: 7, physicalVersion: 4 });
+    expect(await real.getRealmMapVersion(db, "memo-both")).toEqual({
+      version: 7,
+      physicalVersion: 4,
+    });
+    await real.getRealmMapVersion(db, "memo-both");
+    expect(db.realm.findUnique).toHaveBeenCalledTimes(1);
   });
 });

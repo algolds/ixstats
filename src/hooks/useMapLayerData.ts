@@ -3,8 +3,8 @@
 /**
  * useMapLayerData - the map's geometry layers, downloaded as packed JSON from the versioned layer route
  * (`/api/map-layers/<realm>/<version>/<layer>?bucket=&format=`). The URL names the realm's map version
- * (`useRealmMapVersion`) and the loader format of this build (`layer-format.ts`), so a changed map or build is a new
- * URL and an unchanged one is the browser's cached copy: a second load downloads nothing. React Query keeps a URL's
+ * (`useRealmMapVersion`; physical layers name its `physicalVersion`, so a political edit leaves their URLs alone) and
+ * the loader format of this build (`layer-format.ts`), so a changed map or build is a new URL and an unchanged one is the browser's cached copy: a second load downloads nothing. React Query keeps a URL's
  * response while its version is the current one (it never goes stale; the version moves the key instead) and drops
  * the realm's older versions once the version moves, so a long editing session does not pile up old maps.
  */
@@ -18,6 +18,7 @@ import { unpackLayers, type PackedFeatureCollection } from "~/lib/maps/geojson-p
 import { LAYER_FORMAT_VERSION } from "~/lib/maps/layer-format";
 import { dropLegacyMapCache } from "~/lib/maps/legacy-map-cache";
 import type { MapLayerType } from "~/lib/maps/map-config";
+import { layerVersion } from "~/lib/maps/map-version";
 import { dropStaleLayerQueries, MAP_LAYER_QUERY_KEY } from "~/lib/maps/stale-map-queries";
 import { currentMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { useRealmMapVersion } from "~/hooks/useRealmMapVersion";
@@ -120,6 +121,7 @@ export function useMapLayerData({
   const { mapVersion, error: versionError } = useRealmMapVersion(realm, enabled);
   const realmId = mapVersion?.realmId;
   const version = mapVersion?.version;
+  const physicalVersion = mapVersion?.physicalVersion;
   const previewToken = currentMapPreviewToken();
   const queryClient = useQueryClient();
   useEffect(dropLegacyMapCache, []);
@@ -128,7 +130,7 @@ export function useMapLayerData({
       queryKey: [
         MAP_LAYER_QUERY_KEY,
         realmId,
-        version,
+        mapVersion && layerVersion(layer, mapVersion),
         LAYER_FORMAT_VERSION,
         layer,
         bucket,
@@ -136,7 +138,7 @@ export function useMapLayerData({
       ],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchLayer(
-          mapLayerUrl(mapVersion!.realmId, mapVersion!.version, layer, bucket),
+          mapLayerUrl(mapVersion!.realmId, layerVersion(layer, mapVersion!), layer, bucket),
           layer,
           signal
         ),
@@ -151,10 +153,10 @@ export function useMapLayerData({
   // The queries of the versions before this one have no observer now (the effect that re-keys them runs first), and
   // the shown ref below keeps their data on screen: drop them, or each save adds ~5 MB to the tab for 2 h.
   useEffect(() => {
-    if (realmId !== undefined && version !== undefined) {
-      dropStaleLayerQueries(queryClient, realmId, version);
+    if (realmId !== undefined && version !== undefined && physicalVersion !== undefined) {
+      dropStaleLayerQueries(queryClient, realmId, { version, physicalVersion });
     }
-  }, [queryClient, realmId, version]);
+  }, [queryClient, realmId, version, physicalVersion]);
 
   // A new version is a new query with no data of its own (React Query matches queries to observers by key), so the
   // previous version's layers stay on show until the new ones arrive. Only the same realm's: another realm's layers

@@ -14,7 +14,7 @@ import type { FeatureCollection } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { ReactNode } from "react";
 
-type Version = { realmId: string; version: number } | undefined;
+type Version = { realmId: string; version: number; physicalVersion?: number } | undefined;
 type LayerHooks = typeof import("~/hooks/useMapLayerData");
 type LayerCall = Parameters<LayerHooks["useMapLayerData"]>[0];
 
@@ -30,7 +30,14 @@ jest.mock("~/trpc/react", () => ({
   api: {
     useUtils: () => mockUtils,
     realms: {
-      map: { version: { useQuery: () => ({ data: mockVersion, error: null }) } },
+      map: {
+        version: {
+          useQuery: () => ({
+            data: mockVersion && { physicalVersion: mockVersion.version, ...mockVersion },
+            error: null,
+          }),
+        },
+      },
     },
     geoCore: {
       getMapBundleMarkers: {
@@ -157,6 +164,26 @@ describe("the map's layers", () => {
       "/api/map-layers/a%2Fb/3/political?bucket=2&format=1",
     ]);
     expect(Object.keys(result.current.packed ?? {}).sort()).toEqual(["background", "political"]);
+  });
+
+  it("keeps a physical layer's URL across a political-only bump, and downloads the political layer again", async () => {
+    mockVersion = { realmId: "default", version: 3, physicalVersion: 2 };
+    const { result, rerender } = renderHook(
+      () => useMapLayerData({ layers: ["political", "background"] }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(urls().sort()).toEqual([
+      "/api/map-layers/default/2/background?bucket=1&format=1",
+      "/api/map-layers/default/3/political?bucket=1&format=1",
+    ]);
+
+    mockVersion = { realmId: "default", version: 4, physicalVersion: 2 };
+    rerender();
+    await waitFor(() =>
+      expect(urls()).toContain("/api/map-layers/default/4/political?bucket=1&format=1")
+    );
+    expect(urls().filter((url) => String(url).includes("/background"))).toHaveLength(1);
   });
 
   it("download again when the map version or the loader format moves, keeping the old map drawn until the new one answers", async () => {

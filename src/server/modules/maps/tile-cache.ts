@@ -1,5 +1,5 @@
 /**
- * The vector tile cache (`/api/map-tiles`): a realm's decorative tiles are rendered by PostGIS once per map version
+ * The vector tile cache (`/api/map-tiles`): a realm's decorative tiles are rendered by PostGIS once per physical version
  * and kept on disk as `<MAP_TILE_DIR>/<realmId>/f<format>/<version>/<layer>/<z>/<x>/<y>.pbf` (`format` is
  * TILE_FORMAT_VERSION), behind a small in-memory LRU. A version bump or a format bump is a new folder and a new URL,
  * so nothing is ever invalidated. Old folders are removed a day after a newer version was ready, by the `map-tiles`
@@ -125,7 +125,7 @@ export async function writeTile(
   memory.set(file, kept, kept.length);
 }
 
-/** What `getTile` needs from its caller: the renderer and the realm's current map version (read on a miss only). */
+/** What `getTile` needs from its caller: the renderer and the realm's current physical version (read on a miss only). */
 export interface TileOrigin {
   render: () => Promise<Uint8Array>;
   currentVersion: () => Promise<number>;

@@ -90,23 +90,31 @@ function runHooks(realmId: string | null): void {
 }
 
 const VERSION_TTL_MS = 5_000;
-const versionMemo = new Map<string, { version: number; at: number }>();
+export type RealmMapVersions = { version: number; physicalVersion: number };
+const versionMemo = new Map<string, { versions: RealmMapVersions; at: number }>();
 /** Bumped around every invalidation, so a read that an invalidation overtook is not memoised. */
 let epoch = 0;
 
 /**
- * The realm's map version, memoised in this process for 5 s (the tiny `realms.map.version` query is hit by every
- * map load). An invalidation here drops the memo at once; one made by another process (the cron worker) shows
- * up within the TTL. A realm with no row reads as 0.
+ * The realm's map versions, memoised in this process for 5 s (the tiny `realms.map.version` query is hit by every
+ * map load): `version` (Realm.mapVersion) and `physicalVersion` (Realm.physicalVersion, which only changes to the
+ * physical map move). An invalidation here drops the memo at once; one made by another process (the cron worker)
+ * shows up within the TTL. A realm with no row reads as 0.
  */
-export async function getRealmMapVersion(db: VersionReader, realmId: string): Promise<number> {
+export async function getRealmMapVersion(
+  db: VersionReader,
+  realmId: string
+): Promise<RealmMapVersions> {
   const hit = versionMemo.get(realmId);
-  if (hit && Date.now() - hit.at < VERSION_TTL_MS) return hit.version;
+  if (hit && Date.now() - hit.at < VERSION_TTL_MS) return hit.versions;
   const startedAt = epoch;
-  const row = await db.realm.findUnique({ where: { id: realmId }, select: { mapVersion: true } });
-  const version = row?.mapVersion ?? 0;
-  if (epoch === startedAt) versionMemo.set(realmId, { version, at: Date.now() });
-  return version;
+  const row = await db.realm.findUnique({
+    where: { id: realmId },
+    select: { mapVersion: true, physicalVersion: true },
+  });
+  const versions = { version: row?.mapVersion ?? 0, physicalVersion: row?.physicalVersion ?? 0 };
+  if (epoch === startedAt) versionMemo.set(realmId, { versions, at: Date.now() });
+  return versions;
 }
 
 async function dropMapReads(): Promise<void> {
@@ -115,17 +123,27 @@ async function dropMapReads(): Promise<void> {
 
 /**
  * A realm's map changed: clear its assembled layers, the cached map reads and the memoised version, and increment
- * Realm.mapVersion, then tell live-sync viewers of that realm. Call it AFTER the write commits (not inside its
+ * Realm.mapVersion (and Realm.physicalVersion unless `physical: false`), then tell live-sync viewers of that realm. Call it AFTER the write commits (not inside its
  * transaction: a reader could rebuild the old data between the clear and the commit). Returns the new version, 0
  * when the realm has no row. Ixnay is realm "default".
  */
-export async function invalidateRealmMap(db: VersionWriter, realmId: string): Promise<number> {
+export async function invalidateRealmMap(
+  db: VersionWriter,
+  realmId: string,
+  { physical = true }: { physical?: boolean } = {}
+): Promise<number> {
   epoch++;
   clearRealmLayerCache(realmId);
   runHooks(realmId);
-  const rows = await db.$queryRaw<
-    Array<{ mapVersion: number; status?: string | null }>
-  >`UPDATE "realms" SET "mapVersion" = GREATEST("mapVersion" + 1, (extract(epoch from now()))::int) WHERE "id" = ${realmId} RETURNING "mapVersion", "status"`;
+  // One UPDATE per branch; `physical: false` (a political-only write) leaves physicalVersion, so physical layer and
+  // tile URLs stay valid.
+  const rows = physical
+    ? await db.$queryRaw<
+        Array<{ mapVersion: number; status?: string | null }>
+      >`UPDATE "realms" SET "mapVersion" = GREATEST("mapVersion" + 1, (extract(epoch from now()))::int), "physicalVersion" = GREATEST("physicalVersion" + 1, (extract(epoch from now()))::int) WHERE "id" = ${realmId} RETURNING "mapVersion", "status"`
+    : await db.$queryRaw<
+        Array<{ mapVersion: number; status?: string | null }>
+      >`UPDATE "realms" SET "mapVersion" = GREATEST("mapVersion" + 1, (extract(epoch from now()))::int) WHERE "id" = ${realmId} RETURNING "mapVersion", "status"`;
   versionMemo.delete(realmId);
   epoch++;
   await dropMapReads();
@@ -146,7 +164,7 @@ export async function invalidateAllRealmMaps(db: AllVersionsWriter): Promise<voi
   epoch++;
   clearLayerCache();
   runHooks(null);
-  await db.$executeRaw`UPDATE "realms" SET "mapVersion" = GREATEST("mapVersion" + 1, (extract(epoch from now()))::int)`;
+  await db.$executeRaw`UPDATE "realms" SET "mapVersion" = GREATEST("mapVersion" + 1, (extract(epoch from now()))::int), "physicalVersion" = GREATEST("physicalVersion" + 1, (extract(epoch from now()))::int)`;
   versionMemo.clear();
   epoch++;
   await dropMapReads();

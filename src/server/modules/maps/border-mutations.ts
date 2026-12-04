@@ -180,7 +180,7 @@ export async function splitCountryShape(
       await syncCountryGeometryFromMapLayer(db, originalCountryId);
     }
   } finally {
-    await invalidateRealmMap(db, realmId);
+    await invalidateRealmMap(db, realmId, { physical: false });
   }
   if (!inDraft) broadcastMapUpdate("borders", undefined, realmId);
 
@@ -308,7 +308,7 @@ export async function mergeCountryShapes(
       }
     }
   } finally {
-    await invalidateRealmMap(db, realmId);
+    await invalidateRealmMap(db, realmId, { physical: false });
   }
   if (!inDraft) broadcastMapUpdate("borders", undefined, realmId);
 

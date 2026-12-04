@@ -30,7 +30,8 @@ function lineLengthKm(coords: ReadonlyArray<ReadonlyArray<number>>, radiusKm: nu
   return Math.round(total * 10) / 10;
 }
 
-async function notifyRealmFeatures(
+/** Clears the cached map features and tells open maps that realm water or routes changed. */
+export async function notifyRealmFeatures(
   db: PrismaClient,
   realmId: string,
   kind: "river" | "lake" | "route"

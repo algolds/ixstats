@@ -61,6 +61,9 @@ const REQUEST_SUBJECTS: Record<string, string> = {
   poi: "a place",
 };
 
+/** What a player request asks to change: "its border", "a city"… */
+export const requestSubject = (editType: string) => REQUEST_SUBJECTS[editType] ?? "the map";
+
 /** Pending player requests for this realm, newest first as the server sends them. */
 export function requestAttention(
   requests: readonly { id: string; countryName: string; editType: string }[]
@@ -68,7 +71,7 @@ export function requestAttention(
   return requests.map((r) => ({
     id: `request:${r.id}`,
     kind: "request" as const,
-    label: `${r.countryName} asks to change ${REQUEST_SUBJECTS[r.editType] ?? "the map"}`,
+    label: `${r.countryName} asks to change ${requestSubject(r.editType)}`,
     requestId: r.id,
   }));
 }

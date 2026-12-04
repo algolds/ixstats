@@ -1,17 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
+import { useRealmPlanetRadius } from "~/components/maps/core/hooks/useRealmMapDisplay";
+import type { ContinentPatchMode } from "~/lib/worldgen/continent-patch";
+import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
+import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { useTraceImageOverlay, type TraceImageState } from "../hooks/useTraceImageOverlay";
 import { useWorldSketchOverlay } from "../hooks/useWorldSketchOverlay";
 import {
   INITIAL_BUILDING_DRAFTS,
+  INITIAL_CONTINENT_DRAFT,
+  QUICK_AREA_KM,
+  quickAreaRing,
   type BuildingFormDrafts,
   type BuildingTab,
   type SketchRequest,
@@ -36,6 +43,8 @@ interface UseEditorBuildingOptions {
  * Manages Batch 3 state for `MapEditorOverlay`: trace image overlay, on-map polygon/line sketcher,
  * background `"Terrain updating"` banner, and `WorldBuildingSheet`.
  */
+const NO_POINTS: Array<[number, number]> = [];
+
 export function useEditorBuilding({
   isWorldMode,
   canEdit = true,
@@ -46,11 +55,18 @@ export function useEditorBuilding({
   onMapChanged,
 }: UseEditorBuildingOptions) {
   const realm = useMapRealm();
+  const notify = useNotify();
+  const planetKm = useRealmPlanetRadius(realm);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<BuildingTab>("nation");
   const [trace, setTrace] = useState<TraceImageState | null>(null);
-  const [sketchTarget, setSketchTarget] = useState<SketchRequest | null>(null);
-  const [sketchPoints, setSketchPoints] = useState<Array<[number, number]>>([]);
+  // The shape being sketched and its points change together: one state
+  const [sketch, setSketch] = useState<{
+    target: SketchRequest;
+    points: Array<[number, number]>;
+  } | null>(null);
+  const sketchTarget = sketch?.target ?? null;
+  const sketchPoints = sketch?.points ?? NO_POINTS;
   const [drafts, setDrafts] = useState<BuildingFormDrafts>(INITIAL_BUILDING_DRAFTS);
   const traceUrlRef = useRef<string | null>(null);
   useEffect(() => {
@@ -73,11 +89,18 @@ export function useEditorBuilding({
     }
   );
 
+  const utils = api.useUtils();
+  const recompute = api.geoEditor.recomputeDrainage.useMutation({
+    onSuccess: () => void utils.geoEditor.terrainUpdateStatus.invalidate(),
+    onError: (e) => notify.error("Could not start the rebuild", e.message),
+  });
+  /** Rebuilds the relief in the background (the Terrain updating banner), which works the drainage out again */
+  const recomputeDrainage = () => recompute.mutate({ realm });
+
   useTraceImageOverlay(map, trace);
 
-  const addSketchPoint = useCallback((coord: [number, number]) => {
-    setSketchPoints((prev) => [...prev, coord]);
-  }, []);
+  const addSketchPoint = (coord: [number, number]) =>
+    setSketch((prev) => prev && { ...prev, points: [...prev.points, coord] });
 
   useWorldSketchOverlay(
     map,
@@ -87,23 +110,49 @@ export function useEditorBuilding({
     addSketchPoint
   );
 
-  const openSheet = useCallback((tab: BuildingTab) => {
+  const openSheet = (tab: BuildingTab) => {
     setSheetTab(tab);
     setSheetOpen(true);
-  }, []);
+  };
 
-  const startSketch = useCallback((req: SketchRequest) => {
-    setSketchTarget(req);
-    setSketchPoints([]);
+  const setContinentMode = (mode: ContinentPatchMode) =>
+    setDrafts((d) => ({ ...d, continent: { ...(d.continent ?? INITIAL_CONTINENT_DRAFT), mode } }));
+
+  /** Draws a shape on the map for a tab; a right-click passes the click as its first point */
+  const startSketch = (req: SketchRequest, first?: [number, number]) => {
+    if (req.mode) setContinentMode(req.mode);
+    setSketch({ target: req, points: first ? [first] : [] });
     setSheetOpen(false);
-  }, []);
+  };
 
-  const clearSketch = useCallback(() => {
-    setSketchTarget(null);
-    setSketchPoints([]);
-  }, []);
+  const quickSketch = (
+    req: SketchRequest,
+    center: [number, number],
+    radiusKm: number,
+    baseKm: number
+  ) =>
+    setSketch({
+      target: { ...req, quick: { center, radiusKm, baseKm } },
+      points: quickAreaRing(center, radiusKm, planetKm),
+    });
 
-  const fitTraceToView = useCallback((): [number, number, number, number] | null => {
+  /** A ready-made area around a right-click, opened in the Continent creator (which previews it) */
+  const startQuickArea = (center: [number, number], mode: ContinentPatchMode) => {
+    setContinentMode(mode);
+    const label = mode === "new-continent" ? "New continent area" : "Terrain area";
+    const km = (QUICK_AREA_KM * planetKm) / EARTH_RADIUS_KM;
+    quickSketch({ tab: "continent", kind: "polygon", label }, center, km, km);
+    openSheet("continent");
+  };
+
+  const resizeQuick = (radiusKm: number) => {
+    const quick = sketchTarget?.quick;
+    if (sketchTarget && quick) quickSketch(sketchTarget, quick.center, radiusKm, quick.baseKm);
+  };
+
+  const clearSketch = () => setSketch(null);
+
+  const fitTraceToView = (): [number, number, number, number] | null => {
     if (!map) return null;
     const b = map.getBounds();
     return [
@@ -112,7 +161,7 @@ export function useEditorBuilding({
       Math.round(b.getEast() * 100) / 100,
       Math.round(b.getNorth() * 100) / 100,
     ];
-  }, [map]);
+  };
 
   const banner = (
     <>
@@ -147,7 +196,9 @@ export function useEditorBuilding({
               variant="ghost"
               size="xs"
               disabled={sketchPoints.length === 0}
-              onClick={() => setSketchPoints((prev) => prev.slice(0, -1))}
+              onClick={() =>
+                setSketch((prev) => prev && { ...prev, points: prev.points.slice(0, -1) })
+              }
             >
               Undo point
             </Button>
@@ -187,6 +238,7 @@ export function useEditorBuilding({
         drafts={drafts}
         onDraftsChange={setDrafts}
         onStartSketch={startSketch}
+        onResizeQuick={resizeQuick}
         onClearSketch={clearSketch}
         trace={trace}
         onTraceChange={setTrace}
@@ -195,5 +247,14 @@ export function useEditorBuilding({
       />
     ) : null;
 
-  return { openSheet, banner, sheet, isSketching: !!sketchTarget && !sheetOpen, clearSketch };
+  return {
+    openSheet,
+    banner,
+    sheet,
+    isSketching: !!sketchTarget && !sheetOpen,
+    clearSketch,
+    startSketch,
+    startQuickArea,
+    recomputeDrainage,
+  };
 }

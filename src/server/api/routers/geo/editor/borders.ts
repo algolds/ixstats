@@ -492,7 +492,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
             }
           }
         } finally {
-          await invalidateRealmMap(ctx.db, realmId);
+          await invalidateRealmMap(ctx.db, realmId, { physical: false });
         }
         if (!inDraftRealm) broadcastMapUpdate("borders", feature.countryId ?? undefined, realmId);
 

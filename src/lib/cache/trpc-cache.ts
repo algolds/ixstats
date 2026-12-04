@@ -275,16 +275,18 @@ export function createCacheMiddlewareFactory(options: TrpcCacheOptions) {
  * Call this when data changes to clear related caches
  */
 export async function invalidateCache(patterns: string[]): Promise<void> {
+  if (patterns.length === 0) return;
   const redisClient = getSharedRedis();
 
-  // Clear from Redis (SCAN + UNLINK; never blocks Redis like KEYS)
+  // Clear from Redis: one SCAN + UNLINK pass over trpc:* (never blocks Redis like KEYS)
   if (isRedisReady(redisClient)) {
     try {
-      for (const pattern of patterns) {
-        const deleted = await deleteKeysByPattern(redisClient, `trpc:*${pattern}*`);
-        if (deleted > 0) {
-          console.log(`[TRPC_CACHE] Invalidated ${deleted} Redis keys matching: ${pattern}`);
-        }
+      const matches = (key: string) => patterns.some((pattern) => key.includes(pattern));
+      const deleted = await deleteKeysByPattern(redisClient, "trpc:*", matches);
+      if (deleted > 0) {
+        console.log(
+          `[TRPC_CACHE] Invalidated ${deleted} Redis keys matching: ${patterns.join(", ")}`
+        );
       }
     } catch (err) {
       console.warn("[TRPC_CACHE] Redis invalidation error:", err);

@@ -187,7 +187,7 @@ describe("site admins transfer a realm", () => {
     const db = makeDb();
     await callerAs(ADMIN, db, admin).region.adminTransferOwner(transfer());
     expect(invalidateRealmMap).toHaveBeenCalledTimes(1);
-    expect(invalidateRealmMap).toHaveBeenCalledWith(db, "eurth");
+    expect(invalidateRealmMap).toHaveBeenCalledWith(db, "eurth", { physical: false });
     const [update] = db.realm.update.mock.invocationCallOrder;
     const [invalidated] = jest.mocked(invalidateRealmMap).mock.invocationCallOrder;
     expect(update).toBeLessThan(invalidated!);

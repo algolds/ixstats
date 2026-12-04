@@ -59,11 +59,27 @@ interface RealmRow {
   slug: string;
   status: string;
   ownerId: string;
+  physicalVersion: number;
+  /** Moves on every political edit; tiles ignore it. */
   mapVersion: number;
 }
 const table: RealmRow[] = [
-  { id: "default", slug: "ixworld", status: "active", ownerId: "system", mapVersion: 3 },
-  { id: "r_eurth", slug: "eurth", status: "active", ownerId: "clerk_owner", mapVersion: 2 },
+  {
+    id: "default",
+    slug: "ixworld",
+    status: "active",
+    ownerId: "system",
+    physicalVersion: 3,
+    mapVersion: 30,
+  },
+  {
+    id: "r_eurth",
+    slug: "eurth",
+    status: "active",
+    ownerId: "clerk_owner",
+    physicalVersion: 2,
+    mapVersion: 20,
+  },
 ];
 
 const bytes = (...values: number[]) => Buffer.from(values);
@@ -121,8 +137,8 @@ beforeEach(() => {
         where.id !== undefined ? r.id === where.id : r.slug === where.slug
       );
       if (!row) return null;
-      return "mapVersion" in select
-        ? { mapVersion: row.mapVersion }
+      return "physicalVersion" in select
+        ? { physicalVersion: row.physicalVersion }
         : { id: row.id, status: row.status, ownerId: row.ownerId };
     }
   );
@@ -274,7 +290,15 @@ describe("GET /api/map-tiles/<realm>/<version>/<format>/<layer>/<z>/<x>/<y>", ()
     const byId = await run("r_eurth", "2", "lakes", "0", "0", "0");
     const bySlug = await run("eurth", "2", "lakes", "0", "0", "0");
     expect([byId.status, bySlug.status]).toEqual([200, 200]);
-    expect(buildTile).toHaveBeenLastCalledWith(expect.anything(), "r_eurth", "lakes", 0, 0, 0, false);
+    expect(buildTile).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "r_eurth",
+      "lakes",
+      0,
+      0,
+      0,
+      false
+    );
     expect(buildTile).toHaveBeenCalledTimes(2);
   });
 
@@ -331,6 +355,14 @@ describe("GET /api/map-tiles/<realm>/<version>/<format>/<layer>/<z>/<x>/<y>", ()
     expect(buildTile).toHaveBeenCalledTimes(1);
   });
 
+  it("serves a tile at the realm's physical version as immutable while the map version is far ahead", async () => {
+    const run = freshGet();
+    const res = await run("r_eurth", "2", "lakes", "0", "0", "0");
+    expect([res.status, res.headers.get("cache-control")]).toEqual([200, IMMUTABLE]);
+    // a URL at the map version is a version the realm's tiles have not reached
+    expect((await run("r_eurth", "20", "lakes", "0", "0", "0")).status).toBe(404);
+  });
+
   it("404s on a version the realm has not reached, rendering and writing nothing", async () => {
     const res = await get("r_eurth", "9", "lakes", "0", "0", "0");
     expect(res.status).toBe(404);
@@ -355,12 +387,13 @@ describe("runMapTilePrerender (the map-tiles cron job)", () => {
   interface Realm {
     id: string;
     status: string;
-    mapVersion: number;
+    physicalVersion: number;
+    mapVersion?: number;
     isSystem?: boolean;
   }
   /** 3 layers x (1 + 4 + 16 + 64) tiles */
   const LOW_ZOOM_TILES = 3 * 85;
-  const IXNAY: Realm = { id: "default", status: "active", mapVersion: 4 };
+  const IXNAY: Realm = { id: "default", status: "active", physicalVersion: 4 };
   const done = (realm: string, version: number) =>
     existsSync(path.join(root, realm, "f1", String(version), ".done"));
 
@@ -380,11 +413,11 @@ describe("runMapTilePrerender (the map-tiles cron job)", () => {
   it("renders each published realm's version once, and never a system or unpublished realm's", async () => {
     const db = fakeDb([
       IXNAY,
-      { id: "r_live", status: "active", mapVersion: 1 },
-      { id: "r_old", status: "archived", mapVersion: 1 },
-      { id: "r_draft", status: "draft", mapVersion: 1 },
-      { id: "r_gen", status: "generating", mapVersion: 1 },
-      { id: "r_system", status: "active", mapVersion: 1, isSystem: true },
+      { id: "r_live", status: "active", physicalVersion: 1 },
+      { id: "r_old", status: "archived", physicalVersion: 1 },
+      { id: "r_draft", status: "draft", physicalVersion: 1 },
+      { id: "r_gen", status: "generating", physicalVersion: 1 },
+      { id: "r_system", status: "active", physicalVersion: 1, isSystem: true },
     ]);
     await runMapTilePrerender(db);
     expect(new Set(buildTile.mock.calls.map(([, realm]) => realm))).toEqual(
@@ -395,6 +428,17 @@ describe("runMapTilePrerender (the map-tiles cron job)", () => {
 
     // A second run finds the markers and renders nothing
     buildTile.mockClear();
+    expect(await runMapTilePrerender(db)).toMatchObject({ rendered: 0, versionsCompleted: 0 });
+    expect(buildTile).not.toHaveBeenCalled();
+  });
+
+  it("skips a realm whose physical version is done, even though its map version moved", async () => {
+    const realm = { ...IXNAY, mapVersion: 400 };
+    const db = fakeDb([realm]);
+    await runMapTilePrerender(db);
+    expect(done("default", 4)).toBe(true);
+    buildTile.mockClear();
+    realm.mapVersion = 401;
     expect(await runMapTilePrerender(db)).toMatchObject({ rendered: 0, versionsCompleted: 0 });
     expect(buildTile).not.toHaveBeenCalled();
   });

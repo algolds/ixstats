@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
 import { useIsMobile } from "~/hooks/useIsMobile";
@@ -10,6 +10,7 @@ import type { ClimateKey } from "~/lib/maps/realm-map-settings";
 import type { IxWorldMapRef, MapLayerData, SelectedCountry } from "../IxWorldMap";
 import { MapControls, type RasterControls } from "../MapControls";
 import { MapLoadingScreen } from "../MapLoadingScreen";
+import type { MapContextHere } from "../MapContextMenu";
 import { MapRealmProvider } from "../MapRealmContext";
 import { MeasureTool, type MeasureToolRef } from "../MeasureTool";
 import { TimelineScrubber, type TimelineScrubberProps } from "../TimelineScrubber";
@@ -41,6 +42,7 @@ export interface MapEditorsProps {
   onProjectionChange: (mode: ProjectionMode) => void;
   hasTerrain: boolean;
   worldCountryClickRef: RefObject<((country: SelectedCountry | null) => void) | null>;
+  worldContextItemsRef: RefObject<((here: MapContextHere) => ReactNode) | null>;
   sharedVisibleLayers: Set<MapLayerType>;
   onToggleSharedLayer: (layer: MapLayerType) => void;
   onWorldEditorUiChange: (next: {
@@ -60,6 +62,7 @@ export function MapEditors({
   onProjectionChange,
   hasTerrain,
   worldCountryClickRef,
+  worldContextItemsRef,
   sharedVisibleLayers,
   onToggleSharedLayer,
   onWorldEditorUiChange,
@@ -88,6 +91,7 @@ export function MapEditors({
             projectionMode={projectionMode}
             onProjectionChange={onProjectionChange}
             worldCountryClickRef={worldCountryClickRef}
+            worldContextItemsRef={worldContextItemsRef}
             sharedVisibleLayers={sharedVisibleLayers}
             onToggleSharedLayer={onToggleSharedLayer}
             onWorldEditorUiChange={onWorldEditorUiChange}

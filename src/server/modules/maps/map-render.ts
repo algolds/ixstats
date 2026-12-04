@@ -353,10 +353,10 @@ async function tryLoadBBoxLayersPostgis(
       }>
     >`
       SELECT
-        layer_type,
-        feature_id,
-        display_name,
-        country_id,
+        "layerType" AS layer_type,
+        "featureId" AS feature_id,
+        "displayName" AS display_name,
+        "countryId" AS country_id,
         centroid,
         properties,
         CASE
@@ -369,13 +369,13 @@ async function tryLoadBBoxLayersPostgis(
         END AS geometry
       FROM map_layers
       WHERE "worldId" = ${realmId}
-        AND is_active = true
-        AND layer_type = ANY(${layerTypes}::text[])
+        AND "isActive" = true
+        AND "layerType" = ANY(${layerTypes}::text[])
         AND (
           geom_postgis IS NULL
           OR ST_Intersects(geom_postgis, ST_MakeEnvelope(${minX}, ${minY}, ${maxX}, ${maxY}, 4326))
         )
-      ORDER BY layer_type ASC, feature_id ASC
+      ORDER BY "layerType" ASC, "featureId" ASC
       LIMIT 50000
     `;
     if (!Array.isArray(rows) || rows.length === 0) return null;

@@ -13,7 +13,10 @@ import {
   type MatchableNation,
 } from "~/lib/maps/nation-name-matching";
 
-type MatchDb = Pick<PrismaClient, "mapLayer" | "country" | "realmPage">;
+type MatchDb = Pick<
+  PrismaClient,
+  "mapLayer" | "country" | "realmPage" | "$queryRaw" | "$queryRawUnsafe"
+>;
 
 /** Match suggestions for the realm's unlinked regions, highest confidence first. */
 export async function realmMatchSuggestions(

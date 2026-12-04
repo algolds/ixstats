@@ -27,6 +27,7 @@ interface RealmRow {
   status: string;
   ownerId: string;
   mapVersion: number;
+  physicalVersion: number;
 }
 const realms: RealmRow[] = [];
 const userFind = jest.fn().mockResolvedValue(null);
@@ -41,8 +42,10 @@ const fakeDb = {
         );
         if (!row) return null;
         return select && "mapVersion" in select && !("status" in select)
-          ? { mapVersion: row.mapVersion }
-          : { ...row };
+          ? { mapVersion: row.mapVersion, physicalVersion: row.physicalVersion }
+          : select && "physicalVersion" in select && !("status" in select)
+            ? { physicalVersion: row.physicalVersion }
+            : { ...row };
       }
     ),
     update: jest.fn(async ({ where, data }: { where: { id: string }; data: Partial<RealmRow> }) => {
@@ -60,9 +63,11 @@ const fakeDb = {
   mapLabel: overlay(),
   mapLayer: overlay(),
   // invalidateRealmMap: UPDATE "realms" SET "mapVersion" = ... WHERE "id" = $1 RETURNING "mapVersion"
-  $queryRaw: jest.fn(async (_sql: TemplateStringsArray, realmId: string) => {
+  // (a default bump moves physicalVersion with it)
+  $queryRaw: jest.fn(async (sql: TemplateStringsArray, realmId: string) => {
     const row = realms.find((r) => r.id === realmId);
     if (row) row.mapVersion += 1;
+    if (row && sql.join("?").includes('"physicalVersion"')) row.physicalVersion += 1;
     return row ? [{ mapVersion: row.mapVersion }] : [];
   }),
 };
@@ -202,6 +207,7 @@ beforeEach(() => {
     status: "draft",
     ownerId: "clerk_owner",
     mapVersion: 4,
+    physicalVersion: 4,
   });
   buildTile.mockResolvedValue(new Uint8Array([1, 2, 3]));
   packedLayerAt.mockResolvedValue('{"type":"FeatureCollection","packed":4,"features":[]}');

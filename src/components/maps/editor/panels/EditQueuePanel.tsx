@@ -3,29 +3,15 @@
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { api } from "~/trpc/react";
 import { Skeleton } from "~/components/ui/skeleton";
 import { JsonViewer } from "~/components/shared/json-viewer";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 
 type StatusFilter = "pending" | "approved" | "rejected";
-
-interface MapEditItem {
-  id: string;
-  countryId: string;
-  countryName: string;
-  countryFlag?: string | null;
-  userId: string;
-  editType: string;
-  targetId: string;
-  operation: string;
-  status: string;
-  reviewNote?: string | null;
-  createdAt: string | Date;
-  proposedData?: Record<string, string | number | boolean | null> | null;
-  currentData?: Record<string, string | number | boolean | null> | null;
-}
+/** A stored JSON column holds plain JSON: Prisma's type only differs in allowing absent object keys */
+type ViewerData = ComponentProps<typeof JsonViewer>["data"];
 
 const OPERATION_LABELS: Partial<Record<string, string>> = { create: "Create", update: "Update" };
 
@@ -86,7 +72,7 @@ export function EditQueuePanel() {
         </div>
       ) : (
         <div className="space-y-3">
-          {data.edits.map((edit: MapEditItem) => (
+          {data.edits.map((edit) => (
             <div key={edit.id} className="border-separator bg-fill-4 rounded-row border">
               <Button
                 type="button"
@@ -120,7 +106,7 @@ export function EditQueuePanel() {
                       Proposed changes
                     </span>
                     <JsonViewer
-                      data={edit.proposedData ?? null}
+                      data={edit.proposedData as ViewerData}
                       defaultExpanded={2}
                       className="border-separator bg-fill-4"
                     />
@@ -132,7 +118,7 @@ export function EditQueuePanel() {
                         Current data
                       </span>
                       <JsonViewer
-                        data={edit.currentData}
+                        data={edit.currentData as ViewerData}
                         defaultExpanded={2}
                         className="border-separator bg-fill-4"
                       />

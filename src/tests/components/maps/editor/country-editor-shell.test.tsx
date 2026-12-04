@@ -51,7 +51,7 @@ describe("the country editor's inspector", () => {
 
   it("offers no linking, sovereignty or slot settings: those belong to the realm", () => {
     renderPanel();
-    expect(screen.queryByRole("button", { name: "Nation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "MyCountry link" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sovereignty" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Slot settings" })).not.toBeInTheDocument();
   });

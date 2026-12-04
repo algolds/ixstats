@@ -2857,8 +2857,8 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Added a Jest test suite in `src/lib/__tests__/country-event-spine.test.ts` to validate consequence clamping and change log delta formatting.
 
 - **Map Editor Plugin Architecture & Event Delegation Refactoring**:
-  - Implemented a modular **Plugin/Extension Architecture** for the Country Map Editor, migrating domain-specific interactions into separate plugins under [plugins/](src/components/maps/editor/plugins/).
-  - Created [types.ts](src/components/maps/editor/plugins/types.ts) for `MapEditorPlugin` and context definitions, [context.tsx](src/components/maps/editor/plugins/context.tsx) for state management and hotkey delegation, and [registry.ts](src/components/maps/editor/plugins/registry.ts) for static plugin registration.
+  - Implemented a modular **Plugin/Extension Architecture** for the Country Map Editor, migrating domain-specific interactions into separate plugins under `plugins/`.
+  - Created `plugins/types.ts` for `MapEditorPlugin` and context definitions, `plugins/context.tsx` for state management and hotkey delegation, and `plugins/registry.ts` for static plugin registration (since removed as dead code).
   - Implemented centralized event delegation in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), routing map interaction events (`click`, `mousemove`, `mousedown`, `mouseup`, `contextmenu`, `dblclick`) dynamically to the active plugin's `mapEvents` hooks.
   - Unified the snapping pipeline by defining a shared `snapPoint` resolver context callback in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), eliminating duplicated, copy-pasted guide-snapping math inside [useSubdivisionDraw.ts](src/components/maps/editor/hooks/useSubdivisionDraw.ts) and [useSubdivisionVertexEdit.ts](src/components/maps/editor/hooks/useSubdivisionVertexEdit.ts).
   - Cleaned up event logic and options bar references across components to support dynamic toolbar items registration.

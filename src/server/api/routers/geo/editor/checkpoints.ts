@@ -106,8 +106,7 @@ export const geoEditorCheckpointsRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
       const id = await requireMapPowerRealmId(c, input.realm, "map_restore_checkpoint");
-      const draft = await getDraftContext(ctx.db, id);
-      const realmId = draft ? draft.sourceRealmId : id;
+      const realmId = await resolveSourceRealmIdForDraft(ctx.db, id);
       const userId = requireClerkId(c);
       const result = await restoreCheckpoint(ctx.db, realmId, input.checkpointId, userId);
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Checkpoint not found" });

@@ -388,6 +388,20 @@ describe("world-mode border editing is realm-scoped", () => {
   });
 });
 
+const OSTIA = {
+  id: "c1",
+  name: "Ostia",
+  flag: null,
+  landArea: null,
+  owner: { clerkUserId: "clerk_owner", forumUsername: null },
+};
+
+/** validateLinkage reads the nations once in full and once for the ids that hold geometry. */
+const answerCountryReads = (db: Db, nations: unknown[], idsWithGeometry: string[]) =>
+  db.country!.findMany!.mockImplementation(async (args: { select?: { id?: boolean; name?: boolean } }) =>
+    args.select?.name ? nations : idsWithGeometry.map((id) => ({ id }))
+  );
+
 describe("linkage and auto-match are realm-scoped", () => {
   it("a map officer validates and auto-matches Eurth; a board officer cannot", async () => {
     const db = realmDb();
@@ -405,17 +419,7 @@ describe("linkage and auto-match are realm-scoped", () => {
   });
 
   it("shows realm staff nation owners by forum name only, never their account id", async () => {
-    const unlinkedNation = (db: Db) =>
-      db.country!.findMany!.mockResolvedValue([
-        {
-          id: "c1",
-          name: "Ostia",
-          flag: null,
-          landArea: null,
-          geometry: null,
-          owner: { clerkUserId: "clerk_owner", forumUsername: null },
-        },
-      ]);
+    const unlinkedNation = (db: Db) => answerCountryReads(db, [OSTIA], []);
     const validate = async (who: string) => {
       const db = realmDb();
       unlinkedNation(db);
@@ -426,6 +430,28 @@ describe("linkage and auto-match are realm-scoped", () => {
     };
     await expect(validate(MAP_OFFICER)).resolves.toBeNull();
     await expect(validate(ADMIN)).resolves.toBe("clerk_owner");
+  });
+
+  it("flags a linked nation that is missing from the geometry read", async () => {
+    const db = realmDb();
+    db.mapLayer!.findMany!.mockResolvedValue([
+      { id: "ml1", featureId: "F", displayName: "Ostia", countryId: "c1", areaSqKm: null },
+    ]);
+    answerCountryReads(db, [OSTIA], []);
+    const result = await createCallerFactory(geoEditorLinkageValidationRouter)(
+      ctxAs(db, MAP_OFFICER)
+    ).validateLinkage({ realm: "eurth" });
+    expect(result.issues.map((i) => i.type)).toEqual(["missing_geometry_sync"]);
+  });
+
+  it("flags an unlinked nation that holds geometry and reports hasGeometry", async () => {
+    const db = realmDb();
+    answerCountryReads(db, [OSTIA], ["c1"]);
+    const result = await createCallerFactory(geoEditorLinkageValidationRouter)(
+      ctxAs(db, MAP_OFFICER)
+    ).validateLinkage({ realm: "eurth" });
+    expect(result.issues.map((i) => i.type)).toEqual(["orphan_geometry"]);
+    expect(result.unlinked[0]).toMatchObject({ countryId: "c1", hasGeometry: true });
   });
 
   it("a map officer renames a region but not the nation linked to it", async () => {

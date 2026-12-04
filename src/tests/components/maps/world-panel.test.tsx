@@ -26,7 +26,7 @@ jest.mock("~/trpc/react", () => {
         const utils = fake.useUtils();
         return {
           realms: { map: { ...utils.realms.map, worldSlot: { invalidate } } },
-          countries: { getAll: { invalidate } },
+          countries: { getSelectList: { invalidate } },
           geoCore: {
             listCountries: { invalidate },
             getMapBundleMarkers: { invalidate },

@@ -12,7 +12,7 @@ const VERSION_QUERY = {
 } as const;
 
 /**
- * The realm the viewer's map shows and its map version, `mapVersion: { realmId, version }` (undefined until the
+ * The realm the viewer's map shows and its map version, `mapVersion: { realmId, version, physicalVersion }` (undefined until the
  * query answers; it is the tile source for versioned tile URLs, and names the layer URLs), and the error if it
  * failed. A tiny query the server memoises, so tiles need not wait for the map's layers.
  * @param realm realm slug the map shows (`?realm=`); undefined = the viewer's realm as the server resolves it

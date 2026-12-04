@@ -1,5 +1,5 @@
 import type { MultiPolygon, Polygon } from "geojson";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { rebaseNationalSize, SIZE_BEFORE_SELECT } from "~/lib/economy/national-size";
 import { realmFactsSource } from "~/lib/maps/realm-map-settings";
 
@@ -147,7 +147,7 @@ export function combineRegions(regions: LinkedRegion[]) {
  * exclaves): all of them count, read from the nation's own realm's map. With none linked, the cache is cleared.
  */
 export async function syncCountryGeometryFromMapLayer(
-  db: Pick<PrismaClient, "country" | "mapLayer" | "$queryRawUnsafe">,
+  db: Pick<PrismaClient, "country" | "mapLayer" | "$queryRaw" | "$queryRawUnsafe">,
   countryId: string,
   options?: { forceLandArea?: boolean }
 ): Promise<void> {
@@ -199,9 +199,9 @@ export async function syncCountryGeometryFromMapLayer(
     await db.country.update({
       where: { id: countryId },
       data: {
-        geometry: null,
-        centroid: null,
-        boundingBox: null,
+        geometry: Prisma.DbNull,
+        centroid: Prisma.DbNull,
+        boundingBox: Prisma.DbNull,
       },
     });
   }

@@ -11,7 +11,7 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
 import { applyVectorTiles, tileUrlTemplate } from "~/lib/maps/decorative-tiles";
-import { MAX_MAP_VERSION, parseMapVersion } from "~/lib/maps/map-version";
+import { layerVersion, MAX_MAP_VERSION, parseMapVersion } from "~/lib/maps/map-version";
 import {
   dropStaleLayerQueries,
   dropStaleOverlayQueries,
@@ -126,12 +126,26 @@ describe("after a map version bump", () => {
       staleTime: Infinity,
     }).subscribe(() => undefined);
 
-    dropStaleLayerQueries(client, "default", 4);
+    dropStaleLayerQueries(client, "default", { version: 4, physicalVersion: 4 });
     expect(cached()).toEqual(keep);
 
     unsubscribe();
-    dropStaleLayerQueries(client, "default", 4);
+    dropStaleLayerQueries(client, "default", { version: 4, physicalVersion: 4 });
     expect(cached()).toEqual(keep.slice(0, 3));
+  });
+
+  it("keeps a physical layer at its own counter while the political layers' older versions go", () => {
+    const layerKey = (version: number, layer: string): QueryKey => [
+      MAP_LAYER_QUERY_KEY,
+      ...["default", version, 1, layer, 1],
+    ];
+    const keep = [layerKey(2, "background"), layerKey(5, "political")];
+    const stale = [layerKey(4, "political"), layerKey(5, "background")];
+    for (const key of [...stale, ...keep]) client.setQueryData(key, "cached");
+
+    dropStaleLayerQueries(client, "default", { version: 5, physicalVersion: 2 });
+
+    expect(cached()).toEqual(keep);
   });
 
   it("drops the realm's markers and detail of other versions, the viewer's own realm named by no slug", () => {
@@ -203,5 +217,15 @@ describe("the shared map surface", () => {
     expect(instances[0]!.setStyle).toHaveBeenCalledTimes(1);
     expect(instances[0]!.setStyle).toHaveBeenCalledWith(expect.anything(), { diff: false });
     expect(onReady).toHaveBeenCalledWith(instances[0], { styleReset: true });
+  });
+});
+
+describe("layerVersion", () => {
+  const v = { version: 9, physicalVersion: 4 };
+  it("follows physicalVersion for physical layers and version for the rest", () => {
+    expect(layerVersion("background", v)).toBe(4);
+    expect(layerVersion("rivers", v)).toBe(4);
+    expect(layerVersion("political", v)).toBe(9);
+    expect(layerVersion("cities", v)).toBe(9);
   });
 });

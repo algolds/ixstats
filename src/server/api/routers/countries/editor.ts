@@ -272,7 +272,7 @@ export const editorProcedures = {
       });
 
       await afterSave(ctx.auth?.userId);
-      if (result.name !== before.name) await invalidateRealmMap(ctx.db, before.realmId);
+      if (result.name !== before.name) await invalidateRealmMap(ctx.db, before.realmId, { physical: false });
       return result;
     }),
 

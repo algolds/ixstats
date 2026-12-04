@@ -111,7 +111,7 @@ async function applyCountryUpdate(
 
     await invalidateCache(["countries."]);
     if (touchesMap && countryMapChanged(before, updatedCountry)) {
-      await invalidateRealmMap(ctx.db, updatedCountry.realmId);
+      await invalidateRealmMap(ctx.db, updatedCountry.realmId, { physical: false });
     }
 
     try {

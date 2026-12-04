@@ -84,7 +84,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
           await syncCountryGeometryFromMapLayer(ctx.db, input.countryId);
         }
       } finally {
-        await invalidateRealmMap(ctx.db, realmId);
+        await invalidateRealmMap(ctx.db, realmId, { physical: false });
       }
       if (!inDraft) broadcastMapUpdate("linkage", input.countryId, realmId);
 
@@ -131,7 +131,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
           await syncCountryGeometryFromMapLayer(ctx.db, previousCountryId);
         }
       } finally {
-        await invalidateRealmMap(ctx.db, realmId);
+        await invalidateRealmMap(ctx.db, realmId, { physical: false });
       }
       if (!inDraft) broadcastMapUpdate("linkage", previousCountryId ?? undefined, realmId);
 
@@ -152,15 +152,16 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
             isActive: true,
             realmId: await editableMapRealmId(ctx, input.realm),
           },
-          include: {
-            country: {
-              select: {
-                id: true,
-                name: true,
-                wikiPageTitle: true,
-                wikiSource: true,
-              },
-            },
+          select: {
+            id: true,
+            featureId: true,
+            displayName: true,
+            countryId: true,
+            areaSqKm: true,
+            centroid: true,
+            boundingBox: true,
+            properties: true,
+            country: { select: { name: true, wikiPageTitle: true, wikiSource: true } },
           },
         }),
         `Feature not found: ${input.featureId}`
@@ -301,7 +302,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
           }
         }
       } finally {
-        await invalidateRealmMap(ctx.db, realmId);
+        await invalidateRealmMap(ctx.db, realmId, { physical: false });
       }
 
       if (!inDraft && input.countryId !== undefined) {
@@ -347,7 +348,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
       try {
         await syncCountryGeometryFromMapLayer(ctx.db, created.countryId);
       } finally {
-        await invalidateRealmMap(ctx.db, realmId);
+        await invalidateRealmMap(ctx.db, realmId, { physical: false });
       }
       broadcastMapUpdate("linkage", created.countryId, realmId);
       return created;

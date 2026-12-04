@@ -12,7 +12,11 @@ import { matchesIfNoneMatch } from "~/server/modules/maps/map-render";
 import { syncNationIdentityFromMap } from "~/server/modules/maps/nation-sync";
 import { createNationShape, deleteNationShape } from "~/server/modules/maps/map-building";
 import { autoMatchRealmWikiLinks } from "~/server/modules/maps/wiki-link-sync";
-import { applySnapshotToRealm, LiveMapChangedError, type RealmMapSnapshot } from "~/server/modules/maps/map-snapshot";
+import {
+  applySnapshotToRealm,
+  LiveMapChangedError,
+  type RealmMapSnapshot,
+} from "~/server/modules/maps/map-snapshot";
 import { reconstructSnapshotAtDate } from "~/server/modules/maps/map-checkpoints";
 import { revertMapChange } from "~/server/modules/maps/map-change-log";
 import { canViewMapDraftRealm } from "~/server/modules/realms/realms.context";
@@ -329,7 +333,11 @@ describe("Audit regressions: cross-realm IDOR & draft isolation", () => {
         findMany: jest.fn(async () => [{ id: "ml-draft", featureId: "solaria" }]),
         delete: layerDelete,
       },
-      subdivision: { findMany: jest.fn(async () => []), deleteMany: subDeleteMany, count: jest.fn(async () => 0) },
+      subdivision: {
+        findMany: jest.fn(async () => []),
+        deleteMany: subDeleteMany,
+        count: jest.fn(async () => 0),
+      },
       city: { count: jest.fn(async () => 0) },
       mapChangeLog: { create: jest.fn(async () => ({ id: "chg-del" })) },
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(txObj)),
@@ -342,7 +350,9 @@ describe("Audit regressions: cross-realm IDOR & draft isolation", () => {
 
     // A nation with regions: the draft can't carry them, so the delete is refused rather than half-applied
     (db.subdivision.count as jest.Mock).mockResolvedValueOnce(3);
-    await expect(deleteNationShape(db, "draft-1", "solaria", "clerk-1")).rejects.toThrow(/live map/);
+    await expect(deleteNationShape(db, "draft-1", "solaria", "clerk-1")).rejects.toThrow(
+      /live map/
+    );
     expect(layerDelete).toHaveBeenCalledTimes(1);
   });
 });
@@ -658,7 +668,9 @@ describe("Audit regressions: draft preview auth & SSE presence isolation", () =>
     // Wrong / stale token denied
     expect(await canViewMapDraftRealm(db, "draft-1", signedInViewer, "old-token")).toBe(false);
     // Valid token allowed for signed-in viewer
-    expect(await canViewMapDraftRealm(db, "draft-1", signedInViewer, "secret-token-xyz")).toBe(true);
+    expect(await canViewMapDraftRealm(db, "draft-1", signedInViewer, "secret-token-xyz")).toBe(
+      true
+    );
 
     // Scope = "realm" denies non-member and allows member
     (db.mapDraft.findUnique as jest.Mock).mockResolvedValue({
@@ -771,7 +783,7 @@ describe("Core audit bug fixes (2026-12-03)", () => {
   });
 
   it("preserves Country.landArea in factsSource='player' and on shape deletion", async () => {
-    const countryUpdate = jest.fn(async () => ({}));
+    const countryUpdate = jest.fn(async (_args: { data: Record<string, unknown> }) => ({}));
     const db = {
       country: {
         findUnique: jest.fn(async () => ({
@@ -781,7 +793,9 @@ describe("Core audit bug fixes (2026-12-03)", () => {
         update: countryUpdate,
       },
       mapLayer: {
-        findMany: jest.fn(async () => [{ centroid: [1, 2], boundingBox: [0, 0, 2, 2], areaSqKm: 9999 }]),
+        findMany: jest.fn(async () => [
+          { centroid: [1, 2], boundingBox: [0, 0, 2, 2], areaSqKm: 9999 },
+        ]),
       },
       $queryRawUnsafe: jest.fn(async () => []),
     } as unknown as PrismaClient;
@@ -833,7 +847,9 @@ describe("Core audit bug fixes (2026-12-03)", () => {
       },
       wikiArticle: { findMany: wikiFindMany },
       realmPage: { findMany: realmPageFindMany },
-      country: { findMany: jest.fn(async () => [{ id: "c1", name: "Eurthia", wikiPageTitle: null }]) },
+      country: {
+        findMany: jest.fn(async () => [{ id: "c1", name: "Eurthia", wikiPageTitle: null }]),
+      },
       city: { findMany: jest.fn(async () => []) },
       pointOfInterest: { findMany: jest.fn(async () => []) },
       namedRiver: { findMany: jest.fn(async () => []) },
@@ -852,7 +868,12 @@ describe("Publish and restore never overwrite an edit saved meanwhile", () => {
     const create = jest.fn();
     const tx = {
       $executeRaw: jest.fn(async () => 0),
-      mapLayer: { count: jest.fn(async () => 1), create, update: jest.fn(), findUnique: jest.fn(async () => null) },
+      mapLayer: {
+        count: jest.fn(async () => 1),
+        create,
+        update: jest.fn(),
+        findUnique: jest.fn(async () => null),
+      },
       mapLabel: { count: jest.fn(async () => 0) },
       mapChangeLog: { create: jest.fn() },
     };
@@ -870,7 +891,17 @@ describe("Publish and restore never overwrite an edit saved meanwhile", () => {
           featureId: "solaria",
           countryId: null,
           displayName: "Solaria",
-          geometry: { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 0],
+              ],
+            ],
+          },
           properties: {},
           areaSqKm: 1,
           centroid: null,
@@ -882,7 +913,12 @@ describe("Publish and restore never overwrite an edit saved meanwhile", () => {
       labels: [],
     };
     await expect(
-      applySnapshotToRealm(db, "realm-1", snap, { userId: "u", kind: "draft-published", summary: "x", liveReadAt: new Date(0) })
+      applySnapshotToRealm(db, "realm-1", snap, {
+        userId: "u",
+        kind: "draft-published",
+        summary: "x",
+        liveReadAt: new Date(0),
+      })
     ).rejects.toBeInstanceOf(LiveMapChangedError);
     expect(create).not.toHaveBeenCalled();
   });

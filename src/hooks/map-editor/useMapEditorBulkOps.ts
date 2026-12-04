@@ -252,51 +252,42 @@ export function useMapEditorBulkOps({
     await createCitiesBatch(cities);
   };
 
-  const resolveCity = useCallback(
-    (cityId?: string) => {
-      const id = cityId ?? (selectedFeature?.type === "city" ? selectedFeature.id : undefined);
-      return id
-        ? allFeatures.find((f) => f.id === id && f.type === "city" && f.coordinates)
-        : undefined;
-    },
-    [selectedFeature, allFeatures]
-  );
+  const resolveCity = (cityId?: string) => {
+    const id = cityId ?? (selectedFeature?.type === "city" ? selectedFeature.id : undefined);
+    return id
+      ? allFeatures.find((f) => f.id === id && f.type === "city" && f.coordinates)
+      : undefined;
+  };
 
-  const snapCityToSubdivisionBorder = useCallback(
-    async (cityId?: string) => {
-      const city = resolveCity(cityId);
-      if (!city?.coordinates) return;
-      const linked = allFeatures.find((f) => f.id === city.properties.subdivisionId);
-      const region = linked ?? findContainingRegion(city.coordinates, allFeatures);
-      if (!region || !isPolygonal(region.geometry)) {
-        setMutationError(`"${city.name}" is not inside a region.`);
-        return;
-      }
-      const onEdge = nearestPointOnBoundary(city.coordinates, region.geometry);
-      await updatePointCoordinates("city", city.id, nudgeToward(onEdge, city.coordinates));
-    },
-    [resolveCity, allFeatures, updatePointCoordinates]
-  );
+  const snapCityToSubdivisionBorder = async (cityId?: string) => {
+    const city = resolveCity(cityId);
+    if (!city?.coordinates) return;
+    const linked = allFeatures.find((f) => f.id === city.properties.subdivisionId);
+    const region = linked ?? findContainingRegion(city.coordinates, allFeatures);
+    if (!region || !isPolygonal(region.geometry)) {
+      setMutationError(`"${city.name}" is not inside a region.`);
+      return;
+    }
+    const onEdge = nearestPointOnBoundary(city.coordinates, region.geometry);
+    await updatePointCoordinates("city", city.id, nudgeToward(onEdge, city.coordinates));
+  };
 
-  const snapCityToCoastline = useCallback(
-    async (cityId?: string) => {
-      const city = resolveCity(cityId);
-      if (!city?.coordinates) return;
-      const layers = worldMapLayers;
-      let target: [number, number] | null = null;
-      if (layers?.some((l) => l.type === "background")) {
-        const snapped = snapToLayerFeatures(city.coordinates, layers, new Set(["background"]), 3);
-        if (snapped[0] !== city.coordinates[0] || snapped[1] !== city.coordinates[1])
-          target = snapped;
-      }
-      if (!target) {
-        setMutationError(`No coastline within 3° of "${city.name}".`);
-        return;
-      }
-      await updatePointCoordinates("city", city.id, nudgeToward(target, city.coordinates, 0.01));
-    },
-    [resolveCity, worldMapLayers, updatePointCoordinates]
-  );
+  const snapCityToCoastline = async (cityId?: string) => {
+    const city = resolveCity(cityId);
+    if (!city?.coordinates) return;
+    const layers = worldMapLayers;
+    let target: [number, number] | null = null;
+    if (layers?.some((l) => l.type === "background")) {
+      const snapped = snapToLayerFeatures(city.coordinates, layers, new Set(["background"]), 3);
+      if (snapped[0] !== city.coordinates[0] || snapped[1] !== city.coordinates[1])
+        target = snapped;
+    }
+    if (!target) {
+      setMutationError(`No coastline within 3° of "${city.name}".`);
+      return;
+    }
+    await updatePointCoordinates("city", city.id, nudgeToward(target, city.coordinates, 0.01));
+  };
 
   const importGeoJSON = async (doc: unknown) => {
     if (!countryId) return { created: 0, skipped: 0, failed: 0 };

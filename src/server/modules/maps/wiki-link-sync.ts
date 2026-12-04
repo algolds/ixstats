@@ -109,7 +109,7 @@ export async function autoMatchRealmWikiLinks(
       ? await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } })
       : null;
   const sisterWiki = realmWikiSettings(realmRow?.settings);
-  const customWikiSource = sisterWiki && sisterWiki.source !== "ixwiki" ? sisterWiki.source : null;
+  const customWikiSource = sisterWiki?.source ?? null;
 
   const [articles, countries, cities, pois, rivers, lakes] = await Promise.all([
     customWikiSource

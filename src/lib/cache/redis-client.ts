@@ -53,17 +53,22 @@ export interface ScanDeleteClient {
   unlink(...keys: string[]): Promise<number>;
 }
 
-/** Non-blocking replacement for KEYS+DEL. Returns number of keys unlinked. */
+/**
+ * Non-blocking replacement for KEYS+DEL. Returns number of keys unlinked.
+ * `keep`, when given, narrows each scanned page: only keys it accepts are unlinked.
+ */
 export async function deleteKeysByPattern(
   client: ScanDeleteClient,
-  pattern: string
+  pattern: string,
+  keep?: (key: string) => boolean
 ): Promise<number> {
   let cursor = "0";
   let total = 0;
   do {
     const [next, keys] = await client.scan(cursor, "MATCH", pattern, "COUNT", 250);
     cursor = next;
-    if (keys.length > 0) total += await client.unlink(...keys);
+    const doomed = keep ? keys.filter(keep) : keys;
+    if (doomed.length > 0) total += await client.unlink(...doomed);
   } while (cursor !== "0");
   return total;
 }

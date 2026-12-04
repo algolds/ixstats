@@ -52,6 +52,7 @@ interface WorldBuildingSheetProps {
   drafts?: BuildingFormDrafts;
   onDraftsChange?: (next: BuildingFormDrafts) => void;
   onStartSketch: (req: SketchRequest) => void;
+  onResizeQuick?: (radiusKm: number) => void;
   onClearSketch: () => void;
   trace: TraceImageState | null;
   onTraceChange: (next: TraceImageState | null) => void;
@@ -115,6 +116,8 @@ function WorldBuildingBody(props: Omit<WorldBuildingSheetProps, "open">) {
           map={props.map}
           canEditCoastline={props.canEditCoastline}
           sketchPoints={pointsFor("continent")}
+          quick={props.sketchTarget?.tab === "continent" ? props.sketchTarget.quick : undefined}
+          onResizeQuick={props.onResizeQuick}
           draft={drafts?.continent}
           onDraftChange={drafts ? (next) => updateDraft("continent", next) : undefined}
           onStartSketch={props.onStartSketch}

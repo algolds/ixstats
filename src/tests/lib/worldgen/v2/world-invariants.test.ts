@@ -891,7 +891,8 @@ describe("the realms' presets and the 2026-10 audit", () => {
     const earth = WORLDS[0]![1]();
     const { cells } = earth.graph!;
     const inlandCurrentCells = range(cells.n).filter(
-      (i) => cells.isLand[i] === 1 && cells.coastDist[i] === 2 && cells.oceanCurrentInfluence[i] !== 0
+      (i) =>
+        cells.isLand[i] === 1 && cells.coastDist[i] === 2 && cells.oceanCurrentInfluence[i] !== 0
     );
     expect(inlandCurrentCells.length).toBeGreaterThan(0);
 
@@ -938,9 +939,9 @@ describe("the realms' presets and the 2026-10 audit", () => {
     badLakeGraph.features.push({
       id: 99,
       type: "lake",
-      cells: 2,
-      area: 100,
-      firstCell: 1,
+      cellCount: 2,
+      areaKm2: 100,
+      name: "Bad Lake",
       border: false,
     });
     badLakeGraph.cells.lake[1] = 99; // sits on ocean!

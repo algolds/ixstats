@@ -58,7 +58,7 @@ export const realmMapRouter = createTRPCRouter({
    */
   version: publicProcedure.input(realmScopeInput.optional()).query(async ({ ctx, input }) => {
     const realmId = await viewerRealmId(ctx, input?.realm);
-    return { realmId, version: await getRealmMapVersion(ctx.db, realmId) };
+    return { realmId, ...(await getRealmMapVersion(ctx.db, realmId)) };
   }),
 
   /**

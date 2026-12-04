@@ -4,7 +4,11 @@
  */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { createTRPCRouter, protectedProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
+import {
+  createTRPCRouter,
+  protectedProcedure,
+  rateLimitedMutationProcedure,
+} from "~/server/api/trpc";
 import { MAP_DRAFT_REALM_STATUS, realmScopeInput } from "~/lib/realms/realm-ids";
 import { viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
@@ -15,7 +19,12 @@ import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 
 type Ctx = Parameters<typeof viewerRealmId>[0] & {
   db: import("@prisma/client").PrismaClient;
-  user?: (Partial<RealmActor> & { countryId?: string | null }) | null;
+  user?:
+    | (Partial<RealmActor> & {
+        countryId?: string | null;
+        country?: { realmId?: string | null } | null;
+      })
+    | null;
   auth?: { userId?: string | null } | null;
 };
 
@@ -46,13 +55,17 @@ async function viewer(ctx: Ctx, realm?: string) {
     });
     if (!draft || draft.status !== "open") isReadOnly = true;
   }
-  const ownedCountryId = ownedCountry?.id ?? null;
+  // A nation linked only through User.countryId still counts, when it is in this realm
+  const linkedCountryId =
+    ctx.user?.country?.realmId === realmId ? (ctx.user.countryId ?? null) : null;
+  const ownedCountryId = ownedCountry?.id ?? linkedCountryId;
   return {
     realmId,
     userId,
     isRealmEditor: access.canEdit,
     isReadOnly,
-    canRevertOthers: !isReadOnly && (access.mapPowers ? access.mapPowers.map_revert : access.canEdit),
+    canRevertOthers:
+      !isReadOnly && (access.mapPowers ? access.mapPowers.map_revert : access.canEdit),
     countryId: ownedCountryId,
   };
 }
@@ -62,7 +75,8 @@ const REVERT_MESSAGES = {
   "already-reverted": "That change was already reverted",
   identity: "Renames and flags are changed back in the nation inspector",
   "not-found": "That change is not in this realm's history",
-  "changed-outside": "Changed since outside the editor (an import or a rebuild): it can no longer be reverted safely",
+  "changed-outside":
+    "Changed since outside the editor (an import or a rebuild): it can no longer be reverted safely",
 } as const;
 
 export const geoEditorHistoryRouter = createTRPCRouter({
@@ -74,7 +88,9 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         limit: z.number().int().min(1).max(100).default(50),
         mine: z.boolean().optional(),
         countryId: z.string().optional(),
-        kind: z.enum(Object.keys(HISTORY_KIND_GROUPS) as [HistoryKindGroup, ...HistoryKindGroup[]]).optional(),
+        kind: z
+          .enum(Object.keys(HISTORY_KIND_GROUPS) as [HistoryKindGroup, ...HistoryKindGroup[]])
+          .optional(),
       })
     )
     .query(async ({ ctx, input }) => {
@@ -94,7 +110,9 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         where: { clerkUserId: { in: [...new Set(page.items.map((i) => i.userId))] } },
         select: { clerkUserId: true, forumUsername: true, country: { select: { name: true } } },
       });
-      const nameOf = new Map(users.map((u) => [u.clerkUserId, u.forumUsername ?? u.country?.name ?? "Someone"]));
+      const nameOf = new Map(
+        users.map((u) => [u.clerkUserId, u.forumUsername ?? u.country?.name ?? "Someone"])
+      );
       return {
         nextCursor: page.nextCursor,
         items: page.items.map((i) => ({
@@ -144,9 +162,19 @@ export const geoEditorHistoryRouter = createTRPCRouter({
           where: { clerkUserId: result.byUserId },
           select: { forumUsername: true, country: { select: { name: true } } },
         });
-        const name = result.byUserId === v.userId ? "you" : (by?.forumUsername ?? by?.country?.name ?? "someone");
-        throw new TRPCError({ code: "CONFLICT", message: `Edited since by ${name}: revert that first`, cause: result });
+        const name =
+          result.byUserId === v.userId
+            ? "you"
+            : (by?.forumUsername ?? by?.country?.name ?? "someone");
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: `Edited since by ${name}: revert that first`,
+          cause: result,
+        });
       }
-      throw new TRPCError({ code: result.reason === "forbidden" ? "FORBIDDEN" : "BAD_REQUEST", message: REVERT_MESSAGES[result.reason] });
+      throw new TRPCError({
+        code: result.reason === "forbidden" ? "FORBIDDEN" : "BAD_REQUEST",
+        message: REVERT_MESSAGES[result.reason],
+      });
     }),
 });

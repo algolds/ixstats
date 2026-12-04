@@ -1,15 +1,12 @@
 /**
  * Streaming whole-realm GeoJSON export in 500-row keyset-paginated DB chunks (Plan 473).
- * Streams directly to HTTP clients via Web `ReadableStream` without buffering the full GeoJSON string in RAM.
+ * Streams directly to HTTP clients via a pull-driven Web `ReadableStream`, so the full GeoJSON is never buffered in RAM.
  */
 import type { PrismaClient } from "@prisma/client";
 import type { Feature, Geometry } from "geojson";
 import { resolveSourceRealmIdForDraft } from "./map-draft-guard";
 import { acquireRenderSlot } from "./render-limits";
-import {
-  summarizeWholeRealmExport,
-  type WholeMapCollectionKind,
-} from "./whole-map-export-summary";
+import { summarizeWholeRealmExport, type WholeMapCollectionKind } from "./whole-map-export-summary";
 
 const STREAM_PAGE_SIZE = 500;
 
@@ -81,413 +78,418 @@ export async function createWholeRealmGeoJsonStream(
   }
   const encoder = new TextEncoder();
 
-  const header =
-    `{"type":"FeatureCollection","metadata":${JSON.stringify({
-      realm: summary.realmSlug,
-      realmName: summary.realmName,
-      mapVersion: summary.mapVersion,
-      exportedAt: new Date().toISOString(),
-      counts: summary.counts,
-    })},"features":[`;
+  const header = `{"type":"FeatureCollection","metadata":${JSON.stringify({
+    realm: summary.realmSlug,
+    realmName: summary.realmName,
+    mapVersion: summary.mapVersion,
+    exportedAt: new Date().toISOString(),
+    counts: summary.counts,
+  })},"features":[`;
 
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      let emitted = 0;
-      const pushFeature = (feature: Feature) => {
-        const prefix = emitted === 0 ? "" : ",";
-        emitted++;
-        controller.enqueue(encoder.encode(`${prefix}${JSON.stringify(feature)}`));
-      };
+  let emitted = 0;
+  const feature = (f: Feature) => `${emitted++ === 0 ? "" : ","}${JSON.stringify(f)}`;
 
-      void (async () => {
-        controller.enqueue(encoder.encode(header));
+  async function* produce(): AsyncGenerator<string> {
+    yield header;
 
-        // 1. Map layers (political, background, rivers, lakes)
-        for await (const page of keysetPages((cursor, take) =>
-          db.mapLayer.findMany({
-            where: {
-              realmId,
-              isActive: true,
-              layerType: { in: ["political", "background", "rivers", "lakes"] },
-              ...(cursor ? { id: { gt: cursor } } : {}),
+    // 1. Map layers (political, background, rivers, lakes)
+    for await (const page of keysetPages((cursor, take) =>
+      db.mapLayer.findMany({
+        where: {
+          realmId,
+          isActive: true,
+          layerType: { in: ["political", "background", "rivers", "lakes"] },
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: "asc" },
+        take,
+        select: {
+          id: true,
+          layerType: true,
+          featureId: true,
+          displayName: true,
+          countryId: true,
+          areaSqKm: true,
+          properties: true,
+          geometry: true,
+          country: { select: { name: true, slug: true, flag: true, wikiPageTitle: true } },
+        },
+      })
+    )) {
+      for (const row of page) {
+        const geometry = asGeometry(row.geometry);
+        if (!geometry) continue;
+        const props = asObj(row.properties);
+        if (row.layerType === "political") {
+          yield feature({
+            type: "Feature",
+            id: `nation:${row.featureId}`,
+            geometry,
+            properties: {
+              collection: "nation" satisfies WholeMapCollectionKind,
+              featureId: row.featureId,
+              countryId: row.countryId,
+              name: row.country?.name ?? row.displayName ?? row.featureId,
+              slug: row.country?.slug ?? null,
+              flag: row.country?.flag ?? null,
+              wikiPageTitle: row.country?.wikiPageTitle ?? null,
+              fill: typeof props.fill === "string" ? props.fill : null,
+              areaSqKm: row.areaSqKm,
             },
-            orderBy: { id: "asc" },
-            take,
-            select: {
-              id: true,
-              layerType: true,
-              featureId: true,
-              displayName: true,
-              countryId: true,
-              areaSqKm: true,
-              properties: true,
-              geometry: true,
-              country: { select: { name: true, slug: true, flag: true, wikiPageTitle: true } },
+          });
+        } else if (row.layerType === "background") {
+          yield feature({
+            type: "Feature",
+            id: `landmass:${row.featureId}`,
+            geometry,
+            properties: {
+              collection: "landmass" satisfies WholeMapCollectionKind,
+              featureId: row.featureId,
+              name: row.displayName ?? "Landmass",
             },
-          })
-        )) {
-          for (const row of page) {
-            const geometry = asGeometry(row.geometry);
-            if (!geometry) continue;
-            const props = asObj(row.properties);
-            if (row.layerType === "political") {
-              pushFeature({
-                type: "Feature",
-                id: `nation:${row.featureId}`,
-                geometry,
-                properties: {
-                  collection: "nation" satisfies WholeMapCollectionKind,
-                  featureId: row.featureId,
-                  countryId: row.countryId,
-                  name: row.country?.name ?? row.displayName ?? row.featureId,
-                  slug: row.country?.slug ?? null,
-                  flag: row.country?.flag ?? null,
-                  wikiPageTitle: row.country?.wikiPageTitle ?? null,
-                  fill: typeof props.fill === "string" ? props.fill : null,
-                  areaSqKm: row.areaSqKm,
-                },
-              });
-            } else if (row.layerType === "background") {
-              pushFeature({
-                type: "Feature",
-                id: `landmass:${row.featureId}`,
-                geometry,
-                properties: {
-                  collection: "landmass" satisfies WholeMapCollectionKind,
-                  featureId: row.featureId,
-                  name: row.displayName ?? "Landmass",
-                },
-              });
-            } else if (row.layerType === "rivers" || row.layerType === "lakes") {
-              pushFeature({
-                type: "Feature",
-                id: `water-layer:${row.layerType}:${row.featureId}`,
-                geometry,
-                properties: {
-                  collection: "water" satisfies WholeMapCollectionKind,
-                  waterKind: row.layerType === "rivers" ? "river" : "lake",
-                  featureId: row.featureId,
-                  name: row.displayName ?? null,
-                },
-              });
-            }
-          }
+          });
+        } else if (row.layerType === "rivers" || row.layerType === "lakes") {
+          yield feature({
+            type: "Feature",
+            id: `water-layer:${row.layerType}:${row.featureId}`,
+            geometry,
+            properties: {
+              collection: "water" satisfies WholeMapCollectionKind,
+              waterKind: row.layerType === "rivers" ? "river" : "lake",
+              featureId: row.featureId,
+              name: row.displayName ?? null,
+            },
+          });
         }
+      }
+    }
 
-        // 2. Subdivisions
-        for await (const page of keysetPages((cursor, take) =>
-          db.subdivision.findMany({
-            where: {
-              country: { realmId: countryRealmId },
-              status: "approved",
-              ...(cursor ? { id: { gt: cursor } } : {}),
-            },
-            orderBy: { id: "asc" },
-            take,
-            select: {
-              id: true,
-              countryId: true,
-              name: true,
-              type: true,
-              level: true,
-              color: true,
-              areaSqKm: true,
-              population: true,
-              geometry: true,
-            },
-          })
-        )) {
-          for (const sub of page) {
-            const geometry = asGeometry(sub.geometry);
-            if (!geometry) continue;
-            pushFeature({
-              type: "Feature",
-              id: `region:${sub.id}`,
-              geometry,
-              properties: {
-                collection: "region" satisfies WholeMapCollectionKind,
-                id: sub.id,
-                countryId: sub.countryId,
-                name: sub.name,
-                regionType: sub.type,
-                level: sub.level,
-                color: sub.color,
-                areaSqKm: sub.areaSqKm,
-                population: sub.population,
-              },
-            });
-          }
-        }
-
-        // 3. Cities
-        for await (const page of keysetPages((cursor, take) =>
-          db.city.findMany({
-            where: {
-              country: { realmId: countryRealmId },
-              status: "approved",
-              ...(cursor ? { id: { gt: cursor } } : {}),
-            },
-            orderBy: { id: "asc" },
-            take,
-            select: {
-              id: true,
-              countryId: true,
-              subdivisionId: true,
-              name: true,
-              type: true,
-              population: true,
-              isNationalCapital: true,
-              isSubdivisionCapital: true,
-              wikiPageTitle: true,
-              coordinates: true,
-            },
-          })
-        )) {
-          for (const city of page) {
-            const geometry = asPoint(city.coordinates);
-            if (!geometry) continue;
-            pushFeature({
-              type: "Feature",
-              id: `city:${city.id}`,
-              geometry,
-              properties: {
-                collection: "city" satisfies WholeMapCollectionKind,
-                id: city.id,
-                countryId: city.countryId,
-                subdivisionId: city.subdivisionId,
-                name: city.name,
-                cityType: city.type,
-                population: city.population,
-                isNationalCapital: city.isNationalCapital,
-                isSubdivisionCapital: city.isSubdivisionCapital,
-                wikiPageTitle: city.wikiPageTitle,
-              },
-            });
-          }
-        }
-
-        // 4. POIs
-        for await (const page of keysetPages((cursor, take) =>
-          db.pointOfInterest.findMany({
-            where: {
-              country: { realmId: countryRealmId },
-              status: "approved",
-              ...(cursor ? { id: { gt: cursor } } : {}),
-            },
-            orderBy: { id: "asc" },
-            take,
-            select: {
-              id: true,
-              countryId: true,
-              subdivisionId: true,
-              name: true,
-              category: true,
-              description: true,
-              wikiPageTitle: true,
-              coordinates: true,
-            },
-          })
-        )) {
-          for (const poi of page) {
-            const geometry = asPoint(poi.coordinates);
-            if (!geometry) continue;
-            pushFeature({
-              type: "Feature",
-              id: `place:${poi.id}`,
-              geometry,
-              properties: {
-                collection: "place" satisfies WholeMapCollectionKind,
-                id: poi.id,
-                countryId: poi.countryId,
-                subdivisionId: poi.subdivisionId,
-                name: poi.name,
-                category: poi.category,
-                description: poi.description,
-                wikiPageTitle: poi.wikiPageTitle,
-              },
-            });
-          }
-        }
-
-        // 5. Named rivers
-        for await (const page of keysetPages((cursor, take) =>
-          db.namedRiver.findMany({
-            where: {
-              OR: [{ realmId }, { country: { realmId: countryRealmId } }],
-              status: "approved",
-              ...(cursor ? { id: { gt: cursor } } : {}),
-            },
-            orderBy: { id: "asc" },
-            take,
-            select: {
-              id: true,
-              countryId: true,
-              name: true,
-              lengthKm: true,
-              wikiPageTitle: true,
-              geometry: true,
-            },
-          })
-        )) {
-          for (const river of page) {
-            const geometry = asGeometry(river.geometry);
-            if (!geometry) continue;
-            pushFeature({
-              type: "Feature",
-              id: `river:${river.id}`,
-              geometry,
-              properties: {
-                collection: "water" satisfies WholeMapCollectionKind,
-                waterKind: "river",
-                id: river.id,
-                countryId: river.countryId,
-                scope: river.countryId ? "nation" : "realm",
-                name: river.name,
-                lengthKm: river.lengthKm,
-                wikiPageTitle: river.wikiPageTitle,
-              },
-            });
-          }
-        }
-
-        // 6. Named lakes
-        for await (const page of keysetPages((cursor, take) =>
-          db.namedLake.findMany({
-            where: {
-              OR: [{ realmId }, { country: { realmId: countryRealmId } }],
-              status: "approved",
-              ...(cursor ? { id: { gt: cursor } } : {}),
-            },
-            orderBy: { id: "asc" },
-            take,
-            select: {
-              id: true,
-              countryId: true,
-              name: true,
-              areaSqKm: true,
-              maxDepthM: true,
-              wikiPageTitle: true,
-              geometry: true,
-            },
-          })
-        )) {
-          for (const lake of page) {
-            const geometry = asGeometry(lake.geometry);
-            if (!geometry) continue;
-            pushFeature({
-              type: "Feature",
-              id: `lake:${lake.id}`,
-              geometry,
-              properties: {
-                collection: "water" satisfies WholeMapCollectionKind,
-                waterKind: "lake",
-                id: lake.id,
-                countryId: lake.countryId,
-                scope: lake.countryId ? "nation" : "realm",
-                name: lake.name,
-                areaSqKm: lake.areaSqKm,
-                maxDepthM: lake.maxDepthM,
-                wikiPageTitle: lake.wikiPageTitle,
-              },
-            });
-          }
-        }
-
-        // 7. Approved map labels
-        for await (const page of keysetPages((cursor, take) =>
-          db.mapLabel.findMany({
-            where: {
-              OR: [{ realmId }, { country: { realmId: countryRealmId } }],
-              status: "approved",
-              ...(cursor ? { id: { gt: cursor } } : {}),
-            },
-            orderBy: { id: "asc" },
-            take,
-            select: {
-              id: true,
-              countryId: true,
-              text: true,
-              labelType: true,
-              fontSize: true,
-              color: true,
-              rotation: true,
-              coordinates: true,
-            },
-          })
-        )) {
-          for (const label of page) {
-            const geometry = asPoint(label.coordinates);
-            if (!geometry) continue;
-            pushFeature({
-              type: "Feature",
-              id: `label:${label.id}`,
-              geometry,
-              properties: {
-                collection: "label" satisfies WholeMapCollectionKind,
-                id: label.id,
-                countryId: label.countryId,
-                scope: label.countryId ? "nation" : "realm",
-                text: label.text,
-                labelType: label.labelType,
-                fontSize: label.fontSize,
-                color: label.color,
-                rotation: label.rotation,
-              },
-            });
-          }
-        }
-
-        // 8. Transport routes
-        if (typeof db.transportRoute?.findMany === "function") {
-          for await (const page of keysetPages((cursor, take) =>
-            db.transportRoute.findMany({
-              where: {
-                OR: [{ realmId }, { country: { realmId: countryRealmId } }],
-                ...(cursor ? { id: { gt: cursor } } : {}),
-              },
-              orderBy: { id: "asc" },
-              take,
-              select: {
-                id: true,
-                countryId: true,
-                name: true,
-                routeType: true,
-                geometry: true,
-              },
-            })
-          )) {
-            for (const route of page) {
-              const geometry = asGeometry(route.geometry);
-              if (!geometry) continue;
-              pushFeature({
-                type: "Feature",
-                id: `route:${route.id}`,
-                geometry,
-                properties: {
-                  collection: "route" satisfies WholeMapCollectionKind,
-                  id: route.id,
-                  countryId: route.countryId,
-                  scope: route.countryId ? "nation" : "realm",
-                  name: route.name,
-                  routeType: route.routeType,
-                },
-              });
-            }
-          }
-        }
-
-        controller.enqueue(encoder.encode("]}"));
-        controller.close();
-      })()
-        .catch((err) => {
-          controller.error(err);
-        })
-        .finally(() => {
-          releaseSlot();
+    // 2. Subdivisions
+    for await (const page of keysetPages((cursor, take) =>
+      db.subdivision.findMany({
+        where: {
+          country: { realmId: countryRealmId },
+          status: "approved",
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: "asc" },
+        take,
+        select: {
+          id: true,
+          countryId: true,
+          name: true,
+          type: true,
+          level: true,
+          color: true,
+          areaSqKm: true,
+          population: true,
+          geometry: true,
+        },
+      })
+    )) {
+      for (const sub of page) {
+        const geometry = asGeometry(sub.geometry);
+        if (!geometry) continue;
+        yield feature({
+          type: "Feature",
+          id: `region:${sub.id}`,
+          geometry,
+          properties: {
+            collection: "region" satisfies WholeMapCollectionKind,
+            id: sub.id,
+            countryId: sub.countryId,
+            name: sub.name,
+            regionType: sub.type,
+            level: sub.level,
+            color: sub.color,
+            areaSqKm: sub.areaSqKm,
+            population: sub.population,
+          },
         });
+      }
+    }
+
+    // 3. Cities
+    for await (const page of keysetPages((cursor, take) =>
+      db.city.findMany({
+        where: {
+          country: { realmId: countryRealmId },
+          status: "approved",
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: "asc" },
+        take,
+        select: {
+          id: true,
+          countryId: true,
+          subdivisionId: true,
+          name: true,
+          type: true,
+          population: true,
+          isNationalCapital: true,
+          isSubdivisionCapital: true,
+          wikiPageTitle: true,
+          coordinates: true,
+        },
+      })
+    )) {
+      for (const city of page) {
+        const geometry = asPoint(city.coordinates);
+        if (!geometry) continue;
+        yield feature({
+          type: "Feature",
+          id: `city:${city.id}`,
+          geometry,
+          properties: {
+            collection: "city" satisfies WholeMapCollectionKind,
+            id: city.id,
+            countryId: city.countryId,
+            subdivisionId: city.subdivisionId,
+            name: city.name,
+            cityType: city.type,
+            population: city.population,
+            isNationalCapital: city.isNationalCapital,
+            isSubdivisionCapital: city.isSubdivisionCapital,
+            wikiPageTitle: city.wikiPageTitle,
+          },
+        });
+      }
+    }
+
+    // 4. POIs
+    for await (const page of keysetPages((cursor, take) =>
+      db.pointOfInterest.findMany({
+        where: {
+          country: { realmId: countryRealmId },
+          status: "approved",
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: "asc" },
+        take,
+        select: {
+          id: true,
+          countryId: true,
+          subdivisionId: true,
+          name: true,
+          category: true,
+          description: true,
+          wikiPageTitle: true,
+          coordinates: true,
+        },
+      })
+    )) {
+      for (const poi of page) {
+        const geometry = asPoint(poi.coordinates);
+        if (!geometry) continue;
+        yield feature({
+          type: "Feature",
+          id: `place:${poi.id}`,
+          geometry,
+          properties: {
+            collection: "place" satisfies WholeMapCollectionKind,
+            id: poi.id,
+            countryId: poi.countryId,
+            subdivisionId: poi.subdivisionId,
+            name: poi.name,
+            category: poi.category,
+            description: poi.description,
+            wikiPageTitle: poi.wikiPageTitle,
+          },
+        });
+      }
+    }
+
+    // 5. Named rivers
+    for await (const page of keysetPages((cursor, take) =>
+      db.namedRiver.findMany({
+        where: {
+          OR: [{ realmId }, { country: { realmId: countryRealmId } }],
+          status: "approved",
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: "asc" },
+        take,
+        select: {
+          id: true,
+          countryId: true,
+          name: true,
+          lengthKm: true,
+          wikiPageTitle: true,
+          geometry: true,
+        },
+      })
+    )) {
+      for (const river of page) {
+        const geometry = asGeometry(river.geometry);
+        if (!geometry) continue;
+        yield feature({
+          type: "Feature",
+          id: `river:${river.id}`,
+          geometry,
+          properties: {
+            collection: "water" satisfies WholeMapCollectionKind,
+            waterKind: "river",
+            id: river.id,
+            countryId: river.countryId,
+            scope: river.countryId ? "nation" : "realm",
+            name: river.name,
+            lengthKm: river.lengthKm,
+            wikiPageTitle: river.wikiPageTitle,
+          },
+        });
+      }
+    }
+
+    // 6. Named lakes
+    for await (const page of keysetPages((cursor, take) =>
+      db.namedLake.findMany({
+        where: {
+          OR: [{ realmId }, { country: { realmId: countryRealmId } }],
+          status: "approved",
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: "asc" },
+        take,
+        select: {
+          id: true,
+          countryId: true,
+          name: true,
+          areaSqKm: true,
+          maxDepthM: true,
+          wikiPageTitle: true,
+          geometry: true,
+        },
+      })
+    )) {
+      for (const lake of page) {
+        const geometry = asGeometry(lake.geometry);
+        if (!geometry) continue;
+        yield feature({
+          type: "Feature",
+          id: `lake:${lake.id}`,
+          geometry,
+          properties: {
+            collection: "water" satisfies WholeMapCollectionKind,
+            waterKind: "lake",
+            id: lake.id,
+            countryId: lake.countryId,
+            scope: lake.countryId ? "nation" : "realm",
+            name: lake.name,
+            areaSqKm: lake.areaSqKm,
+            maxDepthM: lake.maxDepthM,
+            wikiPageTitle: lake.wikiPageTitle,
+          },
+        });
+      }
+    }
+
+    // 7. Approved map labels
+    for await (const page of keysetPages((cursor, take) =>
+      db.mapLabel.findMany({
+        where: {
+          OR: [{ realmId }, { country: { realmId: countryRealmId } }],
+          status: "approved",
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        orderBy: { id: "asc" },
+        take,
+        select: {
+          id: true,
+          countryId: true,
+          text: true,
+          labelType: true,
+          fontSize: true,
+          color: true,
+          rotation: true,
+          coordinates: true,
+        },
+      })
+    )) {
+      for (const label of page) {
+        const geometry = asPoint(label.coordinates);
+        if (!geometry) continue;
+        yield feature({
+          type: "Feature",
+          id: `label:${label.id}`,
+          geometry,
+          properties: {
+            collection: "label" satisfies WholeMapCollectionKind,
+            id: label.id,
+            countryId: label.countryId,
+            scope: label.countryId ? "nation" : "realm",
+            text: label.text,
+            labelType: label.labelType,
+            fontSize: label.fontSize,
+            color: label.color,
+            rotation: label.rotation,
+          },
+        });
+      }
+    }
+
+    // 8. Transport routes
+    if (typeof db.transportRoute?.findMany === "function") {
+      for await (const page of keysetPages((cursor, take) =>
+        db.transportRoute.findMany({
+          where: {
+            OR: [{ realmId }, { country: { realmId: countryRealmId } }],
+            ...(cursor ? { id: { gt: cursor } } : {}),
+          },
+          orderBy: { id: "asc" },
+          take,
+          select: {
+            id: true,
+            countryId: true,
+            name: true,
+            routeType: true,
+            geometry: true,
+          },
+        })
+      )) {
+        for (const route of page) {
+          const geometry = asGeometry(route.geometry);
+          if (!geometry) continue;
+          yield feature({
+            type: "Feature",
+            id: `route:${route.id}`,
+            geometry,
+            properties: {
+              collection: "route" satisfies WholeMapCollectionKind,
+              id: route.id,
+              countryId: route.countryId,
+              scope: route.countryId ? "nation" : "realm",
+              name: route.name,
+              routeType: route.routeType,
+            },
+          });
+        }
+      }
+    }
+
+    yield "]}";
+  }
+
+  const chunks = produce();
+  // pull, not start: the next rows are read only once the client has taken the last ones, so a slow download
+  // never queues the whole export in memory
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await chunks.next();
+        if (next.done) {
+          controller.close();
+          releaseSlot();
+        } else {
+          controller.enqueue(encoder.encode(next.value));
+        }
+      } catch (err) {
+        controller.error(err);
+        releaseSlot();
+      }
     },
-    cancel() {
+    async cancel() {
       releaseSlot();
+      await chunks.return(undefined);
     },
   });
 
