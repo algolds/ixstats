@@ -353,17 +353,39 @@ export function whenIdle(task: () => void): () => void {
  * so indexing them never stalls the first drag that snaps. Returns a function that stops the work.
  */
 export function prebuildSnapGrids(layers: MapLayerData[] | undefined): () => void {
-  const pending = (layers ?? []).filter(
-    (l) => (SNAP_LAYER_TYPES as readonly string[]).includes(l.type) && !layerGrids.has(l.data)
+  return prebuildGrids(
+    (layers ?? [])
+      .filter((l) => (SNAP_LAYER_TYPES as readonly string[]).includes(l.type))
+      .map((l) => l.data)
   );
+}
+
+/** Builds the segment grids of `collections` not built yet, one per idle period; returns a function that stops. */
+export function prebuildGrids(collections: readonly FeatureCollection[]): () => void {
+  const pending = collections.filter((data) => !layerGrids.has(data));
   let cancel = () => {};
   let next = 0;
   const buildNext = () => {
-    layerGrid(pending[next++]!.data);
+    layerGrid(pending[next++]!);
     if (next < pending.length) cancel = whenIdle(buildNext);
   };
   if (pending.length > 0) cancel = whenIdle(buildNext);
   return () => cancel();
+}
+
+/** The nearest point on any segment of `sources` within `tolerance` degrees, and which source it is on. */
+export function nearestLayerPoint<K>(
+  point: Position,
+  sources: readonly { key: K; data: FeatureCollection }[],
+  tolerance: number
+): { point: [number, number]; key: K } | null {
+  let best: { point: Position; dist: number; key: K } | null = null;
+  for (const { key, data } of sources) {
+    const hit = nearestSegmentPoint(layerGrid(data), point, tolerance);
+    // Strictly nearer only: on a tie the earlier source keeps it
+    if (hit && (!best || hit.dist < best.dist)) best = { ...hit, key };
+  }
+  return best && { point: [best.point[0]!, best.point[1]!], key: best.key };
 }
 
 /**
@@ -379,17 +401,13 @@ export function snapToLayerFeatures(
   tolerance: number = 0.015
 ): [number, number] {
   if (!worldMapLayers) return point;
-
-  let best: { point: Position; dist: number } | null = null;
-  for (const layerType of SNAP_LAYER_TYPES) {
-    if (!visibleLayers.has(layerType)) continue;
-    const data = worldMapLayers.find((l) => l.type === layerType)?.data;
-    if (!data) continue;
-    const hit = nearestSegmentPoint(layerGrid(data), point, tolerance);
-    // Strictly nearer only: on a tie the earlier layer keeps it
-    if (hit && (!best || hit.dist < best.dist)) best = hit;
-  }
-  return best ? (best.point as [number, number]) : point;
+  const sources = SNAP_LAYER_TYPES.flatMap((layerType) => {
+    const data = visibleLayers.has(layerType)
+      ? worldMapLayers.find((l) => l.type === layerType)?.data
+      : undefined;
+    return data ? [{ key: layerType, data }] : [];
+  });
+  return nearestLayerPoint(point, sources, tolerance)?.point ?? point;
 }
 
 /**

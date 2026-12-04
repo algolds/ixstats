@@ -162,6 +162,53 @@ function freeStretches(pixels: readonly number[], marked: Uint8Array, w: number)
   return out;
 }
 
+/** A drainage pixel's centre as `[lng, lat]`. */
+const pixelCenter = (p: number, w: number, h: number): Position => [
+  -180 + ((p % w) + 0.5) * (360 / w),
+  90 - (Math.floor(p / w) + 0.5) * (180 / h),
+];
+
+/** The most lines one view gets: the largest catchments first. */
+const MAX_VIEW_LINES = 1500;
+
+/**
+ * The stored drainage lines that pass through `bbox` (`[west, south, east, north]`), from where their catchment reaches
+ * `minAreaKm2` (on the realm's planet), split at ±180 and simplified: the paths a drawn river is drawn onto.
+ * `status: "missing"` when the realm's current relief has no drainage worked out yet.
+ */
+export async function drainageLinesIn(
+  db: PrismaClient,
+  realmId: string,
+  input: { bbox: [number, number, number, number]; minAreaKm2: number }
+): Promise<{ status: "missing" } | { status: "ready"; lines: Position[][] }> {
+  const version = await demVersion(db, realmId);
+  const drainage = version ? await loadDrainage(realmId, version) : null;
+  if (!drainage) return { status: "missing" };
+  const { width: w, height: h } = drainage;
+  const planetKm = await realmRadiusKmById(db, realmId).catch(() => EARTH_RADIUS_KM);
+  const minArea = input.minAreaKm2 * (EARTH_RADIUS_KM / planetKm) ** 2;
+  const [west, south, east, north] = input.bbox;
+  const inside = ([lng, lat]: Position) =>
+    lng >= west && lng <= east && lat >= south && lat <= north;
+  const none = new Uint8Array(w * h);
+  const found: { coordinates: Position[]; area: number }[] = [];
+  for (const line of drainage.lines) {
+    const from = line.areas.findIndex((a) => a >= minArea);
+    if (from === -1 || line.pixels.length - from < 2) continue;
+    const kept = line.pixels.slice(from);
+    if (!kept.some((p) => inside(pixelCenter(p, w, h)))) continue;
+    for (const stretch of freeStretches(kept, none, w)) {
+      const simple = simplify(
+        { type: "LineString", coordinates: stretch.map((p) => pixelCenter(p, w, h)) },
+        { tolerance: 180 / h / 2, highQuality: false }
+      ) as LineString;
+      found.push({ coordinates: simple.coordinates as Position[], area: line.areas.at(-1)! });
+    }
+  }
+  found.sort((a, b) => b.area - a.area);
+  return { status: "ready", lines: found.slice(0, MAX_VIEW_LINES).map((l) => l.coordinates) };
+}
+
 /**
  * The generated rivers and lakes within `radiusKm` of `center` that the realm does not already have: river lines cut
  * to catchments of at least `minAreaKm2` (whole lines that reach the circle) and the lakes whose middle is in it.
@@ -178,10 +225,7 @@ export async function hydrologyNear(
   const { width: w, height: h } = drainage;
   const planetKm = await realmRadiusKmById(db, realmId).catch(() => EARTH_RADIUS_KM);
   const reach = input.radiusKm / planetKm;
-  const pixel = (p: number): Position => [
-    -180 + ((p % w) + 0.5) * (360 / w),
-    90 - (Math.floor(p / w) + 0.5) * (180 / h),
-  ];
+  const pixel = (p: number) => pixelCenter(p, w, h);
   const near = (pos: Position) => arc(pos, input.center) <= reach;
 
   const [existingRivers, existingLakes] = await Promise.all([

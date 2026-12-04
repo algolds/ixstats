@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { DiceFive, EditPencil, Eye, Triangle as Mountain } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
@@ -17,8 +17,9 @@ import { createWorldWorker } from "~/lib/worldgen/worker/create-world-worker";
 import { api } from "~/trpc/react";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import { EMPTY_FC, upsertGeoJSONLayers, type SourcelessLayer } from "../utils/map-helpers";
+import { sketchArea } from "~/lib/maps/editor/drawing/sketch";
+import { useAutoApply } from "./useAutoApply";
 import {
-  closedPolygon,
   INITIAL_CONTINENT_DRAFT,
   type ContinentCreatorDraft,
   type SketchRequest,
@@ -122,10 +123,12 @@ function clearContinentPreview(map: MapLibreMap | null | undefined) {
 
 interface ContinentCreatorTabProps {
   realm: string | undefined;
+  /** The drawing bar's Apply: runs the preview at once */
+  autoApply?: boolean;
   map?: MapLibreMap | null;
   canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
-  /** Set for a ready-made area from a right-click: it previews at once and gets a Size slider */
+  /** Set for a ready-made area from a right-click: it gets a Size slider */
   quick?: SketchRequest["quick"];
   onResizeQuick?: (radiusKm: number) => void;
   draft?: ContinentCreatorDraft;
@@ -142,6 +145,7 @@ interface ContinentCreatorTabProps {
  */
 export function ContinentCreatorTab({
   realm,
+  autoApply,
   map,
   canEditCoastline = true,
   sketchPoints,
@@ -167,7 +171,7 @@ export function ContinentCreatorTab({
     else setLocalForm(next);
   };
 
-  const area = closedPolygon(sketchPoints);
+  const area = sketchArea(sketchPoints);
 
   // Render live worker preview layers onto the shared map and clean them up on unmount/reset.
   useEffect(() => {
@@ -232,13 +236,7 @@ export function ContinentCreatorTab({
     void runPreview(area).finally(() => setPreviewing(false));
   };
 
-  // A ready-made area previews when it opens and after each resize
-  const previewQuick = useEffectEvent(() => {
-    if (area) void runPreview(area);
-  });
-  useEffect(() => {
-    if (quick) previewQuick();
-  }, [quick]);
+  useAutoApply(autoApply, handlePreview);
 
   const applyButton = (
     <Button
@@ -324,7 +322,12 @@ export function ContinentCreatorTab({
             max={Math.round(quick.baseKm * 3)}
             step={Math.max(1, Math.round(quick.baseKm / 40))}
             defaultValue={[quick.radiusKm]}
-            onValueCommit={([v]) => v !== undefined && onResizeQuick(v)}
+            onValueCommit={([v]) => {
+              if (v === undefined) return;
+              // The area changed: a preview of the old one would mislead
+              setPreview(null);
+              onResizeQuick(v);
+            }}
             className="py-2"
           />
         </div>

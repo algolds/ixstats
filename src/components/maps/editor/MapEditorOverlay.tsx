@@ -436,8 +436,6 @@ export default function MapEditorOverlay({
     selectSlot: guardedSelectSlot,
     pickTool: guardedPickTool,
     leaveShape: () => void leaveShape(),
-    isSketching: building.isSketching,
-    cancelSketch: building.clearSketch,
   });
 
   // Attach border-editing layers/handlers to the shared world map when active.

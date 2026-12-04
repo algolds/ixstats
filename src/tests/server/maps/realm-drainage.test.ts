@@ -33,6 +33,7 @@ import { withRealmMapSettings } from "~/lib/maps/realm-map-settings";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 import {
   applyGeneratedHydrology,
+  drainageLinesIn,
   ensureRealmDrainage,
   hydrologyNear,
 } from "~/server/modules/maps/realm-drainage";
@@ -123,6 +124,20 @@ describe("a realm's stored drainage", () => {
       // downhill: westward, toward the sea
       expect(river.coordinates.at(-1)![0]).toBeLessThan(river.coordinates[0]![0]);
     }
+  });
+
+  it("serves the drainage lines through a view for a drawn river to follow, and none outside it", async () => {
+    const view = {
+      bbox: [-180, -90, 180, 90] as [number, number, number, number],
+      minAreaKm2: 2_000_000,
+    };
+    const lines = await drainageLinesIn(dbWith(V1), REALM, view);
+    if (lines.status !== "ready") throw new Error("expected drainage");
+    expect(lines.lines.length).toBeGreaterThan(0);
+    // source to mouth: downhill, westward
+    for (const line of lines.lines) expect(line.at(-1)![0]).toBeLessThan(line[0]![0]);
+    const sea = await drainageLinesIn(dbWith(V1), REALM, { ...view, bbox: [-180, -90, -170, 90] });
+    expect(sea).toEqual({ status: "ready", lines: [] });
   });
 
   it("does not offer a river along one the realm already has", async () => {

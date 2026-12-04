@@ -17,6 +17,7 @@ import {
 import { queueTerrainRebuild } from "~/server/modules/maps/map-building";
 import {
   applyGeneratedHydrology,
+  drainageLinesIn,
   hydrologyNear,
   MAX_GENERATED_LAKES,
   MAX_GENERATED_RIVERS,
@@ -50,6 +51,25 @@ export const geoEditorDrainageRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx as Ctx, input.realm);
       return hydrologyNear(ctx.db, realmId, input);
+    }),
+
+  /** The stored drainage lines in a view, for a drawn river to follow. */
+  drainageLines: protectedProcedure
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        bbox: z.tuple([
+          z.number().min(-180).max(180),
+          z.number().min(-90).max(90),
+          z.number().min(-180).max(180),
+          z.number().min(-90).max(90),
+        ]),
+        minAreaKm2: z.number().min(1000).max(1_000_000),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      const realmId = await editableMapRealmId(ctx as Ctx, input.realm);
+      return drainageLinesIn(ctx.db, realmId, input);
     }),
 
   /** Adds previewed rivers and lakes as realm water, one revertable History entry. */

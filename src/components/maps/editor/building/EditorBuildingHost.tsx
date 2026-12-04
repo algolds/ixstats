@@ -13,12 +13,22 @@ import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
 import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { useTraceImageOverlay, type TraceImageState } from "../hooks/useTraceImageOverlay";
-import { useWorldSketchOverlay } from "../hooks/useWorldSketchOverlay";
+import { useDrawingEngine, type SketchPhase } from "../hooks/useDrawingEngine";
+import { useSketchSnapping } from "./useSketchSnapping";
+import {
+  blobRing,
+  centerOf,
+  crossesSeam,
+  formatReadout,
+  minPoints,
+  rotateScale,
+  sketchStats,
+  type Pt,
+} from "~/lib/maps/editor/drawing/sketch";
 import {
   INITIAL_BUILDING_DRAFTS,
   INITIAL_CONTINENT_DRAFT,
   QUICK_AREA_KM,
-  quickAreaRing,
   type BuildingFormDrafts,
   type BuildingTab,
   type SketchRequest,
@@ -39,11 +49,23 @@ interface UseEditorBuildingOptions {
   onMapChanged: () => void;
 }
 
+const NO_POINTS: Pt[] = [];
+/** Undo steps kept per sketch. */
+const UNDO_DEPTH = 100;
+
+/** The shape on the map: drawn, then edited, then applied through its tab (`apply` runs the tab's action once). */
+interface Sketch {
+  target: SketchRequest;
+  points: Pt[];
+  phase: SketchPhase;
+  past: Pt[][];
+  apply: boolean;
+}
+
 /**
- * Manages Batch 3 state for `MapEditorOverlay`: trace image overlay, on-map polygon/line sketcher,
+ * Manages Batch 3 state for `MapEditorOverlay`: trace image overlay, the drawing engine's sketch and its bar,
  * background `"Terrain updating"` banner, and `WorldBuildingSheet`.
  */
-const NO_POINTS: Array<[number, number]> = [];
 
 export function useEditorBuilding({
   isWorldMode,
@@ -60,11 +82,7 @@ export function useEditorBuilding({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<BuildingTab>("nation");
   const [trace, setTrace] = useState<TraceImageState | null>(null);
-  // The shape being sketched and its points change together: one state
-  const [sketch, setSketch] = useState<{
-    target: SketchRequest;
-    points: Array<[number, number]>;
-  } | null>(null);
+  const [sketch, setSketch] = useState<Sketch | null>(null);
   const sketchTarget = sketch?.target ?? null;
   const sketchPoints = sketch?.points ?? NO_POINTS;
   const [drafts, setDrafts] = useState<BuildingFormDrafts>(INITIAL_BUILDING_DRAFTS);
@@ -99,58 +117,101 @@ export function useEditorBuilding({
 
   useTraceImageOverlay(map, trace);
 
-  const addSketchPoint = (coord: [number, number]) =>
-    setSketch((prev) => prev && { ...prev, points: [...prev.points, coord] });
-
-  useWorldSketchOverlay(
-    map,
-    !!sketchTarget && !sheetOpen,
-    sketchTarget?.kind ?? "polygon",
-    sketchPoints,
-    addSketchPoint
-  );
+  const setPoints = (points: Pt[]) =>
+    setSketch(
+      (prev) => prev && { ...prev, points, past: [...prev.past, prev.points].slice(-UNDO_DEPTH) }
+    );
+  const undo = () =>
+    setSketch((prev) =>
+      prev && prev.past.length > 0
+        ? { ...prev, points: prev.past.at(-1)!, past: prev.past.slice(0, -1) }
+        : prev
+    );
+  const setPhase = (phase: SketchPhase) => setSketch((prev) => prev && { ...prev, phase });
+  const clearSketch = () => setSketch(null);
 
   const openSheet = (tab: BuildingTab) => {
     setSheetTab(tab);
     setSheetOpen(true);
   };
 
+  /** Options… opens the tool's tab; Apply also runs its action there */
+  const openTarget = (apply: boolean) => {
+    if (!sketchTarget) return;
+    setSketch((prev) => prev && { ...prev, apply });
+    openSheet(sketchTarget.tab);
+  };
+
+  const engineActive = !!sketchTarget && !sheetOpen;
+  const snapping = useSketchSnapping({
+    map,
+    realm,
+    target: sketchTarget,
+    points: sketchPoints,
+    editing: sketch?.phase === "editing",
+    newContinent: (drafts.continent ?? INITIAL_CONTINENT_DRAFT).mode === "new-continent",
+  });
+  useDrawingEngine({
+    map,
+    active: engineActive,
+    visible: !!sketchTarget,
+    kind: sketchTarget?.kind ?? "polygon",
+    phase: sketch?.phase ?? "drawing",
+    points: sketchPoints,
+    planetKm,
+    onChange: setPoints,
+    onFinish: () => setPhase("editing"),
+    onStepBack: () => (sketch?.phase === "editing" ? setPhase("drawing") : clearSketch()),
+    onApply: () => openTarget(true),
+    onUndo: undo,
+    snap: snapping.snap,
+    trace: snapping.trace,
+  });
+
   const setContinentMode = (mode: ContinentPatchMode) =>
     setDrafts((d) => ({ ...d, continent: { ...(d.continent ?? INITIAL_CONTINENT_DRAFT), mode } }));
 
   /** Draws a shape on the map for a tab; a right-click passes the click as its first point */
-  const startSketch = (req: SketchRequest, first?: [number, number]) => {
+  const startSketch = (req: SketchRequest, first?: Pt) => {
     if (req.mode) setContinentMode(req.mode);
-    setSketch({ target: req, points: first ? [first] : [] });
+    setSketch({
+      target: req,
+      points: first ? [first] : [],
+      phase: "drawing",
+      past: [],
+      apply: false,
+    });
     setSheetOpen(false);
   };
 
-  const quickSketch = (
-    req: SketchRequest,
-    center: [number, number],
-    radiusKm: number,
-    baseKm: number
-  ) =>
-    setSketch({
-      target: { ...req, quick: { center, radiusKm, baseKm } },
-      points: quickAreaRing(center, radiusKm, planetKm),
-    });
-
-  /** A ready-made area around a right-click, opened in the Continent creator (which previews it) */
-  const startQuickArea = (center: [number, number], mode: ContinentPatchMode) => {
+  /** An editable irregular area around a right-click, for the Continent creator */
+  const startQuickArea = (center: Pt, mode: ContinentPatchMode) => {
     setContinentMode(mode);
     const label = mode === "new-continent" ? "New continent area" : "Terrain area";
     const km = (QUICK_AREA_KM * planetKm) / EARTH_RADIUS_KM;
-    quickSketch({ tab: "continent", kind: "polygon", label }, center, km, km);
-    openSheet("continent");
+    setSketch({
+      target: { tab: "continent", kind: "polygon", label, quick: { radiusKm: km, baseKm: km } },
+      points: blobRing(center, km, planetKm),
+      phase: "editing",
+      past: [],
+      apply: false,
+    });
+    setSheetOpen(false);
   };
 
-  const resizeQuick = (radiusKm: number) => {
-    const quick = sketchTarget?.quick;
-    if (sketchTarget && quick) quickSketch(sketchTarget, quick.center, radiusKm, quick.baseKm);
-  };
-
-  const clearSketch = () => setSketch(null);
+  /** The size slider scales the area as it is now (edits kept) about its centre */
+  const resizeQuick = (radiusKm: number) =>
+    setSketch((prev) => {
+      const quick = prev?.target.quick;
+      if (!prev || !quick) return prev;
+      const factor = radiusKm / quick.radiusKm;
+      return {
+        ...prev,
+        target: { ...prev.target, quick: { ...quick, radiusKm } },
+        points: rotateScale(prev.points, centerOf(prev.points), 0, factor),
+        past: [...prev.past, prev.points].slice(-UNDO_DEPTH),
+      };
+    });
 
   const fitTraceToView = (): [number, number, number, number] | null => {
     if (!map) return null;
@@ -179,45 +240,17 @@ export function useEditorBuilding({
           </span>
         </FacetMaterial>
       )}
-      {sketchTarget && !sheetOpen && (
-        <FacetMaterial
-          layer="chrome"
-          role="status"
-          aria-label={`Drawing ${sketchTarget.label}`}
-          className="facet-chrome-subtle border-separator pointer-events-auto flex flex-wrap items-center gap-2 border-b px-3 py-1.5"
-        >
-          <Badge variant="secondary">Drawing</Badge>
-          <span className="text-footnote text-label font-medium">{sketchTarget.label}</span>
-          <span className="text-caption-1 text-label-secondary">
-            Click on the map to place points ({sketchPoints.length} placed)
-          </span>
-          <div className="ml-auto flex items-center gap-1.5">
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={sketchPoints.length === 0}
-              onClick={() =>
-                setSketch((prev) => prev && { ...prev, points: prev.points.slice(0, -1) })
-              }
-            >
-              Undo point
-            </Button>
-            <Button
-              variant="default"
-              size="xs"
-              disabled={sketchPoints.length < (sketchTarget.kind === "polygon" ? 3 : 2)}
-              onClick={() => {
-                setSheetTab(sketchTarget.tab);
-                setSheetOpen(true);
-              }}
-            >
-              Finish shape
-            </Button>
-            <Button variant="ghost" size="xs" onClick={clearSketch}>
-              Cancel
-            </Button>
-          </div>
-        </FacetMaterial>
+      {sketch && engineActive && (
+        <SketchBar
+          sketch={sketch}
+          planetKm={planetKm}
+          notice={snapping.notice}
+          onUndo={undo}
+          onFinish={() => setPhase("editing")}
+          onOptions={() => openTarget(false)}
+          onApply={() => openTarget(true)}
+          onCancel={clearSketch}
+        />
       )}
     </>
   );
@@ -226,7 +259,11 @@ export function useEditorBuilding({
     isWorldMode && sheetOpen ? (
       <WorldBuildingSheet
         open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        onOpenChange={(open) => {
+          setSheetOpen(open);
+          // Apply runs once: closing the sheet ends it
+          if (!open) setSketch((prev) => prev && { ...prev, apply: false });
+        }}
         initialTab={sheetTab}
         realm={realm}
         map={map}
@@ -235,6 +272,7 @@ export function useEditorBuilding({
         countries={countries}
         sketchPoints={sketchPoints}
         sketchTarget={sketchTarget}
+        autoApply={sketch?.apply ?? false}
         drafts={drafts}
         onDraftsChange={setDrafts}
         onStartSketch={startSketch}
@@ -251,10 +289,89 @@ export function useEditorBuilding({
     openSheet,
     banner,
     sheet,
-    isSketching: !!sketchTarget && !sheetOpen,
-    clearSketch,
+    isSketching: engineActive,
     startSketch,
     startQuickArea,
     recomputeDrainage,
   };
+}
+
+const HINTS: Record<SketchPhase, string> = {
+  drawing:
+    "Click or drag to draw. Points snap to coasts, borders and rivers (Alt places freely). Finish on the first point or with Enter.",
+  editing:
+    "Drag points, click a midpoint to add one, drag inside to move, use the box to scale or rotate.",
+};
+
+function SketchBar({
+  sketch,
+  planetKm,
+  notice,
+  onUndo,
+  onFinish,
+  onOptions,
+  onApply,
+  onCancel,
+}: {
+  sketch: Sketch;
+  planetKm: number;
+  /** A land warning that does not stop Apply */
+  notice: string | null;
+  onUndo: () => void;
+  onFinish: () => void;
+  onOptions: () => void;
+  onApply: () => void;
+  onCancel: () => void;
+}) {
+  const { target, points, phase } = sketch;
+  const stats = sketchStats(points, target.kind, planetKm);
+  const seamLine = target.kind === "line" && crossesSeam(points);
+  const warning = stats.crossing
+    ? "The shape crosses itself."
+    : seamLine
+      ? "A line cannot cross the 180° meridian."
+      : null;
+  const enough = points.length >= minPoints(target.kind);
+  return (
+    <FacetMaterial
+      layer="chrome"
+      role="status"
+      aria-label={`${phase === "drawing" ? "Drawing" : "Editing"} ${target.label}`}
+      className="facet-chrome-subtle border-separator pointer-events-auto flex flex-wrap items-center gap-2 border-b px-3 py-1.5"
+    >
+      <Badge variant="secondary">{phase === "drawing" ? "Drawing" : "Editing"}</Badge>
+      <span className="text-footnote text-label font-medium">{target.label}</span>
+      <span className="text-caption-1 text-label-secondary tabular-nums">
+        {formatReadout(stats, target.kind) || HINTS[phase]}
+      </span>
+      {warning && (
+        <span role="alert" className="text-caption-1 text-destructive">
+          {warning}
+        </span>
+      )}
+      {!warning && notice && <span className="text-caption-1 text-label-secondary">{notice}</span>}
+      <div className="ml-auto flex items-center gap-1.5">
+        <Button variant="ghost" size="xs" disabled={sketch.past.length === 0} onClick={onUndo}>
+          Undo
+        </Button>
+        {phase === "drawing" ? (
+          <Button variant="default" size="xs" disabled={!enough} onClick={onFinish}>
+            Finish
+          </Button>
+        ) : (
+          <>
+            <Button variant="secondary" size="xs" onClick={onOptions}>
+              Options…
+            </Button>
+            <Button variant="default" size="xs" disabled={!!warning} onClick={onApply}>
+              Apply
+            </Button>
+          </>
+        )}
+        <Button variant="ghost" size="xs" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </FacetMaterial>
+  );
 }

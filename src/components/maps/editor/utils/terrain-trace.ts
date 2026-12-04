@@ -7,7 +7,7 @@
  * capped so a long river or continent coastline cannot flood the polygon.
  */
 
-import type { Geometry, Position } from "geojson";
+import type { FeatureCollection, Geometry, Position } from "geojson";
 import { lineString } from "@turf/helpers";
 import { simplify } from "@turf/simplify";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
@@ -151,9 +151,28 @@ function bboxNear(bbox: BoundingBox, p: Position, tolerance: number): boolean {
 }
 
 /**
- * Trace between two draw points along the rivers / lake shores / coastline in `layerTypes`.
- * Only features whose bounding box is near both points are considered.
+ * Trace between two points along the lines and rings of `collections` (any feature collections, such as the stored
+ * drainage). Only features whose bounding box is near both points are considered.
  */
+export function traceAlong(
+  start: Position,
+  end: Position,
+  collections: readonly FeatureCollection[],
+  tolerance: number
+): Position[] {
+  const paths: TracePath[] = [];
+  for (const data of collections) {
+    for (const feature of data.features) {
+      if (!feature.geometry) continue;
+      const bbox = getGenericBBox(feature.geometry);
+      if (!bboxNear(bbox, start, tolerance) || !bboxNear(bbox, end, tolerance)) continue;
+      paths.push(...geometryToTracePaths(feature.geometry));
+    }
+  }
+  return traceBetween(start, end, paths, tolerance);
+}
+
+/** Trace between two draw points along the rivers / lake shores / coastline in `layerTypes`. */
 export function traceTerrainPath(
   start: Position,
   end: Position,
@@ -162,15 +181,8 @@ export function traceTerrainPath(
   tolerance: number
 ): Position[] {
   const traceTypes: ReadonlySet<string> = new Set(TRACE_LAYER_TYPES);
-  const paths: TracePath[] = [];
-  for (const layer of worldMapLayers) {
-    if (!traceTypes.has(layer.type) || !layerTypes.has(layer.type)) continue;
-    for (const feature of layer.data?.features ?? []) {
-      if (!feature.geometry) continue;
-      const bbox = getGenericBBox(feature.geometry);
-      if (!bboxNear(bbox, start, tolerance) || !bboxNear(bbox, end, tolerance)) continue;
-      paths.push(...geometryToTracePaths(feature.geometry));
-    }
-  }
-  return traceBetween(start, end, paths, tolerance);
+  const collections = worldMapLayers
+    .filter((l) => traceTypes.has(l.type) && layerTypes.has(l.type) && l.data)
+    .map((l) => l.data);
+  return traceAlong(start, end, collections, tolerance);
 }

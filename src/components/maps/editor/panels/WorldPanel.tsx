@@ -23,7 +23,9 @@ import {
 import { createWorldWorker } from "~/lib/worldgen/worker/create-world-worker";
 import type { WorldWorkerFactory } from "~/lib/worldgen/worker/world-messages";
 import { useWorldRecipe } from "../hooks/useWorldRecipe";
-import { useWorldSketchOverlay } from "../hooks/useWorldSketchOverlay";
+import { useDrawingEngine } from "../hooks/useDrawingEngine";
+import { useRealmPlanetRadius } from "~/components/maps/core/hooks/useRealmMapDisplay";
+import { sketchArea, type Pt } from "~/lib/maps/editor/drawing/sketch";
 import { WorldAdvancedSection } from "./WorldAdvancedSection";
 import { WorldApplyRegion, type WorldLock } from "./WorldApplyRegion";
 import { WorldBasicControls } from "./WorldBasicControls";
@@ -45,7 +47,7 @@ interface WorldPanelProps {
 
 type Display = NonNullable<ReturnType<typeof useRealmMapDisplay>>;
 
-const NO_POINTS: Array<[number, number]> = [];
+const NO_POINTS: Pt[] = [];
 
 const PHYSICAL_LAYER_CHOICES: readonly { id: PhysicalLayer; label: string }[] = [
   { id: "altitudes", label: "Elevation bands & relief" },
@@ -171,8 +173,35 @@ function RealmWorldPanel({
   // The continent being drawn: null when not drawing
   const [drawPoints, setDrawPoints] = useState<Array<[number, number]> | null>(null);
   const sketchPoints = drawPoints ?? NO_POINTS;
-  const addSketchPoint = (pt: [number, number]) => setDrawPoints((prev) => prev && [...prev, pt]);
-  useWorldSketchOverlay(map, drawPoints !== null, "polygon", sketchPoints, addSketchPoint);
+  const planetKm = useRealmPlanetRadius(realm);
+  /** A finished continent joins the sketch (split in two when it straddles ±180°) */
+  const finishDraw = (points: readonly Pt[]) => {
+    const area = sketchArea(points);
+    if (!area) return;
+    const polys = area.type === "Polygon" ? [area.coordinates] : area.coordinates;
+    const feats = polys.map((coordinates): Feature<Polygon> => ({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "Polygon", coordinates },
+    }));
+    setSketchedContinents((prev) => [...prev, ...feats]);
+    setSketchVersion((v) => v + 1);
+    setDrawPoints(null);
+  };
+  useDrawingEngine({
+    map,
+    active: drawPoints !== null,
+    visible: drawPoints !== null,
+    kind: "polygon",
+    phase: "drawing",
+    points: sketchPoints,
+    planetKm,
+    onChange: setDrawPoints,
+    onFinish: finishDraw,
+    onStepBack: () => setDrawPoints(null),
+    onApply: () => finishDraw(sketchPoints),
+    onUndo: () => setDrawPoints((prev) => prev && prev.slice(0, -1)),
+  });
 
   const sketchLandMaskLayers = useMemo<LandMaskLayers | null>(
     () =>
@@ -239,17 +268,7 @@ function RealmWorldPanel({
     onStartDraw: () => setDrawPoints([]),
     onUndoPoint: () => setDrawPoints((prev) => prev && prev.slice(0, -1)),
     onCancelDraw: () => setDrawPoints(null),
-    onFinishDraw: () => {
-      if (sketchPoints.length < 3) return;
-      const poly: Feature<Polygon> = {
-        type: "Feature",
-        properties: {},
-        geometry: { type: "Polygon", coordinates: [[...sketchPoints, sketchPoints[0]!]] },
-      };
-      setSketchedContinents((prev) => [...prev, poly]);
-      setSketchVersion((v) => v + 1);
-      setDrawPoints(null);
-    },
+    onFinishDraw: () => finishDraw(sketchPoints),
     onClearAll: () => {
       setSketchedContinents([]);
       setSketchVersion((v) => v + 1);

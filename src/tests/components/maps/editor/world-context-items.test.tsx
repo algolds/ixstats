@@ -5,7 +5,6 @@ import {
   WorldContextItems,
   type WorldContextActions,
 } from "~/components/maps/editor/WorldContextItems";
-import { quickAreaRing } from "~/components/maps/editor/building/building-types";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -112,21 +111,5 @@ describe("hydrology from the relief", () => {
 
   it("keeps Recompute drainage from editors without the coastline power", () => {
     expect(menu({ onLand: true }, { canEdit: true }).names).not.toContain("Recompute drainage");
-  });
-});
-
-describe("a ready-made area", () => {
-  it("rings the click at the asked radius, wider in longitude away from the equator", () => {
-    const earth = 6371;
-    const deg = (750 / earth) * (180 / Math.PI);
-    const atEquator = quickAreaRing([0, 0], 750, earth);
-    expect(atEquator).toHaveLength(32);
-    expect(atEquator[0]![0]).toBeCloseTo(deg);
-    expect(atEquator[8]![1]).toBeCloseTo(deg);
-    const north = quickAreaRing([0, 60], 750, earth);
-    expect(north[0]![0]).toBeCloseTo(deg * 2);
-    // a half-size planet doubles the angle
-    expect(quickAreaRing([0, 0], 750, earth / 2)[0]![0]).toBeCloseTo(deg * 2);
-    expect(Math.max(...quickAreaRing([0, 84], 750, earth).map(([, lat]) => lat))).toBe(85);
   });
 });

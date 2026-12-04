@@ -12,8 +12,9 @@ import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
+import { sketchArea, sketchLine } from "~/lib/maps/editor/drawing/sketch";
+import { useAutoApply } from "./useAutoApply";
 import {
-  closedPolygon,
   INITIAL_WATER_ROUTE_DRAFT,
   type SketchRequest,
   type WaterRouteDraft,
@@ -30,14 +31,10 @@ const ROUTE_TYPES: readonly (readonly [string, string])[] = [
   ["canal", "Canal"],
 ];
 
-function lineGeometry(points: ReadonlyArray<[number, number]>): { type: "LineString"; coordinates: [number, number][] } | null {
-  if (points.length < 2) return null;
-  return { type: "LineString", coordinates: [...points] };
-}
-
 /** Tab for managing realm-owned border-crossing rivers, lakes, and international routes (realm admins only). */
 export function RealmWaterRoutesTab({
   realm,
+  autoApply,
   sketchPoints,
   initialKind,
   draft,
@@ -46,6 +43,7 @@ export function RealmWaterRoutesTab({
   onClearSketch,
 }: {
   realm: string | undefined;
+  autoApply?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
   initialKind?: "river" | "lake" | "route";
   draft?: WaterRouteDraft;
@@ -126,28 +124,31 @@ export function RealmWaterRoutesTab({
     onError: (e) => notify.error("Could not delete route", e.message),
   });
 
-  const geomReady = kind === "lake" ? !!closedPolygon(sketchPoints) : !!lineGeometry(sketchPoints);
+  const area = kind === "lake" ? sketchArea(sketchPoints) : null;
+  const line = kind === "lake" ? null : sketchLine(sketchPoints);
+  const geomReady = !!(area ?? line);
 
   const submit = () => {
     if (!name.trim()) return;
-    if (kind === "river") {
-      const g = lineGeometry(sketchPoints);
-      if (g) addRiver.mutate({ realm, name: name.trim(), geometry: g });
-    } else if (kind === "lake") {
-      const g = closedPolygon(sketchPoints);
-      if (g) addLake.mutate({ realm, name: name.trim(), geometry: g });
-    } else {
-      const g = lineGeometry(sketchPoints);
-      if (g) addRoute.mutate({ realm, name: name.trim(), routeType: routeType as "highway", geometry: g });
-    }
+    if (kind === "river" && line) addRiver.mutate({ realm, name: name.trim(), geometry: line });
+    else if (kind === "lake" && area) addLake.mutate({ realm, name: name.trim(), geometry: area });
+    else if (kind === "route" && line)
+      addRoute.mutate({
+        realm,
+        name: name.trim(),
+        routeType: routeType as "highway",
+        geometry: line,
+      });
   };
+  useAutoApply(autoApply, submit);
 
   const busy = addRiver.isPending || addLake.isPending || addRoute.isPending;
 
   return (
     <div className="space-y-4">
       <p className="text-caption-1 text-label-secondary">
-        Border-crossing rivers, lakes, and international routes owned by the realm (admins only). Players keep their nation&apos;s own features.
+        Border-crossing rivers, lakes, and international routes owned by the realm (admins only).
+        Players keep their nation&apos;s own features.
       </p>
 
       <SegmentedControl

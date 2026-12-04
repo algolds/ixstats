@@ -6,7 +6,13 @@ import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { validateGeometryValid } from "~/lib/maps/geo-validation";
 import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
 import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
-import { snapPolygonToNeighborsAndCoast, type Polygonal } from "~/lib/maps/editor/building-geom";
+import {
+  bboxesOverlap,
+  clipPolygonToMask,
+  snapPolygonToNeighborsAndCoast,
+  unionPolygons,
+  type Polygonal,
+} from "~/lib/maps/editor/building-geom";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { isDraftRealm, resolveSourceRealmIdForDraft } from "./map-draft-guard";
@@ -31,6 +37,15 @@ export interface CreateNationShapeInput {
   countryId?: string | null;
 }
 
+/** A nation stops at the coast: `shape` cut to the realm's land. A realm with no land yet keeps it as drawn. */
+function clipToLand(shape: Polygonal, land: readonly Polygonal[]): Polygonal {
+  if (land.length === 0) return shape;
+  const near = land.filter((l) => bboxesOverlap(shape, l));
+  const clipped = clipPolygonToMask(shape, unionPolygons(near));
+  if (!clipped) throw new Error("The border is all at sea: draw it over land");
+  return clipped;
+}
+
 /**
  * Draws a new nation shape from scratch on `realmId`, snapping vertices to nearby neighbours and coastlines,
  * validating geometry, and optionally linking it to an existing nation record. Logged as ONE revertable History entry.
@@ -45,16 +60,18 @@ export async function createNationShape(
   if (!isPolygonal(cleanInput)) throw new Error("Drawn shape is not a valid polygon");
 
   const snapTol = input.snapToleranceDeg ?? 0.25;
-  let finalGeom: Polygonal = cleanInput;
-  if (snapTol > 0) {
-    const refs = await db.mapLayer.findMany({
-      where: { realmId, isActive: true, layerType: { in: ["political", "background"] } },
-      select: { geometry: true },
-      take: 5000,
-    });
-    const polyRefs = refs.flatMap((r) => (isPolygonal(r.geometry) ? [r.geometry] : []));
-    finalGeom = snapPolygonToNeighborsAndCoast(cleanInput, polyRefs, snapTol);
-  }
+  const refs = await db.mapLayer.findMany({
+    where: { realmId, isActive: true, layerType: { in: ["political", "background"] } },
+    select: { geometry: true, layerType: true },
+    take: 5000,
+  });
+  const polyRefs = refs.flatMap((r) => (isPolygonal(r.geometry) ? [r.geometry] : []));
+  const land = refs.flatMap((r) =>
+    r.layerType === "background" && isPolygonal(r.geometry) ? [r.geometry] : []
+  );
+  const snapped =
+    snapTol > 0 ? snapPolygonToNeighborsAndCoast(cleanInput, polyRefs, snapTol) : cleanInput;
+  const finalGeom = clipToLand(snapped, land);
 
   if (typeof db.$queryRawUnsafe === "function") {
     await validateGeometryValid(db, finalGeom);

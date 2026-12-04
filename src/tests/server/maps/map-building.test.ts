@@ -215,6 +215,25 @@ describe("Batch 3 server world-building operations", () => {
     expect(logs.map((l) => l.kind)).toEqual(["nation-created", "area-transform"]);
   });
 
+  it("cuts a drawn nation to the coast, and refuses one drawn all at sea", async () => {
+    const { db, mapLayers } = makeFakeDb();
+    const created = await createNationShape(db, "r_1", "u_admin", {
+      name: "Seaward",
+      geometry: rect(15, 14, 30, 18),
+      snapToleranceDeg: 0,
+    });
+    const row = [...mapLayers.values()].find((r) => r.featureId === created.featureId)!;
+    const lngs = (row.geometry as Polygon).coordinates[0]!.map((p) => p[0]!);
+    expect(Math.max(...lngs)).toBeCloseTo(20);
+    await expect(
+      createNationShape(db, "r_1", "u_admin", {
+        name: "Atlantis",
+        geometry: rect(40, 40, 45, 45),
+        snapToleranceDeg: 0,
+      })
+    ).rejects.toThrow("all at sea");
+  });
+
   it("inspects and deletes a nation shape: removes shape+regions, unlinks places, keeps country, one History entry", async () => {
     const { db, mapLayers, subdivisions, cities, pois, logs } = makeFakeDb();
     const preview = await inspectNationShapeDeletion(db, "r_1", "caphiria");
