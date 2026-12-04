@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -10,10 +11,16 @@ import { api } from "~/trpc/react";
 import { useTraceImageOverlay, type TraceImageState } from "../hooks/useTraceImageOverlay";
 import { useWorldSketchOverlay } from "../hooks/useWorldSketchOverlay";
 import {
-  WorldBuildingSheet,
+  INITIAL_BUILDING_DRAFTS,
+  type BuildingFormDrafts,
   type BuildingTab,
   type SketchRequest,
-} from "./WorldBuildingSheet";
+} from "./building-types";
+
+const WorldBuildingSheet = dynamic(
+  () => import("./WorldBuildingSheet").then((m) => m.WorldBuildingSheet),
+  { ssr: false }
+);
 
 interface UseEditorBuildingOptions {
   isWorldMode: boolean;
@@ -44,6 +51,7 @@ export function useEditorBuilding({
   const [trace, setTrace] = useState<TraceImageState | null>(null);
   const [sketchTarget, setSketchTarget] = useState<SketchRequest | null>(null);
   const [sketchPoints, setSketchPoints] = useState<Array<[number, number]>>([]);
+  const [drafts, setDrafts] = useState<BuildingFormDrafts>(INITIAL_BUILDING_DRAFTS);
   const traceUrlRef = useRef<string | null>(null);
   useEffect(() => {
     traceUrlRef.current = trace?.url ?? null;
@@ -163,25 +171,29 @@ export function useEditorBuilding({
     </>
   );
 
-  const sheet = isWorldMode ? (
-    <WorldBuildingSheet
-      open={sheetOpen}
-      onOpenChange={setSheetOpen}
-      initialTab={sheetTab}
-      realm={realm}
-      canEditCoastline={canEditCoastline}
-      nations={nations}
-      countries={countries}
-      sketchPoints={sketchPoints}
-      sketchTarget={sketchTarget}
-      onStartSketch={startSketch}
-      onClearSketch={clearSketch}
-      trace={trace}
-      onTraceChange={setTrace}
-      onFitTraceToView={fitTraceToView}
-      onMapChanged={onMapChanged}
-    />
-  ) : null;
+  const sheet =
+    isWorldMode && sheetOpen ? (
+      <WorldBuildingSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        initialTab={sheetTab}
+        realm={realm}
+        map={map}
+        canEditCoastline={canEditCoastline}
+        nations={nations}
+        countries={countries}
+        sketchPoints={sketchPoints}
+        sketchTarget={sketchTarget}
+        drafts={drafts}
+        onDraftsChange={setDrafts}
+        onStartSketch={startSketch}
+        onClearSketch={clearSketch}
+        trace={trace}
+        onTraceChange={setTrace}
+        onFitTraceToView={fitTraceToView}
+        onMapChanged={onMapChanged}
+      />
+    ) : null;
 
-  return { openSheet, banner, sheet, isSketching: !!sketchTarget && !sheetOpen };
+  return { openSheet, banner, sheet, isSketching: !!sketchTarget && !sheetOpen, clearSketch };
 }

@@ -115,10 +115,6 @@ export function useMapEditorRoutes({
     setMode("view");
   }, [setMode]);
 
-  const addRouteWaypointWithSnap = useCallback((coord: [number, number]) => {
-    setRouteWaypoints((prev) => [...prev, coord]);
-  }, []);
-
   const reverseRoute = useCallback(
     async (routeId?: string) => {
       const targetId = routeId || (selectedFeature?.type === "route" ? selectedFeature.id : null);
@@ -163,7 +159,6 @@ export function useMapEditorRoutes({
     startRouteEdit,
     commitRouteEdit,
     cancelRouteEdit,
-    addRouteWaypointWithSnap,
     reverseRoute,
   };
 }

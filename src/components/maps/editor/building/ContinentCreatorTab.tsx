@@ -1,0 +1,460 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { DiceFive, EditPencil, Eye, Mountain } from "iconoir-react";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
+import { Input } from "~/components/ui/input";
+import { SegmentedControl } from "~/components/ui/segmented-control";
+import { Slider } from "~/components/ui/slider";
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
+import { useNotify } from "~/hooks/useNotify";
+import { useWorldGenerator } from "~/hooks/useWorldGenerator";
+import type { ContinentPatchResult } from "~/lib/worldgen/continent-patch";
+import { createWorldWorker } from "~/lib/worldgen/worker/create-world-worker";
+import { api } from "~/trpc/react";
+import { invalidateMapViews } from "../hooks/state/geo-invalidation";
+import { EMPTY_FC, upsertGeoJSONLayers, type SourcelessLayer } from "../utils/map-helpers";
+import {
+  closedPolygon,
+  INITIAL_CONTINENT_DRAFT,
+  type ContinentCreatorDraft,
+  type SketchRequest,
+} from "./building-types";
+
+export { INITIAL_CONTINENT_DRAFT, type ContinentCreatorDraft };
+
+const PREVIEW_SOURCES = [
+  "editor-continent-preview-land",
+  "editor-continent-preview-alt",
+  "editor-continent-preview-rivers",
+  "editor-continent-preview-nations",
+] as const;
+
+const LAND_PREVIEW_LAYERS: SourcelessLayer[] = [
+  {
+    id: "editor-continent-preview-land-fill",
+    type: "fill",
+    paint: { "fill-color": "#e8e5da", "fill-opacity": 0.75 },
+  },
+  {
+    id: "editor-continent-preview-land-stroke",
+    type: "line",
+    paint: { "line-color": "#10b981", "line-width": 2 },
+  },
+];
+
+const ALT_PREVIEW_LAYERS: SourcelessLayer[] = [
+  {
+    id: "editor-continent-preview-alt-fill",
+    type: "fill",
+    paint: { "fill-color": ["coalesce", ["get", "fill"], "#a8c995"], "fill-opacity": 0.55 },
+  },
+];
+
+const RIVER_PREVIEW_LAYERS: SourcelessLayer[] = [
+  {
+    id: "editor-continent-preview-rivers-line",
+    type: "line",
+    paint: { "line-color": "#0284c7", "line-width": 1.6, "line-opacity": 0.85 },
+  },
+];
+
+const NATION_PREVIEW_LAYERS: SourcelessLayer[] = [
+  {
+    id: "editor-continent-preview-nations-stroke",
+    type: "line",
+    paint: { "line-color": "#f59e0b", "line-width": 1.5, "line-dasharray": [3, 2] },
+  },
+];
+
+function clearContinentPreview(map: MapLibreMap | null | undefined) {
+  if (!map) return;
+  try {
+    const layers = map.getStyle()?.layers ?? [];
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const l = layers[i];
+      if (l?.id.startsWith("editor-continent-preview-") && map.getLayer(l.id)) {
+        map.removeLayer(l.id);
+      }
+    }
+    for (const src of PREVIEW_SOURCES) {
+      if (map.getSource(src)) map.removeSource(src);
+    }
+  } catch {
+    // Map style may already be torn down.
+  }
+}
+
+interface ContinentCreatorTabProps {
+  realm: string | undefined;
+  map?: MapLibreMap | null;
+  canEditCoastline?: boolean;
+  sketchPoints: ReadonlyArray<[number, number]>;
+  draft?: ContinentCreatorDraft;
+  onDraftChange?: (next: ContinentCreatorDraft) => void;
+  onStartSketch: (req: SketchRequest) => void;
+  onClearSketch: () => void;
+  onDone: () => void;
+}
+
+/**
+ * Region-scoped Continent Creator: draw an ocean or land area on the live map, preview UPG v2
+ * coastline, canonical 9-zone elevation, climate, rivers, lakes, and optional unclaimed nations
+ * in a Web Worker, then apply atomically as one revertable History entry (preserving claimed nations).
+ */
+export function ContinentCreatorTab({
+  realm,
+  map,
+  canEditCoastline = true,
+  sketchPoints,
+  draft,
+  onDraftChange,
+  onStartSketch,
+  onClearSketch,
+  onDone,
+}: ContinentCreatorTabProps) {
+  const notify = useNotify();
+  const utils = api.useUtils();
+  const generator = useWorldGenerator(createWorldWorker);
+  const [localForm, setLocalForm] = useState<ContinentCreatorDraft>(INITIAL_CONTINENT_DRAFT);
+  const [preview, setPreview] = useState<ContinentPatchResult | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+
+  const form = draft ?? localForm;
+  const setForm = (updater: (prev: ContinentCreatorDraft) => ContinentCreatorDraft) => {
+    const next = updater(form);
+    if (onDraftChange) onDraftChange(next);
+    else setLocalForm(next);
+  };
+
+  const area = closedPolygon(sketchPoints);
+
+  // Render live worker preview layers onto the shared map and clean them up on unmount/reset.
+  useEffect(() => {
+    if (!map) return;
+    if (!preview) {
+      clearContinentPreview(map);
+      return;
+    }
+    try {
+      upsertGeoJSONLayers(
+        map,
+        "editor-continent-preview-land",
+        preview.layers.background.features.length > 0 ? preview.layers.background : EMPTY_FC,
+        LAND_PREVIEW_LAYERS
+      );
+      upsertGeoJSONLayers(
+        map,
+        "editor-continent-preview-alt",
+        preview.layers.altitudes.features.length > 0 ? preview.layers.altitudes : EMPTY_FC,
+        ALT_PREVIEW_LAYERS
+      );
+      upsertGeoJSONLayers(
+        map,
+        "editor-continent-preview-rivers",
+        preview.layers.rivers.features.length > 0 ? preview.layers.rivers : EMPTY_FC,
+        RIVER_PREVIEW_LAYERS
+      );
+      upsertGeoJSONLayers(
+        map,
+        "editor-continent-preview-nations",
+        preview.layers.political.features.length > 0 ? preview.layers.political : EMPTY_FC,
+        NATION_PREVIEW_LAYERS
+      );
+    } catch {
+      // Style may be reloading.
+    }
+    return () => clearContinentPreview(map);
+  }, [map, preview]);
+
+  const applyMutation = api.geoEditor.applyContinentPatch.useMutation({
+    onSuccess: (res) => {
+      invalidateMapViews(utils, { list: true });
+      void utils.geoEditor.mapHistory.invalidate();
+      void utils.geoEditor.mapUndoState.invalidate();
+      void utils.geoEditor.terrainUpdateStatus.invalidate();
+      setPreview(null);
+      clearContinentPreview(map);
+      notify.success(
+        res.mode === "new-continent" ? "Continent created" : "Terrain regenerated",
+        `${res.stats.altitudeBands} canonical elevation bands, ${res.stats.rivers} rivers, ${res.stats.nations} unclaimed nations.`
+      );
+      onClearSketch();
+      onDone();
+    },
+    onError: (err) => notify.error("Could not apply continent patch", err.message),
+  });
+
+  const handlePreview = async () => {
+    if (!area) return;
+    setPreviewing(true);
+    try {
+      const seed = Math.max(1, Number(form.seed) || 2048);
+      const result = await generator.generateContinentPatch({
+        areaPolygon: area,
+        mode: form.mode,
+        params: {
+          seed,
+          reliefStrength: form.reliefStrength / 100,
+          mountainChains: form.mountainChains,
+          islandShare: form.islandShare / 100,
+          includeClimate: form.includeClimate,
+          includeRivers: form.includeRivers,
+          includeLakes: form.includeLakes,
+          includeNations: form.mode === "new-continent" && form.includeNations,
+          nationCount: form.nationCount,
+        },
+      });
+      setPreview(result);
+    } catch (err) {
+      notify.error("Preview failed", err instanceof Error ? err.message : "Could not generate preview");
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const applyButton = (
+    <Button
+      className="flex-1"
+      disabled={!canEditCoastline || !area || applyMutation.isPending}
+      onClick={() => {
+        if (!area) return;
+        applyMutation.mutate({
+          realm,
+          mode: form.mode,
+          areaGeometry: area,
+          continentName: form.continentName.trim() || undefined,
+          seed: Math.max(1, Number(form.seed) || 2048),
+          reliefStrength: form.reliefStrength / 100,
+          mountainChains: form.mountainChains,
+          islandShare: form.islandShare / 100,
+          includeClimate: form.includeClimate,
+          includeRivers: form.includeRivers,
+          includeLakes: form.includeLakes,
+          includeNations: form.mode === "new-continent" && form.includeNations,
+          nationCount: form.nationCount,
+        });
+      }}
+    >
+      <Mountain className="size-4" aria-hidden />
+      {applyMutation.isPending
+        ? "Applying…"
+        : form.mode === "new-continent"
+          ? "Apply continent"
+          : "Apply terrain"}
+    </Button>
+  );
+
+  return (
+    <div className="space-y-4">
+      <SegmentedControl
+        aria-label="Continent creator mode"
+        size="sm"
+        fullWidth
+        value={form.mode}
+        onValueChange={(mode) => {
+          setPreview(null);
+          setForm((prev) => ({ ...prev, mode }));
+        }}
+        options={[
+          { value: "new-continent", label: "New continent" },
+          { value: "terrain-only", label: "Regenerate terrain" },
+        ]}
+      />
+
+      <p className="text-footnote text-label-secondary">
+        {form.mode === "new-continent"
+          ? "Draw an ocean or unclaimed area to sculpt a new UPG v2 continent with canonical elevation, climate, rivers, and optional unclaimed nations. Claimed nations are never touched."
+          : "Draw an area over existing landmass to regenerate canonical 9-zone elevation and hydrology inside that region."}
+      </p>
+
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          variant="secondary"
+          disabled={!canEditCoastline}
+          onClick={() =>
+            onStartSketch({
+              tab: "continent",
+              kind: "polygon",
+              label: form.mode === "new-continent" ? "New continent area" : "Terrain area",
+            })
+          }
+        >
+          <EditPencil className="size-4" aria-hidden />
+          {area ? `Redraw area (${sketchPoints.length} pts)` : "Draw area on map"}
+        </Button>
+        {area && <Badge variant="secondary">{sketchPoints.length} pts</Badge>}
+      </div>
+
+      {form.mode === "new-continent" && (
+        <Input
+          aria-label="Continent name"
+          placeholder="Continent name (optional)"
+          value={form.continentName}
+          onChange={(e) => setForm((prev) => ({ ...prev, continentName: e.target.value }))}
+        />
+      )}
+
+      <div className="flex items-center gap-2">
+        <Input
+          aria-label="Continent seed"
+          type="number"
+          min={1}
+          value={form.seed}
+          onChange={(e) => setForm((prev) => ({ ...prev, seed: e.target.value }))}
+          className="tabular-nums"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Reroll continent seed"
+          onClick={() =>
+            setForm((prev) => ({ ...prev, seed: String(1 + Math.floor(Math.random() * 999999)) }))
+          }
+        >
+          <DiceFive className="size-4" aria-hidden />
+        </Button>
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <span className="text-caption text-label-secondary block tabular-nums">
+            Relief strength ({form.reliefStrength}%)
+          </span>
+          <Slider
+            aria-label="Relief strength"
+            min={20}
+            max={100}
+            step={5}
+            value={[form.reliefStrength]}
+            onValueChange={([v]) => v !== undefined && setForm((p) => ({ ...p, reliefStrength: v }))}
+            className="py-2"
+          />
+        </div>
+        <div>
+          <span className="text-caption text-label-secondary block tabular-nums">
+            Mountain chains ({form.mountainChains})
+          </span>
+          <Slider
+            aria-label="Mountain chains"
+            min={1}
+            max={6}
+            step={1}
+            value={[form.mountainChains]}
+            onValueChange={([v]) => v !== undefined && setForm((p) => ({ ...p, mountainChains: v }))}
+            className="py-2"
+          />
+        </div>
+        {form.mode === "new-continent" && (
+          <div>
+            <span className="text-caption text-label-secondary block tabular-nums">
+              Offshore islands ({form.islandShare}%)
+            </span>
+            <Slider
+              aria-label="Offshore islands"
+              min={0}
+              max={45}
+              step={5}
+              value={[form.islandShare]}
+              onValueChange={([v]) => v !== undefined && setForm((p) => ({ ...p, islandShare: v }))}
+              className="py-2"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+          <Checkbox
+            checked={form.includeClimate}
+            onCheckedChange={(c) => setForm((p) => ({ ...p, includeClimate: c === true }))}
+          />
+          Climate zones
+        </label>
+        <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+          <Checkbox
+            checked={form.includeRivers}
+            onCheckedChange={(c) => setForm((p) => ({ ...p, includeRivers: c === true }))}
+          />
+          Rivers
+        </label>
+        <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+          <Checkbox
+            checked={form.includeLakes}
+            onCheckedChange={(c) => setForm((p) => ({ ...p, includeLakes: c === true }))}
+          />
+          Lakes
+        </label>
+        {form.mode === "new-continent" && (
+          <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+            <Checkbox
+              checked={form.includeNations}
+              onCheckedChange={(c) => setForm((p) => ({ ...p, includeNations: c === true }))}
+            />
+            Nation slots ({form.nationCount})
+          </label>
+        )}
+      </div>
+
+      {form.mode === "new-continent" && form.includeNations && (
+        <div>
+          <span className="text-caption text-label-secondary block tabular-nums">
+            Unclaimed nation slots ({form.nationCount})
+          </span>
+          <Slider
+            aria-label="Unclaimed nation slots"
+            min={1}
+            max={20}
+            step={1}
+            value={[form.nationCount]}
+            onValueChange={([v]) => v !== undefined && setForm((p) => ({ ...p, nationCount: v }))}
+            className="py-2"
+          />
+        </div>
+      )}
+
+      {preview && (
+        <div className="bg-fill-3/40 border-separator text-caption text-label-secondary flex flex-wrap gap-2 rounded-control border p-2 tabular-nums">
+          <span>{preview.stats.altitudeBands} elevation bands</span>
+          <span>·</span>
+          <span>{preview.stats.climateZones} climates</span>
+          <span>·</span>
+          <span>{preview.stats.rivers} rivers</span>
+          {preview.stats.nations > 0 && (
+            <>
+              <span>·</span>
+              <span>{preview.stats.nations} nations</span>
+            </>
+          )}
+          <span className="ml-auto">{preview.generationMs} ms</span>
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!area || previewing || applyMutation.isPending}
+          onClick={() => void handlePreview()}
+        >
+          <Eye className="size-4" aria-hidden />
+          {previewing ? "Previewing…" : "Preview"}
+        </Button>
+        {canEditCoastline ? (
+          applyButton
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="flex flex-1">{applyButton}</span>
+            </TooltipTrigger>
+            <TooltipContent>Requires the Coastline &amp; Terrain power</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -303,6 +303,8 @@ export interface GeneratedWorld {
   cells: Float32Array;
   /** Generation statistics */
   stats: WorldStats;
+  /** 9-check scientific & aesthetic quality audit report */
+  quality?: QualityReport;
   /** The internal world graph (for Studio editor, not for rendering) */
   graph?: WorldGraph;
 }

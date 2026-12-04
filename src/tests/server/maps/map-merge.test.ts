@@ -164,4 +164,80 @@ describe("three-way merge", () => {
     expect(byLabel.get("lbl-conflict")?.text).toBe("Live Sea");
     expect(byLabel.get("lbl-new")?.text).toBe("Draft Bay");
   });
+
+  it("diffs, detects conflicts, and resolves realm rivers, lakes, and routes", () => {
+    const riverBase = {
+      sourceId: "riv-1",
+      name: "Great River",
+      geometry: { type: "LineString", coordinates: [[0, 0], [5, 5]] },
+      lengthKm: 500,
+      wikiPageTitle: null,
+      wikiSource: null,
+      editableByOwner: true,
+    };
+    const lakeBase = {
+      sourceId: "lak-1",
+      name: "Mirror Lake",
+      geometry: poly(1),
+      areaSqKm: 120,
+      maxDepthM: 50,
+      wikiPageTitle: null,
+      wikiSource: null,
+      editableByOwner: true,
+    };
+    const routeBase = {
+      sourceId: "rt-1",
+      routeType: "rail",
+      name: "North Line",
+      geometry: { type: "LineString", coordinates: [[0, 0], [10, 0]] },
+      stops: null,
+      properties: null,
+      isInternational: true,
+      status: "operational",
+      builtYear: 1990,
+      capacity: null,
+      costBillion: null,
+      terrainDifficulty: null,
+      lengthKm: 300,
+      speedKmh: 160,
+    };
+
+    const base: RealmMapSnapshot = {
+      ...snap([]),
+      realmRivers: [riverBase],
+      realmLakes: [lakeBase],
+      realmRoutes: [routeBase],
+    };
+    const live: RealmMapSnapshot = {
+      ...snap([]),
+      realmRivers: [{ ...riverBase, name: "Live River" }],
+      realmLakes: [lakeBase],
+      realmRoutes: [routeBase],
+    };
+    const draft: RealmMapSnapshot = {
+      ...snap([]),
+      realmRivers: [{ ...riverBase, name: "Draft River" }],
+      realmLakes: [
+        lakeBase,
+        { ...lakeBase, sourceId: "lak-new", name: "Emerald Basin" },
+      ],
+      realmRoutes: [{ ...routeBase, name: "High-Speed North Line" }],
+    };
+
+    const diff = diffSnapshots(base, draft);
+    expect(diff.items.map((i) => i.key).sort()).toEqual([
+      "lake:lak-new",
+      "river:riv-1",
+      "route:rt-1",
+    ]);
+
+    const plan = computeThreeWayMerge(base, live, draft);
+    expect(plan.cleanChanges.map((c) => c.key).sort()).toEqual(["lake:lak-new", "route:rt-1"]);
+    expect(plan.conflicts.map((c) => c.key)).toEqual(["river:riv-1"]);
+
+    const merged = resolveThreeWayMerge(base, live, draft, { "river:riv-1": "draft" });
+    expect(merged.realmRivers?.map((r) => r.name)).toEqual(["Draft River"]);
+    expect(merged.realmLakes?.map((l) => l.sourceId).sort()).toEqual(["lak-1", "lak-new"]);
+    expect(merged.realmRoutes?.map((r) => r.name)).toEqual(["High-Speed North Line"]);
+  });
 });

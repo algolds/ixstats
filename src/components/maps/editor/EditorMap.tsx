@@ -23,8 +23,7 @@ import { useEditorInsertClicks } from "./hooks/useEditorInsertClicks";
 import { useMarqueeSelection } from "./hooks/useMarqueeSelection";
 import { useSelectionHighlight } from "./hooks/useSelectionHighlight";
 
-import { useMapEditorContext } from "~/components/maps/editor/plugins/context";
-import { getPlugins } from "~/components/maps/editor/plugins/registry";
+import { snapPointToGuides } from "~/components/maps/editor/utils/map-helpers";
 
 import { DrawingToolbar } from "./toolbars/DrawingToolbar";
 import { VertexEditingToolbar } from "./toolbars/VertexEditingToolbar";
@@ -176,21 +175,13 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [portalTarget, setPortalTarget] = useState<HTMLDivElement | null>(null);
-  const context = useMapEditorContext();
 
   useEffect(() => {
     if (viewportRef?.current) setPortalTarget(viewportRef.current);
   }, [viewportRef]);
 
-  const snapPoint = (coords: [number, number]) => {
-    let snapped = coords;
-    for (const plugin of getPlugins()) {
-      if (plugin.snapPoint && (snapEnabled ?? context.state.snapEnabled)) {
-        snapped = plugin.snapPoint(snapped, context);
-      }
-    }
-    return snapped;
-  };
+  const snapPoint = (coords: [number, number]) =>
+    snapPointToGuides(coords, map, guides, snapEnabled, snapTolerance);
 
   const spacebarPanRef = useSpacebarPan(mapRef, isLoaded);
   const wasDragRef = useDragGesture(mapRef, isLoaded);
@@ -283,10 +274,7 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     theme,
     countryBbox,
     countryCentroid,
-    setPluginMap: (next) => {
-      setMap(next);
-      context.setMap(next);
-    },
+    setPluginMap: setMap,
     onMapReady,
   });
 

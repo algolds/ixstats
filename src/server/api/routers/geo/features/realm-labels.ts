@@ -14,6 +14,8 @@ import {
 } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput } from "~/server/api/trpc/realm-scope";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
+import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { REALM_LABEL_RANKS, REALM_LABEL_TYPES, realmLabelRank } from "~/lib/maps/realm-labels";
@@ -36,9 +38,12 @@ const LABEL_SELECT = {
   metadata: true,
 } as const;
 
-async function afterLabelWrite(realmId: string) {
+async function afterLabelWrite(db: PrismaClient, realmId: string) {
   await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
-  broadcastMapUpdate("mapLabel", undefined, realmId);
+  await invalidateRealmMap(db, realmId).catch(() => undefined);
+  if (!(await isDraftRealm(db, realmId).catch(() => false))) {
+    broadcastMapUpdate("mapLabel", undefined, realmId);
+  }
 }
 
 /** The realm label, if it is one of this realm's (a nation's label never is). */
@@ -104,7 +109,7 @@ export const geoFeaturesRealmLabelsRouter = createTRPCRouter({
           return { result: created, created: [{ table: "MapLabel", id: created.id }] };
         }
       );
-      await afterLabelWrite(realmId);
+      await afterLabelWrite(ctx.db, realmId);
       return label;
     }),
 
@@ -141,7 +146,7 @@ export const geoFeaturesRealmLabelsRouter = createTRPCRouter({
           }),
         })
       );
-      await afterLabelWrite(realmId);
+      await afterLabelWrite(ctx.db, realmId);
       return label;
     }),
 
@@ -157,7 +162,7 @@ export const geoFeaturesRealmLabelsRouter = createTRPCRouter({
         [{ table: "MapLabel", id: input.labelId }],
         async () => ({ result: await ctx.db.mapLabel.delete({ where: { id: input.labelId } }) })
       );
-      await afterLabelWrite(realmId);
+      await afterLabelWrite(ctx.db, realmId);
       return { id: input.labelId, deleted: true };
     }),
 });

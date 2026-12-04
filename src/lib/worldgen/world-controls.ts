@@ -18,7 +18,7 @@ import {
   type WorldPresetOption,
 } from "./world-presets";
 
-export type WorldSource = "preset" | "realm-map";
+export type WorldSource = "preset" | "realm-map" | "sketch";
 
 export interface WorldControls {
   source: WorldSource;
@@ -202,11 +202,10 @@ const CONTROL_NAMES = [
 
 export type ControlName = (typeof CONTROL_NAMES)[number];
 
-/** Controls the realm's own map makes pointless: it decides the land, its shape and its borders. */
-const FROM_REALM_MAP: readonly ControlName[] = [
+/** Controls the land shape decides (skipped when fitting to a realm's map or sketched continents). */
+const LAND_SHAPE_CONTROLS: readonly ControlName[] = [
   "continents",
   "landShare",
-  "nations",
   "latitudeBand",
   "sizeSpread",
   "islands",
@@ -214,10 +213,18 @@ const FROM_REALM_MAP: readonly ControlName[] = [
   "coastComplexity",
 ];
 
-/** Which controls act on a world built from `source`. */
-export function controlAvailability(source: WorldSource): Record<ControlName, boolean> {
+/** Which controls act on a world built from `source` (`keepBorders` hides nation-count when keeping existing borders). */
+export function controlAvailability(
+  source: WorldSource,
+  keepBorders = source === "realm-map"
+): Record<ControlName, boolean> {
   return Object.fromEntries(
-    CONTROL_NAMES.map((name) => [name, source === "preset" || !FROM_REALM_MAP.includes(name)])
+    CONTROL_NAMES.map((name) => {
+      if (source === "preset") return [name, true];
+      if (LAND_SHAPE_CONTROLS.includes(name)) return [name, false];
+      if (keepBorders && name === "nations") return [name, false];
+      return [name, true];
+    })
   ) as Record<ControlName, boolean>;
 }
 

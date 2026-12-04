@@ -5,6 +5,9 @@
  * normalizing casing, and flagging broken links without hammering external MediaWiki APIs.
  */
 import type { PrismaClient } from "@prisma/client";
+import { realmWikiSettings } from "~/lib/realms/realm-wiki-settings";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
+import { isDraftRealm } from "./map-draft-guard";
 
 export type WikiLinkEntityKind = "country" | "city" | "poi" | "river" | "lake";
 
@@ -97,15 +100,37 @@ export async function autoMatchRealmWikiLinks(
 ): Promise<WikiLinkSyncResult> {
   const { countryId, dryRun = false } = options;
 
+  if (await isDraftRealm(db, realmId)) {
+    throw new Error("Auto-matching wiki links runs on the live realm map, not inside a draft");
+  }
+
+  const realmRow =
+    typeof db.realm?.findUnique === "function"
+      ? await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } })
+      : null;
+  const sisterWiki = realmWikiSettings(realmRow?.settings);
+  const customWikiSource = sisterWiki && sisterWiki.source !== "ixwiki" ? sisterWiki.source : null;
+
   const [articles, countries, cities, pois, rivers, lakes] = await Promise.all([
-    db.wikiArticle.findMany({
-      where: { status: { in: ["PUBLISHED", "PROTECTED"] }, namespace: 0 },
-      select: { title: true, slug: true },
-      take: 25_000,
-    }),
+    customWikiSource
+      ? typeof db.realmPage?.findMany === "function"
+        ? db.realmPage
+            .findMany({
+              where: { realmId, wikiSource: customWikiSource },
+              select: { title: true },
+              take: 25_000,
+            })
+            .then((rows) => rows.map((r) => ({ title: r.title, slug: r.title })))
+        : Promise.resolve([])
+      : db.wikiArticle.findMany({
+          where: { status: { in: ["PUBLISHED", "PROTECTED"] }, namespace: 0 },
+          select: { title: true, slug: true },
+          take: 25_000,
+        }),
     db.country.findMany({
       where: countryId ? { id: countryId, realmId } : { realmId },
       select: { id: true, name: true, wikiPageTitle: true },
+      orderBy: { id: "asc" },
       take: 500,
     }),
     db.city.findMany({
@@ -113,6 +138,7 @@ export async function autoMatchRealmWikiLinks(
         ? { countryId, country: { realmId }, status: "approved" }
         : { country: { realmId }, status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
+      orderBy: { id: "asc" },
       take: 3000,
     }),
     db.pointOfInterest.findMany({
@@ -120,6 +146,7 @@ export async function autoMatchRealmWikiLinks(
         ? { countryId, country: { realmId }, status: "approved" }
         : { country: { realmId }, status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
+      orderBy: { id: "asc" },
       take: 3000,
     }),
     db.namedRiver.findMany({
@@ -127,6 +154,7 @@ export async function autoMatchRealmWikiLinks(
         ? { countryId, OR: [{ realmId }, { country: { realmId } }], status: "approved" }
         : { OR: [{ realmId }, { country: { realmId } }], status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
+      orderBy: { id: "asc" },
       take: 2000,
     }),
     db.namedLake.findMany({
@@ -134,6 +162,7 @@ export async function autoMatchRealmWikiLinks(
         ? { countryId, OR: [{ realmId }, { country: { realmId } }], status: "approved" }
         : { OR: [{ realmId }, { country: { realmId } }], status: "approved" },
       select: { id: true, name: true, wikiPageTitle: true, country: { select: { name: true } } },
+      orderBy: { id: "asc" },
       take: 2000,
     }),
   ]);
@@ -238,6 +267,10 @@ export async function autoMatchRealmWikiLinks(
       }
       updated += 1;
     }
+  }
+
+  if (!dryRun && updated > 0) {
+    await invalidateRealmMap(db, realmId).catch(() => undefined);
   }
 
   return {

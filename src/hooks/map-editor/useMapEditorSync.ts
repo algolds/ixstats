@@ -16,7 +16,6 @@ export function useMapEditorSync({ countryId, skipLinkageGate = false }: UseMapE
   // Queries
   const {
     data: countryGeo,
-    isLoading: geometryLoading,
     refetch: refetchCountryGeo,
   } = api.geoCore.getCountryGeometry.useQuery({ countryId: countryId! }, { enabled: !!countryId });
 
@@ -175,7 +174,6 @@ export function useMapEditorSync({ countryId, skipLinkageGate = false }: UseMapE
 
   return {
     countryGeo,
-    geometryLoading,
     linkage,
     linkageLoading,
     features,

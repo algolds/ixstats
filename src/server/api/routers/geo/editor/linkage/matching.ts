@@ -72,7 +72,8 @@ export async function realmMatchSuggestions(
 export async function linkRegionMatches(
   db: MatchDb,
   realmId: string,
-  matches: ReadonlyArray<{ featureId: string; countryId: string }>
+  matches: ReadonlyArray<{ featureId: string; countryId: string }>,
+  options: { skipCountrySync?: boolean } = {}
 ): Promise<number> {
   if (matches.length === 0) return 0;
   const realmCountries = new Set(
@@ -97,6 +98,8 @@ export async function linkRegionMatches(
       synced.add(countryId);
     }
   }
-  for (const countryId of synced) await syncCountryGeometryFromMapLayer(db, countryId);
+  if (!options.skipCountrySync) {
+    for (const countryId of synced) await syncCountryGeometryFromMapLayer(db, countryId);
+  }
   return linked;
 }

@@ -314,12 +314,14 @@ export function fillDepressions(
   epsilon = 0.01
 ): Basin[] {
   const count = grid.width * grid.height;
+  // Frontier sits on coastlines/band perimeters (a small fraction of `count`); heap auto-grows if needed.
+  const initialHeap = Math.min(count, Math.max(4096, grid.width * 8));
   const f: Flood = {
     grid,
     bands,
     outlet,
     epsilon,
-    heap: new PixelHeap(count),
+    heap: new PixelHeap(initialHeap),
     state: new Uint8Array(count),
     pending: new PixelHeap(1024),
     region: new PixelList(),

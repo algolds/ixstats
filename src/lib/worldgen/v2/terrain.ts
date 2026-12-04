@@ -35,8 +35,10 @@ const POLAR_CAP_LAT = 72;
 const MAX_CONTINENT_LAT = 80;
 /** Width in cells of the convergent mountain belt. */
 const MOUNTAIN_BELT_HOPS = 6;
-/** Relief score added at the mask's highest altitude band (a convergent ridge adds up to 3). */
-const MASK_ZONE_PULL = 2;
+/** Relief score added at the mask's highest altitude band (outvotes reduced Fit-mode tectonic noise). */
+const MASK_ZONE_PULL = 4.0;
+/** Tectonic mountain weight when fitting to drawn altitude bands (vs 3.0 in free generation). */
+const FIT_MOUNTAIN_WEIGHT = 0.6;
 
 /** Land and altitude band per cell, read from a realm's land mask at the cell centres. */
 function maskedLand(graph: WorldGraph, mask: LandMask): { owner: Uint16Array; zone?: Uint8Array } {
@@ -357,16 +359,17 @@ function placeIslands(
     latOk(cellLat(graph, c)) &&
     cells.neighbors[c]!.every((nb) => cluster[nb] === 0 || cluster[nb] === id);
 
-  const seeds: { cell: number; score: number }[] = [];
+  const scores = new Float32Array(n);
+  const seedCells: number[] = [];
   for (let i = 0; i < n; i++) {
     if (!open(i, -1)) continue;
-    const score = noise.at(i) + 1.2 * Math.exp(-landDist[i]! / 4) + 0.8 * mountain[i]!;
-    seeds.push({ cell: i, score });
+    scores[i] = noise.at(i) + 1.2 * Math.exp(-landDist[i]! / 4) + 0.8 * mountain[i]!;
+    seedCells.push(i);
   }
-  seeds.sort((a, b) => b.score - a.score);
+  seedCells.sort((a, b) => scores[b]! - scores[a]!);
 
   let id = 0;
-  for (const { cell } of seeds) {
+  for (const cell of seedCells) {
     if (budget <= 0) break;
     id++;
     if (!open(cell, id)) continue;
@@ -486,28 +489,31 @@ function shapeElevation(
   const macro = new NoiseField(sphere, params.seed + 25, 3, 3, 2.0, 0.5);
   const roughness = params.terrainRoughness;
 
-  // Relief score: inland and mountainous cells rank higher; noise breaks up the plains
-  const land: { cell: number; score: number }[] = [];
+  // Relief score: inland and mountainous cells rank higher; flat Float32Array avoids per-cell objects
+  const scores = new Float32Array(n);
+  const land: number[] = [];
+  const mountainWeight = zone ? FIT_MOUNTAIN_WEIGHT : 3;
+  const invZones = 1 / (ELEVATION_ZONES.length - 1);
   for (let i = 0; i < n; i++) {
     if (!cells.isLand[i]) continue;
-    const score =
+    scores[i] =
       0.5 * Math.min(1, cells.coastDist[i]! / 10) +
-      3 * mountain[i]! +
+      mountainWeight * mountain[i]! +
       0.35 * macro.at(i) +
       0.45 * roughness * hills.at(i) +
-      (zone ? (MASK_ZONE_PULL * zone[i]!) / (ELEVATION_ZONES.length - 1) : 0);
-    land.push({ cell: i, score });
+      (zone ? MASK_ZONE_PULL * zone[i]! * invZones : 0);
+    land.push(i);
   }
-  land.sort((a, b) => a.score - b.score);
+  land.sort((a, b) => scores[a]! - scores[b]!);
 
   const total = params.hypsometry.reduce((a, b) => a + Math.max(0, b), 0) || 1;
   let acc = 0;
   const cumulative = ELEVATION_ZONES.map(
     (_, z) => (acc += Math.max(0, params.hypsometry[z] ?? 0) / total)
   );
-  land.forEach(({ cell }, rank) => {
-    cells.h[cell] = hypsometricHeight(rank / land.length, cumulative);
-  });
+  for (let rank = 0; rank < land.length; rank++) {
+    cells.h[land[rank]!] = hypsometricHeight(rank / land.length, cumulative);
+  }
 
   // Ocean: shelf near the coast, abyssal plain offshore
   const dist = new Uint16Array(n).fill(65535);

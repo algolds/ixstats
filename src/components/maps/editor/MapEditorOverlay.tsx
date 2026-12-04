@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Clock, SidebarCollapse, SidebarExpand } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
@@ -23,19 +23,11 @@ import {
 } from "./hooks/useMapEditorOverlayState";
 import { useEditorKeyboardShortcuts } from "./hooks/useEditorKeyboardShortcuts";
 import { useBorderEditorLayers } from "./hooks/useBorderEditorLayers";
-import { MapEditorPluginProvider } from "./plugins/context";
 import { EditorLoadingScreen } from "./utils/editor-overlay-helpers";
 import { EditorShell } from "./shell/EditorShell";
 import { EditorTopBar, type SaveStatus } from "./shell/EditorTopBar";
 import { ToolRail } from "./shell/ToolRail";
-import { FloatingDock } from "./shell/FloatingDock";
-import {
-  LassoOptions,
-  RulerReadout,
-  SnapOptions,
-  SplitRegionOptions,
-} from "./shell/ToolOptionsDock";
-import { DraftBar, ShapeOptions } from "./shell/ShapeDock";
+import { EditorDockSlot } from "./shell/EditorDockSlot";
 import { EditorMoreMenu } from "./shell/EditorMoreMenu";
 import { useToolRail } from "./shell/useToolRail";
 import { useMapUndo } from "./shell/useMapUndo";
@@ -177,6 +169,7 @@ export default function MapEditorOverlay({
   };
   const refreshAfterRevert = () => {
     // a shape open for editing would show stale geometry once the server changed underneath it
+    if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
     if (editor.mode === "edit-subdivision" || editor.mode === "edit-route") editor.setMode("view");
     borderActions.clearLastSaved();
     editor.refetchFeatures();
@@ -216,7 +209,7 @@ export default function MapEditorOverlay({
   });
   const drafts = useEditorDrafts({
     isWorldMode,
-    canRestoreCheckpoint: display?.mapPowers ? display.mapPowers.map_restore_checkpoint : true,
+    canRestoreCheckpoint: Boolean(display?.mapPowers?.map_restore_checkpoint),
     map: editorMap,
     activeReshapers: collab.activeReshapers,
     onFitBBox: fitBBox,
@@ -225,7 +218,7 @@ export default function MapEditorOverlay({
   const building = useEditorBuilding({
     isWorldMode,
     canEdit: !!display?.canEdit,
-    canEditCoastline: display?.mapPowers ? display.mapPowers.map_coastline : true,
+    canEditCoastline: Boolean(display?.mapPowers?.map_coastline),
     map: editorMap,
     nations: (state.featureList ?? []).map((n) => ({
       featureId: n.featureId,
@@ -254,24 +247,30 @@ export default function MapEditorOverlay({
       onOpenDrafts: () => drafts.openSheet("drafts"),
       onOpenCompare: () => drafts.openSheet("compare"),
       onOpenBuildTools: () => building.openSheet("nation"),
+      onOpenContinentCreator: () => building.openSheet("continent"),
       onOpenTraceImage: () => building.openSheet("trace"),
       onOpenStyles: () => output.openSheet("styles"),
-      onOpenExportEmbed: () => output.openSheet("export"),
+      onOpenExportEmbed: () => output.openSheet(isWorldMode && display?.canEdit ? "export" : "embed"),
       onOpenSync: () => sync.openSheet("facts"),
-      onOpenWholeMapExport: () => sync.openSheet("export"),
+      onOpenWholeMapExport: isWorldMode && display?.canEdit ? () => sync.openSheet("export") : undefined,
       onOpenNotes: collab.openNotes,
     },
     editorMap
   );
 
-  const leaveShape = async () => {
+  const confirmLeaveShape = async (): Promise<boolean> => {
     if (
       (borderState.isDirty || state.vertexEditDirty) &&
       !(await confirmEditorAction(DISCARD_SHAPE))
     ) {
-      return;
+      return false;
     }
-    state.handleExitBorderEdit();
+    if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
+    return true;
+  };
+
+  const leaveShape = async () => {
+    if (await confirmLeaveShape()) state.handleExitBorderEdit();
   };
 
   const toggleOutline = (collapsed: boolean) => {
@@ -286,14 +285,11 @@ export default function MapEditorOverlay({
 
   /** Selects a nation directly from a map click (same draft guard, no camera jump). */
   const pickNationFromMap = async (nation: SelectedCountry): Promise<boolean> => {
-    if (activeEditorMode === "border_edit" || state.vertexEditDirty) {
-      if (
-        (borderState.isDirty || state.vertexEditDirty) &&
-        !(await confirmEditorAction(DISCARD_SHAPE))
-      ) {
-        return false;
-      }
-      if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
+    if (
+      (activeEditorMode === "border_edit" || state.vertexEditDirty) &&
+      !(await confirmLeaveShape())
+    ) {
+      return false;
     }
     highlight(null);
     state.handleMapSelect(nation);
@@ -325,44 +321,56 @@ export default function MapEditorOverlay({
 
   /** Back to the realm's nations (the outline's Back), with the same draft guard as picking another nation. */
   const leaveNation = async () => {
-    if (activeEditorMode === "border_edit" || state.vertexEditDirty) {
-      if (
-        (borderState.isDirty || state.vertexEditDirty) &&
-        !(await confirmEditorAction(DISCARD_SHAPE))
-      ) {
-        return;
-      }
-      if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
+    if (
+      (activeEditorMode === "border_edit" || state.vertexEditDirty) &&
+      !(await confirmLeaveShape())
+    ) {
+      return;
     }
     highlight(null);
     state.handleMapSelect(null);
   };
 
+  const forwardWorldCountryClick = useEffectEvent((country: SelectedCountry | null) => {
+    if (mapClickPaused) return;
+    if (country) void pickNationFromMap(country);
+    else void leaveNation();
+  });
+
   useEffect(() => {
     if (!worldCountryClickRef) return;
-    const forward = (country: SelectedCountry | null) => {
-      if (mapClickPaused) return;
-      if (country) void pickNationFromMap(country);
-      else void leaveNation();
-    };
+    const forward = (country: SelectedCountry | null) => forwardWorldCountryClick(country);
     worldCountryClickRef.current = forward;
     return () => {
       if (worldCountryClickRef.current === forward) worldCountryClickRef.current = null;
     };
-  });
+  }, [worldCountryClickRef]);
 
-  /** Enters border reshape, warning if another co-editor currently holds a soft-lock on this nation. */
-  const handleEditShape = async () => {
-    if (collab.activeLock) {
-      const ok = await confirmEditorAction({
-        title: `${collab.activeLock.displayName} is already reshaping this border`,
-        description:
-          "Editing the same nation at the same time may overwrite each other's border changes. Continue anyway?",
-        confirmLabel: "Edit anyway",
-      });
-      if (!ok) return;
+  /** Confirms if another co-editor currently holds a soft-lock before entering shape editing. */
+  const confirmSoftLock = async () => {
+    if (!collab.activeLock || activeEditorMode === "border_edit") return true;
+    return confirmEditorAction({
+      title: `${collab.activeLock.displayName} is already reshaping this border`,
+      description:
+        "Editing the same nation at the same time may overwrite each other's border changes. Continue anyway?",
+      confirmLabel: "Edit anyway",
+    });
+  };
+  const withSoftLockGuard = (slot: string, run: () => void) => {
+    if (slot === "shape" && collab.activeLock && activeEditorMode !== "border_edit") {
+      void confirmSoftLock().then((ok) => ok && run());
+      return;
     }
-    rail.pickTool("shape", "reshape");
+    run();
+  };
+  const guardedSelectSlot = (slot: Parameters<typeof rail.selectSlot>[0]) =>
+    withSoftLockGuard(slot, () => rail.selectSlot(slot));
+  const guardedPickTool = (
+    slot: Parameters<typeof rail.pickTool>[0],
+    variant: Parameters<typeof rail.pickTool>[1]
+  ) => withSoftLockGuard(slot, () => rail.pickTool(slot, variant));
+  const handleEditShape = async () => {
+    if (await confirmSoftLock()) rail.pickTool("shape", "reshape");
   };
 
   /** Enter in the search field: jump to the first nation (realm level) or feature (in a nation) that matches. */
@@ -381,9 +389,11 @@ export default function MapEditorOverlay({
     ...state,
     undo: mapUndo.undo,
     redo: mapUndo.redo,
-    selectSlot: rail.selectSlot,
-    pickTool: rail.pickTool,
+    selectSlot: guardedSelectSlot,
+    pickTool: guardedPickTool,
     leaveShape: () => void leaveShape(),
+    isSketching: building.isSketching,
+    cancelSketch: building.clearSketch,
   });
 
   // Attach border-editing layers/handlers to the shared world map when active.
@@ -413,85 +423,29 @@ export default function MapEditorOverlay({
       labelFocus={shownLabel}
       map={sharedWorldMap}
       labelsRealm={labelsRealm}
+      requestRealm={notesRealm ?? labelsRealm}
+      canApproveRequests={Boolean(display?.mapPowers?.map_approve)}
       onLabelFocus={focusLabel}
       mapCentre={() => {
-        const centre = editorMap?.getCenter().wrap();
-        return centre
-          ? [Math.round(centre.lng * 1e4) / 1e4, Math.round(centre.lat * 1e4) / 1e4]
-          : null;
+        const c = editorMap?.getCenter().wrap();
+        return c ? [Math.round(c.lng * 1e4) / 1e4, Math.round(c.lat * 1e4) / 1e4] : null;
       }}
       enabled={rail.enabled}
-      onPickTool={rail.pickTool}
+      onPickTool={guardedPickTool}
       onEditShape={() => void handleEditShape()}
       onFlyTo={flyTo}
     />
   );
 
-  const inShape = activeEditorMode === "border_edit" && !!borderState.featureId;
-  const snaps = rail.active === "region" || rail.active === "water" || rail.active === "shape";
-  const selectedRegionId =
-    editor.selectedFeature?.type === "subdivision" ? editor.selectedFeature.id : null;
   const dock = (
-    <FloatingDock>
-      {editor.mode === "lasso-select" && (
-        <LassoOptions tool={editor.lassoTool} onTool={editor.setLassoTool} />
-      )}
-      {editor.mode === "ruler" && (
-        <RulerReadout points={editor.rulerPoints ?? []} onClear={editor.clearRuler} />
-      )}
-      {editor.mode === "split-subdivision" && (
-        <SplitRegionOptions
-          points={editor.splitLine.length}
-          onUndoPoint={editor.undoLastSplitPoint}
-          onCancel={() => editor.setMode(selectedRegionId ? "edit-subdivision" : "view")}
-          onSplit={() => {
-            if (selectedRegionId) void editor.executeSplitSubdivision(selectedRegionId);
-          }}
-        />
-      )}
-      {inShape && (
-        <ShapeOptions
-          state={borderState}
-          actions={borderActions}
-          brushRadius={brush.radius}
-          onBrushRadius={(radius) => setBrush((prev) => ({ ...prev, radius }))}
-          brushTargetId={brush.targetId}
-          onBrushTarget={(targetId) => setBrush((prev) => ({ ...prev, targetId }))}
-          sharedEdgesLocked={!isWorldMode}
-        />
-      )}
-      {snaps && (
-        <SnapOptions
-          enabled={state.snapEnabled}
-          onEnabled={state.setSnapEnabled}
-          showGrid={state.showGrid}
-          onShowGrid={state.setShowGrid}
-        />
-      )}
-      {inShape && (
-        <DraftBar
-          state={borderState}
-          name={state.selectedCountryName || "This nation"}
-          regions={editor.allFeatures.flatMap((f) =>
-            f.type === "subdivision" && f.geometry
-              ? [
-                  {
-                    id: f.id,
-                    geometry: f.geometry as
-                      import("geojson").Polygon | import("geojson").MultiPolygon,
-                  },
-                ]
-              : []
-          )}
-          onFix={borderActions.repair}
-          onZoom={([w, s, e, n]) => editorMap?.fitBounds([w, s, e, n], { padding: 80 })}
-          busy={state.isSubmitting}
-          onDiscard={borderActions.revert}
-          onSave={state.handleBorderToolbarSubmit}
-          submitForApproval={!isWorldMode}
-        />
-      )}
-    </FloatingDock>
+    <EditorDockSlot
+      state={state}
+      isWorldMode={isWorldMode}
+      editorMap={editorMap}
+      activeSlot={rail.active}
+      brush={brush}
+      onBrushChange={setBrush}
+    />
   );
 
   const showLoadingScreen = !state.countryInfo && !isWorldMode;
@@ -622,13 +576,12 @@ export default function MapEditorOverlay({
   );
 
   return (
-    <MapEditorPluginProvider state={state}>
-      <div
-        data-app="maps"
-        className={`${
-          reusesParentMap ? "pointer-events-none bg-transparent" : "bg-surface pointer-events-auto"
-        } absolute inset-0 z-30 overflow-hidden`}
-      >
+    <div
+      data-app="maps"
+      className={`${
+        reusesParentMap ? "pointer-events-none bg-transparent" : "bg-surface pointer-events-auto"
+      } absolute inset-0 z-30 overflow-hidden`}
+    >
         <div
           className={`${reusesParentMap ? "pointer-events-none" : "pointer-events-auto"} absolute inset-0 z-0`}
         >
@@ -652,12 +605,12 @@ export default function MapEditorOverlay({
           rail={
             <ToolRail
               active={rail.active}
-              onSelect={rail.selectSlot}
+              onSelect={guardedSelectSlot}
               enabled={rail.enabled}
               disabledHint={rail.disabledHint}
               variantOf={rail.variantOf}
               variantsOf={rail.variantsOf}
-              onPickVariant={rail.pickTool}
+              onPickVariant={guardedPickTool}
             />
           }
           outline={
@@ -690,7 +643,7 @@ export default function MapEditorOverlay({
         />
 
         <ImportSheet
-          realmId={display?.canEdit ? display.realmId : null}
+          realmId={display?.canEdit && display?.mapPowers?.map_import ? display.realmId : null}
           nationName={
             state.activeCountryId
               ? (state.countryInfo?.name ?? state.selectedCountryName ?? "this nation")
@@ -728,6 +681,5 @@ export default function MapEditorOverlay({
           }}
         />
       </div>
-    </MapEditorPluginProvider>
   );
 }

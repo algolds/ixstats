@@ -23,6 +23,7 @@ export type AttentionKind =
   | "gap"
   | "region-outside"
   | "city-outside-region"
+  | "place-in-ocean"
   | "missing-wiki";
 
 export interface AttentionItem {
@@ -225,6 +226,23 @@ function strayCities(features: readonly EditorFeature[], regions: readonly Regio
     }));
 }
 
+function strandedPlaces(features: readonly EditorFeature[], outline: Area): AttentionItem[] {
+  return features
+    .filter(
+      (f) =>
+        (f.type === "city" || f.type === "poi" || f.type === "peak") &&
+        f.coordinates &&
+        !booleanPointInPolygon(f.coordinates, outline)
+    )
+    .map((f) => ({
+      id: `stranded:${f.id}`,
+      kind: "place-in-ocean" as const,
+      label: `${f.name} lies outside land/border`,
+      featureId: f.id,
+      coordinates: f.coordinates,
+    }));
+}
+
 /** A nation's own problems, measured from its loaded features. */
 export function nationAttention(input: {
   features: readonly EditorFeature[];
@@ -237,6 +255,7 @@ export function nationAttention(input: {
   return [
     ...overlaps(regions),
     ...(input.outline ? outsideBorder(regions, input.outline) : []),
+    ...(input.outline ? strandedPlaces(input.features, input.outline) : []),
     ...strayCities(input.features, regions),
     ...input.gaps.map((g) => ({
       id: `gap:${g.id}`,

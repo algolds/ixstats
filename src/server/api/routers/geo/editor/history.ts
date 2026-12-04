@@ -46,7 +46,7 @@ async function viewer(ctx: Ctx, realm?: string) {
     });
     if (!draft || draft.status !== "open") isReadOnly = true;
   }
-  const ownedCountryId = ownedCountry?.id ?? (ctx.user?.countryId ?? null);
+  const ownedCountryId = ownedCountry?.id ?? null;
   return {
     realmId,
     userId,
@@ -105,7 +105,8 @@ export const geoEditorHistoryRouter = createTRPCRouter({
             !i.revertedAt &&
             i.kind !== "identity" &&
             (v.canRevertOthers ||
-              (i.userId === v.userId && Boolean(v.countryId && i.countryId === v.countryId))),
+              (i.userId === v.userId &&
+                (v.isRealmEditor || Boolean(v.countryId && i.countryId === v.countryId)))),
         })),
       };
     }),
@@ -130,8 +131,9 @@ export const geoEditorHistoryRouter = createTRPCRouter({
       const result = await revertMapChange(ctx.db, input.entryId, {
         realmId: v.realmId,
         userId: v.userId,
-        isRealmEditor: v.canRevertOthers,
-        ownedCountryId: v.canRevertOthers ? undefined : v.countryId,
+        isRealmEditor: v.isRealmEditor,
+        canRevertOthers: v.canRevertOthers,
+        ownedCountryId: v.isRealmEditor ? undefined : v.countryId,
       });
       if (result.ok) {
         await invalidateRealmMap(ctx.db, v.realmId);

@@ -9,7 +9,9 @@ import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import { invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { withMapChange } from "./map-change-log";
+import { isDraftRealm } from "./map-draft-guard";
 
 function lineLengthKm(coords: ReadonlyArray<ReadonlyArray<number>>, radiusKm: number): number {
   let total = 0;
@@ -28,12 +30,19 @@ function lineLengthKm(coords: ReadonlyArray<ReadonlyArray<number>>, radiusKm: nu
   return Math.round(total * 10) / 10;
 }
 
-async function notifyRealmFeatures(realmId: string, kind: "river" | "lake" | "route") {
+async function notifyRealmFeatures(
+  db: PrismaClient,
+  realmId: string,
+  kind: "river" | "lake" | "route"
+) {
   await invalidateCache([
     "geoCore.getAllMapFeatures",
     "transport.getAllRoutesGeoJSON",
   ]).catch(() => undefined);
-  broadcastMapUpdate(kind, undefined, realmId);
+  await invalidateRealmMap(db, realmId).catch(() => undefined);
+  if (!(await isDraftRealm(db, realmId).catch(() => false))) {
+    broadcastMapUpdate(kind, undefined, realmId);
+  }
 }
 
 /** Lists all realm-owned (border-crossing) rivers, lakes, and routes for `realmId`. */
@@ -88,7 +97,7 @@ export async function createRealmRiver(
       return { result: created, created: [{ table: "NamedRiver", id: created.id }] };
     }
   );
-  await notifyRealmFeatures(realmId, "river");
+  await notifyRealmFeatures(db, realmId, "river");
   return result;
 }
 
@@ -109,7 +118,7 @@ export async function deleteRealmRiver(
     [{ table: "NamedRiver", id: existing.id }],
     async () => ({ result: await db.namedRiver.delete({ where: { id: existing.id } }) })
   );
-  await notifyRealmFeatures(realmId, "river");
+  await notifyRealmFeatures(db, realmId, "river");
   return true;
 }
 
@@ -143,7 +152,7 @@ export async function createRealmLake(
       return { result: created, created: [{ table: "NamedLake", id: created.id }] };
     }
   );
-  await notifyRealmFeatures(realmId, "lake");
+  await notifyRealmFeatures(db, realmId, "lake");
   return result;
 }
 
@@ -164,7 +173,7 @@ export async function deleteRealmLake(
     [{ table: "NamedLake", id: existing.id }],
     async () => ({ result: await db.namedLake.delete({ where: { id: existing.id } }) })
   );
-  await notifyRealmFeatures(realmId, "lake");
+  await notifyRealmFeatures(db, realmId, "lake");
   return true;
 }
 
@@ -197,7 +206,7 @@ export async function createRealmRoute(
       return { result: created, created: [{ table: "TransportRoute", id: created.id }] };
     }
   );
-  await notifyRealmFeatures(realmId, "route");
+  await notifyRealmFeatures(db, realmId, "route");
   return result;
 }
 
@@ -223,6 +232,6 @@ export async function deleteRealmRoute(
     [{ table: "TransportRoute", id: existing.id }],
     async () => ({ result: await db.transportRoute.delete({ where: { id: existing.id } }) })
   );
-  await notifyRealmFeatures(realmId, "route");
+  await notifyRealmFeatures(db, realmId, "route");
   return true;
 }

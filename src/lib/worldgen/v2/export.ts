@@ -114,18 +114,30 @@ function exportAltitudes(graph: WorldGraph, shared: SharedSmoothing): FeatureCol
   const { cells } = graph;
   const geoFeatures: Feature[] = [];
 
+  // Bucket land cells once by elevZone, then accumulate from highest zone down to zone 0.
+  const exactBuckets: number[][] = Array.from({ length: ELEVATION_ZONES.length }, () => []);
+  for (let i = 0; i < cells.n; i++) {
+    if (!cells.isLand[i]) continue;
+    const bucket = exactBuckets[cells.elevZone[i]!];
+    if (bucket) bucket.push(i);
+  }
+
+  const cumulative: number[][] = Array.from({ length: ELEVATION_ZONES.length }, () => []);
+  let running: number[] = [];
+  for (let z = ELEVATION_ZONES.length - 1; z >= 0; z--) {
+    const exact = exactBuckets[z]!;
+    if (exact.length > 0) {
+      running = running.length === 0 ? exact.slice() : running.concat(exact);
+    }
+    cumulative[z] = running;
+  }
+
   // Process 9 elevation zones using cumulative isoline thresholding (elevZone >= z)
   for (let z = 0; z < ELEVATION_ZONES.length; z++) {
     const zoneConfig = ELEVATION_ZONES[z];
     if (!zoneConfig) continue;
 
-    const zoneLandCells: number[] = [];
-    for (let i = 0; i < cells.n; i++) {
-      if (cells.isLand[i] && cells.elevZone[i]! >= z) {
-        zoneLandCells.push(i);
-      }
-    }
-
+    const zoneLandCells = cumulative[z]!;
     if (zoneLandCells.length === 0) continue;
 
     const smoothedGeom = mergeAndSmooth(graph, shared, zoneLandCells);
@@ -155,15 +167,21 @@ function exportClimate(graph: WorldGraph, shared: SharedSmoothing): FeatureColle
   /** Water is its own region, apart from every biome */
   const biomeOf = (i: number) => (cells.isLand[i] ? cells.biome[i]! + 1 : 0);
 
-  for (const biomeConfig of TREWARTHA_BIOMES) {
-    const biomeCells: number[] = [];
-    for (let i = 0; i < cells.n; i++) {
-      if (cells.isLand[i] && cells.biome[i] === biomeConfig.id) {
-        biomeCells.push(i);
-      }
+  const byBiome = new Map<number, number[]>();
+  for (let i = 0; i < cells.n; i++) {
+    if (!cells.isLand[i]) continue;
+    const id = cells.biome[i]!;
+    let list = byBiome.get(id);
+    if (!list) {
+      list = [];
+      byBiome.set(id, list);
     }
+    list.push(i);
+  }
 
-    if (biomeCells.length === 0) continue;
+  for (const biomeConfig of TREWARTHA_BIOMES) {
+    const biomeCells = byBiome.get(biomeConfig.id);
+    if (!biomeCells || biomeCells.length === 0) continue;
 
     const smoothedGeom = mergeAndSmooth(graph, shared, biomeCells, biomeOf);
     if (!smoothedGeom) continue;

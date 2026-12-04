@@ -8,6 +8,7 @@ import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { bbox as turfBBox } from "@turf/bbox";
 import { currentMapChangeGroup } from "./map-change-group";
 import { combineUnit, isUndoKind, undoTargets } from "./map-change-undo";
+import { isDraftRealm } from "./map-draft-guard";
 
 const { DbNull } = Prisma;
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
@@ -144,14 +145,96 @@ const TABLE_RANK: Record<LoggedTable, number> = {
   TransportRoute: 2,
 };
 
-function orderRefsForRestore(refs: readonly RowRef[], before: Snapshot): RowRef[] {
-  const upserts = refs
-    .filter((r) => before[key(r)] != null)
-    .sort((a, b) => TABLE_RANK[a.table] - TABLE_RANK[b.table]);
-  const deletes = refs
-    .filter((r) => before[key(r)] == null)
-    .sort((a, b) => TABLE_RANK[b.table] - TABLE_RANK[a.table]);
-  return [...upserts, ...deletes];
+const RESTORE_DELETE_CHUNK = 250;
+const RESTORE_UPSERT_CHUNK = 25;
+
+async function deleteTableIds(db: Db, table: LoggedTable, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const run = (del: (args: { where: { id: string | { in: string[] } } }) => Promise<unknown>) =>
+    (async () => {
+      for (let i = 0; i < ids.length; i += RESTORE_DELETE_CHUNK) {
+        const chunk = ids.slice(i, i + RESTORE_DELETE_CHUNK);
+        await del({ where: { id: chunk.length === 1 ? chunk[0]! : { in: chunk } } });
+      }
+    })();
+  switch (table) {
+    case "MapLayer":
+      return run((a) => db.mapLayer.deleteMany(a));
+    case "Subdivision":
+      return run((a) => db.subdivision.deleteMany(a));
+    case "City":
+      return run((a) => db.city.deleteMany(a));
+    case "PointOfInterest":
+      return run((a) => db.pointOfInterest.deleteMany(a));
+    case "Peak":
+      return run((a) => db.peak.deleteMany(a));
+    case "NamedRiver":
+      return run((a) => db.namedRiver.deleteMany(a));
+    case "NamedLake":
+      return run((a) => db.namedLake.deleteMany(a));
+    case "MapLabel":
+      return run((a) => db.mapLabel.deleteMany(a));
+    case "StoryPin":
+      return run((a) => db.storyPin.deleteMany(a));
+    case "TransportRoute":
+      return run((a) => db.transportRoute.deleteMany(a));
+  }
+}
+
+async function deleteRefsGrouped(db: Db, refs: readonly RowRef[]): Promise<void> {
+  if (refs.length === 0) return;
+  const byTable = new Map<LoggedTable, string[]>();
+  for (const r of refs) {
+    const list = byTable.get(r.table);
+    if (list) list.push(r.id);
+    else byTable.set(r.table, [r.id]);
+  }
+  await Promise.all([...byTable.entries()].map(([t, ids]) => deleteTableIds(db, t, [...new Set(ids)])));
+}
+
+async function upsertRefsChunked(db: Db, refs: readonly RowRef[], before: Snapshot): Promise<void> {
+  for (let i = 0; i < refs.length; i += RESTORE_UPSERT_CHUNK) {
+    await Promise.all(
+      refs.slice(i, i + RESTORE_UPSERT_CHUNK).map((ref) => restoreRow(db, ref, before[key(ref)] ?? null))
+    );
+  }
+}
+
+/**
+ * Restores a set of rows in strict dependency-rank order while batching deletes per table and bounding
+ * upsert concurrency:
+ *   1) rank-2 child deletes -> rank-1 Subdivision deletes
+ *   2) MapLayer deletes (clears conflicting @@unique([realmId, layerType, featureId]) before MapLayer upserts)
+ *   3) MapLayer upserts -> rank-1 Subdivision upserts -> rank-2 child upserts
+ */
+async function restoreRowsBatched(db: Db, refs: readonly RowRef[], before: Snapshot): Promise<void> {
+  const rank2Deletes: RowRef[] = [];
+  const rank1Deletes: RowRef[] = [];
+  const mapLayerDeletes: RowRef[] = [];
+  const mapLayerUpserts: RowRef[] = [];
+  const rank1Upserts: RowRef[] = [];
+  const rank2Upserts: RowRef[] = [];
+
+  for (const r of refs) {
+    const isDelete = before[key(r)] == null;
+    const rank = TABLE_RANK[r.table];
+    if (isDelete) {
+      if (rank === 0) mapLayerDeletes.push(r);
+      else if (rank === 1) rank1Deletes.push(r);
+      else rank2Deletes.push(r);
+    } else {
+      if (rank === 0) mapLayerUpserts.push(r);
+      else if (rank === 1) rank1Upserts.push(r);
+      else rank2Upserts.push(r);
+    }
+  }
+
+  await deleteRefsGrouped(db, rank2Deletes);
+  await deleteRefsGrouped(db, rank1Deletes);
+  await deleteRefsGrouped(db, mapLayerDeletes);
+  await upsertRefsChunked(db, mapLayerUpserts, before);
+  await upsertRefsChunked(db, rank1Upserts, before);
+  await upsertRefsChunked(db, rank2Upserts, before);
 }
 
 function batchReader(
@@ -285,17 +368,23 @@ export function editedSince(entry: ChangeEntry, all: readonly ChangeEntry[]): Ch
   );
 }
 
-/** Why the viewer may not revert this entry, or null: realm map editors revert anyone's, players only their own. */
+/** Why the viewer may not revert this entry, or null: editors with `map_revert` revert anyone's; scoped editors revert their own; players only their own on their nation. */
 export function revertBlocker(
   entry: ChangeEntry,
-  viewer: { userId: string; isRealmEditor: boolean; ownedCountryId?: string | null }
+  viewer: {
+    userId: string;
+    isRealmEditor: boolean;
+    canRevertOthers?: boolean;
+    ownedCountryId?: string | null;
+  }
 ): "forbidden" | "already-reverted" | "identity" | null {
   if (entry.revertedAt || entry.kind === "redo") return "already-reverted";
   // A rename or flag also changed the Country row, which the log does not hold: changed back in the inspector
   if (entry.kind === "identity") return "identity";
-  if (viewer.isRealmEditor) return null;
+  const canRevertAny = viewer.canRevertOthers ?? viewer.isRealmEditor;
+  if (canRevertAny) return null;
   if (viewer.userId !== entry.userId) return "forbidden";
-  if (viewer.ownedCountryId !== undefined) {
+  if (!viewer.isRealmEditor && viewer.ownedCountryId !== undefined) {
     if (!entry.countryId || entry.countryId !== viewer.ownedCountryId) return "forbidden";
   }
   return null;
@@ -403,7 +492,13 @@ async function relive(tx: Prisma.TransactionClient, realmId: string, revertOf: s
 export async function revertMapChange(
   db: PrismaClient,
   entryId: string,
-  viewer: { userId: string; isRealmEditor: boolean; realmId: string; ownedCountryId?: string | null }
+  viewer: {
+    userId: string;
+    isRealmEditor: boolean;
+    canRevertOthers?: boolean;
+    realmId: string;
+    ownedCountryId?: string | null;
+  }
 ): Promise<RevertResult> {
   const row = await db.mapChangeLog.findFirst({ where: { id: entryId, realmId: viewer.realmId } });
   if (!row) return { ok: false, reason: "not-found" };
@@ -466,9 +561,7 @@ export async function revertMapChange(
       return;
     }
 
-    for (const ref of orderRefsForRestore(unit.features, unit.before)) {
-      await restoreRow(tx, ref, unit.before[key(ref)] ?? null);
-    }
+    await restoreRowsBatched(tx, unit.features, unit.before);
     await tx.mapChangeLog.create({
       data: {
         realmId: viewer.realmId,
@@ -488,10 +581,18 @@ export async function revertMapChange(
   }, LONG_TX);
 
   if (!outcome.ok) return outcome;
-  for (const countryId of nationsOf(unit.before, restoredCurrent)) {
-    await syncCountryGeometryFromMapLayer(db, countryId).catch((err) => {
-      console.error(`[map-change-log] syncCountryGeometryFromMapLayer failed for ${countryId}:`, err);
-    });
+  const inDraft = await isDraftRealm(db, viewer.realmId).catch(() => false);
+  if (!inDraft) {
+    const syncCountryIds = [...nationsOf(unit.before, restoredCurrent)];
+    for (let i = 0; i < syncCountryIds.length; i += 5) {
+      await Promise.all(
+        syncCountryIds.slice(i, i + 5).map((countryId) =>
+          syncCountryGeometryFromMapLayer(db, countryId).catch((err) => {
+            console.error(`[map-change-log] syncCountryGeometryFromMapLayer failed for ${countryId}:`, err);
+          })
+        )
+      );
+    }
   }
   return outcome;
 }

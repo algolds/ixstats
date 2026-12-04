@@ -37,10 +37,17 @@ export async function GET(request: Request) {
 
   const stream = new ReadableStream({
     start(controller) {
+      const safeEnqueue = (chunk: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          cleanup();
+        }
+      };
+
       // Send initial connection event
-      controller.enqueue(
-        encoder.encode(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`)
-      );
+      safeEnqueue(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
 
       // Subscribe to public map data changes only (editor presence & admin notes use /api/sse/map-collab)
       const unsubscribe = mapUpdateBus.subscribe((event) => {
@@ -51,15 +58,14 @@ export async function GET(request: Request) {
             if (resolved.realmId && !(await isPublicEventRealm(db, resolved.realmId))) return;
             if (closed) return;
             const data = JSON.stringify(resolved);
-            controller.enqueue(encoder.encode(`event: map_data_changed\ndata: ${data}\n\n`));
+            safeEnqueue(`event: map_data_changed\ndata: ${data}\n\n`);
           })
           .catch((err) => console.error("[map-updates] relay failed:", err));
       });
 
       // Keep-alive: send comment every 15s to prevent connection timeout
       const keepalive = setInterval(() => {
-        if (closed) return;
-        controller.enqueue(encoder.encode(`: keepalive\n\n`));
+        safeEnqueue(`: keepalive\n\n`);
       }, KEEPALIVE_INTERVAL);
 
       // Cleanup on close

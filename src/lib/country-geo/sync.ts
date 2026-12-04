@@ -1,6 +1,7 @@
 import type { MultiPolygon, Polygon } from "geojson";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { rebaseNationalSize, SIZE_BEFORE_SELECT } from "~/lib/economy/national-size";
+import { realmFactsSource } from "~/lib/maps/realm-map-settings";
 
 /**
  * Sync helper to keep Country cached geo columns up to date with its MapLayer political geometry.
@@ -145,11 +146,17 @@ export function combineRegions(regions: LinkedRegion[]) {
  * Copy a nation's linked regions onto its cached geo columns. A nation may be drawn as several regions (islands,
  * exclaves): all of them count, read from the nation's own realm's map. With none linked, the cache is cleared.
  */
-export async function syncCountryGeometryFromMapLayer(db: any, countryId: string): Promise<void> {
+export async function syncCountryGeometryFromMapLayer(
+  db: Pick<PrismaClient, "country" | "mapLayer" | "$queryRawUnsafe">,
+  countryId: string,
+  options?: { forceLandArea?: boolean }
+): Promise<void> {
   const country = await db.country.findUnique?.({
     where: { id: countryId },
-    select: { realmId: true },
+    select: { realmId: true, realm: { select: { settings: true } } },
   });
+  const syncLandArea =
+    options?.forceLandArea === true || realmFactsSource(country?.realm?.settings) === "map";
   const regions: LinkedRegion[] = await db.mapLayer.findMany({
     where: {
       layerType: "political",
@@ -177,25 +184,24 @@ export async function syncCountryGeometryFromMapLayer(db: any, countryId: string
     await db.country.update({
       where: { id: countryId },
       data: {
-        ...(geometry && { geometry }),
-        ...(mapLayer.centroid != null && { centroid: mapLayer.centroid }),
-        ...(mapLayer.boundingBox != null && { boundingBox: mapLayer.boundingBox }),
-        ...(mapLayer.areaSqKm != null && {
-          landArea: mapLayer.areaSqKm,
-          areaSqMi: mapLayer.areaSqKm * 0.386102,
-        }),
+        ...(geometry && { geometry: geometry as unknown as Prisma.InputJsonValue }),
+        ...(mapLayer.centroid != null && { centroid: mapLayer.centroid as Prisma.InputJsonValue }),
+        ...(mapLayer.boundingBox != null && { boundingBox: mapLayer.boundingBox as Prisma.InputJsonValue }),
+        ...(syncLandArea &&
+          mapLayer.areaSqKm != null && {
+            landArea: mapLayer.areaSqKm,
+            areaSqMi: mapLayer.areaSqKm * 0.386102,
+          }),
       },
     });
   } else {
-    // If no active political layer is linked, clear the cached fields
+    // If no active political layer is linked, clear only the cached map outline fields; preserve stated landArea.
     await db.country.update({
       where: { id: countryId },
       data: {
         geometry: null,
         centroid: null,
         boundingBox: null,
-        landArea: null,
-        areaSqMi: null,
       },
     });
   }
@@ -204,7 +210,10 @@ export async function syncCountryGeometryFromMapLayer(db: any, countryId: string
 /**
  * Recalculates the largest city based on population and updates NationalIdentity cache.
  */
-export async function recalculateLargestCity(db: any, countryId: string): Promise<void> {
+export async function recalculateLargestCity(
+  db: Pick<PrismaClient, "city" | "nationalIdentity">,
+  countryId: string
+): Promise<void> {
   const largestCity = await db.city.findFirst({
     where: {
       countryId,

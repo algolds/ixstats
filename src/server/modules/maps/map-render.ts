@@ -19,6 +19,7 @@ import {
 } from "~/lib/maps/export-templates";
 import { resolveRateLimitIdentifier } from "~/server/api/trpc/rate-limit-identity";
 import { getColorForFeature } from "./layer-loader";
+import { resolveSourceRealmIdForDraft } from "./map-draft-guard";
 import { PromiseCache, RenderBusyError, withRenderSlot } from "./render-limits";
 import {
   composeMapSvg,
@@ -162,6 +163,7 @@ export interface RenderRealmOptions {
   showCompass?: boolean;
   showInset?: boolean;
   highlightFeatureId?: string | null;
+  highlightFeatureIds?: readonly string[] | null;
   locatorMode?: boolean;
   focusCountryId?: string | null;
 }
@@ -287,6 +289,110 @@ export async function encodeSvgOutput(
 
 const SCENE_LAYER_TYPES = ["background", "political", "altitudes", "climate", "icecaps", "rivers", "lakes"];
 
+type BBox4 = [number, number, number, number];
+
+function isNarrowBBox(bbox: BBox4 | null | undefined): bbox is BBox4 {
+  if (!bbox) return false;
+  return bbox[2] - bbox[0] < 300 || bbox[3] - bbox[1] < 140;
+}
+
+function geometryIntersectsBBox(geom: Geometry, [w, s, e, n]: BBox4): boolean {
+  try {
+    const b = turfBBox({ type: "Feature", properties: {}, geometry: geom });
+    return b[2] >= w && b[0] <= e && b[3] >= s && b[1] <= n;
+  } catch {
+    return true;
+  }
+}
+
+interface PostgisLayerRow {
+  layerType: string;
+  featureId: string;
+  displayName: string | null;
+  countryId: string | null;
+  centroid: Prisma.JsonValue | null;
+  properties: Prisma.JsonValue;
+  geometry: Prisma.JsonValue;
+}
+
+/**
+ * Loads layers intersecting a narrow viewport bbox using PostGIS spatial indexing and
+ * resolution-appropriate topology-preserving simplification, returning null to fall back
+ * to the cached realm query when PostGIS isn't available (e.g., mocked DB or unpopulated geom_postgis).
+ */
+async function tryLoadBBoxLayersPostgis(
+  db: PrismaClient,
+  realmId: string,
+  layerTypes: string[],
+  bbox: BBox4,
+  template: ExportTemplateId
+): Promise<PostgisLayerRow[] | null> {
+  if (typeof db.$queryRaw !== "function" || layerTypes.length === 0) return null;
+  const spec = EXPORT_TEMPLATE_SPECS[template];
+  const spanDeg = Math.max(0.01, bbox[2] - bbox[0], bbox[3] - bbox[1]);
+  // ~0.75px simplification tolerance in degrees: keeps crisp edges at target print size while dropping micro-vertices.
+  const tolerance = Math.min(0.08, Math.max(0.0005, (spanDeg / Math.max(spec.width, spec.height)) * 0.75));
+  const padX = Math.max(0.5, (bbox[2] - bbox[0]) * 0.12);
+  const padY = Math.max(0.5, (bbox[3] - bbox[1]) * 0.12);
+  const minX = Math.max(-180, bbox[0] - padX);
+  const minY = Math.max(-85, bbox[1] - padY);
+  const maxX = Math.min(180, bbox[2] + padX);
+  const maxY = Math.min(85, bbox[3] + padY);
+
+  try {
+    const rows = await db.$queryRaw<
+      Array<{
+        layer_type: string;
+        feature_id: string;
+        display_name: string | null;
+        country_id: string | null;
+        centroid: Prisma.JsonValue | null;
+        properties: Prisma.JsonValue;
+        geom_json: string | null;
+        geometry: Prisma.JsonValue;
+      }>
+    >`
+      SELECT
+        layer_type,
+        feature_id,
+        display_name,
+        country_id,
+        centroid,
+        properties,
+        CASE
+          WHEN geom_postgis IS NOT NULL THEN ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom_postgis, ${tolerance}), 5)
+          ELSE NULL
+        END AS geom_json,
+        CASE
+          WHEN geom_postgis IS NULL THEN geometry
+          ELSE NULL
+        END AS geometry
+      FROM map_layers
+      WHERE "worldId" = ${realmId}
+        AND is_active = true
+        AND layer_type = ANY(${layerTypes}::text[])
+        AND (
+          geom_postgis IS NULL
+          OR ST_Intersects(geom_postgis, ST_MakeEnvelope(${minX}, ${minY}, ${maxX}, ${maxY}, 4326))
+        )
+      ORDER BY layer_type ASC, feature_id ASC
+      LIMIT 50000
+    `;
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    return rows.map((r) => ({
+      layerType: r.layer_type,
+      featureId: r.feature_id,
+      displayName: r.display_name,
+      countryId: r.country_id,
+      centroid: r.centroid,
+      properties: r.properties,
+      geometry: r.geom_json ? (JSON.parse(r.geom_json) as Prisma.JsonValue) : r.geometry,
+    }));
+  } catch {
+    return null;
+  }
+}
+
 function loadSceneLayers(db: PrismaClient, realmId: string) {
   return Promise.all([
     db.mapLayer.findMany({
@@ -311,23 +417,31 @@ function loadSceneLayers(db: PrismaClient, realmId: string) {
   ]).then(([layers, labels]) => ({ layers, labels }));
 }
 
-function loadScenePlaces(db: PrismaClient, realmId: string, focusCountryId: string | null) {
+async function loadScenePlaces(
+  db: PrismaClient,
+  realmId: string,
+  focusCountryId: string | null
+) {
+  // Draft realms hold no Country rows; resolve their source realm so draft previews still show subdivisions & cities.
+  const placeRealmId = await resolveSourceRealmIdForDraft(db, realmId);
   const where = focusCountryId
     ? { countryId: focusCountryId, status: "approved" }
-    : { country: { realmId }, status: "approved" };
-  return Promise.all([
+    : { country: { realmId: placeRealmId }, status: "approved" };
+  const [subs, cities] = await Promise.all([
     db.subdivision.findMany({
       where,
-      take: 1500,
+      orderBy: { id: "asc" },
+      take: 5000,
       select: { name: true, color: true, geometry: true },
     }),
     db.city.findMany({
       where,
-      orderBy: [{ isNationalCapital: "desc" }, { population: "desc" }],
+      orderBy: [{ isNationalCapital: "desc" }, { population: "desc" }, { id: "asc" }],
       take: 80,
       select: { name: true, coordinates: true, isNationalCapital: true },
     }),
-  ]).then(([subs, cities]) => ({ subs, cities }));
+  ]);
+  return { subs, cities };
 }
 
 type SceneLayers = Awaited<ReturnType<typeof loadSceneLayers>>;
@@ -380,8 +494,23 @@ export async function renderRealmMap(
   const sceneKey = `${realmId}:${realm?.mapVersion ?? 0}`;
   const focus = clamped.focusCountryId ?? null;
   const needsPlaces = needsSubs || needsCities;
+  const narrowBBox = isNarrowBBox(clamped.bbox) ? clamped.bbox : null;
+  const postgisLayers = narrowBBox
+    ? await tryLoadBBoxLayersPostgis(db, realmId, [...neededLayerTypes], narrowBBox, template)
+    : null;
+
   const [sceneLayers, scenePlaces] = await Promise.all([
-    layerSceneCache.get(sceneKey, () => loadSceneLayers(db, realmId)),
+    postgisLayers
+      ? (needsLabels
+          ? db.mapLabel
+              .findMany({
+                where: { realmId, countryId: null, status: "approved" },
+                take: 100,
+                select: { text: true, coordinates: true, fontSize: true },
+              })
+              .then((labels) => ({ layers: postgisLayers, labels }))
+          : Promise.resolve({ layers: postgisLayers, labels: [] }))
+      : layerSceneCache.get(sceneKey, () => loadSceneLayers(db, realmId)),
     needsPlaces
       ? placeSceneCache.get(`${sceneKey}:${focus ?? "*"}`, () => loadScenePlaces(db, realmId, focus))
       : Promise.resolve<ScenePlaces>({ subs: [], cities: [] }),
@@ -395,6 +524,9 @@ export async function renderRealmMap(
   const layers: RenderLayerFeature[] = rawLayers.flatMap((row) => {
     const geometry = asGeometry(row.geometry);
     if (!geometry) return [];
+    if (narrowBBox && !postgisLayers && !geometryIntersectsBBox(geometry, narrowBBox)) {
+      return [];
+    }
     const props = (row.properties && typeof row.properties === "object" && !Array.isArray(row.properties)
       ? row.properties
       : {}) as Record<string, unknown>;
@@ -429,7 +561,9 @@ export async function renderRealmMap(
 
   const subdivisions = rawSubs.flatMap((s) => {
     const geometry = asGeometry(s.geometry);
-    return geometry ? [{ name: s.name, fill: s.color, geometry }] : [];
+    if (!geometry) return [];
+    if (narrowBBox && !geometryIntersectsBBox(geometry, narrowBBox)) return [];
+    return [{ name: s.name, fill: s.color, geometry }];
   });
 
   const cities: RenderCityFeature[] = rawCities.flatMap((c) => {
@@ -459,6 +593,7 @@ export async function renderRealmMap(
     style,
     bbox: clamped.bbox,
     highlightFeatureId: clamped.highlightFeatureId,
+    highlightFeatureIds: clamped.highlightFeatureIds,
     locatorMode: clamped.locatorMode,
     title: clamped.title,
     subtitle: clamped.subtitle,
@@ -499,22 +634,39 @@ export async function renderNationAutoMap(
     select: { id: true, name: true },
   });
 
-  const targetLayer = await db.mapLayer.findFirst({
+  const targetLayers = await db.mapLayer.findMany({
     where: {
       realmId,
       layerType: "political",
       isActive: true,
       ...(country ? { countryId: country.id } : { featureId: nationRef }),
     },
-    select: { featureId: true, displayName: true, countryId: true, geometry: true },
+    orderBy: { featureId: "asc" },
+    select: {
+      featureId: true,
+      displayName: true,
+      countryId: true,
+      ...(kind === "detail" ? { geometry: true } : {}),
+    },
   });
-  if (!targetLayer) return null;
+  if (targetLayers.length === 0) return null;
 
-  const geom = asGeometry(targetLayer.geometry);
+  const primary = targetLayers[0]!;
+  const highlightFeatureIds = targetLayers.map((l) => l.featureId);
+  const geoms =
+    kind === "detail"
+      ? targetLayers
+          .map((l) => asGeometry((l as { geometry?: Prisma.JsonValue }).geometry))
+          .filter((g): g is Geometry => g !== null)
+      : [];
+
   let detailBBox: [number, number, number, number] | null = null;
-  if (kind === "detail" && geom) {
+  if (kind === "detail" && geoms.length > 0) {
     try {
-      const b = turfBBox({ type: "Feature", properties: {}, geometry: geom });
+      const b = turfBBox({
+        type: "FeatureCollection",
+        features: geoms.map((geometry) => ({ type: "Feature" as const, properties: {}, geometry })),
+      });
       if (b.every(Number.isFinite) && b[2] > b[0] && b[3] > b[1]) {
         detailBBox = [b[0], b[1], b[2], b[3]];
       }
@@ -529,9 +681,10 @@ export async function renderNationAutoMap(
     dpi: 150,
     styleId: options.styleId,
     bbox: detailBBox,
-    highlightFeatureId: targetLayer.featureId,
+    highlightFeatureId: primary.featureId,
+    highlightFeatureIds,
     locatorMode: kind === "locator",
-    focusCountryId: targetLayer.countryId ?? country?.id ?? null,
-    title: kind === "detail" ? (country?.name ?? targetLayer.displayName ?? targetLayer.featureId) : undefined,
+    focusCountryId: primary.countryId ?? country?.id ?? null,
+    title: kind === "detail" ? (country?.name ?? primary.displayName ?? primary.featureId) : undefined,
   });
 }

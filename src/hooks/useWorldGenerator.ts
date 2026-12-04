@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FeatureCollection, Point } from "geojson";
+import type { ContinentPatchInput, ContinentPatchResult } from "~/lib/worldgen/continent-patch";
 import type { DiagnosticKind } from "~/lib/worldgen/diagnostics";
 import type { WorldMeasures } from "~/lib/worldgen/measure-world";
 import type { PngWidth } from "~/lib/worldgen/render-png";
@@ -52,6 +53,8 @@ export interface WorldGenerator extends WorldGenView {
    * replaces the worker mid-render loses it.
    */
   renderPng(width: PngWidth, politics: boolean): Promise<Blob>;
+  /** Generates a region-scoped continent or terrain patch asynchronously inside the worker. */
+  generateContinentPatch(input: ContinentPatchInput): Promise<ContinentPatchResult>;
 }
 
 const noWorld = <T>(): Promise<T> => Promise.reject(new Error("There is no world to draw"));
@@ -99,6 +102,14 @@ export function useWorldGenerator(createWorker: WorldWorkerFactory): WorldGenera
     (width, politics) => session.current?.renderPng(width, politics) ?? noWorld(),
     []
   );
+  const generateContinentPatch = useCallback<WorldGenerator["generateContinentPatch"]>(
+    (input) => {
+      if (!mounted.current) return Promise.reject(new Error("The world generator was disposed"));
+      session.current ??= new WorldGenSession(createWorker, setView);
+      return session.current.generateContinentPatch(input);
+    },
+    [createWorker]
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -109,5 +120,15 @@ export function useWorldGenerator(createWorker: WorldWorkerFactory): WorldGenera
     };
   }, []);
 
-  return { ...view, generate, cancel, reset, diagnostic, nationSeeds, measure, renderPng };
+  return {
+    ...view,
+    generate,
+    cancel,
+    reset,
+    diagnostic,
+    nationSeeds,
+    measure,
+    renderPng,
+    generateContinentPatch,
+  };
 }

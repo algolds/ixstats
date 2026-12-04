@@ -2,7 +2,8 @@
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { useNotify } from "~/hooks/useNotify";
 import {
   DiceFive as Dice5,
@@ -13,32 +14,107 @@ import {
 } from "iconoir-react";
 import { generateProvinces } from "~/lib/maps/province-generator";
 import { api } from "~/trpc/react";
+import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import type { Polygon, MultiPolygon } from "geojson";
 import { Slider } from "~/components/ui/slider";
 import { Card } from "~/components/ui/card";
+import { EMPTY_FC, collection, upsertGeoJSONLayers } from "../utils/map-helpers";
+import type { SourcelessLayer } from "../utils/map-helpers";
+
+const PREVIEW_SOURCE_ID = "editor-province-gen-preview";
+const PREVIEW_LAYERS: SourcelessLayer[] = [
+  {
+    id: "editor-province-gen-preview-fill",
+    type: "fill",
+    paint: {
+      "fill-color": "#7c3aed",
+      "fill-opacity": 0.18,
+    },
+  },
+  {
+    id: "editor-province-gen-preview-stroke",
+    type: "line",
+    paint: {
+      "line-color": "#7c3aed",
+      "line-width": 2,
+      "line-dasharray": [3, 2],
+      "line-opacity": 0.9,
+    },
+  },
+];
+
+function clearPreviewLayer(map: MapLibreMap | null | undefined) {
+  if (!map) return;
+  try {
+    for (const layer of PREVIEW_LAYERS) {
+      if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+    }
+    if (map.getSource(PREVIEW_SOURCE_ID)) map.removeSource(PREVIEW_SOURCE_ID);
+  } catch {
+    // Map style may already be torn down.
+  }
+}
 
 interface ProvinceGeneratorPanelProps {
   countryGeometry: Polygon | MultiPolygon | null;
   countryId: string;
   onClose: () => void;
+  map?: MapLibreMap | null;
 }
 
 export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel({
   countryGeometry,
   countryId,
   onClose,
+  map: mapProp,
 }: ProvinceGeneratorPanelProps) {
   const notify = useNotify();
+  const utils = api.useUtils();
+  const previewMap = mapProp ?? null;
   const [count, setCount] = useState(10);
   const [seed, setSeed] = useState(42);
   const [names, setNames] = useState("");
   const [cells, setCells] = useState<(Polygon | MultiPolygon)[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Render generated Voronoi province cells live on the active map canvas before committing.
+  useEffect(() => {
+    if (!previewMap) return;
+    if (!cells || cells.length === 0) {
+      if (previewMap.getSource?.(PREVIEW_SOURCE_ID)) {
+        upsertGeoJSONLayers(previewMap, PREVIEW_SOURCE_ID, EMPTY_FC, PREVIEW_LAYERS);
+      }
+      return;
+    }
+    const parsedNames = names
+      .split("\n")
+      .map((n) => n.trim())
+      .filter(Boolean);
+    const fc = collection(
+      cells.map((geometry, idx) => ({
+        type: "Feature" as const,
+        geometry,
+        properties: { name: parsedNames[idx] || `Province ${idx + 1}` },
+      }))
+    );
+    try {
+      upsertGeoJSONLayers(previewMap, PREVIEW_SOURCE_ID, fc, PREVIEW_LAYERS);
+    } catch {
+      // Style may not be loaded yet; next update or styledata will render it.
+    }
+    return () => {
+      clearPreviewLayer(previewMap);
+    };
+  }, [previewMap, cells, names]);
+
   const commitMutation = api.geoFeatures.commitGeneratedSubdivisions.useMutation({
     onSuccess: (data) => {
       setCells(null);
       setError(null);
+      invalidateMapViews(utils, { list: true });
+      void utils.geoCore.getCountryFeatures.invalidate();
+      void utils.geoEditor.mapHistory.invalidate();
+      void utils.geoEditor.mapUndoState.invalidate();
       notify.success(
         `Created ${data.created} subdivisions (${data.skipped} skipped, ${data.totalCells} total cells).`
       );

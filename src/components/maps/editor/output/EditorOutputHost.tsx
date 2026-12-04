@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import dynamic from "next/dynamic";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
-import { MapOutputSheet, type OutputSheetTab } from "./MapOutputSheet";
+import type { OutputSheetTab } from "./MapOutputSheet";
+
+const MapOutputSheet = dynamic(
+  () => import("./MapOutputSheet").then((m) => m.MapOutputSheet),
+  { ssr: false }
+);
 
 interface UseEditorOutputOptions {
   map: MapLibreMap | null | undefined;
@@ -36,7 +42,7 @@ export function useEditorOutput({ map, canEdit, selectedNation }: UseEditorOutpu
     return [w, s, e, n];
   }, [map]);
 
-  const sheet = (
+  const sheet = open ? (
     <MapOutputSheet
       open={open}
       onOpenChange={setOpen}
@@ -46,7 +52,7 @@ export function useEditorOutput({ map, canEdit, selectedNation }: UseEditorOutpu
       selectedNation={selectedNation}
       getCurrentBBox={getCurrentBBox}
     />
-  );
+  ) : null;
 
   return { openSheet, sheet };
 }

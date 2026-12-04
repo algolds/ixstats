@@ -14,9 +14,12 @@
  * src/tests/lib/worldgen/worker/world-runner-queries.test.ts
  */
 import { ATLAS_ENGINE_VERSION } from "~/lib/buildVersion";
+import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import { encodeWorldBundle, worldGenParamsSchema } from "~/lib/maps/import/world-bundle";
 import { parseWorldBundle } from "~/lib/maps/import/world-bundle.node";
+import { generateContinentPatch } from "~/lib/worldgen/continent-patch";
 import type { LandMaskLayers } from "~/lib/worldgen/land-mask";
+import { hasRealmBorders, hasRealmLand } from "~/lib/worldgen/realm-land-mask";
 import { applyBlock } from "~/lib/worldgen/studio-apply";
 import { PARAM_RANGES } from "~/lib/worldgen/studio-fields";
 import { generateWorld, generateWorldStaged } from "~/lib/worldgen/v2";
@@ -41,9 +44,12 @@ import {
   type WorldRecipe,
 } from "~/lib/worldgen/world-draft-recipe";
 import { FACTORY_PRESETS, type WorldPresetOption } from "~/lib/worldgen/world-presets";
+import { WorldGenSession } from "~/lib/worldgen/worker/world-gen-session";
 import type {
   WorldGenerateRequest,
   WorldGenResult,
+  WorldWorkerFactory,
+  WorldWorkerRequest,
   WorldWorkerResponse,
 } from "~/lib/worldgen/worker/world-messages";
 import { createWorldRunner } from "~/lib/worldgen/worker/world-runner";
@@ -449,5 +455,164 @@ describe("the layers' zip", () => {
   it("refuses a name that is empty or twice in the archive", () => {
     expect(() => zipStore([file("", "x")])).toThrow(/name/i);
     expect(() => zipStore([file("a", "x"), file("a", "y")])).toThrow(/twice/i);
+  });
+});
+
+describe("Plan 474: background-only Fit, continent patches, and worker session recovery", () => {
+  const boxPoly = (x0: number, y0: number, x1: number, y1: number) => ({
+    type: "Polygon" as const,
+    coordinates: [
+      [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+        [x0, y0],
+      ],
+    ],
+  });
+
+  it("treats a background-only realm as having land (hasRealmLand) without borders (hasRealmBorders)", () => {
+    const bgOnly: LandMaskLayers = {
+      background: {
+        type: "FeatureCollection",
+        features: [{ type: "Feature", properties: {}, geometry: boxPoly(-30, -15, 30, 15) }],
+      },
+    };
+    expect(hasRealmLand(bgOnly)).toBe(true);
+    expect(hasRealmBorders(bgOnly)).toBe(false);
+    expect(hasRealmLand({})).toBe(false);
+  });
+
+  it("generates a canonical UPG v2 continent patch clipped to areaPolygon and excluding excludePolygons", () => {
+    const area = boxPoly(30, -15, 70, 20);
+    const exclude = boxPoly(30, -15, 42, 0);
+    const patch = generateContinentPatch({
+      areaPolygon: area,
+      mode: "new-continent",
+      excludePolygons: [exclude],
+      params: {
+        seed: 777,
+        reliefStrength: 0.7,
+        mountainChains: 2,
+        includeClimate: true,
+        includeRivers: true,
+        includeLakes: true,
+        cellCount: 2500,
+      },
+    });
+    expect(patch.layers.background.features.length).toBeGreaterThan(0);
+    expect(patch.layers.altitudes.features.length).toBeGreaterThan(0);
+    const validZoneIds = new Set(ELEVATION_ZONES.map((z) => z.zoneId));
+    for (const feat of patch.layers.altitudes.features) {
+      const zone = String(feat.properties?.zone ?? "");
+      expect(validZoneIds.has(zone)).toBe(true);
+    }
+  });
+
+  it("WorldGenSession recovers transparently after cancel() and does not poison maskKeySent on failed runs", async () => {
+    let workerCreations = 0;
+    let failFirstMask = true;
+    const postedByWorker: WorldWorkerRequest[][] = [];
+
+    const createWorker: WorldWorkerFactory = (listener) => {
+      workerCreations++;
+      const log: WorldWorkerRequest[] = [];
+      postedByWorker.push(log);
+      let terminated = false;
+      const rgba = () => new Uint8ClampedArray(4);
+      return {
+        post: (msg: WorldWorkerRequest) => {
+          if (terminated) return;
+          log.push(msg);
+          queueMicrotask(() => {
+            if (terminated) return;
+            if (msg.type === "generate") {
+              if (msg.maskKey === "r1:1" && failFirstMask) {
+                failFirstMask = false;
+                listener.onMessage({
+                  type: "error",
+                  id: msg.id,
+                  message: "mask raster failed",
+                });
+                return;
+              }
+              listener.onMessage({
+                type: "result",
+                id: msg.id,
+                seed: msg.seed,
+                params: { ...DEFAULT_PARAMS, ...msg.params, seed: msg.seed },
+                layers: { background: '{"type":"FeatureCollection","features":[]}' },
+                slots: [],
+                cells: new Float32Array(0).buffer,
+                relief: {
+                  width: 1,
+                  height: 1,
+                  rgba: rgba().buffer,
+                  flat: { width: 1, height: 1, rgba: rgba().buffer },
+                },
+                stats: {
+                  landPct: 30,
+                  continentCount: 2,
+                  countryCount: 0,
+                  riverCount: 0,
+                  lakeCount: 0,
+                  baseline: null,
+                },
+                restartedAt: "mesh",
+                generationMs: 12,
+              } as WorldWorkerResponse);
+            } else if (msg.type === "measure") {
+              listener.onMessage({
+                type: "measure-result",
+                requestId: msg.requestId,
+                world: msg.world,
+                measures: { landPct: 30 } as never,
+              });
+            }
+          });
+        },
+        terminate: () => {
+          terminated = true;
+        },
+      };
+    };
+
+    let latestView = { state: "idle" as string, result: null as WorldGenResult | null };
+    const session = new WorldGenSession(createWorker, (view) => {
+      latestView = view;
+    });
+    const mask: LandMaskLayers = {
+      background: {
+        type: "FeatureCollection",
+        features: [{ type: "Feature", properties: {}, geometry: boxPoly(-10, -10, 10, 10) }],
+      },
+    };
+
+    // First masked generate fails -> maskKeySent must NOT be poisoned, so retry resends landMaskLayers
+    session.generate({}, 11, { landMaskLayers: mask, maskKey: "r1:1" });
+    await new Promise((r) => setTimeout(r, 15));
+    expect(latestView.state).toBe("error");
+
+    session.generate({}, 11, { landMaskLayers: mask, maskKey: "r1:1" });
+    await new Promise((r) => setTimeout(r, 15));
+    expect(latestView.state).toBe("ready");
+    const firstWorkerGens = postedByWorker[0]!.filter(
+      (m): m is WorldGenerateRequest => m.type === "generate"
+    );
+    expect(firstWorkerGens).toHaveLength(2);
+    expect(firstWorkerGens[1]?.landMaskLayers).toBeDefined();
+
+    // Now start a second run and cancel() it -> terminates worker, preserves prior ready result,
+    // and transparently rehydrates a fresh worker when measure() is called.
+    session.generate({}, 22);
+    session.cancel();
+    expect(latestView.state).toBe("ready");
+    expect(latestView.result?.seed).toBe(11);
+
+    const measured = await session.measure();
+    expect((measured as unknown as { landPct: number }).landPct).toBe(30);
+    expect(workerCreations).toBe(2);
+    session.dispose();
   });
 });

@@ -46,7 +46,11 @@ export function GenerateWorldOverlay({ map, onExit }: GenerateWorldOverlayProps)
 
   const allowed =
     !display ||
-    worldTabAvailable({ isWorldMode: true, canEdit: display.canEdit, isIxnay: display.isIxnay });
+    worldTabAvailable({
+      isWorldMode: true,
+      canEdit: display.canEdit && Boolean(display.mapPowers?.map_generate),
+      isIxnay: display.isIxnay,
+    });
 
   if (!allowed) {
     return (

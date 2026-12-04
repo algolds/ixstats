@@ -152,7 +152,9 @@ export function useWorldMapDataOverlays({
       "capitals-label",
       "capitals-star",
       "overlay-subdivisions-label",
-      "overlay-cities-label",
+      "overlay-cities-major-label",
+      "overlay-cities-medium-label",
+      "overlay-cities-minor-label",
       "overlay-pois-label",
     ];
 

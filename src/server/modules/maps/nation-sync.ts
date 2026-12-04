@@ -192,6 +192,9 @@ export async function syncNationIdentityFromMap(
 
       await db.$transaction(async (tx) => {
         // Defer live Country / NationalIdentity writes while editing inside a private map_draft realm.
+        if (inDraft && normalizedFlag !== undefined) {
+          throw new Error("Flag changes must be made on the live map, not inside a draft");
+        }
         if (!inDraft && layer.country) {
           if (trimmedName && trimmedName !== layer.country.name) {
             const renamed = await renameCountryInTx(
@@ -221,14 +224,19 @@ export async function syncNationIdentityFromMap(
         });
 
         // If the country owns additional political shapes in the same realm, keep their colour/name synced too
-        if (input.fillColor && siblingLayers.length > 0) {
+        if ((input.fillColor || trimmedName) && siblingLayers.length > 0) {
           for (const sib of siblingLayers) {
-            const sibProps = asProps(sib.properties);
-            sibProps.fill = input.fillColor;
-            sibProps._fillColor = input.fillColor;
+            const sibData: Prisma.MapLayerUpdateInput = {};
+            if (trimmedName) sibData.displayName = finalName;
+            if (input.fillColor) {
+              const sibProps = asProps(sib.properties);
+              sibProps.fill = input.fillColor;
+              sibProps._fillColor = input.fillColor;
+              sibData.properties = sibProps as Prisma.InputJsonValue;
+            }
             await tx.mapLayer.update({
               where: { id: sib.id },
-              data: { properties: sibProps as Prisma.InputJsonValue },
+              data: sibData,
             });
           }
         }

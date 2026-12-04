@@ -9,7 +9,6 @@ import { randomBytes } from "crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
-import { syncMeasuredFactsToCountry } from "./measured-facts";
 import {
   applySnapshotToRealm,
   captureRealmSnapshot,
@@ -320,6 +319,28 @@ export async function publishDraft(
       kind: "draft-published",
       summary: `Published draft "${draft.name}"`,
       liveReadAt,
+      expectedLiveCounts: {
+        activeLayers: live.layers.length,
+        labels: live.labels.length,
+        rivers: live.realmRivers?.length ?? 0,
+        lakes: live.realmLakes?.length ?? 0,
+        routes: live.realmRoutes?.length ?? 0,
+      },
+      // Mark the draft published inside the same transaction so a post-commit failure can never wedge it in "publishing".
+      onBeforeCommit: async (tx, changeId) => {
+        await tx.mapDraft.update({
+          where: { id: draft.id },
+          data: {
+            status: "published",
+            publishedAt: new Date(),
+            publishedBy: userId,
+            publishChangeId: changeId,
+            previewScope: "off",
+            previewToken: null,
+            baseSnapshot: {},
+          },
+        });
+      },
     });
   } catch (err) {
     // Release the claim if merge/apply failed so the editor can retry cleanly.
@@ -332,28 +353,6 @@ export async function publishDraft(
         .catch(() => undefined);
     }
     throw err;
-  }
-
-  await db.mapDraft.update({
-    where: { id: draft.id },
-    data: {
-      status: "published",
-      publishedAt: new Date(),
-      publishedBy: userId,
-      publishChangeId: applied.changeId,
-      previewScope: "off",
-      previewToken: null,
-      baseSnapshot: {},
-    },
-  });
-
-  // Deferred live side-effects (measured facts in "map" mode) run once on publish for touched nations.
-  if (typeof db.country?.findUnique === "function") {
-    for (const cid of applied.countryIds) {
-      await syncMeasuredFactsToCountry(db, cid).catch((err) => {
-        console.error(`[map-drafts] syncMeasuredFactsToCountry failed for ${cid}:`, err);
-      });
-    }
   }
 
   await cleanupAfterSuccess(db, draft.draftRealmId);

@@ -51,11 +51,13 @@ export interface WorldApplyRegionProps {
 }
 
 /** Why the realm can't take a world now (its claims, its status), or null when it can. */
-function lockBlock(lock: WorldLock): string | null {
+function lockBlock(lock: WorldLock, hasPhysicalLayerChoice: boolean): string | null {
   if (lock.phase === "loading") return "Checking the realm's claims.";
   if (lock.phase === "failed") return "Claims could not be checked, so using a world is off.";
   if (lock.status.lockReason === "archived") return "This realm is archived.";
-  if (lock.status.lockReason === "claims") return "Claims on this realm's nations lock its world.";
+  if (lock.status.lockReason === "claims" && !hasPhysicalLayerChoice) {
+    return "Claims on this realm's nations lock its world.";
+  }
   return null;
 }
 
@@ -84,7 +86,7 @@ export function WorldApplyRegion(props: WorldApplyRegionProps) {
     onApplied: onDiscardDraft,
     layers,
   });
-  const lockedBy = lockBlock(lock);
+  const lockedBy = lockBlock(lock, Boolean(layers && layers.length > 0 && source === "realm-map"));
   const reviewOutdated =
     view.stage === "review" && (view.outdated || view.mapMoved || generating || stale);
   const blocked = lockedBy ?? draftBlock(props);

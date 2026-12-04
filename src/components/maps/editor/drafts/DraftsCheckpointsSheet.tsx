@@ -99,9 +99,13 @@ function DraftsTab({
   });
 
   const discard = api.geoEditor.discardDraft.useMutation({
-    onSuccess: () => {
+    onSuccess: (_res, vars) => {
       void utils.geoEditor.listDrafts.invalidate();
       notify.success("Draft discarded");
+      const discarded = drafts.find((d) => d.id === vars.draftId);
+      if (discarded && discarded.draftSlug === activeDraftSlug && realm) {
+        onOpenDraft(realm);
+      }
     },
     onError: (err) => notify.error("Could not discard draft", err.message),
   });
@@ -357,8 +361,21 @@ function CheckpointsTab({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Delete checkpoint ${cp.name}`}
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate({ realm, checkpointId: cp.id })}
+                      disabled={remove.isPending || !canRestoreCheckpoint}
+                      title={
+                        canRestoreCheckpoint
+                          ? undefined
+                          : "Only the realm founder or officers with Restore checkpoints can delete checkpoints"
+                      }
+                      onClick={async () => {
+                        const ok = await confirmEditorAction({
+                          title: `Delete checkpoint “${cp.name}”?`,
+                          description: "This permanently removes the saved snapshot.",
+                          confirmLabel: "Delete checkpoint",
+                          destructive: true,
+                        });
+                        if (ok) remove.mutate({ realm, checkpointId: cp.id });
+                      }}
                     >
                       <Trash className="size-3.5" aria-hidden />
                     </Button>

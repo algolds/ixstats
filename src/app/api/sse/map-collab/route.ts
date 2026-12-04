@@ -13,6 +13,7 @@ import {
   type RealmActor,
 } from "~/server/modules/realms";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { resolveSourceRealmIdForDraft } from "~/server/modules/maps/map-draft-guard";
 import { createStreamLimiter } from "../map-updates/connection-limit";
 
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ const collabStreams = createStreamLimiter(200, 4);
 
 async function authorizeCollabViewer(realmParam: string | null): Promise<{
   realmId: string;
+  notesRealmId: string;
   canReceiveNotes: boolean;
 } | null> {
   const { userId } = await auth();
@@ -47,7 +49,8 @@ async function authorizeCollabViewer(realmParam: string | null): Promise<{
 
   const access = await realmMapAccess(db, actor, realmId);
   if (access.canEdit) {
-    return { realmId, canReceiveNotes: true };
+    const notesRealmId = await resolveSourceRealmIdForDraft(db, realmId);
+    return { realmId, notesRealmId, canReceiveNotes: true };
   }
   const ownsNationInRealm =
     user.country?.realmId === realmId ||
@@ -58,7 +61,7 @@ async function authorizeCollabViewer(realmParam: string | null): Promise<{
       })
     );
   if (!ownsNationInRealm) return null;
-  return { realmId, canReceiveNotes: false };
+  return { realmId, notesRealmId: realmId, canReceiveNotes: false };
 }
 
 export async function GET(request: NextRequest) {
@@ -79,7 +82,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { realmId, canReceiveNotes } = authorized;
+  const { realmId, notesRealmId, canReceiveNotes } = authorized;
   const signal = request.signal;
   const encoder = new TextEncoder();
   let closed = false;
@@ -87,29 +90,31 @@ export async function GET(request: NextRequest) {
 
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue(
-        encoder.encode(`event: connected\ndata: ${JSON.stringify({ ok: true, realmId })}\n\n`)
-      );
+      const safeEnqueue = (chunk: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          cleanup();
+        }
+      };
+
+      safeEnqueue(`event: connected\ndata: ${JSON.stringify({ ok: true, realmId })}\n\n`);
 
       const unsubPresence = mapUpdateBus.subscribePresence((event) => {
         if (closed || event.realmId !== realmId) return;
-        controller.enqueue(
-          encoder.encode(`event: editor_presence\ndata: ${JSON.stringify(event)}\n\n`)
-        );
+        safeEnqueue(`event: editor_presence\ndata: ${JSON.stringify(event)}\n\n`);
       });
 
       const unsubNotes = canReceiveNotes
         ? mapUpdateBus.subscribeNotes((event) => {
-            if (closed || event.realmId !== realmId) return;
-            controller.enqueue(
-              encoder.encode(`event: map_notes_changed\ndata: ${JSON.stringify(event)}\n\n`)
-            );
+            if (closed || (event.realmId !== realmId && event.realmId !== notesRealmId)) return;
+            safeEnqueue(`event: map_notes_changed\ndata: ${JSON.stringify(event)}\n\n`);
           })
         : () => undefined;
 
       const keepalive = setInterval(() => {
-        if (closed) return;
-        controller.enqueue(encoder.encode(`: keepalive\n\n`));
+        safeEnqueue(`: keepalive\n\n`);
       }, KEEPALIVE_INTERVAL);
 
       cleanup = () => {

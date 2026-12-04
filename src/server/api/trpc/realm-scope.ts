@@ -62,7 +62,7 @@ export async function realmWhere(
 /**
  * The realm a world-mode map editor works in (`?realm=`, else the viewer's realm), once the caller may edit its
  * map: site admins anywhere, a realm's founder and its officers holding the `map` power in that realm only
- * (`canEditRealmMap`). Throws FORBIDDEN otherwise, so Ixnay stays admin-only.
+ * (`canEditRealmMap`). Explicit unknown slugs throw NOT_FOUND rather than falling back to Ixnay.
  */
 export async function editableMapRealmId(
   ctx: {
@@ -71,7 +71,9 @@ export async function editableMapRealmId(
   },
   realmSlug?: string
 ): Promise<string> {
-  const realmId = await viewerRealmId(ctx, realmSlug);
+  const realmId = realmSlug
+    ? await mutationRealmId(ctx, realmSlug)
+    : await viewerRealmId(ctx, undefined);
   const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
   const access = await realmMapAccess(ctx.db, actor, realmId);
   if (!access.canEdit) {
@@ -86,13 +88,16 @@ export async function editableMapRealmId(
 /**
  * Resolves the realm and enforces a specific granular map officer power (Batch 5).
  * Site admins and the realm founder pass automatically; officers must hold the named power.
+ * Explicit unknown slugs throw NOT_FOUND rather than falling back to Ixnay.
  */
 export async function requireMapPowerRealmId(
   ctx: Parameters<typeof editableMapRealmId>[0],
   realmSlug: string | undefined,
   power: MapOfficerPower
 ): Promise<string> {
-  const realmId = await viewerRealmId(ctx, realmSlug);
+  const realmId = realmSlug
+    ? await mutationRealmId(ctx, realmSlug)
+    : await viewerRealmId(ctx, undefined);
   const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
   const access = await realmMapAccess(ctx.db, actor, realmId);
   const allowed = access.mapPowers ? access.mapPowers[power] : access.canEdit;

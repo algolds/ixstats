@@ -71,11 +71,14 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
   const inDraft = !!draft;
   const selectedKind = selectionKindOf(state);
   const selectionKind = inDraft && selectedKind === "region" ? null : selectedKind;
-  // World mode runs on the world map without an interior EditorMap canvas, so nation-interior tools
-  // (regions, cities/POIs/peaks, rivers/lakes/routes, ruler, lasso) belong in the nation editor.
-  const hasInteriorCanvas = !state.isWorldMode;
+  // World Mode mounts InteriorMapBridge directly on the shared world map, so interior tools
+  // (regions, cities/POIs/peaks, rivers/lakes/routes, measure, lasso) work in both editors.
+  const hasInteriorCanvas = true;
   const hasNation =
-    !inDraft && hasInteriorCanvas && !state.toolsDisabled;
+    !inDraft &&
+    hasInteriorCanvas &&
+    !state.toolsDisabled &&
+    (!state.isWorldMode || Boolean(state.activeCountryId));
   const ctx: SlotContext = {
     selectionKind,
     hasNation,
@@ -151,6 +154,9 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
       }
       if (inDraft && (slot === "region" || slot === "place" || slot === "water")) {
         return "Regions and places are edited on the live map, not in a draft";
+      }
+      if (state.isWorldMode && state.isUnclaimed && (slot === "region" || slot === "place" || slot === "water")) {
+        return "Claim or link this shape to a nation first";
       }
       if (slot === "shape") return "Select a nation or region first";
       return slot === "region" || slot === "place" || slot === "water" ? "Select a nation first" : undefined;

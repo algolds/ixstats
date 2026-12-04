@@ -21,6 +21,7 @@ import {
   POINT_LAYERS,
   RIVER_LINE_LAYERS,
   SUBDIVISION_SOURCE_OPTIONS,
+  interactionSources,
   subdivisionLayers,
 } from "../utils/editor-layer-specs";
 import { useMapOverlayLayers } from "./useMapOverlayLayers";
@@ -50,6 +51,12 @@ interface UseMapLayersProps {
   showEmptyRegions?: boolean;
   lassoGeometry?: Polygon | MultiPolygon | null;
   rulerPoints?: [number, number][];
+  /**
+   * True when attaching directly to the shared IxWorldMap instance in World Mode.
+   * Skips world context / decorative tile / non-player mask layers and cleans up
+   * editor-* layers and sources on unmount.
+   */
+  sharedWorldMap?: boolean;
 }
 
 /** Layers-panel toggle that hides each feature type ("route" is drawn by TransportOverlay). */
@@ -84,6 +91,48 @@ const BORDER_LAYER_IDS = [
   "editor-country-stroke",
   "editor-nonplayer-mask-fill",
 ];
+
+const STATIC_EDITOR_SOURCES = [
+  "editor-country-boundary",
+  "editor-nonplayer-mask",
+  "editor-grid",
+  "editor-points-ghost",
+  "editor-points",
+  "editor-lines",
+  "editor-subdivisions",
+  "editor-pending-point",
+  "editor-route-line",
+  "editor-route-points",
+  "editor-route-midpoint-labels",
+  "editor-gaps",
+  "editor-empty-subdivisions",
+  "editor-lasso",
+  "editor-ruler",
+  "editor-snap-guide",
+] as const;
+
+export function cleanupEditorOverlayLayers(map: MapLibreMap) {
+  try {
+    const sourceIds = new Set<string>([
+      ...STATIC_EDITOR_SOURCES,
+      ...interactionSources().map(([sourceId]) => sourceId),
+    ]);
+    const styleLayers = map.getStyle()?.layers ?? [];
+    for (let i = styleLayers.length - 1; i >= 0; i--) {
+      const layer = styleLayers[i];
+      if (!layer) continue;
+      const layerSource = "source" in layer && typeof layer.source === "string" ? layer.source : "";
+      if (sourceIds.has(layerSource) && map.getLayer(layer.id)) {
+        map.removeLayer(layer.id);
+      }
+    }
+    for (const sourceId of sourceIds) {
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+    }
+  } catch {
+    // Map may already be destroyed or its style unloaded during teardown.
+  }
+}
 
 const polygonal = (g: unknown) => /^(Multi)?Polygon$/.test((g as { type?: string })?.type ?? "");
 const linear = (g: unknown) => /^(Multi)?LineString$/.test((g as { type?: string })?.type ?? "");
@@ -178,6 +227,7 @@ export function useMapLayers({
   showEmptyRegions,
   lassoGeometry,
   rulerPoints,
+  sharedWorldMap = false,
 }: UseMapLayersProps) {
   const layerVisibilityRef = useRef(layerVisibility);
   // oxlint-disable-next-line -- latest-value ref read inside the keyed effects
@@ -189,15 +239,21 @@ export function useMapLayers({
   const visibilityKey = recordKey(layerVisibility, (v) => (v ? "1" : "0"));
   const opacityKey = recordKey(layerOpacity, String);
 
-  useWorldContextLayers(map, isLoaded, worldMapLayers, theme);
-  // Terrain from the same vector tiles as /maps. This map is the country editor's, which edits the
-  // viewer's own nation, so it shows the viewer's realm (the server resolves it when none is named).
-  useDecorativeTiles(map, isLoaded, useRealmMapVersion().mapVersion);
+  useWorldContextLayers(sharedWorldMap ? null : map, isLoaded, worldMapLayers, theme);
+  // Terrain from the same vector tiles as /maps. Only owned by the standalone nation editor map;
+  // in World Mode IxWorldMap already owns the base world layers and decorative tiles.
+  useDecorativeTiles(sharedWorldMap ? null : map, isLoaded, useRealmMapVersion().mapVersion);
 
-  // Country boundary and the dimmed non-player mask around it.
+  // Country boundary and (in standalone country editor) the dimmed non-player mask around it.
   useEffect(() => {
-    if (!map || !isLoaded || !countryGeometry) return;
+    if (!map || !isLoaded) return;
     const sourceId = "editor-country-boundary";
+    if (!countryGeometry) {
+      if (sharedWorldMap && map.getSource(sourceId)) {
+        upsertGeoJSONLayers(map, sourceId, EMPTY_FC, COUNTRY_BOUNDARY_LAYERS);
+      }
+      return;
+    }
     const isFirstAdd = !map.getSource(sourceId);
     upsertGeoJSONLayers(
       map,
@@ -205,7 +261,7 @@ export function useMapLayers({
       collection([{ type: "Feature", geometry: countryGeometry as Geometry, properties: {} }]),
       COUNTRY_BOUNDARY_LAYERS
     );
-    if (isFirstAdd && !map.getSource("editor-nonplayer-mask")) {
+    if (!sharedWorldMap && isFirstAdd && !map.getSource("editor-nonplayer-mask")) {
       upsertGeoJSONLayers(
         map,
         "editor-nonplayer-mask",
@@ -214,7 +270,15 @@ export function useMapLayers({
       );
     }
     // oxlint-disable-next-line
-  }, [map, isLoaded, countryGeometry, countryColor, theme]);
+  }, [map, isLoaded, countryGeometry, countryColor, theme, sharedWorldMap]);
+
+  // Clean up editor-* overlays when detaching from the shared IxWorldMap instance.
+  useEffect(() => {
+    if (!sharedWorldMap || !map) return;
+    return () => {
+      cleanupEditorOverlayLayers(map);
+    };
+  }, [map, sharedWorldMap]);
 
   // Layers panel "Country Border" eye toggle.
   useEffect(() => {

@@ -29,7 +29,7 @@ import {
   syncMeasuredFactsToCountry,
 } from "~/server/modules/maps/measured-facts";
 import { autoMatchRealmWikiLinks } from "~/server/modules/maps/wiki-link-sync";
-import { exportWholeRealmGeoJson } from "~/server/modules/maps/whole-map-export";
+import { createWholeRealmGeoJsonStream } from "~/server/modules/maps/whole-map-export";
 
 jest.mock("~/server/shared/map-invalidation", () => ({
   invalidateRealmMap: jest.fn(async () => 2),
@@ -195,9 +195,10 @@ describe("Batch 5 two-way nation identity sync", () => {
       where: { countryId: "c1", layerType: "political", isActive: true },
       data: { displayName: "Newia" },
     });
-    // Primary + sibling shape both recoloured
+    // Primary + sibling shape both renamed and recoloured
     expect(mapLayerUpdates).toHaveLength(2);
     expect(mapLayerUpdates[1]?.data).toEqual({
+      displayName: "Newia",
       properties: { fill: "#2563eb", _fillColor: "#2563eb" },
     });
   });
@@ -386,6 +387,33 @@ describe("Batch 5 automatic Feature ↔ Wiki link sync & whole-map GeoJSON expor
     });
   });
 
+  it("does not double-scale stored MapLayer.areaSqKm on custom planet radii", async () => {
+    const db = {
+      country: {
+        findUnique: jest.fn(async () => ({
+          id: "c1",
+          name: "Aurelia",
+          realmId: "r_big",
+          landArea: 50000,
+          capital: null,
+        })),
+      },
+      realm: {
+        findUnique: jest.fn(async () => ({
+          settings: { map: { radiusKm: 12742, factsSource: "player" } },
+        })),
+      },
+      mapLayer: {
+        findMany: jest.fn(async () => [{ id: "ml1", areaSqKm: 50000, geometry: null }]),
+      },
+      subdivision: { findMany: jest.fn(async () => []) },
+      city: { findMany: jest.fn(async () => []) },
+      countryGeoProfile: { findUnique: jest.fn(async () => null) },
+    } as unknown as PrismaClient;
+    const facts = await computeCountryMeasuredFacts(db, "c1");
+    expect(facts?.measuredAreaSqKm).toBe(50000);
+  });
+
   it("exports nations, landmass, regions, cities, places, water, and labels as one GeoJSON FeatureCollection", async () => {
     const poly = {
       type: "Polygon",
@@ -394,62 +422,90 @@ describe("Batch 5 automatic Feature ↔ Wiki link sync & whole-map GeoJSON expor
     const db = {
       realm: { findUnique: jest.fn(async () => ({ slug: "aurelia", name: "Aurelia", mapVersion: 9 })) },
       mapLayer: {
-        findMany: jest.fn(async () => [
-          {
-            id: "ml-1",
-            layerType: "political",
-            featureId: "nat-1",
-            displayName: "Solaria",
-            countryId: "c1",
-            areaSqKm: 12000,
-            properties: { fill: "#2563eb" },
-            geometry: poly,
-            country: { name: "Solaria", slug: "solaria", flag: null, wikiPageTitle: "Solaria" },
-          },
-          {
-            id: "ml-bg",
-            layerType: "background",
-            featureId: "bg-1",
-            displayName: "Mainland",
-            countryId: null,
-            areaSqKm: null,
-            properties: {},
-            geometry: poly,
-            country: null,
-          },
+        groupBy: jest.fn(async () => [
+          { layerType: "political", _count: { _all: 1 } },
+          { layerType: "background", _count: { _all: 1 } },
         ]),
+        findMany: jest.fn(async ({ where }: { where?: { layerType?: { in?: string[] } } } = {}) => {
+          const all = [
+            {
+              id: "ml-1",
+              layerType: "political",
+              featureId: "nat-1",
+              displayName: "Solaria",
+              countryId: "c1",
+              areaSqKm: 12000,
+              properties: { fill: "#2563eb" },
+              geometry: poly,
+              country: { name: "Solaria", slug: "solaria", flag: null, wikiPageTitle: "Solaria" },
+            },
+            {
+              id: "ml-bg",
+              layerType: "background",
+              featureId: "bg-1",
+              displayName: "Mainland",
+              countryId: null,
+              areaSqKm: null,
+              properties: {},
+              geometry: poly,
+              country: null,
+            },
+          ];
+          const allowed = where?.layerType?.in;
+          return allowed ? all.filter((r) => allowed.includes(r.layerType)) : all;
+        }),
       },
       subdivision: {
+        count: jest.fn(async () => 1),
         findMany: jest.fn(async () => [
           { id: "sub-1", countryId: "c1", name: "North Reach", type: "province", level: 1, color: "#60a5fa", areaSqKm: 4000, population: 100000, geometry: poly },
         ]),
       },
       city: {
+        count: jest.fn(async () => 1),
         findMany: jest.fn(async () => [
           { id: "city-1", countryId: "c1", subdivisionId: "sub-1", name: "Solis", type: "city", population: 500000, isNationalCapital: true, isSubdivisionCapital: true, wikiPageTitle: "Solis", coordinates: [5, 5] },
         ]),
       },
       pointOfInterest: {
+        count: jest.fn(async () => 1),
         findMany: jest.fn(async () => [
           { id: "poi-1", countryId: "c1", subdivisionId: "sub-1", name: "Sun Citadel", category: "landmark", description: null, wikiPageTitle: null, coordinates: [6, 6] },
         ]),
       },
       namedRiver: {
+        count: jest.fn(async () => 1),
         findMany: jest.fn(async () => [
           { id: "riv-1", countryId: null, name: "Great River", lengthKm: 420, wikiPageTitle: "Great River", geometry: { type: "LineString", coordinates: [[1, 1], [8, 8]] } },
         ]),
       },
-      namedLake: { findMany: jest.fn(async () => []) },
+      namedLake: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
+      transportRoute: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
       mapLabel: {
+        count: jest.fn(async () => 1),
         findMany: jest.fn(async () => [
           { id: "lbl-1", countryId: null, text: "Aurelian Sea", labelType: "sea", fontSize: 16, color: "#1e293b", rotation: 0, coordinates: [-5, 5] },
         ]),
       },
     } as unknown as PrismaClient;
 
-    const exported = await exportWholeRealmGeoJson(db, "realm-1");
+    const exported = await createWholeRealmGeoJsonStream(db, "realm-1");
     expect(exported.filename).toBe("aurelia-whole-map.geojson");
-    expect(exported.counts).toEqual({
+    const reader = exported.stream.getReader();
+    const decoder = new TextDecoder();
+    let jsonText = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      jsonText += decoder.decode(value, { stream: true });
+    }
+    jsonText += decoder.decode();
+    const geojson = JSON.parse(jsonText) as {
+      type: string;
+      metadata: { counts: Record<string, number> };
+      features: Array<{ properties?: { collection?: string } }>;
+    };
+    expect(geojson.metadata.counts).toEqual({
       nations: 1,
       landmass: 1,
       regions: 1,
@@ -459,9 +515,9 @@ describe("Batch 5 automatic Feature ↔ Wiki link sync & whole-map GeoJSON expor
       labels: 1,
       total: 7,
     });
-    expect(exported.geojson.type).toBe("FeatureCollection");
-    expect(exported.geojson.features).toHaveLength(7);
-    expect(exported.geojson.features.map((f) => f.properties?.collection)).toEqual([
+    expect(geojson.type).toBe("FeatureCollection");
+    expect(geojson.features).toHaveLength(7);
+    expect(geojson.features.map((f) => f.properties?.collection)).toEqual([
       "nation",
       "landmass",
       "region",

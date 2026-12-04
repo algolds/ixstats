@@ -174,7 +174,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
 
   const {
     countryGeo,
-    geometryLoading,
     linkage,
     linkageLoading,
     features,
@@ -197,7 +196,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     toggleSelectId,
     clearMultiSelect,
     rulerPoints,
-    setRulerPoints,
     addRulerPoint,
     clearRuler,
     lassoTool,
@@ -389,7 +387,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     selectedIds,
     selectedFeature,
     showGaps,
-    setShowGaps,
     writer,
     afterWrite,
     setMutationError,
@@ -408,9 +405,7 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     submitEditSubdivision,
     submitPOI,
     submitEditPOI,
-    submitStoryPin,
     submitEditStoryPin,
-    submitMapLabel,
     submitEditMapLabel,
     submitPeak,
     submitEditPeak,
@@ -449,11 +444,9 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
       return;
     }
     if (mode === "add-river") {
-      setRiverPath((prev) => {
-        const next = [...prev, coords];
-        setPendingGeometry(next.length >= 2 ? { type: "LineString", coordinates: next } : null);
-        return next;
-      });
+      const next = [...riverPath, coords];
+      setRiverPath(next);
+      setPendingGeometry(next.length >= 2 ? { type: "LineString", coordinates: next } : null);
       return;
     }
     if (mode.startsWith("add-")) {
@@ -462,11 +455,9 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
   };
 
   const undoLastRiverPoint = () => {
-    setRiverPath((prev) => {
-      const next = prev.slice(0, -1);
-      setPendingGeometry(next.length >= 2 ? { type: "LineString", coordinates: next } : null);
-      return next;
-    });
+    const next = riverPath.slice(0, -1);
+    setRiverPath(next);
+    setPendingGeometry(next.length >= 2 ? { type: "LineString", coordinates: next } : null);
   };
 
   const undoLastSplitPoint = () => {
@@ -513,8 +504,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
       setMode("view");
     }
   };
-
-  const noopShowEmptyRegions = (v: boolean) => setShowGaps(v);
 
   // Draft (in-progress, unsaved placement/drawing)
   const draft = buildDraft({
@@ -564,9 +553,7 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     poiForm,
     setPOIForm,
     storyPinForm,
-    setStoryPinForm,
     mapLabelForm,
-    setMapLabelForm,
     peakForm,
     setPeakForm,
     riverForm,
@@ -576,7 +563,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     features,
     allFeatures,
     countryGeo,
-    geometryLoading,
     linkage,
     linkageLoading,
     featuresLoading,
@@ -597,8 +583,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     submitEditPeak,
     submitEditRiver,
     submitEditLake,
-    submitStoryPin,
-    submitMapLabel,
     submitEditStoryPin,
     submitEditMapLabel,
     updateSubdivisionGeometry,
@@ -609,13 +593,11 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     lastSavedAt,
     refetchFeatures,
     routeWaypoints,
-    setRouteWaypoints,
     riverPath,
     undoLastRiverPoint,
     splitLine,
     undoLastSplitPoint,
     routeType,
-    setRouteType,
     editingRouteId,
     editingRouteVertices,
     setEditingRouteVertices,
@@ -625,19 +607,16 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     startRouteEdit: routes.startRouteEdit,
     commitRouteEdit: routes.commitRouteEdit,
     cancelRouteEdit: routes.cancelRouteEdit,
-    addRouteWaypointWithSnap: routes.addRouteWaypointWithSnap,
     selectedIds,
     setSelectedIds,
     toggleSelectId,
     clearMultiSelect,
     selectAll,
     bulkDeleteSelected: bulk.bulkDeleteSelected,
-    bulkEditSelected: bulk.bulkEditSelected,
     duplicateFeature,
     showGaps,
     setShowGaps,
     gapFeatures: bulk.gapFeatures,
-    recalculateGaps: bulk.recalculateGaps,
     createSubdivisionFromGap,
     scatterCities: bulk.scatterCities,
     snapCityToSubdivisionBorder: bulk.snapCityToSubdivisionBorder,
@@ -647,15 +626,11 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     scaleSelectedCitiesPopulation: transforms.scaleSelectedCitiesPopulation,
     rotateSelectedCities: transforms.rotateSelectedCities,
     emptyRegionsFeatures: bulk.emptyRegionsFeatures,
-    showEmptyRegions: showGaps,
-    setShowEmptyRegions: noopShowEmptyRegions,
     createCentroidCities: bulk.createCentroidCities,
     executeSplitSubdivision,
-    mergeSelectedSubdivisions: transforms.mergeSelectedSubdivisions,
     pathfinderOperation: transforms.pathfinderOperation,
     applyGeometryTransformation: transforms.applyGeometryTransformation,
     rulerPoints,
-    setRulerPoints,
     lassoGeometry,
     setLassoTool,
     lassoTool,

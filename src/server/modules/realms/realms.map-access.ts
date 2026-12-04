@@ -64,9 +64,8 @@ export async function realmMapAccess(
 ): Promise<RealmMapAccess> {
   if (!actor)
     return { canEdit: false, isFounder: false, mapPowers: NO_MAP_POWERS, reason: "Sign in to edit the map" };
-  if (isSiteAdmin(actor))
-    return { canEdit: true, isFounder: true, mapPowers: ALL_MAP_POWERS, reason: null };
-  if (realmId === DEFAULT_REALM_ID) {
+  const admin = isSiteAdmin(actor);
+  if (!admin && realmId === DEFAULT_REALM_ID) {
     return {
       canEdit: false,
       isFounder: false,
@@ -83,9 +82,13 @@ export async function realmMapAccess(
       officers: { select: { userId: true, powers: true } },
     },
   });
-  if (!realm)
+  if (!realm) {
+    if (admin && realmId === DEFAULT_REALM_ID) {
+      return { canEdit: true, isFounder: true, mapPowers: ALL_MAP_POWERS, reason: null };
+    }
     return { canEdit: false, isFounder: false, mapPowers: NO_MAP_POWERS, reason: "Realm not found" };
-  // A map draft inherits edit permissions from its source realm (open drafts only).
+  }
+  // A map draft inherits edit permissions from its source realm (open drafts only — even for site admins).
   if (realm.status === MAP_DRAFT_REALM_STATUS) {
     const draft = await db.mapDraft?.findUnique({
       where: { draftRealmId: realmId },
@@ -101,8 +104,7 @@ export async function realmMapAccess(
     }
     return realmMapAccess(db, actor, draft.sourceRealmId);
   }
-  const isFounder = canModerateRealm(actor, realm);
-  const grantedPowers = mapOfficerPowers(actor, realm, realm.officers);
+  const isFounder = admin || canModerateRealm(actor, realm);
   if (realm.status === "archived") {
     return {
       canEdit: false,
@@ -111,6 +113,10 @@ export async function realmMapAccess(
       reason: "This realm is archived and its map can't be changed",
     };
   }
+  if (admin) {
+    return { canEdit: true, isFounder: true, mapPowers: ALL_MAP_POWERS, reason: null };
+  }
+  const grantedPowers = mapOfficerPowers(actor, realm, realm.officers);
   const canEdit = canEditRealmMap(actor, realm, realm.officers);
   if (!canEdit && grantedPowers.length === 0) {
     return {

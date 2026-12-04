@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { MoreHoriz } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
@@ -20,8 +21,13 @@ import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
-import { ProvinceGeneratorPanel } from "../components/ProvinceGeneratorPanel";
 import { SovereigntyPanel } from "../components/SovereigntyPanel";
+
+const ProvinceGeneratorPanel = dynamic(
+  () =>
+    import("../components/ProvinceGeneratorPanel").then((m) => m.ProvinceGeneratorPanel),
+  { ssr: false }
+);
 import { WorldSlotTools } from "../components/WorldSlotTools";
 import { DeleteNationShapeDialog } from "../building/DeleteNationShapeDialog";
 import { InlineTextField } from "./InlineTextField";
@@ -155,6 +161,7 @@ export function NationInspector({ state, nation, onEditShape, onFlyTo }: NationI
           <ProvinceGeneratorPanel
             countryGeometry={(editor.countryGeo?.geometry as Polygon | MultiPolygon | null) ?? null}
             countryId={nation.countryId ?? ""}
+            map={state.mapInstance}
             onClose={() => setGeneratorOpen(false)}
           />
         </div>

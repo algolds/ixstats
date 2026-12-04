@@ -429,3 +429,38 @@ export function snapGeometryToBackgroundLayers(
 
   return rebuildGeometry(geometry, newRings);
 }
+
+/** Snaps a `[lng, lat]` point to vertical/horizontal ruler guides within `snapTolerance` screen pixels. */
+export function snapPointToGuides(
+  coords: [number, number],
+  map: Pick<import("maplibre-gl").Map, "project"> | null | undefined,
+  guides: ReadonlyArray<{ type: "h" | "v"; value: number }> | undefined,
+  snapEnabled: boolean,
+  snapTolerance = 10
+): [number, number] {
+  if (!map || !snapEnabled || !guides || guides.length === 0) return coords;
+  const clickScreen = map.project(coords);
+  let bestLng = coords[0];
+  let bestLat = coords[1];
+  let minDistanceX = Infinity;
+  let minDistanceY = Infinity;
+
+  for (const guide of guides) {
+    if (guide.type === "v") {
+      const proj = map.project([guide.value, coords[1]]);
+      const dist = Math.abs(clickScreen.x - proj.x);
+      if (dist <= snapTolerance && dist < minDistanceX) {
+        minDistanceX = dist;
+        bestLng = guide.value;
+      }
+    } else if (guide.type === "h") {
+      const proj = map.project([coords[0], guide.value]);
+      const dist = Math.abs(clickScreen.y - proj.y);
+      if (dist <= snapTolerance && dist < minDistanceY) {
+        minDistanceY = dist;
+        bestLat = guide.value;
+      }
+    }
+  }
+  return [bestLng, bestLat];
+}

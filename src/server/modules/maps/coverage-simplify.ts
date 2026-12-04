@@ -19,12 +19,18 @@ export interface CoverageRequest {
 
 type CoverageRow = { featureId: string; geometry: string | null };
 
-/** Whether this database has `ST_CoverageSimplify` (PostGIS 3.4+ built against GEOS 3.12+). */
+const coverageSimplifySupport = new WeakMap<CoverageDb, boolean>();
+
+/** Whether this database has `ST_CoverageSimplify` (PostGIS 3.4+ built against GEOS 3.12+). Memoized per DB client. */
 async function hasCoverageSimplify(db: CoverageDb): Promise<boolean> {
+  const cached = coverageSimplifySupport.get(db);
+  if (cached !== undefined) return cached;
   const rows = await db.$queryRaw<
     Array<{ exists: boolean }>
   >`SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'st_coveragesimplify') AS "exists"`;
-  return rows[0]?.exists === true;
+  const supported = rows[0]?.exists === true;
+  coverageSimplifySupport.set(db, supported);
+  return supported;
 }
 
 /** A simplified polygon, or null when it is unreadable or simplified away to nothing. */

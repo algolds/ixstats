@@ -37,15 +37,15 @@ export function useStudioGeneration({
   // What the last request was for. A ref: the generator's view moves with every run and renders this
   const asked = useRef<string | null>(null);
   const layers = useRef(fit.landMaskLayers);
-  const latest = useRef({ params, seed, fitting });
+  const latest = useRef({ params, seed, fitting, keepBorders: fit.hasBorders });
 
   useEffect(() => {
     layers.current = fit.landMaskLayers;
-    latest.current = { params, seed, fitting };
+    latest.current = { params, seed, fitting, keepBorders: fit.hasBorders };
   });
 
   const run = useCallback(() => {
-    const { params: p, seed: s, fitting: fitted } = latest.current;
+    const { params: p, seed: s, fitting: fitted, keepBorders } = latest.current;
     generate(
       p,
       s,
@@ -53,7 +53,7 @@ export function useStudioGeneration({
         ? {
             landMaskLayers: layers.current,
             ...(maskKey === undefined ? {} : { maskKey }),
-            keepBorders: true,
+            keepBorders,
           }
         : undefined
     );

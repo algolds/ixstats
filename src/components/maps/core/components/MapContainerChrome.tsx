@@ -11,13 +11,17 @@ import type { IxWorldMapRef, MapLayerData, SelectedCountry } from "../IxWorldMap
 import { MapControls, type RasterControls } from "../MapControls";
 import { MapLoadingScreen } from "../MapLoadingScreen";
 import { MapRealmProvider } from "../MapRealmContext";
-import { MapWelcomeModal } from "../MapWelcomeModal";
 import { MeasureTool, type MeasureToolRef } from "../MeasureTool";
 import { TimelineScrubber, type TimelineScrubberProps } from "../TimelineScrubber";
 import type { useMapState } from "../hooks/useMapState";
 import type { useMapTour } from "../hooks/useMapTour";
 import { MapFailureOverlay } from "./MapNotices";
-import { TourHUD } from "./TourHUD";
+
+const MapWelcomeModal = dynamic(
+  () => import("../MapWelcomeModal").then((m) => m.MapWelcomeModal),
+  { ssr: false }
+);
+const TourHUD = dynamic(() => import("./TourHUD").then((m) => m.TourHUD), { ssr: false });
 
 const MapEditorOverlay = dynamic(() => import("~/components/maps/editor/MapEditorOverlay"), {
   ssr: false,

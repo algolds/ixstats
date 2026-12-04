@@ -40,7 +40,9 @@ function MapOutputSheetBody({
   selectedNation,
   getCurrentBBox,
 }: Omit<MapOutputSheetProps, "open" | "onOpenChange">) {
-  const [tab, setTab] = useState<OutputSheetTab>(initialTab);
+  const visibleTabs = canEdit ? TABS : TABS.filter((t) => t.value === "embed");
+  const [chosenTab, setChosenTab] = useState<OutputSheetTab>(canEdit ? initialTab : "embed");
+  const tab: OutputSheetTab = canEdit ? chosenTab : "embed";
   const { data } = api.geoEditor.listMapStyles.useQuery({ realm });
 
   const styles = data?.styles ?? [...DEFAULT_REALM_STYLES];
@@ -50,13 +52,15 @@ function MapOutputSheetBody({
 
   return (
     <div className="space-y-4">
-      <SegmentedControl
-        aria-label="Map output section"
-        size="sm"
-        options={TABS}
-        value={tab}
-        onValueChange={setTab}
-      />
+      {visibleTabs.length > 1 && (
+        <SegmentedControl
+          aria-label="Map output section"
+          size="sm"
+          options={visibleTabs}
+          value={tab}
+          onValueChange={setChosenTab}
+        />
+      )}
 
       {tab === "styles" && (
         <MapStylesTab

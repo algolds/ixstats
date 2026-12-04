@@ -167,6 +167,7 @@ async function createNation(
 ): Promise<CreatedNation> {
   const slug = await freeNationSlug(tx, { title: name, realmSlug: realm.slug });
   const area = nation.areaKm2;
+  const { feature } = nation;
   const country = await tx.country.create({
     data: {
       ...buildBaselineCountryData(
@@ -180,22 +181,18 @@ async function createNation(
       worldgen: true,
       claimable: false,
       ...(area > 0 && { areaSqMi: area * SQKM_TO_SQMI }),
+      ...(feature && {
+        geometry: asInput(feature.geometry),
+        centroid: asInput(feature.centroid),
+        boundingBox: asInput(feature.boundingBox),
+      }),
       wikiSource: null,
       wikiPageTitle: null,
     },
     select: { id: true },
   });
-  const { feature } = nation;
   if (feature) {
     await tx.mapLayer.update({ where: { id: feature.id }, data: { countryId: country.id } });
-    await tx.country.update({
-      where: { id: country.id },
-      data: {
-        geometry: asInput(feature.geometry),
-        centroid: asInput(feature.centroid),
-        boundingBox: asInput(feature.boundingBox),
-      },
-    });
   }
   return {
     countryId: country.id,

@@ -1,24 +1,29 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type { Feature, Polygon } from "geojson";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
-import { transientMapStore } from "~/components/maps/editor/utils/transientStore";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { useDecodedMapLayers, useRetryMapLayers } from "~/hooks/useMapLayerData";
 import { useWorldGenerator } from "~/hooks/useWorldGenerator";
 import { useWorldPreview } from "~/hooks/useWorldPreview";
 import { api } from "~/trpc/react";
+import type { PhysicalLayer } from "~/lib/maps/import/options";
+import type { LandMaskLayers } from "~/lib/worldgen/land-mask";
 import { controlAvailability } from "~/lib/worldgen/world-controls";
 import {
   MASK_LAYER_TYPES,
   hasRealmBorders,
+  hasRealmLand,
   landMaskLayersFrom,
 } from "~/lib/worldgen/realm-land-mask";
 import { createWorldWorker } from "~/lib/worldgen/worker/create-world-worker";
 import type { WorldWorkerFactory } from "~/lib/worldgen/worker/world-messages";
 import { useWorldRecipe } from "../hooks/useWorldRecipe";
+import { useWorldSketchOverlay } from "../hooks/useWorldSketchOverlay";
 import { WorldAdvancedSection } from "./WorldAdvancedSection";
 import { WorldApplyRegion, type WorldLock } from "./WorldApplyRegion";
 import { WorldBasicControls } from "./WorldBasicControls";
@@ -39,6 +44,75 @@ interface WorldPanelProps {
 }
 
 type Display = NonNullable<ReturnType<typeof useRealmMapDisplay>>;
+
+const PHYSICAL_LAYER_CHOICES: readonly { id: PhysicalLayer; label: string }[] = [
+  { id: "altitudes", label: "Elevation bands & relief" },
+  { id: "climate", label: "Climate zones" },
+  { id: "rivers", label: "Rivers" },
+  { id: "lakes", label: "Lakes" },
+  { id: "icecaps", label: "Icecaps" },
+];
+
+/** Decodes a black-and-white landmask image into coarse equirectangular land polygons (white = land). */
+async function decodeMaskPngToFeatures(file: File): Promise<Feature<Polygon>[]> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not read landmask image"));
+      el.src = url;
+    });
+    const w = 128;
+    const h = 64;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return [];
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const features: Feature<Polygon>[] = [];
+    const cellW = 360 / w;
+    const cellH = 180 / h;
+    for (let y = 0; y < h; y++) {
+      let runStart = -1;
+      const latMax = 90 - y * cellH;
+      const latMin = 90 - (y + 1) * cellH;
+      for (let x = 0; x <= w; x++) {
+        const isWhite =
+          x < w &&
+          (data[(y * w + x) * 4]! + data[(y * w + x) * 4 + 1]! + data[(y * w + x) * 4 + 2]!) / 3 >=
+            128;
+        if (isWhite && runStart === -1) runStart = x;
+        else if (!isWhite && runStart !== -1) {
+          const lngMin = -180 + runStart * cellW;
+          const lngMax = -180 + x * cellW;
+          features.push({
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [lngMin, latMin],
+                  [lngMax, latMin],
+                  [lngMax, latMax],
+                  [lngMin, latMax],
+                  [lngMin, latMin],
+                ],
+              ],
+            },
+          });
+          runStart = -1;
+        }
+      }
+    }
+    return features;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 /**
  * The World tab of the world editor: generate a world for the realm, preview it on the map, and tune it. Keyed by
@@ -62,7 +136,6 @@ interface MapLoad {
 function realmMapState(hasRealmMap: boolean, { ready, pending, failed }: MapLoad): RealmMapState {
   if (!hasRealmMap) return "none";
   if (ready) return "ready";
-  // A failed version read leaves the layers pending for good, so a failure outranks pending
   if (failed) return "failed";
   return pending ? "loading" : "failed";
 }
@@ -77,16 +150,50 @@ function RealmWorldPanel({
   const generator = useWorldGenerator(createWorker);
   const { active } = useWorldPreview(map, generator.result);
 
-  // The editor's own layer queries (same keys, so nothing downloads twice), read for the layers a world is fitted
-  // to. "Ready" is every one of them settled, so a map that is still arriving is never fitted half-loaded.
   const realm = useMapRealm();
   const loaded = useDecodedMapLayers({ layers: MASK_LAYER_TYPES, realm });
   const realmMapLayers = useMemo(() => landMaskLayersFrom(loaded.layers), [loaded.layers]);
-  const hasRealmMap = display.layerTypes.includes("political");
+  const hasRealmMap =
+    display.layerTypes.includes("political") || display.layerTypes.includes("background");
   const mapFailed = !!loaded.error;
-  // A layer that failed is not settled: left out of the mask, the fit would run on a map with its land missing
-  const realmMapReady = !loaded.isPending && !mapFailed && hasRealmBorders(realmMapLayers);
+  const realmHasBorders = hasRealmBorders(realmMapLayers);
+  const realmMapReady = !loaded.isPending && !mapFailed && hasRealmLand(realmMapLayers);
   const retryMap = useRetryMapLayers();
+
+  const [keepBorders, setKeepBorders] = useState(true);
+  const effectiveKeepBorders = realmHasBorders ? keepBorders : false;
+
+  // Continent sketching state (full-world "Sketch" source)
+  const [sketchedContinents, setSketchedContinents] = useState<Feature<Polygon>[]>([]);
+  const [sketchVersion, setSketchVersion] = useState(0);
+  const [drawingSketch, setDrawingSketch] = useState(false);
+  const [sketchPoints, setSketchPoints] = useState<Array<[number, number]>>([]);
+  const addSketchPoint = useCallback((pt: [number, number]) => {
+    setSketchPoints((prev) => [...prev, pt]);
+  }, []);
+  useWorldSketchOverlay(map, drawingSketch, "polygon", sketchPoints, addSketchPoint);
+
+  const sketchLandMaskLayers = useMemo<LandMaskLayers | null>(
+    () =>
+      sketchedContinents.length > 0
+        ? { background: { type: "FeatureCollection", features: sketchedContinents } }
+        : null,
+    [sketchedContinents]
+  );
+
+  // Founder physical-only layer selection when claims lock full world replacement.
+  const [physicalLayers, setPhysicalLayers] = useState<PhysicalLayer[]>([
+    "altitudes",
+    "climate",
+    "rivers",
+    "lakes",
+  ]);
+  const togglePhysicalLayer = (layer: PhysicalLayer, checked: boolean) => {
+    setPhysicalLayers((prev) =>
+      checked ? (prev.includes(layer) ? prev : [...prev, layer]) : prev.filter((l) => l !== layer)
+    );
+  };
+
   const recipe = useWorldRecipe({
     scope: display.realmId,
     realmSlug: display.realmSlug,
@@ -94,17 +201,13 @@ function RealmWorldPanel({
     realmMapReady,
     realmMapLayers,
     realmMapVersion: loaded.version,
+    keepBorders: effectiveKeepBorders,
+    sketchLandMaskLayers,
+    sketchVersion,
     generator,
   });
   const { controls } = recipe;
-
-  // The status bar shows "Draft" and the stage while a world is on the map or being made
   const generating = generator.state === "generating";
-  const stage = generating ? generator.message : "";
-  useEffect(() => {
-    transientMapStore.setWorldDraft(active || generating ? { message: stage } : null);
-  }, [active, generating, stage]);
-  useEffect(() => () => transientMapStore.setWorldDraft(null), []);
 
   const statusQuery = api.realms.map.worldStatus.useQuery(
     { realm: display.realmSlug ?? "" },
@@ -120,8 +223,54 @@ function RealmWorldPanel({
     : status
       ? { phase: "ready", status }
       : { phase: "loading" };
-  const available = controlAvailability(controls.source);
+
+  const available = controlAvailability(
+    controls.source,
+    controls.source === "realm-map" ? effectiveKeepBorders : false
+  );
   const hasWorld = generator.result !== null;
+  const claimedPhysicalMode =
+    status?.lockReason === "claims" && controls.source === "realm-map";
+
+  const sketchControls = {
+    continentCount: sketchedContinents.length,
+    drawing: drawingSketch,
+    pointCount: sketchPoints.length,
+    onStartDraw: () => {
+      setSketchPoints([]);
+      setDrawingSketch(true);
+    },
+    onUndoPoint: () => setSketchPoints((prev) => prev.slice(0, -1)),
+    onCancelDraw: () => {
+      setDrawingSketch(false);
+      setSketchPoints([]);
+    },
+    onFinishDraw: () => {
+      if (sketchPoints.length < 3) return;
+      const poly: Feature<Polygon> = {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "Polygon", coordinates: [[...sketchPoints, sketchPoints[0]!]] },
+      };
+      setSketchedContinents((prev) => [...prev, poly]);
+      setSketchVersion((v) => v + 1);
+      setDrawingSketch(false);
+      setSketchPoints([]);
+    },
+    onClearAll: () => {
+      setSketchedContinents([]);
+      setSketchVersion((v) => v + 1);
+      setDrawingSketch(false);
+      setSketchPoints([]);
+    },
+    onUploadMask: (file: File) => {
+      void decodeMaskPngToFeatures(file).then((feats) => {
+        if (feats.length === 0) return;
+        setSketchedContinents(feats);
+        setSketchVersion((v) => v + 1);
+      });
+    },
+  };
 
   return (
     <div className="text-footnote flex flex-col gap-4 p-3">
@@ -145,6 +294,10 @@ function RealmWorldPanel({
             pending: loaded.isPending,
             failed: mapFailed,
           })}
+          hasBorders={realmHasBorders}
+          keepBorders={effectiveKeepBorders}
+          onKeepBordersChange={realmHasBorders ? setKeepBorders : undefined}
+          sketch={sketchControls}
           realmSlug={display.realmSlug}
           onRetryMap={retryMap}
           onPickSource={recipe.pickSource}
@@ -172,9 +325,13 @@ function RealmWorldPanel({
         </>
       )}
 
+      {/* Keep Generate preview + progress visible across Start, Tune, and Preview so users never see a silent blank map. */}
+      {(shows("start") || shows("tune") || shows("preview")) && (
+        <WorldProgress view={generator} hasWorld={hasWorld} onGenerate={recipe.generateNow} />
+      )}
+
       {shows("preview") && (
         <>
-          <WorldProgress view={generator} hasWorld={hasWorld} onGenerate={recipe.generateNow} />
           {generator.result && <WorldStats stats={generator.result.stats} />}
 
           {hasWorld && (
@@ -185,7 +342,29 @@ function RealmWorldPanel({
         </>
       )}
 
-      {shows("apply") && (
+      {/* Keep WorldApplyRegion mounted across steps (hidden when not on Apply) so clicking Back preserves uploads. */}
+      <div className={shows("apply") ? "space-y-3" : "hidden"}>
+        {claimedPhysicalMode && (
+          <div className="bg-fill-3/40 border-separator space-y-2 rounded-control border p-2.5">
+            <p className="text-caption text-label font-medium">
+              Regenerate physical layers (claimed nations stay untouched)
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {PHYSICAL_LAYER_CHOICES.map((opt) => (
+                <label
+                  key={opt.id}
+                  className="text-caption text-label flex cursor-pointer items-center gap-1.5"
+                >
+                  <Checkbox
+                    checked={physicalLayers.includes(opt.id)}
+                    onCheckedChange={(checked) => togglePhysicalLayer(opt.id, checked === true)}
+                  />
+                  {opt.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         <WorldApplyRegion
           realm={{ id: display.realmId, slug: display.realmSlug }}
           result={generator.result}
@@ -195,8 +374,9 @@ function RealmWorldPanel({
           mapVersion={loaded.version}
           lock={lock}
           onDiscardDraft={recipe.discard}
+          layers={claimedPhysicalMode ? physicalLayers : undefined}
         />
-      )}
+      </div>
     </div>
   );
 }

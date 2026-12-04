@@ -7,13 +7,13 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import type { PhysicalLayer } from "~/lib/maps/import/options";
-import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { DEFAULT_REALM_ID, MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import {
   canGenerateRealmWorld,
   isSiteAdmin,
   type RealmActor,
 } from "~/server/modules/realms/realms.access";
-import { findImportRealm, MapImportError, type ImportRealm } from "./map-import.realm";
+import { MapImportError, type ImportRealm } from "./map-import.realm";
 
 /** The claim states that lock a realm's world. */
 const LOCKING_CLAIM_STATUSES = ["pending", "approved"];
@@ -58,9 +58,6 @@ export async function assertWorldImportAllowed(
   } = {}
 ): Promise<ImportRealm> {
   const choosing = !!options.layers;
-  if (choosing && !isSiteAdmin(actor)) {
-    throw new MapImportError("FORBIDDEN", "Only site admins can choose the layers to write");
-  }
   const fullRealm = await db.realm.findUnique({
     where: { id: realmId },
     select: {
@@ -83,13 +80,31 @@ export async function assertWorldImportAllowed(
   if (fullRealm.status === "archived") {
     throw new MapImportError("BAD_REQUEST", "This realm is archived and its map can't be changed");
   }
-  const realm: ImportRealm = await findImportRealm(db, realmId);
-  if (realm.id === DEFAULT_REALM_ID && !choosing && !(options.ixnay && isSiteAdmin(actor))) {
+  if (fullRealm.status === MAP_DRAFT_REALM_STATUS) {
     throw new MapImportError(
       "BAD_REQUEST",
-      "Ixnay's map is hand drawn and is never generated; only chosen physical layers can be written"
+      "World generation runs on the live realm map, not inside a map draft"
     );
   }
+  const realm: ImportRealm = {
+    id: fullRealm.id,
+    slug: fullRealm.slug,
+    name: fullRealm.name,
+    ownerId: fullRealm.ownerId,
+    settings: fullRealm.settings,
+  };
+  if (realm.id === DEFAULT_REALM_ID) {
+    if (!isSiteAdmin(actor)) {
+      throw new MapImportError("FORBIDDEN", "Only site admins can modify Ixnay's physical layers");
+    }
+    if (!choosing && !options.ixnay) {
+      throw new MapImportError(
+        "BAD_REQUEST",
+        "Ixnay's map is hand drawn and is never generated; only chosen physical layers can be written"
+      );
+    }
+  }
+  // Physical-only layer regeneration leaves political borders and nations untouched, so active claims do not lock it.
   if (options.claims !== false && !choosing) await assertNoLockingClaims(db, realm.id);
   return realm;
 }

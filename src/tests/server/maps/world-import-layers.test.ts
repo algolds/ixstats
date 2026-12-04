@@ -200,6 +200,52 @@ describe("a layer choice", () => {
     expect(state()).toEqual(before);
     expect(db.country.rows).toHaveLength(4);
   });
+
+  it("founder on a claimed custom realm can regenerate physical-only layers while full-world replace stays blocked", async () => {
+    const db = drawnRealm();
+    db.realmClaim.rows.push({
+      id: "q_approved",
+      realmId: "r1",
+      countryId: "c1",
+      status: "approved",
+    });
+    const keep = ["background", "political", "lakes"];
+    const beforeRows = rowsOf(db, keep);
+    const beforeCountries = JSON.stringify(db.country.rows);
+    const upload = await realmMap();
+
+    // Full-world replace without options.layers is still blocked by the claim lock
+    await expect(
+      runWorldDryRun(db, jobFor(upload, { requestedBy: "founder_1" }))
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    // Physical-only layer choice succeeds for the realm founder despite the active claim
+    const diff = await runWorldDryRun(
+      db,
+      jobFor(upload, {
+        requestedBy: "founder_1",
+        options: { layers: ["altitudes", "rivers"], fittedMapVersion: 0 },
+      })
+    );
+    expect(diff.chosen).toEqual(["altitudes", "rivers"]);
+
+    const runRelief = relief();
+    const applied = await applyWorld(
+      db,
+      jobFor(upload, {
+        requestedBy: "founder_1",
+        options: { layers: ["altitudes", "rivers"] },
+      }),
+      undefined,
+      { runRelief }
+    );
+    expect(applied.slots).toEqual({ created: 0, retired: 0, opened: 0 });
+    expect(layer(db, "altitudes", "1")).toMatchObject({ isActive: true });
+    expect(layer(db, "rivers", "1")).toMatchObject({ isActive: true });
+    expect(rowsOf(db, keep)).toBe(beforeRows);
+    expect(JSON.stringify(db.country.rows)).toBe(beforeCountries);
+    expect(runRelief).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Ixnay", () => {
@@ -238,8 +284,9 @@ describe("geoEditor.mapImport's world procedures: refusals", () => {
   }
   type Caller = ReturnType<typeof caller>;
   const world = { realmId: "r1", kind: "world" as const, filename: "world.json.gz" };
-  const layerChoice = async () => ({
+  const layerChoice = async (realmId = "r1") => ({
     ...world,
+    realmId,
     uploadId: await storeBundle(makeBundle({ source: "realm-map" })),
     options: { layers: ["rivers" as const, "altitudes" as const] },
     fittedMapVersion: 0,
@@ -248,7 +295,7 @@ describe("geoEditor.mapImport's world procedures: refusals", () => {
 
   it.each([
     [
-      "start, while a claim is pending",
+      "start, while a claim is pending (full-world replace)",
       founder,
       {},
       async ({ api, db }: Caller) => {
@@ -258,11 +305,25 @@ describe("geoEditor.mapImport's world procedures: refusals", () => {
       { code: "CONFLICT" },
     ],
     [
-      "start, a founder's layer choice",
-      founder,
+      "start, a stranger's layer choice",
+      stranger,
       {},
       async ({ api }: Caller) => api.start(await layerChoice()),
       { code: "FORBIDDEN" },
+    ],
+    [
+      "start, a founder's layer choice on Ixnay",
+      founder,
+      IXNAY,
+      async ({ api }: Caller) => api.start(await layerChoice("default")),
+      { code: "FORBIDDEN" },
+    ],
+    [
+      "start, on a map_draft realm",
+      founder,
+      { status: "map_draft" },
+      async ({ api }: Caller) => api.start({ ...world, uploadId: "a".repeat(64) }),
+      { code: "BAD_REQUEST" },
     ],
     [
       "start, a layer choice naming a layer that is not physical",
@@ -283,10 +344,11 @@ describe("geoEditor.mapImport's world procedures: refusals", () => {
       { code: "CONFLICT", message: "The map changed since the check. Check the world again." },
     ],
     [
-      "applyWorld, a founder applying an admin's layer choice",
+      "applyWorld, a founder applying a layer choice on Ixnay",
       founder,
-      {},
+      IXNAY,
       async ({ api, db }: Caller) => {
+        db.mapImportJob.rows[0].realmId = "default";
         db.mapImportJob.rows[0].options = { layers: ["lakes"] };
         return api.applyWorld({ jobId: CHECK_ID });
       },
@@ -312,5 +374,17 @@ describe("geoEditor.mapImport's world procedures: refusals", () => {
     await expect(call(callerFor)).rejects.toMatchObject(refusal);
     expect(callerFor.db.mapImportJob.rows).toHaveLength(jobs);
     expect(buildRealmRelief).not.toHaveBeenCalled();
+  });
+
+  it("allows a founder on a claimed custom realm to queue a physical-only layer choice", async () => {
+    const { api, db } = caller(founder, {});
+    db.realmClaim.rows.push({ id: "q_claimed", realmId: "r1", countryId: "c1", status: "approved" });
+    const queued = await api.start(await layerChoice());
+    expect(queued).toMatchObject({ jobId: expect.any(String) });
+    expect(db.mapImportJob.rows.at(-1)).toMatchObject({
+      id: queued.jobId,
+      status: "queued",
+      kind: "world",
+    });
   });
 });

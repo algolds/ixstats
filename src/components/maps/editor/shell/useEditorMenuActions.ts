@@ -17,6 +17,7 @@ interface MenuHandlers {
   onOpenDrafts?: () => void;
   onOpenCompare?: () => void;
   onOpenBuildTools?: () => void;
+  onOpenContinentCreator?: () => void;
   onOpenTraceImage?: () => void;
   onOpenStyles?: () => void;
   onOpenExportEmbed?: () => void;
@@ -148,6 +149,13 @@ export function useEditorMenuActions(
     }
     if (handlers.onOpenBuildTools) {
       items.push({ id: "build-map", label: "Build map tools…", onSelect: handlers.onOpenBuildTools });
+    }
+    if (handlers.onOpenContinentCreator) {
+      items.push({
+        id: "continent-creator",
+        label: "Continent creator…",
+        onSelect: handlers.onOpenContinentCreator,
+      });
     }
     if (handlers.onOpenTraceImage) {
       items.push({ id: "trace-image", label: "Trace reference image…", onSelect: handlers.onOpenTraceImage });

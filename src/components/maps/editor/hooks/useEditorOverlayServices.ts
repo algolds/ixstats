@@ -12,7 +12,6 @@ import { useWikiScanner } from "~/hooks/useWikiScanner";
 import { notifyFromStore } from "~/hooks/useNotify";
 import { confirmEditorAction } from "~/components/maps/editor/components/EditorConfirmDialog";
 import { routeVertices } from "~/components/maps/editor/utils/map-helpers";
-import { transientMapStore } from "~/components/maps/editor/utils/transientStore";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { useBorderEditor } from "~/hooks/useBorderEditor";
 import type { useProvinceImporter } from "~/hooks/useProvinceImporter";
@@ -188,17 +187,6 @@ export function useEditorMapInstance(mapRef: React.RefObject<EditorMapRef | null
     return () => clearTimeout(timer);
   }, [mapRef]);
 
-  useEffect(() => {
-    const map = mapInstance;
-    if (!map) return;
-    const onZoomEnd = () => transientMapStore.setZoom(map.getZoom());
-    onZoomEnd();
-    map.on("zoomend", onZoomEnd);
-    return () => {
-      map.off("zoomend", onZoomEnd);
-    };
-  }, [mapInstance]);
-
   return [mapInstance, setMapInstance] as const;
 }
 
@@ -282,27 +270,6 @@ export function useUnsavedChanges({
   }, [hasUnsavedChanges]);
 
   return hasUnsavedChanges;
-}
-
-const FEATURE_COUNT_KEY: Partial<
-  Record<string, "regions" | "cities" | "pois" | "stories" | "labels">
-> = {
-  subdivision: "regions",
-  city: "cities",
-  poi: "pois",
-  storyPin: "stories",
-  mapLabel: "labels",
-};
-
-export function useFeatureCounts(allFeatures: Editor["allFeatures"]) {
-  return useMemo(() => {
-    const counts = { regions: 0, cities: 0, pois: 0, stories: 0, labels: 0 };
-    for (const f of allFeatures) {
-      const bucket = FEATURE_COUNT_KEY[f.type];
-      if (bucket) counts[bucket]++;
-    }
-    return counts;
-  }, [allFeatures]);
 }
 
 /** Reveals the route layer when route mode is entered or a route is selected. */

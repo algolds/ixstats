@@ -12,6 +12,8 @@ import { findAllById } from "~/lib/system/find-all-by-id";
 import { AUTO_LINK_MIN_CONFIDENCE } from "~/lib/maps/nation-name-matching";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { assertCountryInFeatureRealm } from "~/server/shared/realm-link-guard";
+import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
+import { withMapChange } from "~/server/modules/maps/map-change-log";
 import { linkRegionMatches, realmMatchSuggestions } from "./matching";
 import { isSiteAdmin, type RealmActor } from "~/server/modules/realms";
 
@@ -27,36 +29,32 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
         owner?.forumUsername ??
         (isSiteAdmin(ctx.user as RealmActor) ? owner?.clerkUserId : null) ??
         null;
-      const mapLayers = await ctx.db.mapLayer.findMany({
-        where: { layerType: "political", isActive: true, realmId },
-        take: 50_000,
-        select: {
-          id: true,
-          featureId: true,
-          displayName: true,
-          countryId: true,
-          areaSqKm: true,
-          centroid: true,
-          boundingBox: true,
-        },
-      });
-
-      // Get all countries with their owners
-      const countries = await ctx.db.country.findMany({
-        where: { isDemo: false, realmId },
-        take: 50_000,
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          flag: true,
-          landArea: true,
-          geometry: true,
-          centroid: true,
-          boundingBox: true,
-          owner: { select: { clerkUserId: true, forumUsername: true } },
-        },
-      });
+      const [mapLayers, countries] = await Promise.all([
+        ctx.db.mapLayer.findMany({
+          where: { layerType: "political", isActive: true, realmId },
+          take: 50_000,
+          select: {
+            id: true,
+            featureId: true,
+            displayName: true,
+            countryId: true,
+            areaSqKm: true,
+          },
+        }),
+        ctx.db.country.findMany({
+          where: { isDemo: false, realmId },
+          take: 50_000,
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            flag: true,
+            landArea: true,
+            geometry: true,
+            owner: { select: { clerkUserId: true, forumUsername: true } },
+          },
+        }),
+      ]);
 
       const mapLayerByCountryId = new Map(
         mapLayers.filter((l) => l.countryId).map((l) => [l.countryId!, l])
@@ -206,6 +204,16 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
       let repaired = 0;
       // Every action works inside the edited realm (site admins anywhere; founders and map officers in theirs)
       const realmId = await editableMapRealmId(ctx, input.realm);
+      const inDraft = await isDraftRealm(ctx.db, realmId).catch(() => false);
+      const userId = ctx.user?.clerkUserId ?? "system";
+
+      // Draft realms hold temporary copies of MapLayer only — never mutate live Country rows from a draft.
+      if (inDraft) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Linkage repair runs on the live realm map, not inside a draft",
+        });
+      }
 
       // The actions write the map in steps (linking, then syncing each nation), so the map version moves even
       // when one fails midway
@@ -228,28 +236,93 @@ export const geoEditorLinkageValidationRouter = createTRPCRouter({
 
         if (input.action === "auto_match") {
           const { suggestions } = await realmMatchSuggestions(ctx.db, realmId);
-          repaired = await linkRegionMatches(
-            ctx.db,
-            realmId,
-            suggestions.filter((s) => s.confidence >= AUTO_LINK_MIN_CONFIDENCE)
-          );
+          const confident = suggestions.filter((s) => s.confidence >= AUTO_LINK_MIN_CONFIDENCE);
+          const targetLayers =
+            confident.length > 0
+              ? await ctx.db.mapLayer.findMany({
+                  where: {
+                    layerType: "political",
+                    isActive: true,
+                    realmId,
+                    countryId: null,
+                    featureId: { in: confident.map((s) => s.featureId) },
+                  },
+                  select: { id: true },
+                })
+              : [];
+          if (targetLayers.length > 0) {
+            const { result } = await withMapChange(
+              ctx.db,
+              {
+                realmId,
+                userId,
+                kind: "linkage",
+                summary: `Auto-matched ${confident.length} map shape(s) to nations`,
+              },
+              targetLayers.map((l) => ({ table: "MapLayer" as const, id: l.id })),
+              async () => ({ result: await linkRegionMatches(ctx.db, realmId, confident) })
+            );
+            repaired = result;
+          }
         }
 
         if (input.action === "apply_matches") {
-          repaired = await linkRegionMatches(ctx.db, realmId, input.matches ?? []);
+          const pairs = input.matches ?? [];
+          const targetLayers =
+            pairs.length > 0
+              ? await ctx.db.mapLayer.findMany({
+                  where: {
+                    layerType: "political",
+                    isActive: true,
+                    realmId,
+                    countryId: null,
+                    featureId: { in: pairs.map((m) => m.featureId) },
+                  },
+                  select: { id: true },
+                })
+              : [];
+          if (targetLayers.length > 0) {
+            const { result } = await withMapChange(
+              ctx.db,
+              {
+                realmId,
+                userId,
+                kind: "linkage",
+                summary: `Linked ${pairs.length} reviewed map shape(s) to nations`,
+              },
+              targetLayers.map((l) => ({ table: "MapLayer" as const, id: l.id })),
+              async () => ({ result: await linkRegionMatches(ctx.db, realmId, pairs) })
+            );
+            repaired = result;
+          }
         }
 
         if (input.action === "link_by_name" && input.featureId && input.countryId) {
           const ml = await ctx.db.mapLayer.findFirst({
             where: { layerType: "political", featureId: input.featureId, isActive: true, realmId },
+            select: { id: true, featureId: true, displayName: true },
           });
           if (!ml) throw new TRPCError({ code: "NOT_FOUND", message: "Feature not found" });
           await assertCountryInFeatureRealm(ctx.db, input.countryId, realmId);
 
-          await ctx.db.mapLayer.update({
-            where: { id: ml.id },
-            data: { countryId: input.countryId },
-          });
+          await withMapChange(
+            ctx.db,
+            {
+              realmId,
+              userId,
+              countryId: input.countryId,
+              kind: "linkage",
+              summary: `Linked "${ml.displayName ?? ml.featureId}" to a nation`,
+            },
+            [{ table: "MapLayer", id: ml.id }],
+            async () => {
+              await ctx.db.mapLayer.update({
+                where: { id: ml.id },
+                data: { countryId: input.countryId! },
+              });
+              return { result: 1 };
+            }
+          );
           await syncCountryGeometryFromMapLayer(ctx.db, input.countryId);
           repaired = 1;
         }

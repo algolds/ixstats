@@ -11,8 +11,7 @@ import {
 } from "~/server/modules/maps/map-render";
 import { createRenderLimiter, RenderBusyError } from "~/server/modules/maps/render-limits";
 import {
-  clearWholeMapExportCache,
-  exportWholeRealmGeoJson,
+  createWholeRealmGeoJsonStream,
   summarizeWholeRealmExport,
 } from "~/server/modules/maps/whole-map-export";
 
@@ -101,8 +100,6 @@ describe("scene cache and text clamp", () => {
 });
 
 describe("whole-map export visibility", () => {
-  beforeEach(() => clearWholeMapExportCache());
-
   function exportDb() {
     const findMany = () => jest.fn(async (_args: { where?: object }) => []);
     const count = () => jest.fn(async (_args: { where?: object }) => 0);
@@ -119,11 +116,14 @@ describe("whole-map export visibility", () => {
     };
   }
 
-  it("exports only approved labels and every route status, and builds once per mapVersion", async () => {
+  it("streams only approved labels and every route status", async () => {
     const db = exportDb();
     const client = db as unknown as PrismaClient;
-    await Promise.all([exportWholeRealmGeoJson(client, "r1"), exportWholeRealmGeoJson(client, "r1")]);
-    await exportWholeRealmGeoJson(client, "r1");
+    const { stream } = await createWholeRealmGeoJsonStream(client, "r1");
+    const reader = stream.getReader();
+    while (!(await reader.read()).done) {
+      // drain stream
+    }
 
     expect(db.mapLabel.findMany).toHaveBeenCalledTimes(1);
     expect(db.mapLabel.findMany.mock.calls[0]?.[0]).toMatchObject({ where: { status: "approved" } });

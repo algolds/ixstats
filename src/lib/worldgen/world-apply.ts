@@ -32,12 +32,13 @@ function parseLayer(result: WorldGenResult, name: WorldBundleLayerName): Feature
  * Throws a readable reason when the draft is missing a layer or one cannot be read.
  */
 export function buildWorldBundle(result: WorldGenResult, source: WorldSource): WorldBundle {
-  const preset = source === "preset";
+  const bundleSource: "preset" | "realm-map" = source === "realm-map" ? "realm-map" : "preset";
+  const hasPolitical = bundleSource === "preset" || result.layers.political !== undefined;
   return {
     version: WORLD_BUNDLE_VERSION,
     seed: result.seed,
     params: result.params,
-    source,
+    source: bundleSource,
     layers: {
       background: parseLayer(result, "background"),
       altitudes: parseLayer(result, "altitudes"),
@@ -45,9 +46,11 @@ export function buildWorldBundle(result: WorldGenResult, source: WorldSource): W
       rivers: parseLayer(result, "rivers"),
       lakes: parseLayer(result, "lakes"),
       icecaps: parseLayer(result, "icecaps"),
-      ...(preset && { political: parseLayer(result, "political") }),
+      ...(hasPolitical && result.layers.political !== undefined
+        ? { political: parseLayer(result, "political") }
+        : {}),
     },
-    slots: preset
+    slots: hasPolitical
       ? result.slots.map(({ key, name, colour, population, gdpPerCapita, areaKm2 }) => ({
           key,
           name,

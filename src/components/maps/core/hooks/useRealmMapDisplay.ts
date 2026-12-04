@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { api } from "~/trpc/react";
-import { EARTH_RADIUS_KM, scaleAreaToRadius } from "~/lib/maps/planet";
+import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
 import type { MapLayerType } from "~/lib/maps/map-config";
 import { RELIEF_LAYER_ID, TERRAIN_LAYER_ID } from "~/lib/maps/raster-tiles";
 import type { RealmRasterLayer } from "~/lib/maps/realm-map-settings";
@@ -52,14 +52,6 @@ export function useRealmDefaultView(
 /** The planet radius (km) of the realm a map shows; Earth's until it loads. */
 export function useRealmPlanetRadius(realm?: string): number {
   return useRealmMapDisplay(realm)?.radiusKm ?? EARTH_RADIUS_KM;
-}
-
-/** "1,234 km²" or "1.23M km²" for an area measured on Earth's radius, shown on the realm's planet. */
-export function formatPlanetArea(areaKm2: number, radiusKm: number): string {
-  const area = scaleAreaToRadius(areaKm2, radiusKm);
-  return area > 1_000_000
-    ? `${(area / 1_000_000).toFixed(2)}M km²`
-    : `${Math.round(area).toLocaleString()} km²`;
 }
 
 /** Which of a realm's raster art layers are switched on: one base map (or none) and any overlays. */

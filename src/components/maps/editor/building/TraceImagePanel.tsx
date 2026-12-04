@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { Eye, EyeClosed, MediaImage, Trash } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { Slider } from "~/components/ui/slider";
 import type { TraceImageState } from "../hooks/useTraceImageOverlay";
 
 interface TraceImagePanelProps {
@@ -94,14 +95,13 @@ export function TraceImagePanel({ trace, onChange, onFitToView }: TraceImagePane
                 {Math.round(trace.opacity * 100)}%
               </span>
             </div>
-            <input
+            <Slider
               id="trace-opacity"
-              type="range"
+              aria-label="Trace image opacity"
               min={0}
               max={100}
-              value={Math.round(trace.opacity * 100)}
-              onChange={(e) => onChange({ ...trace, opacity: Number(e.target.value) / 100 })}
-              className="accent-tint w-full"
+              value={[Math.round(trace.opacity * 100)]}
+              onValueChange={([v]) => onChange({ ...trace, opacity: (v ?? 0) / 100 })}
             />
           </div>
 

@@ -21,7 +21,6 @@ import {
   type BorderDragFrame,
   type BorderDragStart,
 } from "~/lib/maps/border-drag";
-import { transientMapStore } from "~/components/maps/editor/utils/transientStore";
 import type { BorderEditorState } from "./useBorderEditor";
 
 type Shape = Polygon | MultiPolygon;
@@ -76,7 +75,6 @@ export function useBorderDrag(
   useEffect(
     () => () => {
       dragRef.current = null;
-      transientMapStore.setBorderAreaKm2(null);
     },
     []
   );
@@ -93,7 +91,6 @@ export function useBorderDrag(
         startBorderDrag(featureId, geometry, neighborGeometries, ref, { moveSharedEdges });
       const step = dragBorderVertex(start, pointer);
       dragRef.current = { start, to: step.to, geometry: step.geometry, moved: step.moved };
-      transientMapStore.setBorderAreaKm2(calculateArea(step.geometry));
       return step.frame;
     },
     [stateRef]
@@ -103,7 +100,6 @@ export function useBorderDrag(
   const commitDrag = useCallback((): boolean => {
     const drag = dragRef.current;
     dragRef.current = null;
-    transientMapStore.setBorderAreaKm2(null);
     if (!drag || (drag.to[0] === drag.start.at[0] && drag.to[1] === drag.start.at[1])) return false;
     setState((s) => (s.geometry && s.featureId === drag.start.featureId ? withDrag(s, drag) : s));
     return true;

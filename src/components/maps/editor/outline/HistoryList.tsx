@@ -58,7 +58,7 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
     limit: 50,
   });
   const { who, kind, nationOnly, limit } = filtersState;
-  const { data, isLoading, isFetching } = api.geoEditor.mapHistory.useQuery({
+  const { data, isLoading, isFetching, error } = api.geoEditor.mapHistory.useQuery({
     realm,
     limit,
     mine: who === "mine" || undefined,
@@ -187,6 +187,11 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
           </FacetListSection>
         ))}
       </FacetList>
+      {error && (
+        <p className="text-footnote text-destructive px-4 py-2">
+          Could not load history: {error.message}
+        </p>
+      )}
       {data?.nextCursor && limit < 100 && (
         <div className="px-4 pb-3">
           <Button

@@ -211,7 +211,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
   const realm = useMapRealm();
   const sampleTerrain = api.countryGeo.sampleTerrainAt.useQuery(
     { lng: coords?.[0] ?? 0, lat: coords?.[1] ?? 0, realm },
-    { enabled: !!coords && coords[0] !== 0 && coords[1] !== 0 }
+    { enabled: !!coords && Number.isFinite(coords[0]) && Number.isFinite(coords[1]) }
   );
 
   const { type } = feature;
@@ -282,35 +282,37 @@ export const FeatureInspector = React.memo(function FeatureInspector({
         )}
       </InspectorSection>
 
-      <InspectorSection title="Wiki article">
-        <LabeledField label="Article title">
-          <WikiLinkWizard
-            value={fields.wikiPageTitle}
-            wikiSource={fields.wikiPageTitle ? fields.wikiSource : undefined}
-            onChange={(wikiPageTitle, wikiSource) => {
-              const nextSource = wikiPageTitle ? (wikiSource ?? "ixwiki") : undefined;
-              commit(
-                { wikiPageTitle, wikiSource: nextSource },
-                { wikiPageTitle: wikiPageTitle || null, wikiSource: nextSource ?? null }
-              );
-            }}
-            currentCoords={coords}
-            placeholder="Search wiki articles…"
-          />
-        </LabeledField>
+      {type !== "subdivision" && type !== "route" && (
+        <InspectorSection title="Wiki article">
+          <LabeledField label="Article title">
+            <WikiLinkWizard
+              value={fields.wikiPageTitle}
+              wikiSource={fields.wikiPageTitle ? fields.wikiSource : undefined}
+              onChange={(wikiPageTitle, wikiSource) => {
+                const nextSource = wikiPageTitle ? (wikiSource ?? "ixwiki") : undefined;
+                commit(
+                  { wikiPageTitle, wikiSource: nextSource },
+                  { wikiPageTitle: wikiPageTitle || null, wikiSource: nextSource ?? null }
+                );
+              }}
+              currentCoords={coords}
+              placeholder="Search wiki articles…"
+            />
+          </LabeledField>
 
-        {fields.wikiPageTitle && (
-          <a
-            href={createUrl(wikiReaderPath(fields.wikiPageTitle, parseWikiSource(fields.wikiSource)))}
-            target="_blank"
-            rel="noreferrer"
-            className="border-separator bg-fill-4 hover:bg-fill-3 text-label rounded-control text-caption flex items-center justify-center gap-2 border py-2 transition-colors"
-          >
-            <ExternalLink className="h-3.5 w-3.5 opacity-70" />
-            <span>Open in wiki</span>
-          </a>
-        )}
-      </InspectorSection>
+          {fields.wikiPageTitle && (
+            <a
+              href={createUrl(wikiReaderPath(fields.wikiPageTitle, parseWikiSource(fields.wikiSource)))}
+              target="_blank"
+              rel="noreferrer"
+              className="border-separator bg-fill-4 hover:bg-fill-3 text-label rounded-control text-caption flex items-center justify-center gap-2 border py-2 transition-colors"
+            >
+              <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+              <span>Open in wiki</span>
+            </a>
+          )}
+        </InspectorSection>
+      )}
 
       <InspectorSection title="Actions">
         <GeometryActionsBar

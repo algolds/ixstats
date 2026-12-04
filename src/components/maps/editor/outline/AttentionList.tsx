@@ -16,6 +16,7 @@ interface AttentionListProps {
 
 const HINTS: Partial<Record<AttentionItem["kind"], string>> = {
   "shapeless-nation": "Select an unclaimed shape and set its nation",
+  "place-in-ocean": "Move onto land or remove",
 };
 
 /** The "Needs attention" group; renders nothing when there is nothing to look at and no footer. */

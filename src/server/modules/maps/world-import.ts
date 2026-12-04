@@ -108,7 +108,14 @@ const HEARTBEAT_MS = 30_000;
 
 async function defaultRelief(db: PrismaClient, realmId: string, source: ReliefSource) {
   const entry = await (await import("./realm-relief")).buildRealmRelief(db, realmId, source);
-  await (await import("./realm-dem")).buildRealmDem(db, realmId, source);
+  const demMod = await import("./realm-dem");
+  const demPlan = await demMod.planRealmDem(db, realmId, source);
+  if (demPlan) {
+    await demMod.applyRealmDem(db, realmId, demPlan);
+    const terrainMod = await import("./realm-terrain-base");
+    const terrainPlan = await terrainMod.planRealmTerrainBase(db, realmId, demPlan.grid);
+    if (terrainPlan) await terrainMod.applyRealmTerrainBase(db, realmId, terrainPlan);
+  }
   return entry;
 }
 

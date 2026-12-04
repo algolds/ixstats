@@ -193,7 +193,7 @@ export function simplifyRing(
   const n = points.length;
   if (n <= 3) return ring;
 
-  function perpendicularDistance(
+  function perpendicularDistanceSq(
     pt: [number, number],
     lineStart: [number, number],
     lineEnd: [number, number]
@@ -204,15 +204,13 @@ export function simplifyRing(
     if (magSq === 0) {
       const px = pt[0] - lineStart[0];
       const py = pt[1] - lineStart[1];
-      return Math.sqrt(px * px + py * py);
+      return px * px + py * py;
     }
     const u = ((pt[0] - lineStart[0]) * dx + (pt[1] - lineStart[1]) * dy) / magSq;
     const clampedU = Math.max(0, Math.min(1, u));
-    const projX = lineStart[0] + clampedU * dx;
-    const projY = lineStart[1] + clampedU * dy;
-    const rx = pt[0] - projX;
-    const ry = pt[1] - projY;
-    return Math.sqrt(rx * rx + ry * ry);
+    const rx = pt[0] - (lineStart[0] + clampedU * dx);
+    const ry = pt[1] - (lineStart[1] + clampedU * dy);
+    return rx * rx + ry * ry;
   }
 
   function rdp(
@@ -222,18 +220,18 @@ export function simplifyRing(
     sqTolerance: number,
     out: [number, number][]
   ) {
-    let maxDist = 0;
+    let maxDistSq = 0;
     let index = startIdx;
 
     for (let i = startIdx + 1; i < endIdx; i++) {
-      const dist = perpendicularDistance(pts[i]!, pts[startIdx]!, pts[endIdx]!);
-      if (dist > maxDist) {
+      const distSq = perpendicularDistanceSq(pts[i]!, pts[startIdx]!, pts[endIdx]!);
+      if (distSq > maxDistSq) {
         index = i;
-        maxDist = dist;
+        maxDistSq = distSq;
       }
     }
 
-    if (maxDist > sqTolerance) {
+    if (maxDistSq > sqTolerance) {
       if (index - startIdx > 1) rdp(pts, startIdx, index, sqTolerance, out);
       out.push(pts[index]!);
       if (endIdx - index > 1) rdp(pts, index, endIdx, sqTolerance, out);
@@ -241,7 +239,7 @@ export function simplifyRing(
   }
 
   const result: [number, number][] = [points[0]!];
-  rdp(points, 0, n - 1, tolerance, result);
+  rdp(points, 0, n - 1, tolerance * tolerance, result);
   result.push(points[n - 1]!);
 
   if (isClosed) {
@@ -252,22 +250,8 @@ export function simplifyRing(
 }
 
 /**
- * Continuous multi-octave harmonic noise perturbation directly on vector coordinates
- * matching IxWorld vector synthesis engine.
- */
-export function perturbRing(
-  ring: [number, number][],
-  seed: number = 42,
-  frequency: number = 0.08,
-  amplitude: number = 0.008
-): [number, number][] {
-  if (ring.length < 3) return ring;
-  return perturbPoints(ring, seed, frequency, amplitude);
-}
-
-/**
- * The perturbation of `perturbRing`, point by point and whatever the number of points: a point moves by a
- * function of where it is alone, so a stretch of a ring can be perturbed on its own.
+ * Continuous multi-octave harmonic noise perturbation, point by point and whatever the number of points:
+ * a point moves by a function of where it is alone, so a stretch of a ring can be perturbed on its own.
  */
 export function perturbPoints(
   points: readonly [number, number][],

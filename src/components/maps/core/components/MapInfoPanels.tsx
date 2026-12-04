@@ -1,14 +1,22 @@
 "use client";
 
 import type { RefObject } from "react";
+import dynamic from "next/dynamic";
 import type { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import { CountryInfoPanel } from "../CountryInfoPanel";
 import { FeatureInfoPanel } from "../FeatureInfoPanel";
-import { StoryPinModal } from "../StoryPinModal";
-import { RouteInfoPanel } from "../RouteInfoPanel";
-import MapPinInfoPanel from "../MapPinInfoPanel";
 import type { IxWorldMapRef } from "../IxWorldMap";
 import type { useMapState } from "../hooks/useMapState";
+
+const StoryPinModal = dynamic(
+  () => import("../StoryPinModal").then((m) => m.StoryPinModal),
+  { ssr: false }
+);
+const RouteInfoPanel = dynamic(
+  () => import("../RouteInfoPanel").then((m) => m.RouteInfoPanel),
+  { ssr: false }
+);
+const MapPinInfoPanel = dynamic(() => import("../MapPinInfoPanel"), { ssr: false });
 
 type MapState = ReturnType<typeof useMapState>;
 type MapPin = ReturnType<typeof useMapPinInfo>;

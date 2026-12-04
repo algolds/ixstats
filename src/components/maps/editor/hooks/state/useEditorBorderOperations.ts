@@ -25,7 +25,7 @@ export function useEditorBorderOperations({
   refetchValidation,
   applyDirectly,
 }: UseEditorBorderOperationsProps) {
-  const [displayName, setDisplayName] = useState("");
+  const displayName = mapSelectedCountry?.displayName ?? "";
   const [showSplitDialog, setShowSplitDialog] = useState(false);
   const [showMergeDialog, setShowMergeDialog] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -50,7 +50,9 @@ export function useEditorBorderOperations({
         setIsSubmitting(true);
         await operation();
         closeDialog();
-        invalidateMapViews(utils);
+        invalidateMapViews(utils, { list: true });
+        void utils.geoEditor.mapHistory.invalidate();
+        void utils.geoEditor.mapUndoState.invalidate();
         refetchValidation();
         setActiveEditorMode("view");
       } catch (err) {
@@ -108,7 +110,12 @@ export function useEditorBorderOperations({
       runBorderOperation(
         () => borderActions.executeSplit(nameA, nameB),
         () => setShowSplitDialog(false),
-        (err) => console.error("Split failed:", err)
+        (err) => {
+          console.error("Split failed:", err);
+          notifyFromStore(
+            notifyFailure("Split failed", err instanceof Error ? err.message : "Could not split border")
+          );
+        }
       ),
     [runBorderOperation, borderActions]
   );
@@ -118,7 +125,12 @@ export function useEditorBorderOperations({
       runBorderOperation(
         () => borderActions.executeMerge(newName),
         () => setShowMergeDialog(false),
-        (err) => console.error("Merge failed:", err)
+        (err) => {
+          console.error("Merge failed:", err);
+          notifyFromStore(
+            notifyFailure("Merge failed", err instanceof Error ? err.message : "Could not merge borders")
+          );
+        }
       ),
     [runBorderOperation, borderActions]
   );
@@ -136,7 +148,6 @@ export function useEditorBorderOperations({
 
   return {
     displayName,
-    setDisplayName,
     showSplitDialog,
     setShowSplitDialog,
     showMergeDialog,

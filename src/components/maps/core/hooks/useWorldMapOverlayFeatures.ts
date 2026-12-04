@@ -50,6 +50,21 @@ export function useWorldMapOverlayFeatures({
   const lastCitiesRef = useRef<Feature[] | null>(null);
   const lastPoisRef = useRef<Feature[] | null>(null);
 
+  // Push subdivision polygons only when subdivision data or theme changes (never on country click).
+  useEffect(() => {
+    if (!map || !isLoaded || !overlayFeatures?.subdivisions) return;
+    try {
+      const existing = map.getSource("source-overlay-subdivisions");
+      if (existing) {
+        (existing as GeoJSONSource).setData(
+          overlayFeatures.subdivisions as unknown as GeoJSON.GeoJSON
+        );
+      }
+    } catch (err) {
+      console.warn("[useWorldMapOverlayFeatures] overlay subdivisions error:", err);
+    }
+  }, [map, isLoaded, overlayFeatures?.subdivisions, theme]);
+
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures) return;
 
@@ -62,17 +77,6 @@ export function useWorldMapOverlayFeatures({
       (f) => !f.properties?.isCapital
     );
     const rawPois = overlayFeatures.pois?.features || [];
-
-    try {
-      const existing = map.getSource("source-overlay-subdivisions");
-      if (existing) {
-        (existing as GeoJSONSource).setData(
-          overlayFeatures.subdivisions as unknown as GeoJSON.GeoJSON
-        );
-      }
-    } catch (err) {
-      console.warn("[useWorldMapOverlayFeatures] overlay subdivisions error:", err);
-    }
 
     const updateOverlayFeatures = () => {
       const currentZoom = map.getZoom();

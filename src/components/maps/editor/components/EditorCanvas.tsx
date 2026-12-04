@@ -4,8 +4,15 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { SystemRestart as Loader } from "iconoir-react";
 import { FacetMaterial } from "~/components/ui/facet";
-import { ProvincePreviewLayer } from "~/components/maps/editor/province-importer";
 import { TransportOverlay } from "~/components/maps/overlays/TransportOverlay";
+
+const ProvincePreviewLayer = dynamic(
+  () =>
+    import("~/components/maps/editor/province-importer/ProvincePreviewLayer").then(
+      (m) => m.ProvincePreviewLayer
+    ),
+  { ssr: false }
+);
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import { toPolygonGeometry } from "~/components/maps/editor/utils/map-helpers";
@@ -16,6 +23,8 @@ import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { useRealmPlanetRadius } from "~/components/maps/core/hooks/useRealmMapDisplay";
 import { RealmMapScale } from "~/components/maps/core/RealmMapScale";
 import { EditorErrorBoundary } from "~/components/maps/editor/utils/editor-overlay-helpers";
+import { InteriorMapBridge } from "~/components/maps/editor/components/InteriorMapBridge";
+import { useSharedWorldLayerSync } from "~/components/maps/editor/hooks/useSharedWorldLayerSync";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 
@@ -238,11 +247,16 @@ function CanvasOverlays({
   const { editor, importer, mapInstance, layerStates, transportRouteData } = state;
   const radiusKm = useRealmPlanetRadius();
   const transportMap = activeEditorMap ?? mapInstance ?? initialMapInstance;
+  const isBorderEdit = state.activeEditorMode === "border_edit";
+  const { layerVisibility, lockedLayers, layerOpacity } = useLayerProps(layerStates);
   const [portalTarget, setPortalTarget] = React.useState<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (viewportRef?.current) setPortalTarget(viewportRef.current);
   }, [viewportRef]);
+
+  // Sync LayersSection visibility & opacity toggles onto the shared IxWorldMap layers.
+  useSharedWorldLayerSync(isWorldMode ? (transportMap ?? null) : null, layerStates);
 
   const elevationHud =
     editor.mode === "ruler" || (editor.rulerPoints && editor.rulerPoints.length > 0) ? (
@@ -251,6 +265,17 @@ function CanvasOverlays({
 
   return (
     <>
+      {isWorldMode && transportMap && !isBorderEdit && (
+        <InteriorMapBridge
+          map={transportMap}
+          state={state}
+          layerVisibility={layerVisibility}
+          lockedLayers={lockedLayers}
+          layerOpacity={layerOpacity}
+          viewportRef={viewportRef}
+        />
+      )}
+
       <RegionHoverTooltip features={editor.allFeatures} editorMode={editor.mode} />
 
       {elevationHud &&
@@ -279,9 +304,9 @@ function CanvasOverlays({
 
       {editor.mode === "import-provinces" &&
         importer.currentProvinces.length > 0 &&
-        mapInstance && (
+        transportMap && (
           <ProvincePreviewLayer
-            map={mapInstance}
+            map={transportMap}
             provinces={importer.currentProvinces}
             countryBorder={importer.countryBorder}
             visible

@@ -42,6 +42,11 @@ export interface GenerateOptions {
   keepBorders?: boolean;
   /** Reuses the mesh of the previous run when seed, cell count and relaxation are unchanged */
   meshCache?: MeshCache;
+  /**
+   * Optional auto-retry count on hard continent-count or land-ocean-ratio quality gate failures (default 0 for
+   * deterministic single-seed calls; pass e.g. 3 for interactive Reroll). Ignored when `landMask` is supplied.
+   */
+  maxRetries?: number;
 }
 
 /** A world from `generateWorldStaged`: where its run started, and the graph it was made on (always present). */
@@ -64,6 +69,7 @@ interface RunContext {
   params: WorldGenParams;
   options: GenerateOptions;
   report: ProgressCallback;
+  quality?: import("./types").QualityReport;
 }
 
 function runLand(graph: WorldGraph, { params, options, report }: RunContext): void {
@@ -83,7 +89,8 @@ function runLand(graph: WorldGraph, { params, options, report }: RunContext): vo
   report("coastlines", 52, "Coastline geometry finalized");
 }
 
-function runClimate(graph: WorldGraph, { params, report }: RunContext): void {
+function runClimate(graph: WorldGraph, ctx: RunContext): void {
+  const { params, report } = ctx;
   // Unified hydrology & climate
   report("hydro-climate", 55, "Computing wind, rain shadow, rivers & climate biomes...");
   computeHydroClimate(graph, params);
@@ -93,9 +100,10 @@ function runClimate(graph: WorldGraph, { params, report }: RunContext): void {
     `${graph.rivers.length} rivers, ${graph.features.filter((f) => f.type === "lake").length} lakes`
   );
 
-  // Quality gate (report-only)
+  // Quality gate (report-only; cached on ctx so runOutput never computes it a second time)
   report("quality", 75, "Auditing world quality against scientific standards...");
   const qualityReport = validateWorld(graph, params);
+  ctx.quality = qualityReport;
   report("quality", 82, `Quality Audit Score: ${qualityReport.compositeScore}%`);
 }
 
@@ -128,11 +136,16 @@ function runOutput(
 
   const generationTimeMs = Math.round(performance.now() - startedAt);
 
-  // Compute stats
+  // Compute stats in a single pass (bitmask for distinct biomes avoids allocating a 100K JS array)
   let landCellCount = 0;
+  let biomeMask = 0;
   for (let i = 0; i < graph.cells.n; i++) {
     if (graph.cells.isLand[i]) landCellCount++;
+    const b = graph.cells.biome[i]!;
+    if (b < 31) biomeMask |= 1 << b;
   }
+  let biomeCount = 0;
+  for (let m = biomeMask; m !== 0; m &= m - 1) biomeCount++;
 
   const lakeCount = graph.features.filter((f) => f.type === "lake").length;
   const continentCount = graph.features.filter((f) => f.type === "continent").length;
@@ -147,13 +160,15 @@ function runOutput(
     altitudeZoneCount: layers.altitudes?.features.length ?? 0,
     climateZoneCount: layers.climate?.features.length ?? 0,
     icecapCount: layers.icecaps?.features.length ?? 0,
-    biomeCount: new Set(Array.from(graph.cells.biome)).size,
+    biomeCount,
     cultureCount: graph.cultures.length,
     cityCount: graph.settlements.length,
     plateCount: graph.plates.length,
     generationTimeMs,
     cellCount: graph.cells.n,
   };
+
+  const quality = context.quality ?? validateWorld(graph, params);
 
   return {
     seed: params.seed,
@@ -162,6 +177,7 @@ function runOutput(
     slots,
     cells,
     stats,
+    quality,
     graph,
   };
 }
@@ -220,12 +236,37 @@ function runStages(
  * @param options Generate-to-fit inputs and the mesh cache
  * @returns Generated world with 7-layer GeoJSON output and internal WorldGraph
  */
+function hasHardQualityFailure(world: GeneratedWorld): boolean {
+  const checks = world.quality?.checks;
+  if (!checks) return false;
+  return checks.some(
+    (c) => (c.name === "Continent Count" || c.name === "Land/Ocean Ratio") && !c.passed
+  );
+}
+
 export function generateWorld(
   userParams: Partial<WorldGenParams>,
   onProgress?: ProgressCallback,
   options: GenerateOptions = {}
 ): GeneratedWorld {
-  return runStages(userParams, onProgress, options, null).world;
+  const maxRetries = options.landMask ? 0 : Math.max(0, options.maxRetries ?? 0);
+  const baseSeed = userParams.seed ?? DEFAULT_PARAMS.seed;
+  let best = runStages(userParams, onProgress, options, null).world;
+  if (maxRetries === 0 || !hasHardQualityFailure(best)) return best;
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const candidate = runStages(
+      { ...userParams, seed: (baseSeed + attempt * 9973) >>> 0 },
+      onProgress,
+      options,
+      null
+    ).world;
+    if ((candidate.quality?.compositeScore ?? 0) > (best.quality?.compositeScore ?? 0)) {
+      best = candidate;
+    }
+    if (!hasHardQualityFailure(candidate)) return candidate;
+  }
+  return best;
 }
 
 /**

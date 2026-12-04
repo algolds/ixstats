@@ -1,0 +1,263 @@
+/**
+ * Shared primitives for world-building modules (Batch 3 + Plan 474).
+ */
+import { randomBytes } from "crypto";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Feature } from "geojson";
+import { bbox as turfBBox } from "@turf/bbox";
+import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
+import { centroid as turfCentroid } from "@turf/centroid";
+import { pointOnFeature } from "@turf/point-on-feature";
+import { polygonalAreaSqKm } from "~/lib/maps/planet";
+import type { LinearGeom, Polygonal } from "~/lib/maps/editor/building-geom";
+import { MAP_PIPELINE_KIND } from "./realm-map-pipeline.job";
+import { kickMapImports } from "./map-import.jobs";
+
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+/** Bounded parallel update batch inside interactive Prisma transactions. */
+export const WRITE_BATCH_SIZE = 25;
+/** Row count per `createManyAndReturn` / `deleteMany` chunk. */
+export const INSERT_CHUNK_SIZE = 250;
+
+/** Runs async side effects in bounded chunks so transactions avoid sequential round-trips without exhausting pool slots. */
+export async function runInChunks<T>(
+  items: readonly T[],
+  chunkSize: number,
+  fn: (item: T) => Promise<void>
+): Promise<void> {
+  for (let i = 0; i < items.length; i += chunkSize) {
+    await Promise.all(items.slice(i, i + chunkSize).map(fn));
+  }
+}
+
+/**
+ * Inserts MapLayer rows in chunks using `createManyAndReturn` when available on the Prisma delegate,
+ * falling back to bounded-parallel `create` calls for lightweight test doubles.
+ */
+export async function createMapLayersBatched(
+  tx: Prisma.TransactionClient,
+  rows: readonly Prisma.MapLayerUncheckedCreateInput[]
+): Promise<string[]> {
+  if (rows.length === 0) return [];
+  const ids: string[] = [];
+  if (typeof tx.mapLayer.createManyAndReturn === "function") {
+    for (let i = 0; i < rows.length; i += INSERT_CHUNK_SIZE) {
+      const chunk = rows.slice(i, i + INSERT_CHUNK_SIZE);
+      const created = await tx.mapLayer.createManyAndReturn({
+        data: [...chunk],
+        select: { id: true },
+      });
+      for (const r of created) ids.push(r.id);
+    }
+    return ids;
+  }
+  for (let i = 0; i < rows.length; i += WRITE_BATCH_SIZE) {
+    const chunk = rows.slice(i, i + WRITE_BATCH_SIZE);
+    const created = await Promise.all(
+      chunk.map((data) => tx.mapLayer.create({ data, select: { id: true } }))
+    );
+    for (const r of created) ids.push(r.id);
+  }
+  return ids;
+}
+
+/** Deletes MapLayer rows by ID in chunks using `deleteMany` when available, else bounded `delete`. */
+export async function deleteMapLayersBatched(
+  tx: Prisma.TransactionClient,
+  ids: readonly string[]
+): Promise<void> {
+  if (ids.length === 0) return;
+  if (typeof tx.mapLayer.deleteMany === "function") {
+    for (let i = 0; i < ids.length; i += INSERT_CHUNK_SIZE) {
+      await tx.mapLayer.deleteMany({ where: { id: { in: ids.slice(i, i + INSERT_CHUNK_SIZE) } } });
+    }
+    return;
+  }
+  await runInChunks(ids, WRITE_BATCH_SIZE, async (id) => {
+    await tx.mapLayer.delete({ where: { id } });
+  });
+}
+
+/** Deletes Subdivision rows by ID in chunks using `deleteMany` when available, else bounded `delete`. */
+export async function deleteSubdivisionsBatched(
+  tx: Prisma.TransactionClient,
+  ids: readonly string[]
+): Promise<void> {
+  if (ids.length === 0) return;
+  if (typeof tx.subdivision.deleteMany === "function") {
+    for (let i = 0; i < ids.length; i += INSERT_CHUNK_SIZE) {
+      await tx.subdivision.deleteMany({
+        where: { id: { in: ids.slice(i, i + INSERT_CHUNK_SIZE) } },
+      });
+    }
+    return;
+  }
+  await runInChunks(ids, WRITE_BATCH_SIZE, async (id) => {
+    await tx.subdivision.delete({ where: { id } });
+  });
+}
+
+export type JsonLike = Prisma.JsonValue | object | null | undefined;
+
+export function toInputJson(value: object): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+}
+
+export function isPolygonal(raw: JsonLike): raw is Polygonal {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const g = raw as { type?: string };
+  return g.type === "Polygon" || g.type === "MultiPolygon";
+}
+
+export function isLinear(raw: JsonLike): raw is LinearGeom {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const g = raw as { type?: string };
+  return g.type === "LineString" || g.type === "MultiLineString";
+}
+
+/**
+ * Nations with active shapes besides the chosen ones (an island nation has several). Their regions and places go or
+ * move only where they lie inside a chosen shape; a nation's only shape takes all of them.
+ */
+export async function nationsWithOtherShapes(
+  db: Pick<PrismaClient, "mapLayer">,
+  realmId: string,
+  countryIds: readonly string[],
+  shapeIds: readonly string[]
+): Promise<Set<string>> {
+  if (countryIds.length === 0) return new Set();
+  const others = await db.mapLayer.findMany({
+    where: {
+      realmId,
+      layerType: "political",
+      isActive: true,
+      countryId: { in: [...countryIds] },
+      id: { notIn: [...shapeIds] },
+    },
+    select: { countryId: true },
+    distinct: ["countryId"],
+  });
+  return new Set(others.flatMap((o) => (o.countryId ? [o.countryId] : [])));
+}
+
+/**
+ * A draft carries shapes, labels, and realm water/routes — not nation-owned regions or cities.
+ * Refuse destructive/moving edits on drafted nations that have dependents.
+ */
+export async function refuseDraftWithDependents(
+  db: Pick<PrismaClient, "subdivision" | "city">,
+  countryIds: readonly string[],
+  what: string
+) {
+  if (countryIds.length === 0) return;
+  const where = { countryId: { in: [...countryIds] } };
+  const [regions, cities] = await Promise.all([
+    db.subdivision.count({ where }),
+    db.city.count({ where }),
+  ]);
+  if (regions + cities > 0) {
+    throw new Error(
+      `${what} with regions or cities is done on the live map: a draft can't carry their regions and places yet`
+    );
+  }
+}
+
+export const pointInShapes = (raw: Prisma.JsonValue, shapes: readonly Polygonal[]) =>
+  Array.isArray(raw) &&
+  raw.length >= 2 &&
+  shapes.some((g) => booleanPointInPolygon([Number(raw[0]), Number(raw[1])], g));
+
+export const regionInShapes = (geometry: Polygonal, shapes: readonly Polygonal[]) =>
+  pointInShapes(pointOnFeature(geometry).geometry.coordinates as [number, number], shapes);
+
+/** Keeps the rows that belong with the chosen shapes (see nationsWithOtherShapes). */
+export function belongingTo<T extends { countryId: string | null }>(
+  rows: readonly T[],
+  split: ReadonlySet<string>,
+  shapes: readonly Polygonal[],
+  inside: (row: T) => boolean
+): T[] {
+  return rows.filter(
+    (r) => !r.countryId || !split.has(r.countryId) || (shapes.length > 0 && inside(r))
+  );
+}
+
+export function geometryMetrics(geometry: Polygonal, radiusKm: number) {
+  const feat: Feature<Polygonal> = { type: "Feature", properties: {}, geometry };
+  const areaSqKm = Math.round(polygonalAreaSqKm(geometry, radiusKm) * 10) / 10;
+  const c = turfCentroid(feat).geometry.coordinates;
+  const b = turfBBox(feat);
+  return {
+    areaSqKm,
+    centroid: [c[0] ?? 0, c[1] ?? 0] as [number, number],
+    boundingBox: [b[0], b[1], b[2], b[3]] as [number, number, number, number],
+  };
+}
+
+export function lineMetrics(geometry: LinearGeom) {
+  const feat: Feature<LinearGeom> = { type: "Feature", properties: {}, geometry };
+  const c = turfCentroid(feat).geometry.coordinates;
+  const b = turfBBox(feat);
+  return {
+    centroid: [c[0] ?? 0, c[1] ?? 0] as [number, number],
+    boundingBox: [b[0], b[1], b[2], b[3]] as [number, number, number, number],
+  };
+}
+
+export function slugifyFeatureId(name: string): string {
+  const base = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+  return `${base || "nation"}_${randomBytes(3).toString("hex")}`;
+}
+
+/** Queues a background relief/terrain rebuild job if none is already queued for this realm. */
+export async function queueTerrainRebuild(
+  db: PrismaClient,
+  realmId: string,
+  userId: string
+): Promise<{ queued: boolean; jobId: string | null }> {
+  // Only dedupe against `queued` jobs: if a job is already `running`, queue a fresh pass so this edit is not missed.
+  const active = await db.mapImportJob.findFirst({
+    where: { realmId, kind: MAP_PIPELINE_KIND, status: "queued" },
+    select: { id: true },
+  });
+  if (active) return { queued: true, jobId: active.id };
+
+  const job = await db.mapImportJob.create({
+    data: {
+      realmId,
+      kind: MAP_PIPELINE_KIND,
+      dryRun: false,
+      options: { steps: ["relief"], dryRun: false } as Prisma.InputJsonValue,
+      requestedBy: userId,
+      stage: "Terrain updating",
+    },
+    select: { id: true },
+  });
+  kickMapImports(db);
+  return { queued: true, jobId: job.id };
+}
+
+/** Returns whether a background terrain rebuild job is currently queued or running for `realmId`. */
+export async function getTerrainUpdateStatus(
+  db: PrismaClient,
+  realmId: string
+): Promise<{ updating: boolean; jobId: string | null; stage: string | null; percent: number | null }> {
+  const active = await db.mapImportJob.findFirst({
+    where: { realmId, kind: MAP_PIPELINE_KIND, status: { in: ["queued", "running"] } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, stage: true, progress: true },
+  });
+  if (!active) return { updating: false, jobId: null, stage: null, percent: null };
+  return {
+    updating: true,
+    jobId: active.id,
+    stage: active.stage ?? "Terrain updating",
+    percent: typeof active.progress === "number" ? active.progress : null,
+  };
+}

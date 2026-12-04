@@ -17,10 +17,16 @@
 import type { Feature, LineString, MultiLineString, Polygon, Position } from "geojson";
 import { EARTH_RADIUS_KM, sphericalRingAreaSqKm } from "~/lib/maps/planet";
 import { baselineBounds } from "~/lib/worldgen/baseline";
+import { CLIMATE_COLORS, CLIMATE_TYPES } from "~/lib/worldgen/climate-system";
 import { rasterizeLandMask } from "~/lib/worldgen/land-mask";
 import { renderMap } from "~/lib/worldgen/render-png";
 import { computeWorldStats } from "~/lib/worldgen/world-stats";
-import { DEFAULT_PARAMS, ICE_CAP_BIOME, WORLD_PRESETS } from "~/lib/worldgen/v2/config";
+import {
+  DEFAULT_PARAMS,
+  ICE_CAP_BIOME,
+  TREWARTHA_BIOMES,
+  WORLD_PRESETS,
+} from "~/lib/worldgen/v2/config";
 import { mergeCells, RING_LATITUDE } from "~/lib/worldgen/v2/helpers/polygon-merge";
 import {
   generateWorld,
@@ -31,7 +37,11 @@ import {
   type StageId,
 } from "~/lib/worldgen/v2/index";
 import { cellAreaKm2, createMesh } from "~/lib/worldgen/v2/mesh";
-import { checkCoastlineComplexity, validateWorld } from "~/lib/worldgen/v2/quality-gate";
+import {
+  checkCoastlineComplexity,
+  checkLakePlacement,
+  validateWorld,
+} from "~/lib/worldgen/v2/quality-gate";
 import { classifyCellBoundary } from "~/lib/worldgen/v2/tectonics";
 import type { GeneratedWorld, WorldGenParams, WorldGraph } from "~/lib/worldgen/v2/types";
 import { pointInRing, polygonsOf, ringFault, signedArea } from "~/tests/helpers/ring-geometry";
@@ -874,5 +884,76 @@ describe("the realms' presets and the 2026-10 audit", () => {
         .passed;
     };
     expect([coastal(51), coastal(50)]).toEqual([true, false]);
+  });
+
+  it("Plan 475: propagates ocean currents to coastDist 2, respects drawn Fit-mode mountain peaks, validates lake placement, and keeps climate-system synced", () => {
+    // 1. Ocean currents propagate inland across coastDist 1..3 (not just coastDist 0)
+    const earth = WORLDS[0]![1]();
+    const { cells } = earth.graph!;
+    const inlandCurrentCells = range(cells.n).filter(
+      (i) => cells.isLand[i] === 1 && cells.coastDist[i] === 2 && cells.oceanCurrentInfluence[i] !== 0
+    );
+    expect(inlandCurrentCells.length).toBeGreaterThan(0);
+
+    // 2. Fit mode: drawn mountain bands outvote random tectonic noise
+    const mask = rasterizeLandMask({
+      background: { type: "FeatureCollection", features: [rect(-40, -25, 40, 25)] },
+      altitudes: {
+        type: "FeatureCollection",
+        features: [
+          { ...rect(-40, -25, 40, 25), properties: { zone: "zone_0" } },
+          { ...rect(5, -5, 20, 10), properties: { zone: "zone_7" } },
+        ],
+      },
+    });
+    const fitted = generateWorld({ ...DEFAULT_PARAMS, seed: 42, cellCount: 3000 }, undefined, {
+      landMask: mask,
+      keepBorders: true,
+    });
+    const fg = fitted.graph!;
+    let peakSum = 0;
+    let peakCount = 0;
+    let plainSum = 0;
+    let plainCount = 0;
+    for (let i = 0; i < fg.cells.n; i++) {
+      if (!fg.cells.isLand[i]) continue;
+      const lng = fg.cells.p[i * 2]!;
+      const lat = fg.cells.p[i * 2 + 1]!;
+      if (lng >= 7 && lng <= 18 && lat >= -3 && lat <= 8) {
+        peakSum += fg.cells.h[i]!;
+        peakCount++;
+      } else if (lng <= -10) {
+        plainSum += fg.cells.h[i]!;
+        plainCount++;
+      }
+    }
+    expect(peakCount).toBeGreaterThan(0);
+    expect(plainCount).toBeGreaterThan(0);
+    expect(peakSum / peakCount).toBeGreaterThan((plainSum / plainCount) * 2);
+
+    // 3. checkLakePlacement penalizes lakes placed in ocean instead of returning hardcoded 100
+    const badLakeGraph = createMesh(42, 1500, 1);
+    badLakeGraph.cells.isLand.fill(0);
+    badLakeGraph.cells.isLand[0] = 1;
+    badLakeGraph.features.push({
+      id: 99,
+      type: "lake",
+      cells: 2,
+      area: 100,
+      firstCell: 1,
+      border: false,
+    });
+    badLakeGraph.cells.lake[1] = 99; // sits on ocean!
+    badLakeGraph.cells.lake[2] = 99; // sits on ocean!
+    const lakeCheck = checkLakePlacement(badLakeGraph, { ...DEFAULT_PARAMS, seed: 42 });
+    expect(lakeCheck.passed).toBe(false);
+    expect(lakeCheck.score).toBeLessThan(100);
+    expect(fitted.quality?.checks).toHaveLength(9);
+
+    // 4. climate-system.ts stays strictly synced with TREWARTHA_BIOMES in v2/config.ts
+    expect(CLIMATE_TYPES).toEqual(TREWARTHA_BIOMES.map((b) => b.code));
+    for (const biome of TREWARTHA_BIOMES) {
+      expect(CLIMATE_COLORS[biome.code as keyof typeof CLIMATE_COLORS]).toBe(biome.color);
+    }
   });
 });

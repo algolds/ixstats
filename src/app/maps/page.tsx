@@ -22,15 +22,23 @@
  */
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { MapContainer } from "~/components/maps/core/MapContainer";
-import { DraftPreviewBanner } from "~/components/maps/editor/drafts/DraftPreviewBanner";
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { api } from "~/trpc/react";
 import { isStandaloneClient } from "~/lib/system/standalone-detection";
 import { setMapPreviewToken } from "~/lib/maps/editor/preview-token";
 import { MAP_LAYER_TYPES, type MapLayerType } from "~/lib/maps/map-config";
 import { pickRealmStyle } from "~/lib/maps/realm-map-styles";
+
+const DraftPreviewBanner = dynamic(
+  () =>
+    import("~/components/maps/editor/drafts/DraftPreviewBanner").then(
+      (m) => m.DraftPreviewBanner
+    ),
+  { ssr: false }
+);
 
 const VALID_MAP_LAYERS = new Set<string>(MAP_LAYER_TYPES);
 
@@ -99,11 +107,17 @@ export default function WorldMapPage() {
   const { data: styleMeta } = api.geoEditor.listMapStyles.useQuery(
     { realm },
     {
-      enabled: !layersParam && !layerParam,
+      enabled: Boolean(styleParam) || (!layersParam && !layerParam),
       staleTime: 60_000,
       refetchOnWindowFocus: false,
     }
   );
+
+  const activeStyle = useMemo(() => {
+    if (!styleMeta) return null;
+    if (!styleParam && !styleMeta.defaultStyleId) return null;
+    return pickRealmStyle(styleMeta.styles, styleParam, styleMeta.defaultStyleId);
+  }, [styleMeta, styleParam]);
 
   const initialLayers = useMemo(() => {
     if (layersParam) {
@@ -112,11 +126,9 @@ export default function WorldMapPage() {
     if (layerParam) {
       return ["background", "political", layerParam] as MapLayerType[];
     }
-    if (!styleMeta) return undefined;
-    if (!styleParam && !styleMeta.defaultStyleId) return undefined;
-    const style = pickRealmStyle(styleMeta.styles, styleParam, styleMeta.defaultStyleId);
-    return styleLayersToMapLayerTypes(style.layers);
-  }, [layersParam, layerParam, styleMeta, styleParam]);
+    if (!activeStyle) return undefined;
+    return styleLayersToMapLayerTypes(activeStyle.layers);
+  }, [layersParam, layerParam, activeStyle]);
 
   const isEditParam = searchParams.has("edit");
 
@@ -125,7 +137,7 @@ export default function WorldMapPage() {
 
   return (
     <div className={`relative ${containerClass}`} data-maps-page>
-      {!isEditParam && (
+      {previewToken && !isEditParam && (
         <DraftPreviewBanner realm={realm} previewToken={previewToken} map={mapInstance} />
       )}
       <MapContainer
@@ -139,6 +151,7 @@ export default function WorldMapPage() {
         initialPitch={angle("pitch")}
         initialBearing={angle("bearing")}
         initialLayers={initialLayers}
+        activeStyle={activeStyle}
         realm={realm}
         hideEditButtons={!!previewToken}
         onMapReady={setMapInstance}

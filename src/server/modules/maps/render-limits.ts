@@ -15,6 +15,8 @@ export class RenderBusyError extends Error {
 
 export interface RenderLimiter {
   run<T>(task: () => Promise<T>): Promise<T>;
+  /** Acquires a concurrency slot immediately (rejecting with RenderBusyError if full) and returns an idempotent release callback. */
+  acquire(): Promise<() => void>;
 }
 
 /** At most `maxActive` tasks run at once and at most `maxQueued` wait; further callers reject with `RenderBusyError`. */
@@ -28,20 +30,31 @@ export function createRenderLimiter(maxActive: number, maxQueued: number): Rende
     else active -= 1;
   };
 
+  const acquire = async (): Promise<() => void> => {
+    if (active < maxActive) {
+      active += 1;
+    } else if (waiting.length >= maxQueued) {
+      throw new RenderBusyError();
+    } else {
+      // The slot is handed over by `release`, so `active` stays unchanged for the next task.
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      release();
+    };
+  };
+
   return {
+    acquire,
     async run<T>(task: () => Promise<T>): Promise<T> {
-      if (active < maxActive) {
-        active += 1;
-      } else if (waiting.length >= maxQueued) {
-        throw new RenderBusyError();
-      } else {
-        // The slot is handed over by `release`, so `active` stays unchanged for the next task.
-        await new Promise<void>((resolve) => waiting.push(resolve));
-      }
+      const done = await acquire();
       try {
         return await task();
       } finally {
-        release();
+        done();
       }
     },
   };
@@ -53,6 +66,11 @@ export const renderLimiter = createRenderLimiter(2, 8);
 /** Runs a heavy render/export under the global concurrency limit. */
 export function withRenderSlot<T>(task: () => Promise<T>): Promise<T> {
   return renderLimiter.run(task);
+}
+
+/** Acquires a render slot for streaming responses; caller must invoke the returned release fn when done/cancelled. */
+export function acquireRenderSlot(): Promise<() => void> {
+  return renderLimiter.acquire();
 }
 
 /** Insertion-ordered cache of promises: dedupes in-flight loads, expires after `ttlMs`, keeps at most `max` entries. */

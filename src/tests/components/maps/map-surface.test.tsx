@@ -46,8 +46,13 @@ jest.mock("@deck.gl/layers", () => ({ ArcLayer: class {}, ColumnLayer: class {} 
 jest.mock("@deck.gl/geo-layers", () => ({ TripsLayer: class {} }));
 
 import { MapKeyboardControls } from "~/components/maps/core/MapKeyboardControls";
+import {
+  applyRealmMapStyle,
+  resolveMapStyleFont,
+} from "~/components/maps/core/hooks/useWorldMapLayers";
 import { DeckTransportOverlay } from "~/components/maps/overlays/DeckTransportOverlay";
 import { buildPopupTitleNode } from "~/components/maps/widgets/CoordinatesMapEmbed";
+import type { RealmMapStyle } from "~/lib/maps/realm-map-styles";
 
 describe("the map's credit block", () => {
   it("shows the realm's credit line above IxStates' own", () => {
@@ -141,5 +146,76 @@ describe("the deck.gl transport overlay and the projection", () => {
     act(() => map.emit("render"));
     expect(map.controls).toHaveLength(1);
     expect(map.controls[0]).not.toBe(first);
+  });
+});
+
+describe("live /maps saved style palette, font, and graticule grid", () => {
+  it("applies custom palette, label font, and graticule visibility and reverts to theme defaults when cleared", () => {
+    const knownLayers = new Set([
+      "ocean-background",
+      "fill-background",
+      "fill-political",
+      "stroke-political",
+      "selected-country-fill",
+      "selected-country-outline",
+      "country-name-labels",
+      "capitals-label",
+      "graticule-lines",
+    ]);
+    const paint = new Map<string, unknown>();
+    const layout = new Map<string, unknown>();
+    const fakeMap = {
+      getLayer: (id: string) => (knownLayers.has(id) ? { id } : undefined),
+      setPaintProperty: (id: string, prop: string, val: unknown) => {
+        paint.set(`${id}:${prop}`, val);
+      },
+      setLayoutProperty: (id: string, prop: string, val: unknown) => {
+        layout.set(`${id}:${prop}`, val);
+      },
+    } as unknown as MapLibreMap;
+
+    const customStyle: RealmMapStyle = {
+      id: "parchment",
+      name: "Parchment Atlas",
+      preset: "custom",
+      layers: ["background", "political", "labels"],
+      palette: {
+        ocean: "#102a43",
+        land: "#f0e6d2",
+        border: "#5c4033",
+        borderWidth: 2.2,
+        labelColor: "#1f140d",
+        highlightColor: "#c2410c",
+        defaultNationFill: "#d6c3a5",
+      },
+      labelFont: "serif",
+      showGrid: true,
+    };
+
+    applyRealmMapStyle(fakeMap, customStyle, "standard");
+    expect(paint.get("ocean-background:background-color")).toBe("#102a43");
+    expect(paint.get("fill-background:fill-color")).toBe("#f0e6d2");
+    expect(paint.get("fill-political:fill-color")).toEqual([
+      "coalesce",
+      ["get", "_fillColor"],
+      "#d6c3a5",
+    ]);
+    expect(paint.get("stroke-political:line-color")).toBe("#5c4033");
+    expect(paint.get("stroke-political:line-width")).toBe(2.2);
+    expect(paint.get("selected-country-outline:line-color")).toBe("#c2410c");
+    expect(paint.get("country-name-labels:text-color")).toBe("#1f140d");
+    expect(layout.get("country-name-labels:text-font")).toEqual(resolveMapStyleFont("serif"));
+    expect(layout.get("graticule-lines:visibility")).toBe("visible");
+
+    // Switching showGrid off hides graticule lines
+    applyRealmMapStyle(fakeMap, { ...customStyle, showGrid: false }, "standard");
+    expect(layout.get("graticule-lines:visibility")).toBe("none");
+
+    // Clearing activeStyle reverts cleanly to theme defaults
+    applyRealmMapStyle(fakeMap, null, "dark");
+    expect(paint.get("ocean-background:background-color")).toBe("#0f172a");
+    expect(paint.get("fill-background:fill-color")).toBe("#1e293b");
+    expect(paint.get("country-name-labels:text-color")).toBe("#e2e8f0");
+    expect(layout.get("graticule-lines:visibility")).toBe("visible");
   });
 });

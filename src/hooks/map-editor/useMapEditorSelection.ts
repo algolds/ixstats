@@ -131,7 +131,6 @@ export function useMapEditorSelection({
     toggleSelectId,
     clearMultiSelect,
     rulerPoints,
-    setRulerPoints,
     addRulerPoint,
     clearRuler,
     lassoTool,

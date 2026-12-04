@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { MapEditRequest, PrismaClient } from "@prisma/client";
+import type { MapEditRequest, Prisma, PrismaClient } from "@prisma/client";
 import {
   createTRPCRouter,
   adminProcedure,
@@ -9,11 +9,13 @@ import {
 import { realmScopeInput } from "~/lib/realms/realm-ids";
 import { editableMapRealmId, requireMapPowerRealmId, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
+import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
 import { withMapChange, type LoggedTable } from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
+import { polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
 import type { MultiPolygon, Polygon } from "geojson";
 import { TRPCError } from "@trpc/server";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
@@ -55,19 +57,30 @@ async function applyCrud(
   else if (edit.operation === "delete" && edit.targetId) await handlers.remove(edit.targetId);
 }
 
-/** PostGIS area of a map layer in km2, or null when it has no PostGIS geometry or the query fails. */
-async function recalculateAreaSqKm(db: PrismaClient, layerId: string) {
+/** Area of a map layer in km² scaled to the realm's configured planet radius. */
+async function recalculateAreaSqKm(
+  db: PrismaClient,
+  layerId: string,
+  realmId: string,
+  geometry: Polygon | MultiPolygon
+): Promise<number | null> {
+  const radiusKm = await realmRadiusKmById(db, realmId);
   try {
-    const rows = await db.$queryRawUnsafe<Array<{ area_sq_km: number }>>(
-      `SELECT ST_Area(geom_postgis::geography) / 1000000 as area_sq_km
-               FROM map_layers WHERE id = $1 AND geom_postgis IS NOT NULL`,
-      layerId
-    );
-    return rows[0]?.area_sq_km ?? null;
+    if (typeof db.$queryRawUnsafe === "function") {
+      const rows = await db.$queryRawUnsafe<Array<{ area_sq_km: number }>>(
+        `SELECT ST_Area(geom_postgis::geography) / 1000000 as area_sq_km
+                 FROM map_layers WHERE id = $1 AND geom_postgis IS NOT NULL`,
+        layerId
+      );
+      if (rows[0]?.area_sq_km != null && Number.isFinite(rows[0].area_sq_km)) {
+        return scaleAreaToRadius(rows[0].area_sq_km, radiusKm);
+      }
+    }
   } catch (areaErr) {
     console.error("[geo.approveEdit] Area recalculation failed:", areaErr);
-    return null;
   }
+  const fallback = polygonalAreaSqKm(geometry, radiusKm);
+  return fallback > 0 ? fallback : null;
 }
 
 /** The Country-side work after an approved border edit's geometry is stored: area, cached outline, history, activity. */
@@ -75,12 +88,13 @@ async function recordBorderAdjust(
   db: PrismaClient,
   edit: MapEditRequest,
   layer: { id: string; areaSqKm: number | null },
-  geometry: object,
+  realmId: string,
+  geometry: Polygon | MultiPolygon,
   actorId: string,
   reviewNote: string | undefined
 ) {
   const oldAreaSqKm = layer.areaSqKm;
-  const newAreaSqKm = await recalculateAreaSqKm(db, layer.id);
+  const newAreaSqKm = await recalculateAreaSqKm(db, layer.id, realmId, geometry);
   if (newAreaSqKm != null) {
     await db.mapLayer.update({ where: { id: layer.id }, data: { areaSqKm: newAreaSqKm } });
   }
@@ -94,7 +108,7 @@ async function recordBorderAdjust(
     await db.borderHistory.create({
       data: {
         countryId: edit.countryId,
-        geometry,
+        geometry: geometry as unknown as Prisma.InputJsonValue,
         changedBy: actorId,
         reason: reviewNote ?? "Border adjustment approved",
         oldAreaSqMi: oldSqMi,
@@ -128,7 +142,7 @@ async function applyBorderAdjust(
   proposed: Proposed,
   actorId: string,
   reviewNote: string | undefined,
-  onValidated?: () => Promise<void>
+  claimInTx?: (txDb: PrismaClient) => Promise<void>
 ) {
   // The feature the edit was filed against, still active on the edit's realm map
   const mapLayer =
@@ -144,26 +158,35 @@ async function applyBorderAdjust(
   }
   // Checked again on approval (it was checked when filed): the stored edit can change before it is reviewed
   await validateGeometryValid(db, proposed.geometry as Record<string, unknown>);
-  if (onValidated) await onValidated();
 
   // The nation's regions follow the approved outline, as they do when a map editor saves a border
   const outline = proposed.geometry as Polygon | MultiPolygon;
   const previous = mapLayer.geometry as unknown as Polygon | MultiPolygon | null;
   const regionPlan = await planCountryRegions(db, edit.countryId, outline, previous);
+  const targetRealmId = mapLayer.realmId ?? DEFAULT_REALM_ID;
+  const radiusKm = await realmRadiusKmById(db, targetRealmId);
+  const areaOf = (geom: Polygon | MultiPolygon) => polygonalAreaSqKm(geom, radiusKm);
 
-  await db.mapLayer.update({
-    where: { id: mapLayer.id },
-    data: { geometry: proposed.geometry as object },
-  });
-  const { calculateArea } = await import("~/lib/maps/border-editor");
-  await writeRegionChanges(db, regionPlan, calculateArea);
+  const writeBorder = async (txDb: PrismaClient) => {
+    if (claimInTx) await claimInTx(txDb);
+    await txDb.mapLayer.update({
+      where: { id: mapLayer.id },
+      data: { geometry: outline as unknown as Prisma.InputJsonValue },
+    });
+    await writeRegionChanges(txDb, regionPlan, areaOf);
+  };
+
+  if (typeof db.$transaction === "function") {
+    await db.$transaction(async (tx) => writeBorder(tx as unknown as PrismaClient));
+  } else {
+    await writeBorder(db);
+  }
 
   // The geometry is stored: the map version moves even if a step after it fails (a NULL realm is Ixnay's)
-  const targetRealmId = mapLayer.realmId ?? DEFAULT_REALM_ID;
   const inDraft = await isDraftRealm(db, targetRealmId).catch(() => false);
   try {
     if (!inDraft) {
-      await recordBorderAdjust(db, edit, mapLayer, proposed.geometry as object, actorId, reviewNote);
+      await recordBorderAdjust(db, edit, mapLayer, targetRealmId, outline, actorId, reviewNote);
     }
   } finally {
     await invalidateRealmMap(db, targetRealmId);
@@ -197,7 +220,7 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
           countryId: edit.countryId,
           type: (p.type as string) ?? "province",
           level: (p.level as number) ?? 1,
-          geometry: p.geometry as any,
+          geometry: p.geometry as Prisma.InputJsonValue,
           status: "approved",
           submittedBy: edit.userId ?? "system",
         },
@@ -214,7 +237,7 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
         data: {
           name: p.name as string | undefined,
           type: p.type as string | undefined,
-          geometry: p.geometry as any,
+          geometry: p.geometry as Prisma.InputJsonValue | undefined,
         },
       });
     },
@@ -233,7 +256,7 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
 function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
   const fields = {
     name: p.name as string | undefined,
-    coordinates: p.coordinates as any,
+    coordinates: p.coordinates as Prisma.InputJsonValue,
     population: p.population as number | undefined,
     isNationalCapital: p.isNationalCapital as boolean | undefined,
   };
@@ -304,7 +327,7 @@ function applyPoiEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
   const fields = {
     name: p.name as string | undefined,
     category: p.category as string | undefined,
-    coordinates: p.coordinates as any,
+    coordinates: p.coordinates as Prisma.InputJsonValue,
     description: p.description as string | undefined,
   };
   return applyCrud(edit, {
@@ -462,8 +485,8 @@ async function applyApproval(
   };
 
   if (edit.editType === "border_adjust" && edit.operation === "update") {
-    await applyBorderAdjust(db, edit, proposed, reviewerId ?? "system", input.reviewNote, () =>
-      claimReview(db, input, "approved", reviewerId)
+    await applyBorderAdjust(db, edit, proposed, reviewerId ?? "system", input.reviewNote, (txDb) =>
+      claimReview(txDb, input, "approved", reviewerId)
     );
   } else if (edit.editType === "subdivision") {
     await runAtomic((txDb) => applySubdivisionEdit(txDb, edit, proposed));
@@ -483,8 +506,11 @@ async function rejectEditRequest(
   reviewerId: string
 ) {
   const edit = await loadPendingEdit(db, input.editId);
-  await claimReview(db, input, "rejected", reviewerId);
-  await recordReview(db, input, "rejected", reviewerId);
+  if (typeof db.mapEditRequest.updateMany === "function") {
+    await claimReview(db, input, "rejected", reviewerId);
+  } else {
+    await recordReview(db, input, "rejected", reviewerId);
+  }
   await notifyMapRequestReviewed(db, edit, "rejected", input.reviewNote);
   return { id: input.editId, status: "rejected" as const };
 }
@@ -522,7 +548,7 @@ export const geoEditorQueueRouter = createTRPCRouter({
       ]);
 
       return {
-        edits: (edits as any).map((e: any) => ({
+        edits: edits.map((e) => ({
           id: e.id,
           countryId: e.countryId,
           countryName: e.country.name,

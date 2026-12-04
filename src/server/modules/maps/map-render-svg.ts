@@ -49,6 +49,8 @@ export interface MapComposeOptions {
   bbox?: [number, number, number, number] | null;
   /** When set, highlights this nation featureId (locator/detail auto maps) */
   highlightFeatureId?: string | null;
+  /** When set, highlights every matching nation featureId (multi-shape/archipelago nations) */
+  highlightFeatureIds?: readonly string[] | null;
   /** Locator mode dims all other nations so the highlighted nation pops cleanly */
   locatorMode?: boolean;
   title?: string;
@@ -128,27 +130,32 @@ function makeProjector(
 
 function ringToPath(ring: readonly Position[], p: Projector, close: boolean): string {
   if (ring.length < 2) return "";
-  let d = "";
-  let subpathStarted = false;
+  const subpaths: Array<Array<[number, number]>> = [];
+  let current: Array<[number, number]> = [];
   let prevLng: number | null = null;
-  let crossedAntimeridian = false;
   for (let i = 0; i < ring.length; i++) {
     const pt = ring[i]!;
     const lng = Number(pt[0]);
     const lat = Number(pt[1]);
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-    const jump = prevLng !== null && Math.abs(lng - prevLng) > 180;
-    if (jump) crossedAntimeridian = true;
-    if (!subpathStarted || jump) {
-      d += `M${p.x(lng)},${p.y(lat)}`;
-      subpathStarted = true;
-    } else {
-      d += `L${p.x(lng)},${p.y(lat)}`;
+    if (prevLng !== null && Math.abs(lng - prevLng) > 180 && current.length > 0) {
+      subpaths.push(current);
+      current = [];
     }
+    current.push([lng, lat]);
     prevLng = lng;
   }
-  if (!d) return "";
-  return close && !crossedAntimeridian ? `${d}Z` : d;
+  if (current.length > 0) subpaths.push(current);
+  if (subpaths.length === 0) return "";
+  return subpaths
+    .map((pts) => {
+      if (pts.length < 2) return "";
+      const seg = pts
+        .map(([lng, lat], idx) => `${idx === 0 ? "M" : "L"}${p.x(lng)},${p.y(lat)}`)
+        .join("");
+      return close && pts.length >= 3 ? `${seg}Z` : seg;
+    })
+    .join("");
 }
 
 function geometryToPath(geom: Geometry, p: Projector): string {
@@ -307,11 +314,16 @@ function renderPoliticalAndRegions(
   const legendItems: Array<{ label: string; fill: string }> = [];
   const { style } = options;
 
-  if (layerSet.has("political") || options.locatorMode || options.highlightFeatureId) {
+  const highlightSet = new Set<string>([
+    ...(options.highlightFeatureId ? [options.highlightFeatureId] : []),
+    ...(options.highlightFeatureIds ?? []),
+  ]);
+
+  if (layerSet.has("political") || options.locatorMode || highlightSet.size > 0) {
     for (const l of political) {
       const d = geometryToPath(l.geometry, proj);
       if (!d) continue;
-      const isHighlight = !!options.highlightFeatureId && l.featureId === options.highlightFeatureId;
+      const isHighlight = highlightSet.has(l.featureId);
       const baseFill = l.fill ?? style.palette.defaultNationFill;
       const fill = options.locatorMode
         ? isHighlight

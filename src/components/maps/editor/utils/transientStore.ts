@@ -20,12 +20,6 @@ interface TransientEditorState {
   /** Cursor position in map-container pixels (for tooltips that follow the pointer). */
   cursorScreen: { x: number; y: number } | null;
   terrainInfo: LiveTerrainInfo | null;
-  /** Current map zoom (updated on zoom end). */
-  zoom: number | null;
-  /** Area of the border being dragged, live until the drag commits (km², null when idle). */
-  borderAreaKm2: number | null;
-  /** A generated world covers the map as a draft; `message` is the stage being made ("" when it is done). */
-  worldDraft: { message: string } | null;
 }
 
 class TransientStore {
@@ -34,9 +28,6 @@ class TransientStore {
     cursorCoords: null,
     cursorScreen: null,
     terrainInfo: null,
-    zoom: null,
-    borderAreaKm2: null,
-    worldDraft: null,
   };
 
   private listeners = new Set<() => void>();
@@ -88,26 +79,8 @@ class TransientStore {
     this.emitChange();
   };
 
-  public setZoom = (zoom: number | null): void => {
-    if (this.state.zoom === zoom) return;
-    this.state = { ...this.state, zoom };
-    this.emitChange();
-  };
-
-  public setBorderAreaKm2 = (area: number | null): void => {
-    if (this.state.borderAreaKm2 === area) return;
-    this.state = { ...this.state, borderAreaKm2: area };
-    this.emitChange();
-  };
-
-  public setWorldDraft = (draft: { message: string } | null): void => {
-    const current = this.state.worldDraft;
-    if (current === draft || (current && draft && current.message === draft.message)) return;
-    this.state = { ...this.state, worldDraft: draft };
-    this.emitChange();
-  };
-
   private emitChange(): void {
+    if (this.listeners.size === 0) return;
     if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
       this.flush();
       return;
@@ -133,9 +106,4 @@ export function useTransientMapStore<T>(selector: (state: TransientEditorState) 
     () => selector(transientMapStore.getSnapshot()),
     () => selector(transientMapStore.getSnapshot())
   );
-}
-
-/** The border area to show: the live one while a vertex is dragged, else the committed one. */
-export function useLiveBorderArea(committed: number | null): number | null {
-  return useTransientMapStore((s) => s.borderAreaKm2) ?? committed;
 }

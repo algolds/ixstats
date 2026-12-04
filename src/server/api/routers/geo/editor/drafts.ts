@@ -12,6 +12,7 @@ import {
 } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
+import { resolveSourceRealmIdForDraft } from "~/server/modules/maps/map-draft-guard";
 import {
   compareDraftToLive,
   createDraft,
@@ -41,8 +42,7 @@ function requireClerkId(ctx: EditorCtx): string {
 /** Resolves an editor's target realm to its live source realm when currently viewing a draft. */
 async function liveEditableRealmId(ctx: EditorCtx, realm?: string): Promise<string> {
   const id = await editableMapRealmId(ctx, realm);
-  const draft = await getDraftContext(ctx.db, id);
-  return draft ? draft.sourceRealmId : id;
+  return resolveSourceRealmIdForDraft(ctx.db, id);
 }
 
 export const geoEditorDraftsRouter = createTRPCRouter({
@@ -127,6 +127,39 @@ export const geoEditorDraftsRouter = createTRPCRouter({
       const c = ctx as EditorCtx;
       const sourceRealmId = await liveEditableRealmId(c, input.realm);
       const userId = requireClerkId(c);
+      const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+      const access = await realmMapAccess(ctx.db, actor, sourceRealmId);
+      const missingCoastline = !access.isFounder && !access.mapPowers?.map_coastline;
+      const missingDeleteShape = !access.isFounder && !access.mapPowers?.map_delete_shape;
+      if (missingCoastline || missingDeleteShape) {
+        const preview = await previewDraftMerge(ctx.db, input.draftId, sourceRealmId);
+        if (!preview) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
+        const appliedItems = [
+          ...preview.plan.cleanChanges,
+          ...preview.plan.conflicts.filter((cf) => input.resolutions[cf.key] === "draft"),
+        ];
+        if (
+          missingCoastline &&
+          appliedItems.some((item) => item.layerType === "background" || item.layerType === "altitudes")
+        ) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: 'You need the "Edit coastlines & islands" permission from the realm founder to publish landmass or elevation changes',
+          });
+        }
+        if (
+          missingDeleteShape &&
+          appliedItems.some((item) => {
+            if (item.kind !== "nation") return false;
+            return "status" in item ? item.status === "removed" : item.draftStatus === "removed";
+          })
+        ) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: 'You need the "Delete nation shapes" permission from the realm founder to publish deleted nation shapes',
+          });
+        }
+      }
       try {
         const result = await publishDraft(
           ctx.db,
@@ -146,11 +179,28 @@ export const geoEditorDraftsRouter = createTRPCRouter({
       }
     }),
 
-  /** Discards an open draft and deletes its hidden draft realm copy. */
+  /** Discards an open draft and deletes its hidden draft realm copy (founder or draft creator only). */
   discardDraft: rateLimitedMutationProcedure
     .input(z.object({ ...realmScopeInput.shape, draftId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const sourceRealmId = await liveEditableRealmId(ctx as EditorCtx, input.realm);
+      const c = ctx as EditorCtx;
+      const sourceRealmId = await liveEditableRealmId(c, input.realm);
+      const userId = requireClerkId(c);
+      const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+      const access = await realmMapAccess(ctx.db, actor, sourceRealmId);
+      if (!access.isFounder && typeof ctx.db.mapDraft?.findFirst === "function") {
+        const existing = await ctx.db.mapDraft.findFirst({
+          where: { id: input.draftId, sourceRealmId, status: "open" },
+          select: { createdBy: true },
+        });
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
+        if (existing.createdBy !== userId) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only the realm founder or the editor who created this draft can discard it",
+          });
+        }
+      }
       const ok = await discardDraft(ctx.db, input.draftId, sourceRealmId);
       if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
       return { discarded: true };

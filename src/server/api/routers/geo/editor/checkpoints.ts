@@ -12,8 +12,8 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput, requireMapPowerRealmId } from "~/server/api/trpc/realm-scope";
-import type { RealmActor } from "~/server/modules/realms";
-import { getDraftContext } from "~/server/modules/maps/map-drafts";
+import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
+import { resolveSourceRealmIdForDraft } from "~/server/modules/maps/map-draft-guard";
 import {
   MAX_CHECKPOINTS_PER_REALM,
   compareWithCheckpoint,
@@ -38,8 +38,7 @@ function requireClerkId(ctx: EditorCtx): string {
 
 async function liveEditableRealmId(ctx: EditorCtx, realm?: string): Promise<string> {
   const id = await editableMapRealmId(ctx, realm);
-  const draft = await getDraftContext(ctx.db, id);
-  return draft ? draft.sourceRealmId : id;
+  return resolveSourceRealmIdForDraft(ctx.db, id);
 }
 
 export const geoEditorCheckpointsRouter = createTRPCRouter({
@@ -73,11 +72,29 @@ export const geoEditorCheckpointsRouter = createTRPCRouter({
       return createCheckpoint(ctx.db, realmId, userId, input.name);
     }),
 
-  /** Deletes a checkpoint. */
+  /** Deletes a checkpoint (requires founder, `map_restore_checkpoint`, or being the checkpoint's creator). */
   deleteCheckpoint: rateLimitedMutationProcedure
     .input(z.object({ ...realmScopeInput.shape, checkpointId: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const realmId = await liveEditableRealmId(ctx as EditorCtx, input.realm);
+      const c = ctx as EditorCtx;
+      const realmId = await liveEditableRealmId(c, input.realm);
+      const userId = requireClerkId(c);
+      const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+      const access = await realmMapAccess(ctx.db, actor, realmId);
+      const canDeleteAny = access.isFounder || Boolean(access.mapPowers?.map_restore_checkpoint);
+      if (!canDeleteAny && typeof ctx.db.mapCheckpoint?.findFirst === "function") {
+        const cp = await ctx.db.mapCheckpoint.findFirst({
+          where: { id: input.checkpointId, realmId },
+          select: { createdBy: true },
+        });
+        if (!cp) throw new TRPCError({ code: "NOT_FOUND", message: "Checkpoint not found" });
+        if (cp.createdBy !== userId) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: 'You need the "Restore checkpoints" permission from the realm founder to delete someone else\'s checkpoint',
+          });
+        }
+      }
       const ok = await deleteCheckpoint(ctx.db, realmId, input.checkpointId);
       if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Checkpoint not found" });
       return { deleted: true };

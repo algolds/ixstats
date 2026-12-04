@@ -19,6 +19,7 @@ import {
   listRealmPresence,
   opaquePresenceId,
 } from "~/server/modules/maps/editor-presence";
+import { resolveSourceRealmIdForDraft } from "~/server/modules/maps/map-draft-guard";
 import {
   createMapNote,
   deleteMapNote,
@@ -121,16 +122,7 @@ async function resolveNationLabel(
 }
 
 /** Resolves map notes storage realm: draft realms share their parent source realm's admin notes. */
-async function notesStorageRealmId(
-  db: import("@prisma/client").PrismaClient,
-  realmId: string
-): Promise<string> {
-  const draft = await db.mapDraft?.findUnique({
-    where: { draftRealmId: realmId },
-    select: { sourceRealmId: true },
-  });
-  return draft?.sourceRealmId ?? realmId;
-}
+const notesStorageRealmId = resolveSourceRealmIdForDraft;
 
 export const geoEditorCollabRouter = createTRPCRouter({
   /** Records this editor's active realm, selected nation, and reshaping soft-lock state. */
@@ -202,7 +194,7 @@ export const geoEditorCollabRouter = createTRPCRouter({
       };
     }),
 
-  /** Lists pinned Map Notes for realm map admins only. */
+  /** Lists pinned Map Notes for realm map admins only (redacts raw Clerk IDs). */
   listMapNotes: protectedProcedure
     .input(
       z.object({
@@ -213,7 +205,14 @@ export const geoEditorCollabRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx as EditorCtx, input.realm);
       const targetRealmId = await notesStorageRealmId(ctx.db, realmId);
-      return listMapNotes(ctx.db, targetRealmId, { includeResolved: input.includeResolved ?? false });
+      const notes = await listMapNotes(ctx.db, targetRealmId, {
+        includeResolved: input.includeResolved ?? false,
+      });
+      return notes.map((n) => ({
+        ...n,
+        authorId: "",
+        resolvedBy: n.resolvedBy ? "resolved" : null,
+      }));
     }),
 
   /** Pins a new realm-admin-only Map Note to a spot ([lng, lat]) and/or nation. */
@@ -237,13 +236,14 @@ export const geoEditorCollabRouter = createTRPCRouter({
       const userId = requireClerkId(c);
       const displayName = await resolveDisplayName(c, userId);
       try {
-        return await createMapNote(ctx.db, targetRealmId, { userId, displayName }, {
+        const created = await createMapNote(ctx.db, targetRealmId, { userId, displayName }, {
           text: input.text,
           coordinates: input.coordinates ?? null,
           featureId: input.featureId ?? null,
           countryId: input.countryId ?? null,
           nationName: input.nationName ?? null,
         });
+        return { ...created, authorId: "", resolvedBy: null };
       } catch (err) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -274,7 +274,7 @@ export const geoEditorCollabRouter = createTRPCRouter({
         input.resolved
       );
       if (!updated) throw new TRPCError({ code: "NOT_FOUND", message: "Map note not found" });
-      return updated;
+      return { ...updated, authorId: "", resolvedBy: updated.resolvedBy ? "resolved" : null };
     }),
 
   /** Deletes a Map Note permanently (realm admins only). */

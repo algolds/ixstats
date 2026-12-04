@@ -27,6 +27,7 @@ import { MapKeyboardControls } from "./MapKeyboardControls";
 import { MapRealmProvider } from "./MapRealmContext";
 import type { MapLayerType } from "~/lib/maps/map-config";
 import { MAP_DEFAULTS, mapHomeCenter } from "~/lib/maps/map-config";
+import type { RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import type { SelectedCountry, IxWorldMapRef, MapLayerData } from "./IxWorldMap";
 
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -85,6 +86,8 @@ interface MapContainerProps {
   disableCountrySelect?: boolean;
   /** Realm slug to show (`?realm=`); undefined = the viewer's realm. Editors opened here edit it too. */
   realm?: string;
+  /** Resolved saved map style (palette, label font, grid) applied to the live MapLibre viewer. */
+  activeStyle?: RealmMapStyle | null;
 }
 
 const OVERLAY_GROUPS = overlaysByCategory();
@@ -140,6 +143,7 @@ export function MapContainer({
   onMapReady,
   disableCountrySelect = false,
   realm,
+  activeStyle = null,
 }: MapContainerProps) {
   const retryMapLayers = useRetryMapLayers();
   const isAdmin = useIsAdmin();
@@ -480,6 +484,7 @@ export function MapContainer({
           demLayer={demLayer}
           hillshade={rasterSelection.overlays.includes(RELIEF_LAYER_ID)}
           terrain={terrain}
+          activeStyle={activeStyle}
         />
       </div>
 

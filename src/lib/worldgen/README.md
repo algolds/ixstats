@@ -2,7 +2,7 @@
 
 The **Unified Physical Geography Engine (UPG v2)** is the high-fidelity procedural realm map generator for IxStates. Located in [`src/lib/worldgen/v2/`](v2/), UPG v2 generates 100% topologically aligned, cartographically smooth, scientifically realistic fictional realm maps matching the aesthetic quality of the IxWorld reference map.
 
-It runs in the browser: the World tab of the world editor and the admin [World Studio](../../../docs/systems/maps.md#atlas-and-world-studio) generate in a Web Worker ([`worker/`](worker/)), preview the result, and upload it as a bundle that the server's `world` map import job writes (the server never generates). The generator and its pure helpers (`land-mask`, `baseline`, `relief*`, `world-stats`, `measure-world`) are shared by the worker and the server; `worker/` runs only in the browser, as do the World tab's and the Studio's own helpers (controls, draft recipes, fields, diagnostics, PNG render).
+It runs in both the browser and the server where needed: the Map Editor's `GenerateWorldOverlay`, the Continent Creator (`continent-patch.ts`), and the admin [World Studio](../../../docs/systems/maps.md#atlas-and-world-studio) generate in a Web Worker ([`worker/`](worker/)) for live previews, while the server's `world` import job applies uploaded bundles and `applyContinentPatch` / `realm-dem.ts` run region-scoped patches and 2048px runtime Phase 3 constrained erosion (`terrain/synthesize.ts`). The generator and its pure helpers (`land-mask`, `baseline`, `relief*`, `continent-patch`, `world-stats`, `measure-world`) are shared by the worker and the server; `worker/` runs only in the browser, as do the editor's and Studio's own helpers (controls, draft recipes, fields, diagnostics, PNG render).
 
 ---
 
@@ -228,7 +228,7 @@ const world = generateWorld({ seed: 7 }, undefined, {
 - takes land from the mask instead of growing continents, and skips fjord, bay and peninsula carving so the coast is kept; mountains, hypsometry and everything downstream run as before, and the bands pull the relief ranking;
 - with `keepBorders`, skips the politics stage and omits `political` and the slots (the server gives each political feature that has no country a claimable one).
 
-The World tab's "This realm's map" source uses this; the worker rasterises the layers itself.
+The editor's `GenerateWorldOverlay` ("This realm's map" / "Sketch" sources) and `ContinentCreatorTab` use this; the worker rasterises the layers itself, and the server's `realm-dem.ts` pairs stored altitude bands, rivers, and lakes with 2048px runtime Phase 3 constrained erosion (preserving offline 8192px `.f32.gz` synthesized grids for flagship canon realms whenever their `bandsFingerprint` matches).
 
 ## Nation Slots and the Derived Baseline
 

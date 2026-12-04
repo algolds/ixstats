@@ -10,7 +10,16 @@ import { SegmentedControl } from "~/components/ui/segmented-control";
 import { ValueSelect } from "~/components/ui/value-select";
 import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
-import type { SketchRequest } from "./WorldBuildingSheet";
+import { confirmEditorAction } from "../components/EditorConfirmDialog";
+import { invalidateMapViews } from "../hooks/state/geo-invalidation";
+import {
+  closedPolygon,
+  INITIAL_WATER_ROUTE_DRAFT,
+  type SketchRequest,
+  type WaterRouteDraft,
+} from "./building-types";
+
+export { INITIAL_WATER_ROUTE_DRAFT, type WaterRouteDraft };
 
 const ROUTE_TYPES: readonly (readonly [string, string])[] = [
   ["highway", "Highway"],
@@ -21,11 +30,6 @@ const ROUTE_TYPES: readonly (readonly [string, string])[] = [
   ["canal", "Canal"],
 ];
 
-function closedPolygon(points: ReadonlyArray<[number, number]>): { type: "Polygon"; coordinates: [number, number][][] } | null {
-  if (points.length < 3) return null;
-  return { type: "Polygon", coordinates: [[...points, points[0]!]] };
-}
-
 function lineGeometry(points: ReadonlyArray<[number, number]>): { type: "LineString"; coordinates: [number, number][] } | null {
   if (points.length < 2) return null;
   return { type: "LineString", coordinates: [...points] };
@@ -35,23 +39,38 @@ function lineGeometry(points: ReadonlyArray<[number, number]>): { type: "LineStr
 export function RealmWaterRoutesTab({
   realm,
   sketchPoints,
+  initialKind,
+  draft,
+  onDraftChange,
   onStartSketch,
   onClearSketch,
 }: {
   realm: string | undefined;
   sketchPoints: ReadonlyArray<[number, number]>;
+  initialKind?: "river" | "lake" | "route";
+  draft?: WaterRouteDraft;
+  onDraftChange?: (next: WaterRouteDraft) => void;
   onStartSketch: (req: SketchRequest) => void;
   onClearSketch: () => void;
 }) {
   const notify = useNotify();
   const utils = api.useUtils();
-  const [kind, setKind] = useState<"river" | "lake" | "route">("river");
-  const [name, setName] = useState("");
-  const [routeType, setRouteType] = useState("highway");
+  const [localDraft, setLocalDraft] = useState<WaterRouteDraft>(() => ({
+    ...INITIAL_WATER_ROUTE_DRAFT,
+    kind: initialKind ?? "river",
+  }));
+  const current = draft ?? localDraft;
+  const updateDraft = (patch: Partial<WaterRouteDraft>) => {
+    const next = { ...current, ...patch };
+    if (onDraftChange) onDraftChange(next);
+    else setLocalDraft(next);
+  };
+  const { kind, name, routeType } = current;
 
   const { data } = api.geoFeatures.listRealmWaterAndRoutes.useQuery({ realm });
 
   const refresh = () => {
+    invalidateMapViews(utils, { list: false });
     void utils.geoFeatures.listRealmWaterAndRoutes.invalidate();
     void utils.geoEditor.mapHistory.invalidate();
     void utils.geoEditor.mapUndoState.invalidate();
@@ -60,7 +79,7 @@ export function RealmWaterRoutesTab({
 
   const addRiver = api.geoFeatures.createRealmRiver.useMutation({
     onSuccess: () => {
-      setName("");
+      updateDraft({ name: "" });
       onClearSketch();
       refresh();
       notify.success("Added realm river");
@@ -69,7 +88,7 @@ export function RealmWaterRoutesTab({
   });
   const addLake = api.geoFeatures.createRealmLake.useMutation({
     onSuccess: () => {
-      setName("");
+      updateDraft({ name: "" });
       onClearSketch();
       refresh();
       notify.success("Added realm lake");
@@ -78,7 +97,7 @@ export function RealmWaterRoutesTab({
   });
   const addRoute = api.geoFeatures.createRealmRoute.useMutation({
     onSuccess: () => {
-      setName("");
+      updateDraft({ name: "" });
       onClearSketch();
       refresh();
       notify.success("Added realm route");
@@ -136,7 +155,7 @@ export function RealmWaterRoutesTab({
         fullWidth
         size="sm"
         value={kind}
-        onValueChange={setKind}
+        onValueChange={(nextKind) => updateDraft({ kind: nextKind })}
         options={[
           { value: "river", label: "River" },
           { value: "lake", label: "Lake" },
@@ -152,6 +171,7 @@ export function RealmWaterRoutesTab({
               tab: "water",
               kind: kind === "lake" ? "polygon" : "line",
               label: `Realm ${kind}`,
+              waterKind: kind,
             })
           }
         >
@@ -165,14 +185,14 @@ export function RealmWaterRoutesTab({
         aria-label="Realm feature name"
         placeholder={kind === "route" ? "Trans-Continental Highway" : `Realm ${kind} name`}
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => updateDraft({ name: e.target.value })}
       />
 
       {kind === "route" && (
         <ValueSelect
           aria-label="Route type"
           value={routeType}
-          onValueChange={setRouteType}
+          onValueChange={(nextType) => updateDraft({ routeType: nextType })}
           options={ROUTE_TYPES}
         />
       )}
@@ -195,7 +215,18 @@ export function RealmWaterRoutesTab({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Delete river ${r.name}`}
-                      onClick={() => delRiver.mutate({ realm, riverId: r.id })}
+                      onClick={async () => {
+                        if (
+                          !(await confirmEditorAction({
+                            title: `Delete realm river “${r.name}”?`,
+                            description: "This can be undone from History.",
+                            confirmLabel: "Delete",
+                            destructive: true,
+                          }))
+                        )
+                          return;
+                        delRiver.mutate({ realm, riverId: r.id });
+                      }}
                     >
                       <Trash className="size-3.5" aria-hidden />
                     </Button>
@@ -216,7 +247,18 @@ export function RealmWaterRoutesTab({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Delete lake ${l.name}`}
-                      onClick={() => delLake.mutate({ realm, lakeId: l.id })}
+                      onClick={async () => {
+                        if (
+                          !(await confirmEditorAction({
+                            title: `Delete realm lake “${l.name}”?`,
+                            description: "This can be undone from History.",
+                            confirmLabel: "Delete",
+                            destructive: true,
+                          }))
+                        )
+                          return;
+                        delLake.mutate({ realm, lakeId: l.id });
+                      }}
                     >
                       <Trash className="size-3.5" aria-hidden />
                     </Button>
@@ -237,7 +279,18 @@ export function RealmWaterRoutesTab({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Delete route ${r.name ?? r.routeType}`}
-                      onClick={() => delRoute.mutate({ realm, routeId: r.id })}
+                      onClick={async () => {
+                        if (
+                          !(await confirmEditorAction({
+                            title: `Delete realm route “${r.name ?? r.routeType}”?`,
+                            description: "This can be undone from History.",
+                            confirmLabel: "Delete",
+                            destructive: true,
+                          }))
+                        )
+                          return;
+                        delRoute.mutate({ realm, routeId: r.id });
+                      }}
                     >
                       <Trash className="size-3.5" aria-hidden />
                     </Button>

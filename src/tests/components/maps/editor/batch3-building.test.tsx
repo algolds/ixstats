@@ -58,6 +58,16 @@ jest.mock("~/trpc/react", () => ({
   },
 }));
 
+beforeAll(() => {
+  if (typeof globalThis.ResizeObserver === "undefined") {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+});
+
 beforeEach(() => {
   deleteShapeMutate.mockReset();
   createNationMutate.mockReset();
@@ -103,8 +113,9 @@ describe("TraceImagePanel", () => {
       />
     );
 
-    fireEvent.change(screen.getByLabelText("Opacity"), { target: { value: "80" } });
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ opacity: 0.8 }));
+    const slider = screen.getByRole("slider", { name: "Trace image opacity" });
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ opacity: 0.51 }));
 
     fireEvent.click(screen.getByRole("button", { name: "Fit to current view" }));
     expect(onChange).toHaveBeenLastCalledWith(
@@ -131,7 +142,7 @@ describe("WorldBuildingSheet", () => {
           [5, 0],
           [5, 5],
         ]}
-        sketchTarget={null}
+        sketchTarget={{ tab: "nation", kind: "polygon", label: "New nation border" }}
         onStartSketch={jest.fn()}
         onClearSketch={jest.fn()}
         trace={null}
@@ -158,5 +169,32 @@ describe("WorldBuildingSheet", () => {
     expect(transformMutate).toHaveBeenCalledWith(
       expect.objectContaining({ realm: "ostrava", featureIds: ["caphiria", "urcea"] })
     );
+  });
+
+  it("does not leak sketch points across unrelated tabs", () => {
+    render(
+      <WorldBuildingSheet
+        open
+        onOpenChange={jest.fn()}
+        initialTab="coastline"
+        realm="ostrava"
+        nations={[]}
+        countries={[]}
+        sketchPoints={[
+          [0, 0],
+          [5, 0],
+          [5, 5],
+        ]}
+        sketchTarget={{ tab: "nation", kind: "polygon", label: "New nation border" }}
+        onStartSketch={jest.fn()}
+        onClearSketch={jest.fn()}
+        trace={null}
+        onTraceChange={jest.fn()}
+        onFitTraceToView={() => null}
+        onMapChanged={jest.fn()}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: "Apply coastline edit" })).toBeDisabled();
   });
 });

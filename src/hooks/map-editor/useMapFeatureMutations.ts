@@ -245,19 +245,6 @@ export function useMapFeatureMutations({
         })
     );
 
-  const submitStoryPin = () =>
-    create(storyPin, pendingCoordinates, (scope, coordinates) =>
-      m.storyPin.create.mutateAsync({
-        ...scope,
-        title: storyPinForm.title,
-        coordinates,
-        content: storyPinForm.content,
-        ixTimeYear: storyPinForm.ixTimeYear,
-        category: storyPinForm.category,
-        ...toWikiCreateFields(storyPinForm),
-      })
-    );
-
   const submitEditStoryPin = (overrides?: Partial<StoryPinFormData>) =>
     edit(
       storyPin,
@@ -273,19 +260,6 @@ export function useMapFeatureMutations({
           category: form.category,
           ...toWikiEditFields(form, !overrides),
         })
-    );
-
-  const submitMapLabel = () =>
-    create(mapLabel, pendingCoordinates, (scope, coordinates) =>
-      m.mapLabel.create.mutateAsync({
-        ...scope,
-        text: mapLabelForm.text,
-        labelType: mapLabelForm.labelType,
-        coordinates,
-        fontSize: mapLabelForm.fontSize,
-        color: mapLabelForm.color,
-        ...toWikiCreateFields(mapLabelForm),
-      })
     );
 
   const submitEditMapLabel = (overrides?: Partial<MapLabelFormData>) =>
@@ -393,9 +367,7 @@ export function useMapFeatureMutations({
     submitEditSubdivision,
     submitPOI,
     submitEditPOI,
-    submitStoryPin,
     submitEditStoryPin,
-    submitMapLabel,
     submitEditMapLabel,
     submitPeak,
     submitEditPeak,

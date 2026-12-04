@@ -1,16 +1,26 @@
 /**
- * Pure snapshot diff and three-way merge logic for realm map drafts and checkpoints (Batch 2).
+ * Pure snapshot diff and three-way merge logic for realm map drafts and checkpoints (Batch 2 + Plan 473).
  *
  * Keys:
  *  - MapLayer: `layer:<layerType>:<featureId>`
  *  - Realm MapLabel: `label:<sourceId>`
+ *  - Realm NamedRiver: `river:<sourceId>`
+ *  - Realm NamedLake: `lake:<sourceId>`
+ *  - Realm TransportRoute: `route:<sourceId>`
  */
 import type { Prisma } from "@prisma/client";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { bbox as turfBBox } from "@turf/bbox";
-import type { RealmMapSnapshot, SnapshotLabelRow, SnapshotLayerRow } from "./map-snapshot";
+import type {
+  RealmMapSnapshot,
+  SnapshotLabelRow,
+  SnapshotLakeRow,
+  SnapshotLayerRow,
+  SnapshotRiverRow,
+  SnapshotRouteRow,
+} from "./map-snapshot";
 
-export type DiffKind = "nation" | "layer" | "label";
+export type DiffKind = "nation" | "layer" | "label" | "river" | "lake" | "route";
 export type DiffStatus = "added" | "removed" | "changed";
 export type MergeChoice = "draft" | "live";
 export type BBox4 = [number, number, number, number];
@@ -65,6 +75,9 @@ export interface ThreeWayMergePlan {
 const layerKey = (row: Pick<SnapshotLayerRow, "layerType" | "featureId">) =>
   `layer:${row.layerType}:${row.featureId}`;
 const labelKey = (row: Pick<SnapshotLabelRow, "sourceId">) => `label:${row.sourceId}`;
+const riverKey = (row: Pick<SnapshotRiverRow, "sourceId">) => `river:${row.sourceId}`;
+const lakeKey = (row: Pick<SnapshotLakeRow, "sourceId">) => `lake:${row.sourceId}`;
+const routeKey = (row: Pick<SnapshotRouteRow, "sourceId">) => `route:${row.sourceId}`;
 
 function stable(value: Prisma.JsonValue | null | undefined): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
@@ -77,10 +90,7 @@ function stable(value: Prisma.JsonValue | null | undefined): string {
   return JSON.stringify(value ?? null);
 }
 
-const layerFingerprint = (row: SnapshotLayerRow | undefined): string =>
-  row ? stable(row as unknown as Prisma.JsonObject) : "null";
-
-const labelFingerprint = (row: SnapshotLabelRow | undefined): string =>
+const fingerprint = <T>(row: T | undefined): string =>
   row ? stable(row as unknown as Prisma.JsonObject) : "null";
 
 function asGeometry(raw: Prisma.JsonValue | null | undefined): Geometry | null {
@@ -116,70 +126,119 @@ function diffStatus(before: unknown, after: unknown): DiffStatus {
   return "changed";
 }
 
-function layerKind(layerType: string): DiffKind {
-  return layerType === "political" ? "nation" : "layer";
+interface CollectionAdapter<T> {
+  keyOf: (row: T) => string;
+  kindOf: (row: T) => DiffKind;
+  featureIdOf: (row: T) => string;
+  layerTypeOf?: (row: T) => string;
+  nameOf: (row: T) => string;
+  geomOf: (row: T | undefined) => Geometry | null;
+  areaDelta?: (older: T | undefined, newer: T | undefined) => number | null;
 }
 
-function layerName(row: SnapshotLayerRow): string {
-  return row.displayName || row.featureId;
+const LAYER_ADAPTER: CollectionAdapter<SnapshotLayerRow> = {
+  keyOf: layerKey,
+  kindOf: (r) => (r.layerType === "political" ? "nation" : "layer"),
+  featureIdOf: (r) => r.featureId,
+  layerTypeOf: (r) => r.layerType,
+  nameOf: (r) => r.displayName || r.featureId,
+  geomOf: (r) => asGeometry(r?.geometry),
+  areaDelta: (a, b) =>
+    a?.areaSqKm != null && b?.areaSqKm != null
+      ? Math.round((b.areaSqKm - a.areaSqKm) * 10) / 10
+      : null,
+};
+
+const LABEL_ADAPTER: CollectionAdapter<SnapshotLabelRow> = {
+  keyOf: labelKey,
+  kindOf: () => "label",
+  featureIdOf: (r) => r.sourceId,
+  nameOf: (r) => r.text,
+  geomOf: (r) => pointGeometry(r?.coordinates),
+};
+
+const RIVER_ADAPTER: CollectionAdapter<SnapshotRiverRow> = {
+  keyOf: riverKey,
+  kindOf: () => "river",
+  featureIdOf: (r) => r.sourceId,
+  nameOf: (r) => r.name,
+  geomOf: (r) => asGeometry(r?.geometry),
+};
+
+const LAKE_ADAPTER: CollectionAdapter<SnapshotLakeRow> = {
+  keyOf: lakeKey,
+  kindOf: () => "lake",
+  featureIdOf: (r) => r.sourceId,
+  nameOf: (r) => r.name,
+  geomOf: (r) => asGeometry(r?.geometry),
+  areaDelta: (a, b) =>
+    a?.areaSqKm != null && b?.areaSqKm != null
+      ? Math.round((b.areaSqKm - a.areaSqKm) * 10) / 10
+      : null,
+};
+
+const ROUTE_ADAPTER: CollectionAdapter<SnapshotRouteRow> = {
+  keyOf: routeKey,
+  kindOf: () => "route",
+  featureIdOf: (r) => r.sourceId,
+  nameOf: (r) => r.name || r.routeType,
+  geomOf: (r) => asGeometry(r?.geometry),
+};
+
+function diffCollection<T>(
+  olderRows: readonly T[],
+  newerRows: readonly T[],
+  adapter: CollectionAdapter<T>,
+  items: MapDiffItem[],
+  counts: { added: number; removed: number; changed: number }
+) {
+  const oldMap = new Map(olderRows.map((r) => [adapter.keyOf(r), r]));
+  const newMap = new Map(newerRows.map((r) => [adapter.keyOf(r), r]));
+  for (const key of new Set([...oldMap.keys(), ...newMap.keys()])) {
+    const a = oldMap.get(key);
+    const b = newMap.get(key);
+    if (fingerprint(a) === fingerprint(b)) continue;
+    const status = diffStatus(a, b);
+    counts[status]++;
+    const ref = b ?? a!;
+    items.push({
+      key,
+      kind: adapter.kindOf(ref),
+      featureId: adapter.featureIdOf(ref),
+      ...(adapter.layerTypeOf ? { layerType: adapter.layerTypeOf(ref) } : {}),
+      name: adapter.nameOf(ref),
+      status,
+      areaDeltaSqKm: adapter.areaDelta ? adapter.areaDelta(a, b) : null,
+      bbox: bboxOf(adapter.geomOf(a), adapter.geomOf(b)),
+    });
+  }
 }
+
+const KIND_RANK: Record<DiffKind, number> = {
+  nation: 0,
+  label: 1,
+  river: 2,
+  lake: 3,
+  route: 4,
+  layer: 5,
+};
 
 /**
  * Compares `older` against `newer` (e.g., checkpoint vs live, or live vs draft).
  * Returns the structured list of differences plus a GeoJSON overlay of `older`'s political borders.
  */
 export function diffSnapshots(older: RealmMapSnapshot, newer: RealmMapSnapshot): MapDiffResult {
-  const oldLayers = new Map(older.layers.map((l) => [layerKey(l), l]));
-  const newLayers = new Map(newer.layers.map((l) => [layerKey(l), l]));
-  const oldLabels = new Map(older.labels.map((l) => [labelKey(l), l]));
-  const newLabels = new Map(newer.labels.map((l) => [labelKey(l), l]));
-
   const items: MapDiffItem[] = [];
   const counts = { added: 0, removed: 0, changed: 0 };
 
-  const allLayerKeys = new Set([...oldLayers.keys(), ...newLayers.keys()]);
-  for (const key of allLayerKeys) {
-    const a = oldLayers.get(key);
-    const b = newLayers.get(key);
-    if (layerFingerprint(a) === layerFingerprint(b)) continue;
-    const status = diffStatus(a, b);
-    counts[status]++;
-    const ref = b ?? a!;
-    const areaDeltaSqKm =
-      a?.areaSqKm != null && b?.areaSqKm != null ? Math.round((b.areaSqKm - a.areaSqKm) * 10) / 10 : null;
-    items.push({
-      key,
-      kind: layerKind(ref.layerType),
-      featureId: ref.featureId,
-      layerType: ref.layerType,
-      name: layerName(ref),
-      status,
-      areaDeltaSqKm,
-      bbox: bboxOf(asGeometry(a?.geometry), asGeometry(b?.geometry)),
-    });
-  }
-
-  const allLabelKeys = new Set([...oldLabels.keys(), ...newLabels.keys()]);
-  for (const key of allLabelKeys) {
-    const a = oldLabels.get(key);
-    const b = newLabels.get(key);
-    if (labelFingerprint(a) === labelFingerprint(b)) continue;
-    const status = diffStatus(a, b);
-    counts[status]++;
-    const ref = b ?? a!;
-    items.push({
-      key,
-      kind: "label",
-      featureId: ref.sourceId,
-      name: ref.text,
-      status,
-      areaDeltaSqKm: null,
-      bbox: bboxOf(pointGeometry(a?.coordinates), pointGeometry(b?.coordinates)),
-    });
-  }
+  diffCollection(older.layers, newer.layers, LAYER_ADAPTER, items, counts);
+  diffCollection(older.labels, newer.labels, LABEL_ADAPTER, items, counts);
+  diffCollection(older.realmRivers ?? [], newer.realmRivers ?? [], RIVER_ADAPTER, items, counts);
+  diffCollection(older.realmLakes ?? [], newer.realmLakes ?? [], LAKE_ADAPTER, items, counts);
+  diffCollection(older.realmRoutes ?? [], newer.realmRoutes ?? [], ROUTE_ADAPTER, items, counts);
 
   items.sort((x, y) => {
-    const rank = { nation: 0, label: 1, layer: 2 }[x.kind] - { nation: 0, label: 1, layer: 2 }[y.kind];
+    const rank = KIND_RANK[x.kind] - KIND_RANK[y.kind];
     return rank !== 0 ? rank : x.name.localeCompare(y.name);
   });
 
@@ -188,7 +247,13 @@ export function diffSnapshots(older: RealmMapSnapshot, newer: RealmMapSnapshot):
     .flatMap((l): Feature[] => {
       const geometry = asGeometry(l.geometry);
       if (!geometry) return [];
-      return [{ type: "Feature", properties: { featureId: l.featureId, name: layerName(l) }, geometry }];
+      return [
+        {
+          type: "Feature",
+          properties: { featureId: l.featureId, name: l.displayName || l.featureId },
+          geometry,
+        },
+      ];
     });
 
   return {
@@ -198,147 +263,161 @@ export function diffSnapshots(older: RealmMapSnapshot, newer: RealmMapSnapshot):
   };
 }
 
+function mergeAnalyzeCollection<T>(
+  baseRows: readonly T[],
+  liveRows: readonly T[],
+  draftRows: readonly T[],
+  adapter: CollectionAdapter<T>,
+  acc: {
+    cleanChanges: MergeCleanChange[];
+    conflicts: MergeConflict[];
+    conflictFeatures: Feature[];
+    unchangedCount: number;
+  }
+) {
+  const baseMap = new Map(baseRows.map((r) => [adapter.keyOf(r), r]));
+  const liveMap = new Map(liveRows.map((r) => [adapter.keyOf(r), r]));
+  const draftMap = new Map(draftRows.map((r) => [adapter.keyOf(r), r]));
+
+  for (const key of new Set([...baseMap.keys(), ...liveMap.keys(), ...draftMap.keys()])) {
+    const b = baseMap.get(key);
+    const l = liveMap.get(key);
+    const d = draftMap.get(key);
+    const fb = fingerprint(b);
+    const fl = fingerprint(l);
+    const fd = fingerprint(d);
+
+    if (fd === fb || fd === fl) {
+      acc.unchangedCount++;
+      continue;
+    }
+    const ref = d ?? l ?? b!;
+    const gLive = adapter.geomOf(l);
+    const gDraft = adapter.geomOf(d);
+    const box = bboxOf(gLive, gDraft, adapter.geomOf(b));
+    const layerTypeProp = adapter.layerTypeOf ? { layerType: adapter.layerTypeOf(ref) } : {};
+
+    if (fl === fb) {
+      acc.cleanChanges.push({
+        key,
+        kind: adapter.kindOf(ref),
+        featureId: adapter.featureIdOf(ref),
+        ...layerTypeProp,
+        name: adapter.nameOf(ref),
+        status: diffStatus(b, d),
+        bbox: box,
+      });
+    } else {
+      acc.conflicts.push({
+        key,
+        kind: adapter.kindOf(ref),
+        featureId: adapter.featureIdOf(ref),
+        ...layerTypeProp,
+        name: adapter.nameOf(ref),
+        liveStatus: diffStatus(b, l),
+        draftStatus: diffStatus(b, d),
+        bbox: box,
+      });
+      if (gLive) {
+        acc.conflictFeatures.push({
+          type: "Feature",
+          properties: { conflictKey: key, side: "live", name: adapter.nameOf(ref) },
+          geometry: gLive,
+        });
+      }
+      if (gDraft) {
+        acc.conflictFeatures.push({
+          type: "Feature",
+          properties: { conflictKey: key, side: "draft", name: adapter.nameOf(ref) },
+          geometry: gDraft,
+        });
+      }
+    }
+  }
+}
+
 /**
  * Three-way merge analysis: compares `base` (captured when draft started), `live` (realm now), and `draft`.
- * - Untouched in draft -> keep live.
- * - Changed only in draft -> auto-apply.
- * - Changed in both live and draft to the same state -> converged (no conflict).
- * - Changed differently in live and draft -> conflict for the admin to choose.
  */
 export function computeThreeWayMerge(
   base: RealmMapSnapshot,
   live: RealmMapSnapshot,
   draft: RealmMapSnapshot
 ): ThreeWayMergePlan {
-  const baseLayers = new Map(base.layers.map((l) => [layerKey(l), l]));
-  const liveLayers = new Map(live.layers.map((l) => [layerKey(l), l]));
-  const draftLayers = new Map(draft.layers.map((l) => [layerKey(l), l]));
+  const acc = {
+    cleanChanges: [] as MergeCleanChange[],
+    conflicts: [] as MergeConflict[],
+    conflictFeatures: [] as Feature[],
+    unchangedCount: 0,
+  };
 
-  const baseLabels = new Map(base.labels.map((l) => [labelKey(l), l]));
-  const liveLabels = new Map(live.labels.map((l) => [labelKey(l), l]));
-  const draftLabels = new Map(draft.labels.map((l) => [labelKey(l), l]));
-
-  const cleanChanges: MergeCleanChange[] = [];
-  const conflicts: MergeConflict[] = [];
-  const conflictFeatures: Feature[] = [];
-  let unchangedCount = 0;
-
-  const allLayerKeys = new Set([...baseLayers.keys(), ...liveLayers.keys(), ...draftLayers.keys()]);
-  for (const key of allLayerKeys) {
-    const b = baseLayers.get(key);
-    const l = liveLayers.get(key);
-    const d = draftLayers.get(key);
-    const fb = layerFingerprint(b);
-    const fl = layerFingerprint(l);
-    const fd = layerFingerprint(d);
-
-    if (fd === fb || fd === fl) {
-      unchangedCount++;
-      continue;
-    }
-    const ref = d ?? l ?? b!;
-    const gLive = asGeometry(l?.geometry);
-    const gDraft = asGeometry(d?.geometry);
-    const box = bboxOf(gLive, gDraft, asGeometry(b?.geometry));
-
-    if (fl === fb) {
-      cleanChanges.push({
-        key,
-        kind: layerKind(ref.layerType),
-        featureId: ref.featureId,
-        layerType: ref.layerType,
-        name: layerName(ref),
-        status: diffStatus(b, d),
-        bbox: box,
-      });
-    } else {
-      conflicts.push({
-        key,
-        kind: layerKind(ref.layerType),
-        featureId: ref.featureId,
-        layerType: ref.layerType,
-        name: layerName(ref),
-        liveStatus: diffStatus(b, l),
-        draftStatus: diffStatus(b, d),
-        bbox: box,
-      });
-      if (gLive) {
-        conflictFeatures.push({
-          type: "Feature",
-          properties: { conflictKey: key, side: "live", name: layerName(ref) },
-          geometry: gLive,
-        });
-      }
-      if (gDraft) {
-        conflictFeatures.push({
-          type: "Feature",
-          properties: { conflictKey: key, side: "draft", name: layerName(ref) },
-          geometry: gDraft,
-        });
-      }
-    }
-  }
-
-  const allLabelKeys = new Set([...baseLabels.keys(), ...liveLabels.keys(), ...draftLabels.keys()]);
-  for (const key of allLabelKeys) {
-    const b = baseLabels.get(key);
-    const l = liveLabels.get(key);
-    const d = draftLabels.get(key);
-    const fb = labelFingerprint(b);
-    const fl = labelFingerprint(l);
-    const fd = labelFingerprint(d);
-
-    if (fd === fb || fd === fl) {
-      unchangedCount++;
-      continue;
-    }
-    const ref = d ?? l ?? b!;
-    const gLive = pointGeometry(l?.coordinates);
-    const gDraft = pointGeometry(d?.coordinates);
-    const box = bboxOf(gLive, gDraft, pointGeometry(b?.coordinates));
-
-    if (fl === fb) {
-      cleanChanges.push({
-        key,
-        kind: "label",
-        featureId: ref.sourceId,
-        name: ref.text,
-        status: diffStatus(b, d),
-        bbox: box,
-      });
-    } else {
-      conflicts.push({
-        key,
-        kind: "label",
-        featureId: ref.sourceId,
-        name: ref.text,
-        liveStatus: diffStatus(b, l),
-        draftStatus: diffStatus(b, d),
-        bbox: box,
-      });
-      if (gLive) {
-        conflictFeatures.push({
-          type: "Feature",
-          properties: { conflictKey: key, side: "live", name: ref.text },
-          geometry: gLive,
-        });
-      }
-      if (gDraft) {
-        conflictFeatures.push({
-          type: "Feature",
-          properties: { conflictKey: key, side: "draft", name: ref.text },
-          geometry: gDraft,
-        });
-      }
-    }
-  }
+  mergeAnalyzeCollection(base.layers, live.layers, draft.layers, LAYER_ADAPTER, acc);
+  mergeAnalyzeCollection(base.labels, live.labels, draft.labels, LABEL_ADAPTER, acc);
+  mergeAnalyzeCollection(
+    base.realmRivers ?? [],
+    live.realmRivers ?? [],
+    draft.realmRivers ?? [],
+    RIVER_ADAPTER,
+    acc
+  );
+  mergeAnalyzeCollection(
+    base.realmLakes ?? [],
+    live.realmLakes ?? [],
+    draft.realmLakes ?? [],
+    LAKE_ADAPTER,
+    acc
+  );
+  mergeAnalyzeCollection(
+    base.realmRoutes ?? [],
+    live.realmRoutes ?? [],
+    draft.realmRoutes ?? [],
+    ROUTE_ADAPTER,
+    acc
+  );
 
   return {
-    cleanChanges,
-    conflicts,
-    unchangedCount,
-    conflictGeoJSON: { type: "FeatureCollection", features: conflictFeatures },
+    cleanChanges: acc.cleanChanges,
+    conflicts: acc.conflicts,
+    unchangedCount: acc.unchangedCount,
+    conflictGeoJSON: { type: "FeatureCollection", features: acc.conflictFeatures },
   };
+}
+
+function mergeResolveCollection<T>(
+  baseRows: readonly T[],
+  liveRows: readonly T[],
+  draftRows: readonly T[],
+  keyOf: (row: T) => string,
+  choices: Record<string, MergeChoice>,
+  unresolved: string[]
+): T[] {
+  const baseMap = new Map(baseRows.map((r) => [keyOf(r), r]));
+  const liveMap = new Map(liveRows.map((r) => [keyOf(r), r]));
+  const draftMap = new Map(draftRows.map((r) => [keyOf(r), r]));
+  const merged: T[] = [];
+
+  for (const key of new Set([...baseMap.keys(), ...liveMap.keys(), ...draftMap.keys()])) {
+    const b = baseMap.get(key);
+    const l = liveMap.get(key);
+    const d = draftMap.get(key);
+    const fb = fingerprint(b);
+    const fl = fingerprint(l);
+    const fd = fingerprint(d);
+
+    let winner: T | undefined;
+    if (fd === fb || fd === fl) winner = l;
+    else if (fl === fb) winner = d;
+    else {
+      const choice = choices[key];
+      if (!choice) {
+        unresolved.push(key);
+        continue;
+      }
+      winner = choice === "draft" ? d : l;
+    }
+    if (winner) merged.push(winner);
+  }
+  return merged;
 }
 
 /**
@@ -351,61 +430,47 @@ export function resolveThreeWayMerge(
   draft: RealmMapSnapshot,
   choices: Record<string, MergeChoice>
 ): RealmMapSnapshot {
-  const baseLayers = new Map(base.layers.map((l) => [layerKey(l), l]));
-  const liveLayers = new Map(live.layers.map((l) => [layerKey(l), l]));
-  const draftLayers = new Map(draft.layers.map((l) => [layerKey(l), l]));
-
-  const baseLabels = new Map(base.labels.map((l) => [labelKey(l), l]));
-  const liveLabels = new Map(live.labels.map((l) => [labelKey(l), l]));
-  const draftLabels = new Map(draft.labels.map((l) => [labelKey(l), l]));
-
   const unresolved: string[] = [];
-  const mergedLayers: SnapshotLayerRow[] = [];
-  const mergedLabels: SnapshotLabelRow[] = [];
-
-  for (const key of new Set([...baseLayers.keys(), ...liveLayers.keys(), ...draftLayers.keys()])) {
-    const b = baseLayers.get(key);
-    const l = liveLayers.get(key);
-    const d = draftLayers.get(key);
-    const fb = layerFingerprint(b);
-    const fl = layerFingerprint(l);
-    const fd = layerFingerprint(d);
-
-    let winner: SnapshotLayerRow | undefined;
-    if (fd === fb || fd === fl) winner = l;
-    else if (fl === fb) winner = d;
-    else {
-      const choice = choices[key];
-      if (!choice) {
-        unresolved.push(key);
-        continue;
-      }
-      winner = choice === "draft" ? d : l;
-    }
-    if (winner) mergedLayers.push(winner);
-  }
-
-  for (const key of new Set([...baseLabels.keys(), ...liveLabels.keys(), ...draftLabels.keys()])) {
-    const b = baseLabels.get(key);
-    const l = liveLabels.get(key);
-    const d = draftLabels.get(key);
-    const fb = labelFingerprint(b);
-    const fl = labelFingerprint(l);
-    const fd = labelFingerprint(d);
-
-    let winner: SnapshotLabelRow | undefined;
-    if (fd === fb || fd === fl) winner = l;
-    else if (fl === fb) winner = d;
-    else {
-      const choice = choices[key];
-      if (!choice) {
-        unresolved.push(key);
-        continue;
-      }
-      winner = choice === "draft" ? d : l;
-    }
-    if (winner) mergedLabels.push(winner);
-  }
+  const mergedLayers = mergeResolveCollection(
+    base.layers,
+    live.layers,
+    draft.layers,
+    layerKey,
+    choices,
+    unresolved
+  );
+  const mergedLabels = mergeResolveCollection(
+    base.labels,
+    live.labels,
+    draft.labels,
+    labelKey,
+    choices,
+    unresolved
+  );
+  const mergedRivers = mergeResolveCollection(
+    base.realmRivers ?? [],
+    live.realmRivers ?? [],
+    draft.realmRivers ?? [],
+    riverKey,
+    choices,
+    unresolved
+  );
+  const mergedLakes = mergeResolveCollection(
+    base.realmLakes ?? [],
+    live.realmLakes ?? [],
+    draft.realmLakes ?? [],
+    lakeKey,
+    choices,
+    unresolved
+  );
+  const mergedRoutes = mergeResolveCollection(
+    base.realmRoutes ?? [],
+    live.realmRoutes ?? [],
+    draft.realmRoutes ?? [],
+    routeKey,
+    choices,
+    unresolved
+  );
 
   if (unresolved.length > 0) {
     throw new Error(`Unresolved merge conflicts: ${unresolved.join(", ")}`);
@@ -416,5 +481,8 @@ export function resolveThreeWayMerge(
     capturedAt: new Date().toISOString(),
     layers: mergedLayers,
     labels: mergedLabels,
+    realmRivers: mergedRivers,
+    realmLakes: mergedLakes,
+    realmRoutes: mergedRoutes,
   };
 }

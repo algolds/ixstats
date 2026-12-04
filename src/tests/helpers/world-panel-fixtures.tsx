@@ -119,7 +119,6 @@ export function resetPanelTests() {
 
 /** Run after each test. */
 export function cleanUpPanelTests() {
-  transientMapStore.setWorldDraft(null);
   jest.restoreAllMocks();
 }
 

@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import type { MapNote } from "~/lib/maps/map-notes";
 import { api } from "~/trpc/react";
 import { EditorPresenceBar, SoftLockBanner } from "./EditorPresenceBar";
-import { MapNotesSheet } from "./MapNotesSheet";
 import { useEditorPresence } from "./useEditorPresence";
+
+const MapNotesSheet = dynamic(
+  () => import("./MapNotesSheet").then((m) => m.MapNotesSheet),
+  { ssr: false }
+);
 
 const NOTES_SOURCE_ID = "editor-map-notes-source";
 const NOTES_LAYER_ID = "editor-map-notes-pins";
@@ -27,13 +32,16 @@ function cssToken(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
+const EMPTY_NOTES: readonly MapNote[] = [];
+
 /** Draws open realm-admin map notes as canvas pin markers on the editor map. */
 function useMapNotesCanvasOverlay(
   map: MapLibreMap | null | undefined,
   notes: readonly MapNote[]
 ) {
+  const dataRef = useRef<GeoJSON.FeatureCollection>({ type: "FeatureCollection", features: [] });
+
   useEffect(() => {
-    if (!map) return;
     const pinned = notes.filter((n) => !n.resolvedAt && n.coordinates);
     const data: GeoJSON.FeatureCollection = {
       type: "FeatureCollection",
@@ -44,22 +52,14 @@ function useMapNotesCanvasOverlay(
         properties: { text: n.text, nationName: n.nationName ?? "" },
       })),
     };
-
-    // styledata fires often; the source already holds this data once it is pushed
-    let pushed = false;
-
-    const sync = () => {
-      if (!map.isStyleLoaded()) return;
-      const existing = map.getSource(NOTES_SOURCE_ID) as
-        | { setData: (fc: GeoJSON.FeatureCollection) => void }
-        | undefined;
-      if (existing) {
-        if (!pushed) existing.setData(data);
-        pushed = true;
-        return;
-      }
-      if (pinned.length === 0) return;
-      pushed = true;
+    dataRef.current = data;
+    if (!map || !map.isStyleLoaded()) return;
+    const existing = map.getSource(NOTES_SOURCE_ID) as
+      | { setData: (fc: GeoJSON.FeatureCollection) => void }
+      | undefined;
+    if (existing) {
+      existing.setData(data);
+    } else if (pinned.length > 0) {
       const warningColor = cssToken("--color-warning", "hsl(38 92% 50%)");
       const surfaceColor = cssToken("--color-surface", "#ffffff");
       map.addSource(NOTES_SOURCE_ID, { type: "geojson", data });
@@ -74,12 +74,33 @@ function useMapNotesCanvasOverlay(
           "circle-stroke-width": 2,
         },
       });
-    };
+    }
+  }, [map, notes]);
 
-    sync();
-    map.on("styledata", sync);
+  useEffect(() => {
+    if (!map) return;
+    const ensureOnStyle = () => {
+      if (!map.isStyleLoaded()) return;
+      if (map.getSource(NOTES_SOURCE_ID)) return;
+      if (dataRef.current.features.length === 0) return;
+      const warningColor = cssToken("--color-warning", "hsl(38 92% 50%)");
+      const surfaceColor = cssToken("--color-surface", "#ffffff");
+      map.addSource(NOTES_SOURCE_ID, { type: "geojson", data: dataRef.current });
+      map.addLayer({
+        id: NOTES_LAYER_ID,
+        type: "circle",
+        source: NOTES_SOURCE_ID,
+        paint: {
+          "circle-radius": 7,
+          "circle-color": warningColor,
+          "circle-stroke-color": surfaceColor,
+          "circle-stroke-width": 2,
+        },
+      });
+    };
+    map.on("styledata", ensureOnStyle);
     return () => {
-      map.off("styledata", sync);
+      map.off("styledata", ensureOnStyle);
       try {
         if (map.getLayer(NOTES_LAYER_ID)) map.removeLayer(NOTES_LAYER_ID);
         if (map.getSource(NOTES_SOURCE_ID)) map.removeSource(NOTES_SOURCE_ID);
@@ -87,7 +108,7 @@ function useMapNotesCanvasOverlay(
         /* map already tearing down */
       }
     };
-  }, [map, notes]);
+  }, [map]);
 }
 
 /**
@@ -115,7 +136,7 @@ export function useEditorCollab({
     enabled: true,
   });
 
-  const { data: openNotes = [] } = api.geoEditor.listMapNotes.useQuery(
+  const { data: openNotes = EMPTY_NOTES } = api.geoEditor.listMapNotes.useQuery(
     { realm, includeResolved: false },
     { enabled: isWorldMode && canEdit }
   );
@@ -137,7 +158,7 @@ export function useEditorCollab({
   const softLockBanner = <SoftLockBanner locker={activeLock} />;
 
   const notesSheet =
-    isWorldMode && canEdit ? (
+    isWorldMode && canEdit && notesOpen ? (
       <MapNotesSheet
         open={notesOpen}
         onOpenChange={setNotesOpen}

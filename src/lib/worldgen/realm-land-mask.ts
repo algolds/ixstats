@@ -26,6 +26,10 @@ export function landMaskLayersFrom(
   return mask;
 }
 
+/** Whether the realm has any land to fit around: a background or political layer with at least one feature. */
+export const hasRealmLand = (mask: LandMaskLayers): boolean =>
+  (mask.background?.features.length ?? 0) > 0 || (mask.political?.features.length ?? 0) > 0;
+
 /** Whether the realm has borders to keep: a political layer with at least one feature. */
 export const hasRealmBorders = (mask: LandMaskLayers): boolean =>
   (mask.political?.features.length ?? 0) > 0;

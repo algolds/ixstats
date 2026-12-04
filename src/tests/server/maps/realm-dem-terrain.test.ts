@@ -123,4 +123,35 @@ describe("bandHeights with a synthesized terrain grid", () => {
   it("has no heights when the features hold no bands", async () => {
     expect(await bandHeights("r1", [], WIDTH)).toBeNull();
   });
+
+  it("runs Phase 3 runtime constrained synthesis when no offline grid exists, and skips cleanly when SKIP_RUNTIME_EROSION=true", async () => {
+    let metrics: { width: number; bandMatch: number; pitsOutsideOutlets: number } | undefined;
+    const synthesized = await bandHeights("r1", bandTo(40), WIDTH, {
+      onSynthesized: (m) => {
+        metrics = m;
+      },
+    });
+    expect(synthesized).not.toBeNull();
+    expect(metrics).toBeDefined();
+    expect(metrics!.width).toBe(WIDTH);
+    expect(metrics!.bandMatch).toBeGreaterThanOrEqual(0.99);
+    expect(metrics!.pitsOutsideOutlets).toBe(0);
+    expectRamp(inside(synthesized!));
+
+    const prevSkip = process.env.SKIP_RUNTIME_EROSION;
+    process.env.SKIP_RUNTIME_EROSION = "true";
+    try {
+      let skippedCalled = false;
+      const ramp = await bandHeights("r1", bandTo(40), WIDTH, {
+        onSynthesized: () => {
+          skippedCalled = true;
+        },
+      });
+      expect(skippedCalled).toBe(false);
+      expectRamp(inside(ramp!));
+    } finally {
+      if (prevSkip === undefined) delete process.env.SKIP_RUNTIME_EROSION;
+      else process.env.SKIP_RUNTIME_EROSION = prevSkip;
+    }
+  });
 });

@@ -1,10 +1,11 @@
 "use client";
 import { useRef, useEffect, forwardRef, useImperativeHandle, useState, memo, useMemo } from "react";
 import type { FeatureCollection } from "geojson";
-import type { MapLayerType } from "~/lib/maps/map-config";
+import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
 import { MAP_DEFAULTS, buildBaseStyle, mapHomeCenter } from "~/lib/maps/map-config";
 import type { MapTheme } from "~/lib/map-styles/registry";
 import type { RealmRasterLayer } from "~/lib/maps/realm-map-settings";
+import type { RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import type { TileSource } from "~/lib/maps/decorative-tiles";
 import { oceanLabelFeatures } from "~/lib/maps/ocean-labels";
 
@@ -28,6 +29,8 @@ import { Card } from "~/components/ui/card";
 
 // MapLibre types imported dynamically since the module requires browser APIs
 type MapLibreMap = import("maplibre-gl").Map;
+type MapLibrePopup = import("maplibre-gl").Popup;
+type MapLibreStyle = import("maplibre-gl").StyleSpecification;
 
 export interface SelectedCountry {
   featureId: string;
@@ -107,7 +110,7 @@ export interface MapLayerData {
 export type OverlayVisibility = Record<string, boolean>;
 
 interface IxWorldMapProps {
-  layers: any[];
+  layers: MapLayerData[];
   theme?: MapTheme;
   capitals?: CapitalsGeoJson;
   overlayFeatures?: MapOverlayFeatures;
@@ -124,7 +127,7 @@ interface IxWorldMapProps {
   initialZoom?: number;
   className?: string;
   geographyFilter?: { type: "continent" | "region"; value: string } | null;
-  projectionMode?: any;
+  projectionMode?: ProjectionMode;
   topCountryNames?: Set<string>;
   labelsVisible?: boolean;
   onZoomChange?: (zoom: number) => void;
@@ -153,6 +156,8 @@ interface IxWorldMapProps {
   hillshade?: boolean;
   /** The viewer's 3D terrain choice. */
   terrain?: TerrainPrefs;
+  /** Optional realm saved map style overriding palette colors, label font, and graticule visibility. */
+  activeStyle?: RealmMapStyle | null;
 }
 
 export interface IxWorldMapRef {
@@ -198,6 +203,7 @@ const IxWorldMap = memo(
       demLayer = null,
       hillshade = true,
       terrain = DEFAULT_TERRAIN,
+      activeStyle = null,
     },
     ref
   ) {
@@ -206,7 +212,7 @@ const IxWorldMap = memo(
     const [isLoaded, setIsLoaded] = useState(false);
     const [debugError, setDebugError] = useState<string | null>(null);
 
-    const tooltipPopupRef = useRef<any>(null);
+    const tooltipPopupRef = useRef<MapLibrePopup | null>(null);
     const labelFeaturesRef = useRef<FeatureCollection | null>(null);
 
     useImperativeHandle(ref, () => ({
@@ -228,9 +234,8 @@ const IxWorldMap = memo(
       if (!map || !isLoaded || styledThemeRef.current === theme) return;
       styledThemeRef.current = theme;
       try {
-        // oxlint-disable-next-line
-        const newStyle = buildBaseStyle(theme, projectionMode);
-        map.setStyle(newStyle as any, { diff: true });
+        const newStyle = buildBaseStyle(theme, projectionMode) as MapLibreStyle;
+        map.setStyle(newStyle, { diff: true });
       } catch (err) {
         console.warn("[IxWorldMap] setStyle error:", err);
       }
@@ -269,7 +274,6 @@ const IxWorldMap = memo(
       isLoaded,
       layers,
       projectionMode,
-      topCountryNames,
       updateDistanceFade,
       labelFeaturesRef,
       theme,
@@ -278,6 +282,7 @@ const IxWorldMap = memo(
       labelsVisible,
       tileSource,
       look: mapLook,
+      activeStyle,
     });
 
     useRealmMapLayers({

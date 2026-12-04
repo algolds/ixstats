@@ -1,11 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import type { MultiPolygon, Polygon } from "geojson";
 import { Button } from "~/components/ui/button";
 import type { ToolSlotId, ToolVariant } from "~/lib/maps/editor/tool-slots";
-import { ProvinceGeneratorPanel } from "../components/ProvinceGeneratorPanel";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
+
+const ProvinceGeneratorPanel = dynamic(
+  () =>
+    import("../components/ProvinceGeneratorPanel").then((m) => m.ProvinceGeneratorPanel),
+  { ssr: false }
+);
 import { StorylinesPanel } from "../panels/StorylinesPanel";
 import { WikiScannerPanel } from "../panels/WikiScannerPanel";
 import { EmptyInspector } from "./EmptyInspector";
@@ -58,6 +64,7 @@ export function CountryInspector({ state, enabled, onPickTool }: CountryInspecto
           <ProvinceGeneratorPanel
             countryGeometry={(editor.countryGeo?.geometry as Polygon | MultiPolygon | null) ?? null}
             countryId={countryId}
+            map={state.mapInstance}
             onClose={() => setGeneratorOpen(false)}
           />
         )}

@@ -32,23 +32,21 @@ export function refineCoastlines(
   params: WorldGenParams,
   fixedCoast = false
 ): void {
-  // Refresh coastal distance for initial landmass
+  // generateTerrain already computed coastDist; with fixedCoast nothing alters the shoreline.
+  if (fixedCoast) {
+    classifyGeographicFeatures(graph);
+    return;
+  }
+
+  carveCoastline(graph, params);
   computeCoastalDistance(graph);
-
-  if (!fixedCoast) carveCoastline(graph, params);
-
-  // Step 3: Re-compute coastal distance after peninsula/fjord edits
-  computeCoastalDistance(graph);
-
-  // Step 4: Geographic feature classification via flood-fill connected components
   classifyGeographicFeatures(graph);
 
-  // Step 5: Minimum landmass filter (sink single-cell specks left by bay carving)
-  if (!fixedCoast) filterTinyLandmasses(graph);
-
-  // Step 6: Final feature classification & coastal distance update
-  classifyGeographicFeatures(graph);
-  computeCoastalDistance(graph);
+  // Only re-classify and refresh coastDist if tiny single-cell specks were actually sunk.
+  if (filterTinyLandmasses(graph)) {
+    classifyGeographicFeatures(graph);
+    computeCoastalDistance(graph);
+  }
 }
 
 /** Steps 1-2: fjords, peninsulas and bays cut from the generated coastline. */
@@ -195,7 +193,7 @@ function classifyGeographicFeatures(graph: WorldGraph): void {
  * Sink single-cell land specks (bay carving leftovers) by converting them to water.
  * Placed islands are clusters and survive.
  */
-function filterTinyLandmasses(graph: WorldGraph): void {
+function filterTinyLandmasses(graph: WorldGraph): boolean {
   const { cells, features } = graph;
   const n = cells.n;
 
@@ -206,7 +204,7 @@ function filterTinyLandmasses(graph: WorldGraph): void {
     }
   }
 
-  if (tinyFeatureIds.size === 0) return;
+  if (tinyFeatureIds.size === 0) return false;
 
   for (let i = 0; i < n; i++) {
     if (tinyFeatureIds.has(cells.feature[i]!)) {
@@ -216,4 +214,5 @@ function filterTinyLandmasses(graph: WorldGraph): void {
       cells.isMountainRidge[i] = 0;
     }
   }
+  return true;
 }

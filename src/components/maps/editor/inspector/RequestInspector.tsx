@@ -26,17 +26,42 @@ const proposedShape = (data: object | null): Area | null => {
 function useRequestPreview(map: MapLibreMap | null, shape: Area | null) {
   useEffect(() => {
     if (!map || !shape) return;
-    const tint = getComputedStyle(document.documentElement).getPropertyValue("--color-tint").trim() || "#2f6fb0";
-    map.addSource(SOURCE, { type: "geojson", data: toFeature(shape) });
-    map.addLayer({
-      id: SOURCE,
-      type: "line",
-      source: SOURCE,
-      paint: { "line-color": tint, "line-width": 2.5, "line-dasharray": [2, 1.5] },
-    });
+    const cleanup = () => {
+      try {
+        if (map.getLayer(SOURCE)) map.removeLayer(SOURCE);
+        if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+      } catch {
+        // Ignore teardown errors when map is disposed or style is mid-reload
+      }
+    };
+    const mount = () => {
+      if (!map.isStyleLoaded()) return;
+      try {
+        const tint =
+          getComputedStyle(document.documentElement).getPropertyValue("--color-tint").trim() ||
+          "hsl(217 91% 60%)";
+        if (map.getSource(SOURCE)) {
+          (map.getSource(SOURCE) as import("maplibre-gl").GeoJSONSource).setData(toFeature(shape));
+        } else {
+          map.addSource(SOURCE, { type: "geojson", data: toFeature(shape) });
+        }
+        if (!map.getLayer(SOURCE)) {
+          map.addLayer({
+            id: SOURCE,
+            type: "line",
+            source: SOURCE,
+            paint: { "line-color": tint, "line-width": 2.5, "line-dasharray": [2, 1.5] },
+          });
+        }
+      } catch {
+        // Ignore while style reloads
+      }
+    };
+    mount();
+    map.on("styledata", mount);
     return () => {
-      if (map.getLayer(SOURCE)) map.removeLayer(SOURCE);
-      if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+      map.off("styledata", mount);
+      cleanup();
     };
   }, [map, shape]);
 }
@@ -45,11 +70,18 @@ interface RequestInspectorProps {
   realm: string;
   requestId: string;
   map: MapLibreMap | null;
+  canApprove?: boolean;
   onDone: () => void;
 }
 
 /** A player's map edit request: who asks for what, the requested outline on the map, and Approve or Reject. */
-export function RequestInspector({ realm, requestId, map, onDone }: RequestInspectorProps) {
+export function RequestInspector({
+  realm,
+  requestId,
+  map,
+  canApprove = true,
+  onDone,
+}: RequestInspectorProps) {
   const notify = useNotify();
   const utils = api.useUtils();
   const [note, setNote] = useState("");
@@ -59,6 +91,8 @@ export function RequestInspector({ realm, requestId, map, onDone }: RequestInspe
   useRequestPreview(map, shape);
   const settled = (verb: string) => () => {
     void utils.geoEditor.realmEditQueue.invalidate();
+    void utils.geoEditor.mapHistory.invalidate();
+    void utils.geoEditor.mapUndoState.invalidate();
     invalidateMapViews(utils, { list: true });
     notify.success(`Request ${verb}`);
     onDone();
@@ -107,11 +141,25 @@ export function RequestInspector({ realm, requestId, map, onDone }: RequestInspe
           </Label>
           <Textarea id="review-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
+        {!canApprove && (
+          <p className="text-caption-1 text-label-secondary">
+            Reviewing player requests requires the Approve border requests permission from the realm founder.
+          </p>
+        )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" disabled={busy} onClick={() => reject.mutate(input)}>
+          <Button
+            variant="ghost"
+            disabled={busy || !canApprove}
+            title={!canApprove ? 'Requires "Approve border requests" permission' : undefined}
+            onClick={() => reject.mutate(input)}
+          >
             Reject
           </Button>
-          <Button disabled={busy} onClick={() => approve.mutate(input)}>
+          <Button
+            disabled={busy || !canApprove}
+            title={!canApprove ? 'Requires "Approve border requests" permission' : undefined}
+            onClick={() => approve.mutate(input)}
+          >
             Approve
           </Button>
         </div>

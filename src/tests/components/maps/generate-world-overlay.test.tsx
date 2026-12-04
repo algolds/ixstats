@@ -11,6 +11,7 @@ interface FakeDisplay {
   realmSlug: string;
   canEdit: boolean;
   isIxnay: boolean;
+  mapPowers?: { map_generate: boolean };
 }
 
 let mockDisplay: FakeDisplay | undefined;
@@ -32,6 +33,7 @@ const editor: FakeDisplay = {
   realmSlug: "ost-rava",
   canEdit: true,
   isIxnay: false,
+  mapPowers: { map_generate: true },
 };
 
 describe("GenerateWorldOverlay", () => {
@@ -65,6 +67,15 @@ describe("GenerateWorldOverlay", () => {
 
   it("tells viewers who cannot edit the realm map the same", () => {
     mockDisplay = { ...editor, canEdit: false };
+    render(<GenerateWorldOverlay map={null} onExit={jest.fn()} />);
+    expect(
+      screen.getByText("Only the realm's map editors can generate its world.")
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("world-panel")).not.toBeInTheDocument();
+  });
+
+  it("tells officers without map_generate they cannot generate the world", () => {
+    mockDisplay = { ...editor, mapPowers: { map_generate: false } };
     render(<GenerateWorldOverlay map={null} onExit={jest.fn()} />);
     expect(
       screen.getByText("Only the realm's map editors can generate its world.")

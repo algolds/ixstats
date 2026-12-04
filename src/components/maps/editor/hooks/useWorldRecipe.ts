@@ -26,7 +26,7 @@ interface UseWorldRecipeArgs {
   scope: string;
   /** The realm's slug, to read the published presets for it; null when it has none */
   realmSlug: string | null;
-  /** The realm has borders to build on (a political layer) */
+  /** The realm has land to build on (a background or political layer) */
   hasRealmMap: boolean;
   /** Every layer of its map has settled (arrived, or come back empty), so a world can be fitted to them */
   realmMapReady: boolean;
@@ -38,6 +38,12 @@ interface UseWorldRecipeArgs {
    * same content), so a world is fitted again by this and never by that.
    */
   realmMapVersion: number | undefined;
+  /** Whether Fit mode keeps the realm's existing political borders (false for background-only realms). */
+  keepBorders?: boolean;
+  /** Sketched continent polygons / uploaded landmask layers for `source === "sketch"`. */
+  sketchLandMaskLayers?: LandMaskLayers | null;
+  /** Version counter bumped whenever sketched continents change. */
+  sketchVersion?: number;
   generator: Pick<WorldGenerator, "generate" | "reset">;
 }
 
@@ -82,6 +88,9 @@ export function useWorldRecipe({
   realmMapReady,
   realmMapLayers,
   realmMapVersion,
+  keepBorders = true,
+  sketchLandMaskLayers = null,
+  sketchVersion = 0,
   generator,
 }: UseWorldRecipeArgs) {
   const [start] = useState(() => {
@@ -122,6 +131,9 @@ export function useWorldRecipe({
     realmMapLayers,
     realmMapVersion,
     realmMapReady,
+    keepBorders,
+    sketchLandMaskLayers,
+    sketchVersion,
     scope,
     presets,
     fallback,
@@ -135,6 +147,9 @@ export function useWorldRecipe({
       realmMapLayers: layers,
       realmMapVersion: mapVersion,
       realmMapReady: ready,
+      keepBorders: keepExistingBorders,
+      sketchLandMaskLayers: sketchLayers,
+      sketchVersion: sketchVer,
       scope: key,
       presets: known,
       fallback: standIn,
@@ -146,6 +161,12 @@ export function useWorldRecipe({
       return;
     }
     if (next.source === "realm-map" && !ready) return;
+    if (
+      next.source === "sketch" &&
+      (!sketchLayers || (sketchLayers.background?.features.length ?? 0) === 0)
+    ) {
+      return;
+    }
     discarded.current = false;
     generate(
       paramsFromControls(next, known),
@@ -155,12 +176,18 @@ export function useWorldRecipe({
             landMaskLayers: layers,
             // The worker keeps the mask it made of this map, so a slider change does not send it or redo it
             ...(mapVersion === undefined ? {} : { maskKey: `${key}:${mapVersion}` }),
-            keepBorders: true,
+            keepBorders: keepExistingBorders,
           }
-        : undefined
+        : next.source === "sketch" && sketchLayers
+          ? {
+              landMaskLayers: sketchLayers,
+              maskKey: `${key}:sketch:${sketchVer}`,
+              keepBorders: false,
+            }
+          : undefined
     );
     // The built-ins standing in for presets that could not be read are not the founder's choice: leave the recipe
-    if (!standIn) saveWorldRecipe(key, { seed: nextSeed, controls: next });
+    if (!standIn && next.source !== "sketch") saveWorldRecipe(key, { seed: nextSeed, controls: next });
     recordRun({ controls: next, seed: nextSeed, mapVersion });
   };
 

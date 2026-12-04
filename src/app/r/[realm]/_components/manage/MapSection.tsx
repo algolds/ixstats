@@ -49,7 +49,7 @@ function MapSettingsForm({ slug, display }: { slug: string; display: RealmMapDis
     display.radiusKm === EARTH_RADIUS_KM ? "" : String(display.radiusKm)
   );
   const [baseImage, setBaseImage] = useState(display.baseImage ?? "");
-  const [attribution, setAttribution] = useState("");
+  const [attribution, setAttribution] = useState(display.attribution ?? "");
   const [alsoSetLandArea, setAlsoSetLandArea] = useState(false);
 
   const refresh = () => void utils.realms.map.display.invalidate();
@@ -85,9 +85,19 @@ function MapSettingsForm({ slug, display }: { slug: string; display: RealmMapDis
         <Button asChild>
           <Link href={realmMapEditorHref(slug)}>Edit the map</Link>
         </Button>
-        <Button variant="outline" asChild>
-          <Link href={realmWorldEditorHref(slug)}>Generate world</Link>
-        </Button>
+        {display.mapPowers?.map_generate ? (
+          <Button variant="outline" asChild>
+            <Link href={realmWorldEditorHref(slug)}>Generate world</Link>
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            disabled
+            title='Requires the "Generate worlds" permission from the realm founder'
+          >
+            Generate world
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -141,7 +151,7 @@ function MapSettingsForm({ slug, display }: { slug: string; display: RealmMapDis
         {view
           ? `${view.center[1].toFixed(2)}°, ${view.center[0].toFixed(2)}° at zoom ${view.zoom.toFixed(1)}`
           : "not set (the map opens on the whole world)"}
-        . Set it from the world editor with "Save current view as default".
+        . Set it from the map editor with "Save current view as default".
       </p>
 
       <div className="flex flex-wrap gap-2">

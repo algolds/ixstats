@@ -18,14 +18,15 @@ jest.mock("~/lib/maps/map-update-bus", () => ({
 
 import type { PrismaClient } from "@prisma/client";
 import type { Polygon } from "geojson";
+import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import {
+  applyContinentPatch,
   createNationShape,
   deleteNationShape,
   editRealmCoastline,
   generateTerrainInArea,
   getTerrainUpdateStatus,
   inspectNationShapeDeletion,
-  recolorNationShape,
   transformSelectedNations,
 } from "~/server/modules/maps/map-building";
 import {
@@ -107,6 +108,7 @@ function makeFakeDb() {
       if (v && typeof v === "object" && !Array.isArray(v)) {
         const cond = v as Record<string, unknown>;
         if ("in" in cond) return (cond.in as unknown[]).includes(row[k]);
+        if ("notIn" in cond) return !(cond.notIn as unknown[]).includes(row[k]);
       }
       return row[k] === v;
     });
@@ -191,7 +193,7 @@ function makeFakeDb() {
 }
 
 describe("Batch 3 server world-building operations", () => {
-  it("creates a new nation shape, recolours it, and transforms selected nations", async () => {
+  it("creates a new nation shape and transforms selected nations", async () => {
     const { db, mapLayers, logs } = makeFakeDb();
     const created = await createNationShape(db, "r_1", "u_admin", {
       name: "Valenholm",
@@ -199,9 +201,6 @@ describe("Batch 3 server world-building operations", () => {
       fillColor: "#22aa88",
     });
     expect(created.displayName).toBe("Valenholm");
-
-    const recolored = await recolorNationShape(db, "r_1", created.featureId, "#ff5500", "u_admin");
-    expect(recolored?.fillColor).toBe("#ff5500");
 
     const tx = await transformSelectedNations(db, "r_1", "u_admin", {
       featureIds: ["caphiria", created.featureId],
@@ -213,7 +212,7 @@ describe("Batch 3 server world-building operations", () => {
     expect(tx.transformedNations).toBe(2);
     expect(tx.transformedRegions).toBe(1);
     expect(mapLayers.size).toBe(3);
-    expect(logs.map((l) => l.kind)).toEqual(["nation-created", "shape", "area-transform"]);
+    expect(logs.map((l) => l.kind)).toEqual(["nation-created", "area-transform"]);
   });
 
   it("inspects and deletes a nation shape: removes shape+regions, unlinks places, keeps country, one History entry", async () => {
@@ -288,5 +287,182 @@ describe("Batch 3 server world-building operations", () => {
 
     expect(await deleteRealmRiver(db, "r_1", riv.id, "u_admin")).toBe(true);
     expect(logs.map((l) => l.kind)).toEqual(["realm-river", "realm-lake", "realm-route", "realm-river"]);
+  });
+
+  it("seeds canonical zone_0 altitudes on add-island and clips physical layers + recomputes areaSqKm on cut while preserving stranded cities", async () => {
+    const { db, mapLayers, subdivisions, cities } = makeFakeDb();
+    // Seed physical layers overlapping Caphiria (x=2..12, y=2..12)
+    mapLayers.set("alt_1", {
+      id: "alt_1",
+      realmId: "r_1",
+      layerType: "altitudes",
+      featureId: "alt_low",
+      geometry: rect(0, 0, 20, 20),
+      properties: { zone: "zone_0" },
+      isActive: true,
+    });
+    mapLayers.set("clim_1", {
+      id: "clim_1",
+      realmId: "r_1",
+      layerType: "climate",
+      featureId: "clim_cf",
+      geometry: rect(0, 0, 20, 20),
+      properties: { code: "Cf" },
+      isActive: true,
+    });
+    mapLayers.set("riv_1", {
+      id: "riv_1",
+      realmId: "r_1",
+      layerType: "rivers",
+      featureId: "riv_main",
+      geometry: { type: "LineString", coordinates: [[2, 5], [16, 5]] },
+      properties: { name: "Main River" },
+      isActive: true,
+    });
+    mapLayers.set("lake_1", {
+      id: "lake_1",
+      realmId: "r_1",
+      layerType: "lakes",
+      featureId: "lake_east",
+      geometry: rect(12, 4, 16, 8),
+      properties: { name: "East Lake" },
+      isActive: true,
+    });
+
+    // Add an offshore island -> seeds canonical ELEVATION_ZONES[0] altitude row
+    await editRealmCoastline(db, "r_1", "u_admin", {
+      operation: "add-island",
+      geometry: rect(30, 0, 34, 4),
+    });
+    const seededZone0 = [...mapLayers.values()].find(
+      (r) => r.layerType === "altitudes" && r.id !== "alt_1" && r.isActive === true
+    );
+    expect(seededZone0).toBeDefined();
+    expect(seededZone0?.properties).toMatchObject({
+      zone: ELEVATION_ZONES[0]!.zoneId,
+      elevationMin: ELEVATION_ZONES[0]!.elevationMin,
+      elevationMax: ELEVATION_ZONES[0]!.elevationMax,
+      fill: ELEVATION_ZONES[0]!.color,
+    });
+
+    // Cut eastern half (x=8..22) -> clips altitudes, climate, rivers, deletes submerged lake, recomputes Subdivision.areaSqKm, preserves cities
+    await editRealmCoastline(db, "r_1", "u_admin", {
+      operation: "cut",
+      geometry: rect(8, -1, 22, 22),
+    });
+    const altAfter = mapLayers.get("alt_1")?.geometry as Polygon;
+    expect(Math.max(...altAfter.coordinates[0]!.map((p) => p[0]!))).toBeCloseTo(8, 3);
+    const climAfter = mapLayers.get("clim_1")?.geometry as Polygon;
+    expect(Math.max(...climAfter.coordinates[0]!.map((p) => p[0]!))).toBeCloseTo(8, 3);
+    const rivAfter = mapLayers.get("riv_1")?.geometry as { type: string; coordinates: number[][] };
+    expect(Math.max(...rivAfter.coordinates.map((p) => p[0]!))).toBeCloseTo(8, 3);
+    expect(mapLayers.has("lake_1")).toBe(false);
+    expect(typeof subdivisions.get("sub_1")?.areaSqKm).toBe("number");
+    expect((subdivisions.get("sub_1")?.areaSqKm as number) > 0).toBe(true);
+    // Stranded city is preserved (never silently deleted)
+    expect(cities.has("city_1")).toBe(true);
+  });
+
+  it("transformSelectedNations moves physical layers with includeLandAndTerrain, recomputes areaSqKm, and blocks overlap unless allowOverlap is true", async () => {
+    const { db, mapLayers, subdivisions } = makeFakeDb();
+    mapLayers.set("pol_2", {
+      id: "pol_2",
+      realmId: "r_1",
+      layerType: "political",
+      featureId: "neighbor",
+      displayName: "Neighbor",
+      countryId: "c_2",
+      geometry: rect(14, 2, 19, 12),
+      properties: { fill: "#aa4433" },
+      country: { name: "Neighbor" },
+      isActive: true,
+    });
+    mapLayers.set("alt_move", {
+      id: "alt_move",
+      realmId: "r_1",
+      layerType: "altitudes",
+      featureId: "alt_caph",
+      geometry: rect(3, 3, 11, 11),
+      properties: { zone: "zone_1" },
+      isActive: true,
+    });
+
+    // Moving Caphiria +5° East collides with unselected Neighbor (x=14..19) -> rejected by default
+    await expect(
+      transformSelectedNations(db, "r_1", "u_admin", {
+        featureIds: ["caphiria"],
+        translateLng: 5,
+        translateLat: 0,
+        rotateDeg: 0,
+        scaleFactor: 1,
+      })
+    ).rejects.toThrow(/overlap/i);
+
+    // Moving Caphiria -5° West into clear space moves underlying altitude + recomputes Subdivision.areaSqKm
+    const moved = await transformSelectedNations(db, "r_1", "u_admin", {
+      featureIds: ["caphiria"],
+      translateLng: -5,
+      translateLat: 0,
+      rotateDeg: 0,
+      scaleFactor: 1,
+      includeLandAndTerrain: true,
+    });
+    expect(moved.transformedNations).toBe(1);
+    expect(typeof subdivisions.get("sub_1")?.areaSqKm).toBe("number");
+    const movedAlts = [...mapLayers.values()].filter(
+      (r) => r.layerType === "altitudes" && r.isActive === true
+    );
+    const minAltLng = Math.min(
+      ...movedAlts.flatMap((r) => {
+        const g = r.geometry as Polygon;
+        return g.coordinates[0]!.map((p) => p[0]!);
+      })
+    );
+    expect(minAltLng).toBeLessThan(0);
+
+    // Explicitly passing allowOverlap=true permits overlap
+    const forced = await transformSelectedNations(db, "r_1", "u_admin", {
+      featureIds: ["caphiria"],
+      translateLng: 16,
+      translateLat: 0,
+      rotateDeg: 0,
+      scaleFactor: 1,
+      allowOverlap: true,
+    });
+    expect(forced.transformedNations).toBe(1);
+  });
+
+  it("applyContinentPatch expands a claimed realm in open ocean as one revertable MapChangeLog entry and refuses claimed-nation overlap", async () => {
+    const { db, mapLayers, logs } = makeFakeDb();
+    const beforeClaimed = JSON.stringify(mapLayers.get("pol_1"));
+
+    // Overlapping existing claimed nation Caphiria (x=2..12, y=2..12) is rejected
+    await expect(
+      applyContinentPatch(db, "r_1", "u_admin", {
+        areaGeometry: rect(4, 4, 16, 16),
+        mode: "new-continent",
+        seed: 42,
+        cellCount: 2500,
+      })
+    ).rejects.toThrow(/claimed nation/i);
+
+    // Drawing in open ocean (x=40..75, y=-15..20) creates landmass + canonical altitudes in ONE log entry
+    const res = await applyContinentPatch(db, "r_1", "u_admin", {
+      areaGeometry: rect(40, -15, 75, 20),
+      mode: "new-continent",
+      seed: 4242,
+      continentName: "Aurelia Nova",
+      includeClimate: true,
+      includeRivers: true,
+      includeLakes: true,
+      cellCount: 2500,
+    });
+    expect(res.stats.landFeatures).toBeGreaterThan(0);
+    expect(res.stats.altitudeBands).toBeGreaterThan(0);
+    // Existing claimed nation Caphiria is untouched
+    expect(JSON.stringify(mapLayers.get("pol_1"))).toBe(beforeClaimed);
+    // Single revertable MapChangeLog entry
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.kind).toBe("continent-created");
   });
 });

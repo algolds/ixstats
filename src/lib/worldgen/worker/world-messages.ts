@@ -7,6 +7,7 @@
  */
 
 import type { FeatureCollection, Point } from "geojson";
+import type { ContinentPatchInput, ContinentPatchResult } from "../continent-patch";
 import type { DiagnosticKind, DiagnosticLegend } from "../diagnostics";
 import type { LandMaskLayers } from "../land-mask";
 import type { WorldMeasures } from "../measure-world";
@@ -27,6 +28,7 @@ type WorldQuery = { requestId: number; world: number };
 
 export type WorldWorkerRequest =
   | WorldGenerateRequest
+  | { type: "continent-patch"; requestId: number; input: ContinentPatchInput }
   | ({ type: "diagnostic"; kind: DiagnosticKind } & WorldQuery)
   | ({ type: "seeds" } & WorldQuery)
   | ({ type: "measure" } & WorldQuery)
@@ -80,6 +82,7 @@ export type WorldWorkerResponse =
   | { type: "seeds-result"; requestId: number; world: number; seeds: FeatureCollection<Point> }
   | { type: "render-result"; requestId: number; world: number; width: number; png: Blob }
   | { type: "measure-result"; requestId: number; world: number; measures: WorldMeasures }
+  | { type: "continent-patch-result"; requestId: number; patch: ContinentPatchResult }
   | { type: "request-error"; requestId: number; message: string };
 
 /** An equirectangular image (pole to pole) for a flat (Plate Carrée) map. */
@@ -105,7 +108,14 @@ export type DiagnosticResult = Omit<DiagnosticPayload, "rgba" | "flat"> & {
 /** What the worker was asked for, by message type. */
 export type WorldQueryResponse = Extract<
   WorldWorkerResponse,
-  { type: "diagnostic-result" | "seeds-result" | "render-result" | "measure-result" }
+  {
+    type:
+      | "diagnostic-result"
+      | "seeds-result"
+      | "render-result"
+      | "measure-result"
+      | "continent-patch-result";
+  }
 >;
 
 /** A finished generation as the editor holds it. */

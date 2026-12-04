@@ -13,6 +13,7 @@ import {
 import type { TileSource } from "~/lib/maps/decorative-tiles";
 import type { OceanLabelFeature } from "~/lib/maps/ocean-labels";
 import type { MapTheme } from "~/lib/map-styles/registry";
+import type { MapStyleFont, RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import { applySmoothProjection } from "../utils/projectionTransition";
 import { useDecorativeTiles } from "./useDecorativeTiles";
 import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
@@ -108,29 +109,158 @@ function addCountryLabelLayer(map: MapLibreMap) {
   });
 }
 
-/** Graticule lines (Ixnay's prime meridian only on Ixnay) and ocean/sea name labels, refreshed in place. */
+const THEME_STYLE_DEFAULTS: Record<
+  MapTheme,
+  {
+    ocean: string;
+    land: string;
+    border: string;
+    borderWidth: number;
+    labelColor: string;
+    capitalLabelColor: string;
+    highlightColor: string;
+    defaultNationFill: string;
+  }
+> = {
+  standard: {
+    ocean: "#b3cde0",
+    land: "#e8e5da",
+    border: "#888888",
+    borderWidth: 0.8,
+    labelColor: "#2c2c2c",
+    capitalLabelColor: "#333333",
+    highlightColor: "#f59e0b",
+    defaultNationFill: "#e8e5da",
+  },
+  dark: {
+    ocean: "#0f172a",
+    land: "#1e293b",
+    border: "#475569",
+    borderWidth: 0.8,
+    labelColor: "#e2e8f0",
+    capitalLabelColor: "#e2e8f0",
+    highlightColor: "#f59e0b",
+    defaultNationFill: "#1e293b",
+  },
+  paper: {
+    ocean: "#f2ecda",
+    land: "#eadabe",
+    border: "#8c6b4f",
+    borderWidth: 1,
+    labelColor: "#4a3728",
+    capitalLabelColor: "#5e4c3c",
+    highlightColor: "#f59e0b",
+    defaultNationFill: "#eadabe",
+  },
+};
+
+/** Maps a saved map style's `labelFont` to the self-hosted/CDN MapLibre glyph stack in `MAP_SYMBOL_FONTS`. */
+export function resolveMapStyleFont(font: MapStyleFont | undefined): [string] {
+  if (font === "serif" || font === "display") return [...MAP_SYMBOL_FONTS.bold];
+  return [...MAP_SYMBOL_FONTS.regular];
+}
+
+/**
+ * Applies a realm's saved map style (palette colors, border width, label font, and graticule visibility) to live
+ * MapLibre paint/layout properties, cleanly reverting to the active `theme` defaults when `activeStyle` is unset.
+ */
+export function applyRealmMapStyle(
+  map: MapLibreMap,
+  activeStyle: RealmMapStyle | null | undefined,
+  theme: MapTheme = "standard"
+): void {
+  const base = THEME_STYLE_DEFAULTS[theme] ?? THEME_STYLE_DEFAULTS.standard;
+  const palette = activeStyle?.palette;
+  const fontStack = activeStyle ? resolveMapStyleFont(activeStyle.labelFont) : [...MAP_SYMBOL_FONTS.regular];
+
+  if (map.getLayer("ocean-background")) {
+    map.setPaintProperty("ocean-background", "background-color", palette?.ocean ?? base.ocean);
+  }
+  if (map.getLayer("fill-background")) {
+    map.setPaintProperty("fill-background", "fill-color", palette?.land ?? base.land);
+  }
+  if (map.getLayer("fill-political")) {
+    map.setPaintProperty("fill-political", "fill-color", [
+      "coalesce",
+      ["get", "_fillColor"],
+      palette?.defaultNationFill ?? base.defaultNationFill,
+    ]);
+  }
+  if (map.getLayer("stroke-political")) {
+    map.setPaintProperty("stroke-political", "line-color", palette?.border ?? base.border);
+    map.setPaintProperty(
+      "stroke-political",
+      "line-width",
+      palette?.borderWidth ?? base.borderWidth
+    );
+  }
+  if (map.getLayer("selected-country-fill")) {
+    map.setPaintProperty(
+      "selected-country-fill",
+      "fill-color",
+      palette?.highlightColor ?? base.highlightColor
+    );
+  }
+  if (map.getLayer("selected-country-outline")) {
+    map.setPaintProperty(
+      "selected-country-outline",
+      "line-color",
+      palette?.highlightColor ?? base.highlightColor
+    );
+  }
+  if (map.getLayer("country-name-labels")) {
+    map.setPaintProperty(
+      "country-name-labels",
+      "text-color",
+      palette?.labelColor ?? base.labelColor
+    );
+    map.setLayoutProperty("country-name-labels", "text-font", fontStack);
+  }
+  if (map.getLayer("capitals-label")) {
+    map.setPaintProperty(
+      "capitals-label",
+      "text-color",
+      palette?.labelColor ?? base.capitalLabelColor
+    );
+    map.setLayoutProperty("capitals-label", "text-font", fontStack);
+  }
+  if (map.getLayer("graticule-lines")) {
+    const showGraticule = activeStyle ? activeStyle.showGrid : true;
+    map.setLayoutProperty("graticule-lines", "visibility", showGraticule ? "visible" : "none");
+  }
+}
+
+/** Graticule lines (Ixnay's prime meridian only on Ixnay, plus 30° grid when a style enables `showGrid`) and ocean labels. */
 function syncGraticuleAndOceanLabels(
   map: MapLibreMap,
   oceanLabels: OceanLabelFeature[],
-  showPrimeMeridian: boolean
+  showPrimeMeridian: boolean,
+  showFullGrid = false
 ) {
-  const graticuleData = {
-    type: "FeatureCollection" as const,
-    features: [
-      graticuleLine(1, "Equator", [
-        [-180, 0],
-        [180, 0],
-      ]),
-      ...(showPrimeMeridian
-        ? [
-            graticuleLine(2, "Prime Meridian", [
-              [IXNAY_PRIME_MERIDIAN_LNG, -90],
-              [IXNAY_PRIME_MERIDIAN_LNG, 90],
-            ]),
-          ]
-        : []),
-    ],
-  };
+  const features = [
+    graticuleLine(1, "Equator", [
+      [-180, 0],
+      [180, 0],
+    ]),
+    ...(showPrimeMeridian
+      ? [
+          graticuleLine(2, "Prime Meridian", [
+            [IXNAY_PRIME_MERIDIAN_LNG, -90],
+            [IXNAY_PRIME_MERIDIAN_LNG, 90],
+          ]),
+        ]
+      : []),
+  ];
+  if (showFullGrid) {
+    let nextId = 10;
+    for (const lat of [-60, -30, 30, 60]) {
+      features.push(graticuleLine(nextId++, `${Math.abs(lat)}°${lat > 0 ? "N" : "S"}`, [[-180, lat], [180, lat]]));
+    }
+    for (let lng = -150; lng <= 180; lng += 30) {
+      features.push(graticuleLine(nextId++, `${Math.abs(lng)}°`, [[lng, -85], [lng, 85]]));
+    }
+  }
+  const graticuleData = { type: "FeatureCollection" as const, features };
 
   const oceanLabelsData = { type: "FeatureCollection" as const, features: oceanLabels };
 
@@ -370,7 +500,6 @@ interface UseWorldMapLayersProps {
   isLoaded: boolean;
   layers: MapLayerData[];
   projectionMode: ProjectionMode;
-  topCountryNames?: Set<string>;
   updateDistanceFade: () => void;
   labelFeaturesRef: React.MutableRefObject<FeatureCollection | null>;
   theme?: MapTheme;
@@ -385,6 +514,8 @@ interface UseWorldMapLayersProps {
   /** "art": a realm's art base map is shown (political fills and borders give way to the art's); "terrain": the
    * Terrain base map (country fills and the land, elevation and climate fills give way, borders stay). */
   look?: MapLook;
+  /** Optional realm saved style whose palette, label font, and graticule setting override theme defaults. */
+  activeStyle?: RealmMapStyle | null;
 }
 
 export function useWorldMapLayers({
@@ -392,7 +523,6 @@ export function useWorldMapLayers({
   isLoaded,
   layers,
   projectionMode,
-  topCountryNames,
   updateDistanceFade,
   labelFeaturesRef,
   theme,
@@ -401,6 +531,7 @@ export function useWorldMapLayers({
   labelsVisible = true,
   tileSource,
   look = "standard",
+  activeStyle = null,
 }: UseWorldMapLayersProps) {
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -412,11 +543,11 @@ export function useWorldMapLayers({
   useEffect(() => {
     if (!map || !isLoaded) return;
     try {
-      syncGraticuleAndOceanLabels(map, oceanLabels, showPrimeMeridian);
+      syncGraticuleAndOceanLabels(map, oceanLabels, showPrimeMeridian, Boolean(activeStyle?.showGrid));
     } catch (err) {
       console.error("[useWorldMapLayers] Failed to add base components", err);
     }
-  }, [map, isLoaded, theme, oceanLabels, showPrimeMeridian]);
+  }, [map, isLoaded, theme, oceanLabels, showPrimeMeridian, activeStyle?.showGrid]);
 
   const lastThemeRef = useRef(theme);
 
@@ -486,13 +617,17 @@ export function useWorldMapLayers({
     map,
     isLoaded,
     layers,
-    topCountryNames,
     updateDistanceFade,
     labelFeaturesRef,
     theme,
     labelsVisible,
     look,
   ]);
+
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    applyRealmMapStyle(map, activeStyle, theme);
+  }, [map, isLoaded, activeStyle, theme, layers]);
 
   useDecorativeTiles(map, isLoaded, tileSource, projectionMode === "mercator");
 }

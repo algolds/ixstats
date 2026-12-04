@@ -88,6 +88,18 @@ describe("nation attention", () => {
       ["missing-wiki", "c"],
     ]);
   });
+
+  it("flags stranded cities, POIs, and peaks outside land as place-in-ocean without deleting them", () => {
+    const features: EditorFeature[] = [
+      region("a", "West", square(0, 0, 10), "West"),
+      city("c_sea", "Sunken Port", [15, 5]),
+      { id: "poi_sea", type: "poi", name: "Lost Beacon", coordinates: [-4, 2], properties: {} },
+    ];
+    const items = nationAttention({ features, outline, gaps: [] });
+    const ocean = items.filter((item) => item.kind === "place-in-ocean");
+    expect(ocean.map((item) => item.featureId)).toEqual(["c_sea", "poi_sea"]);
+    expect(ocean[0]?.label).toMatch(/outside land/i);
+  });
 });
 
 describe("player requests", () => {

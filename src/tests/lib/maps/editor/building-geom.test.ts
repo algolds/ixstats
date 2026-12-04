@@ -1,9 +1,11 @@
 import type { Polygon } from "geojson";
+import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import {
   applyCoastlineEdit,
   subtractArea,
   generateTerrainBandsInArea,
   snapPolygonToNeighborsAndCoast,
+  transformAreaPoint,
   transformAreaPolygons,
 } from "~/lib/maps/editor/building-geom";
 
@@ -82,5 +84,27 @@ describe("Batch 3 geometry helpers", () => {
       surroundingElevationM: 200,
     });
     expect(again.map((b) => b.zone)).toEqual(bands.map((b) => b.zone));
+    for (const band of bands) {
+      const canonical = ELEVATION_ZONES.find((z) => z.zoneId === band.zone);
+      expect(canonical).toBeDefined();
+      expect(band.elevationMin).toBe(canonical!.elevationMin);
+      expect(band.elevationMax).toBe(canonical!.elevationMax);
+      expect(band.fill).toBe(canonical!.color);
+    }
+  });
+
+  it("uses cos(lat) tangent-plane scaling when rotating at high latitude", () => {
+    const [nx, ny] = transformAreaPoint(12, 60, [10, 60], { rotateDeg: 90 });
+    expect(nx).toBeCloseTo(10, 3);
+    expect(ny).toBeCloseTo(61, 3);
+  });
+
+  it("wraps longitudes cleanly across the ±180° antimeridian", () => {
+    const [eastWrapLng, eastWrapLat] = transformAreaPoint(175, 10, [175, 10], { translateLng: 10 });
+    expect(eastWrapLng).toBeCloseTo(-175, 5);
+    expect(eastWrapLat).toBeCloseTo(10, 5);
+
+    const [westWrapLng] = transformAreaPoint(-175, -15, [-175, -15], { translateLng: -10 });
+    expect(westWrapLng).toBeCloseTo(175, 5);
   });
 });

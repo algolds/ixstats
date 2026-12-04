@@ -29,7 +29,7 @@ export function validateWorld(graph: WorldGraph, params: WorldGenParams): Qualit
     checkMountainPlacement(graph),
     checkRiverDrainage(graph),
     checkClimateCoherence(graph),
-    checkLakePlacement(graph),
+    checkLakePlacement(graph, params),
     checkCoastlineComplexity(graph, params),
     checkLandOceanRatio(graph, params),
     checkElevationZoneCoverage(graph),
@@ -168,13 +168,47 @@ function checkClimateCoherence(graph: WorldGraph): QualityCheckResult {
 
 // Check 6: Lake Placement
 
-function checkLakePlacement(graph: WorldGraph): QualityCheckResult {
-  const lakes = graph.features.filter((f) => f.type === "lake");
+export function checkLakePlacement(graph: WorldGraph, params?: WorldGenParams): QualityCheckResult {
+  const { cells, features } = graph;
+  const lakeCount = features.filter((f) => f.type === "lake").length;
+
+  let landCells = 0;
+  let lakeCellsOnLand = 0;
+  let lakeCellsInOcean = 0;
+  for (let i = 0; i < cells.n; i++) {
+    const isLand = cells.isLand[i] === 1;
+    if (isLand) landCells++;
+    if (cells.lake[i]! > 0) {
+      if (isLand) lakeCellsOnLand++;
+      else lakeCellsInOcean++;
+    }
+  }
+
+  const totalLakeCells = lakeCellsOnLand + lakeCellsInOcean;
+  const lakeShare = landCells > 0 ? totalLakeCells / landCells : 0;
+  const maxAllowedShare = params ? Math.max(0.12, params.lakeCoverage * 4) : 0.15;
+  const shareExcess =
+    params?.hasLakes === false
+      ? totalLakeCells > 0
+        ? 1
+        : 0
+      : Math.max(0, lakeShare - maxAllowedShare);
+
+  const oceanPenalty = totalLakeCells > 0 ? (lakeCellsInOcean / totalLakeCells) * 80 : 0;
+  const sharePenalty = Math.min(50, shareExcess * 400);
+  const score = Math.round(Math.max(0, 100 - oceanPenalty - sharePenalty));
+  const passed = lakeCellsInOcean === 0 && shareExcess === 0;
+
   return {
     name: "Lake Placement",
-    passed: true,
-    score: 100,
-    details: `${lakes.length} interior lakes placed in filled topographic depressions`,
+    passed,
+    score,
+    details:
+      lakeCellsInOcean > 0
+        ? `${lakeCount} lakes (${lakeCellsInOcean} lake cells sit in ocean instead of land)`
+        : shareExcess > 0
+          ? `${lakeCount} lakes covering ${(lakeShare * 100).toFixed(1)}% of land (exceeds ${(maxAllowedShare * 100).toFixed(1)}% ceiling)`
+          : `${lakeCount} interior lakes placed cleanly on land (${(lakeShare * 100).toFixed(2)}% of land)`,
   };
 }
 

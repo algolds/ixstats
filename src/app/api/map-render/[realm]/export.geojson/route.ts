@@ -6,7 +6,7 @@ import {
   matchesIfNoneMatch,
   RenderBusyError,
 } from "~/server/modules/maps/map-render";
-import { exportWholeRealmGeoJson } from "~/server/modules/maps/whole-map-export";
+import { createWholeRealmGeoJsonStream } from "~/server/modules/maps/whole-map-export";
 
 export const dynamic = "force-dynamic";
 
@@ -64,10 +64,10 @@ export async function GET(
       });
     }
 
-    const exported = await exportWholeRealmGeoJson(db, resolved.id);
+    const exported = await createWholeRealmGeoJsonStream(db, resolved.id);
     const finalEtag = `"whole-geojson-${resolved.id}-v${exported.mapVersion}"`;
 
-    return new NextResponse(JSON.stringify(exported.geojson), {
+    return new NextResponse(exported.stream, {
       status: 200,
       headers: {
         "Content-Type": "application/geo+json; charset=utf-8",

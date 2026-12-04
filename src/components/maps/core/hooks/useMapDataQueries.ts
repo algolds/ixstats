@@ -158,13 +158,14 @@ export function useMapDataQueries({
     setSelectedCountry,
   ]);
 
-  const { data: wealthData } = useChoropleth(realm, "gdpPerCapita", overlayVisibility.wealth);
-  const { data: populationData } = useChoropleth(realm, "population", overlayVisibility.population);
-  const { data: economicTierData } = useChoropleth(
+  const { data: gdpPerCapitaChoropleth } = useChoropleth(
     realm,
     "gdpPerCapita",
-    overlayVisibility.economicTier
+    Boolean(overlayVisibility.wealth || overlayVisibility.economicTier)
   );
+  const wealthData = overlayVisibility.wealth ? gdpPerCapitaChoropleth : undefined;
+  const economicTierData = overlayVisibility.economicTier ? gdpPerCapitaChoropleth : undefined;
+  const { data: populationData } = useChoropleth(realm, "population", overlayVisibility.population);
   const { data: vitalityData } = useChoropleth(realm, "vitality", overlayVisibility.vitality);
   const { data: healthData } = useChoropleth(realm, "health", overlayVisibility.health);
   const { data: tradeBalanceData } = useChoropleth(

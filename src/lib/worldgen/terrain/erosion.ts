@@ -11,7 +11,7 @@
 import type { BandLimits, HeightGrid } from "~/lib/worldgen/relief";
 import { landFloor, levelAt } from "./band-field";
 import type { Channels } from "./channels";
-import { buildFlow, type FlowGraph } from "./flow";
+import { buildFlow, createFlowWorkspace, type FlowGraph } from "./flow";
 
 export interface ErosionParams {
   /** Iterations of the whole stream-power, thermal and pull cycle. */
@@ -60,10 +60,13 @@ function streamPower(
   params: ErosionParams
 ): void {
   const { receiver, distance, area, stack } = flow;
+  const { erodibility, areaExponent } = params;
+  const useSqrt = areaExponent === 0.5;
   for (let k = 0; k < stack.length; k++) {
     const i = stack[k]!;
     if (!movable(bands, outlet, flow, i)) continue;
-    const f = (params.erodibility * Math.pow(area[i]!, params.areaExponent)) / distance[i]!;
+    const a = area[i]!;
+    const f = (erodibility * (useSqrt ? Math.sqrt(a) : Math.pow(a, areaExponent))) / distance[i]!;
     metres[i] = (metres[i]! + f * metres[receiver[i]!]!) / (1 + f);
   }
 }
@@ -114,8 +117,9 @@ export function erode(
   channels: Channels | null,
   params: ErosionParams
 ): void {
+  const ws = createFlowWorkspace(grid.width * grid.height);
   for (let t = 0; t < params.iterations; t++) {
-    const flow = buildFlow(grid, outlet);
+    const flow = buildFlow(grid, outlet, ws);
     boostChannels(flow.area, channels, params.channelAreaBoost);
     streamPower(grid.metres, bands, outlet, flow, params);
     thermal(grid.metres, bands, outlet, flow, params.maxSlope);

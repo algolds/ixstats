@@ -29,13 +29,6 @@ import { ELEVATION_ZONES } from "./v2/config";
 import type { WorldGraph } from "./v2/types";
 
 export type DiagnosticKind = "height" | "temperature" | "rainfall" | "flow" | "cells";
-export const DIAGNOSTIC_KINDS: readonly DiagnosticKind[] = [
-  "height",
-  "temperature",
-  "rainfall",
-  "flow",
-  "cells",
-];
 
 export interface LegendStop {
   /** In the legend's unit */

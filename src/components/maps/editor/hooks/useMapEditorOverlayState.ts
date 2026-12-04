@@ -20,7 +20,6 @@ import {
   useAutoShowRouteLayer,
   useEditorMapInstance,
   useIsEditorAdmin,
-  useFeatureCounts,
   useUnsavedChanges,
   useEditorServerMutations,
   useEditRoute,
@@ -238,8 +237,6 @@ export function useMapEditorOverlayState({
 
   const requestDeleteSelection = useRequestDeleteSelection(editor, selection.handleDeleteFeature);
 
-  const featureCounts = useFeatureCounts(editor.allFeatures);
-
   return useShallowStable({
     ...geo,
     ...borderOps,
@@ -291,7 +288,6 @@ export function useMapEditorOverlayState({
     setVertexEditDirty,
     handleEditRoute,
     handleSubmit,
-    featureCounts,
   });
 }
 

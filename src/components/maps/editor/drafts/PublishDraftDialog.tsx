@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { WarningTriangle } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
@@ -53,6 +53,7 @@ export function PublishDraftDialog({
   const notify = useNotify();
   const [choices, setChoices] = useState<Record<string, MergeChoice>>({});
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const hadOverlayRef = useRef(false);
 
   const { data, isLoading, error } = api.geoEditor.previewDraftMerge.useQuery(
     { realm, draftId: draftId ?? "" },
@@ -61,13 +62,15 @@ export function PublishDraftDialog({
 
   useEffect(() => {
     if (!open || !data) {
-      onConflictOverlay(null, null);
+      if (hadOverlayRef.current) {
+        hadOverlayRef.current = false;
+        onConflictOverlay(null, null);
+      }
       return;
     }
-    onConflictOverlay(
-      data.plan.conflicts.length > 0 ? data.plan.conflictGeoJSON : null,
-      focusedKey
-    );
+    const geo = data.plan.conflicts.length > 0 ? data.plan.conflictGeoJSON : null;
+    hadOverlayRef.current = geo !== null;
+    onConflictOverlay(geo, focusedKey);
   }, [open, data, focusedKey, onConflictOverlay]);
 
   const handleOpenChange = (next: boolean) => {

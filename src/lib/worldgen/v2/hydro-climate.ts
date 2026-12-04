@@ -246,14 +246,21 @@ function computeTemperature(graph: WorldGraph, params: WorldGenParams, upwind: U
 
 // Pass 4: Ocean Currents
 
+const COAST_CURRENT_DECAY = [1.0, 0.65, 0.35, 0.15] as const;
+
 function computeOceanCurrents(graph: WorldGraph): void {
   const { cells } = graph;
   const n = cells.n;
   cells.oceanCurrentInfluence.fill(0);
 
-  // Western boundary currents warm east coasts; eastern boundary currents cool west coasts
+  // Pass 1: score direct shoreline cells (coastDist === 0) for east vs west ocean exposure
+  // and immediately apply thermal modifier (avoiding a full-mesh rescan).
+  const hop = new Int8Array(n).fill(-1);
+  let frontier = new Int32Array(n);
+  let frontierLen = 0;
+
   for (let i = 0; i < n; i++) {
-    if (!cells.isLand[i] || cells.coastDist[i]! > 3) continue;
+    if (!cells.isLand[i] || cells.coastDist[i]! !== 0) continue;
     const lng = cellLng(graph, i);
     const absLat = Math.abs(cellLat(graph, i));
     if (absLat < 15 || absLat > 55) continue;
@@ -268,11 +275,54 @@ function computeOceanCurrents(graph: WorldGraph): void {
     }
 
     if (oceanEast && !oceanWest) {
-      cells.oceanCurrentInfluence[i] = CLIMATE_CONSTANTS.warmCurrentBoost;
+      const inf = CLIMATE_CONSTANTS.warmCurrentBoost;
+      cells.oceanCurrentInfluence[i] = inf;
+      cells.temp[i] += inf;
+      hop[i] = 0;
+      frontier[frontierLen++] = i;
     } else if (oceanWest && !oceanEast) {
-      cells.oceanCurrentInfluence[i] = CLIMATE_CONSTANTS.coldCurrentReduction;
+      const inf = CLIMATE_CONSTANTS.coldCurrentReduction;
+      cells.oceanCurrentInfluence[i] = inf;
+      cells.temp[i] += inf;
+      hop[i] = 0;
+      frontier[frontierLen++] = i;
     }
-    cells.temp[i] += cells.oceanCurrentInfluence[i]!;
+  }
+
+  // Pass 2: propagate coastal current influence inland across coastDist 1..3 using flat typed arrays.
+  if (frontierLen === 0) return;
+  const sum = new Float32Array(n);
+  const cnt = new Uint8Array(n);
+  let nextFrontier = new Int32Array(n);
+
+  for (let step = 1; step < COAST_CURRENT_DECAY.length && frontierLen > 0; step++) {
+    const ratio = COAST_CURRENT_DECAY[step]! / COAST_CURRENT_DECAY[step - 1]!;
+    let nextLen = 0;
+    for (let f = 0; f < frontierLen; f++) {
+      const src = frontier[f]!;
+      const val = cells.oceanCurrentInfluence[src]!;
+      for (const nb of cells.neighbors[src]!) {
+        if (!cells.isLand[nb] || hop[nb] !== -1 || cells.coastDist[nb]! > 3) continue;
+        const absLat = Math.abs(cellLat(graph, nb));
+        if (absLat < 15 || absLat > 55) continue;
+        if (cnt[nb] === 0) nextFrontier[nextLen++] = nb;
+        sum[nb] += val;
+        cnt[nb]++;
+      }
+    }
+    for (let k = 0; k < nextLen; k++) {
+      const cell = nextFrontier[k]!;
+      const inf = (sum[cell]! / cnt[cell]!) * ratio;
+      cells.oceanCurrentInfluence[cell] = inf;
+      cells.temp[cell] += inf;
+      hop[cell] = step;
+      sum[cell] = 0;
+      cnt[cell] = 0;
+    }
+    const tmp = frontier;
+    frontier = nextFrontier;
+    nextFrontier = tmp;
+    frontierLen = nextLen;
   }
 }
 
@@ -310,10 +360,19 @@ function computePrecipitation(
       p *= Math.exp(-Math.max(0, upwind.barrier[i]! - 300) / 1500);
       const lift = h - upwind.upwindH[i]!;
       if (lift > 150) p *= 1 + Math.min(1.2, lift / 1500);
-      // Warm currents feed coastal rain; cold currents stabilise the air (coastal deserts)
+      // Warm currents feed coastal rain; cold currents stabilise the air (coastal deserts),
+      // scaling smoothly with the inland-decayed ocean current influence.
       const current = cells.oceanCurrentInfluence[i]!;
-      if (current > 0) p *= 1.3;
-      else if (current < 0) p *= 0.6;
+      if (current > 0) {
+        const strength = Math.min(1, current / Math.max(0.1, CLIMATE_CONSTANTS.warmCurrentBoost));
+        p *= 1 + 0.3 * strength;
+      } else if (current < 0) {
+        const strength = Math.min(
+          1,
+          Math.abs(current) / Math.max(0.1, Math.abs(CLIMATE_CONSTANTS.coldCurrentReduction))
+        );
+        p *= 1 - 0.4 * strength;
+      }
     }
 
     p = Math.max(30, Math.min(5000, p * params.precipitationScale));

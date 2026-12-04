@@ -208,6 +208,9 @@ interface InspectorPanelProps {
   /** A realm label being added or edited; shown until something else is selected */
   labelFocus: InspectorFocus | null;
   labelsRealm: string | null;
+  /** Realm slug for reviewing pending player requests (includes Ixnay for site admins). */
+  requestRealm?: string | null;
+  canApproveRequests?: boolean;
   onLabelFocus: (focus: InspectorFocus | null) => void;
   map: import("maplibre-gl").Map | null;
   mapCentre: () => [number, number] | null;
@@ -226,6 +229,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
       <MultiSelectionInspector
         editor={editor}
         onDeleteAll={() => void state.requestDeleteSelection()}
+        onClear={editor.clearMultiSelect}
       />
     );
   }
@@ -235,12 +239,14 @@ export function InspectorPanel(props: InspectorPanelProps) {
   if (placing) return <PlacementInspector key={placing} editor={editor} kind={placing} />;
   if (editor.selectedFeature)
     return <SelectedFeature state={state} feature={editor.selectedFeature} />;
-  if (props.labelFocus?.kind === "request" && props.labelsRealm) {
+  const reqRealm = props.requestRealm ?? props.labelsRealm;
+  if (props.labelFocus?.kind === "request" && reqRealm) {
     return (
       <RequestInspector
-        realm={props.labelsRealm}
+        realm={reqRealm}
         requestId={props.labelFocus.id}
         map={props.map}
+        canApprove={props.canApproveRequests}
         onDone={() => props.onLabelFocus(null)}
       />
     );

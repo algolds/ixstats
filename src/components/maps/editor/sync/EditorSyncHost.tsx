@@ -1,8 +1,14 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import dynamic from "next/dynamic";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
-import { SyncControlSheet, type SyncSheetTab } from "./SyncControlSheet";
+import type { SyncSheetTab } from "./SyncControlSheet";
+
+const SyncControlSheet = dynamic(
+  () => import("./SyncControlSheet").then((m) => m.SyncControlSheet),
+  { ssr: false }
+);
 
 /** Manages Batch 5 (Sync and control) sheet state for `MapEditorOverlay`. */
 export function useEditorSync() {
@@ -15,9 +21,9 @@ export function useEditorSync() {
     setOpen(true);
   }, []);
 
-  const sheet = (
+  const sheet = open ? (
     <SyncControlSheet open={open} onOpenChange={setOpen} initialTab={tab} realm={realm} />
-  );
+  ) : null;
 
   return { openSheet, sheet };
 }

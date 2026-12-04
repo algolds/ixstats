@@ -10,7 +10,10 @@ import {
   summarizeSnapshot,
   type RealmMapSnapshot,
   type SnapshotLabelRow,
+  type SnapshotLakeRow,
   type SnapshotLayerRow,
+  type SnapshotRiverRow,
+  type SnapshotRouteRow,
   type SnapshotSummary,
 } from "./map-snapshot";
 import { diffSnapshots, type MapDiffResult } from "./map-merge";
@@ -34,13 +37,23 @@ export interface CompareMapResult {
 
 function parseSummary(raw: Prisma.JsonValue): SnapshotSummary {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { layerCount: 0, nationCount: 0, labelCount: 0 };
+    return {
+      layerCount: 0,
+      nationCount: 0,
+      labelCount: 0,
+      riverCount: 0,
+      lakeCount: 0,
+      routeCount: 0,
+    };
   }
   const o = raw as Record<string, Prisma.JsonValue>;
   return {
     layerCount: Number(o.layerCount) || 0,
     nationCount: Number(o.nationCount) || 0,
     labelCount: Number(o.labelCount) || 0,
+    riverCount: Number(o.riverCount) || 0,
+    lakeCount: Number(o.lakeCount) || 0,
+    routeCount: Number(o.routeCount) || 0,
   };
 }
 
@@ -189,30 +202,84 @@ function rowToLabel(id: string, raw: Prisma.JsonObject): SnapshotLabelRow | null
   };
 }
 
+function rowToRiver(id: string, raw: Prisma.JsonObject): SnapshotRiverRow | null {
+  if (typeof raw.name !== "string") return null;
+  if (raw.countryId !== null && raw.countryId !== undefined) return null;
+  return {
+    sourceId: id,
+    name: raw.name,
+    geometry: raw.geometry ?? null,
+    lengthKm: typeof raw.lengthKm === "number" ? raw.lengthKm : null,
+    wikiPageTitle: typeof raw.wikiPageTitle === "string" ? raw.wikiPageTitle : null,
+    wikiSource: typeof raw.wikiSource === "string" ? raw.wikiSource : null,
+    editableByOwner: raw.editableByOwner !== false,
+  };
+}
+
+function rowToLake(id: string, raw: Prisma.JsonObject): SnapshotLakeRow | null {
+  if (typeof raw.name !== "string") return null;
+  if (raw.countryId !== null && raw.countryId !== undefined) return null;
+  return {
+    sourceId: id,
+    name: raw.name,
+    geometry: raw.geometry ?? null,
+    areaSqKm: typeof raw.areaSqKm === "number" ? raw.areaSqKm : null,
+    maxDepthM: typeof raw.maxDepthM === "number" ? raw.maxDepthM : null,
+    wikiPageTitle: typeof raw.wikiPageTitle === "string" ? raw.wikiPageTitle : null,
+    wikiSource: typeof raw.wikiSource === "string" ? raw.wikiSource : null,
+    editableByOwner: raw.editableByOwner !== false,
+  };
+}
+
+function rowToRoute(id: string, raw: Prisma.JsonObject): SnapshotRouteRow | null {
+  if (typeof raw.routeType !== "string") return null;
+  if (raw.countryId !== null && raw.countryId !== undefined) return null;
+  return {
+    sourceId: id,
+    routeType: raw.routeType,
+    name: typeof raw.name === "string" ? raw.name : null,
+    geometry: raw.geometry ?? null,
+    stops: raw.stops ?? null,
+    properties: raw.properties ?? null,
+    isInternational: raw.isInternational === true,
+    status: typeof raw.status === "string" ? raw.status : "operational",
+    builtYear: typeof raw.builtYear === "number" ? raw.builtYear : null,
+    capacity: typeof raw.capacity === "number" ? raw.capacity : null,
+    costBillion: typeof raw.costBillion === "number" ? raw.costBillion : null,
+    terrainDifficulty: typeof raw.terrainDifficulty === "number" ? raw.terrainDifficulty : null,
+    lengthKm: typeof raw.lengthKm === "number" ? raw.lengthKm : null,
+    speedKmh: typeof raw.speedKmh === "number" ? raw.speedKmh : null,
+  };
+}
+
+const RECONSTRUCT_BATCH_SIZE = 100;
+const RECONSTRUCT_MAX_BATCHES = 50;
+
 /**
  * Reconstructs the realm map as of `targetDate` by rolling back ALL `MapChangeLog` entries
- * (including reverts and redos) written after `targetDate` in reverse chronological order.
+ * (including reverts and redos) written after `targetDate` in keyset-paginated batches of 100 rows
+ * so large history payloads are applied incrementally and never buffered into RAM all at once.
  */
 export async function reconstructSnapshotAtDate(
   db: PrismaClient,
   realmId: string,
   targetDate: Date
 ): Promise<RealmMapSnapshot> {
-  const [liveLayers, liveLabels, entries] = await Promise.all([
+  const [liveLayers, liveLabels, liveRivers, liveLakes, liveRoutes] = await Promise.all([
     db.mapLayer.findMany({ where: { realmId, isActive: true }, take: 50_000 }),
     db.mapLabel.findMany({
       where: { realmId, countryId: null, status: "approved" },
       take: 10_000,
     }),
-    db.mapChangeLog.findMany({
-      where: {
-        realmId,
-        createdAt: { gt: targetDate },
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 5000,
-      select: { before: true },
-    }),
+    typeof db.namedRiver?.findMany === "function"
+      ? db.namedRiver.findMany({ where: { realmId, countryId: null, status: "approved" }, take: 10_000 })
+      : Promise.resolve([]),
+    typeof db.namedLake?.findMany === "function"
+      ? db.namedLake.findMany({ where: { realmId, countryId: null, status: "approved" }, take: 10_000 })
+      : Promise.resolve([]),
+    typeof db.transportRoute?.findMany === "function"
+      ? db.transportRoute.findMany({ where: { realmId, countryId: null }, take: 10_000 })
+      : Promise.resolve([]),
   ]);
 
   const layersById = new Map<string, SnapshotLayerRow>();
@@ -225,23 +292,88 @@ export async function reconstructSnapshotAtDate(
     const parsed = rowToLabel(r.id, r as unknown as Prisma.JsonObject);
     if (parsed) labelsById.set(r.id, parsed);
   }
+  const riversById = new Map<string, SnapshotRiverRow>();
+  for (const r of liveRivers) {
+    const parsed = rowToRiver(r.id, r as unknown as Prisma.JsonObject);
+    if (parsed) riversById.set(r.id, parsed);
+  }
+  const lakesById = new Map<string, SnapshotLakeRow>();
+  for (const r of liveLakes) {
+    const parsed = rowToLake(r.id, r as unknown as Prisma.JsonObject);
+    if (parsed) lakesById.set(r.id, parsed);
+  }
+  const routesById = new Map<string, SnapshotRouteRow>();
+  for (const r of liveRoutes) {
+    const parsed = rowToRoute(r.id, r as unknown as Prisma.JsonObject);
+    if (parsed) routesById.set(r.id, parsed);
+  }
 
-  for (const entry of entries) {
-    if (!entry.before || typeof entry.before !== "object" || Array.isArray(entry.before)) continue;
-    const before = entry.before as Record<string, Prisma.JsonObject | null>;
-    for (const [k, row] of Object.entries(before)) {
-      if (k.startsWith("MapLayer:")) {
-        const id = k.slice("MapLayer:".length);
-        const parsed = row ? rowToLayer(row) : null;
-        if (parsed) layersById.set(id, parsed);
-        else layersById.delete(id);
-      } else if (k.startsWith("MapLabel:")) {
-        const id = k.slice("MapLabel:".length);
-        const parsed = row ? rowToLabel(id, row) : null;
-        if (parsed) labelsById.set(id, parsed);
-        else labelsById.delete(id);
+  let cursor: { id: string; createdAt: Date } | null = null;
+  const seenIds = new Set<string>();
+  for (let page = 0; page < RECONSTRUCT_MAX_BATCHES; page++) {
+    const batch = await db.mapChangeLog.findMany({
+      where: cursor
+        ? {
+            realmId,
+            AND: [
+              { createdAt: { gt: targetDate } },
+              {
+                OR: [
+                  { createdAt: { lt: cursor.createdAt } },
+                  { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+                ],
+              },
+            ],
+          }
+        : { realmId, createdAt: { gt: targetDate } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: RECONSTRUCT_BATCH_SIZE,
+      select: { id: true, createdAt: true, before: true },
+    });
+    if (batch.length === 0) break;
+
+    let appliedInBatch = 0;
+    for (const entry of batch) {
+      const entryId = typeof entry.id === "string" ? entry.id : `anon-${page}-${appliedInBatch}`;
+      if (seenIds.has(entryId)) continue;
+      seenIds.add(entryId);
+      appliedInBatch++;
+      if (!entry.before || typeof entry.before !== "object" || Array.isArray(entry.before)) continue;
+      const before = entry.before as Record<string, Prisma.JsonObject | null>;
+      for (const [k, row] of Object.entries(before)) {
+        if (k.startsWith("MapLayer:")) {
+          const id = k.slice("MapLayer:".length);
+          const parsed = row ? rowToLayer(row) : null;
+          if (parsed) layersById.set(id, parsed);
+          else layersById.delete(id);
+        } else if (k.startsWith("MapLabel:")) {
+          const id = k.slice("MapLabel:".length);
+          const parsed = row ? rowToLabel(id, row) : null;
+          if (parsed) labelsById.set(id, parsed);
+          else labelsById.delete(id);
+        } else if (k.startsWith("NamedRiver:")) {
+          const id = k.slice("NamedRiver:".length);
+          const parsed = row ? rowToRiver(id, row) : null;
+          if (parsed) riversById.set(id, parsed);
+          else riversById.delete(id);
+        } else if (k.startsWith("NamedLake:")) {
+          const id = k.slice("NamedLake:".length);
+          const parsed = row ? rowToLake(id, row) : null;
+          if (parsed) lakesById.set(id, parsed);
+          else lakesById.delete(id);
+        } else if (k.startsWith("TransportRoute:")) {
+          const id = k.slice("TransportRoute:".length);
+          const parsed = row ? rowToRoute(id, row) : null;
+          if (parsed) routesById.set(id, parsed);
+          else routesById.delete(id);
+        }
       }
     }
+
+    if (batch.length < RECONSTRUCT_BATCH_SIZE || appliedInBatch === 0) break;
+    const last = batch[batch.length - 1]!;
+    if (typeof last.id !== "string" || !(last.createdAt instanceof Date)) break;
+    cursor = { id: last.id, createdAt: last.createdAt };
   }
 
   return {
@@ -249,6 +381,9 @@ export async function reconstructSnapshotAtDate(
     capturedAt: targetDate.toISOString(),
     layers: [...layersById.values()],
     labels: [...labelsById.values()],
+    realmRivers: [...riversById.values()],
+    realmLakes: [...lakesById.values()],
+    realmRoutes: [...routesById.values()],
   };
 }
 

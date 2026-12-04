@@ -67,6 +67,11 @@ export async function runReliefStep(ctx: StepContext): Promise<StepReport> {
   const lines = [
     `${layer}: ${built.tiles} tiles written, ${built.skipped} fully transparent left out, in ${seconds} s`,
     ...(builtDem ? [`${demLayer}: ${builtDem.tiles} tiles written`] : []),
+    ...(dem?.synthesis
+      ? [
+          `runtime erosion (${dem.synthesis.width}px, ${(dem.synthesis.elapsedMs / 1000).toFixed(1)} s): ${(dem.synthesis.bandMatch * 100).toFixed(1)}% band match, ${dem.synthesis.pitsOutsideOutlets} pits${dem.synthesis.riverInValley !== null ? `, river-in-valley ${dem.synthesis.riverInValley.toFixed(2)}` : ""}`,
+        ]
+      : []),
     ...(builtTerrain ? [`${terrainLayer}: ${builtTerrain.tiles} tiles written`] : []),
   ];
   const tiles = built.tiles + (builtDem?.tiles ?? 0) + (builtTerrain?.tiles ?? 0);

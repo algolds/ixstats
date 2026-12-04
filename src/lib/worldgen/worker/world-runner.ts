@@ -7,6 +7,7 @@
  */
 
 import { generateWorldStaged, MeshCache, StageCache } from "~/lib/worldgen/v2";
+import { generateContinentPatch } from "~/lib/worldgen/continent-patch";
 import type { ProgressCallback, WorldGraph } from "~/lib/worldgen/v2/types";
 import {
   nationSeeds,
@@ -161,6 +162,11 @@ export function createWorldRunner(
   const answer = (request: Exclude<WorldWorkerRequest, WorldGenerateRequest>): void => {
     const { requestId } = request;
     const fail = (message: string) => post({ type: "request-error", requestId, message });
+    if (request.type === "continent-patch") {
+      const patch = generateContinentPatch(request.input, { meshCache });
+      post({ type: "continent-patch-result", requestId, patch });
+      return;
+    }
     const world = held;
     if (!world || world.id !== request.world) {
       fail(world ? "The world has changed since it was requested" : "There is no world to draw");

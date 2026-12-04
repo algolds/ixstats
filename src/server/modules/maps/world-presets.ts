@@ -94,12 +94,18 @@ function checkedParams(value: WorldPresetParams): WorldPresetParams {
 
 // Seeding
 
-/** Creates the built-in presets, each published with its factory recipe, where they are missing. Idempotent. */
+const seededPresetDbs = new WeakSet<PrismaClient>();
+
+/** Creates the built-in presets, each published with its factory recipe, where they are missing. Idempotent & memoized per DB client. */
 export async function seedWorldPresets(db: PrismaClient): Promise<void> {
+  if (seededPresetDbs.has(db)) return;
   const seeded = await db.worldPreset.count({
     where: { slug: { in: FACTORY_PRESETS.map((p) => p.slug) }, publishedVersionId: { not: null } },
   });
-  if (seeded === FACTORY_PRESETS.length) return;
+  if (seeded === FACTORY_PRESETS.length) {
+    seededPresetDbs.add(db);
+    return;
+  }
   await db.worldPreset.createMany({
     data: FACTORY_PRESETS.map(({ slug, name, description }, sortOrder) => ({
       id: factoryPresetId(slug),

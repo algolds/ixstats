@@ -6,7 +6,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import type { Geometry } from "geojson";
-import { EARTH_RADIUS_KM, polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
+import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import { realmFactsSource, realmRadiusKm, type MapFactsSource } from "~/lib/maps/realm-map-settings";
 
 const SQ_KM_TO_SQ_MI = 0.386102;
@@ -121,8 +121,9 @@ function layerAreaSqKm(
 ): number | null {
   let total = 0;
   for (const layer of layers) {
+    // Stored MapLayer.areaSqKm is already scaled to the realm's configured planet radius at write time.
     if (typeof layer.areaSqKm === "number" && layer.areaSqKm > 0) {
-      total += scaleAreaToRadius(layer.areaSqKm, radiusKm);
+      total += layer.areaSqKm;
       continue;
     }
     const geom = asPolygonal(layer.geometry);

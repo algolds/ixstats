@@ -15,8 +15,16 @@ import { useNotify } from "~/hooks/useNotify";
 import { STORY_CATEGORIES, type StoryCategory } from "~/hooks/map-editor/history-coercion";
 import type { EditorFeature } from "~/hooks/map-editor/editor-types";
 import { capitalizedOptions } from "~/lib/maps/editor/option-lists";
-import { Field } from "../properties/fields";
 import { nextStorylineOrder, storyPlaceOptions } from "./storyline-helpers";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="text-label-secondary text-caption mb-1 block text-left">{label}</label>
+      {children}
+    </div>
+  );
+}
 
 const CATEGORY_OPTIONS = capitalizedOptions(STORY_CATEGORIES);
 const DEFAULT_COLOR = "#3b82f6";

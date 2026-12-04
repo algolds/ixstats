@@ -159,10 +159,26 @@ function drawnBands(
 /**
  * The limits `rasterizeBands` gives each zone for these features, in the order given (the first feature of a zone
  * that carries limits wins, so the order matters): what a grid made from the bands depends on besides their shapes.
- * Which features count does not depend on the width, so none is drawn here beyond finding out what has geometry.
+ * Checks polygonal geometry presence directly without building SVG path strings.
  */
 export function resolvedZoneLimits(features: readonly Feature<Geometry | null>[]): ZoneLimits[] {
-  return zoneLimits(drawnBands(features, 2, 1));
+  const zones = ELEVATION_ZONES.map((z) => ({ min: z.elevationMin, max: z.elevationMax }));
+  const own = new Set<number>();
+  for (const feature of features) {
+    const zone = bandZone(feature);
+    if (zone === null || own.has(zone) || !feature.geometry) continue;
+    const min = feature.properties?.elevationMin;
+    const max = feature.properties?.elevationMax;
+    if (typeof min !== "number" || typeof max !== "number") continue;
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max < min) continue;
+    const poly = toPolygonal(feature.geometry);
+    if (!poly) continue;
+    const rings = poly.type === "Polygon" ? poly.coordinates : poly.coordinates.flat();
+    if (!rings.some((r) => r.length >= 4)) continue;
+    zones[zone] = { min, max };
+    own.add(zone);
+  }
+  return zones;
 }
 
 /**

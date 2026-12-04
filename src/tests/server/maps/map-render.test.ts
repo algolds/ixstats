@@ -272,15 +272,23 @@ describe("Batch 4 server SVG / PNG / PDF map renderer", () => {
         }),
       },
       mapLayer: {
-        findMany: jest.fn(async () =>
-          SAMPLE_SCENE.layers.map((l) => ({
-            layerType: l.layerType,
-            featureId: l.featureId,
-            displayName: l.displayName,
-            countryId: l.countryId,
-            properties: l.fill ? { fill: l.fill } : {},
-            geometry: l.geometry,
-          }))
+        findMany: jest.fn(
+          async ({ where }: { where?: { countryId?: string; featureId?: string; layerType?: string | { in: string[] } } } = {}) => {
+            const all = SAMPLE_SCENE.layers.map((l) => ({
+              layerType: l.layerType,
+              featureId: l.featureId,
+              displayName: l.displayName,
+              countryId: l.countryId,
+              properties: l.fill ? { fill: l.fill } : {},
+              geometry: l.geometry,
+            }));
+            return all.filter((l) => {
+              if (where?.countryId && l.countryId !== where.countryId) return false;
+              if (where?.featureId && l.featureId !== where.featureId) return false;
+              if (typeof where?.layerType === "string" && l.layerType !== where.layerType) return false;
+              return true;
+            });
+          }
         ),
         findFirst: jest.fn(async ({ where }: { where: { countryId?: string; featureId?: string } }) =>
           where.countryId === "c-solaria" || where.featureId === "nat-a"
@@ -333,5 +341,109 @@ describe("Batch 4 server SVG / PNG / PDF map renderer", () => {
       format: "svg",
     });
     expect(missing).toBeNull();
+  });
+
+  it("highlights and frames all shapes of a multi-island archipelago nation in renderNationAutoMap", async () => {
+    const islandWest = {
+      type: "Polygon" as const,
+      coordinates: [[[0, 0], [5, 0], [5, 5], [0, 5], [0, 0]]],
+    };
+    const islandEast = {
+      type: "Polygon" as const,
+      coordinates: [[[30, 0], [35, 0], [35, 5], [30, 5], [30, 0]]],
+    };
+    const fakeDb = {
+      realm: {
+        findUnique: jest.fn(async () => ({
+          name: "Archipelago Realm",
+          slug: "arch",
+          mapVersion: 9,
+          settings: {},
+        })),
+      },
+      country: {
+        findFirst: jest.fn(async () => ({ id: "c-arch", name: "Isles of Sol" })),
+      },
+      mapLayer: {
+        findMany: jest.fn(async () => [
+          {
+            layerType: "political",
+            featureId: "isles-west",
+            displayName: "Isles of Sol",
+            countryId: "c-arch",
+            properties: { fill: "#3b82f6" },
+            geometry: islandWest,
+          },
+          {
+            layerType: "political",
+            featureId: "isles-east",
+            displayName: "Isles of Sol",
+            countryId: "c-arch",
+            properties: { fill: "#3b82f6" },
+            geometry: islandEast,
+          },
+        ]),
+      },
+      mapLabel: { findMany: jest.fn(async () => []) },
+      subdivision: { findMany: jest.fn(async () => []) },
+      city: { findMany: jest.fn(async () => []) },
+    } as unknown as PrismaClient;
+
+    const locator = await renderNationAutoMap(fakeDb, "realm-arch", "c-arch", "locator", {
+      format: "svg",
+    });
+    expect(locator).not.toBeNull();
+    const svg = locator!.body.toString("utf8");
+    const highlightColor = DEFAULT_REALM_STYLES[0]!.palette.highlightColor;
+    // Both islands should be highlighted in locator mode.
+    const matches = svg.match(new RegExp(`fill="${highlightColor}"`, "g")) ?? [];
+    expect(matches.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("closes antimeridian-split polygon sub-rings cleanly in composeMapSvg", () => {
+    const antimeridianScene: MapRenderScene = {
+      realmName: "Pacific Test",
+      radiusKm: 6371,
+      layers: [
+        {
+          layerType: "political",
+          featureId: "cross-date-line",
+          displayName: "DateLine",
+          countryId: "c-dl",
+          fill: "#3b82f6",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [175, 0],
+                [179, 0],
+                [179, 5],
+                [175, 5],
+                [-179, 5],
+                [-175, 5],
+                [-175, 0],
+                [-179, 0],
+              ],
+            ],
+          },
+        },
+      ],
+      subdivisions: [],
+      cities: [],
+      labels: [],
+    };
+    const svg = composeMapSvg(antimeridianScene, {
+      template: "locator",
+      style: DEFAULT_REALM_STYLES[0]!,
+      showTitle: false,
+      showLegend: false,
+      showScaleBar: false,
+      showCompass: false,
+      showInset: false,
+    });
+    // Both sub-rings (east side + west side of 180°) must be closed with Z.
+    const pathMatch = svg.match(/<path d="([^"]+)"/);
+    expect(pathMatch?.[1]).toBeDefined();
+    expect((pathMatch?.[1]?.match(/Z/g) ?? []).length).toBe(2);
   });
 });

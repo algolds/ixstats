@@ -15,6 +15,7 @@
  */
 
 import type { FeatureCollection, Point } from "geojson";
+import type { ContinentPatchInput, ContinentPatchResult } from "../continent-patch";
 import type { DiagnosticKind } from "../diagnostics";
 import type { LandMaskLayers } from "../land-mask";
 import type { WorldMeasures } from "../measure-world";
@@ -94,12 +95,20 @@ export class WorldGenSession {
   private runningId = 0;
   private queued: QueuedRequest | null = null;
   private busy = false;
-  /** The `maskKey` the current worker has been sent the layers of */
+  /** The `maskKey` confirmed received by the current worker */
   private maskKeySent: string | null = null;
+  /** Mask key sent with the in-flight run; promoted to `maskKeySent` only on success */
+  private pendingMaskKey: string | null = null;
   private clock: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
   /** The id of the generate whose result the worker holds the graph of; null while none does */
   private heldWorld: number | null = null;
+  /** True after cancel() keeps a previous result while the worker was terminated */
+  private workerCold = false;
+  /** Inputs of the last succeeded generate so a cold worker can be transparently rehydrated */
+  private lastSucceededRequest: Omit<QueuedRequest, "id"> | null = null;
+  /** Waiters waiting for a transparent rehydrate to finish before running their query */
+  private rehydrateWaiters: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
   private nextRequestId = 0;
   private readonly pending = new Map<number, Pending>();
   private view: WorldGenView = IDLE_VIEW;
@@ -117,6 +126,7 @@ export class WorldGenSession {
     if (this.disposed) return;
     const id = ++this.latestId;
     this.heldWorld = null;
+    this.workerCold = false;
     // An answer about the world being replaced must not be taken for the next one's, whichever worker draws it
     this.rejectPending("The world changed before the answer came");
     // A busy worker cannot take another request: the newest waits for its answer, which is then dropped as stale
@@ -135,13 +145,46 @@ export class WorldGenSession {
       this.runningId = id;
       this.clock = setTimeout(() => this.timeOut(id), WORLD_GEN_TIMEOUT_MS);
       this.update(RUNNING_VIEW);
-      worker.post({ type: "generate", id, params, seed, ...this.maskRequest(options) });
+      const maskFields = this.maskRequest(options);
+      this.pendingMaskKey =
+        maskFields.landMaskLayers && options.maskKey !== undefined ? options.maskKey : null;
+      this.lastAttemptedRequest = { params, seed, options };
+      worker.post({ type: "generate", id, params, seed, ...maskFields });
     } catch (error) {
       this.discardWorker();
       this.fail(
         error instanceof Error ? error.message : "The world generator could not be started"
       );
     }
+  }
+
+  private lastAttemptedRequest: Omit<QueuedRequest, "id"> | null = null;
+
+  /** Generates a region-scoped continent or terrain patch asynchronously inside the worker. */
+  generateContinentPatch(input: ContinentPatchInput): Promise<ContinentPatchResult> {
+    if (this.disposed) return Promise.reject(new Error("The world generator was disposed"));
+    let worker: WorldWorkerHandle;
+    try {
+      worker = this.worker ??= this.start();
+    } catch (error) {
+      return Promise.reject(
+        error instanceof Error ? error : new Error("The world generator could not be started")
+      );
+    }
+    const requestId = ++this.nextRequestId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(requestId, {
+        resolve: (message) =>
+          resolve((message as Extract<WorldQueryResponse, { type: "continent-patch-result" }>).patch),
+        reject,
+      });
+      try {
+        worker.post({ type: "continent-patch", requestId, input });
+      } catch (error) {
+        this.pending.delete(requestId);
+        reject(error instanceof Error ? error : new Error("The patch request could not be sent"));
+      }
+    });
   }
 
   /** A diagnostic layer of the world in view, drawn (or recalled) by the worker: no regeneration. */
@@ -179,6 +222,7 @@ export class WorldGenSession {
     if (!this.busy) return;
     this.latestId++;
     this.discardWorker();
+    this.workerCold = Boolean(this.view.result && this.lastSucceededRequest);
     this.update({ state: this.view.result ? "ready" : "idle", stage: null, pct: 0, message: "" });
   }
 
@@ -187,6 +231,8 @@ export class WorldGenSession {
     if (this.disposed) return;
     this.latestId++;
     this.discardWorker();
+    this.workerCold = false;
+    this.lastSucceededRequest = null;
     this.update(IDLE_VIEW);
   }
 
@@ -194,15 +240,32 @@ export class WorldGenSession {
     this.disposed = true;
     this.latestId++;
     this.discardWorker();
+    this.workerCold = false;
+    this.lastSucceededRequest = null;
   }
 
-  private query<T extends WorldQueryResponse["type"]>(
+  private ensureWarmWorld(): Promise<void> {
+    if (!this.workerCold || !this.lastSucceededRequest) return Promise.resolve();
+    const { params, seed, options } = this.lastSucceededRequest;
+    return new Promise((resolve, reject) => {
+      this.rehydrateWaiters.push({ resolve, reject });
+      if (!this.busy) {
+        this.workerCold = false;
+        this.generate(params, seed, options);
+      }
+    });
+  }
+
+  private async query<T extends WorldQueryResponse["type"]>(
     type: T,
     build: (query: { requestId: number; world: number }) => WorldWorkerRequest
   ): Promise<Extract<WorldQueryResponse, { type: T }>> {
+    if (this.workerCold && this.lastSucceededRequest && !this.disposed) {
+      await this.ensureWarmWorld();
+    }
     const { worker, heldWorld } = this;
     if (this.disposed || !worker || heldWorld === null) {
-      return Promise.reject(new Error("There is no world to draw"));
+      throw new Error("There is no world to draw");
     }
     const requestId = ++this.nextRequestId;
     return new Promise((resolve, reject) => {
@@ -234,12 +297,11 @@ export class WorldGenSession {
     for (const { reject } of waiting) reject(new Error(message));
   }
 
-  /** The request's mask fields: the layers are left out when this worker already holds the mask for the key. */
+  /** The request's mask fields: the layers are left out only after this worker confirmed it cached the mask. */
   private maskRequest(options: WorldGenerateOptions): WorldGenerateOptions {
     const { landMaskLayers, ...rest } = options;
     if (!landMaskLayers) return rest;
     if (options.maskKey !== undefined && options.maskKey === this.maskKeySent) return rest;
-    if (options.maskKey !== undefined) this.maskKeySent = options.maskKey;
     return { ...rest, landMaskLayers };
   }
 
@@ -274,10 +336,21 @@ export class WorldGenSession {
     this.stopClock();
     this.busy = false;
     if (message.type === "error") {
+      this.pendingMaskKey = null;
+      const waiters = this.rehydrateWaiters.splice(0);
+      for (const w of waiters) w.reject(new Error(message.message));
       this.fail(message.message);
       return;
     }
+    if (this.pendingMaskKey !== null) {
+      this.maskKeySent = this.pendingMaskKey;
+      this.pendingMaskKey = null;
+    }
+    this.workerCold = false;
+    if (this.lastAttemptedRequest) this.lastSucceededRequest = this.lastAttemptedRequest;
     this.heldWorld = message.id;
+    const waiters = this.rehydrateWaiters.splice(0);
+    for (const w of waiters) w.resolve();
     this.update({
       state: "ready",
       stage: null,
@@ -339,9 +412,12 @@ export class WorldGenSession {
     this.worker?.terminate();
     this.worker = null;
     this.maskKeySent = null;
+    this.pendingMaskKey = null;
     this.queued = null;
     this.busy = false;
     this.heldWorld = null;
+    const waiters = this.rehydrateWaiters.splice(0);
+    for (const w of waiters) w.reject(new Error("The world generator was restarted"));
     this.rejectPending("The world generator was restarted");
   }
 

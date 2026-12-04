@@ -5,6 +5,10 @@ jest.mock("~/lib/country-geo", () => ({
 jest.mock("~/server/shared/map-invalidation", () => ({
   invalidateRealmMap: jest.fn().mockResolvedValue(1),
 }));
+const mockQueueTerrainRebuild = jest.fn().mockResolvedValue({ queued: true, jobId: "job_1" });
+jest.mock("~/server/modules/maps/map-building", () => ({
+  queueTerrainRebuild: (...args: unknown[]) => mockQueueTerrainRebuild(...args),
+}));
 
 import type { PrismaClient } from "@prisma/client";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
@@ -23,6 +27,11 @@ import {
   publishDraft,
   updateDraftPreview,
 } from "~/server/modules/maps/map-drafts";
+import {
+  applySnapshotToRealm,
+  cloneSnapshotToRealm,
+  type RealmMapSnapshot,
+} from "~/server/modules/maps/map-snapshot";
 
 const POLY_A = {
   type: "Polygon",
@@ -79,6 +88,12 @@ function makeFakeDb() {
   const mapCheckpoints = new Map<string, Record<string, unknown>>();
   const mapDrafts = new Map<string, Record<string, unknown>>();
   const mapChangeLogs: Array<Record<string, unknown>> = [];
+  const namedRivers = new Map<string, Record<string, unknown>>();
+  const namedLakes = new Map<string, Record<string, unknown>>();
+  const transportRoutes = new Map<string, Record<string, unknown>>();
+  const countries = new Map<string, Record<string, unknown>>([
+    ["c_1", { id: "c_1", realmId: "r_live", name: "Caphiria" }],
+  ]);
 
   const matches = (row: Record<string, unknown>, where: Record<string, unknown> = {}) =>
     Object.entries(where).every(([k, v]) => {
@@ -263,16 +278,134 @@ function makeFakeDb() {
     },
     country: {
       findFirst: async () => null,
+      findMany: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...countries.values()].filter((r) => matches(r, where)),
     },
-    // Draft-realm tables the fake keeps no rows for
+    mapImportJob: {
+      findFirst: async () => null,
+    },
+    // Draft-realm tables
     mapEditRequest: { deleteMany: async () => ({ count: 0 }) },
     sharedVertex: { deleteMany: async () => ({ count: 0 }) },
-    namedRiver: { deleteMany: async () => ({ count: 0 }) },
-    namedLake: { deleteMany: async () => ({ count: 0 }) },
-    transportRoute: { deleteMany: async () => ({ count: 0 }) },
+    namedRiver: {
+      count: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...namedRivers.values()].filter((r) => matches(r, where)).length,
+      findMany: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...namedRivers.values()].filter((r) => matches(r, where)),
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const id = (data.id as string | undefined) ?? nextId("riv");
+        const row = { id, ...data };
+        namedRivers.set(id, row);
+        return row;
+      },
+      createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
+        for (const item of data) {
+          const id = (item.id as string | undefined) ?? nextId("riv");
+          namedRivers.set(id, { id, ...item });
+        }
+        return { count: data.length };
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const cur = namedRivers.get(where.id)!;
+        const next = { ...cur, ...data };
+        namedRivers.set(where.id, next);
+        return next;
+      },
+      deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
+        let count = 0;
+        for (const [id, r] of namedRivers) {
+          if (matches(r, where)) {
+            namedRivers.delete(id);
+            count++;
+          }
+        }
+        return { count };
+      },
+    },
+    namedLake: {
+      count: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...namedLakes.values()].filter((r) => matches(r, where)).length,
+      findMany: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...namedLakes.values()].filter((r) => matches(r, where)),
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const id = (data.id as string | undefined) ?? nextId("lak");
+        const row = { id, ...data };
+        namedLakes.set(id, row);
+        return row;
+      },
+      createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
+        for (const item of data) {
+          const id = (item.id as string | undefined) ?? nextId("lak");
+          namedLakes.set(id, { id, ...item });
+        }
+        return { count: data.length };
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const cur = namedLakes.get(where.id)!;
+        const next = { ...cur, ...data };
+        namedLakes.set(where.id, next);
+        return next;
+      },
+      deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
+        let count = 0;
+        for (const [id, r] of namedLakes) {
+          if (matches(r, where)) {
+            namedLakes.delete(id);
+            count++;
+          }
+        }
+        return { count };
+      },
+    },
+    transportRoute: {
+      count: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...transportRoutes.values()].filter((r) => matches(r, where)).length,
+      findMany: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...transportRoutes.values()].filter((r) => matches(r, where)),
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const id = (data.id as string | undefined) ?? nextId("rt");
+        const row = { id, ...data };
+        transportRoutes.set(id, row);
+        return row;
+      },
+      createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
+        for (const item of data) {
+          const id = (item.id as string | undefined) ?? nextId("rt");
+          transportRoutes.set(id, { id, ...item });
+        }
+        return { count: data.length };
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const cur = transportRoutes.get(where.id)!;
+        const next = { ...cur, ...data };
+        transportRoutes.set(where.id, next);
+        return next;
+      },
+      deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
+        let count = 0;
+        for (const [id, r] of transportRoutes) {
+          if (matches(r, where)) {
+            transportRoutes.delete(id);
+            count++;
+          }
+        }
+        return { count };
+      },
+    },
   };
 
-  return { db: db as unknown as PrismaClient, realms, mapLayers, mapCheckpoints, mapDrafts, mapChangeLogs };
+  return {
+    db: db as unknown as PrismaClient,
+    realms,
+    mapLayers,
+    mapCheckpoints,
+    mapDrafts,
+    mapChangeLogs,
+    namedRivers,
+    namedLakes,
+    transportRoutes,
+    countries,
+  };
 }
 
 describe("Checkpoints & compare-over-time", () => {
@@ -386,5 +519,162 @@ describe("Drafts lifecycle, privacy, preview links, and three-way publish", () =
     expect(ok).toBe(true);
     expect(realms.has(draft.draftRealmId)).toBe(false);
     expect(mapLayers.get("ml_1")?.areaSqKm).toBe(1000);
+  });
+
+  it("preserves realm rivers, lakes, and routes created in a draft across publishDraft and queues terrain rebuild for landmass edits", async () => {
+    mockQueueTerrainRebuild.mockClear();
+    const { db, mapLayers, namedRivers, namedLakes, transportRoutes } = makeFakeDb();
+    const draft = await createDraft(db, "r_live", "clerk_founder", "Water & Terrain");
+
+    // Create a realm river, lake, route, and background landmass inside the draft realm
+    namedRivers.set("riv_draft_new", {
+      id: "riv_draft_new",
+      realmId: draft.draftRealmId,
+      countryId: null,
+      name: "Blue Nile",
+      geometry: { type: "LineString", coordinates: [[0, 0], [4, 4]] },
+      lengthKm: 420,
+      wikiPageTitle: null,
+      wikiSource: null,
+      editableByOwner: true,
+      status: "approved",
+      submittedBy: "clerk_founder",
+    });
+    namedLakes.set("lak_draft_new", {
+      id: "lak_draft_new",
+      realmId: draft.draftRealmId,
+      countryId: null,
+      name: "Silver Mere",
+      geometry: POLY_B,
+      areaSqKm: 80,
+      maxDepthM: 30,
+      wikiPageTitle: null,
+      wikiSource: null,
+      editableByOwner: true,
+      status: "approved",
+      submittedBy: "clerk_founder",
+    });
+    transportRoutes.set("rt_draft_new", {
+      id: "rt_draft_new",
+      realmId: draft.draftRealmId,
+      countryId: null,
+      routeType: "rail",
+      name: "Grand Express",
+      geometry: { type: "LineString", coordinates: [[0, 1], [5, 1]] },
+      stops: null,
+      properties: null,
+      isInternational: true,
+      status: "operational",
+      builtYear: 2020,
+      capacity: null,
+      costBillion: null,
+      terrainDifficulty: null,
+      lengthKm: 300,
+      speedKmh: 200,
+    });
+    mapLayers.set("ml_draft_land", {
+      id: "ml_draft_land",
+      realmId: draft.draftRealmId,
+      layerType: "background",
+      featureId: "continent_new",
+      geometry: POLY_B,
+      properties: {},
+      countryId: null,
+      displayName: "New Continent",
+      areaSqKm: 5000,
+      centroid: [2.5, 0.5],
+      boundingBox: [2, 0, 3, 1],
+      neighbors: [],
+      isActive: true,
+    });
+
+    const published = await publishDraft(db, draft.id, "r_live", "clerk_founder", {});
+    expect(published?.touchedCount).toBe(4);
+    expect([...namedRivers.values()].some((r) => r.realmId === "r_live" && r.name === "Blue Nile")).toBe(
+      true
+    );
+    expect([...namedLakes.values()].some((l) => l.realmId === "r_live" && l.name === "Silver Mere")).toBe(
+      true
+    );
+    expect(
+      [...transportRoutes.values()].some((rt) => rt.realmId === "r_live" && rt.name === "Grand Express")
+    ).toBe(true);
+    expect(mockQueueTerrainRebuild).toHaveBeenCalledWith(db, "r_live", "clerk_founder");
+  });
+
+  it("nulls stale deleted Country FK references on snapshot restore instead of failing with P2003", async () => {
+    const { db, mapLayers, countries } = makeFakeDb();
+    // Simulate a country that existed when the checkpoint was saved, then was deleted.
+    countries.delete("c_deleted");
+    const snapshot: RealmMapSnapshot = {
+      version: 1,
+      capturedAt: new Date().toISOString(),
+      layers: [
+        {
+          layerType: "political",
+          featureId: "ghost_nation",
+          geometry: POLY_B,
+          properties: { fill: "#999999" },
+          countryId: "c_deleted",
+          displayName: "Ghost Nation",
+          areaSqKm: 500,
+          centroid: [2.5, 0.5],
+          boundingBox: [2, 0, 3, 1],
+          neighbors: [],
+          isActive: true,
+        },
+      ],
+      labels: [],
+      realmRivers: [],
+      realmLakes: [],
+      realmRoutes: [],
+    };
+
+    await applySnapshotToRealm(db, "r_live", snapshot, {
+      userId: "clerk_founder",
+      kind: "checkpoint-restored",
+      summary: "Restore old checkpoint",
+    });
+
+    const restored = [...mapLayers.values()].find((l) => l.featureId === "ghost_nation");
+    expect(restored).toBeDefined();
+    expect(restored?.countryId).toBeNull();
+  });
+
+  it("chunks cloneSnapshotToRealm createMany calls into batches of at most 500 rows", async () => {
+    const layerCreateMany = jest.fn(async ({ data }: { data: unknown[] }) => ({
+      count: data.length,
+    }));
+    const fakeTx = {
+      mapLayer: { createMany: layerCreateMany },
+      mapLabel: { createMany: jest.fn(async () => ({ count: 0 })) },
+      namedRiver: { createMany: jest.fn(async () => ({ count: 0 })) },
+      namedLake: { createMany: jest.fn(async () => ({ count: 0 })) },
+      transportRoute: { createMany: jest.fn(async () => ({ count: 0 })) },
+    } as unknown as PrismaClient;
+
+    const layers = Array.from({ length: 1200 }, (_, i) => ({
+      layerType: "political",
+      featureId: `nation_${i}`,
+      geometry: POLY_A,
+      properties: {},
+      countryId: null,
+      displayName: `Nation ${i}`,
+      areaSqKm: 100,
+      centroid: [0.5, 0.5],
+      boundingBox: [0, 0, 1, 1],
+      neighbors: [],
+      isActive: true,
+    }));
+
+    await cloneSnapshotToRealm(
+      fakeTx,
+      "r_draft_bulk",
+      { version: 1, capturedAt: new Date().toISOString(), layers, labels: [] },
+      "clerk_founder"
+    );
+
+    expect(layerCreateMany).toHaveBeenCalledTimes(3);
+    expect(layerCreateMany.mock.calls.map((c) => c[0]!.data.length)).toEqual([500, 500, 200]);
   });
 });

@@ -304,7 +304,6 @@ export function useMapEditorTransforms({
     splitCity,
     scaleSelectedCitiesPopulation,
     rotateSelectedCities,
-    mergeSelectedSubdivisions: () => pathfinderOperation("union"),
     pathfinderOperation,
     executeSplitSubdivision,
     applyGeometryTransformation,

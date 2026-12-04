@@ -37,6 +37,11 @@ import {
   scalarsFromCells,
   type HeightGrid,
 } from "~/lib/worldgen/relief";
+import {
+  synthesizeTerrain,
+  type RiverLine,
+  type SynthesisInput,
+} from "~/lib/worldgen/terrain";
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import {
@@ -50,7 +55,12 @@ import {
   rasterVersionDir,
   rasterVersionExists,
 } from "./realm-rasters.storage";
-import { loadAltitudeBands, rasterizeBands, type BandsGrid } from "./realm-relief.bands";
+import {
+  loadAltitudeBands,
+  rasterizeBands,
+  rasterizeClasses,
+  type BandsGrid,
+} from "./realm-relief.bands";
 import type { ReliefSource } from "./realm-relief";
 import {
   bandsFingerprint,
@@ -59,10 +69,35 @@ import {
 } from "./realm-terrain-store";
 
 /** Bump when the heights or tiles this code makes change, so every realm gets a new version on rebuild. */
-const DEM_REVISION = "dem-3";
+const DEM_REVISION = "dem-4";
 const LAYER = { id: DEM_LAYER_ID, label: "Elevation", kind: "dem" } as const;
 
+/** Runtime Phase 3 constrained synthesis cap (keeps peak RAM well under the 1,280 MB Node heap cap). */
+const RUNTIME_EROSION_COARSE_WIDTH = 1024;
+const RUNTIME_EROSION_FINE_WIDTH = 2048;
+const RUNTIME_EROSION_COARSE_ITERATIONS = 24;
+const RUNTIME_EROSION_FINE_ITERATIONS = 4;
+
 type DemDb = Pick<PrismaClient, "realm" | "mapLayer" | "$queryRaw">;
+
+export interface RuntimeSynthesisMetrics {
+  width: number;
+  elapsedMs: number;
+  bandMatch: number;
+  pitsOutsideOutlets: number;
+  riverInValley: number | null;
+}
+
+export interface BandHeightsOptions {
+  /** Rivers to carve as valley constraints during runtime synthesis. */
+  rivers?: readonly RiverLine[];
+  /** Lake polygons treated as flat base-level outlets during runtime synthesis. */
+  lakes?: ReadonlyArray<Feature<Geometry | null>>;
+  /** Run Phase 3 constrained synthesis when no matching offline 8192px grid exists (default true). */
+  runtimeSynthesis?: boolean;
+  /** Optional callback receiving runtime synthesis timing & quality metrics. */
+  onSynthesized?: (metrics: RuntimeSynthesisMetrics) => void;
+}
 
 export interface DemPlan {
   entry: RealmRasterLayer;
@@ -72,6 +107,8 @@ export interface DemPlan {
   /** Building or recording is needed. */
   changed: boolean;
   previous: string | undefined;
+  /** Populated when runtime Phase 3 constrained synthesis built the grid. */
+  synthesis?: RuntimeSynthesisMetrics;
 }
 
 export type DemEntry = RealmRasterLayer & { built: boolean; tiles: number };
@@ -108,19 +145,172 @@ async function usableTerrain(
   }
 }
 
+function riverLinesFromFeatures(
+  features: ReadonlyArray<Feature<Geometry | null> & { id: string }>
+): RiverLine[] {
+  const lines: RiverLine[] = [];
+  for (const { id, geometry } of features) {
+    if (geometry?.type === "LineString") {
+      lines.push({ id, coordinates: geometry.coordinates.map(([lng, lat]) => [lng!, lat!]) });
+    } else if (geometry?.type === "MultiLineString") {
+      for (const part of geometry.coordinates) {
+        lines.push({ id, coordinates: part.map(([lng, lat]) => [lng!, lat!]) });
+      }
+    }
+  }
+  return lines;
+}
+
+async function lakeMaskAt(
+  lakes: ReadonlyArray<Feature<Geometry | null>>,
+  width: number
+): Promise<Uint8Array> {
+  if (lakes.length === 0) return new Uint8Array((width * width) / 2);
+  return rasterizeClasses(lakes, () => 1, 1, width, width / 2);
+}
+
+async function loadHydrologyConstraints(
+  db: DemDb,
+  realmId: string
+): Promise<{ rivers: RiverLine[]; lakes: Feature<Geometry | null>[] }> {
+  if (typeof db.mapLayer?.findMany !== "function") return { rivers: [], lakes: [] };
+  const [riverRows, lakeRows] = await Promise.all([
+    db.mapLayer.findMany({
+      where: { realmId, layerType: "rivers", isActive: true },
+      select: { id: true, geometry: true },
+      orderBy: { featureId: "asc" },
+      take: 50_000,
+    }),
+    db.mapLayer.findMany({
+      where: { realmId, layerType: "lakes", isActive: true },
+      select: { id: true, geometry: true },
+      orderBy: { featureId: "asc" },
+      take: 50_000,
+    }),
+  ]);
+  const rivers = riverLinesFromFeatures(
+    riverRows.map((row) => ({
+      type: "Feature" as const,
+      id: row.id,
+      properties: {},
+      geometry: row.geometry as Geometry | null,
+    }))
+  );
+  const lakes: Feature<Geometry | null>[] = lakeRows.map((row) => ({
+    type: "Feature" as const,
+    id: row.id,
+    properties: {},
+    geometry: row.geometry as Geometry | null,
+  }));
+  return { rivers, lakes };
+}
+
 /**
- * Heights from a realm's altitude bands on a `width` x `width/2` grid: its synthesized grid while the bands are the
- * ones it was made from (edited bands fall back to the ramp, so a stale grid is never served), else the band ramp;
- * the sea floor either way. Null when the features hold no bands.
+ * Runs Phase 3 constrained terrain synthesis at up to 2048px width (coarse 1024 / fine 2048) using the realm's
+ * altitude bands, rivers, and lakes. Returns null on error or when `SKIP_RUNTIME_EROSION=true` so callers fall back
+ * cleanly to the chamfer band ramp.
+ */
+async function synthesizeRuntimeBands(
+  realmId: string,
+  features: readonly Feature<Geometry | null>[],
+  width: number,
+  options: BandHeightsOptions
+): Promise<{ grid: HeightGrid; metrics: RuntimeSynthesisMetrics } | null> {
+  if (process.env.SKIP_RUNTIME_EROSION === "true" || options.runtimeSynthesis === false) {
+    return null;
+  }
+  const fineWidth = Math.min(RUNTIME_EROSION_FINE_WIDTH, width);
+  const coarseWidth = Math.min(RUNTIME_EROSION_COARSE_WIDTH, Math.max(256, fineWidth / 2));
+  if (fineWidth < 256 || coarseWidth >= fineWidth) return null;
+
+  try {
+    const started = performance.now();
+    const lakeFeatures = options.lakes ?? [];
+    const [coarseBands, fineBands, coarseLakes, fineLakes] = await Promise.all([
+      rasterizeBands(features, coarseWidth, coarseWidth / 2),
+      rasterizeBands(features, fineWidth, fineWidth / 2),
+      lakeMaskAt(lakeFeatures, coarseWidth),
+      lakeMaskAt(lakeFeatures, fineWidth),
+    ]);
+    if (!coarseBands || !fineBands) return null;
+    const bandsMap = new Map<number, BandsGrid>([
+      [coarseWidth, coarseBands],
+      [fineWidth, fineBands],
+    ]);
+    const lakesMap = new Map<number, Uint8Array>([
+      [coarseWidth, coarseLakes],
+      [fineWidth, fineLakes],
+    ]);
+    const input: SynthesisInput = {
+      bandsAt: (w) => {
+        const b = bandsMap.get(w);
+        if (!b) throw new Error(`Missing rasterized bands at width ${w}`);
+        return b;
+      },
+      lakes: (w) => lakesMap.get(w) ?? new Uint8Array((w * w) / 2),
+      rivers: options.rivers ?? [],
+      seed: 1,
+    };
+    const result = synthesizeTerrain(input, {
+      coarseWidth,
+      fineWidth,
+      coarseIterations: RUNTIME_EROSION_COARSE_ITERATIONS,
+      fineIterations: RUNTIME_EROSION_FINE_ITERATIONS,
+    });
+    // Keep synthesized heights strictly within each pixel's elevation band limits (eliminates tiny pit-fill epsilon overshoots).
+    const { zoneGrid, zones } = fineBands;
+    const { metres } = result.grid;
+    for (let i = 0; i < zoneGrid.length; i++) {
+      const z = zoneGrid[i]!;
+      if (z === 0) continue;
+      const lim = zones[z - 1];
+      if (!lim) continue;
+      if (metres[i]! < lim.min) metres[i] = lim.min;
+      else if (metres[i]! > lim.max) metres[i] = lim.max;
+    }
+    addSeaFloor(result.grid, fineBands.zoneGrid);
+    const metrics: RuntimeSynthesisMetrics = {
+      width: fineWidth,
+      elapsedMs: Math.round(performance.now() - started),
+      bandMatch: result.quality.bandMatch,
+      pitsOutsideOutlets: result.quality.pitsOutsideOutlets,
+      riverInValley: result.quality.riverInValley,
+    };
+    options.onSynthesized?.(metrics);
+    return { grid: result.grid, metrics };
+  } catch (error) {
+    console.error(
+      `Runtime terrain synthesis failed for realm ${realmId}, falling back to band ramp: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return null;
+  }
+}
+
+/**
+ * Heights from a realm's altitude bands: prefers a matching pre-synthesized offline grid (e.g. 8192px for canon
+ * realms), then runs 2048px Phase 3 constrained synthesis, falling back to the chamfer band ramp on error or when
+ * `SKIP_RUNTIME_EROSION=true`. Null when the features hold no bands.
  */
 export async function bandHeights(
   realmId: string,
   features: readonly Feature<Geometry | null>[],
-  width: number
+  width: number,
+  options: BandHeightsOptions = {}
 ): Promise<HeightGrid | null> {
+  const stored = await usableTerrain(realmId, features, width);
+  if (stored) {
+    const bands = await rasterizeBands(features, width, width / 2);
+    if (!bands) return null;
+    addSeaFloor(stored, bands.zoneGrid);
+    return stored;
+  }
+
+  const synthesized = await synthesizeRuntimeBands(realmId, features, width, options);
+  if (synthesized) return synthesized.grid;
+
   const bands = await rasterizeBands(features, width, width / 2);
   if (!bands) return null;
-  const grid = (await usableTerrain(realmId, features, width)) ?? bandRamp(bands, width);
+  const grid = bandRamp(bands, width);
   addSeaFloor(grid, bands.zoneGrid);
   return grid;
 }
@@ -129,7 +319,8 @@ export async function bandHeights(
 export async function demGrid(
   db: DemDb,
   realmId: string,
-  source: ReliefSource
+  source: ReliefSource,
+  onSynthesized?: (metrics: RuntimeSynthesisMetrics) => void
 ): Promise<HeightGrid | null> {
   if ("cells" in source) {
     const grid = scalarsFromCells(source.cells, DEM_GRID_WIDTH);
@@ -137,7 +328,21 @@ export async function demGrid(
     return grid;
   }
   const features = "features" in source ? source.features : await loadAltitudeBands(db, realmId);
-  return bandHeights(realmId, features, DEM_GRID_WIDTH);
+  if (features.length === 0) return null;
+  // Prefer matching pre-synthesized offline 8192px grid BEFORE querying rivers/lakes from PostgreSQL.
+  const stored = await usableTerrain(realmId, features, DEM_GRID_WIDTH);
+  if (stored) {
+    const bands = await rasterizeBands(features, DEM_GRID_WIDTH, DEM_GRID_WIDTH / 2);
+    if (!bands) return null;
+    addSeaFloor(stored, bands.zoneGrid);
+    return stored;
+  }
+  const hydrology = await loadHydrologyConstraints(db, realmId);
+  return bandHeights(realmId, features, DEM_GRID_WIDTH, {
+    rivers: hydrology.rivers,
+    lakes: hydrology.lakes,
+    onSynthesized,
+  });
 }
 
 function demVersion(grid: HeightGrid): string {
@@ -162,7 +367,10 @@ export async function planRealmDem(
   source: ReliefSource
 ): Promise<DemPlan | null> {
   const stored = await storedLayers(db, realmId);
-  const grid = await demGrid(db, realmId, source);
+  let synthesis: RuntimeSynthesisMetrics | undefined;
+  const grid = await demGrid(db, realmId, source, (m) => {
+    synthesis = m;
+  });
   if (!grid) return null;
   const version = demVersion(grid);
   const dir = rasterVersionDir(realmId, DEM_LAYER_ID, version);
@@ -182,6 +390,7 @@ export async function planRealmDem(
     built,
     changed: !built || !sameRasterLayer(current, entry),
     previous: current?.version,
+    ...(synthesis ? { synthesis } : {}),
   };
 }
 

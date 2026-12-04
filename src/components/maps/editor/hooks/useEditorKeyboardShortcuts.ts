@@ -38,6 +38,8 @@ export interface EditorKeyState {
   setShowShortcuts: ReturnType<typeof useEditorToolState>["setShowShortcuts"];
   showShortcuts: boolean;
   vertexEditDirty: boolean;
+  isSketching?: boolean;
+  cancelSketch?: () => void;
 }
 
 type StateRef = { readonly current: EditorKeyState };
@@ -67,6 +69,10 @@ const LOCAL_UNDO_MODES = new Set<EditorMode>(["add-subdivision", "add-lake"]);
 
 
 function handleEscape(k: EditorKeyState) {
+  if (k.isSketching && k.cancelSketch) {
+    k.cancelSketch();
+    return;
+  }
   const ed = k.editor;
   if (ed.mode === "import-provinces") {
     k.importer.reset();

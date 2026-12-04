@@ -69,28 +69,38 @@ export function useEditorGeoDataState({
   const assignMutation = api.geoEditor.assignCountryGeometry.useMutation({
     onSuccess: () => {
       invalidateMapViews(utils, { list: true });
+      void utils.geoEditor.mapHistory.invalidate();
+      void utils.geoEditor.mapUndoState.invalidate();
+      void utils.countries.getAll.invalidate();
       refetchValidation();
       setAssigningFeatureId(null);
       setAssignCountryId("");
     },
+    onError: (err) => notifyFromStore(notifyFailure("Could not link shape", err.message)),
   });
 
   const unlinkMutation = api.geoEditor.unlinkCountryGeometry.useMutation({
     onSuccess: () => {
       invalidateMapViews(utils, { list: true });
+      void utils.geoEditor.mapHistory.invalidate();
+      void utils.geoEditor.mapUndoState.invalidate();
       refetchValidation();
       setMapSelectedCountry(null);
       setActiveCountryId(null);
     },
+    onError: (err) => notifyFromStore(notifyFailure("Could not unlink shape", err.message)),
   });
 
   const repairLinkageOptions = (title: string) => ({
     onSuccess: () => {
       utils.geoEditor.validateLinkage.invalidate();
       invalidateMapViews(utils, { list: true });
+      void utils.geoEditor.mapHistory.invalidate();
+      void utils.geoEditor.mapUndoState.invalidate();
       refetchValidation();
       notifyFromStore(notifySuccess(title));
     },
+    onError: (err: { message: string }) => notifyFromStore(notifyFailure(`${title} failed`, err.message)),
   });
   const syncMutation = api.geoEditor.repairLinkage.useMutation(
     repairLinkageOptions("Linkages synced")
@@ -141,9 +151,13 @@ export function useEditorGeoDataState({
   };
 
   const handleUnlink = async (featureId: string) => {
+    const label =
+      featureList?.find((f) => f.featureId === featureId)?.displayName ||
+      mapSelectedCountry?.displayName ||
+      "this map shape";
     const ok = await confirmEditorAction({
       title: "Unlink this shape from its country?",
-      description: `The map shape ${featureId} will no longer belong to any country until it is linked again.`,
+      description: `The map shape “${label}” will no longer belong to any country until it is linked again.`,
       confirmLabel: "Unlink",
       destructive: true,
     });

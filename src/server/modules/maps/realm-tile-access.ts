@@ -77,10 +77,5 @@ export async function resolveTileRealm(name: string, previewToken?: string | nul
   return isRealmHiddenFrom(viewer, realm) ? null : { id: realm.id, access: "private" };
 }
 
-/** "public" (Ixnay, a published realm), "private" (an unpublished realm the viewer may see), else null. */
-export async function realmTileAccess(realm: string): Promise<TileRealm["access"] | null> {
-  return (await resolveTileRealm(realm))?.access ?? null;
-}
-
 /** The Cache-Control of an unpublished realm's tiles: the viewer's browser only, never stored. */
 export const PRIVATE_TILE_CACHE = "private, no-store";

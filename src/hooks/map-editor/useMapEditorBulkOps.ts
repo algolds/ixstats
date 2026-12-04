@@ -8,13 +8,13 @@
  * Each operation runs inside `asChangeGroup` so the server logs it as one History step and one Undo.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { calculateNegativeSpaceGaps } from "~/lib/maps/map-editor-geom";
 import { asChangeGroup } from "~/lib/maps/editor/change-group";
 import { snapToLayerFeatures } from "~/components/maps/editor/utils/map-helpers";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
-import type { EditorAction, EditorFeature, FeatureType, HistoryData } from "./editor-types";
+import type { EditorFeature, FeatureType, HistoryData } from "./editor-types";
 import type { useEditorActionWriter } from "./useEditorActionWriter";
 import {
   findContainingRegion,
@@ -26,8 +26,6 @@ import {
   planGeoJSONImport,
   randomPointsInPolygon,
 } from "./editor-geo-ops";
-
-type BulkEditField = "color" | "type" | "level" | "governmentType";
 
 /** Runs async tasks with bounded concurrency; collects per-item success. */
 async function runLimited<T>(
@@ -95,7 +93,6 @@ interface UseMapEditorBulkOpsProps {
   selectedIds: Set<string>;
   selectedFeature: EditorFeature | null;
   showGaps: boolean;
-  setShowGaps: (v: boolean) => void;
   writer: ReturnType<typeof useEditorActionWriter>;
   afterWrite: () => void;
   setMutationError: (err: string | null) => void;
@@ -117,7 +114,6 @@ export function useMapEditorBulkOps({
   selectedIds,
   selectedFeature,
   showGaps,
-  setShowGaps,
   writer,
   afterWrite,
   setMutationError,
@@ -127,7 +123,6 @@ export function useMapEditorBulkOps({
   worldMapLayers,
 }: UseMapEditorBulkOpsProps) {
   const [isBulkBusy, setIsBulkBusy] = useState(false);
-  const [gapRecalcTick, setGapRecalcTick] = useState(0);
 
   const noResult = { successCount: 0, failCount: 0 };
 
@@ -160,52 +155,15 @@ export function useMapEditorBulkOps({
     );
   };
 
-  /** Applies one attribute to every selected region (one History step). */
-  const bulkEditSelected = async (
-    fieldArg?: string[] | string,
-    valueArg?: Record<string, string | number | boolean | null> | string | number | boolean | null
-  ): Promise<{ successCount: number; failCount: number }> => {
-    const field = (Array.isArray(fieldArg) ? fieldArg[0] : fieldArg) as BulkEditField | undefined;
-    if (
-      !countryId ||
-      !field ||
-      valueArg === undefined ||
-      valueArg === null ||
-      typeof valueArg === "object"
-    ) {
-      return noResult;
-    }
-    const regions = allFeatures.filter((f) => selectedIds.has(f.id) && f.type === "subdivision");
-    return withBusy(() =>
-      asChangeGroup(async () => {
-        const result = await runLimited(regions, 4, async (r) => {
-          const base: HistoryData = {
-            type: (r.properties.type as string) || "region",
-            level: Number(r.properties.level) || 1,
-          };
-          const action: EditorAction = {
-            featureType: "subdivision",
-            featureId: r.id,
-            newData: { ...base, [field]: valueArg },
-          };
-          await writer.applyAction(action);
-        });
-        afterWrite();
-        return result;
-      })
-    );
-  };
-
   // Gaps & empty regions (computed only while the overlay is on)
   const gapFeatures = useMemo<FeatureCollection | null>(() => {
-    void gapRecalcTick;
     if (!showGaps || !countryGeo || !features?.subdivisions) return null;
     try {
       return calculateNegativeSpaceGaps(countryGeo, features.subdivisions);
     } catch {
       return null;
     }
-  }, [showGaps, countryGeo, features?.subdivisions, gapRecalcTick]);
+  }, [showGaps, countryGeo, features?.subdivisions]);
 
   const emptyRegions = useMemo(
     () => (showGaps ? findEmptyRegions(allFeatures) : []),
@@ -226,11 +184,6 @@ export function useMapEditorBulkOps({
         : null,
     [showGaps, emptyRegions]
   );
-
-  const recalculateGaps = useCallback(() => {
-    setShowGaps(true);
-    setGapRecalcTick((t) => t + 1);
-  }, []);
 
   /** Creates several cities as one History step. */
   const createCitiesBatch = async (
@@ -364,10 +317,8 @@ export function useMapEditorBulkOps({
   return {
     isBulkBusy,
     bulkDeleteSelected,
-    bulkEditSelected,
     gapFeatures,
     emptyRegionsFeatures,
-    recalculateGaps,
     scatterCities,
     createCentroidCities,
     snapCityToSubdivisionBorder,

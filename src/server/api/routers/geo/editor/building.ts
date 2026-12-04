@@ -18,6 +18,7 @@ import { editableMapRealmId, realmScopeInput, requireMapPowerRealmId } from "~/s
 import type { RealmActor } from "~/server/modules/realms";
 import type { Polygonal } from "~/lib/maps/editor/building-geom";
 import {
+  applyContinentPatch,
   createNationShape,
   deleteNationShape,
   editRealmCoastline,
@@ -169,6 +170,8 @@ export const geoEditorBuildingRouter = createTRPCRouter({
         translateLat: z.number().min(-85).max(85).default(0),
         rotateDeg: z.number().min(-360).max(360).default(0),
         scaleFactor: z.number().min(0.25).max(4).default(1),
+        includeLandAndTerrain: z.boolean().default(true),
+        allowOverlap: z.boolean().default(false),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -182,6 +185,8 @@ export const geoEditorBuildingRouter = createTRPCRouter({
           translateLat: input.translateLat,
           rotateDeg: input.rotateDeg,
           scaleFactor: input.scaleFactor,
+          includeLandAndTerrain: input.includeLandAndTerrain,
+          allowOverlap: input.allowOverlap,
         });
       } catch (e) {
         throw new TRPCError({
@@ -205,7 +210,7 @@ export const geoEditorBuildingRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await editableMapRealmId(c, input.realm);
+      const realmId = await requireMapPowerRealmId(c, input.realm, "map_coastline");
       const userId = requireClerkId(c);
       try {
         return await generateTerrainInArea(ctx.db, realmId, userId, {
@@ -219,6 +224,58 @@ export const geoEditorBuildingRouter = createTRPCRouter({
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: e instanceof Error ? e.message : "Could not generate terrain in area",
+        });
+      }
+    }),
+
+  /** Creates a new UPG v2 continent (or regenerates canonical terrain) inside a drawn area; requires `map_coastline`. */
+  applyContinentPatch: rateLimitedMutationProcedure
+    .input(
+      z.object({
+        ...realmScopeInput.shape,
+        mode: z.enum(["new-continent", "terrain-only"]).default("new-continent"),
+        areaGeometry: polygonalSchema,
+        sketchedCoastline: polygonalSchema.nullish(),
+        continentName: z.string().trim().max(80).optional(),
+        seed: z.number().int().min(1).max(2_147_483_647).default(42),
+        reliefStrength: z.number().min(0.15).max(1).default(0.65),
+        mountainChains: z.number().int().min(1).max(6).default(2),
+        surroundingElevationM: z.number().min(0).max(4000).default(150),
+        islandShare: z.number().min(0).max(0.5).default(0.14),
+        coastlineComplexity: z.number().min(0.2).max(1).default(0.6),
+        includeClimate: z.boolean().optional(),
+        includeRivers: z.boolean().optional(),
+        includeLakes: z.boolean().optional(),
+        includeNations: z.boolean().default(false),
+        nationCount: z.number().int().min(1).max(24).default(4),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const c = ctx as EditorCtx;
+      const realmId = await requireMapPowerRealmId(c, input.realm, "map_coastline");
+      const userId = requireClerkId(c);
+      try {
+        return await applyContinentPatch(ctx.db, realmId, userId, {
+          mode: input.mode,
+          areaGeometry: input.areaGeometry as Polygonal,
+          sketchedCoastline: (input.sketchedCoastline as Polygonal | null | undefined) ?? null,
+          continentName: input.continentName,
+          seed: input.seed,
+          reliefStrength: input.reliefStrength,
+          mountainChains: input.mountainChains,
+          surroundingElevationM: input.surroundingElevationM,
+          islandShare: input.islandShare,
+          coastlineComplexity: input.coastlineComplexity,
+          includeClimate: input.includeClimate,
+          includeRivers: input.includeRivers,
+          includeLakes: input.includeLakes,
+          includeNations: input.includeNations,
+          nationCount: input.nationCount,
+        });
+      } catch (e) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: e instanceof Error ? e.message : "Could not apply continent patch",
         });
       }
     }),

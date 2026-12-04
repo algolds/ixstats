@@ -19,6 +19,17 @@ jest.mock("~/server/db", () => ({ db: {} }));
 jest.mock("~/lib/maps/geo-validation", () => ({
   isPostGISAvailable: jest.fn().mockResolvedValue(false),
 }));
+jest.mock("~/server/modules/maps/realm-relief", () => ({
+  buildRealmRelief: jest.fn(),
+}));
+jest.mock("~/server/modules/maps/realm-dem", () => ({
+  planRealmDem: jest.fn(),
+  applyRealmDem: jest.fn(),
+}));
+jest.mock("~/server/modules/maps/realm-terrain-base", () => ({
+  planRealmTerrainBase: jest.fn(),
+  applyRealmTerrainBase: jest.fn(),
+}));
 jest.mock("~/lib/system/job-lock", () => ({
   withJobLock: jest.fn(async (_db: unknown, name: string, fn: () => Promise<unknown>) => {
     const held = (globalThis as { heldLeases?: Set<string> }).heldLeases ?? new Set<string>();
@@ -490,5 +501,63 @@ describe("a world through the job runner", () => {
       code: "CONFLICT",
     });
     expect(db.mapImportJob.rows.find((j: { id: string }) => j.id === "j_x").status).toBe("running");
+  });
+
+  it("defaultRelief builds terrain base map alongside relief and dem on world apply", async () => {
+    const { buildRealmRelief } = await import("~/server/modules/maps/realm-relief");
+    const { planRealmDem, applyRealmDem } = await import("~/server/modules/maps/realm-dem");
+    const { planRealmTerrainBase, applyRealmTerrainBase } = await import(
+      "~/server/modules/maps/realm-terrain-base"
+    );
+
+    const buildReliefMock = jest.mocked(buildRealmRelief).mockResolvedValue({
+      id: "relief",
+      label: "Relief",
+      kind: "overlay",
+      order: 10,
+      version: "v1",
+      maxZoom: 5,
+      built: true,
+      tiles: 2,
+      skipped: 0,
+    });
+    const fakeGrid = { width: 256, height: 128, metres: new Float32Array(256 * 128) };
+    const planDemMock = jest.mocked(planRealmDem).mockResolvedValue({
+      entry: { id: "dem", label: "Elevation", kind: "dem", version: "d1", maxZoom: 5 },
+      grid: fakeGrid,
+      built: false,
+      changed: true,
+      previous: undefined,
+    });
+    const applyDemMock = jest.mocked(applyRealmDem).mockResolvedValue({
+      id: "dem",
+      label: "Elevation",
+      kind: "dem",
+      version: "d1",
+      maxZoom: 5,
+      built: true,
+      tiles: 2,
+    });
+    const fakeTerrainPlan = {
+      entry: { id: "terrain", label: "Terrain", kind: "base" as const, version: "t1", maxZoom: 5 },
+      image: new Uint8Array(4),
+      built: false,
+      changed: true,
+      previous: undefined,
+    };
+    const planTerrainMock = jest.mocked(planRealmTerrainBase).mockResolvedValue(fakeTerrainPlan);
+    const applyTerrainMock = jest.mocked(applyRealmTerrainBase).mockResolvedValue({
+      ...fakeTerrainPlan.entry,
+      built: true,
+      tiles: 2,
+    });
+
+    const db = seedRealm();
+    await applyWorld(db, jobFor(await stored()));
+    expect(buildReliefMock).toHaveBeenCalledTimes(1);
+    expect(planDemMock).toHaveBeenCalledTimes(1);
+    expect(applyDemMock).toHaveBeenCalledTimes(1);
+    expect(planTerrainMock).toHaveBeenCalledWith(db, "r1", fakeGrid);
+    expect(applyTerrainMock).toHaveBeenCalledWith(db, "r1", fakeTerrainPlan);
   });
 });

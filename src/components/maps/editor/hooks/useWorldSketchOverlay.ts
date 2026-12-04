@@ -66,8 +66,9 @@ export function useWorldSketchOverlay(
     if (!map || !active) return;
 
     const handleClick = (e: MapMouseEvent) => {
-      const lng = Math.round(e.lngLat.lng * 1e5) / 1e5;
-      const lat = Math.round(e.lngLat.lat * 1e5) / 1e5;
+      const wrapped = typeof e.lngLat.wrap === "function" ? e.lngLat.wrap() : e.lngLat;
+      const lng = Math.round(wrapped.lng * 1e5) / 1e5;
+      const lat = Math.round(wrapped.lat * 1e5) / 1e5;
       onAddPoint([lng, lat]);
     };
 

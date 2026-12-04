@@ -36,6 +36,7 @@ interface EditorDialogsProps {
   showExitConfirm: boolean;
   setShowExitConfirm: (show: boolean) => void;
   onExit: () => void;
+  submitForApproval?: boolean;
 }
 
 export const EditorDialogs = React.memo(function EditorDialogs({
@@ -56,6 +57,7 @@ export const EditorDialogs = React.memo(function EditorDialogs({
   showExitConfirm,
   setShowExitConfirm,
   onExit,
+  submitForApproval = false,
 }: EditorDialogsProps) {
   return (
     <>
@@ -87,11 +89,12 @@ export const EditorDialogs = React.memo(function EditorDialogs({
           <AlertDialogHeader>
             <AlertDialogTitle className="text-body flex items-center gap-2">
               <ShieldAlert className="text-yellow h-5 w-5" aria-hidden />
-              Confirm border changes
+              {submitForApproval ? "Submit border request" : "Confirm border changes"}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-footnote leading-relaxed">
-              You are about to save changes to feature border geometry. These changes will be
-              applied directly to the map database.
+              {submitForApproval
+                ? "This border change will be sent to your realm's map editors for review and approval before it appears on the map."
+                : "You are about to save changes to feature border geometry. These changes will be applied directly to the map database."}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -113,7 +116,7 @@ export const EditorDialogs = React.memo(function EditorDialogs({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <Button onClick={handleConfirmBorderSave} disabled={!saveReason.trim() || isSubmitting}>
               {isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
-              Confirm & save
+              {submitForApproval ? "Submit for approval" : "Confirm & save"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

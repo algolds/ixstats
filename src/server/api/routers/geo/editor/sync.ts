@@ -197,7 +197,7 @@ export const geoEditorSyncRouter = createTRPCRouter({
     .input(realmScopeInput.optional())
     .query(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await viewerRealmId(c, input?.realm);
+      const realmId = await editableMapRealmId(c, input?.realm);
       const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
       const [realm, access, mismatchReport] = await Promise.all([
         ctx.db.realm.findUnique({ where: { id: realmId }, select: { slug: true, name: true } }),

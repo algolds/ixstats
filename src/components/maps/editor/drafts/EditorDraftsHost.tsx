@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { FeatureCollection } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -15,13 +16,20 @@ import { useMapCompareOverlay } from "../hooks/useMapCompareOverlay";
 import type { BBox4 } from "~/server/modules/maps/map-merge";
 import type { EditorPresenceEntry } from "~/lib/maps/map-update-bus";
 import { DraftStatusBar } from "./DraftStatusBar";
-import { DraftPreviewDialog } from "./DraftPreviewDialog";
-import { PublishDraftDialog } from "./PublishDraftDialog";
-import {
-  DraftsCheckpointsSheet,
-  type DraftsSheetTab,
-  type PreviewTargetDraft,
-} from "./DraftsCheckpointsSheet";
+import type { DraftsSheetTab, PreviewTargetDraft } from "./DraftsCheckpointsSheet";
+
+const DraftsCheckpointsSheet = dynamic(
+  () => import("./DraftsCheckpointsSheet").then((m) => m.DraftsCheckpointsSheet),
+  { ssr: false }
+);
+const PublishDraftDialog = dynamic(
+  () => import("./PublishDraftDialog").then((m) => m.PublishDraftDialog),
+  { ssr: false }
+);
+const DraftPreviewDialog = dynamic(
+  () => import("./DraftPreviewDialog").then((m) => m.DraftPreviewDialog),
+  { ssr: false }
+);
 
 interface UseEditorDraftsOptions {
   isWorldMode: boolean;
@@ -216,49 +224,55 @@ export function useEditorDrafts({
 
   const dialogs = isWorldMode ? (
     <>
-      <DraftsCheckpointsSheet
-        open={sheet.open}
-        onOpenChange={(open) => setSheet((prev) => ({ ...prev, open }))}
-        initialTab={sheet.tab}
-        realm={realm}
-        activeDraftSlug={draftContext?.draftSlug ?? null}
-        activeReshapers={activeReshapers}
-        canRestoreCheckpoint={canRestoreCheckpoint}
-        onOpenDraft={navigateToRealm}
-        onRequestPublish={(draft) => setTargets((prev) => ({ ...prev, publish: draft }))}
-        onRequestPreviewShare={(draft) => setTargets((prev) => ({ ...prev, preview: draft }))}
-        onCompareOverlay={handleCompareOverlay}
-        onFitBBox={onFitBBox}
-        onRestored={onMapChanged}
-      />
-      <PublishDraftDialog
-        open={!!targets.publish}
-        onOpenChange={(open) => {
-          if (!open) setTargets((prev) => ({ ...prev, publish: null }));
-        }}
-        realm={realm}
-        draftId={targets.publish?.id ?? null}
-        draftName={targets.publish?.name ?? ""}
-        onConflictOverlay={handleConflictOverlay}
-        onFitBBox={onFitBBox}
-        onPublished={() => {
-          void utils.geoEditor.listDrafts.invalidate();
-          onMapChanged();
-          if (draftContext) navigateToRealm(draftContext.sourceSlug);
-        }}
-      />
-      <DraftPreviewDialog
-        open={!!targets.preview}
-        onOpenChange={(open) => {
-          if (!open) setTargets((prev) => ({ ...prev, preview: null }));
-        }}
-        realm={realm}
-        draft={targets.preview}
-        onUpdated={() => {
-          void utils.geoEditor.listDrafts.invalidate();
-          void utils.geoEditor.draftContext.invalidate();
-        }}
-      />
+      {sheet.open && (
+        <DraftsCheckpointsSheet
+          open={sheet.open}
+          onOpenChange={(open) => setSheet((prev) => ({ ...prev, open }))}
+          initialTab={sheet.tab}
+          realm={realm}
+          activeDraftSlug={draftContext?.draftSlug ?? null}
+          activeReshapers={activeReshapers}
+          canRestoreCheckpoint={canRestoreCheckpoint}
+          onOpenDraft={navigateToRealm}
+          onRequestPublish={(draft) => setTargets((prev) => ({ ...prev, publish: draft }))}
+          onRequestPreviewShare={(draft) => setTargets((prev) => ({ ...prev, preview: draft }))}
+          onCompareOverlay={handleCompareOverlay}
+          onFitBBox={onFitBBox}
+          onRestored={onMapChanged}
+        />
+      )}
+      {targets.publish && (
+        <PublishDraftDialog
+          open={!!targets.publish}
+          onOpenChange={(open) => {
+            if (!open) setTargets((prev) => ({ ...prev, publish: null }));
+          }}
+          realm={realm}
+          draftId={targets.publish?.id ?? null}
+          draftName={targets.publish?.name ?? ""}
+          onConflictOverlay={handleConflictOverlay}
+          onFitBBox={onFitBBox}
+          onPublished={() => {
+            void utils.geoEditor.listDrafts.invalidate();
+            onMapChanged();
+            if (draftContext) navigateToRealm(draftContext.sourceSlug);
+          }}
+        />
+      )}
+      {targets.preview && (
+        <DraftPreviewDialog
+          open={!!targets.preview}
+          onOpenChange={(open) => {
+            if (!open) setTargets((prev) => ({ ...prev, preview: null }));
+          }}
+          realm={realm}
+          draft={targets.preview}
+          onUpdated={() => {
+            void utils.geoEditor.listDrafts.invalidate();
+            void utils.geoEditor.draftContext.invalidate();
+          }}
+        />
+      )}
     </>
   ) : null;
 

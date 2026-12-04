@@ -5,16 +5,38 @@
  * - Group move/rotate/scale around one shared pivot (preserving shared borders exactly)
  * - Local terrain band synthesis inside a drawn polygon with perimeter elevation blending
  */
-import type { Feature, MultiPolygon, Polygon, Position } from "geojson";
-import { bbox as turfBBox } from "@turf/bbox";
+import type { Feature, Position } from "geojson";
 import { centroid as turfCentroid } from "@turf/centroid";
 import { difference as turfDifference } from "@turf/difference";
-import { featureCollection, polygon as turfPolygon } from "@turf/helpers";
+import { featureCollection } from "@turf/helpers";
 import { intersect as turfIntersect } from "@turf/intersect";
 import { union as turfUnion } from "@turf/union";
+import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
+import { generateContinentPatch } from "~/lib/worldgen/continent-patch";
+import {
+  bboxesOverlap,
+  clipLineToMask,
+  clipPolygonToMask,
+  polygonsOverlapArea,
+  subtractArea,
+  subtractLineFromArea,
+  unionPolygons,
+  type LinearGeom,
+  type Polygonal,
+} from "./building-geom-ops";
 
-export type Polygonal = Polygon | MultiPolygon;
+export {
+  bboxesOverlap,
+  clipLineToMask,
+  clipPolygonToMask,
+  polygonsOverlapArea,
+  subtractArea,
+  subtractLineFromArea,
+  unionPolygons,
+  type LinearGeom,
+  type Polygonal,
+};
 export type CoastlineOperation = "grow" | "cut" | "add-island" | "remove-island";
 
 export interface AreaTransformParams {
@@ -97,10 +119,11 @@ export function snapPolygonToNeighborsAndCoast(
 
   const tolSq = toleranceDeg * toleranceDeg;
   const snapped = mapCoords(drawn, (lng, lat) => {
+    const cosLat = Math.max(0.15, Math.cos((lat * Math.PI) / 180));
     let bestSq = tolSq;
     let best: [number, number] | null = null;
     for (const [rx, ry] of refVertices) {
-      const dx = rx - lng;
+      const dx = (rx - lng) * cosLat;
       const dy = ry - lat;
       const dSq = dx * dx + dy * dy;
       if (dSq <= bestSq) {
@@ -113,55 +136,18 @@ export function snapPolygonToNeighborsAndCoast(
   return (cleanPolygonGeometry(snapped) as Polygonal | null) ?? snapped;
 }
 
-/** Unions an array of polygonal geometries into a single mask (null if empty). */
-export function unionPolygons(geoms: readonly Polygonal[]): Polygonal | null {
-  let acc: Feature<Polygonal> | null = null;
-  for (const g of geoms) {
-    const f = asFeature(g);
-    if (!acc) {
-      acc = f;
-      continue;
-    }
-    try {
-      const merged = turfUnion(featureCollection([acc, f]));
-      if (merged?.geometry) acc = merged as Feature<Polygonal>;
-    } catch {
-      // Keep accumulated geometry on degenerate input
-    }
+/** Applies `transformAreaPoint` to every coordinate of a LineString or MultiLineString. */
+export function transformLineGeometry(
+  line: LinearGeom,
+  pivot: [number, number],
+  params: AreaTransformParams
+): LinearGeom {
+  const mapLine = (coords: Position[]): Position[] =>
+    coords.map((pt) => transformAreaPoint(pt[0]!, pt[1]!, pivot, params));
+  if (line.type === "LineString") {
+    return { type: "LineString", coordinates: mapLine(line.coordinates) };
   }
-  return acc ? ((cleanPolygonGeometry(acc.geometry) as Polygonal | null) ?? acc.geometry) : null;
-}
-
-export function clipPolygonToMask(target: Polygonal, landMask: Polygonal | null): Polygonal | null {
-  if (!landMask) return null;
-  try {
-    const clipped = turfIntersect(featureCollection([asFeature(target), asFeature(landMask)]));
-    if (!clipped?.geometry) return null;
-    return (cleanPolygonGeometry(clipped.geometry) as Polygonal | null) ?? null;
-  } catch {
-    return target;
-  }
-}
-
-export const bboxesOverlap = (a: Polygonal, b: Polygonal, pad = 0) => {
-  const [aw, as, ae, an] = turfBBox(a);
-  const [bw, bs, be, bn] = turfBBox(b);
-  return aw - pad <= be && bw - pad <= ae && as - pad <= bn && bs - pad <= an;
-};
-
-/**
- * `target` minus the cut-away area: unchanged (the same object) when they don't overlap, null when nothing is left.
- * A coastline cut takes only the cut area from nations and regions, never re-clips them to the whole land mask.
- */
-export function subtractArea(target: Polygonal, cut: Polygonal): Polygonal | null {
-  if (!bboxesOverlap(target, cut)) return target;
-  try {
-    const rest = turfDifference(featureCollection([asFeature(target), asFeature(cut)]));
-    if (!rest?.geometry) return null;
-    return (cleanPolygonGeometry(rest.geometry) as Polygonal | null) ?? null;
-  } catch {
-    return target;
-  }
+  return { type: "MultiLineString", coordinates: line.coordinates.map(mapLine) };
 }
 
 export interface CoastlineFeature {
@@ -306,7 +292,13 @@ export function applyCoastlineEdit(
   };
 }
 
-/** Transforms a single `[lng, lat]` point around `pivot` using the same affine math as `transformAreaPolygons`. */
+function wrapLongitude(lng: number): number {
+  let wrapped = (((lng + 180) % 360) + 360) % 360 - 180;
+  if (wrapped === -180 && lng > 0) wrapped = 180;
+  return Math.round(wrapped * 1e6) / 1e6;
+}
+
+/** Transforms a single `[lng, lat]` point around `pivot` using cos(lat)-scaled tangent-plane math with antimeridian wrap. */
 export function transformAreaPoint(
   lng: number,
   lat: number,
@@ -320,14 +312,16 @@ export function transformAreaPoint(
   const sin = Math.sin(rad);
   const dx = params.translateLng ?? 0;
   const dy = params.translateLat ?? 0;
-  const sx = (lng - px) * scale;
+  // Scale longitude by cos(pivotLat) during rotation so rotated shapes keep true geodesic aspect ratio.
+  const cosLat = Math.max(0.15, Math.cos((py * Math.PI) / 180));
+  const sx = (lng - px) * cosLat * scale;
   const sy = (lat - py) * scale;
   const rx = sx * cos - sy * sin;
   const ry = sx * sin + sy * cos;
-  const nx = Math.round((rx + px + dx) * 1e6) / 1e6;
+  const nx = wrapLongitude(rx / cosLat + px + dx);
   const ny = Math.round((ry + py + dy) * 1e6) / 1e6;
-  if (nx < -180 || nx > 180 || ny < -85 || ny > 85) {
-    throw new Error("Transform would push borders outside map bounds (-180..180° lng, -85..85° lat)");
+  if (ny < -85 || ny > 85) {
+    throw new Error("Transform would push borders outside map latitude bounds (-85..85° lat)");
   }
   return [nx, ny];
 }
@@ -358,119 +352,47 @@ export function transformAreaPolygons<T extends { id: string; geometry: Polygona
   }));
 }
 
-/** Deterministic PRNG (Mulberry32) for repeatable local terrain generation. */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const ZONE_PALETTE: ReadonlyArray<{ zone: string; min: number; max: number; fill: string }> = [
-  { zone: "zone_0", min: 0, max: 150, fill: "#b8d4a8" },
-  { zone: "zone_1", min: 150, max: 400, fill: "#d2e2b4" },
-  { zone: "zone_2", min: 400, max: 800, fill: "#e8e3b8" },
-  { zone: "zone_3", min: 800, max: 1400, fill: "#e6cfa0" },
-  { zone: "zone_4", min: 1400, max: 2200, fill: "#d9b086" },
-  { zone: "zone_5", min: 2200, max: 3200, fill: "#c6926c" },
-  { zone: "zone_6", min: 3200, max: 4400, fill: "#b07b5d" },
-  { zone: "zone_7", min: 4400, max: 5800, fill: "#d0c8c4" },
-  { zone: "zone_8", min: 5800, max: 8500, fill: "#f2f4f7" },
-];
-
-function zoneForElevation(metres: number) {
-  for (let i = ZONE_PALETTE.length - 1; i >= 0; i--) {
-    if (metres >= ZONE_PALETTE[i]!.min) return ZONE_PALETTE[i]!;
-  }
-  return ZONE_PALETTE[0]!;
-}
-
 /**
- * Generates altitude band polygons strictly clipped inside `areaPolygon`, blending smoothly into
- * `options.surroundingElevationM` at the perimeter so there are no cliff edges against existing relief.
+ * Generates canonical UPG v2 altitude band polygons strictly clipped inside `areaPolygon`,
+ * replacing the legacy 10x10 rectangle grid while preserving the `SynthesizedAltitudeBand[]` contract.
  */
 export function generateTerrainBandsInArea(
   areaPolygon: Polygonal,
   options: LocalTerrainOptions & { landMask?: Polygonal | null }
 ): SynthesizedAltitudeBand[] {
-  const effectiveArea = options.landMask
-    ? clipPolygonToMask(areaPolygon, options.landMask)
-    : areaPolygon;
-  if (!effectiveArea) return [];
-  const [minX, minY, maxX, maxY] = turfBBox(asFeature(effectiveArea));
-  const width = maxX - minX;
-  const height = maxY - minY;
-  if (width <= 0 || height <= 0) return [];
-
-  const rand = mulberry32(options.seed);
-  const strength = Math.max(0.15, Math.min(1, options.reliefStrength));
-  const chains = Math.max(1, Math.min(6, Math.round(options.mountainChains)));
-  const ridges = Array.from({ length: chains }, () => ({
-    x: minX + width * (0.2 + rand() * 0.6),
-    y: minY + height * (0.2 + rand() * 0.6),
-    rx: width * (0.12 + rand() * 0.22),
-    ry: height * (0.12 + rand() * 0.22),
-    peak: (1200 + rand() * 5200) * strength,
-  }));
-
-  const cols = 10;
-  const rows = 10;
-  const dx = width / cols;
-  const dy = height / rows;
-  const byZone = new Map<string, Polygonal[]>();
-
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x0 = minX + c * dx;
-      const y0 = minY + r * dy;
-      const cx = x0 + dx / 2;
-      const cy = y0 + dy / 2;
-      const cell = turfPolygon([
-        [
-          [x0, y0],
-          [x0 + dx, y0],
-          [x0 + dx, y0 + dy],
-          [x0, y0 + dy],
-          [x0, y0],
-        ],
-      ]).geometry;
-      const clipped = clipPolygonToMask(cell, effectiveArea);
-      if (!clipped) continue;
-
-      // Smooth radial falloff toward perimeter so generated relief blends into surrounding elevation
-      const nx = (cx - minX) / width;
-      const ny = (cy - minY) / height;
-      const edgeDist = Math.min(nx, 1 - nx, ny, 1 - ny);
-      const blend = Math.min(1, edgeDist / 0.22);
-      const smoothBlend = blend * blend * (3 - 2 * blend);
-
-      let ridgeBoost = 0;
-      for (const ridge of ridges) {
-        const d2 = ((cx - ridge.x) / ridge.rx) ** 2 + ((cy - ridge.y) / ridge.ry) ** 2;
-        ridgeBoost = Math.max(ridgeBoost, ridge.peak * Math.exp(-d2 * 1.4));
-      }
-      const elev = options.surroundingElevationM + ridgeBoost * smoothBlend;
-      const z = zoneForElevation(elev);
-      byZone.set(z.zone, [...(byZone.get(z.zone) ?? []), clipped]);
-    }
-  }
+  const patch = generateContinentPatch({
+    areaPolygon,
+    mode: "terrain-only",
+    existingLandPolygon: options.landMask ?? null,
+    params: {
+      seed: options.seed,
+      reliefStrength: options.reliefStrength,
+      mountainChains: options.mountainChains,
+      surroundingElevationM: options.surroundingElevationM,
+      includeClimate: false,
+      includeRivers: false,
+      includeLakes: false,
+      includeNations: false,
+    },
+  });
 
   const bands: SynthesizedAltitudeBand[] = [];
-  for (const meta of ZONE_PALETTE) {
-    const cells = byZone.get(meta.zone);
-    if (!cells || cells.length === 0) continue;
-    const merged = unionPolygons(cells);
-    if (!merged) continue;
+  for (const feat of patch.layers.altitudes.features) {
+    if (feat.geometry?.type !== "Polygon" && feat.geometry?.type !== "MultiPolygon") continue;
+    const zoneId =
+      typeof feat.properties?.zoneId === "string"
+        ? feat.properties.zoneId
+        : typeof feat.properties?.zone === "string"
+          ? feat.properties.zone
+          : "zone_0";
+    const meta = ELEVATION_ZONES.find((z) => z.zoneId === zoneId) ?? ELEVATION_ZONES[0]!;
     bands.push({
-      featureId: `terrain_${options.seed}_${meta.zone}`,
-      zone: meta.zone,
-      elevationMin: meta.min,
-      elevationMax: meta.max,
-      fill: meta.fill,
-      geometry: merged,
+      featureId: `terrain_${options.seed}_${meta.zoneId}`,
+      zone: meta.zoneId,
+      elevationMin: meta.elevationMin,
+      elevationMax: meta.elevationMax,
+      fill: meta.color,
+      geometry: feat.geometry,
     });
   }
   return bands;

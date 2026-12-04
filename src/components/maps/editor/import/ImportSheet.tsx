@@ -51,7 +51,12 @@ interface ImportSheetProps {
  */
 export function ImportSheet({ realmId, nationName, onImportRegions, onImportGeoJSON }: ImportSheetProps) {
   const param = useImportParam();
-  const [kind, setKind] = useState<ImportKind>(param.jobId || !nationName ? "borders" : "regions");
+  const [chosenKind, setChosenKind] = useState<ImportKind | null>(null);
+  const defaultKind: ImportKind = param.jobId || (realmId && !nationName) ? "borders" : nationName ? "regions" : "borders";
+  const kind: ImportKind =
+    chosenKind && ((chosenKind === "borders" && !!realmId) || (chosenKind !== "borders" && !!nationName))
+      ? chosenKind
+      : defaultKind;
   const startNationImport = (run: () => void) => {
     param.hide();
     run();
@@ -65,7 +70,7 @@ export function ImportSheet({ realmId, nationName, onImportRegions, onImportGeoJ
           <SheetDescription>Nothing is written until you review the changes and apply them.</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 p-4">
-          <RadioCardGroup aria-label="What to import" value={kind} onValueChange={(v) => setKind(v as ImportKind)} columns={3}>
+          <RadioCardGroup aria-label="What to import" value={kind} onValueChange={(v) => setChosenKind(v as ImportKind)} columns={3}>
             <RadioCard value="borders" title="The realm's borders" description="From a flat-colour image, an SVG or GeoJSON" disabled={!realmId} />
             <RadioCard value="regions" title="A nation's regions" description={nationName ? `Into ${nationName}` : "Select a nation first"} disabled={!nationName} />
             <RadioCard value="geojson" title="Cities and regions" description="From a GeoJSON file, into the selected nation" disabled={!nationName} />

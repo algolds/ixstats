@@ -717,6 +717,136 @@ describe("Audit regressions: draft preview auth & SSE presence isolation", () =>
   });
 });
 
+import { revertBlocker } from "~/server/modules/maps/map-change-log";
+import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
+import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo/sync";
+import { editableMapRealmId } from "~/server/api/trpc/realm-scope";
+
+describe("Core audit bug fixes (2026-12-03)", () => {
+  it("refuses unknown realm slug with NOT_FOUND for site admins instead of falling back to Ixnay", async () => {
+    const db = {
+      realm: { findUnique: jest.fn(async () => null) },
+    } as unknown as PrismaClient;
+    await expect(
+      editableMapRealmId(
+        {
+          db,
+          user: { id: "u_admin", clerkUserId: "clerk_admin", role: { name: "admin", level: 10 } },
+        },
+        "typo-nonexistent-realm"
+      )
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("blocks site admins from mutating archived realms and closed map_draft realms", async () => {
+    const admin = { id: "u_admin", clerkUserId: "clerk_admin", role: { name: "admin", level: 10 } };
+    const archivedDb = {
+      realm: {
+        findUnique: jest.fn(async () => ({
+          id: "r_arch",
+          ownerId: "u_f",
+          status: "archived",
+          officers: [],
+        })),
+      },
+    } as unknown as PrismaClient;
+    const archivedAccess = await realmMapAccess(archivedDb, admin, "r_arch");
+    expect(archivedAccess.canEdit).toBe(false);
+
+    const closedDraftDb = {
+      realm: {
+        findUnique: jest.fn(async () => ({
+          id: "r_draft",
+          ownerId: "u_f",
+          status: MAP_DRAFT_REALM_STATUS,
+          officers: [],
+        })),
+      },
+      mapDraft: {
+        findUnique: jest.fn(async () => ({ sourceRealmId: "r_live", status: "published" })),
+      },
+    } as unknown as PrismaClient;
+    const draftAccess = await realmMapAccess(closedDraftDb, admin, "r_draft");
+    expect(draftAccess.canEdit).toBe(false);
+  });
+
+  it("preserves Country.landArea in factsSource='player' and on shape deletion", async () => {
+    const countryUpdate = jest.fn(async () => ({}));
+    const db = {
+      country: {
+        findUnique: jest.fn(async () => ({
+          realmId: "r1",
+          realm: { settings: { map: { factsSource: "player" } } },
+        })),
+        update: countryUpdate,
+      },
+      mapLayer: {
+        findMany: jest.fn(async () => [{ centroid: [1, 2], boundingBox: [0, 0, 2, 2], areaSqKm: 9999 }]),
+      },
+      $queryRawUnsafe: jest.fn(async () => []),
+    } as unknown as PrismaClient;
+    await syncCountryGeometryFromMapLayer(db, "c1");
+    expect(countryUpdate.mock.calls[0]?.[0]?.data).not.toHaveProperty("landArea");
+
+    (db.mapLayer.findMany as jest.Mock).mockResolvedValueOnce([]);
+    await syncCountryGeometryFromMapLayer(db, "c1");
+    expect(countryUpdate.mock.calls[1]?.[0]?.data).not.toHaveProperty("landArea");
+  });
+
+  it("allows scoped realm editors without map_revert to undo their own realm-level edits", () => {
+    const ownEntry = {
+      id: "e1",
+      userId: "officer_1",
+      countryId: null,
+      kind: "coastline",
+      createdAt: new Date(),
+      revertedAt: null,
+      features: [],
+    };
+    const otherEntry = { ...ownEntry, id: "e2", userId: "officer_2" };
+    const scopedOfficer = {
+      userId: "officer_1",
+      isRealmEditor: true,
+      canRevertOthers: false,
+      ownedCountryId: undefined,
+    };
+    expect(revertBlocker(ownEntry, scopedOfficer)).toBeNull();
+    expect(revertBlocker(otherEntry, scopedOfficer)).toBe("forbidden");
+  });
+
+  it("matches custom sister-wiki realms against RealmPage instead of IxWiki wikiArticle", async () => {
+    const wikiFindMany = jest.fn(async () => [{ title: "IxWikiArticle", slug: "ixwiki" }]);
+    const realmPageFindMany = jest.fn(async () => [{ title: "Eurthia" }]);
+    const db = {
+      realm: {
+        findUnique: jest.fn(async () => ({
+          status: "active",
+          settings: {
+            wiki: {
+              source: "iiwiki",
+              rootCategory: "Category:Eurth",
+              keyword: "Eurth",
+              rosterCategory: "Category:Countries (Eurth)",
+            },
+          },
+        })),
+      },
+      wikiArticle: { findMany: wikiFindMany },
+      realmPage: { findMany: realmPageFindMany },
+      country: { findMany: jest.fn(async () => [{ id: "c1", name: "Eurthia", wikiPageTitle: null }]) },
+      city: { findMany: jest.fn(async () => []) },
+      pointOfInterest: { findMany: jest.fn(async () => []) },
+      namedRiver: { findMany: jest.fn(async () => []) },
+      namedLake: { findMany: jest.fn(async () => []) },
+    } as unknown as PrismaClient;
+
+    const res = await autoMatchRealmWikiLinks(db, "r_eurth", { dryRun: true });
+    expect(wikiFindMany).not.toHaveBeenCalled();
+    expect(realmPageFindMany).toHaveBeenCalledTimes(1);
+    expect(res.matched).toBe(1);
+  });
+});
+
 describe("Publish and restore never overwrite an edit saved meanwhile", () => {
   it("refuses when a live layer changed after the live map was read", async () => {
     const create = jest.fn();

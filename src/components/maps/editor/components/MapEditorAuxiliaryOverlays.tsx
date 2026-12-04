@@ -77,7 +77,7 @@ export const MapEditorAuxiliaryOverlays = React.memo(function MapEditorAuxiliary
         </FloatingImportPanel>
       )}
 
-      <EditorDialogs {...state} onExit={onExit} />
+      <EditorDialogs {...state} onExit={onExit} submitForApproval={!state.isWorldMode} />
 
     </>
   );

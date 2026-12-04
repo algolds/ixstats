@@ -143,24 +143,54 @@ function findReceivers(
   }
 }
 
+/** Reusable scratch buffers for repeated `buildFlow` calls (e.g. inside `erode`'s iteration loop). */
+export interface FlowWorkspace {
+  receiver: Int32Array;
+  distance: Float32Array;
+  offset: Int32Array;
+  donors: Int32Array;
+  fill: Int32Array;
+  stack: Int32Array;
+  pending: Int32Array;
+  area: Float32Array;
+}
+
+export function createFlowWorkspace(n: number): FlowWorkspace {
+  return {
+    receiver: new Int32Array(n),
+    distance: new Float32Array(n),
+    offset: new Int32Array(n + 1),
+    donors: new Int32Array(n),
+    fill: new Int32Array(n),
+    stack: new Int32Array(n),
+    pending: new Int32Array(n),
+    area: new Float32Array(n),
+  };
+}
+
 /** Donor lists in CSR form: the donors of pixel r are `donors[offset[r] .. offset[r + 1])`. */
-function donorLists(receiver: Int32Array): { offset: Int32Array; donors: Int32Array } {
+function donorLists(
+  receiver: Int32Array,
+  ws?: FlowWorkspace
+): { offset: Int32Array; donors: Int32Array } {
   const n = receiver.length;
-  const offset = new Int32Array(n + 1);
+  const offset = ws ? ws.offset : new Int32Array(n + 1);
+  if (ws) offset.fill(0);
   for (let i = 0; i < n; i++) if (receiver[i] !== i) offset[receiver[i]! + 1]!++;
   for (let r = 0; r < n; r++) offset[r + 1]! += offset[r]!;
-  const donors = new Int32Array(offset[n]!);
-  const fill = offset.slice(0, n);
+  const donors = ws ? ws.donors : new Int32Array(offset[n]!);
+  const fill = ws ? ws.fill : new Int32Array(n);
+  fill.set(offset.subarray(0, n));
   for (let i = 0; i < n; i++) if (receiver[i] !== i) donors[fill[receiver[i]!]!++] = i;
   return { offset, donors };
 }
 
 /** Every pixel once, receivers first: a depth-first walk from each self-receiver down its donors, no recursion. */
-function receiverFirstStack(receiver: Int32Array): Int32Array {
+function receiverFirstStack(receiver: Int32Array, ws?: FlowWorkspace): Int32Array {
   const n = receiver.length;
-  const { offset, donors } = donorLists(receiver);
-  const stack = new Int32Array(n);
-  const pending = new Int32Array(n);
+  const { offset, donors } = donorLists(receiver, ws);
+  const stack = ws ? ws.stack : new Int32Array(n);
+  const pending = ws ? ws.pending : new Int32Array(n);
   let placed = 0;
   for (let root = 0; root < n; root++) {
     if (receiver[root] !== root) continue;
@@ -176,9 +206,14 @@ function receiverFirstStack(receiver: Int32Array): Int32Array {
 }
 
 /** Drainage area: each pixel's own area, summed down the stack's reverse so donors reach their receiver first. */
-function drainageArea(grid: HeightGrid, receiver: Int32Array, stack: Int32Array): Float32Array {
+function drainageArea(
+  grid: HeightGrid,
+  receiver: Int32Array,
+  stack: Int32Array,
+  ws?: FlowWorkspace
+): Float32Array {
   const { width: w, height: h } = grid;
-  const area = new Float32Array(w * h);
+  const area = ws ? ws.area : new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     const { dx, dy } = pixelSize(y, w, h);
     area.fill(dx * dy, y * w, (y + 1) * w);
@@ -194,12 +229,12 @@ function drainageArea(grid: HeightGrid, receiver: Int32Array, stack: Int32Array)
  * The flow graph of `grid`. `outlet[i] = 1` marks base level (sea, lakes, basins): an outlet is its own receiver, as
  * is any pixel with no lower neighbour. Ties on slope go to the earlier slot (west, east, north, south, diagonals).
  */
-export function buildFlow(grid: HeightGrid, outlet: Uint8Array): FlowGraph {
+export function buildFlow(grid: HeightGrid, outlet: Uint8Array, ws?: FlowWorkspace): FlowGraph {
   const n = grid.width * grid.height;
-  const receiver = new Int32Array(n);
-  const distance = new Float32Array(n);
+  const receiver = ws ? ws.receiver : new Int32Array(n);
+  const distance = ws ? ws.distance : new Float32Array(n);
   findReceivers(grid, outlet, receiver, distance);
-  const stack = receiverFirstStack(receiver);
-  const area = drainageArea(grid, receiver, stack);
+  const stack = receiverFirstStack(receiver, ws);
+  const area = drainageArea(grid, receiver, stack, ws);
   return { receiver, distance, stack, area };
 }
