@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Map as MapLibreInstance } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { api } from "~/trpc/react";
@@ -33,7 +33,7 @@ export function useTransportRouteData(activeCountryId: string | null, isWorldMod
   );
   const { data: worldRoutesData } = api.transport.getAllRoutesGeoJSON.useQuery(
     { realm },
-    { enabled: isWorldMode || !activeCountryId, ...ROUTE_QUERY_OPTIONS }
+    { enabled: isWorldMode && !activeCountryId, ...ROUTE_QUERY_OPTIONS }
   );
   return (
     (activeCountryId ? countryRoutesData : worldRoutesData) ??
@@ -301,45 +301,22 @@ interface AutoSelectInput {
   mapSelectedCountry: SelectedCountry | null;
   featureList: ReturnType<typeof useEditorGeoDataState>["featureList"];
   setMapSelectedCountry: (country: SelectedCountry) => void;
-  mapRef: React.RefObject<EditorMapRef | null>;
-  editorMap?: import("maplibre-gl").Map | null;
 }
 
-/** World mode: selects (and flies to) the shape linked to the active country. */
+/** World mode: selects the shape linked to the active country. */
 export function useAutoSelectLinkedFeature({
   isWorldMode,
   activeCountryId,
   mapSelectedCountry,
   featureList,
   setMapSelectedCountry,
-  mapRef,
-  editorMap,
 }: AutoSelectInput) {
   useEffect(() => {
     if (!isWorldMode || !activeCountryId || mapSelectedCountry || !featureList) return;
     const linkedFeature = featureList.find((f) => f.countryId === activeCountryId);
     if (!linkedFeature) return;
     setMapSelectedCountry(linkedFeature);
-    if (linkedFeature.centroidLng || linkedFeature.centroidLat) {
-      if (mapRef.current) {
-        mapRef.current.flyTo(linkedFeature.centroidLng, linkedFeature.centroidLat, 5);
-      } else if (editorMap) {
-        editorMap.flyTo({
-          center: [linkedFeature.centroidLng, linkedFeature.centroidLat],
-          zoom: 5,
-          duration: 600,
-        });
-      }
-    }
-  }, [
-    isWorldMode,
-    activeCountryId,
-    mapSelectedCountry,
-    featureList,
-    mapRef,
-    editorMap,
-    setMapSelectedCountry,
-  ]);
+  }, [isWorldMode, activeCountryId, mapSelectedCountry, featureList, setMapSelectedCountry]);
 }
 
 /**

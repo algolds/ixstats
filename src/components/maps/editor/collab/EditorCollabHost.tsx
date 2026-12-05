@@ -34,6 +34,46 @@ function cssToken(name: string, fallback: string): string {
 
 const EMPTY_NOTES: readonly MapNote[] = [];
 
+/** Outside the hook: keeps try/catch cleanup out of React Compiler hook bodies. */
+function removeNotesOverlay(map: MapLibreMap) {
+  try {
+    if (map.getLayer(NOTES_LAYER_ID)) map.removeLayer(NOTES_LAYER_ID);
+    if (map.getSource(NOTES_SOURCE_ID)) map.removeSource(NOTES_SOURCE_ID);
+  } catch {
+    /* map already tearing down */
+  }
+}
+
+function upsertNotesOverlay(map: MapLibreMap, data: GeoJSON.FeatureCollection): boolean {
+  if (!map.isStyleLoaded() && !map.getStyle()) return false;
+  try {
+    const existing = map.getSource(NOTES_SOURCE_ID) as
+      | { setData: (fc: GeoJSON.FeatureCollection) => void }
+      | undefined;
+    if (existing) {
+      existing.setData(data);
+    } else if (data.features.length > 0) {
+      const warningColor = cssToken("--color-warning", "hsl(38 92% 50%)");
+      const surfaceColor = cssToken("--color-surface", "#ffffff");
+      map.addSource(NOTES_SOURCE_ID, { type: "geojson", data });
+      map.addLayer({
+        id: NOTES_LAYER_ID,
+        type: "circle",
+        source: NOTES_SOURCE_ID,
+        paint: {
+          "circle-radius": 7,
+          "circle-color": warningColor,
+          "circle-stroke-color": surfaceColor,
+          "circle-stroke-width": 2,
+        },
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Draws open realm-admin map notes as canvas pin markers on the editor map. */
 function useMapNotesCanvasOverlay(
   map: MapLibreMap | null | undefined,
@@ -53,60 +93,26 @@ function useMapNotesCanvasOverlay(
       })),
     };
     dataRef.current = data;
-    if (!map || !map.isStyleLoaded()) return;
-    const existing = map.getSource(NOTES_SOURCE_ID) as
-      | { setData: (fc: GeoJSON.FeatureCollection) => void }
-      | undefined;
-    if (existing) {
-      existing.setData(data);
-    } else if (pinned.length > 0) {
-      const warningColor = cssToken("--color-warning", "hsl(38 92% 50%)");
-      const surfaceColor = cssToken("--color-surface", "#ffffff");
-      map.addSource(NOTES_SOURCE_ID, { type: "geojson", data });
-      map.addLayer({
-        id: NOTES_LAYER_ID,
-        type: "circle",
-        source: NOTES_SOURCE_ID,
-        paint: {
-          "circle-radius": 7,
-          "circle-color": warningColor,
-          "circle-stroke-color": surfaceColor,
-          "circle-stroke-width": 2,
-        },
-      });
-    }
+    if (!map) return;
+    if (upsertNotesOverlay(map, data)) return;
+    const retry = () => {
+      upsertNotesOverlay(map, dataRef.current);
+    };
+    map.once("idle", retry);
+    return () => {
+      map.off("idle", retry);
+    };
   }, [map, notes]);
 
   useEffect(() => {
     if (!map) return;
     const ensureOnStyle = () => {
-      if (!map.isStyleLoaded()) return;
-      if (map.getSource(NOTES_SOURCE_ID)) return;
-      if (dataRef.current.features.length === 0) return;
-      const warningColor = cssToken("--color-warning", "hsl(38 92% 50%)");
-      const surfaceColor = cssToken("--color-surface", "#ffffff");
-      map.addSource(NOTES_SOURCE_ID, { type: "geojson", data: dataRef.current });
-      map.addLayer({
-        id: NOTES_LAYER_ID,
-        type: "circle",
-        source: NOTES_SOURCE_ID,
-        paint: {
-          "circle-radius": 7,
-          "circle-color": warningColor,
-          "circle-stroke-color": surfaceColor,
-          "circle-stroke-width": 2,
-        },
-      });
+      upsertNotesOverlay(map, dataRef.current);
     };
-    map.on("styledata", ensureOnStyle);
+    map.on("style.load", ensureOnStyle);
     return () => {
-      map.off("styledata", ensureOnStyle);
-      try {
-        if (map.getLayer(NOTES_LAYER_ID)) map.removeLayer(NOTES_LAYER_ID);
-        if (map.getSource(NOTES_SOURCE_ID)) map.removeSource(NOTES_SOURCE_ID);
-      } catch {
-        /* map already tearing down */
-      }
+      map.off("style.load", ensureOnStyle);
+      removeNotesOverlay(map);
     };
   }, [map]);
 }
@@ -133,7 +139,7 @@ export function useEditorCollab({
     countryId: selectedNation?.countryId ?? null,
     nationName: selectedNation?.name ?? null,
     reshaping,
-    enabled: true,
+    enabled: canEdit || !isWorldMode,
   });
 
   const { data: openNotes = EMPTY_NOTES } = api.geoEditor.listMapNotes.useQuery(

@@ -26,21 +26,38 @@ const SLIVER_KM2 = 5;
 
 const km2 = (g: Area | null | undefined) => (g ? area(toFeature(g)) / 1_000_000 : 0);
 const boxOf = (g: Area) => bbox(toFeature(g)) as Box;
+const boxesTouch = (a: Box, b: Box) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 export function shapeIssues(
   draft: Area,
   neighbours: readonly { featureId: string; name: string; geometry: Area }[]
 ): ShapeIssue[] {
   const issues: ShapeIssue[] = [];
+  const draftBox = boxOf(draft);
   const parts: Polygon[] =
     draft.type === "Polygon" ? [draft] : draft.coordinates.map((coordinates) => ({ type: "Polygon", coordinates }));
-  if (parts.some((p) => kinks(toFeature(p)).features.length > 0)) {
-    issues.push({ kind: "self-intersection", bbox: boxOf(draft) });
+  const hasKinks = parts.some((p) => {
+    try {
+      return kinks(toFeature(p)).features.length > 0;
+    } catch {
+      return true;
+    }
+  });
+  if (hasKinks) {
+    issues.push({ kind: "self-intersection", bbox: draftBox });
     return issues; // overlap maths on a crossed border is unreliable
   }
+  const draftFeat = toFeature(draft);
   for (const n of neighbours) {
-    const shared = intersect(featureCollection([toFeature(draft), toFeature(n.geometry)]))?.geometry;
-    if (shared && km2(shared) > OVERLAP_KM2) issues.push({ kind: "overlap", with: n.name, bbox: boxOf(shared) });
+    try {
+      if (!boxesTouch(draftBox, boxOf(n.geometry))) continue;
+      const shared = intersect(featureCollection([draftFeat, toFeature(n.geometry)]))?.geometry;
+      if (shared && km2(shared) > OVERLAP_KM2) {
+        issues.push({ kind: "overlap", with: n.name, bbox: boxOf(shared) });
+      }
+    } catch {
+      // Skip degenerate neighbour geometry rather than aborting draft validation.
+    }
   }
   if (parts.length > 1) {
     for (const p of parts) if (km2(p) < SLIVER_KM2) issues.push({ kind: "sliver", bbox: boxOf(p) });

@@ -5,7 +5,13 @@ import type { EditorFeature } from "~/hooks/useMapEditor";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { moveVertex, addVertex, removeVertex } from "~/lib/maps/border-editor";
 import type { VertexRef } from "~/lib/maps/border-editor";
-import { cascadeMoveVertex, vkey, type TopologyIndex } from "~/lib/maps/topology-engine";
+import {
+  buildTopologyIndex,
+  cascadeMoveRefs,
+  vkey,
+  type TopologyIndex,
+  type TopologyRef,
+} from "~/lib/maps/topology-engine";
 import { getSnapEnabled, getSnapTolerance } from "~/lib/maps/editor-prefs";
 import { getFeatureCoords, updateSnapGuide } from "../utils/map-helpers";
 import {
@@ -29,6 +35,8 @@ interface DragVertexState extends VertexRef {
   initialNeighbors: Map<string, Polygon | MultiPolygon>;
   initialChangedNeighborIds: Set<string>;
   initialTopology: TopologyIndex | null;
+  /** Neighbour vertices that shared this vertex at drag start (never welds unrelated vertices swept over mid-drag). */
+  partnerRefs: TopologyRef[];
   startScreenPoint: ScreenPoint;
   committed: boolean;
   lockedAxis: DragAxis | null;
@@ -98,33 +106,55 @@ const toVertexRef = (f: Pick<MapGeoJSONFeature, "properties" | "geometry">): Ver
 const isFormField = (target: EventTarget | null) =>
   ["INPUT", "TEXTAREA", "SELECT"].includes((target as HTMLElement | null)?.tagName ?? "");
 
-const snapDragTarget = (st: VertexEditState, l: VertexEditLatest, coords: [number, number]) =>
-  calculateSnapTarget({
+const snapDragTarget = (st: VertexEditState, l: VertexEditLatest, coords: [number, number]) => {
+  // Exclude neighbor features being cascaded alongside the dragged vertex so the pointer
+  // never magnetically glues onto its own cascaded partner vertex on the next frame.
+  const excludedPartnerIds =
+    st.drag && st.drag.partnerRefs.length > 0
+      ? new Set(st.drag.partnerRefs.map((r) => r.featureId))
+      : null;
+  const liveFeatures =
+    st.neighbors.size === 0 && !excludedPartnerIds
+      ? l.features
+      : l.features.flatMap((f) => {
+          if (excludedPartnerIds?.has(f.id)) return [];
+          const live = st.neighbors.get(f.id);
+          return [live ? { ...f, geometry: live } : f];
+        });
+  return calculateSnapTarget({
     coords,
     snapEnabled: l.snapEnabled ?? getSnapEnabled(),
     snapTolerance: l.snapTolerance ?? getSnapTolerance(),
     worldMapLayers: l.worldMapLayers,
     editorVisibleLayers: l.editorVisibleLayers,
     border: l.countryGeometry,
-    features: l.features,
+    features: liveFeatures,
     editingFeatureId: st.edit!.featureId,
     snapPointGuide: l.snapPoint,
   });
+};
 
-/** Moves the neighbours that share the dragged vertex along with it. */
-function cascadeNeighbors(
+function rebuildSessionTopology(st: VertexEditState) {
+  if (!st.edit) return;
+  const list: Array<{ id: string; geometry: Polygon | MultiPolygon }> = [
+    { id: st.edit.featureId, geometry: st.edit.currentGeometry },
+  ];
+  for (const [id, geometry] of st.neighbors) {
+    list.push({ id, geometry });
+  }
+  st.topology = buildTopologyIndex(list);
+}
+
+/** Moves the neighbours that shared the dragged vertex at drag-start along with it. */
+function cascadePartnerNeighbors(
   st: VertexEditState,
-  oldCoord: Position,
+  partnerRefs: readonly TopologyRef[],
   target: Position,
-  geometry: Polygon | MultiPolygon,
   queueCascadeVisual: UseVertexEditPointerProps["queueCascadeVisual"]
 ) {
-  const featureId = st.edit!.featureId;
-  const allGeoms = new Map(st.neighbors);
-  allGeoms.set(featureId, geometry);
-  const cascaded = cascadeMoveVertex(st.topology!, allGeoms, vkey(oldCoord), target);
+  if (partnerRefs.length === 0) return;
+  const cascaded = cascadeMoveRefs(st.neighbors, partnerRefs, target);
   for (const [fid, updatedGeom] of cascaded) {
-    if (fid === featureId) continue;
     st.neighbors.set(fid, updatedGeom);
     st.changedNeighborIds.add(fid);
     queueCascadeVisual(fid, updatedGeom);
@@ -148,6 +178,7 @@ export function useVertexEditPointer({
     if (!result) return;
     st.edit.currentGeometry = result;
     st.hovered = null;
+    rebuildSessionTopology(st);
     updateVertexEditVis();
   };
 
@@ -163,6 +194,10 @@ export function useVertexEditPointer({
 
     const beginDrag = (vertex: VertexRef, startScreenPoint: ScreenPoint, committed: boolean) => {
       cancelOverlapCheck(st);
+      const editingId = st.edit!.featureId;
+      const partnerRefs = (st.topology?.get(vkey(vertex.coord)) ?? []).filter(
+        (r) => r.featureId !== editingId
+      );
       st.drag = {
         ...vertex,
         originalCoord: [...vertex.coord],
@@ -170,6 +205,7 @@ export function useVertexEditPointer({
         initialNeighbors: new Map(st.neighbors),
         initialChangedNeighborIds: new Set(st.changedNeighborIds),
         initialTopology: st.topology && new Map(st.topology),
+        partnerRefs,
         startScreenPoint,
         committed,
         lockedAxis: null,
@@ -184,9 +220,13 @@ export function useVertexEditPointer({
 
     const onVertexMouseDown = (e: MapLayerMouseEvent) => {
       if (!st.edit) return;
+      if (e.originalEvent?.button !== undefined && e.originalEvent.button !== 0) return;
       e.preventDefault();
       const f = e.features?.[0];
-      if (f) beginDrag(toVertexRef(f), { x: e.point.x, y: e.point.y }, false);
+      if (!f) return;
+      // Alt-click removes a point, as in the drawing engine
+      if (e.originalEvent?.altKey) removeVertexAt(toVertexRef(f));
+      else beginDrag(toVertexRef(f), { x: e.point.x, y: e.point.y }, false);
     };
 
     const onMidpointClick = (e: MapLayerMouseEvent) => {
@@ -206,6 +246,7 @@ export function useVertexEditPointer({
         },
         midCoord
       );
+      rebuildSessionTopology(st);
       updateVertexEditVis();
     };
 
@@ -234,16 +275,21 @@ export function useVertexEditPointer({
         [e.lngLat.lng, e.lngLat.lat],
         drag.lockedAxis
       );
-      const { target, didSnap, origTarget } = snapDragTarget(st, latest.current, lockedCoords);
+      // Alt or Ctrl places the point freely
+      const ev = e.originalEvent;
+      const { target, didSnap, origTarget } =
+        ev.altKey || ev.ctrlKey || ev.metaKey
+          ? { target: lockedCoords, didSnap: false, origTarget: lockedCoords }
+          : snapDragTarget(st, latest.current, lockedCoords);
       updateSnapGuide(map, didSnap ? origTarget : null, didSnap ? target : null);
 
       const newGeo = moveVertex(st.edit.currentGeometry, drag, target);
       st.edit.currentGeometry = newGeo;
 
-      if (st.topology && drag.coord) {
-        cascadeNeighbors(st, drag.coord, target, newGeo, queueCascadeVisual);
-        st.drag = { ...drag, coord: target };
+      if (drag.partnerRefs.length > 0) {
+        cascadePartnerNeighbors(st, drag.partnerRefs, target, queueCascadeVisual);
       }
+      st.drag = { ...drag, coord: target };
 
       updateVertexEditVis(true);
       scheduleThrottledUpdate();
@@ -257,6 +303,7 @@ export function useVertexEditPointer({
 
     const flushPendingUpdate = () => {
       if (st.throttleTimer) clearTimeout(st.throttleTimer);
+      rebuildSessionTopology(st);
       updateVertexEditVis(false);
     };
 
@@ -271,12 +318,13 @@ export function useVertexEditPointer({
       }
     };
 
-    const onKeyDown = (e: KeyboardEvent) => {
+    const rollbackActiveDrag = (redraw = true) => {
+      move.cancel();
+      longPress.cancel();
       const drag = st.drag;
-      if (e.key !== "Escape" || !drag || !st.edit) return;
-      e.preventDefault();
+      if (!drag) return;
       st.drag = null;
-      if (drag.committed) {
+      if (drag.committed && st.edit) {
         st.edit.currentGeometry = drag.initialGeometry;
         for (const [id, geometry] of drag.initialNeighbors) {
           if (st.neighbors.get(id) !== geometry) queueCascadeVisual(id, geometry);
@@ -284,9 +332,19 @@ export function useVertexEditPointer({
         st.neighbors = drag.initialNeighbors;
         st.changedNeighborIds = drag.initialChangedNeighborIds;
         st.topology = drag.initialTopology;
-        updateVertexEditVis(false);
-        stopDragging();
+        if (redraw) updateVertexEditVis(false);
       }
+      stopDragging();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !st.drag || !st.edit) return;
+      e.preventDefault();
+      rollbackActiveDrag(true);
+    };
+
+    const onWindowBlur = () => {
+      if (st.drag) rollbackActiveDrag(true);
     };
 
     const onCanvasContextMenu = (ev: MouseEvent) => {
@@ -312,26 +370,38 @@ export function useVertexEditPointer({
       if (!hit) return;
 
       const vertex = toVertexRef(hit);
-      beginDrag(vertex, start, true);
+      beginDrag(vertex, start, false);
       map.dragPan.disable();
       longPress.arm(() => {
         if (!st.edit) return;
-        st.drag = null;
-        map.dragPan.enable();
+        rollbackActiveDrag(false);
         removeVertexAt(vertex);
       });
     };
 
     const onTouchMove = (e: TouchEvent) => {
       const touch = e.touches[0];
-      if (!st.drag || !st.edit || !touch) return;
+      const drag = st.drag;
+      if (!drag || !st.edit || !touch) return;
 
       const point = canvasPoint(canvas, touch.clientX, touch.clientY);
       longPress.move(point);
 
+      if (!drag.committed) {
+        if (!exceedsHysteresis(drag.startScreenPoint, point)) {
+          e.preventDefault();
+          return;
+        }
+        drag.committed = true;
+      }
+
       const lngLat = map.unproject([point.x, point.y]);
       const { target } = snapDragTarget(st, latest.current, [lngLat.lng, lngLat.lat]);
-      st.edit.currentGeometry = moveVertex(st.edit.currentGeometry, st.drag, target);
+      st.edit.currentGeometry = moveVertex(st.edit.currentGeometry, drag, target);
+      if (drag.partnerRefs.length > 0) {
+        cascadePartnerNeighbors(st, drag.partnerRefs, target, queueCascadeVisual);
+      }
+      st.drag = { ...drag, coord: target };
       updateVertexEditVis(true);
       scheduleThrottledUpdate();
       e.preventDefault();
@@ -339,10 +409,11 @@ export function useVertexEditPointer({
 
     const onTouchEnd = () => {
       longPress.end();
-      if (st.drag) {
+      const drag = st.drag;
+      if (drag) {
         st.drag = null;
-        map.dragPan.enable();
-        flushPendingUpdate();
+        stopDragging();
+        if (drag.committed) flushPendingUpdate();
       }
     };
 
@@ -352,7 +423,7 @@ export function useVertexEditPointer({
     listeners.onDom(canvas, "contextmenu", onCanvasContextMenu);
     listeners.onLayer("mouseenter", VERTEX_LAYER, (e) => {
       if (!st.edit || st.drag) return;
-      setCursor("grab");
+      setCursor("pointer");
       const f = e.features?.[0];
       if (f) st.hovered = toVertexRef(f);
     });
@@ -362,19 +433,24 @@ export function useVertexEditPointer({
       st.hovered = null;
     });
     listeners.onLayer("mouseenter", MIDPOINT_LAYER, () => {
-      if (st.edit) setCursor("copy");
+      if (st.edit) setCursor("pointer");
     });
     listeners.onLayer("mouseleave", MIDPOINT_LAYER, () => {
       if (st.edit && !st.drag) setCursor("");
     });
-    // Window-scoped so a release or Escape outside the canvas still ends the drag.
+    // Window-scoped so a release, Escape, or window blur outside the canvas still ends the drag.
     listeners.onDom(window, "mouseup", onMouseUp);
     listeners.onDom(window, "keydown", onKeyDown);
-    listeners.onTouch(canvas, { start: onTouchStart, move: onTouchMove, end: onTouchEnd });
+    listeners.onDom(window, "blur", onWindowBlur);
+    listeners.onTouch(canvas, {
+      start: onTouchStart,
+      move: onTouchMove,
+      end: onTouchEnd,
+      cancel: () => rollbackActiveDrag(true),
+    });
 
     return () => {
-      move.cancel();
-      longPress.cancel();
+      rollbackActiveDrag(false);
       listeners.dispose();
     };
   }, [

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useMapEditor } from "~/hooks/useMapEditor";
 import { useMapData } from "~/hooks/useMapData";
 import { useMapLiveSync } from "~/hooks/useMapLiveSync";
@@ -13,7 +13,7 @@ import type { MapLayerType } from "~/lib/maps/map-config";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { EditorMode } from "~/hooks/map-editor/editor-types";
-import { useEditorDraft } from "./useEditorDraft";
+import { clearEditorDraft, useEditorDraft } from "./useEditorDraft";
 import { useBorderDraftPrompt } from "./useBorderDraftPrompt";
 import {
   useAutoSelectLinkedFeature,
@@ -146,8 +146,6 @@ export function useMapEditorOverlayState({
     mapSelectedCountry,
     featureList: geo.featureList,
     setMapSelectedCountry,
-    mapRef,
-    editorMap: sharedWorldMap,
   });
 
   // Set by EditorMap while a region reshape has moves that are not saved yet.
@@ -171,10 +169,31 @@ export function useMapEditorOverlayState({
     }
   }, [hasUnsavedChanges, onExit]);
 
-  const handleMapSelect = useCallback((country: SelectedCountry | null) => {
-    setMapSelectedCountry(country);
-    setActiveCountryId(country?.countryId ?? null);
-  }, []);
+  const prevCountryKeyRef = useRef<string | null>(null);
+  const prevCountryIdRef = useRef<string | null>(activeCountryId);
+  const { resetForm, clearMultiSelect, cancelRouteEdit } = editor;
+  const { setSelectedRouteId } = selection;
+  const handleMapSelect = useCallback(
+    (country: SelectedCountry | null) => {
+      const nextKey = country ? `${country.featureId}:${country.countryId ?? ""}` : null;
+      const nextCountryId = country?.countryId ?? null;
+      if (nextKey !== prevCountryKeyRef.current) {
+        if (prevCountryIdRef.current && prevCountryIdRef.current !== nextCountryId) {
+          clearEditorDraft(prevCountryIdRef.current);
+        }
+        prevCountryKeyRef.current = nextKey;
+        prevCountryIdRef.current = nextCountryId;
+        resetForm();
+        clearMultiSelect();
+        cancelRouteEdit();
+        setSelectedRouteId(null);
+        setVertexEditDirty(false);
+      }
+      setMapSelectedCountry(country);
+      setActiveCountryId(nextCountryId);
+    },
+    [resetForm, clearMultiSelect, cancelRouteEdit, setSelectedRouteId]
+  );
 
   const { handleLinkFeature, wikiScanner } = useWikiLinking(editor, activeCountryId);
 

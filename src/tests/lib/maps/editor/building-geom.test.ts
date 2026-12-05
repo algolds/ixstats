@@ -1,8 +1,9 @@
-import type { Polygon } from "geojson";
+import type { LineString, Polygon } from "geojson";
 import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import {
   applyCoastlineEdit,
   subtractArea,
+  subtractLineFromArea,
   generateTerrainBandsInArea,
   snapPolygonToNeighborsAndCoast,
   transformAreaPoint,
@@ -106,5 +107,33 @@ describe("Batch 3 geometry helpers", () => {
 
     const [westWrapLng] = transformAreaPoint(-175, -15, [-175, -15], { translateLng: -10 });
     expect(westWrapLng).toBeCloseTo(175, 5);
+  });
+
+  it("preserves exact reference identity when subtractArea / subtractLineFromArea overlap only by bounding box", () => {
+    // L-shaped polygon whose bbox [0,0,10,10] encloses the small cut at [6,6,9,9] without touching it
+    const lShape: Polygon = {
+      type: "Polygon",
+      coordinates: [[[0, 0], [10, 0], [10, 3], [3, 3], [3, 10], [0, 10], [0, 0]]],
+    };
+    const disjointCut = rect(6, 6, 9, 9);
+    expect(subtractArea(lShape, disjointCut)).toBe(lShape);
+
+    // Line running through the empty notch of the L-shape: bbox overlaps lShape, no vertex enters it
+    const disjointLine: LineString = {
+      type: "LineString",
+      coordinates: [[5, 5], [8, 8], [9, 6]],
+    };
+    expect(subtractLineFromArea(disjointLine, lShape)).toBe(disjointLine);
+
+    // Chord with both endpoints outside a square that cuts straight through it is split cleanly
+    const box = rect(2, 2, 6, 6);
+    const chord: LineString = { type: "LineString", coordinates: [[0, 4], [8, 4]] };
+    const cutChord = subtractLineFromArea(chord, box);
+    expect(cutChord?.type).toBe("MultiLineString");
+    if (cutChord?.type === "MultiLineString") {
+      expect(cutChord.coordinates).toHaveLength(2);
+      expect(cutChord.coordinates[0]![1]![0]).toBeCloseTo(2, 5);
+      expect(cutChord.coordinates[1]![0]![0]).toBeCloseTo(6, 5);
+    }
   });
 });

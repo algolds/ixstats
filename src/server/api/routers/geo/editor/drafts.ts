@@ -14,6 +14,7 @@ import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api
 import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
 import { resolveSourceRealmIdForDraft } from "~/server/modules/maps/map-draft-guard";
 import {
+  DraftPublishPermissionError,
   compareDraftToLive,
   createDraft,
   discardDraft,
@@ -64,8 +65,14 @@ export const geoEditorDraftsRouter = createTRPCRouter({
 
   /** Lists open drafts for the realm (realm map editors only). */
   listDrafts: protectedProcedure.input(realmScopeInput).query(async ({ ctx, input }) => {
-    const sourceRealmId = await liveEditableRealmId(ctx as EditorCtx, input.realm);
-    const items = await listDrafts(ctx.db, sourceRealmId);
+    const c = ctx as EditorCtx;
+    const sourceRealmId = await liveEditableRealmId(c, input.realm);
+    const userId = c.auth?.userId ?? c.user?.clerkUserId ?? null;
+    const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+    const [access, items] = await Promise.all([
+      realmMapAccess(ctx.db, actor, sourceRealmId),
+      listDrafts(ctx.db, sourceRealmId),
+    ]);
     const users =
       items.length === 0
         ? []
@@ -76,7 +83,15 @@ export const geoEditorDraftsRouter = createTRPCRouter({
     const nameOf = new Map(
       users.map((u) => [u.clerkUserId, u.forumUsername ?? u.country?.name ?? "Admin"])
     );
-    return items.map((d) => ({ ...d, byName: nameOf.get(d.createdBy) ?? "Admin" }));
+    return items.map(({ createdBy, previewToken, previewUserIds, ...rest }) => {
+      const canManagePreview = access.isFounder || (userId !== null && createdBy === userId);
+      return {
+        ...rest,
+        previewToken: canManagePreview ? previewToken : null,
+        previewUserIds: canManagePreview ? previewUserIds : [],
+        byName: nameOf.get(createdBy) ?? "Admin",
+      };
+    });
   }),
 
   /** Creates a new named private draft copied from the live realm map. */
@@ -87,7 +102,13 @@ export const geoEditorDraftsRouter = createTRPCRouter({
       const sourceRealmId = await liveEditableRealmId(c, input.realm);
       const userId = requireClerkId(c);
       try {
-        return await createDraft(ctx.db, sourceRealmId, userId, input.name);
+        const { createdBy: _createdBy, ...draft } = await createDraft(
+          ctx.db,
+          sourceRealmId,
+          userId,
+          input.name
+        );
+        return draft;
       } catch (e) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -129,49 +150,24 @@ export const geoEditorDraftsRouter = createTRPCRouter({
       const userId = requireClerkId(c);
       const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
       const access = await realmMapAccess(ctx.db, actor, sourceRealmId);
-      const missingCoastline = !access.isFounder && !access.mapPowers?.map_coastline;
-      const missingDeleteShape = !access.isFounder && !access.mapPowers?.map_delete_shape;
-      if (missingCoastline || missingDeleteShape) {
-        const preview = await previewDraftMerge(ctx.db, input.draftId, sourceRealmId);
-        if (!preview) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
-        const appliedItems = [
-          ...preview.plan.cleanChanges,
-          ...preview.plan.conflicts.filter((cf) => input.resolutions[cf.key] === "draft"),
-        ];
-        if (
-          missingCoastline &&
-          appliedItems.some((item) => item.layerType === "background" || item.layerType === "altitudes")
-        ) {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: 'You need the "Edit coastlines & islands" permission from the realm founder to publish landmass or elevation changes',
-          });
-        }
-        if (
-          missingDeleteShape &&
-          appliedItems.some((item) => {
-            if (item.kind !== "nation") return false;
-            return "status" in item ? item.status === "removed" : item.draftStatus === "removed";
-          })
-        ) {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: 'You need the "Delete nation shapes" permission from the realm founder to publish deleted nation shapes',
-          });
-        }
-      }
+      const canEditCoastline = access.isFounder || Boolean(access.mapPowers?.map_coastline);
+      const canDeleteShape = access.isFounder || Boolean(access.mapPowers?.map_delete_shape);
       try {
         const result = await publishDraft(
           ctx.db,
           input.draftId,
           sourceRealmId,
           userId,
-          input.resolutions
+          input.resolutions,
+          { canEditCoastline, canDeleteShape }
         );
         if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
         return result;
       } catch (e) {
         if (e instanceof TRPCError) throw e;
+        if (e instanceof DraftPublishPermissionError) {
+          throw new TRPCError({ code: "FORBIDDEN", message: e.message });
+        }
         throw new TRPCError({
           code: "CONFLICT",
           message: e instanceof Error ? e.message : "Could not publish draft",
@@ -218,7 +214,25 @@ export const geoEditorDraftsRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const sourceRealmId = await liveEditableRealmId(ctx as EditorCtx, input.realm);
+      const c = ctx as EditorCtx;
+      const sourceRealmId = await liveEditableRealmId(c, input.realm);
+      const userId = requireClerkId(c);
+      const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+      const access = await realmMapAccess(ctx.db, actor, sourceRealmId);
+      if (!access.isFounder && typeof ctx.db.mapDraft?.findFirst === "function") {
+        const existing = await ctx.db.mapDraft.findFirst({
+          where: { id: input.draftId, sourceRealmId, status: "open" },
+          select: { createdBy: true },
+        });
+        if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Draft not found" });
+        if (existing.createdBy !== userId) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+              "Only the realm founder or the editor who created this draft can change its preview sharing",
+          });
+        }
+      }
       const updated = await updateDraftPreview(ctx.db, input.draftId, sourceRealmId, {
         scope: input.scope,
         userIds: input.userIds,

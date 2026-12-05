@@ -272,7 +272,145 @@ describe("geoEditor router security & granular power gates", () => {
         realm: "eurth-draft-1",
         featureId: "f1",
       })
-    ).rejects.toThrow(/archived|preview-only/i);
+    ).rejects.toThrow(/not found|archived|preview-only/i);
+
+    // Explicit unknown realm slug throws NOT_FOUND rather than falling back to Ixnay
+    const missingDb = makeDb(activeRealm);
+    missingDb.realm.findUnique.mockResolvedValue(null as never);
+    await expect(
+      createCallerFactory(geoEditorBordersRouter)(makeCtx(missingDb)).startBorderEditSession({
+        realm: "no-such-realm",
+        featureId: "f1",
+      })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("rejects out-of-bounds or empty GeoJSON on border mutations and enforces granular transform/revert/draft-preview gates", async () => {
+    realmMapAccessMock.mockResolvedValue({
+      canEdit: true,
+      isFounder: false,
+      mapPowers: {
+        map_import: false,
+        map_revert: true,
+        map_approve: false,
+        map_generate: false,
+        map_coastline: false,
+        map_delete_shape: false,
+        map_restore_checkpoint: false,
+      },
+      reason: null,
+    });
+    const db = makeDb(activeRealm);
+
+    // +360° longitude and empty coordinates rejected by Zod before PostGIS
+    await expect(
+      createCallerFactory(geoEditorBordersRouter)(makeCtx(db)).submitBorderEdit({
+        realm: "eurth",
+        featureId: "f1",
+        editSubtype: "vertex_edit",
+        proposedGeometry: {
+          type: "Polygon",
+          coordinates: [[[360, 0], [361, 0], [361, 1], [360, 0]]],
+        },
+      })
+    ).rejects.toThrow(/WGS84|bounds/i);
+
+    await expect(
+      createCallerFactory(geoEditorBordersRouter)(makeCtx(db)).repairBorderGeometry({
+        geometry: { type: "Polygon", coordinates: [] },
+      })
+    ).rejects.toThrow();
+
+    // transformArea with includeLandAndTerrain=true requires map_coastline
+    await expect(
+      createCallerFactory(geoEditorBuildingRouter)(makeCtx(db)).transformArea({
+        realm: "eurth",
+        featureIds: ["f1"],
+        translateLng: 1,
+        includeLandAndTerrain: true,
+      })
+    ).rejects.toThrow(/coastline/i);
+
+    // revertMapChange blocks coastline/checkpoint/delete-shape reverts for officers lacking those powers
+    db.mapChangeLog.findFirst.mockResolvedValueOnce({
+      id: "chg_coast",
+      realmId: activeRealm.id,
+      countryId: null,
+      kind: "coastline",
+      summary: "Grew coastline",
+      userId: "clerk_u_user",
+      createdAt: new Date(),
+      revertedAt: null,
+      features: [],
+      before: {},
+      after: {},
+    } as never);
+    await expect(
+      createCallerFactory(geoEditorHistoryRouter)(makeCtx(db)).revertMapChange({
+        realm: "eurth",
+        entryId: "chg_coast",
+      })
+    ).rejects.toThrow(/coastline/i);
+
+    db.mapChangeLog.findFirst.mockResolvedValueOnce({
+      id: "chg_cp",
+      realmId: activeRealm.id,
+      countryId: null,
+      kind: "checkpoint-restored",
+      summary: "Restored checkpoint",
+      userId: "clerk_u_user",
+      createdAt: new Date(),
+      revertedAt: null,
+      features: [],
+      before: {},
+      after: {},
+    } as never);
+    await expect(
+      createCallerFactory(geoEditorHistoryRouter)(makeCtx(db)).revertMapChange({
+        realm: "eurth",
+        entryId: "chg_cp",
+      })
+    ).rejects.toThrow(/checkpoint/i);
+
+    // updateDraftPreview rejects non-creator non-founder officers
+    const draftDb = {
+      ...db,
+      mapDraft: {
+        findUnique: jest.fn(async () => null),
+        findFirst: jest.fn(async () => ({ createdBy: "clerk_other_officer" })),
+      },
+    };
+    await expect(
+      createCallerFactory(geoEditorDraftsRouter)(makeCtx(draftDb)).updateDraftPreview({
+        realm: "eurth",
+        draftId: "d_1",
+        scope: "realm",
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    // mapHistory omits raw Clerk userId from returned items
+    db.mapChangeLog.findMany.mockResolvedValueOnce([
+      {
+        id: "chg_hist",
+        userId: "clerk_secret_123",
+        countryId: "c1",
+        kind: "shape",
+        summary: "Edited border",
+        groupId: null,
+        createdAt: new Date(),
+        revertedAt: null,
+      },
+    ] as never);
+    const histDb = {
+      ...db,
+      user: { findMany: jest.fn(async () => [{ clerkUserId: "clerk_secret_123", forumUsername: "Alice", country: null }]) },
+    };
+    const hist = await createCallerFactory(geoEditorHistoryRouter)(makeCtx(histDb)).mapHistory({
+      realm: "eurth",
+    });
+    expect(hist.items).toHaveLength(1);
+    expect(hist.items[0]?.byName).toBe("Alice");
+    expect("userId" in (hist.items[0] as Record<string, unknown>)).toBe(false);
   });
 });
 

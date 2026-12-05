@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { MoreHoriz } from "iconoir-react";
@@ -41,6 +41,7 @@ import type { Polygon, MultiPolygon } from "geojson";
 
 interface NationInspectorProps {
   state: MapEditorOverlayReturnState;
+  map?: import("maplibre-gl").Map | null;
   nation: SelectedCountry;
   onEditShape: () => void;
   onFlyTo: (lng: number, lat: number) => void;
@@ -48,8 +49,13 @@ interface NationInspectorProps {
   requestRealm: string | null;
   canApproveRequests: boolean;
   onOpenRequest: (requestId: string) => void;
+  onReverted?: () => void;
   /** A right-click's ask: the control to open as this inspector mounts */
   intent?: NationAction | null;
+  /** Monotonic counter identifying each right-click intent trigger */
+  intentSeq?: number;
+  /** Clears the one-shot right-click intent once consumed so remounts do not replay it */
+  onConsumeIntent?: () => void;
 }
 
 /** Opens the colour input's picker (needs the right-click's user activation), else focuses it. */
@@ -69,13 +75,17 @@ const area = (km2: number | null | undefined) =>
 /** A selected nation: who it is and what you can do with it first, details in sections below. */
 export function NationInspector({
   state,
+  map,
   nation,
   onEditShape,
   onFlyTo,
   requestRealm,
   canApproveRequests,
   onOpenRequest,
+  onReverted,
   intent = null,
+  intentSeq = 0,
+  onConsumeIntent,
 }: NationInspectorProps) {
   const router = useRouter();
   const realm = useMapRealm();
@@ -84,17 +94,34 @@ export function NationInspector({
   const utils = api.useUtils();
   const [generatorOpen, setGeneratorOpen] = useState(intent === "generate");
   const [deleteOpen, setDeleteOpen] = useState(intent === "delete");
-  const editShapeOnMount = useEffectEvent(() => {
+  const [linkOpenSeq, setLinkOpenSeq] = useState(intent === "link" ? intentSeq || 1 : 0);
+  const [handledIntentSeq, setHandledIntentSeq] = useState(intent ? intentSeq : 0);
+  const colorInputRef = useRef<HTMLInputElement>(null);
+
+  if (intent && intentSeq !== handledIntentSeq) {
+    setHandledIntentSeq(intentSeq);
+    if (intent === "generate") setGeneratorOpen(true);
+    else if (intent === "delete") setDeleteOpen(true);
+    else if (intent === "link") setLinkOpenSeq(intentSeq || 1);
+  }
+
+  const runIntentSideEffect = useEffectEvent(() => {
+    if (!intent) return;
     if (intent === "edit-shape") onEditShape();
+    else if (intent === "recolour") openColourPicker(colorInputRef.current);
+    onConsumeIntent?.();
   });
-  useEffect(() => editShapeOnMount(), []);
+  useEffect(() => {
+    if (!intent) return;
+    runIntentSideEffect();
+  }, [intent, intentSeq]);
   const [pickedColor, setPickedColor] = useState<string | null>(null);
   const { editor, featureDetails, updatePropertiesMutation, isAdmin } = state;
   const { data: syncedIdentity } = api.geoEditor.getNationIdentity.useQuery({
     realm,
     featureId: nation.featureId,
   });
-  const canDeleteShape = display?.mapPowers ? display.mapPowers.map_delete_shape : true;
+  const canDeleteShape = Boolean(display?.mapPowers?.map_delete_shape);
   const name = syncedIdentity?.name || state.selectedCountryName || nation.displayName;
   const claimed = !!nation.countryId;
   const regionCount = editor.allFeatures.filter((f) => f.type === "subdivision").length;
@@ -181,7 +208,7 @@ export function NationInspector({
       </div>
 
       <DeleteNationShapeDialog
-        open={deleteOpen}
+        open={deleteOpen && canDeleteShape}
         onOpenChange={setDeleteOpen}
         realm={realm}
         featureId={nation.featureId}
@@ -194,7 +221,7 @@ export function NationInspector({
           <ProvinceGeneratorPanel
             countryGeometry={(editor.countryGeo?.geometry as Polygon | MultiPolygon | null) ?? null}
             countryId={nation.countryId ?? ""}
-            map={state.mapInstance}
+            map={map ?? state.mapInstance}
             onClose={() => setGeneratorOpen(false)}
           />
         </div>
@@ -257,7 +284,10 @@ export function NationInspector({
           <div className="flex items-center gap-2">
             <input
               id="nation-map-color"
-              ref={intent === "recolour" ? openColourPicker : undefined}
+              ref={(el) => {
+                colorInputRef.current = el;
+                if (el && intent === "recolour") openColourPicker(el);
+              }}
               type="color"
               aria-label="Map colour"
               value={currentFill}
@@ -280,7 +310,8 @@ export function NationInspector({
           </div>
         </div>
         <NationField
-          defaultOpen={intent === "link"}
+          key={linkOpenSeq}
+          defaultOpen={linkOpenSeq > 0}
           value={linked ? { id: linked.id, name: linked.name } : null}
           nations={(state.countries ?? []).map((c) => ({ id: c.id, name: c.name }))}
           busy={state.assignMutation.isPending || state.createCountryFromShapePending}
@@ -306,6 +337,7 @@ export function NationInspector({
         requestRealm={requestRealm}
         canApprove={canApproveRequests}
         onOpenRequest={onOpenRequest}
+        onReverted={onReverted}
       />
 
       {claimed && (

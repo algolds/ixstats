@@ -31,6 +31,7 @@ import {
   WRITE_BATCH_SIZE,
   createMapLayersBatched,
   deleteMapLayersBatched,
+  fetchMapLayersInEnvelope,
   geometryMetrics,
   isLinear,
   isPolygonal,
@@ -69,22 +70,11 @@ export async function applyContinentPatch(
   if (input.includeRivers ?? input.mode === "new-continent") targetClipTypes.push("rivers");
   if (input.includeLakes ?? input.mode === "new-continent") targetClipTypes.push("lakes");
 
+  const queryGeoms = sketchedPoly ? [area, sketchedPoly] : [area];
   const [landRows, politicalRows, existingPhysical] = await Promise.all([
-    db.mapLayer.findMany({
-      where: { realmId, layerType: "background", isActive: true },
-      select: { id: true, geometry: true },
-      take: 10_000,
-    }),
-    db.mapLayer.findMany({
-      where: { realmId, layerType: "political", isActive: true },
-      select: { id: true, featureId: true, displayName: true, countryId: true, geometry: true },
-      take: 5000,
-    }),
-    db.mapLayer.findMany({
-      where: { realmId, layerType: { in: targetClipTypes }, isActive: true },
-      select: { id: true, layerType: true, geometry: true },
-      take: 50_000,
-    }),
+    fetchMapLayersInEnvelope(db, realmId, ["background"], queryGeoms, { limit: 10_000 }),
+    fetchMapLayersInEnvelope(db, realmId, ["political"], queryGeoms, { limit: 5_000 }),
+    fetchMapLayersInEnvelope(db, realmId, targetClipTypes, queryGeoms, { limit: 50_000 }),
   ]);
 
   // Claimed-nation non-overlap guard for new-continent mode: never overwrite or overlap an active player nation.
@@ -303,10 +293,12 @@ export async function applyContinentPatch(
   const inDraft = await isDraftRealm(db, realmId).catch(() => false);
   await invalidateRealmMap(db, realmId);
   if (!inDraft) broadcastMapUpdate("bulk", undefined, realmId);
-  const terrain = await queueTerrainRebuild(db, realmId, userId).catch(() => ({
-    queued: false,
-    jobId: null,
-  }));
+  const terrain = inDraft
+    ? { queued: false, jobId: null }
+    : await queueTerrainRebuild(db, realmId, userId).catch(() => ({
+        queued: false,
+        jobId: null,
+      }));
 
   return {
     changeId,

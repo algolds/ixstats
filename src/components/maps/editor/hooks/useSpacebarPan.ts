@@ -24,18 +24,24 @@ export function useSpacebarPan(
         setCursor("grab");
       }
     };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (isSpace(e) && activeRef.current) {
+    const release = () => {
+      if (activeRef.current) {
         activeRef.current = false;
         setCursor("");
       }
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (isSpace(e)) release();
+    };
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", release);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", release);
+      release();
     };
   }, [mapRef]);
 

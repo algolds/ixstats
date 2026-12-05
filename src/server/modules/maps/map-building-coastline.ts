@@ -5,6 +5,7 @@
  *   (recomputing `Subdivision.areaSqKm`) while preserving stranded places for Needs Attention.
  */
 import { randomBytes } from "crypto";
+import { TRPCError } from "@trpc/server";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
@@ -29,6 +30,7 @@ import {
   createMapLayersBatched,
   deleteMapLayersBatched,
   deleteSubdivisionsBatched,
+  fetchMapLayersInEnvelope,
   geometryMetrics,
   isLinear,
   isPolygonal,
@@ -54,31 +56,26 @@ export async function editRealmCoastline(
   db: PrismaClient,
   realmId: string,
   userId: string,
-  input: { operation: CoastlineOperation; geometry: Polygonal }
+  input: { operation: CoastlineOperation; geometry: Polygonal },
+  options?: { canDeleteShape?: boolean }
 ) {
   const editGeom = cleanPolygonGeometry(input.geometry);
   if (!isPolygonal(editGeom)) throw new Error("Coastline edit shape is not a valid polygon");
 
   const shouldClip = input.operation === "cut" || input.operation === "remove-island";
-  const [landRows, politicalRows, physicalRows] = await Promise.all([
-    db.mapLayer.findMany({
-      where: { realmId, layerType: "background", isActive: true },
-      select: { id: true, featureId: true, geometry: true },
-      take: 10_000,
-    }),
+  const [landRows, anyLandRow, politicalRows, physicalRows] = await Promise.all([
+    fetchMapLayersInEnvelope(db, realmId, ["background"], [editGeom], { limit: 10_000 }),
     shouldClip
-      ? db.mapLayer.findMany({
-          where: { realmId, layerType: "political", isActive: true },
-          select: { id: true, featureId: true, countryId: true, geometry: true },
-          take: 5000,
+      ? db.mapLayer.findFirst({
+          where: { realmId, layerType: "background", isActive: true },
+          select: { id: true },
         })
+      : Promise.resolve({ id: "unused" }),
+    shouldClip
+      ? fetchMapLayersInEnvelope(db, realmId, ["political"], [editGeom], { limit: 5_000 })
       : Promise.resolve([]),
     shouldClip
-      ? db.mapLayer.findMany({
-          where: { realmId, layerType: { in: PHYSICAL_CUT_LAYERS }, isActive: true },
-          select: { id: true, layerType: true, geometry: true },
-          take: 50_000,
-        })
+      ? fetchMapLayersInEnvelope(db, realmId, PHYSICAL_CUT_LAYERS, [editGeom], { limit: 50_000 })
       : Promise.resolve([]),
   ]);
 
@@ -86,7 +83,7 @@ export async function editRealmCoastline(
     isPolygonal(r.geometry) ? [{ id: r.id, geometry: r.geometry }] : []
   );
 
-  if (shouldClip && landFeatures.length === 0) {
+  if (shouldClip && landFeatures.length === 0 && !anyLandRow) {
     throw new Error("This realm has no land layer to cut from");
   }
   const coastResult = applyCoastlineEdit(landFeatures, editGeom, input.operation, {
@@ -127,6 +124,14 @@ export async function editRealmCoastline(
         if (p.countryId) countryIdsForClip.add(p.countryId);
       }
     }
+  }
+
+  if (options?.canDeleteShape === false && clippedPolitical.some((p) => p.geometry === null)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message:
+        'You need the "Delete nation shapes" permission from the realm founder to erase an entire nation shape with a coastline cut',
+    });
   }
 
   const inDraft = await isDraftRealm(db, realmId);
@@ -374,10 +379,12 @@ export async function editRealmCoastline(
     });
   }
   await invalidateRealmMap(db, realmId);
-  const terrain = await queueTerrainRebuild(db, realmId, userId).catch(() => ({
-    queued: false,
-    jobId: null,
-  }));
+  const terrain = inDraft
+    ? { queued: false, jobId: null }
+    : await queueTerrainRebuild(db, realmId, userId).catch(() => ({
+        queued: false,
+        jobId: null,
+      }));
 
   return {
     changeId,

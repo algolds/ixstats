@@ -3,25 +3,25 @@
  */
 import { randomBytes } from "crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import type { Feature } from "geojson";
-import { difference as turfDifference } from "@turf/difference";
-import { featureCollection } from "@turf/helpers";
 import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
 import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
 import {
   bboxesOverlap,
   generateTerrainBandsInArea,
+  subtractArea,
   unionPolygons,
   type LocalTerrainOptions,
   type Polygonal,
 } from "~/lib/maps/editor/building-geom";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
+import { isDraftRealm } from "./map-draft-guard";
 import { LONG_TX, snapshotRows, type RowRef } from "./map-change-log";
 import {
   WRITE_BATCH_SIZE,
   createMapLayersBatched,
   deleteMapLayersBatched,
+  fetchMapLayersInEnvelope,
   geometryMetrics,
   isPolygonal,
   queueTerrainRebuild,
@@ -44,16 +44,8 @@ export async function generateTerrainInArea(
   if (!isPolygonal(area)) throw new Error("Terrain area is not a valid polygon");
 
   const [landRows, existingAltitudes] = await Promise.all([
-    db.mapLayer.findMany({
-      where: { realmId, layerType: "background", isActive: true },
-      select: { geometry: true },
-      take: 10_000,
-    }),
-    db.mapLayer.findMany({
-      where: { realmId, layerType: "altitudes", isActive: true },
-      select: { id: true, geometry: true },
-      take: 50_000,
-    }),
+    fetchMapLayersInEnvelope(db, realmId, ["background"], [area], { limit: 10_000 }),
+    fetchMapLayersInEnvelope(db, realmId, ["altitudes"], [area], { limit: 50_000 }),
   ]);
   const landGeoms = landRows.flatMap((r) =>
     isPolygonal(r.geometry) && bboxesOverlap(r.geometry, area) ? [r.geometry] : []
@@ -63,24 +55,12 @@ export async function generateTerrainInArea(
   const bands = generateTerrainBandsInArea(area, { ...input, landMask });
   if (bands.length === 0) throw new Error("Drawn area has no land inside it to generate terrain");
 
-  const areaFeat: Feature<Polygonal> = { type: "Feature", properties: {}, geometry: area };
   const clippedExisting: Array<{ id: string; geometry: Polygonal | null }> = [];
   for (const row of existingAltitudes) {
-    if (!isPolygonal(row.geometry) || !bboxesOverlap(row.geometry, area)) continue;
-    try {
-      const diff = turfDifference(
-        featureCollection([
-          { type: "Feature", properties: {}, geometry: row.geometry },
-          areaFeat,
-        ])
-      );
-      const cleaned = diff?.geometry ? cleanPolygonGeometry(diff.geometry) : null;
-      const nextGeom = isPolygonal(cleaned) ? cleaned : null;
-      if (JSON.stringify(nextGeom) !== JSON.stringify(row.geometry)) {
-        clippedExisting.push({ id: row.id, geometry: nextGeom });
-      }
-    } catch {
-      // Leave untouched if geometry cannot be differenced cleanly
+    if (!isPolygonal(row.geometry)) continue;
+    const nextGeom = subtractArea(row.geometry, area);
+    if (nextGeom !== row.geometry) {
+      clippedExisting.push({ id: row.id, geometry: nextGeom });
     }
   }
 
@@ -153,11 +133,14 @@ export async function generateTerrainInArea(
     return log.id;
   }, LONG_TX);
 
+  const inDraft = await isDraftRealm(db, realmId).catch(() => false);
   await invalidateRealmMap(db, realmId);
-  const terrain = await queueTerrainRebuild(db, realmId, userId).catch(() => ({
-    queued: false,
-    jobId: null,
-  }));
+  const terrain = inDraft
+    ? { queued: false, jobId: null }
+    : await queueTerrainRebuild(db, realmId, userId).catch(() => ({
+        queued: false,
+        jobId: null,
+      }));
 
   return {
     changeId,

@@ -49,6 +49,7 @@ interface WorldBuildingSheetProps {
   drafts?: BuildingFormDrafts;
   onDraftsChange?: (next: BuildingFormDrafts) => void;
   onStartSketch: (req: SketchRequest) => void;
+  onStartTransform?: () => void;
   onResizeQuick?: (radiusKm: number) => void;
   onClearSketch: () => void;
   trace: TraceImageState | null;
@@ -142,7 +143,15 @@ function WorldBuildingBody(props: Omit<WorldBuildingSheetProps, "open">) {
         />
       )}
       {tab === "transform" && (
-        <TransformAreaTab realm={props.realm} nations={props.nations} onDone={finish} />
+        <TransformAreaTab
+          realm={props.realm}
+          canEditCoastline={props.canEditCoastline}
+          nations={props.nations}
+          draft={drafts?.transform}
+          onDraftChange={drafts ? (next) => updateDraft("transform", next) : undefined}
+          onStartTransform={props.onStartTransform}
+          onDone={finish}
+        />
       )}
       {tab === "terrain" && (
         <TerrainAreaTab

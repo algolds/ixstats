@@ -230,7 +230,7 @@ export async function mergeCountryShapes(
   );
 
   const {
-    mergeGeometries,
+    mergePolygonList,
     calculateArea: flatArea,
     calculateCentroid,
     calculateBBox,
@@ -238,10 +238,8 @@ export async function mergeCountryShapes(
   const radiusKm = await realmRadiusKmById(db, realmId);
   const calculateArea = (g: PolygonalGeometry) => scaleAreaToRadius(flatArea(g), radiusKm);
 
-  let merged = features[0]!.geometry as unknown as PolygonalGeometry;
-  for (let i = 1; i < features.length; i++) {
-    merged = mergeGeometries(merged, features[i]!.geometry as unknown as PolygonalGeometry);
-  }
+  const geoms = features.map((f) => f.geometry as unknown as PolygonalGeometry);
+  const merged = mergePolygonList(geoms);
   await validateGeometryValid(db, merged as unknown as Record<string, unknown>);
 
   const countryIds = Array.from(

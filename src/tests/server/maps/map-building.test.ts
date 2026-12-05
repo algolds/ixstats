@@ -484,4 +484,34 @@ describe("Batch 3 server world-building operations", () => {
     expect(logs).toHaveLength(1);
     expect(logs[0]?.kind).toBe("continent-created");
   });
+
+  it("editRealmCoastline blocks erasing a whole nation shape without map_delete_shape and skips terrain rebuild in drafts", async () => {
+    const { db, jobs } = makeFakeDb();
+    // Cutting the entire Caphiria shape (2..12) when canDeleteShape=false must throw FORBIDDEN
+    await expect(
+      editRealmCoastline(
+        db,
+        "r_1",
+        "u_officer",
+        { operation: "cut", geometry: rect(0, 0, 15, 15) },
+        { canDeleteShape: false }
+      )
+    ).rejects.toThrow(/Delete nation shapes/i);
+    expect(jobs).toHaveLength(0);
+
+    // Inside a map_draft realm, terrain rebuilds are not queued
+    const draftDb = makeFakeDb();
+    (draftDb.db as unknown as { realm: { findUnique: jest.Mock } }).realm.findUnique = jest.fn(
+      async () => ({ id: "r_1", status: "map_draft", settings: null })
+    );
+    const res = await generateTerrainInArea(draftDb.db, "r_1", "u_admin", {
+      areaGeometry: rect(2, 2, 10, 10),
+      seed: 9,
+      reliefStrength: 0.6,
+      mountainChains: 1,
+      surroundingElevationM: 100,
+    });
+    expect(res.terrainUpdating).toBe(false);
+    expect(draftDb.jobs).toHaveLength(0);
+  });
 });

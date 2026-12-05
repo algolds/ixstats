@@ -13,6 +13,7 @@ import {
 } from "../utils/map-helpers";
 import {
   exceedsHysteresis,
+  isKeyboardInputTarget,
   detectAxis,
   axisLock,
   type DragAxis,
@@ -116,6 +117,8 @@ export function useRouteEdit({
     const setCursor = (cursor: string) => {
       canvas.style.cursor = cursor;
     };
+    /** The point under the pointer, for Delete. */
+    let hovered: number | null = null;
 
     /** Removes a vertex (a route keeps at least two). */
     const deleteVertex = (index: number) => {
@@ -134,11 +137,17 @@ export function useRouteEdit({
 
     const onVertexMouseDown = (e: MapLayerMouseEvent) => {
       if (!editing()) return;
+      if (e.originalEvent?.button !== undefined && e.originalEvent.button !== 0) return;
       e.preventDefault();
       const f = e.features?.[0];
       if (!f) return;
 
       const index = f.properties.vertexIndex as number;
+      // Alt-click removes a point, as in the drawing engine
+      if (e.originalEvent?.altKey) {
+        deleteVertex(index);
+        return;
+      }
       const vertices = latest.current.editingRouteVertices;
       const vertex = vertices?.[index];
       dragRef.current = {
@@ -214,8 +223,18 @@ export function useRouteEdit({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // Delete or Backspace removes the point under the pointer
+      if ((e.key === "Delete" || e.key === "Backspace") && editing() && hovered !== null) {
+        if (isKeyboardInputTarget(e.target)) return;
+        e.preventDefault();
+        deleteVertex(hovered);
+        hovered = null;
+        return;
+      }
       const drag = dragRef.current;
       if (e.key !== "Escape" || !drag) return;
+      // Esc drops the drag only; the editor leaves route editing on a second Esc
+      e.preventDefault();
       if (drag.initialVertices) {
         updateRouteEditVis(drag.initialVertices);
         latest.current.onRouteVerticesUpdate?.(drag.initialVertices);
@@ -306,14 +325,16 @@ export function useRouteEdit({
     listeners.onMap("mouseup", onMouseUp);
     listeners.onMap("contextmenu", onContextMenu);
     listeners.onDom(canvas, "contextmenu", onCanvasContextMenu);
-    listeners.onLayer("mouseenter", VERTEX_LAYER, () => {
-      if (editing() && !dragRef.current) setCursor("grab");
+    listeners.onLayer("mouseenter", VERTEX_LAYER, (e) => {
+      hovered = (e.features?.[0]?.properties.vertexIndex as number | undefined) ?? null;
+      if (editing() && !dragRef.current) setCursor("pointer");
     });
     listeners.onLayer("mouseleave", VERTEX_LAYER, () => {
+      hovered = null;
       if (editing() && !dragRef.current) setCursor("");
     });
     listeners.onLayer("mouseenter", MIDPOINT_LAYER, () => {
-      if (editing()) setCursor("copy");
+      if (editing()) setCursor("pointer");
     });
     listeners.onLayer("mouseleave", MIDPOINT_LAYER, () => {
       if (editing() && !dragRef.current) setCursor("");

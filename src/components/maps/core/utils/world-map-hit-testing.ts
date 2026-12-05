@@ -16,7 +16,12 @@ import { escHtml } from "./map-core-helpers";
 const POLITICAL_SOURCE = "source-political";
 const SUBDIVISION_SOURCE = "source-overlay-subdivisions";
 const SUBDIVISION_FILL = "overlay-subdivisions-fill";
-const MARKER_LAYERS = ["overlay-cities-circle", "capitals-star", "overlay-pois-circle"];
+const CITY_MARKER_LAYERS = [
+  "overlay-cities-major-circle",
+  "overlay-cities-medium-circle",
+  "overlay-cities-minor-circle",
+] as const;
+const MARKER_LAYERS = [...CITY_MARKER_LAYERS, "capitals-star", "overlay-pois-circle"];
 const CLICK_LAYERS = [...MARKER_LAYERS, "story-pins-icon"];
 const HOVER_LAYERS = [...MARKER_LAYERS, SUBDIVISION_FILL, "story-pins-icon"];
 
@@ -95,7 +100,9 @@ export function clearAllHover(
 
 const TOOLTIP_TYPES: Record<string, { fallback: string; prop?: string }> = {
   "capitals-star": { fallback: "Capital" },
-  "overlay-cities-circle": { prop: "cityType", fallback: "City" },
+  "overlay-cities-major-circle": { prop: "cityType", fallback: "City" },
+  "overlay-cities-medium-circle": { prop: "cityType", fallback: "City" },
+  "overlay-cities-minor-circle": { prop: "cityType", fallback: "City" },
   "overlay-pois-circle": { prop: "category", fallback: "POI" },
   [SUBDIVISION_FILL]: { prop: "type", fallback: "Region" },
   "story-pins-icon": { fallback: "Story Pin" },
@@ -133,7 +140,7 @@ function syncOverlayHover(
   const layerId = hit.layer?.id ?? "";
   const featureKey = `${layerId}:${props.id ?? name}`;
 
-  const subId = layerId === SUBDIVISION_FILL ? (hit.id as number) : null;
+  const subId = layerId === SUBDIVISION_FILL && hit.id != null ? (hit.id as number) : null;
   if (hover.subdivisionId !== subId) {
     clearSubdivisionHover(map, hover);
     if (subId !== null) setHover(map, SUBDIVISION_SOURCE, subId, true);
@@ -168,9 +175,13 @@ function syncPoliticalHover(
   hover: HoverState,
   e: MapMouseEvent,
   setCursor: (cursor: string) => void,
-  onCountryHover: CountryHoverHandler
+  onCountryHover: CountryHoverHandler,
+  prefetched?: MapGeoJSONFeature
 ) {
-  const feature = map.queryRenderedFeatures(e.point, { layers: ["fill-political"] })[0];
+  const feature =
+    prefetched !== undefined
+      ? prefetched
+      : map.queryRenderedFeatures(e.point, { layers: ["fill-political"] })[0];
   const nextId = feature?.id != null ? (feature.id as number) : null;
   if (hover.featureId === nextId) return;
 
@@ -199,9 +210,9 @@ function syncCountryNameTooltip(
   map: MapLibreMap,
   hover: HoverState,
   popup: Popup | null,
-  e: MapMouseEvent
+  e: MapMouseEvent,
+  feature: MapGeoJSONFeature | undefined
 ) {
-  const feature = map.queryRenderedFeatures(e.point, { layers: ["fill-political"] })[0];
   const name = feature ? String(feature.properties?._displayName ?? "") : "";
   if (!name) {
     if (hover.overlayKey) {
@@ -247,15 +258,17 @@ export function updateHover(
 
   if (editorInteractionMode === "select") {
     clearSubdivisionHover(map, hover);
-    syncCountryNameTooltip(map, hover, popup, e);
+    const politicalHit = map.queryRenderedFeatures(e.point, { layers: ["fill-political"] })[0];
+    syncCountryNameTooltip(map, hover, popup, e, politicalHit);
     syncPoliticalHover(
       map,
       hover,
       e,
       (cursor) => {
-        if (!isMeasuring) canvas.style.cursor = cursor;
+        if (!isMeasuring && !e.defaultPrevented) canvas.style.cursor = cursor;
       },
-      onCountryHover
+      onCountryHover,
+      politicalHit
     );
     return;
   }

@@ -2,7 +2,7 @@
 
 **Status:** Canonical Standard v2  
 **Platform Release:** IxStates 1.0.0 "Lobster Crosby" (Stable) to players; internal 1.5.0, on production since 2026-10-27 (see [§5](#5-public-and-internal-versions))  
-**Last Updated:** 2026-10-27
+**Last Updated:** 2026-12-04
 
 ---
 
@@ -42,7 +42,7 @@ Versioning communicates:
  └────────────────────────────────────────────────────────────────────────────────────────────────┘
 
  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
- │ 2. 🗺️ IXWORLD — Spatial Geography & Cartographic Studio (v4)                                   │
+ │ 2. 🗺️ IXWORLD — Spatial Geography & Cartographic Studio (v5)                                   │
  │    Action: MAP | Domain Accent: Chart shallows (#05667a) | Route: /maps                        │
  ├────────────────────────────────────────────────────────────────────────────────────────────────┤
  │ • Interactive Map (v2)     │ WebGL vector globe rendering rivers, lakes, national borders,     │
@@ -149,7 +149,7 @@ The platform maintains strict separation between the **Platform SemVer Level** a
 
 1. **Platform**: `Major.Minor.Patch` + Permanent Epoch **Release Name** + **Channel**  
    _Current:_ **`IxStates 1.0.0 "Lobster Crosby"`** (Channel: _Stable_) publicly; internally **1.5.0** (channel _Release Candidate_ in `INTERNAL_VERSIONS`).
-2. **First-Party Apps**: A single monotonic capability integer (`IXWORLD_VERSION`, `WIKIOS_VERSION`, `IXVAULT_VERSION`, `EXCHANGE_VERSION`; public 2, 1, 1 and 2, internal 4, 1, 3 and 2).
+2. **First-Party Apps**: A single monotonic capability integer (`IXWORLD_VERSION`, `WIKIOS_VERSION`, `IXVAULT_VERSION`, `EXCHANGE_VERSION`; public 3, 1, 1 and 2, internal 5, 1, 3 and 2).
 3. **Simulation Engines**: Internal capability integers surfaced only in the Developer Panel (`MYCOUNTRY_ENGINE_VERSION = 4`, `CONCORD_ENGINE_VERSION = 2`, `ATLAS_ENGINE_VERSION = 5`), identical in both registries.
 4. **UI / Feature Systems & Design**: Independent capability integers (`MYCOUNTRY_VERSION`, `BUILDER_VERSION`, `THINKPAGES_VERSION`, `ACHIEVEMENTS_VERSION` (incl. LoreWards / Wiki Awards), `STASH_VERSION`, `REPOSITORY_VERSION`, `HALO_VERSION`, `ONOMA_VERSION`), the design system (`FACET_VERSION`) and the WikiOS sub-system `CANVAS_VERSION`: public 1 each (Halo 2, Facet 3); internal 6, 4, 3, 3, 1, 2, 7, 4, Facet 6 and Canvas 1.
 5. **Inherited Components**: Components that do not version independently inherit the platform version: **IxForum** (`IXFORUM_VERSION`, the public `major.minor`: `1.0`), **IxTime / IxnayID**, **Labs**, and **Navigation Hubs**.

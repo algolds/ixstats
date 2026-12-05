@@ -14,17 +14,40 @@ const DEFAULT_ENABLED = true;
 const DEFAULT_TOLERANCE = 0.015; // ~1.7 km at equator
 
 const memoryStore: Record<string, string> = {};
+const prefCache = new Map<string, string | null>();
+let disabledLayersCache: Set<SnapLayerType> | null = null;
+let storageBound = false;
+
+function ensureStorageListener(): void {
+  if (storageBound || typeof window === "undefined") return;
+  storageBound = true;
+  window.addEventListener("storage", (e) => {
+    if (!e.key) {
+      prefCache.clear();
+      disabledLayersCache = null;
+    } else if (e.key === PREFS_KEY || e.key === TOLERANCE_KEY || e.key === SNAP_LAYERS_OFF_KEY) {
+      prefCache.delete(e.key);
+      if (e.key === SNAP_LAYERS_OFF_KEY) disabledLayersCache = null;
+    }
+  });
+}
 
 function readPref(key: string): string | null {
+  ensureStorageListener();
+  if (prefCache.has(key)) return prefCache.get(key) ?? null;
   try {
-    if (typeof localStorage !== "undefined") return localStorage.getItem(key);
-    return memoryStore[key] ?? null;
+    const val =
+      typeof localStorage !== "undefined" ? localStorage.getItem(key) : (memoryStore[key] ?? null);
+    prefCache.set(key, val);
+    return val;
   } catch {
     return null;
   }
 }
 
 function writePref(key: string, value: string): void {
+  prefCache.set(key, value);
+  if (key === SNAP_LAYERS_OFF_KEY) disabledLayersCache = null;
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(key, value);
@@ -59,8 +82,11 @@ export type SnapLayerType = (typeof SNAP_LAYER_TYPES)[number];
 
 /** Snap layers the user switched off (all layers are on by default). */
 export function getDisabledSnapLayers(): Set<SnapLayerType> {
-  const off = (readPref(SNAP_LAYERS_OFF_KEY) ?? "").split(",");
-  return new Set(SNAP_LAYER_TYPES.filter((layer) => off.includes(layer)));
+  if (!disabledLayersCache) {
+    const off = (readPref(SNAP_LAYERS_OFF_KEY) ?? "").split(",");
+    disabledLayersCache = new Set(SNAP_LAYER_TYPES.filter((layer) => off.includes(layer)));
+  }
+  return new Set(disabledLayersCache);
 }
 
 export function setSnapLayerEnabled(layer: SnapLayerType, enabled: boolean): void {
@@ -72,6 +98,11 @@ export function setSnapLayerEnabled(layer: SnapLayerType, enabled: boolean): voi
 
 /** The visible layers minus the snap layers the user switched off. */
 export function withoutDisabledSnapLayers(visibleLayers: ReadonlySet<string>): Set<string> {
-  const off: ReadonlySet<string> = getDisabledSnapLayers();
+  if (!disabledLayersCache) {
+    const off = (readPref(SNAP_LAYERS_OFF_KEY) ?? "").split(",");
+    disabledLayersCache = new Set(SNAP_LAYER_TYPES.filter((layer) => off.includes(layer)));
+  }
+  if (disabledLayersCache.size === 0) return new Set(visibleLayers);
+  const off: ReadonlySet<string> = disabledLayersCache;
   return new Set([...visibleLayers].filter((layer) => !off.has(layer)));
 }

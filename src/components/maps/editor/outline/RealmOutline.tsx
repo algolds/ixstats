@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Text } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { SegmentedControl } from "~/components/ui/segmented-control";
@@ -209,22 +209,53 @@ export function RealmOutline(props: RealmOutlineProps) {
   const adminRealm = notesRealm ?? labelsRealm;
   const [sort, setSort] = useState<NationSort>("name");
   const nations: Nation[] = state.featureList ?? [];
-  const { claimed, unclaimed } = splitNations(nations, filter);
-  const attention = [
-    ...requestAttention(useRealmRequests(adminRealm)),
-    ...noteAttention(useRealmMapNotes(adminRealm)),
-    ...realmAttention(state.validationData),
-    ...factMismatchAttention(useRealmFactMismatches(adminRealm)),
-  ];
+  const requests = useRealmRequests(adminRealm);
+  const notes = useRealmMapNotes(adminRealm);
+  const mismatches = useRealmFactMismatches(adminRealm);
+  const { claimed, unclaimed } = useMemo(() => splitNations(nations, filter), [nations, filter]);
+  const attention = useMemo(
+    () => [
+      ...requestAttention(requests),
+      ...noteAttention(notes),
+      ...realmAttention(state.validationData),
+      ...factMismatchAttention(mismatches),
+    ],
+    [requests, notes, state.validationData, mismatches]
+  );
+  const nationIndex = useMemo(() => {
+    const byFeature = new Map<string, Nation>();
+    const byCountry = new Map<string, Nation>();
+    for (const n of nations) {
+      byFeature.set(n.featureId, n);
+      if (n.countryId) byCountry.set(n.countryId, n);
+    }
+    return { byFeature, byCountry };
+  }, [nations]);
   const nationFor = (item: AttentionItem) =>
-    nations.find(
-      (n) => n.featureId === item.featureId || (!!item.countryId && n.countryId === item.countryId)
-    );
-  const issueCount = (n: Nation) =>
-    attention.filter(
-      (item) =>
-        item.featureId === n.featureId || (!!item.countryId && item.countryId === n.countryId)
-    ).length;
+    (item.featureId ? nationIndex.byFeature.get(item.featureId) : undefined) ??
+    (item.countryId ? nationIndex.byCountry.get(item.countryId) : undefined);
+  const issueCounts = useMemo(() => {
+    const byFeature = new Map<string, number>();
+    const byCountry = new Map<string, number>();
+    const bothKeys = new Map<string, number>();
+    for (const item of attention) {
+      if (item.featureId) byFeature.set(item.featureId, (byFeature.get(item.featureId) ?? 0) + 1);
+      if (item.countryId) byCountry.set(item.countryId, (byCountry.get(item.countryId) ?? 0) + 1);
+      if (item.featureId && item.countryId) {
+        const k = `${item.featureId}\0${item.countryId}`;
+        bothKeys.set(k, (bothKeys.get(k) ?? 0) + 1);
+      }
+    }
+    return { byFeature, byCountry, bothKeys };
+  }, [attention]);
+  const issueCount = (n: Nation) => {
+    const f = issueCounts.byFeature.get(n.featureId) ?? 0;
+    const c = n.countryId ? (issueCounts.byCountry.get(n.countryId) ?? 0) : 0;
+    const overlap = n.countryId
+      ? (issueCounts.bothKeys.get(`${n.featureId}\0${n.countryId}`) ?? 0)
+      : 0;
+    return f + c - overlap;
+  };
   const selectedId = state.mapSelectedCountry?.featureId;
 
   return (

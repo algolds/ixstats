@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import type { MultiPolygon, Polygon } from "geojson";
 import { NavArrowLeft } from "iconoir-react";
 import { Button } from "~/components/ui/button";
@@ -21,8 +22,10 @@ interface NationOutlineProps {
 }
 
 /** The gaps the editor measured (only while "Show gaps" is on), as features the map can zoom to. */
-function gapFeatures(editor: MapEditorOverlayReturnState["editor"]): EditorFeature[] {
-  return (editor.gapFeatures?.features ?? []).map((f, i) => ({
+function gapFeatures(
+  rawGaps: MapEditorOverlayReturnState["editor"]["gapFeatures"]
+): EditorFeature[] {
+  return (rawGaps?.features ?? []).map((f, i) => ({
     id: `gap-${i}`,
     type: "gap",
     name: "Gap",
@@ -34,13 +37,21 @@ function gapFeatures(editor: MapEditorOverlayReturnState["editor"]): EditorFeatu
 /** One nation's contents: its own problems, then regions, cities, places, water, routes and labels. */
 export function NationOutline({ state, filter, onBack, onHover }: NationOutlineProps) {
   const { editor } = state;
-  const gaps = gapFeatures(editor);
+  const gaps = useMemo(() => gapFeatures(editor.gapFeatures), [editor.gapFeatures]);
   const emptyRegions = editor.showGaps ? (editor.emptyRegionsFeatures?.features.length ?? 0) : 0;
   const outline = (editor.countryGeo?.geometry as Polygon | MultiPolygon | undefined) ?? null;
-  const attention = nationAttention({ features: editor.allFeatures, outline, gaps });
+  const attention = useMemo(
+    () => nationAttention({ features: editor.allFeatures, outline, gaps }),
+    [editor.allFeatures, outline, gaps]
+  );
+  const subjectById = useMemo(() => {
+    const map = new Map<string, EditorFeature>();
+    for (const f of editor.allFeatures) map.set(f.id, f);
+    for (const g of gaps) map.set(g.id, g);
+    return map;
+  }, [editor.allFeatures, gaps]);
   const subjectOf = (item: AttentionItem) =>
-    editor.allFeatures.find((f) => f.id === item.featureId) ??
-    gaps.find((g) => g.id === item.featureId);
+    item.featureId ? subjectById.get(item.featureId) : undefined;
   const select = (feature: EditorFeature) =>
     feature.type === "gap" ? state.zoomToFeature(feature) : state.handleSelectFeature(feature);
 

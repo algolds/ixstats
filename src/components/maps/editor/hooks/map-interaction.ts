@@ -48,11 +48,17 @@ export function createListeners(map: MapLibreMap) {
     /** touchstart/touchmove are non-passive so handlers can cancel page scrolling. */
     onTouch(
       target: EventTarget,
-      handlers: { start: (e: TouchEvent) => void; move: (e: TouchEvent) => void; end: () => void }
+      handlers: {
+        start: (e: TouchEvent) => void;
+        move: (e: TouchEvent) => void;
+        end: () => void;
+        cancel?: () => void;
+      }
     ) {
       onDom(target, "touchstart", handlers.start, { passive: false });
       onDom(target, "touchmove", handlers.move, { passive: false });
       onDom(target, "touchend", handlers.end);
+      if (handlers.cancel) onDom(target, "touchcancel", handlers.cancel);
     },
     dispose() {
       for (const unbind of undo) unbind();

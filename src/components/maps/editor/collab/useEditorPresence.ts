@@ -21,6 +21,11 @@ function subscribeCollabStream(
   onNotes: () => void
 ): () => void {
   let channel = sharedChannels.get(url);
+  if (channel && channel.es.readyState === EventSource.CLOSED) {
+    channel.es.close();
+    sharedChannels.delete(url);
+    channel = undefined;
+  }
   if (!channel) {
     const es = new EventSource(url);
     const presenceListeners = new Set<(event: MapPresenceEvent) => void>();
@@ -102,10 +107,11 @@ export function useEditorPresence({
     leaveRef.current = leave.mutate;
   }, [heartbeat.mutate, leave.mutate]);
 
-  // Immediate heartbeat on selection/reshape change + periodic 15s refresh
+  // Immediate heartbeat on selection/reshape change + periodic 15s refresh (paused while tab is hidden)
   useEffect(() => {
     if (!enabled) return;
     const send = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       heartbeatRef.current({
         realm,
         featureId,
@@ -116,14 +122,29 @@ export function useEditorPresence({
     };
     send();
     const timer = setInterval(send, HEARTBEAT_INTERVAL_MS);
-    return () => clearInterval(timer);
+    const onVisibilityChange = () => {
+      if (!document.hidden) send();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [enabled, realm, featureId, countryId, nationName, reshaping]);
 
-  // Leave cleanly on unmount or realm switch
+  // Leave cleanly on unmount, realm switch, or tab close/navigation
   useEffect(() => {
     if (!enabled) return;
-    return () => {
+    let left = false;
+    const sendLeave = () => {
+      if (left) return;
+      left = true;
       leaveRef.current({ realm });
+    };
+    window.addEventListener("pagehide", sendLeave);
+    return () => {
+      window.removeEventListener("pagehide", sendLeave);
+      sendLeave();
     };
   }, [enabled, realm]);
 

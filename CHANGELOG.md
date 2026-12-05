@@ -5,11 +5,29 @@ All notable changes to IxStats will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning follows the [Versioning & Release Architecture](./docs/reference/revision.md) (`revision.md`): the
 platform uses `Major.Minor.Patch` + a permanent epoch **release name** + **channel** (current:
-**IxStates 1.0.7 "Lobster Crosby"**, channel Stable, to players; internally 1.5.6, see
+**IxStates 1.0.9 "Lobster Crosby"**, channel Stable, to players; internally 1.5.8, see
 [public and internal versions](./docs/reference/revision.md#5-public-and-internal-versions)), while Apps / Engines / Systems each carry a single
 capability integer. Each release entry below lists which components advanced and why.
 
 ## [Unreleased]
+
+## [1.5.8] — 2026-12-04 "Lobster Crosby" (public 1.0.9)
+
+### 🗺️ IxWorld 5: Unified Interactive Drawing Engine, Live Transform Overlay & Full World Editor Hardening (IxWorld 5, public 3)
+
+- **`IXWORLD_VERSION` 5 (public 3).** Unified every polygon and line drawing path onto the shared `useDrawingEngine` canvas architecture (`useRegionDraw`, `useInteriorLineDraw`, `overlay-primitives.ts`) with live snap guides, spatial segment grids (`segment-grid.ts`), midpoint handles, and a dedicated interactive **Transform overlay** (`TransformBar`, `useTransformOverlay`, `drawing/transform.ts`) for moving, rotating, and scaling nation shapes, land, and terrain directly on the globe.
+- **Drawing engine performance pass:** Eliminated per-frame allocations and redundant MapLibre source pushes during sketching, snapping, and vertex drags; retired legacy `useSubdivisionDraw.ts`.
+- **Security, validation & granular map powers (Batch A):**
+  - Added bounded WGS84 GeoJSON Zod schemas (`src/server/shared/map-geojson-zod.ts`) across border editing, world-building, and hydrology routes.
+  - Enforced granular `map_coastline`, `map_delete_shape`, `map_restore_checkpoint`, and founder-only sync/preview gates on both server (including redo/revert paths and atomic draft publishing) and fail-closed UI controls.
+  - Stripped raw Clerk user IDs (`userId`/`createdBy`) and scoped draft preview tokens across history, drafts, checkpoints, and queue responses; skipped terrain raster rebuilds on draft realms and cleaned up draft raster artifacts on discard; hardened antimeridian neighbor lookup and analytic line-vs-polygon partitioning.
+- **Border geometry, layer sync & UX polish (Batch B):**
+  - Fixed `removeVertex` closure/bounds clamping and replaced lossy border merges with lossless union merging (`mergePolygonList`/`mergeGeometries` in `src/lib/maps/border-geometry-ops.ts`).
+  - Fixed World Mode city marker hit-testing, exact snapshot/restore layer sync (`useSharedWorldLayerSync`), `ProvinceGeneratorPanel` map propagation, draft discard/publish/preview flows, and O(1) memoized outline/attention diagnostics (`RealmOutline`, `shape-issues.ts`, `attention.ts`).
+- **State hygiene, interaction coordination, topology cascade & PostGIS perf (Batch C):**
+  - Full form/selection/route/localStorage draft cleanup on nation switch, unsaved-change confirmation on draft navigation, one-shot right-click intent consumption, and cursor/`dragPan` rollback on `Escape`, `blur`, `touchcancel`, and unmount across all pointer hooks.
+  - Non-welding `cascadeMoveRefs` shared-vertex dragging (with partner exclusion during snapping so shared vertices drag smoothly), topology index rebuilds on vertex edits, MultiPolygon/hole preservation and `edgeT` U-cut tie-breaking in `splitPolygon`, and wrap-around despiking in `sanitizeRegionShape`.
+  - Antimeridian-aware PostGIS envelope pre-filtering across all world-building modules (`map-building-shared.ts`), chunked history snapshots and snapshot sync, visibility/`pagehide`-aware editor presence gated for read-only viewers, sequenced/timed-out continent previews, string-draft trace bounds with inverted-bounds alerts, inspect-error guards on nation shape deletion, and cursor-paginated `HistoryList` with truthful error rendering.
 
 ## [1.5.7] — 2026-12-02 "Lobster Crosby" (public 1.0.8)
 
@@ -2581,7 +2599,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 
 - **Map Geography Report & Analyzer (Atlas Engine v3)**:
   - **Named Feature Toolbar & Shortcuts**: Integrated Peaks (shortcut `K`, icon `Mountain`), Rivers (shortcut `Y`, icon `Waves`), and Lakes (shortcut `J`, icon `Droplet`) toolbar items via their respective editor plugins (`PointPlacementPlugin.ts`, `RouteEditPlugin.ts`, `SubdivisionDrawPlugin.ts`).
-  - **Drawing & Placement Canvas Integration**: Updated [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), [useSubdivisionDraw.ts](src/components/maps/editor/hooks/useSubdivisionDraw.ts), and [useMapEditor.ts](src/hooks/useMapEditor.ts) to support polygon drawing for Lakes, click placement coordinates for Peaks, and route waypoints path construction for Rivers.
+  - **Drawing & Placement Canvas Integration**: Updated [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), `useSubdivisionDraw.ts`, and [useMapEditor.ts](src/hooks/useMapEditor.ts) to support polygon drawing for Lakes, click placement coordinates for Peaks, and route waypoints path construction for Rivers.
 - **Achievements Auto-Resync (Achievements System v2)**:
   - **On-Mount Collector Resync**: Modified the achievements page (`src/app/achievements/page.tsx`, since removed) to automatically trigger the `syncMyCollectorAchievements` mutation on mount, evaluating live percentiles against the country distribution and immediately unlocking earned achievements.
 - **Editor Economy Styling Polish**:
@@ -2860,7 +2878,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Implemented a modular **Plugin/Extension Architecture** for the Country Map Editor, migrating domain-specific interactions into separate plugins under `plugins/`.
   - Created `plugins/types.ts` for `MapEditorPlugin` and context definitions, `plugins/context.tsx` for state management and hotkey delegation, and `plugins/registry.ts` for static plugin registration (since removed as dead code).
   - Implemented centralized event delegation in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), routing map interaction events (`click`, `mousemove`, `mousedown`, `mouseup`, `contextmenu`, `dblclick`) dynamically to the active plugin's `mapEvents` hooks.
-  - Unified the snapping pipeline by defining a shared `snapPoint` resolver context callback in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), eliminating duplicated, copy-pasted guide-snapping math inside [useSubdivisionDraw.ts](src/components/maps/editor/hooks/useSubdivisionDraw.ts) and [useSubdivisionVertexEdit.ts](src/components/maps/editor/hooks/useSubdivisionVertexEdit.ts).
+  - Unified the snapping pipeline by defining a shared `snapPoint` resolver context callback in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx), eliminating duplicated, copy-pasted guide-snapping math inside `useSubdivisionDraw.ts` and [useSubdivisionVertexEdit.ts](src/components/maps/editor/hooks/useSubdivisionVertexEdit.ts).
   - Cleaned up event logic and options bar references across components to support dynamic toolbar items registration.
   - Grouped Select/Pan (Select/Hand) and Lasso/Magic Wand (Lasso/Wand) into nested toolbar group items in `MapEditorToolbar.tsx`. Added right-click, click-and-hold (long-press) flyouts, caret indicators, and active sub-tool memory.
   - Merged Highlight Gaps and Highlight Empty Regions into a single toggle state, and moved the toggle button from the options bar to the Map Controls Header in `EditorHeader.tsx` (next to Toggle Grid and Center on Country).
@@ -3724,7 +3742,7 @@ We broke up the monolithic `EditorMap.tsx` (~2,750 lines) into modular custom ho
 ##### 2. Custom Hooks (co-located in `src/components/maps/editor/hooks/`)
 
 - **[useMapLayers.ts](src/components/maps/editor/hooks/useMapLayers.ts)**: Encapsulates all MapLibre source and layer rendering effects.
-- **[useSubdivisionDraw.ts](src/components/maps/editor/hooks/useSubdivisionDraw.ts)**: Encapsulates coordinate collection, drawing visualization previews, snapping, and polygon saving.
+- **`useSubdivisionDraw.ts`** (since replaced by [useRegionDraw.ts](src/components/maps/editor/hooks/useRegionDraw.ts)): Encapsulates coordinate collection, drawing visualization previews, snapping, and polygon saving.
 - **[useSubdivisionVertexEdit.ts](src/components/maps/editor/hooks/useSubdivisionVertexEdit.ts)**: Encapsulates vertex editing states, mouse/touch dragging, right-click/keyboard deletions, and snap alignments.
 - **[useRouteEdit.ts](src/components/maps/editor/hooks/useRouteEdit.ts)**: Encapsulates route dragging on desktop/mobile, midpoint coordinates addition, context-menu deletions, and snap previews.
 

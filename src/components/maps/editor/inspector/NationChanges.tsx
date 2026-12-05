@@ -34,6 +34,7 @@ interface NationChangesProps {
   canApprove: boolean;
   /** Opens a request in the inspector (its outline on the map, the full review) */
   onOpenRequest: (requestId: string) => void;
+  onReverted?: () => void;
 }
 
 /** What is waiting on the selected nation (player requests, claims) and its last saved changes. */
@@ -44,6 +45,7 @@ export function NationChanges({
   requestRealm,
   canApprove,
   onOpenRequest,
+  onReverted,
 }: NationChangesProps) {
   const notify = useNotify();
   const utils = api.useUtils();
@@ -77,7 +79,10 @@ export function NationChanges({
     onError: fail("Could not reject the request"),
   });
   const revert = api.geoEditor.revertMapChange.useMutation({
-    onSuccess: afterChange,
+    onSuccess: () => {
+      afterChange();
+      onReverted?.();
+    },
     onError: fail("Could not revert"),
   });
 

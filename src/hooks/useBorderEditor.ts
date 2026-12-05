@@ -356,18 +356,24 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
       const prevGeom = getUndoGeometry(s.undoStackState);
       if (!prevGeom) return s;
       const entry = s.undoStackState.entries[s.undoStackState.position];
+      const nextStack = undoStack(s.undoStackState);
+      const nextNeighbors = applyNeighborUndoChanges(
+        s.neighborGeometries,
+        s.dirtyNeighbors,
+        s.originalNeighborGeometries,
+        entry?.neighbors,
+        "before"
+      );
+      const backAtOriginal =
+        !canUndo(nextStack) &&
+        prevGeom === s.originalGeometry &&
+        Object.keys(nextNeighbors.dirtyNeighbors).length === 0;
       return {
         ...s,
-        ...applyNeighborUndoChanges(
-          s.neighborGeometries,
-          s.dirtyNeighbors,
-          s.originalNeighborGeometries,
-          entry?.neighbors,
-          "before"
-        ),
+        ...nextNeighbors,
         geometry: prevGeom,
-        undoStackState: undoStack(s.undoStackState),
-        isDirty: true,
+        undoStackState: nextStack,
+        isDirty: !backAtOriginal,
         areaKm2: calculateArea(prevGeom),
       };
     });
@@ -507,7 +513,8 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
         areaKm2: s.originalGeometry ? calculateArea(s.originalGeometry) : null,
       };
     });
-  }, []);
+    clearDraft();
+  }, [clearDraft]);
 
   const restoreDraft = useCallback((draft: BorderDraft) => {
     setState((s) => {
@@ -542,9 +549,11 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
   );
 
   const repairAction = useCallback(async () => {
+    const seq = loadSeqRef.current;
     const { geometry } = stateRef.current;
     if (!geometry) return;
     const res = await repairGeometry({ geometry: { ...geometry } });
+    if (seq !== loadSeqRef.current) return;
     setState((s) => withEdit(s, "snap", res.geometry as Polygon | MultiPolygon));
   }, [repairGeometry]);
 
@@ -610,60 +619,19 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
 
   const actions = useMemo<BorderEditorActions>(
     () => ({
-      loadFeature,
-      setMode,
-      setMoveSharedEdges,
-      clearLastSaved,
-      handleMapClick,
-      handleVertexDrag,
-      commitDrag,
-      addSplitPoint,
-      clearSplitLine,
-      toggleMergeTarget,
-      undo: undoAction,
-      redo: redoAction,
-      save,
-      submitEdit: submitEditAction,
-      executeSplit: executeSplitAction,
-      executeMerge: executeMergeAction,
-      repair: repairAction,
-      smooth: smoothAction,
-      naturalize: naturalizeAction,
-      simplify: simplifyAction,
-      reset,
-      revert,
-      restoreDraft,
-      discardDraft,
-      setTraceLayerSource: setTraceLayerSourceAction,
+      loadFeature, setMode, setMoveSharedEdges, clearLastSaved, handleMapClick, handleVertexDrag,
+      commitDrag, addSplitPoint, clearSplitLine, toggleMergeTarget, undo: undoAction, redo: redoAction,
+      save, submitEdit: submitEditAction, executeSplit: executeSplitAction, executeMerge: executeMergeAction,
+      repair: repairAction, smooth: smoothAction, naturalize: naturalizeAction, simplify: simplifyAction,
+      reset, revert, restoreDraft, discardDraft, setTraceLayerSource: setTraceLayerSourceAction,
       applyBrushTransfer: applyBrushTransferAction,
     }),
     [
-      loadFeature,
-      setMode,
-      setMoveSharedEdges,
-      clearLastSaved,
-      handleMapClick,
-      handleVertexDrag,
-      commitDrag,
-      addSplitPoint,
-      clearSplitLine,
-      toggleMergeTarget,
-      undoAction,
-      redoAction,
-      save,
-      submitEditAction,
-      executeSplitAction,
-      executeMergeAction,
-      repairAction,
-      smoothAction,
-      naturalizeAction,
-      simplifyAction,
-      reset,
-      revert,
-      restoreDraft,
-      discardDraft,
-      setTraceLayerSourceAction,
-      applyBrushTransferAction,
+      loadFeature, setMode, setMoveSharedEdges, clearLastSaved, handleMapClick, handleVertexDrag,
+      commitDrag, addSplitPoint, clearSplitLine, toggleMergeTarget, undoAction, redoAction,
+      save, submitEditAction, executeSplitAction, executeMergeAction, repairAction, smoothAction,
+      naturalizeAction, simplifyAction, reset, revert, restoreDraft, discardDraft,
+      setTraceLayerSourceAction, applyBrushTransferAction,
     ]
   );
 

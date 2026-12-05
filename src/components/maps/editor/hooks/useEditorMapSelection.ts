@@ -266,6 +266,9 @@ export function useEditorMapSelection({
 
     return () => {
       if (hoverFrame !== null) cancelAnimationFrame(hoverFrame);
+      setHoverHighlight("");
+      lastHoveredIdRef.current = null;
+      canvas.style.cursor = "";
       listeners.dispose();
     };
   }, [mapRef, isLoaded, isVertexEditing, latest, spacebarPanRef, wasDragRef]);

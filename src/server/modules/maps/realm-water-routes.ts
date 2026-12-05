@@ -46,23 +46,26 @@ export async function notifyRealmFeatures(
   }
 }
 
-/** Lists all realm-owned (border-crossing) rivers, lakes, and routes for `realmId`. */
+/** Lists all realm-owned (border-crossing) rivers, lakes, and routes for `realmId` (metadata only). */
 export async function listRealmWaterAndRoutes(db: PrismaClient, realmId: string) {
   const [rivers, lakes, routes] = await Promise.all([
     db.namedRiver.findMany({
       where: { realmId, countryId: null, status: "approved" },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, lengthKm: true, geometry: true, wikiPageTitle: true },
+      select: { id: true, name: true, lengthKm: true, wikiPageTitle: true },
+      take: 500,
     }),
     db.namedLake.findMany({
       where: { realmId, countryId: null, status: "approved" },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, areaSqKm: true, geometry: true, wikiPageTitle: true },
+      select: { id: true, name: true, areaSqKm: true, wikiPageTitle: true },
+      take: 500,
     }),
     db.transportRoute.findMany({
       where: { realmId, countryId: null },
       orderBy: { createdAt: "desc" },
-      select: { id: true, name: true, routeType: true, lengthKm: true, geometry: true, status: true },
+      select: { id: true, name: true, routeType: true, lengthKm: true, status: true },
+      take: 500,
     }),
   ]);
   return { rivers, lakes, routes };

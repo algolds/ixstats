@@ -11,11 +11,10 @@ import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import {
   bboxesOverlap,
-  clipLineToMask,
   clipPolygonToMask,
   polygonsOverlapArea,
+  splitLineByPolygon,
   subtractArea,
-  subtractLineFromArea,
   transformAreaPoint,
   transformAreaPolygons,
   transformLineGeometry,
@@ -31,6 +30,7 @@ import { LONG_TX, snapshotRows, type RowRef } from "./map-change-log";
 import {
   WRITE_BATCH_SIZE,
   belongingTo,
+  buildPostGisEnvelopeClause,
   createMapLayersBatched,
   geometryMetrics,
   isLinear,
@@ -114,10 +114,9 @@ function planPhysicalTransforms(
       }
     } else if (isLinear(row.geometry)) {
       if (!bboxesOverlap(row.geometry, footprint)) continue;
-      const piece = clipLineToMask(row.geometry, footprint);
+      const { inside: piece, outside: remaining } = splitLineByPolygon(row.geometry, footprint);
       if (!piece) continue;
       const moved = transformLineGeometry(piece, pivot, params);
-      const remaining = subtractLineFromArea(row.geometry, footprint);
       if (!remaining) {
         updates.push({ id: row.id, geometry: moved });
       } else {
@@ -136,6 +135,98 @@ function planPhysicalTransforms(
   return { updates, creates };
 }
 
+interface NeighborRow {
+  id: string;
+  featureId: string;
+  displayName: string | null;
+  geometry: Prisma.JsonValue;
+}
+
+interface PhysicalRow {
+  id: string;
+  layerType: string;
+  featureId: string;
+  displayName: string | null;
+  properties: Prisma.JsonValue;
+  geometry: Prisma.JsonValue;
+}
+
+async function fetchCandidateNeighbors(
+  db: PrismaClient,
+  realmId: string,
+  selectedIds: readonly string[],
+  targetGeoms: readonly Polygonal[]
+): Promise<NeighborRow[]> {
+  if (typeof db.$queryRawUnsafe === "function" && targetGeoms.length > 0) {
+    const { clause, params } = buildPostGisEnvelopeClause(targetGeoms, 0.5, 3);
+    try {
+      return await db.$queryRawUnsafe<NeighborRow[]>(
+        `SELECT id, "featureId", "displayName", geometry
+           FROM map_layers
+          WHERE "worldId" = $1 AND "layerType" = 'political' AND "isActive" = true
+            AND NOT ("featureId" = ANY($2::text[]))
+            AND ${clause}
+          LIMIT 5000`,
+        realmId,
+        selectedIds,
+        ...params
+      );
+    } catch {
+      // Fall back to Prisma query when PostGIS column/index is unavailable
+    }
+  }
+  return db.mapLayer.findMany({
+    where: {
+      realmId,
+      layerType: "political",
+      isActive: true,
+      featureId: { notIn: [...selectedIds] },
+    },
+    select: { id: true, featureId: true, displayName: true, geometry: true },
+    take: 5000,
+  });
+}
+
+async function fetchCandidatePhysicalRows(
+  db: PrismaClient,
+  realmId: string,
+  sourceGeoms: readonly Polygonal[]
+): Promise<PhysicalRow[]> {
+  if (typeof db.$queryRawUnsafe === "function" && sourceGeoms.length > 0) {
+    const { clause, params } = buildPostGisEnvelopeClause(sourceGeoms, 0.5, 3);
+    try {
+      return await db.$queryRawUnsafe<PhysicalRow[]>(
+        `SELECT id, "layerType", "featureId", "displayName", properties, geometry
+           FROM map_layers
+          WHERE "worldId" = $1 AND "layerType" = ANY($2::text[]) AND "isActive" = true
+            AND ${clause}
+          LIMIT 50000`,
+        realmId,
+        TRANSFORM_PHYSICAL_LAYERS,
+        ...params
+      );
+    } catch {
+      // Fall back to Prisma query when PostGIS column/index is unavailable
+    }
+  }
+  return db.mapLayer.findMany({
+    where: {
+      realmId,
+      layerType: { in: TRANSFORM_PHYSICAL_LAYERS },
+      isActive: true,
+    },
+    select: {
+      id: true,
+      layerType: true,
+      featureId: true,
+      displayName: true,
+      properties: true,
+      geometry: true,
+    },
+    take: 50_000,
+  });
+}
+
 /**
  * Moves, rotates, or scales a selected group of nations (plus their regions, companion places, and optionally
  * their underlying continent/terrain layers) around ONE shared pivot, keeping shared borders watertight.
@@ -149,47 +240,15 @@ export async function transformSelectedNations(
   const includeLandAndTerrain = input.includeLandAndTerrain ?? true;
   const allowOverlap = input.allowOverlap ?? false;
 
-  const [political, unselectedNeighbors, physicalRows] = await Promise.all([
-    db.mapLayer.findMany({
-      where: {
-        realmId,
-        layerType: "political",
-        isActive: true,
-        featureId: { in: input.featureIds },
-      },
-      select: { id: true, featureId: true, countryId: true, geometry: true },
-    }),
-    !allowOverlap
-      ? db.mapLayer.findMany({
-          where: {
-            realmId,
-            layerType: "political",
-            isActive: true,
-            featureId: { notIn: input.featureIds },
-          },
-          select: { id: true, featureId: true, displayName: true, geometry: true },
-          take: 5000,
-        })
-      : Promise.resolve([]),
-    includeLandAndTerrain
-      ? db.mapLayer.findMany({
-          where: {
-            realmId,
-            layerType: { in: TRANSFORM_PHYSICAL_LAYERS },
-            isActive: true,
-          },
-          select: {
-            id: true,
-            layerType: true,
-            featureId: true,
-            displayName: true,
-            properties: true,
-            geometry: true,
-          },
-          take: 50_000,
-        })
-      : Promise.resolve([]),
-  ]);
+  const political = await db.mapLayer.findMany({
+    where: {
+      realmId,
+      layerType: "political",
+      isActive: true,
+      featureId: { in: input.featureIds },
+    },
+    select: { id: true, featureId: true, countryId: true, geometry: true },
+  });
 
   const polyNations = political.flatMap((p) =>
     isPolygonal(p.geometry)
@@ -233,6 +292,19 @@ export async function transformSelectedNations(
   const pivot = input.pivot ?? nationPivot;
   const transformed = transformAreaPolygons(combined, { ...input, pivot });
   const byId = new Map(transformed.map((t) => [t.id, t.geometry]));
+  const movedNationGeoms = polyNations.flatMap((n) => {
+    const moved = byId.get(n.id);
+    return moved ? [moved] : [];
+  });
+
+  const [unselectedNeighbors, physicalRows] = await Promise.all([
+    !allowOverlap
+      ? fetchCandidateNeighbors(db, realmId, input.featureIds, movedNationGeoms)
+      : Promise.resolve([]),
+    includeLandAndTerrain
+      ? fetchCandidatePhysicalRows(db, realmId, chosenShapes)
+      : Promise.resolve([]),
+  ]);
 
   // Reject transforms that collide with an unselected neighbor nation unless allowOverlap is explicitly set.
   if (!allowOverlap) {
@@ -448,7 +520,7 @@ export async function transformSelectedNations(
   }
   await invalidateRealmMap(db, realmId);
   const movedPhysical = physicalPlan.updates.length + physicalPlan.creates.length;
-  if (includeLandAndTerrain && movedPhysical > 0) {
+  if (!inDraft && includeLandAndTerrain && movedPhysical > 0) {
     await queueTerrainRebuild(db, realmId, userId).catch(() => undefined);
   }
 

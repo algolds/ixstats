@@ -228,6 +228,7 @@ interface InspectorPanelProps {
   onPickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
   onEditShape: () => void;
   onFlyTo: (lng: number, lat: number) => void;
+  onReverted?: () => void;
 }
 
 /** The right panel: shows whatever is selected or being placed, and what to do when nothing is. */
@@ -286,15 +287,19 @@ export function InspectorPanel(props: InspectorPanelProps) {
   if (state.isWorldMode && state.mapSelectedCountry) {
     return (
       <NationInspector
-        key={`${state.mapSelectedCountry.featureId}:${focus?.kind === "nation" ? focus.n : 0}`}
+        key={state.mapSelectedCountry.featureId}
         intent={focus?.kind === "nation" ? focus.action : null}
+        intentSeq={focus?.kind === "nation" ? focus.n : 0}
+        onConsumeIntent={focus?.kind === "nation" ? () => props.onLabelFocus(null) : undefined}
         state={state}
+        map={props.map ?? state.mapInstance}
         nation={state.mapSelectedCountry}
         onEditShape={props.onEditShape}
         onFlyTo={props.onFlyTo}
         requestRealm={reqRealm ?? null}
         canApproveRequests={!!props.canApproveRequests}
         onOpenRequest={(id) => props.onLabelFocus({ kind: "request", id })}
+        onReverted={props.onReverted}
       />
     );
   }

@@ -14,6 +14,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { useNotify } from "~/hooks/useNotify";
+import { withBasePath } from "~/lib/base-path";
 import { api } from "~/trpc/react";
 import type { DraftPreviewScope } from "~/server/modules/maps/map-drafts";
 
@@ -84,8 +85,11 @@ function DraftPreviewBody({
     });
   };
 
+  const resolvedPath = previewPath ? withBasePath(previewPath) : null;
   const fullUrl =
-    previewPath && typeof window !== "undefined" ? `${window.location.origin}${previewPath}` : previewPath;
+    resolvedPath && typeof window !== "undefined"
+      ? `${window.location.origin}${resolvedPath}`
+      : resolvedPath;
 
   const copyLink = async () => {
     if (!fullUrl) return;

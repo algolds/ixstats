@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Feature, Polygon } from "geojson";
 import { Button } from "~/components/ui/button";
@@ -8,6 +8,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { useDecodedMapLayers, useRetryMapLayers } from "~/hooks/useMapLayerData";
+import { useNotify } from "~/hooks/useNotify";
 import { useWorldGenerator } from "~/hooks/useWorldGenerator";
 import { useWorldPreview } from "~/hooks/useWorldPreview";
 import { api } from "~/trpc/react";
@@ -150,6 +151,7 @@ function RealmWorldPanel({
   createWorker = createWorldWorker,
   step,
 }: WorldPanelProps & { display: Display }) {
+  const notify = useNotify();
   const shows = (section: WorldPanelStep) => step === undefined || step === section;
   const generator = useWorldGenerator(createWorker);
   const { active } = useWorldPreview(map, generator.result);
@@ -170,6 +172,13 @@ function RealmWorldPanel({
   // Continent sketching state (full-world "Sketch" source)
   const [sketchedContinents, setSketchedContinents] = useState<Feature<Polygon>[]>([]);
   const [sketchVersion, setSketchVersion] = useState(0);
+  const maskDecodeSeqRef = useRef(0);
+  useEffect(
+    () => () => {
+      maskDecodeSeqRef.current += 1;
+    },
+    []
+  );
   // The continent being drawn: null when not drawing
   const [drawPoints, setDrawPoints] = useState<Array<[number, number]> | null>(null);
   const sketchPoints = drawPoints ?? NO_POINTS;
@@ -270,16 +279,34 @@ function RealmWorldPanel({
     onCancelDraw: () => setDrawPoints(null),
     onFinishDraw: () => finishDraw(sketchPoints),
     onClearAll: () => {
+      maskDecodeSeqRef.current += 1;
       setSketchedContinents([]);
       setSketchVersion((v) => v + 1);
       setDrawPoints(null);
     },
     onUploadMask: (file: File) => {
-      void decodeMaskPngToFeatures(file).then((feats) => {
-        if (feats.length === 0) return;
-        setSketchedContinents(feats);
-        setSketchVersion((v) => v + 1);
-      });
+      const seq = maskDecodeSeqRef.current + 1;
+      maskDecodeSeqRef.current = seq;
+      void decodeMaskPngToFeatures(file)
+        .then((feats) => {
+          if (maskDecodeSeqRef.current !== seq) return;
+          if (feats.length === 0) {
+            notify.error(
+              "No land found in image",
+              "Use a black-and-white landmask where white pixels represent land."
+            );
+            return;
+          }
+          setSketchedContinents(feats);
+          setSketchVersion((v) => v + 1);
+        })
+        .catch((err) => {
+          if (maskDecodeSeqRef.current !== seq) return;
+          notify.error(
+            "Could not load landmask",
+            err instanceof Error ? err.message : "Could not read landmask image"
+          );
+        });
     },
   };
 

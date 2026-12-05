@@ -27,7 +27,7 @@ interface PublishDraftDialogProps {
   draftName: string;
   onConflictOverlay: (overlay: FeatureCollection | null, focusedKey: string | null) => void;
   onFitBBox: (bbox: BBox4) => void;
-  onPublished: () => void;
+  onPublished: (draftId: string) => void;
 }
 
 const CHOICE_OPTIONS = [
@@ -74,6 +74,7 @@ export function PublishDraftDialog({
   }, [open, data, focusedKey, onConflictOverlay]);
 
   const handleOpenChange = (next: boolean) => {
+    if (!next && publish.isPending) return;
     if (!next) {
       setChoices({});
       setFocusedKey(null);
@@ -83,11 +84,11 @@ export function PublishDraftDialog({
   };
 
   const publish = api.geoEditor.publishDraft.useMutation({
-    onSuccess: (res) => {
+    onSuccess: (res, vars) => {
       onConflictOverlay(null, null);
       notify.success(`Published “${res.name}”`, `${res.touchedCount} map changes applied as one History entry.`);
       onOpenChange(false);
-      onPublished();
+      onPublished(vars.draftId);
     },
     onError: (err) => notify.error("Could not publish draft", err.message),
   });
@@ -195,7 +196,7 @@ export function PublishDraftDialog({
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => handleOpenChange(false)}>
+          <Button variant="ghost" disabled={publish.isPending} onClick={() => handleOpenChange(false)}>
             Cancel
           </Button>
           <Button

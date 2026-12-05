@@ -14,6 +14,7 @@ const mockApplyFacts = jest.fn();
 const mockSyncWiki = jest.fn();
 const mockUpdateOfficer = jest.fn();
 const mockInvalidate = jest.fn();
+let mockIsFounder = true;
 
 jest.mock("~/hooks/useNotify", () => ({
   useNotify: () => ({
@@ -60,7 +61,7 @@ jest.mock("~/trpc/react", () => ({
               },
             ],
             canEdit: true,
-            isFounder: false,
+            isFounder: mockIsFounder,
             mapPowers: {
               map_import: true,
               map_revert: true,
@@ -121,6 +122,7 @@ jest.mock("~/trpc/react", () => ({
 
 describe("Batch 5 SyncControlSheet", () => {
   beforeEach(() => {
+    mockIsFounder = true;
     mockUpdateSource.mockClear();
     mockApplyFacts.mockClear();
     mockSyncWiki.mockClear();
@@ -141,6 +143,16 @@ describe("Batch 5 SyncControlSheet", () => {
     expect(mockApplyFacts).toHaveBeenCalledWith({ realm: "aurelia", countryId: "c1" });
   });
 
+  it("disables founder-only facts/wiki write actions for non-founder officers while keeping Preview audit enabled", () => {
+    mockIsFounder = false;
+    render(
+      <SyncControlSheet open onOpenChange={jest.fn()} initialTab="wiki" realm="aurelia" />
+    );
+    expect(screen.getByRole("button", { name: /Auto-match wiki links/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Preview audit/ }));
+    expect(mockSyncWiki).toHaveBeenCalledWith({ realm: "aurelia", dryRun: true });
+  });
+
   it("runs automatic Feature ↔ Wiki link matching and shows counts", () => {
     render(
       <SyncControlSheet open onOpenChange={jest.fn()} initialTab="wiki" realm="aurelia" />
@@ -152,6 +164,7 @@ describe("Batch 5 SyncControlSheet", () => {
   });
 
   it("provides Whole-map GeoJSON download and shows active granular map officer powers", () => {
+    mockIsFounder = false;
     render(
       <SyncControlSheet open onOpenChange={jest.fn()} initialTab="export" realm="aurelia" />
     );

@@ -101,13 +101,18 @@ const box = (west: number, east: number): Polygon => ({
 
 /** The parts of `poly` inside the world copy `[west, east]`, moved by `shift` degrees into ±180°. */
 function partsIn(poly: Polygon, west: number, east: number, shift: number): Pt[][][] {
-  const cut = intersect({
-    type: "FeatureCollection",
-    features: [
-      { type: "Feature", properties: {}, geometry: poly },
-      { type: "Feature", properties: {}, geometry: box(west, east) },
-    ],
-  });
+  let cut: ReturnType<typeof intersect> = null;
+  try {
+    cut = intersect({
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: {}, geometry: poly },
+        { type: "Feature", properties: {}, geometry: box(west, east) },
+      ],
+    });
+  } catch {
+    return [];
+  }
   if (!cut) return [];
   const polys =
     cut.geometry.type === "Polygon" ? [cut.geometry.coordinates] : cut.geometry.coordinates;
@@ -177,17 +182,36 @@ export function sketchStats(
   };
 }
 
+function dedupePoints(points: readonly Pt[], closed: boolean): Pt[] {
+  const out: Pt[] = [];
+  for (const p of points) {
+    const prev = out.at(-1);
+    if (!prev || prev[0] !== p[0] || prev[1] !== p[1]) out.push(p);
+  }
+  if (closed && out.length > 1) {
+    const first = out[0]!;
+    const last = out.at(-1)!;
+    if (first[0] === last[0] && first[1] === last[1]) out.pop();
+  }
+  return out;
+}
+
 function selfCrossing(points: readonly Pt[], kind: SketchKind): boolean {
+  const clean = dedupePoints(points, kind === "polygon");
   const geometry: Polygon | LineString | null =
     kind === "polygon"
-      ? points.length >= 4
-        ? { type: "Polygon", coordinates: [[...points, points[0]!]] }
+      ? clean.length >= 4
+        ? { type: "Polygon", coordinates: [[...clean, clean[0]!]] }
         : null
-      : points.length >= 4
-        ? { type: "LineString", coordinates: [...points] }
+      : clean.length >= 4
+        ? { type: "LineString", coordinates: clean }
         : null;
   if (!geometry) return false;
-  return kinks({ type: "Feature", properties: {}, geometry }).features.length > 0;
+  try {
+    return kinks({ type: "Feature", properties: {}, geometry }).features.length > 0;
+  } catch {
+    return true;
+  }
 }
 
 /** A freehand stroke's screen points thinned to the corners that matter (Douglas–Peucker, `tolerancePx`). */

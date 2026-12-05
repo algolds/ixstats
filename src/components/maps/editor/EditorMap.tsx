@@ -10,7 +10,8 @@ import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import type { MapTheme } from "~/lib/map-styles/registry";
 
 import { useMapLayers } from "./hooks/useMapLayers";
-import { useSubdivisionDraw } from "./hooks/useSubdivisionDraw";
+import { useRegionDraw } from "./hooks/useRegionDraw";
+import { isInteriorLineMode, useInteriorLineDraw } from "./hooks/useInteriorLineDraw";
 import { useSubdivisionVertexEdit } from "./hooks/useSubdivisionVertexEdit";
 import { useRouteEdit } from "./hooks/useRouteEdit";
 import { usePointDrag } from "./hooks/usePointDrag";
@@ -62,6 +63,10 @@ interface EditorMapProps {
   showGrid?: boolean;
   onZoomChange?: (zoom: number) => void;
   routeWaypoints?: [number, number][];
+  /** Updates the in-progress polyline (route waypoints, river path, or split line) from the drawing engine. */
+  onPolylineChange?: (points: [number, number][]) => void;
+  /** Runs the active polyline tool's apply action on Enter while editing. */
+  onPolylineApply?: () => void;
   /** Route type picked for the in-progress route (live travel estimate) */
   drawRouteType?: string;
   /** Layer visibility state — controls which feature types are rendered */
@@ -134,6 +139,8 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     showGrid,
     onZoomChange,
     routeWaypoints,
+    onPolylineChange,
+    onPolylineApply,
     drawRouteType,
     layerVisibility,
     layerOpacity,
@@ -208,7 +215,7 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     worldMapLayers,
     showGrid,
     gridZoomBucket,
-    routeWaypoints,
+    routeWaypoints: isInteriorLineMode(mode) ? undefined : routeWaypoints,
     theme,
     gapFeatures,
     showGaps,
@@ -218,7 +225,7 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     rulerPoints,
   });
 
-  const draw = useSubdivisionDraw({
+  const draw = useRegionDraw({
     map,
     isLoaded,
     mode,
@@ -228,7 +235,21 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     worldMapLayers,
     editorVisibleLayers,
     snapEnabled,
-    snapTolerance,
+    snapPoint,
+  });
+
+  useInteriorLineDraw({
+    map,
+    isLoaded,
+    mode,
+    points: routeWaypoints ?? [],
+    features,
+    countryGeometry,
+    onChange: (next) => onPolylineChange?.(next),
+    onApply: onPolylineApply,
+    worldMapLayers,
+    editorVisibleLayers,
+    snapEnabled,
     snapPoint,
   });
 
@@ -262,6 +283,10 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     mode,
     features,
     selectedFeature,
+    lockedLayers,
+    layerVisibility,
+    spacebarPanRef,
+    isPickingLocation,
     onFeatureSelect,
     updatePointCoordinates,
   });

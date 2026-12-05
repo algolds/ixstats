@@ -1,6 +1,12 @@
 import type { CoastlineOperation } from "~/lib/maps/editor/building-geom";
 import type { ContinentPatchMode } from "~/lib/worldgen/continent-patch";
 import type { SketchKind } from "~/lib/maps/editor/drawing/sketch";
+import {
+  INITIAL_TRANSFORM_DRAFT,
+  type TransformDraft,
+} from "~/lib/maps/editor/drawing/transform";
+
+export { INITIAL_TRANSFORM_DRAFT, type TransformDraft };
 
 export type BuildingTab =
   "nation" | "continent" | "coastline" | "transform" | "terrain" | "water" | "trace";
@@ -63,6 +69,7 @@ export interface BuildingFormDrafts {
   nation: NationShapeDraft;
   continent?: ContinentCreatorDraft;
   terrain: TerrainAreaDraft;
+  transform?: TransformDraft;
   water: WaterRouteDraft;
 }
 
@@ -70,6 +77,7 @@ export const INITIAL_BUILDING_DRAFTS: BuildingFormDrafts = {
   nation: { name: "", fillColor: "#4f7cac", countryId: "", snap: true },
   continent: INITIAL_CONTINENT_DRAFT,
   terrain: { seed: "1042", strength: "65", chains: "2", blendElev: "200" },
+  transform: INITIAL_TRANSFORM_DRAFT,
   water: INITIAL_WATER_ROUTE_DRAFT,
 };
 

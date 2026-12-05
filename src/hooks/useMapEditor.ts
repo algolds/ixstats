@@ -454,6 +454,17 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     }
   };
 
+  const setActivePolyline = (next: [number, number][]) => {
+    if (mode === "split-subdivision") {
+      setSplitLine(next);
+    } else if (mode === "add-route") {
+      setRouteWaypoints(next);
+    } else if (mode === "add-river") {
+      setRiverPath(next);
+      setPendingGeometry(next.length >= 2 ? { type: "LineString", coordinates: next } : null);
+    }
+  };
+
   const undoLastRiverPoint = () => {
     const next = riverPath.slice(0, -1);
     setRiverPath(next);
@@ -597,6 +608,7 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     undoLastRiverPoint,
     splitLine,
     undoLastSplitPoint,
+    setActivePolyline,
     routeType,
     editingRouteId,
     editingRouteVertices,

@@ -13,7 +13,7 @@ import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
-import { withMapChange, type LoggedTable } from "~/server/modules/maps/map-change-log";
+import { withMapChange, type LoggedTable, type RowRef } from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
 import { polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
 import type { MultiPolygon, Polygon } from "geojson";
@@ -43,18 +43,22 @@ async function loadPendingEdit(db: PrismaClient, editId: string) {
 
 type Proposed = Record<string, unknown>;
 
-/** Runs the create / update / delete the edit asks for; update and delete need a target. */
+/** Runs the create / update / delete the edit asks for; update and delete need a target. Returns any created RowRef. */
 async function applyCrud(
   edit: MapEditRequest,
   handlers: {
-    create: () => Promise<unknown>;
+    create: () => Promise<RowRef | null>;
     update: (id: string) => Promise<unknown>;
     remove: (id: string) => Promise<unknown>;
   }
-) {
-  if (edit.operation === "create") await handlers.create();
-  else if (edit.operation === "update" && edit.targetId) await handlers.update(edit.targetId);
+): Promise<RowRef[]> {
+  if (edit.operation === "create") {
+    const created = await handlers.create();
+    return created ? [created] : [];
+  }
+  if (edit.operation === "update" && edit.targetId) await handlers.update(edit.targetId);
   else if (edit.operation === "delete" && edit.targetId) await handlers.remove(edit.targetId);
+  return [];
 }
 
 /** Area of a map layer in km² scaled to the realm's configured planet radius. */
@@ -148,7 +152,12 @@ async function applyBorderAdjust(
   const mapLayer =
     edit.targetId &&
     (await db.mapLayer.findFirst({
-      where: { id: edit.targetId, layerType: "political", isActive: true, realmId: edit.realmId },
+      where: {
+        id: edit.targetId,
+        layerType: "political",
+        isActive: true,
+        realmId: edit.realmId ?? DEFAULT_REALM_ID,
+      },
     }));
   if (!mapLayer || !proposed.geometry) {
     throw new TRPCError({
@@ -162,6 +171,10 @@ async function applyBorderAdjust(
   // The nation's regions follow the approved outline, as they do when a map editor saves a border
   const outline = proposed.geometry as Polygon | MultiPolygon;
   const previous = mapLayer.geometry as unknown as Polygon | MultiPolygon | null;
+  const { calculateCentroid, calculateBBox } = await import("~/lib/maps/border-editor");
+  const centroid = calculateCentroid(outline);
+  const boundingBox = calculateBBox(outline);
+  const hasFiniteBounds = boundingBox.every(Number.isFinite) && centroid.every(Number.isFinite);
   const regionPlan = await planCountryRegions(db, edit.countryId, outline, previous);
   const targetRealmId = mapLayer.realmId ?? DEFAULT_REALM_ID;
   const radiusKm = await realmRadiusKmById(db, targetRealmId);
@@ -171,7 +184,15 @@ async function applyBorderAdjust(
     if (claimInTx) await claimInTx(txDb);
     await txDb.mapLayer.update({
       where: { id: mapLayer.id },
-      data: { geometry: outline as unknown as Prisma.InputJsonValue },
+      data: {
+        geometry: outline as unknown as Prisma.InputJsonValue,
+        ...(hasFiniteBounds
+          ? {
+              centroid: centroid as unknown as Prisma.InputJsonValue,
+              boundingBox: boundingBox as unknown as Prisma.InputJsonValue,
+            }
+          : {}),
+      },
     });
     await writeRegionChanges(txDb, regionPlan, areaOf);
   };
@@ -213,8 +234,8 @@ async function assertTargetOwnedByCountry(
 
 function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
   return applyCrud(edit, {
-    create: () =>
-      db.subdivision.create({
+    create: async () => {
+      const created = await db.subdivision.create({
         data: {
           name: p.name as string,
           countryId: edit.countryId,
@@ -224,7 +245,9 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
           status: "approved",
           submittedBy: edit.userId ?? "system",
         },
-      }),
+      });
+      return created?.id ? { table: "Subdivision" as const, id: created.id } : null;
+    },
     update: async (id) => {
       await assertTargetOwnedByCountry(
         db.subdivision.findFirst?.bind(db.subdivision),
@@ -261,8 +284,8 @@ function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
     isNationalCapital: p.isNationalCapital as boolean | undefined,
   };
   return applyCrud(edit, {
-    create: () =>
-      db.city.create({
+    create: async () => {
+      const created = await db.city.create({
         data: {
           ...fields,
           name: p.name as string,
@@ -271,7 +294,9 @@ function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
           status: "approved",
           submittedBy: edit.userId ?? "system",
         },
-      }),
+      });
+      return created?.id ? { table: "City" as const, id: created.id } : null;
+    },
     update: async (id) => {
       await assertTargetOwnedByCountry(
         db.city.findFirst?.bind(db.city),
@@ -342,7 +367,8 @@ function applyPoiEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
           submittedBy: edit.userId ?? "system",
         },
       });
-      await announceNewPoi(db, edit.countryId, poi);
+      if (poi) await announceNewPoi(db, edit.countryId, poi);
+      return poi?.id ? { table: "PointOfInterest" as const, id: poi.id } : null;
     },
     update: async (id) => {
       await assertTargetOwnedByCountry(
@@ -427,7 +453,10 @@ async function approveEditRequest(
       ...(table && edit.targetId ? [{ table, id: edit.targetId }] : []),
       ...(await regionsTouched(db, edit)),
     ],
-    async () => ({ result: await applyApproval(db, edit, input, reviewerId) })
+    async () => {
+      const created = await applyApproval(db, edit, input, reviewerId);
+      return { result: undefined, created };
+    }
   );
   if (typeof db.mapEditRequest.updateMany !== "function") {
     await recordReview(db, input, "approved", reviewerId);
@@ -473,34 +502,37 @@ async function applyApproval(
   edit: MapEditRequest,
   input: { editId: string; reviewNote?: string },
   reviewerId: string
-) {
+): Promise<RowRef[]> {
   const proposed = edit.proposedData as Proposed;
-  const runAtomic = async (work: (txDb: PrismaClient) => Promise<void>) => {
+  const runAtomic = async (work: (txDb: PrismaClient) => Promise<RowRef[]>): Promise<RowRef[]> => {
     if (typeof db.$transaction === "function") {
-      await db.$transaction(async (tx) => {
+      return db.$transaction(async (tx) => {
         const txDb = tx as unknown as PrismaClient;
         await claimReview(txDb, input, "approved", reviewerId);
-        await work(txDb);
+        return work(txDb);
       });
-    } else {
-      await claimReview(db, input, "approved", reviewerId);
-      await work(db);
     }
+    await claimReview(db, input, "approved", reviewerId);
+    return work(db);
   };
 
   if (edit.editType === "border_adjust" && edit.operation === "update") {
     await applyBorderAdjust(db, edit, proposed, reviewerId ?? "system", input.reviewNote, (txDb) =>
       claimReview(txDb, input, "approved", reviewerId)
     );
-  } else if (edit.editType === "subdivision") {
-    await runAtomic((txDb) => applySubdivisionEdit(txDb, edit, proposed));
-  } else if (edit.editType === "city") {
-    await runAtomic((txDb) => applyCityEdit(txDb, edit, proposed));
-  } else if (edit.editType === "poi") {
-    await runAtomic((txDb) => applyPoiEdit(txDb, edit, proposed));
-  } else {
-    await claimReview(db, input, "approved", reviewerId);
+    return [];
   }
+  if (edit.editType === "subdivision") {
+    return runAtomic((txDb) => applySubdivisionEdit(txDb, edit, proposed));
+  }
+  if (edit.editType === "city") {
+    return runAtomic((txDb) => applyCityEdit(txDb, edit, proposed));
+  }
+  if (edit.editType === "poi") {
+    return runAtomic((txDb) => applyPoiEdit(txDb, edit, proposed));
+  }
+  await claimReview(db, input, "approved", reviewerId);
+  return [];
 }
 
 /** Rejects a pending request. */
@@ -612,7 +644,6 @@ export const geoEditorQueueRouter = createTRPCRouter({
       id: e.id,
       countryId: e.countryId,
       countryName: e.country.name,
-      userId: e.userId,
       editType: e.editType,
       operation: e.operation,
       targetId: e.targetId,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { FeatureCollection } from "geojson";
@@ -38,6 +38,44 @@ interface UseEditorDraftsOptions {
   activeReshapers?: readonly EditorPresenceEntry[];
   onFitBBox: (bbox: BBox4) => void;
   onMapChanged: () => void;
+  confirmNavigate?: () => Promise<boolean>;
+}
+
+interface OverlayState {
+  comparingLive: boolean;
+  compare: { geo: FeatureCollection; label: string } | null;
+  conflict: { geo: FeatureCollection; focusedKey: string | null } | null;
+}
+
+function withCompareOverlay(
+  prev: OverlayState,
+  overlay: FeatureCollection | null,
+  label: string | null
+): OverlayState {
+  const nextGeo = overlay && label ? overlay : null;
+  const nextLabel = overlay && label ? label : null;
+  const curGeo = prev.compare ? prev.compare.geo : null;
+  const curLabel = prev.compare ? prev.compare.label : null;
+  if (!prev.comparingLive && curGeo === nextGeo && curLabel === nextLabel) return prev;
+  return {
+    ...prev,
+    comparingLive: false,
+    compare: nextGeo && nextLabel ? { geo: nextGeo, label: nextLabel } : null,
+  };
+}
+
+function withConflictOverlay(
+  prev: OverlayState,
+  overlay: FeatureCollection | null,
+  focusedKey: string | null
+): OverlayState {
+  const curGeo = prev.conflict ? prev.conflict.geo : null;
+  const curKey = prev.conflict ? prev.conflict.focusedKey : null;
+  if (curGeo === overlay && curKey === (overlay ? focusedKey : null)) return prev;
+  return {
+    ...prev,
+    conflict: overlay ? { geo: overlay, focusedKey } : null,
+  };
 }
 
 /**
@@ -51,6 +89,7 @@ export function useEditorDrafts({
   activeReshapers,
   onFitBBox,
   onMapChanged,
+  confirmNavigate,
 }: UseEditorDraftsOptions) {
   const realm = useMapRealm();
   const router = useRouter();
@@ -63,11 +102,7 @@ export function useEditorDrafts({
     open: false,
     tab: "drafts",
   });
-  const [overlays, setOverlays] = useState<{
-    comparingLive: boolean;
-    compare: { geo: FeatureCollection; label: string } | null;
-    conflict: { geo: FeatureCollection; focusedKey: string | null } | null;
-  }>({
+  const [overlays, setOverlays] = useState<OverlayState>({
     comparingLive: false,
     compare: null,
     conflict: null,
@@ -102,18 +137,27 @@ export function useEditorDrafts({
     focusedConflictKey: overlays.conflict?.focusedKey ?? null,
   });
 
-  const navigateToRealm = (targetSlug: string) => {
-    const next = new URLSearchParams(searchParams.toString());
-    next.set("realm", targetSlug);
-    next.delete("preview");
-    router.push(`${pathname}?${next.toString()}`);
+  const navigateToRealm = (targetSlug: string, skipConfirm = false) => {
+    const go = () => {
+      const next = new URLSearchParams(searchParams.toString());
+      next.set("realm", targetSlug);
+      next.delete("preview");
+      router.push(`${pathname}?${next.toString()}`);
+    };
+    if (skipConfirm || !confirmNavigate) {
+      go();
+      return;
+    }
+    void confirmNavigate().then((ok) => {
+      if (ok) go();
+    });
   };
 
   const discard = api.geoEditor.discardDraft.useMutation({
     onSuccess: () => {
       notify.success("Draft discarded");
       void utils.geoEditor.listDrafts.invalidate();
-      if (draftContext) navigateToRealm(draftContext.sourceSlug);
+      if (draftContext) navigateToRealm(draftContext.sourceSlug, true);
     },
     onError: (err) => notify.error("Could not discard draft", err.message),
   });
@@ -122,20 +166,19 @@ export function useEditorDrafts({
     setSheet({ open: true, tab });
   };
 
-  const handleCompareOverlay = (overlay: FeatureCollection | null, label: string | null) => {
-    setOverlays((prev) => ({
-      ...prev,
-      comparingLive: false,
-      compare: overlay && label ? { geo: overlay, label } : null,
-    }));
-  };
+  const handleCompareOverlay = useCallback(
+    (overlay: FeatureCollection | null, label: string | null) => {
+      setOverlays((prev) => withCompareOverlay(prev, overlay, label));
+    },
+    []
+  );
 
-  const handleConflictOverlay = (overlay: FeatureCollection | null, focusedKey: string | null) => {
-    setOverlays((prev) => ({
-      ...prev,
-      conflict: overlay ? { geo: overlay, focusedKey } : null,
-    }));
-  };
+  const handleConflictOverlay = useCallback(
+    (overlay: FeatureCollection | null, focusedKey: string | null) => {
+      setOverlays((prev) => withConflictOverlay(prev, overlay, focusedKey));
+    },
+    []
+  );
 
   const banner = (
     <>
@@ -231,6 +274,7 @@ export function useEditorDrafts({
           initialTab={sheet.tab}
           realm={realm}
           activeDraftSlug={draftContext?.draftSlug ?? null}
+          sourceSlug={draftContext?.sourceSlug ?? null}
           activeReshapers={activeReshapers}
           canRestoreCheckpoint={canRestoreCheckpoint}
           onOpenDraft={navigateToRealm}
@@ -252,10 +296,12 @@ export function useEditorDrafts({
           draftName={targets.publish?.name ?? ""}
           onConflictOverlay={handleConflictOverlay}
           onFitBBox={onFitBBox}
-          onPublished={() => {
+          onPublished={(publishedId) => {
             void utils.geoEditor.listDrafts.invalidate();
             onMapChanged();
-            if (draftContext) navigateToRealm(draftContext.sourceSlug);
+            if (draftContext && publishedId === draftContext.draftId) {
+              navigateToRealm(draftContext.sourceSlug, true);
+            }
           }}
         />
       )}

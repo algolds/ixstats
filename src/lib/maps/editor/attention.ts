@@ -188,14 +188,18 @@ function overlaps(regions: readonly Region[]): AttentionItem[] {
   regions.forEach((a, i) => {
     for (const b of regions.slice(i + 1)) {
       if (!boxesTouch(a.box, b.box)) continue;
-      const shared = intersect(featureCollection([toFeature(a.geometry), toFeature(b.geometry)]));
-      if (areaKm2(shared?.geometry) > NOISE_KM2) {
-        items.push({
-          id: `overlap:${a.feature.id}:${b.feature.id}`,
-          kind: "overlap",
-          label: `${a.feature.name} overlaps ${b.feature.name}`,
-          featureId: a.feature.id,
-        });
+      try {
+        const shared = intersect(featureCollection([toFeature(a.geometry), toFeature(b.geometry)]));
+        if (areaKm2(shared?.geometry) > NOISE_KM2) {
+          items.push({
+            id: `overlap:${a.feature.id}:${b.feature.id}`,
+            kind: "overlap",
+            label: `${a.feature.name} overlaps ${b.feature.name}`,
+            featureId: a.feature.id,
+          });
+        }
+      } catch {
+        // Ignore degenerate polygons so a single bad geometry never crashes the outline.
       }
     }
   });
@@ -203,10 +207,15 @@ function overlaps(regions: readonly Region[]): AttentionItem[] {
 }
 
 function outsideBorder(regions: readonly Region[], outline: Area): AttentionItem[] {
+  const outlineFeat = toFeature(outline);
   return regions
     .filter((r) => {
-      const outside = difference(featureCollection([toFeature(r.geometry), toFeature(outline)]));
-      return areaKm2(outside?.geometry) > NOISE_KM2;
+      try {
+        const outside = difference(featureCollection([toFeature(r.geometry), outlineFeat]));
+        return areaKm2(outside?.geometry) > NOISE_KM2;
+      } catch {
+        return false;
+      }
     })
     .map((r) => ({
       id: `outside:${r.feature.id}`,

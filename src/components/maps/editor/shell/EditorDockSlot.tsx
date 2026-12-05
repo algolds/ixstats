@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { MultiPolygon, Polygon } from "geojson";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
@@ -31,6 +32,15 @@ export function EditorDockSlot({
   const snaps = activeSlot === "region" || activeSlot === "water" || activeSlot === "shape";
   const selectedRegionId =
     editor.selectedFeature?.type === "subdivision" ? editor.selectedFeature.id : null;
+  const regions = useMemo(
+    () =>
+      editor.allFeatures.flatMap((f) =>
+        f.type === "subdivision" && f.geometry
+          ? [{ id: f.id, geometry: f.geometry as Polygon | MultiPolygon }]
+          : []
+      ),
+    [editor.allFeatures]
+  );
 
   return (
     <FloatingDock>
@@ -73,11 +83,7 @@ export function EditorDockSlot({
         <DraftBar
           state={borderState}
           name={state.selectedCountryName || "This nation"}
-          regions={editor.allFeatures.flatMap((f) =>
-            f.type === "subdivision" && f.geometry
-              ? [{ id: f.id, geometry: f.geometry as Polygon | MultiPolygon }]
-              : []
-          )}
+          regions={regions}
           onFix={borderActions.repair}
           onZoom={([w, s, e, n]) => editorMap?.fitBounds([w, s, e, n], { padding: 80 })}
           busy={state.isSubmitting}

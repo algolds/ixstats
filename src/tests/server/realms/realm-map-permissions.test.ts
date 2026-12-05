@@ -240,7 +240,7 @@ describe("world-mode border editing is realm-scoped", () => {
   describe("opening the border editor offers the editor's own newer draft", () => {
     const SAVED = new Date("2026-10-11T10:00:00Z");
     const square = {
-      type: "Polygon",
+      type: "Polygon" as const,
       coordinates: [
         [
           [0, 0],
@@ -328,19 +328,23 @@ describe("world-mode border editing is realm-scoped", () => {
 
   it("a border edit filed for review records its realm", async () => {
     const db = realmDb();
+    const poly = {
+      type: "Polygon" as const,
+      coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]],
+    };
     db.mapLayer!.findFirst!.mockResolvedValue({ id: "ml1", countryId: "c1", geometry: null });
     db.mapEditRequest!.create!.mockResolvedValue({ id: "req1" });
     await borders(db, MAP_OFFICER).submitBorderEdit({
       featureId: "Gallambria",
       editSubtype: "redraw",
-      proposedGeometry: { type: "Polygon", coordinates: [] },
+      proposedGeometry: poly,
       realm: "eurth",
     });
     expect(db.mapEditRequest!.create!.mock.calls[0][0].data).toMatchObject({
       realmId: EURTH,
       countryId: "c1",
       targetId: "ml1",
-      proposedData: { geometry: { type: "Polygon", coordinates: [] } },
+      proposedData: { geometry: poly },
     });
   });
 

@@ -140,19 +140,17 @@ export function removeVertex(
   const ring = rings[ref.ringIndex];
   if (!ring) return geometry;
 
-  const effectiveLen = isRingClosed(ring) ? ring.length - 1 : ring.length;
+  const wasClosed = isRingClosed(ring);
+  const effectiveLen = wasClosed ? ring.length - 1 : ring.length;
   if (effectiveLen <= 3) return null; // Minimum polygon is a triangle
+  if (ref.vertexIndex < 0 || ref.vertexIndex > (wasClosed ? effectiveLen : effectiveLen - 1)) {
+    return geometry;
+  }
 
-  ring.splice(ref.vertexIndex, 1);
-
-  // Re-close ring if needed
-  if (isRingClosed(ring) && ring.length > 0) {
-    // After splice, ensure closure
-    if (ref.vertexIndex === 0) {
-      // Removed first vertex — update closing vertex to new first
-      ring[ring.length - 1] = [...ring[0]!];
-    }
-  } else if (ring.length > 0 && !coordsEqual(ring[0]!, ring[ring.length - 1]!)) {
+  if (wasClosed) ring.pop();
+  const idx = wasClosed && ref.vertexIndex === ring.length ? 0 : ref.vertexIndex;
+  ring.splice(idx, 1);
+  if (ring.length > 0 && (wasClosed || !coordsEqual(ring[0]!, ring[ring.length - 1]!))) {
     ring.push([...ring[0]!]);
   }
 
@@ -283,120 +281,6 @@ export function validateGeometry(geometry: Polygon | MultiPolygon): {
 
 export * from "./border-undo";
 
-/**
- * Split a polygon along a line defined by a series of points.
- * Returns two new geometries, or null if the split line doesn't intersect properly.
- *
- * Uses a simple approach: classify ring vertices as "left" or "right" of the split line,
- * then build two new rings from the classified groups.
- */
-export function splitPolygon(
-  geometry: Polygon | MultiPolygon,
-  splitLine: Position[]
-): [Polygon, Polygon] | null {
-  if (splitLine.length < 2) return null;
-
-  // For MultiPolygon, only split the largest polygon
-  let targetCoords: Position[][];
-  if (geometry.type === "MultiPolygon") {
-    let maxArea = 0;
-    let maxIdx = 0;
-    for (let i = 0; i < geometry.coordinates.length; i++) {
-      const area = Math.abs(shoelaceArea(geometry.coordinates[i]![0]!));
-      if (area > maxArea) {
-        maxArea = area;
-        maxIdx = i;
-      }
-    }
-    targetCoords = geometry.coordinates[maxIdx]!;
-  } else {
-    targetCoords = geometry.coordinates;
-  }
-
-  const outerRing = targetCoords[0]!;
-
-  // Find intersection points of split line with outer ring
-  const intersections: Array<{
-    segIdx: number;
-    point: Position;
-    t: number; // parameter along split line
-  }> = [];
-
-  for (let si = 0; si < splitLine.length - 1; si++) {
-    const s1 = splitLine[si]!;
-    const s2 = splitLine[si + 1]!;
-
-    for (let ri = 0; ri < outerRing.length - 1; ri++) {
-      const r1 = outerRing[ri]!;
-      const r2 = outerRing[ri + 1]!;
-      const ix = segmentIntersection(s1, s2, r1, r2);
-      if (ix) {
-        intersections.push({ segIdx: ri, point: ix.point, t: si + ix.t1 });
-      }
-    }
-  }
-
-  if (intersections.length < 2) return null;
-
-  // Sort by ring segment index
-  intersections.sort((a, b) => a.segIdx - b.segIdx);
-
-  // Take first and last intersection to define the split
-  const enter = intersections[0]!;
-  const exit = intersections[intersections.length - 1]!;
-
-  // Build two halves
-  const ringA: Position[] = [];
-  const ringB: Position[] = [];
-
-  // Side A: from enter to exit along the ring
-  ringA.push(enter.point);
-  for (let i = enter.segIdx + 1; i <= exit.segIdx; i++) {
-    ringA.push([...outerRing[i]!]);
-  }
-  ringA.push(exit.point);
-
-  // Add split line points between exit and enter (reversed)
-  const splitPointsBetween = getSplitLineSegment(splitLine, enter.t, exit.t);
-  ringA.push(...splitPointsBetween.reverse());
-  ringA.push([...ringA[0]!]); // close
-
-  // Side B: from exit to enter along the ring (wrapping around)
-  ringB.push(exit.point);
-  for (let i = exit.segIdx + 1; i < outerRing.length - 1; i++) {
-    ringB.push([...outerRing[i]!]);
-  }
-  for (let i = 0; i <= enter.segIdx; i++) {
-    ringB.push([...outerRing[i]!]);
-  }
-  ringB.push(enter.point);
-
-  // Add split line points between enter and exit
-  ringB.push(...getSplitLineSegment(splitLine, enter.t, exit.t));
-  ringB.push([...ringB[0]!]); // close
-
-  if (ringA.length < 4 || ringB.length < 4) return null;
-
-  return [
-    { type: "Polygon", coordinates: [ringA] },
-    { type: "Polygon", coordinates: [ringB] },
-  ];
-}
-
-/** Merge two geometries into one MultiPolygon / Polygon. */
-export function mergeGeometries(
-  a: Polygon | MultiPolygon,
-  b: Polygon | MultiPolygon
-): MultiPolygon {
-  const aPolygons = a.type === "Polygon" ? [a.coordinates] : a.coordinates;
-  const bPolygons = b.type === "Polygon" ? [b.coordinates] : b.coordinates;
-
-  return {
-    type: "MultiPolygon",
-    coordinates: [...aPolygons, ...bPolygons],
-  };
-}
-
 function isRingClosed(ring: Position[]): boolean {
   if (ring.length < 2) return false;
   return coordsEqual(ring[0]!, ring[ring.length - 1]!);
@@ -404,56 +288,6 @@ function isRingClosed(ring: Position[]): boolean {
 
 function coordsEqual(a: Position, b: Position): boolean {
   return Math.abs(a[0]! - b[0]!) < 1e-10 && Math.abs(a[1]! - b[1]!) < 1e-10;
-}
-
-function shoelaceArea(ring: Position[]): number {
-  let area = 0;
-  for (let i = 0; i < ring.length - 1; i++) {
-    area += ring[i]![0]! * ring[i + 1]![1]! - ring[i + 1]![0]! * ring[i]![1]!;
-  }
-  return area / 2;
-}
-
-/** Find intersection of two line segments. Returns null if no intersection. */
-function segmentIntersection(
-  a1: Position,
-  a2: Position,
-  b1: Position,
-  b2: Position
-): { point: Position; t1: number; t2: number } | null {
-  const dx1 = a2[0]! - a1[0]!;
-  const dy1 = a2[1]! - a1[1]!;
-  const dx2 = b2[0]! - b1[0]!;
-  const dy2 = b2[1]! - b1[1]!;
-
-  const denom = dx1 * dy2 - dy1 * dx2;
-  if (Math.abs(denom) < 1e-12) return null; // parallel
-
-  const t1 = ((b1[0]! - a1[0]!) * dy2 - (b1[1]! - a1[1]!) * dx2) / denom;
-  const t2 = ((b1[0]! - a1[0]!) * dy1 - (b1[1]! - a1[1]!) * dx1) / denom;
-
-  if (t1 < 0 || t1 > 1 || t2 < 0 || t2 > 1) return null; // outside segments
-
-  return {
-    point: [a1[0]! + t1 * dx1, a1[1]! + t1 * dy1],
-    t1,
-    t2,
-  };
-}
-
-/** Get the split line points between two t-values. */
-function getSplitLineSegment(splitLine: Position[], tStart: number, tEnd: number): Position[] {
-  const points: Position[] = [];
-  const start = Math.ceil(Math.min(tStart, tEnd));
-  const end = Math.floor(Math.max(tStart, tEnd));
-
-  for (let i = start; i <= end; i++) {
-    if (i >= 0 && i < splitLine.length) {
-      points.push([...splitLine[i]!]);
-    }
-  }
-
-  return points;
 }
 
 /** Ray-casting point-in-polygon test against a single polygon (outer ring + holes). */
@@ -614,15 +448,19 @@ export function simplifyGeometry(
   return rebuildGeometry(geometry, rings);
 }
 
-/** Get visual bounding box of Polygon/MultiPolygon and cache it on the object */
-function getGeometryBBox(geom: Polygon | MultiPolygon): {
+interface GeometryBBox {
   minLng: number;
   minLat: number;
   maxLng: number;
   maxLat: number;
-} {
-  const g = geom as any;
-  if (g._bbox) return g._bbox;
+}
+
+const geometryBBoxCache = new WeakMap<Polygon | MultiPolygon, GeometryBBox>();
+
+/** Get visual bounding box of Polygon/MultiPolygon using a WeakMap cache (no object mutation). */
+function getGeometryBBox(geom: Polygon | MultiPolygon): GeometryBBox {
+  const cached = geometryBBoxCache.get(geom);
+  if (cached) return cached;
 
   let minLng = Infinity;
   let minLat = Infinity;
@@ -632,15 +470,15 @@ function getGeometryBBox(geom: Polygon | MultiPolygon): {
   const rings = getAllRings(geom);
   for (const ring of rings) {
     for (const coord of ring) {
-      if (coord[0] < minLng) minLng = coord[0];
-      if (coord[0] > maxLng) maxLng = coord[0];
-      if (coord[1] < minLat) minLat = coord[1];
-      if (coord[1] > maxLat) maxLat = coord[1];
+      if (coord[0]! < minLng) minLng = coord[0]!;
+      if (coord[0]! > maxLng) maxLng = coord[0]!;
+      if (coord[1]! < minLat) minLat = coord[1]!;
+      if (coord[1]! > maxLat) maxLat = coord[1]!;
     }
   }
 
-  const bbox = { minLng, minLat, maxLng, maxLat };
-  g._bbox = bbox;
+  const bbox: GeometryBBox = { minLng, minLat, maxLng, maxLat };
+  geometryBBoxCache.set(geom, bbox);
   return bbox;
 }
 
@@ -1025,76 +863,5 @@ export function alignSharedVertices(
   return { geomA: currentA, geomB: currentB, modifiedA, modifiedB };
 }
 
-/**
- * Validate that a geometry doesn't have self-intersections or excessively
- * complex shapes (spikes, bowties, etc.).
- *
- * Returns a cleaned geometry with issues fixed where possible.
- */
-export function sanitizeRegionShape(
-  geometry: Polygon | MultiPolygon,
-  // oxlint-disable-next-line typescript/no-unused-vars
-  countryBorder: Polygon | MultiPolygon
-): { geometry: Polygon | MultiPolygon; issues: string[] } {
-  const issues: string[] = [];
-  const rings = getAllRings(geometry);
-  const cleanedRings: Position[][] = [];
-
-  for (const ring of rings) {
-    // 1. Remove duplicate consecutive vertices
-    const deduped: Position[] = [ring[0]!];
-    for (let i = 1; i < ring.length; i++) {
-      const prev = deduped[deduped.length - 1]!;
-      if (distanceDeg(prev, ring[i]!) > 0.0001) {
-        deduped.push(ring[i]!);
-      }
-    }
-
-    // 2. Remove near-zero-area spikes (3 consecutive vertices where angle < 5°)
-    const despikeTolerance = 5; // degrees
-    const despiked: Position[] = [deduped[0]!];
-    for (let i = 1; i < deduped.length - 1; i++) {
-      const prev = despiked[despiked.length - 1]!;
-      const curr = deduped[i]!;
-      const next = deduped[i + 1]!;
-
-      const angle = angleBetween(prev, curr, next);
-      if (angle < despikeTolerance) {
-        issues.push(`Removed spike at vertex ${i} (angle ${angle.toFixed(1)}°)`);
-        continue; // skip this vertex (removes the spike)
-      }
-      despiked.push(curr);
-    }
-
-    // Close ring
-    if (despiked.length >= 3) {
-      despiked.push([...despiked[0]!]);
-      cleanedRings.push(despiked);
-    } else {
-      issues.push("Ring with < 3 vertices removed");
-    }
-  }
-
-  if (cleanedRings.length === 0) {
-    return { geometry, issues: ["All rings invalid — returning original"] };
-  }
-
-  return {
-    geometry: rebuildGeometry(geometry, cleanedRings),
-    issues,
-  };
-}
-
-/** Calculate angle (in degrees) at vertex B in triangle A-B-C */
-function angleBetween(a: Position, b: Position, c: Position): number {
-  const ba = [a[0]! - b[0]!, a[1]! - b[1]!] as const;
-  const bc = [c[0]! - b[0]!, c[1]! - b[1]!] as const;
-  const dot = ba[0] * bc[0] + ba[1] * bc[1];
-  const magBA = Math.sqrt(ba[0] ** 2 + ba[1] ** 2);
-  const magBC = Math.sqrt(bc[0] ** 2 + bc[1] ** 2);
-  if (magBA < 1e-10 || magBC < 1e-10) return 0;
-  const cos = Math.max(-1, Math.min(1, dot / (magBA * magBC)));
-  return Math.acos(cos) * (180 / Math.PI);
-}
-
+export * from "./border-geometry-ops";
 export * from "./border-shaping";

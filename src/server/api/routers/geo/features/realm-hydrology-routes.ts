@@ -11,6 +11,7 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput } from "~/server/api/trpc/realm-scope";
+import { geoBuildingPolygonalSchema, geoLineStringSchema } from "~/server/shared/map-geojson-zod";
 import {
   createRealmLake,
   createRealmRiver,
@@ -21,16 +22,8 @@ import {
   listRealmWaterAndRoutes,
 } from "~/server/modules/maps/realm-water-routes";
 
-const positionSchema = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
-const lineStringSchema = z.object({
-  type: z.literal("LineString"),
-  coordinates: z.array(positionSchema).min(2),
-});
-const ringSchema = z.array(positionSchema).min(4);
-const polygonSchema = z.union([
-  z.object({ type: z.literal("Polygon"), coordinates: z.array(ringSchema).min(1) }),
-  z.object({ type: z.literal("MultiPolygon"), coordinates: z.array(z.array(ringSchema).min(1)).min(1) }),
-]);
+const lineStringSchema = geoLineStringSchema;
+const polygonSchema = geoBuildingPolygonalSchema;
 
 const ROUTE_TYPES = ["rail", "highway", "road", "shipping_lane", "air_corridor", "canal"] as const;
 

@@ -9,7 +9,7 @@ import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { centroid as turfCentroid } from "@turf/centroid";
 import { pointOnFeature } from "@turf/point-on-feature";
 import { polygonalAreaSqKm } from "~/lib/maps/planet";
-import type { LinearGeom, Polygonal } from "~/lib/maps/editor/building-geom";
+import { cachedBBox, type LinearGeom, type Polygonal } from "~/lib/maps/editor/building-geom";
 import { MAP_PIPELINE_KIND } from "./realm-map-pipeline.job";
 import { kickMapImports } from "./map-import.jobs";
 
@@ -213,6 +213,105 @@ export function slugifyFeatureId(name: string): string {
     .replace(/^_+|_+$/g, "")
     .slice(0, 40);
   return `${base || "nation"}_${randomBytes(3).toString("hex")}`;
+}
+
+/**
+ * Builds an antimeridian-aware PostGIS envelope predicate for `map_layers`, always preserving
+ * `geom_postgis IS NULL` rows and wide (>180°) polygons.
+ */
+export function buildPostGisEnvelopeClause(
+  geoms: readonly Polygonal[],
+  pad: number,
+  startParamIndex: number
+): { clause: string; params: number[] } {
+  let minW = Infinity;
+  let minS = Infinity;
+  let maxE = -Infinity;
+  let maxN = -Infinity;
+  for (const g of geoms) {
+    const [w, s, e, n] = cachedBBox(g);
+    if (w < minW) minW = w;
+    if (s < minS) minS = s;
+    if (e > maxE) maxE = e;
+    if (n > maxN) maxN = n;
+  }
+  const wide = !Number.isFinite(minW) || maxE - minW > 180;
+  const rawW = wide ? -180 : minW - pad;
+  const rawE = wide ? 180 : maxE + pad;
+  const minY = Number.isFinite(minS) ? Math.max(-90, minS - pad) : -90;
+  const maxY = Number.isFinite(maxN) ? Math.min(90, maxN + pad) : 90;
+  const crossesWest = rawW < -180;
+  const crossesEast = rawE > 180;
+  const wrapSingleSide = !wide && crossesWest !== crossesEast;
+  const p = startParamIndex;
+  const base = `geom_postgis && ST_MakeEnvelope($${p}, $${p + 1}, $${p + 2}, $${p + 3}, 4326)`;
+  const params: number[] = [Math.max(-180, rawW), minY, Math.min(180, rawE), maxY];
+  if (wrapSingleSide) {
+    const wrapped = `geom_postgis && ST_MakeEnvelope($${p + 4}, $${p + 1}, $${p + 5}, $${p + 3}, 4326)`;
+    if (crossesWest) params.push(Math.max(-180, rawW + 360), 180);
+    else params.push(-180, Math.min(180, rawE - 360));
+    return {
+      clause: `(geom_postgis IS NULL OR ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180 OR ${base} OR ${wrapped})`,
+      params,
+    };
+  }
+  return {
+    clause: `(geom_postgis IS NULL OR ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180 OR ${base})`,
+    params,
+  };
+}
+
+export interface EnvelopeLayerRow {
+  id: string;
+  layerType: string;
+  featureId: string;
+  displayName: string | null;
+  countryId: string | null;
+  geometry: Prisma.JsonValue;
+}
+
+/**
+ * Fetches active `MapLayer` rows matching `layerTypes` inside the padded bounding box of `geoms`
+ * using PostGIS GiST pre-filtering when available, falling back to Prisma `findMany` in tests.
+ */
+export async function fetchMapLayersInEnvelope(
+  db: PrismaClient,
+  realmId: string,
+  layerTypes: readonly string[],
+  geoms: readonly Polygonal[],
+  options: { pad?: number; limit?: number } = {}
+): Promise<EnvelopeLayerRow[]> {
+  const { pad = 0.25, limit = 50_000 } = options;
+  if (layerTypes.length === 0) return [];
+  if (typeof db.$queryRawUnsafe === "function" && geoms.length > 0) {
+    const { clause, params } = buildPostGisEnvelopeClause(geoms, pad, 3);
+    try {
+      return await db.$queryRawUnsafe<EnvelopeLayerRow[]>(
+        `SELECT id, "layerType", "featureId", "displayName", "countryId", geometry
+           FROM map_layers
+          WHERE "worldId" = $1 AND "layerType" = ANY($2::text[]) AND "isActive" = true
+            AND ${clause}
+          LIMIT ${Math.floor(limit)}`,
+        realmId,
+        [...layerTypes],
+        ...params
+      );
+    } catch {
+      // Fall back to Prisma query when PostGIS column/index is unavailable
+    }
+  }
+  return db.mapLayer.findMany({
+    where: { realmId, layerType: { in: [...layerTypes] }, isActive: true },
+    select: {
+      id: true,
+      layerType: true,
+      featureId: true,
+      displayName: true,
+      countryId: true,
+      geometry: true,
+    },
+    take: limit,
+  });
 }
 
 /** Queues a background relief/terrain rebuild job if none is already queued for this realm. */

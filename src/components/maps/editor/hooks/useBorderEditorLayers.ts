@@ -314,6 +314,7 @@ export function useBorderEditorLayers({
 
     const handleVertexMousedown = (e: MapLayerMouseEvent) => {
       if (latest.current.mode !== "vertex_edit") return;
+      if (e.originalEvent && e.originalEvent.button !== 0) return;
       e.preventDefault();
       const props = e.features?.[0]?.properties;
       if (!props) return;
@@ -326,6 +327,7 @@ export function useBorderEditorLayers({
     };
 
     const handleBrushMousedown = (e: MapLayerMouseEvent) => {
+      if (e.originalEvent && e.originalEvent.button !== 0) return;
       if (latest.current.mode === "brush" && latest.current.brushTargetId) {
         isBrushing.current = true;
         brushStrokePoints.current = [[e.lngLat.lng, e.lngLat.lat]];

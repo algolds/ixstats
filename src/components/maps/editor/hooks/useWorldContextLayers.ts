@@ -28,7 +28,6 @@ const EDITOR_LAYER_IDS = [
   "editor-points-labels",
   "editor-pending-point-layer",
   "editor-route-line-layer",
-  "editor-draw-polygon-fill",
   "editor-vedit-polygon-fill",
 ];
 

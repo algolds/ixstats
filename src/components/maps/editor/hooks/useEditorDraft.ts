@@ -49,6 +49,12 @@ const DRAFT_LABELS: Partial<Record<EditorDraft["mode"], string>> = {
   "add-route": "a route",
 };
 
+/** Clears any persisted in-progress placement draft for `countryId` (e.g. after explicit discard on switch). */
+export function clearEditorDraft(countryId: string | null | undefined) {
+  if (!countryId) return;
+  writeDraft(`${KEY_PREFIX}${countryId}`, null);
+}
+
 interface DraftCapableEditor {
   draft: EditorDraft | null;
   restoreDraft: (d: EditorDraft) => void;
@@ -70,6 +76,7 @@ export function useEditorDraft(
     offeredRef.current = key;
     const saved = readDraft(key);
     if (!saved) return;
+    let cancelled = false;
     restoringRef.current = true;
     const what = DRAFT_LABELS[saved.mode] ?? "a feature";
     void confirmEditorAction({
@@ -79,9 +86,14 @@ export function useEditorDraft(
       cancelLabel: "Discard",
     }).then((ok) => {
       restoringRef.current = false;
+      if (cancelled) return;
       if (ok) editor.restoreDraft(saved);
       else writeDraft(key, null);
     });
+    return () => {
+      cancelled = true;
+      restoringRef.current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready]);
 

@@ -156,8 +156,10 @@ export default function MapEditorOverlay({
     labelFocus && labelFocus.nationAt === nationNow && !editor.selectedFeature
       ? labelFocus.focus
       : null;
-  const focusLabel = (focus: InspectorFocus | null) =>
+  const focusLabel = (focus: InspectorFocus | null) => {
+    if (focus) editor.setSelectedFeature(null);
     setLabelFocus(focus ? { focus, nationAt: nationNow } : null);
+  };
   const rail = useToolRail(state, isMobile, {
     canLabel: !!labelsRealm,
     placingLabel:
@@ -215,6 +217,13 @@ export default function MapEditorOverlay({
     reshaping: activeEditorMode === "border_edit" && !!borderState.featureId,
     onFlyTo: flyTo,
   });
+  const confirmLeaveShape = async (): Promise<boolean> => {
+    if (state.hasUnsavedChanges && !(await confirmEditorAction(DISCARD_SHAPE))) {
+      return false;
+    }
+    if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
+    return true;
+  };
   const drafts = useEditorDrafts({
     isWorldMode,
     canRestoreCheckpoint: Boolean(display?.mapPowers?.map_restore_checkpoint),
@@ -222,6 +231,7 @@ export default function MapEditorOverlay({
     activeReshapers: collab.activeReshapers,
     onFitBBox: fitBBox,
     onMapChanged: refreshAfterRevert,
+    confirmNavigate: confirmLeaveShape,
   });
   const building = useEditorBuilding({
     isWorldMode,
@@ -256,6 +266,7 @@ export default function MapEditorOverlay({
       onOpenCompare: () => drafts.openSheet("compare"),
       onOpenBuildTools: () => building.openSheet("nation"),
       onOpenContinentCreator: () => building.openSheet("continent"),
+      onOpenTransform: building.startTransform,
       onOpenTraceImage: () => building.openSheet("trace"),
       onOpenStyles: () => output.openSheet("styles"),
       onOpenExportEmbed: () => output.openSheet(isWorldMode && display?.canEdit ? "export" : "embed"),
@@ -265,17 +276,6 @@ export default function MapEditorOverlay({
     },
     editorMap
   );
-
-  const confirmLeaveShape = async (): Promise<boolean> => {
-    if (
-      (borderState.isDirty || state.vertexEditDirty) &&
-      !(await confirmEditorAction(DISCARD_SHAPE))
-    ) {
-      return false;
-    }
-    if (activeEditorMode === "border_edit") state.handleExitBorderEdit();
-    return true;
-  };
 
   const leaveShape = async () => {
     if (await confirmLeaveShape()) state.handleExitBorderEdit();
@@ -294,7 +294,7 @@ export default function MapEditorOverlay({
   /** Selects a nation directly from a map click (same draft guard, no camera jump). */
   const pickNationFromMap = async (nation: SelectedCountry): Promise<boolean> => {
     if (
-      (activeEditorMode === "border_edit" || state.vertexEditDirty) &&
+      (activeEditorMode === "border_edit" || state.hasUnsavedChanges) &&
       !(await confirmLeaveShape())
     ) {
       return false;
@@ -304,10 +304,10 @@ export default function MapEditorOverlay({
     return true;
   };
 
-  /** Drills into a nation (outline row, search); an unsaved shape draft is asked about first. */
+  /** Drills into a nation (outline row, search); useFitSelectedNation fits the camera. */
   const selectNation = async (nation: SelectedCountry) => {
     if (await pickNationFromMap(nation)) {
-      flyTo(nation.centroidLng, nation.centroidLat);
+      if (!isWorldMode) flyTo(nation.centroidLng, nation.centroidLat);
     }
   };
 
@@ -330,7 +330,7 @@ export default function MapEditorOverlay({
   /** Back to the realm's nations (the outline's Back), with the same draft guard as picking another nation. */
   const leaveNation = async () => {
     if (
-      (activeEditorMode === "border_edit" || state.vertexEditDirty) &&
+      (activeEditorMode === "border_edit" || state.hasUnsavedChanges) &&
       !(await confirmLeaveShape())
     ) {
       return;
@@ -370,16 +370,13 @@ export default function MapEditorOverlay({
           actions={{
             canEdit: !!display?.canEdit,
             canCoastline: Boolean(display?.mapPowers?.map_coastline),
-            canDeleteShape: display?.mapPowers ? display.mapPowers.map_delete_shape : true,
+            canDeleteShape: Boolean(display?.mapPowers?.map_delete_shape),
             onSelectNation: (country) => void pickNationFromMap(country),
             onNationAction: (country, action) => void nationAction(country, action),
             onSketch: building.startSketch,
             onQuickArea: building.startQuickArea,
             onGenerateHydrology: (center) =>
-              setLabelFocus({
-                focus: { kind: "hydrology", center, n: Date.now() },
-                nationAt: nationNow,
-              }),
+              focusLabel({ kind: "hydrology", center, n: Date.now() }),
             onRecomputeDrainage: building.recomputeDrainage,
           }}
         />
@@ -436,6 +433,7 @@ export default function MapEditorOverlay({
     selectSlot: guardedSelectSlot,
     pickTool: guardedPickTool,
     leaveShape: () => void leaveShape(),
+    isSketching: building.isSketching,
   });
 
   // Attach border-editing layers/handlers to the shared world map when active.
@@ -477,6 +475,7 @@ export default function MapEditorOverlay({
       onPickTool={guardedPickTool}
       onEditShape={() => void handleEditShape()}
       onFlyTo={flyTo}
+      onReverted={refreshAfterRevert}
     />
   );
 

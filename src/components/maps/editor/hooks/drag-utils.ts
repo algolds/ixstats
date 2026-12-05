@@ -92,6 +92,27 @@ export function isKeyboardInputTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** True when a button, link, or interactive control owns Enter / Space activation. */
+export function isInteractiveControlTarget(target: EventTarget | null): boolean {
+  if (!target || !(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      'button, a[href], [role="button"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"]'
+    )
+  );
+}
+
+/** True when keyboard focus is inside a modal dialog, alertdialog, menu, listbox, or Radix popover. */
+export function isOverlayElementFocused(): boolean {
+  if (typeof document === "undefined") return false;
+  const focused = document.activeElement as HTMLElement | null;
+  return Boolean(
+    focused?.closest?.(
+      '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]'
+    )
+  );
+}
+
 /** Shift locks the drag axis (detected once from the drag so far); releasing Shift clears it. */
 export function nextLockedAxis(
   current: DragAxis | null,

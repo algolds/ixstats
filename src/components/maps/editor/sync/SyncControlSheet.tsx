@@ -98,6 +98,7 @@ function SyncControlBody({
   });
 
   const factsSource: MapFactsSource = overview?.factsSource ?? "player";
+  const canApplyFacts = Boolean(overview?.isFounder || (factsSource === "map" && overview?.canEdit));
   const mismatches = overview?.allMismatches ?? [];
   const realmSlug = overview?.realmSlug ?? realm ?? "ixnay";
   const exportUrl = withBasePath(
@@ -123,14 +124,16 @@ function SyncControlBody({
               size="sm"
               options={SOURCE_OPTIONS}
               value={factsSource}
+              disabled={!overview?.isFounder || setSource.isPending}
               onValueChange={(next) => {
-                if (overview?.canEdit) setSource.mutate({ realm, factsSource: next });
+                if (overview?.isFounder) setSource.mutate({ realm, factsSource: next });
               }}
             />
             <p className="text-caption-2 text-label-secondary">
               {factsSource === "map"
                 ? "Measured area, coastline, regions, capital, and largest cities drive country pages and wiki infoboxes."
                 : "Players state their own values; differences from the live map are flagged under Needs attention."}
+              {overview && !overview.isFounder ? " Only the realm founder can switch this setting." : ""}
             </p>
           </div>
 
@@ -138,7 +141,7 @@ function SyncControlBody({
             <span className="text-footnote text-label font-medium">
               Stated vs measured differences ({mismatches.length})
             </span>
-            {overview?.canEdit && (
+            {canApplyFacts && (
               <Button
                 size="xs"
                 variant="secondary"
@@ -164,7 +167,7 @@ function SyncControlBody({
                   title={`${m.countryName} · ${m.field}`}
                   subtitle={`Map: ${m.measured} · Stated: ${m.stated}`}
                   trailing={
-                    overview?.canEdit ? (
+                    canApplyFacts ? (
                       <Button
                         size="xs"
                         variant="ghost"
@@ -187,12 +190,15 @@ function SyncControlBody({
           <p className="text-caption-1 text-label-secondary">
             Automatically matches nations, cities, places, rivers, and lakes to their WikiOS
             articles by canonical or disambiguated title and flags broken links.
+            {overview && !overview.isFounder
+              ? " Only the realm founder can apply link changes; officers can preview the audit."
+              : ""}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="default"
-              disabled={!overview?.canEdit || syncWiki.isPending}
+              disabled={!overview?.isFounder || syncWiki.isPending}
               onClick={() => syncWiki.mutate({ realm, dryRun: false })}
             >
               <RefreshDouble className="size-3.5" aria-hidden />

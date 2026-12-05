@@ -35,9 +35,10 @@ const square = (x0: number, y0: number, x1: number, y1: number): Pt[] => [
   [x0, y1],
 ];
 
-it("warns when a border runs into the sea, not when it stays on land", () => {
+it("warns when a border runs into the sea, not when it stays on land (including unwrapped copies)", () => {
   const land = fc({ geometry: rect(0, 0, 20, 20) });
   expect(borderAtSea(square(2, 2, 10, 10), land)).toBe(false);
+  expect(borderAtSea(square(362, 2, 370, 10), land)).toBe(false);
   expect(borderAtSea(square(15, 2, 30, 10), land)).toBe(true);
   // a realm with no land yet keeps borders as drawn: nothing to warn about
   expect(borderAtSea(square(15, 2, 30, 10), fc())).toBe(false);

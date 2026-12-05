@@ -16,9 +16,11 @@ import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
 import { generateContinentPatch } from "~/lib/worldgen/continent-patch";
 import {
   bboxesOverlap,
+  cachedBBox,
   clipLineToMask,
   clipPolygonToMask,
   polygonsOverlapArea,
+  splitLineByPolygon,
   subtractArea,
   subtractLineFromArea,
   unionPolygons,
@@ -28,9 +30,11 @@ import {
 
 export {
   bboxesOverlap,
+  cachedBBox,
   clipLineToMask,
   clipPolygonToMask,
   polygonsOverlapArea,
+  splitLineByPolygon,
   subtractArea,
   subtractLineFromArea,
   unionPolygons,
@@ -99,9 +103,15 @@ function mapCoords(geom: Polygonal, fn: (lng: number, lat: number) => [number, n
   };
 }
 
+const VERTEX_KEY_OFFSET = 16_384;
+
+function vertexCellKey(gx: number, gy: number): number {
+  return (gx + VERTEX_KEY_OFFSET) * (2 * VERTEX_KEY_OFFSET) + gy + VERTEX_KEY_OFFSET;
+}
+
 /**
  * Snaps vertices of `drawn` to the closest vertex on any neighbour border or coastline within `toleranceDeg`.
- * Keeps closed rings valid and cleans degenerate segments.
+ * Uses a spatial hash over reference vertices to avoid O(V_drawn × V_ref) scans on detailed coastlines.
  */
 export function snapPolygonToNeighborsAndCoast(
   drawn: Polygonal,
@@ -117,21 +127,44 @@ export function snapPolygonToNeighborsAndCoast(
   }
   if (refVertices.length === 0) return drawn;
 
+  const cellSize = Math.max(toleranceDeg, 0.05);
+  const grid = new Map<number, number[]>();
+  for (let i = 0; i < refVertices.length; i++) {
+    const [rx, ry] = refVertices[i]!;
+    const key = vertexCellKey(Math.floor(rx / cellSize), Math.floor(ry / cellSize));
+    const bucket = grid.get(key);
+    if (bucket) bucket.push(i);
+    else grid.set(key, [i]);
+  }
+
   const tolSq = toleranceDeg * toleranceDeg;
   const snapped = mapCoords(drawn, (lng, lat) => {
     const cosLat = Math.max(0.15, Math.cos((lat * Math.PI) / 180));
+    // dx * cosLat <= toleranceDeg => |rx - lng| <= toleranceDeg / cosLat
+    const lngSpan = toleranceDeg / cosLat;
+    const x0 = Math.floor((lng - lngSpan) / cellSize);
+    const x1 = Math.floor((lng + lngSpan) / cellSize);
+    const y0 = Math.floor((lat - toleranceDeg) / cellSize);
+    const y1 = Math.floor((lat + toleranceDeg) / cellSize);
     let bestSq = tolSq;
-    let best: [number, number] | null = null;
-    for (const [rx, ry] of refVertices) {
-      const dx = (rx - lng) * cosLat;
-      const dy = ry - lat;
-      const dSq = dx * dx + dy * dy;
-      if (dSq <= bestSq) {
-        bestSq = dSq;
-        best = [rx, ry];
+    let bestIdx = -1;
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gy = y0; gy <= y1; gy++) {
+        const bucket = grid.get(vertexCellKey(gx, gy));
+        if (!bucket) continue;
+        for (const idx of bucket) {
+          const [rx, ry] = refVertices[idx]!;
+          const dx = (rx - lng) * cosLat;
+          const dy = ry - lat;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < bestSq || (dSq === bestSq && (bestIdx === -1 || idx > bestIdx))) {
+            bestSq = dSq;
+            bestIdx = idx;
+          }
+        }
       }
     }
-    return best ?? [lng, lat];
+    return bestIdx >= 0 ? refVertices[bestIdx]! : [lng, lat];
   });
   return (cleanPolygonGeometry(snapped) as Polygonal | null) ?? snapped;
 }

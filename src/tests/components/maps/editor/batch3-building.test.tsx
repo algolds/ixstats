@@ -197,4 +197,30 @@ describe("WorldBuildingSheet", () => {
 
     expect(screen.getByRole("button", { name: "Apply coastline edit" })).toBeDisabled();
   });
+
+  it("enters on-map Transform mode from the Transform tab when onStartTransform is wired", () => {
+    const onStartTransform = jest.fn();
+    render(
+      <WorldBuildingSheet
+        open
+        onOpenChange={jest.fn()}
+        initialTab="transform"
+        realm="ostrava"
+        nations={[{ featureId: "caphiria", displayName: "Caphiria", countryId: "c1" }]}
+        countries={[]}
+        sketchPoints={[]}
+        sketchTarget={null}
+        onStartSketch={jest.fn()}
+        onStartTransform={onStartTransform}
+        onClearSketch={jest.fn()}
+        trace={null}
+        onTraceChange={jest.fn()}
+        onFitTraceToView={() => null}
+        onMapChanged={jest.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Select & drag on map" }));
+    expect(onStartTransform).toHaveBeenCalledTimes(1);
+  });
 });

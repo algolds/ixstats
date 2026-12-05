@@ -15,7 +15,8 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput, requireMapPowerRealmId } from "~/server/api/trpc/realm-scope";
-import type { RealmActor } from "~/server/modules/realms";
+import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
+import { geoBuildingPolygonalSchema } from "~/server/shared/map-geojson-zod";
 import type { Polygonal } from "~/lib/maps/editor/building-geom";
 import {
   applyContinentPatch,
@@ -29,14 +30,7 @@ import {
 } from "~/server/modules/maps/map-building";
 import { syncNationIdentityFromMap } from "~/server/modules/maps/nation-sync";
 
-const positionSchema = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
-const ringSchema = z.array(positionSchema).min(4);
-const polygonSchema = z.object({ type: z.literal("Polygon"), coordinates: z.array(ringSchema).min(1) });
-const multiPolygonSchema = z.object({
-  type: z.literal("MultiPolygon"),
-  coordinates: z.array(z.array(ringSchema).min(1)).min(1),
-});
-const polygonalSchema = z.union([polygonSchema, multiPolygonSchema]);
+const polygonalSchema = geoBuildingPolygonalSchema;
 
 const COASTLINE_OPS = ["grow", "cut", "add-island", "remove-island"] as const;
 
@@ -141,12 +135,22 @@ export const geoEditorBuildingRouter = createTRPCRouter({
       const c = ctx as EditorCtx;
       const realmId = await requireMapPowerRealmId(c, input.realm, "map_coastline");
       const userId = requireClerkId(c);
+      const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
+      const access = await realmMapAccess(ctx.db, actor, realmId);
+      const canDeleteShape = access.isFounder || Boolean(access.mapPowers?.map_delete_shape);
       try {
-        return await editRealmCoastline(ctx.db, realmId, userId, {
-          operation: input.operation,
-          geometry: input.geometry as Polygonal,
-        });
+        return await editRealmCoastline(
+          ctx.db,
+          realmId,
+          userId,
+          {
+            operation: input.operation,
+            geometry: input.geometry as Polygonal,
+          },
+          { canDeleteShape }
+        );
       } catch (e) {
+        if (e instanceof TRPCError) throw e;
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: e instanceof Error ? e.message : "Could not apply coastline edit",
@@ -176,7 +180,9 @@ export const geoEditorBuildingRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const c = ctx as EditorCtx;
-      const realmId = await editableMapRealmId(c, input.realm);
+      const realmId = input.includeLandAndTerrain
+        ? await requireMapPowerRealmId(c, input.realm, "map_coastline")
+        : await editableMapRealmId(c, input.realm);
       const userId = requireClerkId(c);
       try {
         return await transformSelectedNations(ctx.db, realmId, userId, {

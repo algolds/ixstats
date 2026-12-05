@@ -18,19 +18,20 @@ export function useSelectionHighlight(
     const setFilter = (layerId: string, filter: MapFilter) => {
       if (map.getLayer(layerId)) map.setFilter(layerId, filter);
     };
-    const hover: MapFilter = [
-      "==",
-      ["get", "id"],
-      selectedFeature?.geometry ? selectedFeature.id : "",
-    ];
-    const multi = (
+    const selectedSet = new Set<string>(selectedIds ?? []);
+    if (selectedFeature?.geometry) selectedSet.add(selectedFeature.id);
+    const selectedSubdivisions = (
+      selectedSet.size > 0
+        ? ["in", ["get", "id"], ["literal", [...selectedSet]]]
+        : ["==", ["get", "id"], ""]
+    ) as MapFilter;
+    const multiPoints = (
       selectedIds?.size
         ? ["in", ["get", "id"], ["literal", [...selectedIds]]]
         : ["==", ["get", "id"], ""]
     ) as MapFilter;
 
-    setFilter("editor-subdivisions-hover", hover);
-    setFilter("editor-subdivisions-selected", multi);
-    setFilter("editor-points-selected", multi);
+    setFilter("editor-subdivisions-selected", selectedSubdivisions);
+    setFilter("editor-points-selected", multiPoints);
   }, [mapRef, isLoaded, selectedFeature, selectedIds]);
 }

@@ -361,29 +361,11 @@ const midpointCircle = (id: string, color: string) =>
   });
 
 /**
- * Empty sources (and their layers) for polygon drawing, vertex editing and route editing,
+ * Empty sources (and their layers) for the drawing overlap, vertex editing and route editing,
  * filled in later by the drawing/edit hooks. Order is z-order.
  */
 export function interactionSources(): [sourceId: string, layers: SourcelessLayer[]][] {
   return [
-    [
-      "editor-draw-polygon",
-      [
-        fill("editor-draw-polygon-fill", { "fill-color": "#10b981", "fill-opacity": 0.2 }),
-        line("editor-draw-polygon-stroke", { "line-color": "#10b981", "line-width": 2 }),
-      ],
-    ],
-    [
-      "editor-draw-vertices",
-      [
-        circle("editor-draw-vertices-layer", {
-          "circle-radius": 5,
-          "circle-color": "#10b981",
-          "circle-stroke-color": WHITE,
-          "circle-stroke-width": 2,
-        }),
-      ],
-    ],
     [
       "editor-overlap-highlight",
       [

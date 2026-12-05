@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import type { useMapEditor } from "~/hooks/useMapEditor";
 import type { useBorderEditor } from "~/hooks/useBorderEditor";
 import type { useProvinceImporter } from "~/hooks/useProvinceImporter";
-import type { EditorMode } from "~/hooks/map-editor/editor-types";
 import {
   shortcutTable,
   variantShortcutTable,
@@ -12,7 +11,10 @@ import {
   type ToolVariant,
 } from "~/lib/maps/editor/tool-slots";
 import { isEditorConfirmOpen } from "~/components/maps/editor/components/EditorConfirmDialog";
-import { isKeyboardInputTarget } from "~/components/maps/editor/hooks/drag-utils";
+import {
+  isKeyboardInputTarget,
+  isOverlayElementFocused,
+} from "~/components/maps/editor/hooks/drag-utils";
 import type { useEditorSelectionState, useEditorToolState } from "./state";
 
 export interface EditorKeyState {
@@ -38,6 +40,8 @@ export interface EditorKeyState {
   setShowShortcuts: ReturnType<typeof useEditorToolState>["setShowShortcuts"];
   showShortcuts: boolean;
   vertexEditDirty: boolean;
+  /** True while a world sketch or Transform overlay owns pointer/keys on the map. */
+  isSketching?: boolean;
 }
 
 type StateRef = { readonly current: EditorKeyState };
@@ -62,8 +66,6 @@ function handleSlotKey(e: KeyboardEvent, k: EditorKeyState, mod: boolean) {
   return true;
 }
 
-// Drawing tools remove their own last vertex on Ctrl+Z (edit-subdivision is handled separately).
-const LOCAL_UNDO_MODES = new Set<EditorMode>(["add-subdivision", "add-lake"]);
 
 function handleEscape(k: EditorKeyState) {
   const ed = k.editor;
@@ -87,11 +89,7 @@ function handleEscape(k: EditorKeyState) {
 
 /** A confirmation dialog or a focused popover/menu/dialog owns the keyboard (Esc closes it, not the tool). */
 function isKeyboardOwnedElsewhere(e: KeyboardEvent) {
-  if (e.defaultPrevented || e.isComposing || isEditorConfirmOpen()) return true;
-  const focused = document.activeElement as HTMLElement | null;
-  return !!focused?.closest?.(
-    '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]'
-  );
+  return e.defaultPrevented || e.isComposing || isEditorConfirmOpen() || isOverlayElementFocused();
 }
 
 function handleBorderEditKey(e: KeyboardEvent, k: EditorKeyState, key: string, mod: boolean) {
@@ -114,19 +112,8 @@ function handleUndoRedoKey(e: KeyboardEvent, ref: StateRef, key: string) {
   const isRedo = key === "y" || e.shiftKey;
   // An unsaved region reshape: Ctrl+Z must not undo an older server edit underneath it.
   if (ed.mode === "edit-subdivision" && k.vertexEditDirty) return;
-  // Region/lake drawing removes its last vertex on Ctrl+Z; only fall through to the
-  // editor undo when the drawing tool did not claim the key (nothing drawn yet).
-  if (!isRedo && LOCAL_UNDO_MODES.has(ed.mode)) {
-    window.setTimeout(() => {
-      if (!e.defaultPrevented) ref.current.undo();
-    }, 0);
-    return;
-  }
   e.preventDefault();
   if (isRedo) k.redo();
-  else if (ed.mode === "add-route" && ed.routeWaypoints.length > 0) ed.undoLastWaypoint();
-  else if (ed.mode === "add-river" && ed.riverPath.length > 0) ed.undoLastRiverPoint();
-  else if (ed.mode === "split-subdivision" && ed.splitLine.length > 0) ed.undoLastSplitPoint();
   else k.undo();
 }
 
@@ -138,16 +125,6 @@ function handleSelectionKey(e: KeyboardEvent, ed: EditorKeyState["editor"], key:
   else if (key === "d") ed.clearMultiSelect();
   else if (ed.selectedFeature) void ed.duplicateFeature(ed.selectedFeature);
   return true;
-}
-
-function handleEnterKey(e: KeyboardEvent, ed: EditorKeyState["editor"]) {
-  if (ed.mode === "add-route" && ed.routeWaypoints.length >= 2) {
-    e.preventDefault();
-    void ed.finishRoute().catch(() => undefined);
-  } else if (ed.mode === "split-subdivision" && ed.selectedFeature && ed.splitLine.length >= 2) {
-    e.preventDefault();
-    void ed.executeSplitSubdivision(ed.selectedFeature.id);
-  }
 }
 
 function handleDeleteKey(e: KeyboardEvent, k: EditorKeyState) {
@@ -198,9 +175,7 @@ function handleEditKey(e: KeyboardEvent, ref: StateRef, key: string, mod: boolea
     return;
   }
   if (mod && handleSelectionKey(e, k.editor, key)) return;
-  if (e.key === "Enter" && !mod) {
-    handleEnterKey(e, k.editor);
-  } else if (e.key === "Delete" || e.key === "Backspace") {
+  if (e.key === "Delete" || e.key === "Backspace") {
     handleDeleteKey(e, k);
   } else if (e.key === "Escape") {
     handleEscapeKey(e, ref);
@@ -223,6 +198,12 @@ function handleKeyDown(e: KeyboardEvent, ref: StateRef) {
     }
   } else if (k.activeEditorMode === "border_edit") {
     if (!inInput) handleBorderEditKey(e, k, key, mod);
+  } else if (k.isSketching) {
+    // World sketch / Transform owns keyboard shortcuts while active; suppress view-mode delete/redo/slot keys
+    if (!inInput && !mod && !e.altKey && e.key === "?") {
+      e.preventDefault();
+      k.setShowShortcuts(true);
+    }
   } else if (mod && key === "s") {
     // Save works inside form fields too.
     e.preventDefault();

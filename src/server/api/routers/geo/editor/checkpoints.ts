@@ -58,7 +58,10 @@ export const geoEditorCheckpointsRouter = createTRPCRouter({
     );
     return {
       maxCount: MAX_CHECKPOINTS_PER_REALM,
-      items: items.map((cp) => ({ ...cp, byName: nameOf.get(cp.createdBy) ?? "Admin" })),
+      items: items.map(({ createdBy, ...rest }) => ({
+        ...rest,
+        byName: nameOf.get(createdBy) ?? "Admin",
+      })),
     };
   }),
 
@@ -69,7 +72,14 @@ export const geoEditorCheckpointsRouter = createTRPCRouter({
       const c = ctx as EditorCtx;
       const realmId = await liveEditableRealmId(c, input.realm);
       const userId = requireClerkId(c);
-      return createCheckpoint(ctx.db, realmId, userId, input.name);
+      const { checkpoint, prunedCount } = await createCheckpoint(
+        ctx.db,
+        realmId,
+        userId,
+        input.name
+      );
+      const { createdBy: _createdBy, ...safeCheckpoint } = checkpoint;
+      return { checkpoint: safeCheckpoint, prunedCount };
     }),
 
   /** Deletes a checkpoint (requires founder, `map_restore_checkpoint`, or being the checkpoint's creator). */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { Bookmark, Clock, GitBranch, OpenInWindow, ShareAndroid, Trash, Undo, Upload } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
@@ -42,6 +42,8 @@ interface DraftsCheckpointsSheetProps {
   realm: string | undefined;
   /** Currently active draft slug (if editing a draft). */
   activeDraftSlug?: string | null;
+  /** Live source realm slug to return to if the active draft is discarded. */
+  sourceSlug?: string | null;
   /** Co-editors currently reshaping a nation (soft-lock warning before starting a draft). */
   activeReshapers?: readonly EditorPresenceEntry[];
   /** Whether the viewer holds `map_restore_checkpoint` (founder-only by default). */
@@ -70,6 +72,7 @@ const DATE_FMT = new Intl.DateTimeFormat(undefined, {
 function DraftsTab({
   realm,
   activeDraftSlug,
+  sourceSlug,
   activeReshapers = [],
   onOpenDraft,
   onRequestPublish,
@@ -78,6 +81,7 @@ function DraftsTab({
   DraftsCheckpointsSheetProps,
   | "realm"
   | "activeDraftSlug"
+  | "sourceSlug"
   | "activeReshapers"
   | "onOpenDraft"
   | "onRequestPublish"
@@ -98,16 +102,23 @@ function DraftsTab({
     onError: (err) => notify.error("Could not create draft", err.message),
   });
 
+  const discardingSlugRef = useRef<string | null>(null);
   const discard = api.geoEditor.discardDraft.useMutation({
-    onSuccess: (_res, vars) => {
-      void utils.geoEditor.listDrafts.invalidate();
+    onSuccess: () => {
+      const discardedSlug = discardingSlugRef.current;
+      discardingSlugRef.current = null;
       notify.success("Draft discarded");
-      const discarded = drafts.find((d) => d.id === vars.draftId);
-      if (discarded && discarded.draftSlug === activeDraftSlug && realm) {
-        onOpenDraft(realm);
+      const fallbackSlug = sourceSlug ?? (realm !== activeDraftSlug ? realm : null);
+      if (discardedSlug && discardedSlug === activeDraftSlug && fallbackSlug) {
+        onOpenDraft(fallbackSlug);
+        return;
       }
+      void utils.geoEditor.listDrafts.invalidate();
     },
-    onError: (err) => notify.error("Could not discard draft", err.message),
+    onError: (err) => {
+      discardingSlugRef.current = null;
+      notify.error("Could not discard draft", err.message);
+    },
   });
 
   const startDraft = async () => {
@@ -219,7 +230,10 @@ function DraftsTab({
                             confirmLabel: "Discard draft",
                             destructive: true,
                           });
-                          if (ok) discard.mutate({ realm, draftId: draft.id });
+                          if (ok) {
+                            discardingSlugRef.current = draft.draftSlug;
+                            discard.mutate({ realm, draftId: draft.id });
+                          }
                         }}
                       >
                         <Trash className="size-3.5" aria-hidden />
@@ -523,6 +537,7 @@ function DraftsCheckpointsBody({
   initialTab,
   realm,
   activeDraftSlug,
+  sourceSlug,
   activeReshapers,
   canRestoreCheckpoint,
   onOpenChange,
@@ -558,6 +573,7 @@ function DraftsCheckpointsBody({
         <DraftsTab
           realm={realm}
           activeDraftSlug={activeDraftSlug}
+          sourceSlug={sourceSlug}
           activeReshapers={activeReshapers}
           onOpenDraft={(slug) => {
             onOpenChange(false);
@@ -608,6 +624,7 @@ export function DraftsCheckpointsSheet({
   initialTab = "drafts",
   realm,
   activeDraftSlug,
+  sourceSlug,
   activeReshapers,
   canRestoreCheckpoint,
   onOpenDraft,
@@ -632,6 +649,7 @@ export function DraftsCheckpointsSheet({
             initialTab={initialTab}
             realm={realm}
             activeDraftSlug={activeDraftSlug}
+            sourceSlug={sourceSlug}
             activeReshapers={activeReshapers}
             canRestoreCheckpoint={canRestoreCheckpoint}
             onOpenChange={onOpenChange}

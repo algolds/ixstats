@@ -68,6 +68,18 @@ const REGION_LAYERS = [
 const clipToBorder = (geometry: RegionGeometry, border: RegionGeometry) =>
   clipGeometryToBorder(geometry, border).geometry;
 
+/** Returns features with any cascaded neighbour geometries overlaid so snapping sees live shapes. */
+function overlayCascadedFeatures(
+  features: EditorFeature[],
+  neighbors: Map<string, RegionGeometry>
+): EditorFeature[] {
+  if (neighbors.size === 0) return features;
+  return features.map((f) => {
+    const live = neighbors.get(f.id);
+    return live ? { ...f, geometry: live } : f;
+  });
+}
+
 /**
  * The regions that share a vertex with the one being edited, at the shapes the cascade left them in.
  * These are the only regions a reshape can newly overlap, so the overlap check looks at no others.
@@ -113,7 +125,11 @@ function useCascadeVisuals(map: MapLibreMap | null) {
   };
 
   const cancelCascadeFrame = () => {
-    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    pendingRef.current.clear();
   };
 
   return { queueCascadeVisual, cancelCascadeFrame };
@@ -302,7 +318,8 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
         0.015
       );
     }
-    geo = snapToNeighbors(clipToBorder(geo, border), features, st.edit.featureId, border);
+    const liveFeatures = overlayCascadedFeatures(features, st.neighbors);
+    geo = snapToNeighbors(clipToBorder(geo, border), liveFeatures, st.edit.featureId, border);
     st.edit.currentGeometry = snapToCountryBorderRing(geo, border);
     updateVertexEditVis();
 
@@ -316,9 +333,10 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     const { countryGeometry: border, features } = latest.current;
     let geometry = st.edit.currentGeometry;
     if (border) {
+      const liveFeatures = overlayCascadedFeatures(features, st.neighbors);
       geometry = snapToNeighbors(
         clipToBorder(geometry, border),
-        features,
+        liveFeatures,
         st.edit.featureId,
         border
       );

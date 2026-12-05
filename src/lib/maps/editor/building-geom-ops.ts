@@ -20,9 +20,22 @@ const asFeature = (geometry: Polygonal): Feature<Polygonal> => ({
   geometry,
 });
 
+const bboxCache = new WeakMap<Polygonal | LinearGeom, [number, number, number, number]>();
+
+/** Returns the cached `[minLng, minLat, maxLng, maxLat]` bounding box of a geometry. */
+export function cachedBBox(geom: Polygonal | LinearGeom): [number, number, number, number] {
+  let box = bboxCache.get(geom);
+  if (!box) {
+    const raw = turfBBox(geom);
+    box = [raw[0], raw[1], raw[2], raw[3]];
+    bboxCache.set(geom, box);
+  }
+  return box;
+}
+
 export const bboxesOverlap = (a: Polygonal | LinearGeom, b: Polygonal | LinearGeom, pad = 0) => {
-  const [aw, as, ae, an] = turfBBox(a);
-  const [bw, bs, be, bn] = turfBBox(b);
+  const [aw, as, ae, an] = cachedBBox(a);
+  const [bw, bs, be, bn] = cachedBBox(b);
   return aw - pad <= be && bw - pad <= ae && as - pad <= bn && bs - pad <= an;
 };
 
@@ -77,7 +90,7 @@ export function clipPolygonToMask(target: Polygonal, landMask: Polygonal | null)
     if (!clipped?.geometry) return null;
     return (cleanPolygonGeometry(clipped.geometry) as Polygonal | null) ?? null;
   } catch {
-    return target;
+    return null;
   }
 }
 
@@ -85,7 +98,7 @@ export function clipPolygonToMask(target: Polygonal, landMask: Polygonal | null)
  * `target` minus the cut-away area: unchanged (the same object) when they don't overlap, null when nothing is left.
  */
 export function subtractArea(target: Polygonal, cut: Polygonal): Polygonal | null {
-  if (!bboxesOverlap(target, cut)) return target;
+  if (!polygonsOverlapArea(target, cut)) return target;
   try {
     const rest = turfDifference(featureCollection([asFeature(target), asFeature(cut)]));
     if (!rest?.geometry) return null;
@@ -95,26 +108,135 @@ export function subtractArea(target: Polygonal, cut: Polygonal): Polygonal | nul
   }
 }
 
-function findBoundaryCrossing(
-  a: Position,
-  b: Position,
-  poly: Polygonal,
-  aInside: boolean
-): Position {
-  let lo = 0;
-  let hi = 1;
-  const ax = a[0]!;
-  const ay = a[1]!;
-  const dx = b[0]! - ax;
-  const dy = b[1]! - ay;
-  for (let i = 0; i < 16; i++) {
-    const mid = (lo + hi) * 0.5;
-    const inside = booleanPointInPolygon([ax + dx * mid, ay + dy * mid], poly);
-    if (inside === aInside) lo = mid;
-    else hi = mid;
+interface Edge {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function collectPolygonEdges(poly: Polygonal): Edge[] {
+  const rings: Position[][] =
+    poly.type === "Polygon" ? poly.coordinates : poly.coordinates.flat();
+  const edges: Edge[] = [];
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length - 1; i++) {
+      const a = ring[i]!;
+      const b = ring[i + 1]!;
+      const x1 = a[0]!;
+      const y1 = a[1]!;
+      const x2 = b[0]!;
+      const y2 = b[1]!;
+      edges.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        minX: x1 < x2 ? x1 : x2,
+        maxX: x1 > x2 ? x1 : x2,
+        minY: y1 < y2 ? y1 : y2,
+        maxY: y1 > y2 ? y1 : y2,
+      });
+    }
   }
-  const t = (lo + hi) * 0.5;
-  return [ax + dx * t, ay + dy * t];
+  return edges;
+}
+
+/** Parameter t ∈ (0, 1) where segment a→b intersects edge e, or null if disjoint/collinear. */
+function segmentEdgeT(ax: number, ay: number, dx: number, dy: number, e: Edge): number | null {
+  const ex = e.x2 - e.x1;
+  const ey = e.y2 - e.y1;
+  const denom = dx * ey - dy * ex;
+  if (Math.abs(denom) < 1e-12) return null;
+  const qpx = e.x1 - ax;
+  const qpy = e.y1 - ay;
+  const t = (qpx * ey - qpy * ex) / denom;
+  if (t <= 1e-9 || t >= 1 - 1e-9) return null;
+  const u = (qpx * dy - qpy * dx) / denom;
+  if (u < -1e-9 || u > 1 + 1e-9) return null;
+  return t;
+}
+
+function appendSubSegment(runs: Position[][], a: Position, b: Position): void {
+  const last = runs[runs.length - 1];
+  if (last) {
+    const tail = last[last.length - 1]!;
+    if (Math.abs(tail[0]! - a[0]!) < 1e-11 && Math.abs(tail[1]! - a[1]!) < 1e-11) {
+      last.push(b);
+      return;
+    }
+  }
+  runs.push([a, b]);
+}
+
+function partitionLineByPolygon(
+  geom: LinearGeom,
+  poly: Polygonal
+): { insideRuns: Position[][]; outsideRuns: Position[][]; touchedInside: boolean } {
+  const lines: Position[][] = geom.type === "LineString" ? [geom.coordinates] : geom.coordinates;
+  const edges = collectPolygonEdges(poly);
+  const insideRuns: Position[][] = [];
+  const outsideRuns: Position[][] = [];
+  let touchedInside = false;
+
+  for (const coords of lines) {
+    let curIn: Position[][] = [];
+    let curOut: Position[][] = [];
+    for (let i = 0; i < coords.length - 1; i++) {
+      const a = coords[i]!;
+      const b = coords[i + 1]!;
+      const ax = a[0]!;
+      const ay = a[1]!;
+      const bx = b[0]!;
+      const by = b[1]!;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const sMinX = ax < bx ? ax : bx;
+      const sMaxX = ax > bx ? ax : bx;
+      const sMinY = ay < by ? ay : by;
+      const sMaxY = ay > by ? ay : by;
+
+      const ts = [0, 1];
+      for (const e of edges) {
+        if (sMaxX < e.minX || sMinX > e.maxX || sMaxY < e.minY || sMinY > e.maxY) continue;
+        const t = segmentEdgeT(ax, ay, dx, dy, e);
+        if (t !== null) ts.push(t);
+      }
+      ts.sort((u, v) => u - v);
+
+      for (let j = 0; j < ts.length - 1; j++) {
+        const t0 = ts[j]!;
+        const t1 = ts[j + 1]!;
+        if (t1 - t0 < 1e-9) continue;
+        const tm = (t0 + t1) * 0.5;
+        const p0: Position = t0 === 0 ? a : [ax + dx * t0, ay + dy * t0];
+        const p1: Position = t1 === 1 ? b : [ax + dx * t1, ay + dy * t1];
+        const inside = booleanPointInPolygon([ax + dx * tm, ay + dy * tm], poly);
+        if (inside) {
+          touchedInside = true;
+          appendSubSegment(curIn, p0, p1);
+        } else {
+          appendSubSegment(curOut, p0, p1);
+        }
+      }
+    }
+    insideRuns.push(...curIn);
+    outsideRuns.push(...curOut);
+    curIn = [];
+    curOut = [];
+  }
+
+  return { insideRuns, outsideRuns, touchedInside };
+}
+
+function runsToLinear(runs: Position[][]): LinearGeom | null {
+  if (runs.length === 0) return null;
+  if (runs.length === 1) return { type: "LineString", coordinates: runs[0]! };
+  return { type: "MultiLineString", coordinates: runs };
 }
 
 function filterLineByPolygon(
@@ -123,34 +245,23 @@ function filterLineByPolygon(
   keepInside: boolean
 ): LinearGeom | null {
   if (!bboxesOverlap(geom, poly)) return keepInside ? null : geom;
-  const lines: Position[][] = geom.type === "LineString" ? [geom.coordinates] : geom.coordinates;
-  const kept: Position[][] = [];
-  for (const coords of lines) {
-    let run: Position[] = [];
-    let prevPt: Position | null = null;
-    let prevInside = false;
-    for (const pt of coords) {
-      const inside = pt.length >= 2 && booleanPointInPolygon([pt[0]!, pt[1]!], poly);
-      if (prevPt && inside !== prevInside) {
-        const cross = findBoundaryCrossing(prevPt, pt, poly, prevInside);
-        if (prevInside === keepInside) {
-          run.push(cross);
-          if (run.length >= 2) kept.push(run);
-          run = [];
-        } else {
-          run = [cross, pt];
-        }
-      } else if (inside === keepInside) {
-        run.push(pt);
-      }
-      prevPt = pt;
-      prevInside = inside;
-    }
-    if (run.length >= 2) kept.push(run);
-  }
-  if (kept.length === 0) return null;
-  if (kept.length === 1) return { type: "LineString", coordinates: kept[0]! };
-  return { type: "MultiLineString", coordinates: kept };
+  const { insideRuns, outsideRuns, touchedInside } = partitionLineByPolygon(geom, poly);
+  if (!keepInside && !touchedInside) return geom;
+  return runsToLinear(keepInside ? insideRuns : outsideRuns);
+}
+
+/**
+ * Splits a linear geometry into its inside and outside portions relative to `poly` in a single pass
+ * using exact segment-ring edge intersections (handles chords with both endpoints outside and holes).
+ */
+export function splitLineByPolygon(
+  geom: LinearGeom,
+  poly: Polygonal
+): { inside: LinearGeom | null; outside: LinearGeom | null } {
+  if (!bboxesOverlap(geom, poly)) return { inside: null, outside: geom };
+  const { insideRuns, outsideRuns, touchedInside } = partitionLineByPolygon(geom, poly);
+  if (!touchedInside) return { inside: null, outside: geom };
+  return { inside: runsToLinear(insideRuns), outside: runsToLinear(outsideRuns) };
 }
 
 /** Removes portions of a river/line lying inside `cut`, returning null when completely removed. */

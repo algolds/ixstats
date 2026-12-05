@@ -71,6 +71,8 @@ interface LastRun {
   controls: WorldControls;
   seed: number;
   mapVersion: number | undefined;
+  keepBorders: boolean;
+  sketchVersion: number;
 }
 
 /**
@@ -188,7 +190,13 @@ export function useWorldRecipe({
     );
     // The built-ins standing in for presets that could not be read are not the founder's choice: leave the recipe
     if (!standIn && next.source !== "sketch") saveWorldRecipe(key, { seed: nextSeed, controls: next });
-    recordRun({ controls: next, seed: nextSeed, mapVersion });
+    recordRun({
+      controls: next,
+      seed: nextSeed,
+      mapVersion,
+      keepBorders: keepExistingBorders,
+      sketchVersion: sketchVer,
+    });
   };
 
   /** Make the world the controls and seed now ask for */
@@ -255,7 +263,11 @@ export function useWorldRecipe({
     lastRun === null ||
     lastRun.controls !== controls ||
     lastRun.seed !== seed ||
-    (fitsMap && (!realmMapReady || lastRun.mapVersion !== realmMapVersion));
+    (fitsMap &&
+      (!realmMapReady ||
+        lastRun.mapVersion !== realmMapVersion ||
+        lastRun.keepBorders !== keepBorders)) ||
+    (controls.source === "sketch" && lastRun.sketchVersion !== sketchVersion);
 
   return {
     controls,

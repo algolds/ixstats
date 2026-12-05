@@ -8,7 +8,8 @@ import type { EditorFeature } from "~/hooks/useMapEditor";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import { snapPointToGuides, toPolygonGeometry } from "../utils/map-helpers";
 import { useMapLayers } from "../hooks/useMapLayers";
-import { useSubdivisionDraw } from "../hooks/useSubdivisionDraw";
+import { useRegionDraw } from "../hooks/useRegionDraw";
+import { isInteriorLineMode, useInteriorLineDraw } from "../hooks/useInteriorLineDraw";
 import { useSubdivisionVertexEdit } from "../hooks/useSubdivisionVertexEdit";
 import { useRouteEdit } from "../hooks/useRouteEdit";
 import { usePointDrag } from "../hooks/usePointDrag";
@@ -89,10 +90,10 @@ export function InteriorMapBridge({
     };
     syncLoaded();
     map.on?.("load", syncLoaded);
-    map.on?.("styledata", syncLoaded);
+    map.on?.("style.load", syncLoaded);
     return () => {
       map.off?.("load", syncLoaded);
-      map.off?.("styledata", syncLoaded);
+      map.off?.("style.load", syncLoaded);
     };
   }, [map]);
 
@@ -154,7 +155,7 @@ export function InteriorMapBridge({
     worldMapLayers,
     showGrid,
     gridZoomBucket,
-    routeWaypoints: activePolyline,
+    routeWaypoints: isInteriorLineMode(editor.mode) ? undefined : activePolyline,
     gapFeatures: editor.gapFeatures,
     showGaps: editor.showGaps,
     emptyRegionsFeatures: editor.emptyRegionsFeatures,
@@ -164,7 +165,7 @@ export function InteriorMapBridge({
     sharedWorldMap: true,
   });
 
-  const draw = useSubdivisionDraw({
+  const draw = useRegionDraw({
     map,
     isLoaded,
     mode: editor.mode,
@@ -174,7 +175,35 @@ export function InteriorMapBridge({
     worldMapLayers,
     editorVisibleLayers,
     snapEnabled,
-    snapTolerance,
+    snapPoint,
+  });
+
+  const applyPolyline = () => {
+    if (editor.mode === "add-route" && editor.routeWaypoints.length >= 2) {
+      void editor.finishRoute().catch(() => undefined);
+    } else if (
+      editor.mode === "split-subdivision" &&
+      editor.selectedFeature &&
+      editor.splitLine.length >= 2
+    ) {
+      void editor.executeSplitSubdivision(editor.selectedFeature.id);
+    } else if (editor.mode === "add-river" && editor.riverPath.length >= 2) {
+      void editor.submitRiver();
+    }
+  };
+
+  useInteriorLineDraw({
+    map,
+    isLoaded,
+    mode: editor.mode,
+    points: activePolyline,
+    features,
+    countryGeometry,
+    onChange: editor.setActivePolyline,
+    onApply: applyPolyline,
+    worldMapLayers,
+    editorVisibleLayers,
+    snapEnabled,
     snapPoint,
   });
 
@@ -208,6 +237,10 @@ export function InteriorMapBridge({
     mode: editor.mode,
     features,
     selectedFeature: editor.selectedFeature,
+    lockedLayers,
+    layerVisibility,
+    spacebarPanRef,
+    isPickingLocation: editor.isPickingLocation,
     onFeatureSelect: handleSelectFeature,
     updatePointCoordinates: handleUpdatePointCoordinates,
   });

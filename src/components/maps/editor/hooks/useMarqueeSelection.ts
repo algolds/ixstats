@@ -60,7 +60,13 @@ export function useMarqueeSelection({
   onApplyLassoSelection,
   onApplyRectSelection,
 }: UseMarqueeSelectionProps) {
-  const latest = useLatest({ mode, lassoTool });
+  const latest = useLatest({
+    mode,
+    lassoTool,
+    setLassoGeometry,
+    onApplyLassoSelection,
+    onApplyRectSelection,
+  });
 
   useEffect(() => {
     const map = mapRef.current;
@@ -72,12 +78,22 @@ export function useMarqueeSelection({
       selection: SelectionMode;
       startLngLat: [number, number];
       startPoint: { x: number; y: number };
+      lastLngLat: [number, number];
+      lastPoint: { x: number; y: number };
       points: [number, number][];
     } | null = null;
 
     // The marquee is drawn straight into its GeoJSON source once per frame, no React state per move.
     let frame: number | null = null;
     let pending: Polygon | null = null;
+    const clearLassoSource = () => {
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+        frame = null;
+      }
+      pending = null;
+      getGeoJSONSource(map, "editor-lasso")?.setData(collection([]));
+    };
     const scheduleLasso = (geom: Polygon | null) => {
       pending = geom;
       frame ??= requestAnimationFrame(() => {
@@ -88,7 +104,39 @@ export function useMarqueeSelection({
       });
     };
 
+    const finishGesture = (commit: boolean, endPoint?: { x: number; y: number }, endLngLat?: [number, number]) => {
+      if (!gesture) return;
+      const { isRect, selection, startLngLat, startPoint, points, lastPoint, lastLngLat } = gesture;
+      gesture = null;
+      map.dragPan.enable();
+
+      if (commit) {
+        const pt = endPoint ?? lastPoint;
+        const lngLat = endLngLat ?? lastLngLat;
+        const dragged = Math.hypot(pt.x - startPoint.x, pt.y - startPoint.y) > MIN_DRAG_PX;
+        if (isRect) {
+          if (dragged) {
+            latest.current.onApplyRectSelection?.(
+              {
+                west: Math.min(startLngLat[0], lngLat[0]),
+                south: Math.min(startLngLat[1], lngLat[1]),
+                east: Math.max(startLngLat[0], lngLat[0]),
+                north: Math.max(startLngLat[1], lngLat[1]),
+              },
+              selection
+            );
+          }
+        } else if (points.length >= 3) {
+          latest.current.onApplyLassoSelection?.(points, selection);
+        }
+      }
+      clearLassoSource();
+      latest.current.setLassoGeometry?.(null);
+    };
+
     listeners.onMap("mousedown", (e) => {
+      if (e.defaultPrevented || e.originalEvent?.defaultPrevented) return;
+      if (e.originalEvent && e.originalEvent.button !== 0) return;
       if (spacebarPanRef.current) return;
       const shift = !!e.originalEvent?.shiftKey;
       const alt = !!e.originalEvent?.altKey;
@@ -97,10 +145,14 @@ export function useMarqueeSelection({
 
       e.preventDefault();
       map.dragPan.disable();
+      const startLngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      const startPoint = { x: e.point.x, y: e.point.y };
       gesture = {
         ...marquee,
-        startLngLat: [e.lngLat.lng, e.lngLat.lat],
-        startPoint: { x: e.point.x, y: e.point.y },
+        startLngLat,
+        startPoint,
+        lastLngLat: startLngLat,
+        lastPoint: startPoint,
         points: [],
       };
     });
@@ -108,6 +160,8 @@ export function useMarqueeSelection({
     listeners.onMap("mousemove", (e) => {
       if (!gesture) return;
       const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      gesture.lastLngLat = lngLat;
+      gesture.lastPoint = { x: e.point.x, y: e.point.y };
       if (gesture.isRect) {
         scheduleLasso(rectGeometry(gesture.startLngLat, lngLat));
         return;
@@ -125,43 +179,14 @@ export function useMarqueeSelection({
     });
 
     listeners.onMap("mouseup", (e) => {
-      if (!gesture) return;
-      const { isRect, selection, startLngLat, startPoint, points } = gesture;
-      gesture = null;
-      map.dragPan.enable();
-
-      const dragged = Math.hypot(e.point.x - startPoint.x, e.point.y - startPoint.y) > MIN_DRAG_PX;
-      if (isRect) {
-        if (dragged) {
-          const end: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-          onApplyRectSelection?.(
-            {
-              west: Math.min(startLngLat[0], end[0]),
-              south: Math.min(startLngLat[1], end[1]),
-              east: Math.max(startLngLat[0], end[0]),
-              north: Math.max(startLngLat[1], end[1]),
-            },
-            selection
-          );
-        }
-      } else if (points.length >= 3) {
-        onApplyLassoSelection?.(points, selection);
-      }
-      scheduleLasso(null);
-      setLassoGeometry?.(null);
+      finishGesture(true, { x: e.point.x, y: e.point.y }, [e.lngLat.lng, e.lngLat.lat]);
     });
+    listeners.onDom(window, "mouseup", () => finishGesture(true));
+    listeners.onDom(window, "blur", () => finishGesture(false));
 
     return () => {
-      if (frame !== null) cancelAnimationFrame(frame);
+      finishGesture(false);
       listeners.dispose();
     };
-  }, [
-    mapRef,
-    isLoaded,
-    latest,
-    spacebarPanRef,
-    onApplyLassoSelection,
-    onApplyRectSelection,
-    setLassoGeometry,
-  ]);
+  }, [mapRef, isLoaded, latest, spacebarPanRef]);
 }

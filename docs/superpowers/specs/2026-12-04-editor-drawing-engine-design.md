@@ -91,4 +91,24 @@ Mouse first. It is built on MapLibre's mouse events, which a pen also produces. 
 3. **Regions and lakes:**
    - region and lake drawing moves onto the engine, and `useSubdivisionDraw` is retired;
    - vertex edit and route edit adopt the engine's keys and cursors.
+   - *As built:*
+     - **Region and lake drawing:** `useRegionDraw` replaces `useSubdivisionDraw` and runs on the engine: click or freehand, close, edit and Enter to save.
+       - Points snap to the nation's and regions' borders first, then the visible background layers, then the guides. Clicks trace rivers, lake shores and coasts.
+       - The overlap with other regions shows in red, and the shape is saved clipped to the nation.
+       - The toolbar's Finish shape saves from either phase.
+     - **Interior line drawing (routes, rivers, split lines):** `useInteriorLineDraw` moves `add-route`, `add-river`, and `split-subdivision` onto `useDrawingEngine` (`kind: "line"`, `passWhenEmpty: true`) in both `EditorMap` and `InteriorMapBridge`, unifying snapping (markers, borders, rivers, guides), freehand, rubber-banding, midpoint insertion, waypoint dragging, and `Enter` / `Esc` / `Ctrl+Z`.
+     - **Shared overlay primitives:** `src/components/maps/editor/hooks/overlay-primitives.ts` shares MapLibre box handles, seam unwrapping, readout chip, double-click zoom suspension, `styledata` re-entry guard, and modal keyboard guards across `useDrawingEngine` and `useTransformOverlay`.
+     - **Esc and Ctrl+Z with nothing drawn:** they go on to the editor, through the engine's `passWhenEmpty` option. Esc leaves the tool and Ctrl+Z undoes a saved edit. The editor's Ctrl+Z deferral for drawing modes is gone.
+     - **Vertex edit:** Alt-click removes a point. Alt, Ctrl or Cmd drags without snapping. Points and midpoints show the pointer cursor.
+     - **Route edit:**
+       - Alt-click removes a point, and Delete or Backspace removes the hovered point.
+       - Points and midpoints show the pointer cursor.
+       - Esc during a drag drops only the drag; a second Esc leaves the tool.
 4. **Transform:** select nations on the map, a ghost with move/rotate/scale handles, and live number fields.
+   - *As built:*
+     - **Pure model:** `src/lib/maps/editor/drawing/transform.ts` mirrors `transformSelectedNations` (shared centroid pivot, `cos(pivotLat)`-scaled tangent-plane move/rotate/scale, ±85° latitude bounds check, neighbor overlap check, draft parsing/formatting, and screen-box hit-testing).
+     - **On-map selection & ghost:** `useTransformOverlay` mounts the selected-nation outline, live transformed ghost, dashed box, pivot dot, four corner scale handles, and top rotate handle.
+       - Click any nation on the map to toggle it in or out of the selection; drags on empty map keep normal map panning, and Space-drag pans anywhere.
+       - Drag inside the ghost to move (Shift locks E/W or N/S), drag a corner handle to scale (`25%–400%`, Shift snaps to 5% steps), or drag the top handle to rotate (Shift snaps to 15° steps).
+       - Keys: Esc drops an active drag, then resets a non-identity transform, then exits Transform; Enter applies; Ctrl/Cmd+Z undoes the last selection or drag step without touching saved map history.
+     - **Live number fields & entry points:** `TransformBar` renders live E/W °, N/S °, Rotate ° and Scale % inputs that tick smoothly during drags (subscribed through a local channel so the editor shell does not re-render) and immediately repaint the ghost when edited directly. Shared state stays in sync with `TransformAreaTab` (`Options…`), which also exposes `Select & drag on map`, `Move underlying land and terrain`, and `Allow overlapping neighbour nations`. The `⋯` menu also offers `Transform nations…` to start directly on the map.

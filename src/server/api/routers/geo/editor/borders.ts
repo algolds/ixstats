@@ -21,10 +21,12 @@ import { rebuildAdjacency } from "~/lib/maps/adjacency";
 import { DEFAULT_REALM_ID } from "~/server/modules/realms";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import {
+  mutationRealmId,
   realmScopeInput,
   requireMapPowerRealmId,
   viewerRealmId,
 } from "~/server/api/trpc/realm-scope";
+import { geoPolygonalSchema, geoPositionSchema } from "~/server/shared/map-geojson-zod";
 import { mergeCountryShapes, splitCountryShape } from "~/server/modules/maps/border-mutations";
 import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
 import type { RealmActor } from "~/server/modules/realms/realms.access";
@@ -67,18 +69,45 @@ function findNeighbourRows(
   bbox: number[]
 ): Promise<NeighbourRow[]> {
   const [minLng, minLat, maxLng, maxLat] = bbox as [number, number, number, number];
+  const validBbox =
+    Number.isFinite(minLng) &&
+    Number.isFinite(minLat) &&
+    Number.isFinite(maxLng) &&
+    Number.isFinite(maxLat);
+  const minX = validBbox ? minLng - NEIGHBOUR_PAD : -180;
+  const maxX = validBbox ? maxLng + NEIGHBOUR_PAD : 180;
+  const minY = validBbox ? Math.max(-90, minLat - NEIGHBOUR_PAD) : -90;
+  const maxY = validBbox ? Math.min(90, maxLat + NEIGHBOUR_PAD) : 90;
+  const crossesWest = minX < -180;
+  const crossesEast = maxX > 180;
+  const wrapSingleSide = crossesWest !== crossesEast;
+  const envelopeClause = wrapSingleSide
+    ? `(geom_postgis && ST_MakeEnvelope($3, $4, $5, $6, 4326) OR geom_postgis && ST_MakeEnvelope($7, $4, $8, $6, 4326))`
+    : `geom_postgis && ST_MakeEnvelope($3, $4, $5, $6, 4326)`;
+  const params: (string | number)[] = [
+    realmId,
+    featureId,
+    Math.max(-180, minX),
+    minY,
+    Math.min(180, maxX),
+    maxY,
+  ];
+  if (wrapSingleSide && crossesWest) {
+    params.push(Math.max(-180, minX + 360), 180);
+  } else if (wrapSingleSide && crossesEast) {
+    params.push(-180, Math.min(180, maxX - 360));
+  }
   return db.$queryRawUnsafe<NeighbourRow[]>(
     `SELECT "featureId", "displayName", geometry, "updatedAt"
        FROM map_layers
       WHERE "layerType" = 'political' AND "isActive" = true AND "worldId" = $1
         AND "featureId" <> $2
-        AND geom_postgis && ST_MakeEnvelope($3, $4, $5, $6, 4326)`,
-    realmId,
-    featureId,
-    minLng - NEIGHBOUR_PAD,
-    minLat - NEIGHBOUR_PAD,
-    maxLng + NEIGHBOUR_PAD,
-    maxLat + NEIGHBOUR_PAD
+        AND (
+          geom_postgis IS NULL
+          OR ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180
+          OR ${envelopeClause}
+        )`,
+    ...params
   );
 }
 
@@ -88,13 +117,12 @@ async function assertPlayerRequest(
   realmId: string,
   input: {
     featureId: string;
-    proposedGeometry: Record<string, unknown>;
-    neighborUpdates?: unknown[];
+    proposedGeometry: PolygonalGeometry;
+    neighborUpdates?: ReadonlyArray<{ featureId: string; geometry: PolygonalGeometry }>;
     applyDirectly: boolean;
   }
 ) {
-  const proposed = input.proposedGeometry as unknown as
-    import("geojson").Polygon | import("geojson").MultiPolygon;
+  const proposed = input.proposedGeometry;
   const { calculateBBox } = await import("~/lib/maps/border-editor");
   const rows = await findNeighbourRows(db, realmId, input.featureId, calculateBBox(proposed));
   const problem = playerBorderProblem({
@@ -102,7 +130,7 @@ async function assertPlayerRequest(
     neighbours: rows.map((r) => ({
       featureId: r.featureId,
       name: r.displayName ?? r.featureId,
-      geometry: r.geometry as unknown as import("geojson").Polygon | import("geojson").MultiPolygon,
+      geometry: r.geometry as unknown as PolygonalGeometry,
     })),
     neighbourUpdates: input.neighborUpdates?.length ?? 0,
     applyDirectly: input.applyDirectly,
@@ -120,7 +148,7 @@ type BorderCtx = Parameters<typeof viewerRealmId>[0] & {
  * by filing a request (owner ruling 2026-12-01).
  */
 async function borderEditAccess(ctx: BorderCtx, realm: string | undefined, featureId: string) {
-  const realmId = await viewerRealmId(ctx, realm);
+  const realmId = realm ? await mutationRealmId(ctx, realm) : await viewerRealmId(ctx, undefined);
   const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
   if ((await realmMapAccess(ctx.db, actor, realmId)).canEdit) return { realmId, isEditor: true };
   // Never allow players to open border sessions or file requests against archived or private draft realms.
@@ -274,15 +302,16 @@ export const geoEditorBordersRouter = createTRPCRouter({
       z.object({
         featureId: z.string(),
         editSubtype: z.enum(["vertex_edit", "redraw", "split", "merge"]),
-        proposedGeometry: z.record(z.string(), z.unknown()), // GeoJSON geometry
+        proposedGeometry: geoPolygonalSchema,
         affectedFeatures: z.array(z.string()).optional(),
         neighborUpdates: z
           .array(
             z.object({
               featureId: z.string(),
-              geometry: z.record(z.string(), z.unknown()),
+              geometry: geoPolygonalSchema,
             })
           )
+          .max(100)
           .optional(),
         applyDirectly: z.boolean().default(false),
         reason: z.string().optional(),
@@ -413,7 +442,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
               await tx.mapLayer.update({
                 where: { id: feature.id },
                 data: {
-                  geometry: input.proposedGeometry as any,
+                  geometry: input.proposedGeometry as unknown as Prisma.InputJsonValue,
                   centroid,
                   boundingBox: bbox,
                   areaSqKm: area,
@@ -439,7 +468,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
                 await tx.mapLayer.update({
                   where: { id: neighborRow.id },
                   data: {
-                    geometry: nUpdate.geometry as any,
+                    geometry: nUpdate.geometry as unknown as Prisma.InputJsonValue,
                     centroid: nCentroid,
                     boundingBox: nBbox,
                     areaSqKm: nArea,
@@ -470,7 +499,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
             await ctx.db.borderHistory.create({
               data: {
                 countryId: feature.countryId,
-                geometry: input.proposedGeometry as any,
+                geometry: input.proposedGeometry as unknown as Prisma.InputJsonValue,
                 changedBy: ctx.auth?.userId ?? "admin",
                 reason: input.reason ?? "Direct map edit via World Editor",
                 oldAreaSqMi: feature.areaSqKm ? feature.areaSqKm * 0.386102 : null,
@@ -532,7 +561,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
     .input(
       z.object({
         featureId: z.string(),
-        splitLine: z.array(z.tuple([z.number(), z.number()])),
+        splitLine: z.array(geoPositionSchema).min(2).max(5_000),
         nameA: z.string(),
         nameB: z.string(),
         ...realmScopeInput.shape,
@@ -541,14 +570,15 @@ export const geoEditorBordersRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const realmId = await requireMapPowerRealmId(ctx, input.realm, "map_delete_shape");
       const userId = ctx.auth?.userId ?? ctx.user?.clerkUserId ?? "system";
-      return splitCountryShape(ctx.db, realmId, userId, input);
+      const splitLine = input.splitLine.map(([lng, lat]): [number, number] => [lng!, lat!]);
+      return splitCountryShape(ctx.db, realmId, userId, { ...input, splitLine });
     }),
 
   /** Merge two or more countries into one (requires `map_delete_shape`). */
   mergeCountries: rateLimitedMutationProcedure
     .input(
       z.object({
-        featureIds: z.array(z.string()).min(2),
+        featureIds: z.array(z.string().min(1)).min(2).max(100),
         newName: z.string(),
         ...realmScopeInput.shape,
       })
@@ -561,11 +591,10 @@ export const geoEditorBordersRouter = createTRPCRouter({
 
   /** Clean up the current editor geometry (dedupe vertices, remove spikes). */
   repairBorderGeometry: rateLimitedMutationProcedure
-    .input(z.object({ geometry: z.record(z.string(), z.unknown()) }))
+    .input(z.object({ geometry: geoPolygonalSchema }))
     .mutation(async ({ input }) => {
       const { sanitizeRegionShape } = await import("~/lib/maps/border-editor");
-      const geom = input.geometry as unknown as
-        import("geojson").Polygon | import("geojson").MultiPolygon;
+      const geom = input.geometry as PolygonalGeometry;
       const { geometry, issues } = sanitizeRegionShape(geom, geom);
       return { geometry, issues };
     }),

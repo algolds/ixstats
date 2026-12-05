@@ -6,9 +6,11 @@
  */
 import { LONG_TX } from "./map-change-log";
 import { randomBytes } from "crypto";
+import { rm } from "node:fs/promises";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
+import { realmRasterDir } from "./realm-rasters.storage";
 import {
   applySnapshotToRealm,
   captureRealmSnapshot,
@@ -252,10 +254,29 @@ export async function compareDraftToLive(
   return { name: draft.name, diff: diffSnapshots(live, currentDraft) };
 }
 
-/** Removes all temporary rows belonging to a draft realm copy. */
+export class DraftPublishPermissionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DraftPublishPermissionError";
+  }
+}
+
+const DRAFT_COASTLINE_LAYERS = new Set([
+  "background",
+  "altitudes",
+  "climate",
+  "rivers",
+  "lakes",
+  "icecaps",
+]);
+
+/** Removes all temporary rows and raster tiles belonging to a draft realm copy. */
 async function cleanupDraftRealm(db: PrismaClient, draftRealmId: string): Promise<void> {
   await db.$transaction(
     async (tx) => {
+      if (typeof tx.mapImportJob?.deleteMany === "function") {
+        await tx.mapImportJob.deleteMany({ where: { realmId: draftRealmId } });
+      }
       await tx.mapEditRequest.deleteMany({ where: { realmId: draftRealmId } });
       await tx.sharedVertex.deleteMany({ where: { realmId: draftRealmId } });
       await tx.namedRiver.deleteMany({ where: { realmId: draftRealmId } });
@@ -268,6 +289,10 @@ async function cleanupDraftRealm(db: PrismaClient, draftRealmId: string): Promis
     },
     { timeout: 60_000 }
   );
+  const rasterDir = realmRasterDir(draftRealmId);
+  if (rasterDir) {
+    await rm(rasterDir, { recursive: true, force: true }).catch(() => undefined);
+  }
   await invalidateRealmMap(db, draftRealmId).catch(() => undefined);
 }
 
@@ -287,7 +312,8 @@ export async function publishDraft(
   draftId: string,
   sourceRealmId: string,
   userId: string,
-  resolutions: Record<string, MergeChoice>
+  resolutions: Record<string, MergeChoice>,
+  permissions?: { canEditCoastline?: boolean; canDeleteShape?: boolean }
 ): Promise<{ changeId: string | null; touchedCount: number; name: string } | null> {
   const draft = await db.mapDraft.findFirst({
     where: { id: draftId, sourceRealmId, status: "open" },
@@ -312,6 +338,35 @@ export async function publishDraft(
       captureRealmSnapshot(db, sourceRealmId),
       captureRealmSnapshot(db, draft.draftRealmId),
     ]);
+
+    const missingCoastline = permissions?.canEditCoastline === false;
+    const missingDeleteShape = permissions?.canDeleteShape === false;
+    if (missingCoastline || missingDeleteShape) {
+      const plan = computeThreeWayMerge(base, live, currentDraft);
+      const appliedItems = [
+        ...plan.cleanChanges,
+        ...plan.conflicts.filter((cf) => resolutions[cf.key] === "draft"),
+      ];
+      if (
+        missingCoastline &&
+        appliedItems.some((item) => item.layerType && DRAFT_COASTLINE_LAYERS.has(item.layerType))
+      ) {
+        throw new DraftPublishPermissionError(
+          'You need the "Edit coastlines & islands" permission from the realm founder to publish landmass, elevation, or physical layer changes'
+        );
+      }
+      if (
+        missingDeleteShape &&
+        appliedItems.some((item) => {
+          if (item.kind !== "nation") return false;
+          return "status" in item ? item.status === "removed" : item.draftStatus === "removed";
+        })
+      ) {
+        throw new DraftPublishPermissionError(
+          'You need the "Delete nation shapes" permission from the realm founder to publish deleted nation shapes'
+        );
+      }
+    }
 
     const merged = resolveThreeWayMerge(base, live, currentDraft, resolutions);
     applied = await applySnapshotToRealm(db, sourceRealmId, merged, {

@@ -20,6 +20,7 @@ import { LONG_TX, snapshotRows, withMapChange, type RowRef } from "./map-change-
 import {
   HEX_COLOR,
   belongingTo,
+  buildPostGisEnvelopeClause,
   geometryMetrics,
   isPolygonal,
   nationsWithOtherShapes,
@@ -38,12 +39,54 @@ export interface CreateNationShapeInput {
 }
 
 /** A nation stops at the coast: `shape` cut to the realm's land. A realm with no land yet keeps it as drawn. */
-function clipToLand(shape: Polygonal, land: readonly Polygonal[]): Polygonal {
-  if (land.length === 0) return shape;
+function clipToLand(shape: Polygonal, land: readonly Polygonal[], realmHasLand: boolean): Polygonal {
+  if (!realmHasLand) return shape;
+  if (land.length === 0) throw new Error("The border is all at sea: draw it over land");
   const near = land.filter((l) => bboxesOverlap(shape, l));
   const clipped = clipPolygonToMask(shape, unionPolygons(near));
   if (!clipped) throw new Error("The border is all at sea: draw it over land");
   return clipped;
+}
+
+async function fetchNearbyNationRefs(
+  db: PrismaClient,
+  realmId: string,
+  shape: Polygonal,
+  pad: number
+): Promise<{ refs: Array<{ geometry: Prisma.JsonValue; layerType: string }>; realmHasLand: boolean }> {
+  if (typeof db.$queryRawUnsafe === "function") {
+    const { clause, params } = buildPostGisEnvelopeClause([shape], pad, 2);
+    try {
+      const [refs, anyLand] = await Promise.all([
+        db.$queryRawUnsafe<Array<{ geometry: Prisma.JsonValue; layerType: string }>>(
+          `SELECT geometry, "layerType"
+             FROM map_layers
+            WHERE "worldId" = $1 AND "isActive" = true
+              AND "layerType" IN ('political', 'background')
+              AND ${clause}
+            LIMIT 5000`,
+          realmId,
+          ...params
+        ),
+        db.mapLayer.findFirst({
+          where: { realmId, isActive: true, layerType: "background" },
+          select: { id: true },
+        }),
+      ]);
+      return { refs, realmHasLand: anyLand !== null };
+    } catch {
+      // Fall back to Prisma query when PostGIS column/index is unavailable
+    }
+  }
+  const refs = await db.mapLayer.findMany({
+    where: { realmId, isActive: true, layerType: { in: ["political", "background"] } },
+    select: { geometry: true, layerType: true },
+    take: 5000,
+  });
+  return {
+    refs,
+    realmHasLand: refs.some((r) => r.layerType === "background" && isPolygonal(r.geometry)),
+  };
 }
 
 /**
@@ -60,18 +103,19 @@ export async function createNationShape(
   if (!isPolygonal(cleanInput)) throw new Error("Drawn shape is not a valid polygon");
 
   const snapTol = input.snapToleranceDeg ?? 0.25;
-  const refs = await db.mapLayer.findMany({
-    where: { realmId, isActive: true, layerType: { in: ["political", "background"] } },
-    select: { geometry: true, layerType: true },
-    take: 5000,
-  });
+  const { refs, realmHasLand } = await fetchNearbyNationRefs(
+    db,
+    realmId,
+    cleanInput,
+    Math.max(snapTol, 0.5)
+  );
   const polyRefs = refs.flatMap((r) => (isPolygonal(r.geometry) ? [r.geometry] : []));
   const land = refs.flatMap((r) =>
     r.layerType === "background" && isPolygonal(r.geometry) ? [r.geometry] : []
   );
   const snapped =
     snapTol > 0 ? snapPolygonToNeighborsAndCoast(cleanInput, polyRefs, snapTol) : cleanInput;
-  const finalGeom = clipToLand(snapped, land);
+  const finalGeom = clipToLand(snapped, land, realmHasLand);
 
   if (typeof db.$queryRawUnsafe === "function") {
     await validateGeometryValid(db, finalGeom);

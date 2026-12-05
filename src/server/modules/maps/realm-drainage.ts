@@ -8,14 +8,15 @@
  */
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gunzip, gzipSync } from "node:zlib";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { LineString, MultiPolygon, Polygon } from "geojson";
 import { simplify } from "@turf/simplify";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { DEM_LAYER_ID } from "~/lib/maps/dem";
 import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
-import { parseRealmMapSettings } from "~/lib/maps/realm-map-settings";
+import { parseRealmMapSettings, realmRadiusKm } from "~/lib/maps/realm-map-settings";
 import type { HeightGrid } from "~/lib/worldgen/relief";
 import {
   downsampleHeights,
@@ -27,6 +28,9 @@ import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { withMapChange } from "./map-change-log";
 import { notifyRealmFeatures } from "./realm-water-routes";
 import { realmRasterDir } from "./realm-rasters.storage";
+
+const gunzipAsync = promisify(gunzip);
+const MAX_CACHED_REALMS = 8;
 
 /** The most one preview offers (and one apply takes): the largest rivers and lakes first. */
 export const MAX_GENERATED_RIVERS = 500;
@@ -72,24 +76,40 @@ export async function ensureRealmDrainage(
   return true;
 }
 
-// ponytail: one parsed file per realm, unbounded by realm count; an LRU if many realms are edited at once
 const cache = new Map<string, { version: string; drainage: Drainage }>();
 
 async function loadDrainage(realmId: string, version: string): Promise<Drainage | null> {
   const hit = cache.get(realmId);
-  if (hit?.version === version) return hit.drainage;
+  if (hit?.version === version) {
+    // Refresh LRU order
+    cache.delete(realmId);
+    cache.set(realmId, hit);
+    return hit.drainage;
+  }
   const file = drainageFile(realmId, version);
   const bytes = file && (await readFile(file).catch(() => null));
   if (!bytes) return null;
-  const drainage = JSON.parse(gunzipSync(bytes).toString("utf8")) as Drainage;
+  const raw = await gunzipAsync(bytes);
+  const drainage = JSON.parse(raw.toString("utf8")) as Drainage;
+  if (cache.size >= MAX_CACHED_REALMS) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(realmId, { version, drainage });
   return drainage;
 }
 
-async function demVersion(db: PrismaClient, realmId: string): Promise<string | null> {
+async function realmDrainageMeta(
+  db: PrismaClient,
+  realmId: string
+): Promise<{ version: string | null; planetKm: number }> {
   const realm = await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } });
-  const layers = parseRealmMapSettings((realm?.settings ?? null) as Prisma.JsonValue).rasterLayers;
-  return layers?.find((l) => l.id === DEM_LAYER_ID)?.version ?? null;
+  const settings = (realm?.settings ?? null) as Prisma.JsonValue;
+  const layers = parseRealmMapSettings(settings).rasterLayers;
+  return {
+    version: layers?.find((l) => l.id === DEM_LAYER_ID)?.version ?? null,
+    planetKm: realmRadiusKm(settings),
+  };
 }
 
 type Position = [number, number];
@@ -143,7 +163,11 @@ function markLines(lines: readonly Position[][], w: number, h: number): Uint8Arr
  * Splits a pixel path into the stretches that are not on an existing river, and wherever it crosses ±180. A stretch
  * that runs into an existing river keeps that first pixel, so it ends on it.
  */
-function freeStretches(pixels: readonly number[], marked: Uint8Array, w: number): number[][] {
+function freeStretches(
+  pixels: readonly number[],
+  marked: Uint8Array | undefined,
+  w: number
+): number[][] {
   const out: number[][] = [];
   let run: number[] = [];
   const close = () => {
@@ -153,7 +177,7 @@ function freeStretches(pixels: readonly number[], marked: Uint8Array, w: number)
   for (const p of pixels) {
     const prev = run.at(-1);
     if (prev !== undefined && Math.abs((prev % w) - (p % w)) > w / 2) close();
-    if (marked[p] === 1) {
+    if (marked?.[p] === 1) {
       if (run.length > 0) run.push(p);
       close();
     } else run.push(p);
@@ -181,32 +205,34 @@ export async function drainageLinesIn(
   realmId: string,
   input: { bbox: [number, number, number, number]; minAreaKm2: number }
 ): Promise<{ status: "missing" } | { status: "ready"; lines: Position[][] }> {
-  const version = await demVersion(db, realmId);
+  const { version, planetKm } = await realmDrainageMeta(db, realmId);
   const drainage = version ? await loadDrainage(realmId, version) : null;
   if (!drainage) return { status: "missing" };
   const { width: w, height: h } = drainage;
-  const planetKm = await realmRadiusKmById(db, realmId).catch(() => EARTH_RADIUS_KM);
   const minArea = input.minAreaKm2 * (EARTH_RADIUS_KM / planetKm) ** 2;
   const [west, south, east, north] = input.bbox;
   const inside = ([lng, lat]: Position) =>
     lng >= west && lng <= east && lat >= south && lat <= north;
-  const none = new Uint8Array(w * h);
-  const found: { coordinates: Position[]; area: number }[] = [];
+  const candidates: { stretch: number[]; area: number }[] = [];
   for (const line of drainage.lines) {
     const from = line.areas.findIndex((a) => a >= minArea);
     if (from === -1 || line.pixels.length - from < 2) continue;
     const kept = line.pixels.slice(from);
     if (!kept.some((p) => inside(pixelCenter(p, w, h)))) continue;
-    for (const stretch of freeStretches(kept, none, w)) {
-      const simple = simplify(
-        { type: "LineString", coordinates: stretch.map((p) => pixelCenter(p, w, h)) },
-        { tolerance: 180 / h / 2, highQuality: false }
-      ) as LineString;
-      found.push({ coordinates: simple.coordinates as Position[], area: line.areas.at(-1)! });
+    const area = line.areas.at(-1)!;
+    for (const stretch of freeStretches(kept, undefined, w)) {
+      candidates.push({ stretch, area });
     }
   }
-  found.sort((a, b) => b.area - a.area);
-  return { status: "ready", lines: found.slice(0, MAX_VIEW_LINES).map((l) => l.coordinates) };
+  candidates.sort((a, b) => b.area - a.area);
+  const lines = candidates.slice(0, MAX_VIEW_LINES).map(({ stretch }) => {
+    const simple = simplify(
+      { type: "LineString", coordinates: stretch.map((p) => pixelCenter(p, w, h)) },
+      { tolerance: 180 / h / 2, highQuality: false }
+    ) as LineString;
+    return simple.coordinates as Position[];
+  });
+  return { status: "ready", lines };
 }
 
 /**
@@ -219,11 +245,10 @@ export async function hydrologyNear(
   realmId: string,
   input: { center: Position; radiusKm: number; minAreaKm2: number }
 ): Promise<HydrologyPreview> {
-  const version = await demVersion(db, realmId);
+  const { version, planetKm } = await realmDrainageMeta(db, realmId);
   const drainage = version ? await loadDrainage(realmId, version) : null;
   if (!drainage) return { status: "missing" };
   const { width: w, height: h } = drainage;
-  const planetKm = await realmRadiusKmById(db, realmId).catch(() => EARTH_RADIUS_KM);
   const reach = input.radiusKm / planetKm;
   const pixel = (p: number) => pixelCenter(p, w, h);
   const near = (pos: Position) => arc(pos, input.center) <= reach;

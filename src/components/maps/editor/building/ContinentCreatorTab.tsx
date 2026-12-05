@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { DiceFive, EditPencil, Eye, Triangle as Mountain } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
@@ -103,6 +103,24 @@ function drawContinentPreview(map: MapLibreMap, preview: ContinentPatchResult) {
   }
 }
 
+const PREVIEW_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 function clearContinentPreview(map: MapLibreMap | null | undefined) {
   if (!map) return;
   try {
@@ -163,6 +181,16 @@ export function ContinentCreatorTab({
   const [localForm, setLocalForm] = useState<ContinentCreatorDraft>(INITIAL_CONTINENT_DRAFT);
   const [preview, setPreview] = useState<ContinentPatchResult | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const mountedRef = useRef(true);
+  const previewSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      previewSeqRef.current += 1;
+    };
+  }, []);
 
   const form = draft ?? localForm;
   const setForm = (updater: (prev: ContinentCreatorDraft) => ContinentCreatorDraft) => {
@@ -202,11 +230,11 @@ export function ContinentCreatorTab({
     onError: (err) => notify.error("Could not apply continent patch", err.message),
   });
 
-  /** Generates the preview in the worker and draws it; state changes only once it settles */
-  const runPreview = (areaPolygon: NonNullable<typeof area>) => {
+  /** Generates the preview in the worker and draws it; ignores stale/unmounted settlements */
+  const runPreview = (areaPolygon: NonNullable<typeof area>, seq: number) => {
     const seed = Math.max(1, Number(form.seed) || 2048);
-    return generator
-      .generateContinentPatch({
+    return withTimeout(
+      generator.generateContinentPatch({
         areaPolygon,
         mode: form.mode,
         params: {
@@ -220,20 +248,35 @@ export function ContinentCreatorTab({
           includeNations: form.mode === "new-continent" && form.includeNations,
           nationCount: form.nationCount,
         },
-      })
-      .then(setPreview, (err: unknown) =>
+      }),
+      PREVIEW_TIMEOUT_MS,
+      "Continent preview timed out. Try a smaller area or retry."
+    ).then(
+      (result) => {
+        if (!mountedRef.current || previewSeqRef.current !== seq) return;
+        setPreview(result);
+      },
+      (err) => {
+        if (!mountedRef.current || previewSeqRef.current !== seq) return;
         notify.error(
           "Preview failed",
           err instanceof Error ? err.message : "Could not generate preview"
-        )
-      );
+        );
+      }
+    );
   };
 
   // A promise chain, not try/finally: the React Compiler skips functions with a finally clause
   const handlePreview = () => {
     if (!area) return;
+    const seq = previewSeqRef.current + 1;
+    previewSeqRef.current = seq;
     setPreviewing(true);
-    void runPreview(area).finally(() => setPreviewing(false));
+    void runPreview(area, seq).finally(() => {
+      if (mountedRef.current && previewSeqRef.current === seq) {
+        setPreviewing(false);
+      }
+    });
   };
 
   useAutoApply(autoApply, handlePreview);
@@ -278,6 +321,8 @@ export function ContinentCreatorTab({
         fullWidth
         value={form.mode}
         onValueChange={(mode) => {
+          previewSeqRef.current += 1;
+          setPreviewing(false);
           setPreview(null);
           setForm((prev) => ({ ...prev, mode }));
         }}
@@ -325,6 +370,8 @@ export function ContinentCreatorTab({
             onValueCommit={([v]) => {
               if (v === undefined) return;
               // The area changed: a preview of the old one would mislead
+              previewSeqRef.current += 1;
+              setPreviewing(false);
               setPreview(null);
               onResizeQuick(v);
             }}

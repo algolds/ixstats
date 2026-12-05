@@ -7,6 +7,7 @@ import type { SelectedCountry, SelectedFeature, HoveredCountry, MapLayerData } f
 import { politicalFillOpacity, type MapLook } from "./useWorldMapLayers";
 import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
 import { computeCountryLabelFade } from "../utils/label-fade";
+import { isRouteClick } from "../../editor/hooks/map-interaction";
 import {
   SELECTED_COUNTRY_LAYERS,
   clearAllHover,
@@ -16,6 +17,20 @@ import {
   updateHover,
   type HoverState,
 } from "../utils/world-map-hit-testing";
+
+const EDITOR_INTERACTIVE_LAYERS = [
+  "editor-points-capital",
+  "editor-points-city",
+  "editor-points-poi",
+  "editor-points-peak",
+  "editor-points-story-pin",
+  "editor-points-map-label",
+  "editor-points-labels",
+  "editor-map-labels",
+  "editor-lines",
+  "editor-subdivisions-fill",
+  "editor-gaps-fill",
+];
 
 interface UseWorldMapInteractionsProps {
   map: MapLibreMap | null;
@@ -257,6 +272,7 @@ export function useWorldMapInteractions({
   const handleClick = useCallback(
     (e: MapMouseEvent) => {
       if (!map) return;
+      if (e.defaultPrevented || e.originalEvent?.defaultPrevented || isRouteClick(e)) return;
       const { onMapClick, onFeatureClick, onCountryClick } = handlersRef.current;
 
       onMapClick?.(e.lngLat.lng, e.lngLat.lat);
@@ -264,6 +280,18 @@ export function useWorldMapInteractions({
       hoverRef.current.overlayKey = null;
 
       if (!isPointOnGlobeOrMap(map, e.point)) return;
+
+      // When World Editor interior overlays are mounted, clicks hitting an editor-* feature
+      // belong to the editor's selection/edit handlers rather than switching countries.
+      if (editorInteractionMode) {
+        const editorLayers = EDITOR_INTERACTIVE_LAYERS.filter((id) => map.getLayer(id));
+        if (
+          editorLayers.length > 0 &&
+          map.queryRenderedFeatures(e.point, { layers: editorLayers }).length > 0
+        ) {
+          return;
+        }
+      }
 
       // Only hit-test viewer overlay pins/cities when a feature-click handler is active; otherwise let
       // clicks over city/capital markers fall through cleanly to the country polygon underneath.
@@ -274,7 +302,7 @@ export function useWorldMapInteractions({
       }
       if (map.getLayer("fill-political")) onCountryClick?.(pickCountry(map, e.point));
     },
-    [map, tooltipPopupRef]
+    [map, tooltipPopupRef, editorInteractionMode]
   );
 
   // Hover, click, drag and the off-globe event guards
@@ -284,13 +312,20 @@ export function useWorldMapInteractions({
     const canvas = map.getCanvas();
     if (!map.getCanvasContainer() || !canvas) return;
 
+    let preDragCursor: string | null = null;
     const handleDragStart = () => {
       isDraggingRef.current = true;
+      preDragCursor = editorInteractionMode === "drawing" ? canvas.style.cursor : null;
       canvas.style.cursor = "grabbing";
     };
     const handleDragEnd = () => {
       isDraggingRef.current = false;
-      if (!isMeasuring) canvas.style.cursor = "grab";
+      if (editorInteractionMode === "drawing") {
+        canvas.style.cursor = preDragCursor ?? "";
+      } else if (!isMeasuring) {
+        canvas.style.cursor = "grab";
+      }
+      preDragCursor = null;
     };
 
     // Hit-testing (two queryRenderedFeatures calls) is the costliest part of hover, and

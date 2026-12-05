@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { Redo, Undo } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import {
@@ -156,18 +157,31 @@ export function DraftBar({ state, name, regions, busy, onDiscard, onSave, onFix,
     state.isDirty ||
     (state.mode === "split" && state.splitLine.length >= 2) ||
     (state.mode === "merge" && state.mergeTargets.length > 0);
+  const draft = ready && state.isDirty ? (state.geometry as Area | null) : null;
+  const issues = useMemo(() => {
+    if (!draft) return [];
+    const nameById = new Map(
+      state.neighbors.map((n) => [n.featureId, n.displayName || "a neighbour"])
+    );
+    return shapeIssues(
+      draft,
+      Object.entries(state.neighborGeometries).map(([featureId, geometry]) => ({
+        featureId,
+        name: nameById.get(featureId) ?? "a neighbour",
+        geometry,
+      }))
+    );
+  }, [draft, state.neighborGeometries, state.neighbors]);
+  const resized = useMemo(
+    () =>
+      draft && issues.length === 0
+        ? fitRegionsToOutline(regions, draft, state.originalGeometry as Area | null).length
+        : 0,
+    [draft, issues.length, regions, state.originalGeometry]
+  );
   if (!ready) return null;
   const nameOf = (id: string) => state.neighbors.find((n) => n.featureId === id)?.displayName ?? "a neighbour";
   const neighbourNames = Object.keys(state.dirtyNeighbors).map(nameOf);
-  const draft = state.isDirty ? (state.geometry as Area | null) : null;
-  const issues = draft
-    ? shapeIssues(
-        draft,
-        Object.entries(state.neighborGeometries).map(([featureId, geometry]) => ({ featureId, name: nameOf(featureId), geometry }))
-      )
-    : [];
-  const resized =
-    draft && issues.length === 0 ? fitRegionsToOutline(regions, draft, state.originalGeometry as Area | null).length : 0;
   return (
     <div className="order-last ml-auto flex items-center gap-2">
       <DraftIssues issues={issues} onFix={onFix} onZoom={onZoom} />

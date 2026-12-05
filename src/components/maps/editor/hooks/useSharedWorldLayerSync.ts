@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { Map as MapLibreMap } from "maplibre-gl";
+import type {
+  DataDrivenPropertyValueSpecification,
+  Map as MapLibreMap,
+  VisibilitySpecification,
+} from "maplibre-gl";
 import type { LayerStateRecord } from "../types/editor-state";
 
 type PaintOpacityProp = "fill-opacity" | "line-opacity" | "circle-opacity" | "text-opacity";
@@ -92,38 +96,79 @@ export const SHARED_WORLD_LAYER_BINDINGS: Record<string, SharedLayerBinding> = {
   },
 };
 
+type PaintValue = DataDrivenPropertyValueSpecification<number> | undefined;
+type LayoutValue = VisibilitySpecification | undefined;
+
+interface SavedOpacity {
+  prop: PaintOpacityProp;
+  original: PaintValue;
+}
+
+function readLayoutVisibility(map: MapLibreMap, id: string): LayoutValue {
+  if (typeof map.getLayoutProperty !== "function") return undefined;
+  const cur = map.getLayoutProperty(id, "visibility");
+  return cur === "none" || cur === "visible" ? cur : undefined;
+}
+
+function readPaintOpacity(map: MapLibreMap, id: string, prop: PaintOpacityProp): PaintValue {
+  if (typeof map.getPaintProperty !== "function") return undefined;
+  return map.getPaintProperty(id, prop) as PaintValue;
+}
+
 function applySharedWorldLayerStates(
   map: MapLibreMap,
   layerStates: Record<string, LayerStateRecord>,
-  touchedVisibility: Set<string>,
-  touchedOpacity: Map<string, { prop: PaintOpacityProp; base: number }>
+  savedVisibility: Map<string, LayoutValue>,
+  savedOpacity: Map<string, SavedOpacity>
 ) {
   for (const [key, binding] of Object.entries(SHARED_WORLD_LAYER_BINDINGS)) {
     const state = layerStates[key];
     if (!state) continue;
-    const visibility = state.visible === false ? "none" : "visible";
+    const hide = state.visible === false;
     for (const id of binding.visibilityLayers) {
       try {
         if (!map.getLayer(id)) continue;
-        map.setLayoutProperty(id, "visibility", visibility);
-        touchedVisibility.add(id);
+        if (hide) {
+          if (!savedVisibility.has(id)) {
+            savedVisibility.set(id, readLayoutVisibility(map, id));
+          }
+          map.setLayoutProperty(id, "visibility", "none");
+        } else {
+          const curVis = readLayoutVisibility(map, id);
+          if (savedVisibility.has(id) || curVis === "none") {
+            if (!savedVisibility.has(id)) {
+              savedVisibility.set(id, curVis);
+            }
+            map.setLayoutProperty(id, "visibility", "visible");
+          }
+        }
       } catch {
         // Layer not ready or style reloading.
       }
     }
     if (typeof state.opacity === "number") {
+      const overridesOpacity = state.opacity < 0.999;
       for (const target of binding.opacityTargets) {
+        const compoundKey = `${target.id}:${target.prop}`;
         try {
           if (!map.getLayer(target.id)) continue;
-          map.setPaintProperty(
-            target.id,
-            target.prop as "line-opacity",
-            Math.max(0, Math.min(1, target.base * state.opacity))
-          );
-          touchedOpacity.set(`${target.id}:${target.prop}`, {
-            prop: target.prop,
-            base: target.base,
-          });
+          if (overridesOpacity) {
+            if (!savedOpacity.has(compoundKey)) {
+              savedOpacity.set(compoundKey, {
+                prop: target.prop,
+                original: readPaintOpacity(map, target.id, target.prop),
+              });
+            }
+            map.setPaintProperty(
+              target.id,
+              target.prop as "line-opacity",
+              Math.max(0, Math.min(1, target.base * state.opacity))
+            );
+          } else if (savedOpacity.has(compoundKey)) {
+            const snap = savedOpacity.get(compoundKey)!;
+            map.setPaintProperty(target.id, snap.prop as "line-opacity", snap.original);
+            savedOpacity.delete(compoundKey);
+          }
         } catch {
           // Ignore non-applicable paint props on custom theme styles.
         }
@@ -132,65 +177,74 @@ function applySharedWorldLayerStates(
   }
 }
 
-/** Gives the touched layers back their default visibility and opacity (outside the hook: the React Compiler
+/** Gives the touched layers back their snapshotted visibility and opacity expressions (outside the hook: the React Compiler
  * skips loops like these). */
 function restoreSharedWorldLayers(
   map: MapLibreMap,
-  touchedVisibility: Set<string>,
-  touchedOpacity: Map<string, { prop: PaintOpacityProp; base: number }>
+  savedVisibility: Map<string, LayoutValue>,
+  savedOpacity: Map<string, SavedOpacity>
 ) {
-  for (const id of touchedVisibility) {
+  for (const [id, origVis] of savedVisibility) {
     try {
-      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", origVis ?? "visible");
     } catch {
       // Map torn down.
     }
   }
-  for (const [compoundKey, { prop, base }] of touchedOpacity) {
+  for (const [compoundKey, { prop, original }] of savedOpacity) {
     const id = compoundKey.slice(0, compoundKey.lastIndexOf(":"));
     try {
-      if (map.getLayer(id)) map.setPaintProperty(id, prop as "line-opacity", base);
+      if (map.getLayer(id)) map.setPaintProperty(id, prop as "line-opacity", original);
     } catch {
       // Map torn down.
     }
   }
-  touchedVisibility.clear();
-  touchedOpacity.clear();
+  savedVisibility.clear();
+  savedOpacity.clear();
 }
 
 /**
  * Syncs the LayersSection visibility & opacity toggles onto the shared IxWorldMap layers
- * in World Mode, and restores default visibility/opacity when exiting the editor.
+ * in World Mode, snapshotting original style expressions before mutating and restoring them when
+ * exiting the editor.
  */
 export function useSharedWorldLayerSync(
   map: MapLibreMap | null,
   layerStates: Record<string, LayerStateRecord>
 ) {
-  const touchedVisibilityRef = useRef<Set<string>>(new Set());
-  const touchedOpacityRef = useRef<Map<string, { prop: PaintOpacityProp; base: number }>>(
-    new Map()
-  );
+  const savedVisibilityRef = useRef<Map<string, LayoutValue>>(new Map());
+  const savedOpacityRef = useRef<Map<string, SavedOpacity>>(new Map());
 
   useEffect(() => {
     if (!map) return;
-    const apply = () =>
+    let disposed = false;
+    const apply = () => {
+      if (disposed) return;
       applySharedWorldLayerStates(
         map,
         layerStates,
-        touchedVisibilityRef.current,
-        touchedOpacityRef.current
+        savedVisibilityRef.current,
+        savedOpacityRef.current
       );
+    };
+    const onStyleLoad = () => {
+      savedVisibilityRef.current.clear();
+      savedOpacityRef.current.clear();
+      apply();
+      queueMicrotask(apply);
+    };
     apply();
-    map.on("styledata", apply);
+    map.on("style.load", onStyleLoad);
     return () => {
-      map.off("styledata", apply);
+      disposed = true;
+      map.off("style.load", onStyleLoad);
     };
   }, [map, layerStates]);
 
   useEffect(() => {
     if (!map) return;
-    const touchedVisibility = touchedVisibilityRef.current;
-    const touchedOpacity = touchedOpacityRef.current;
-    return () => restoreSharedWorldLayers(map, touchedVisibility, touchedOpacity);
+    const savedVisibility = savedVisibilityRef.current;
+    const savedOpacity = savedOpacityRef.current;
+    return () => restoreSharedWorldLayers(map, savedVisibility, savedOpacity);
   }, [map]);
 }

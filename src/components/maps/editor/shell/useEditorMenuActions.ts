@@ -18,6 +18,7 @@ interface MenuHandlers {
   onOpenCompare?: () => void;
   onOpenBuildTools?: () => void;
   onOpenContinentCreator?: () => void;
+  onOpenTransform?: () => void;
   onOpenTraceImage?: () => void;
   onOpenStyles?: () => void;
   onOpenExportEmbed?: () => void;
@@ -122,7 +123,7 @@ export function useEditorMenuActions(
   const realmSlug = display?.canEdit && !display.isIxnay ? display.realmSlug : null;
 
   const items: MenuAction[] = [];
-  const canImportRealm = !realmSlug || (display?.mapPowers ? display.mapPowers.map_import : true);
+  const canImportRealm = !realmSlug || Boolean(display?.mapPowers?.map_import);
   if (hasNation || (realmSlug && canImportRealm)) {
     items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
   }
@@ -155,6 +156,13 @@ export function useEditorMenuActions(
         id: "continent-creator",
         label: "Continent creator…",
         onSelect: handlers.onOpenContinentCreator,
+      });
+    }
+    if (handlers.onOpenTransform) {
+      items.push({
+        id: "transform-nations",
+        label: "Transform nations…",
+        onSelect: handlers.onOpenTransform,
       });
     }
     if (handlers.onOpenTraceImage) {

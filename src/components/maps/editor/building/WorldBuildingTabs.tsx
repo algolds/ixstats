@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { EditPencil } from "iconoir-react";
+import { CursorPointer, EditPencil } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -12,6 +12,13 @@ import { api } from "~/trpc/react";
 import type { CoastlineOperation } from "~/lib/maps/editor/building-geom";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import { sketchArea } from "~/lib/maps/editor/drawing/sketch";
+import {
+  INITIAL_TRANSFORM_DRAFT,
+  isIdentityTransform,
+  parseTransformDraft,
+  resetTransformDraftValues,
+  type TransformDraft,
+} from "~/lib/maps/editor/drawing/transform";
 import { useAutoApply } from "./useAutoApply";
 import {
   INITIAL_BUILDING_DRAFTS,
@@ -33,6 +40,7 @@ function SketchTriggerRow({
   idleLabel,
   redrawLabel,
   badgeText,
+  disabled,
   onClick,
 }: {
   hasPoly: boolean;
@@ -40,11 +48,12 @@ function SketchTriggerRow({
   idleLabel: string;
   redrawLabel: string;
   badgeText: string;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <Button variant="secondary" onClick={onClick}>
+      <Button variant="secondary" disabled={disabled} onClick={onClick}>
         <EditPencil className="size-4" aria-hidden />
         {hasPoly ? `${redrawLabel} (${pointCount} points)` : idleLabel}
       </Button>
@@ -236,6 +245,7 @@ export function CoastlineTab({
         idleLabel="Draw coastline area on map"
         redrawLabel="Redraw"
         badgeText={`${sketchPoints.length} vertices`}
+        disabled={!canEditCoastline}
         onClick={() =>
           onStartSketch({
             tab: "coastline",
@@ -265,31 +275,41 @@ export function CoastlineTab({
 
 export function TransformAreaTab({
   realm,
+  canEditCoastline = true,
   nations,
+  draft,
+  onDraftChange,
+  onStartTransform,
   onDone,
 }: {
   realm: string | undefined;
+  canEditCoastline?: boolean;
   nations: ReadonlyArray<{ featureId: string; displayName: string }>;
+  draft?: TransformDraft;
+  onDraftChange?: (next: TransformDraft) => void;
+  onStartTransform?: () => void;
   onDone: () => void;
 }) {
   const notify = useNotify();
   const utils = api.useUtils();
-  const [form, setForm] = useState({
-    selected: [] as string[],
-    translateLng: "0",
-    translateLat: "0",
-    rotateDeg: "0",
-    scalePct: "100",
-  });
+  const [localForm, setLocalForm] = useState<TransformDraft>(INITIAL_TRANSFORM_DRAFT);
+  const form = draft ?? localForm;
+  const setForm = (updater: (prev: TransformDraft) => TransformDraft) => {
+    const next = updater(form);
+    if (onDraftChange) onDraftChange(next);
+    else setLocalForm(next);
+  };
 
   const transform = api.geoEditor.transformArea.useMutation({
     onSuccess: (res) => {
       invalidateMapViews(utils, { list: true });
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
+      void utils.geoEditor.terrainUpdateStatus.invalidate();
       notify.success(
         `Transformed ${res.transformedNations} nation${res.transformedNations === 1 ? "" : "s"}`
       );
+      setForm(() => INITIAL_TRANSFORM_DRAFT);
       onDone();
     },
     onError: (err) => notify.error("Could not transform area", err.message),
@@ -303,26 +323,59 @@ export function TransformAreaTab({
         : [...prev.selected, fid],
     }));
 
+  const parsed = parseTransformDraft(form);
+  const isIdentity = isIdentityTransform(parsed);
+
   return (
     <div className="space-y-4">
+      {onStartTransform && (
+        <div className="flex items-center justify-between gap-2">
+          <Button variant="secondary" onClick={onStartTransform}>
+            <CursorPointer className="size-4" aria-hidden />
+            {form.selected.length > 0
+              ? `Edit on map (${form.selected.length} selected)`
+              : "Select & drag on map"}
+          </Button>
+          {form.selected.length > 0 && (
+            <Badge variant="secondary">{form.selected.length} selected</Badge>
+          )}
+        </div>
+      )}
+
       <p className="text-caption-1 text-label-secondary">
-        Select a group of nations (e.g. a continent). All selected borders and regions transform
-        around one shared pivot so shared borders stay watertight.
+        Select a group of nations (e.g. a continent) on the map or below. All selected borders and
+        regions transform around one shared pivot so shared borders stay watertight.
       </p>
 
-      <div className="border-separator max-h-40 space-y-1 overflow-y-auto rounded-md border p-2">
-        {nations.map((n) => (
-          <label
-            key={n.featureId}
-            className="text-footnote text-label flex cursor-pointer items-center gap-2 py-0.5"
-          >
-            <Checkbox
-              checked={form.selected.includes(n.featureId)}
-              onCheckedChange={() => toggle(n.featureId)}
-            />
-            <span className="truncate">{n.displayName}</span>
-          </label>
-        ))}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-caption-1 text-label-secondary">
+            Nations ({form.selected.length} selected)
+          </span>
+          {form.selected.length > 0 && (
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => setForm((prev) => ({ ...prev, selected: [] }))}
+            >
+              Clear selection
+            </Button>
+          )}
+        </div>
+        <div className="border-separator max-h-40 space-y-1 overflow-y-auto rounded-md border p-2">
+          {nations.map((n) => (
+            <label
+              key={n.featureId}
+              className="text-footnote text-label flex cursor-pointer items-center gap-2 py-0.5"
+            >
+              <Checkbox
+                checked={form.selected.includes(n.featureId)}
+                onCheckedChange={() => toggle(n.featureId)}
+              />
+              <span className="truncate">{n.displayName}</span>
+            </label>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -366,22 +419,64 @@ export function TransformAreaTab({
         </label>
       </div>
 
-      <Button
-        className="w-full"
-        disabled={form.selected.length === 0 || transform.isPending}
-        onClick={() =>
-          transform.mutate({
-            realm,
-            featureIds: form.selected,
-            translateLng: Number(form.translateLng) || 0,
-            translateLat: Number(form.translateLat) || 0,
-            rotateDeg: Number(form.rotateDeg) || 0,
-            scaleFactor: Math.max(0.25, Math.min(4, (Number(form.scalePct) || 100) / 100)),
-          })
-        }
-      >
-        {transform.isPending ? "Transforming…" : `Transform ${form.selected.length} selected`}
-      </Button>
+      <div className="space-y-2">
+        <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+          <Checkbox
+            checked={canEditCoastline && form.includeLandAndTerrain}
+            disabled={!canEditCoastline}
+            onCheckedChange={(checked) =>
+              setForm((prev) => ({ ...prev, includeLandAndTerrain: checked === true }))
+            }
+          />
+          <span className={!canEditCoastline ? "text-label-secondary" : undefined}>
+            Move underlying land and terrain
+          </span>
+        </label>
+        {!canEditCoastline && (
+          <p className="text-caption-2 text-label-secondary">
+            Moving land and terrain requires the Edit coastlines &amp; islands permission from the
+            realm founder.
+          </p>
+        )}
+        <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+          <Checkbox
+            checked={form.allowOverlap}
+            onCheckedChange={(checked) =>
+              setForm((prev) => ({ ...prev, allowOverlap: checked === true }))
+            }
+          />
+          Allow overlapping neighbour nations
+        </label>
+      </div>
+
+      <div className="flex items-center gap-2">
+        {!isIdentity && (
+          <Button
+            variant="ghost"
+            onClick={() => setForm((prev) => resetTransformDraftValues(prev))}
+          >
+            Reset
+          </Button>
+        )}
+        <Button
+          className="flex-1"
+          disabled={form.selected.length === 0 || transform.isPending}
+          onClick={() =>
+            transform.mutate({
+              realm,
+              featureIds: form.selected,
+              translateLng: parsed.translateLng,
+              translateLat: parsed.translateLat,
+              rotateDeg: parsed.rotateDeg,
+              scaleFactor: parsed.scaleFactor,
+              includeLandAndTerrain: canEditCoastline && form.includeLandAndTerrain,
+              allowOverlap: form.allowOverlap,
+            })
+          }
+        >
+          {transform.isPending ? "Transforming…" : `Transform ${form.selected.length} selected`}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -455,6 +550,7 @@ export function TerrainAreaTab({
         idleLabel="Draw area on map"
         redrawLabel="Redraw area"
         badgeText={`${sketchPoints.length} vertices`}
+        disabled={!canEditCoastline}
         onClick={() =>
           onStartSketch({ tab: "terrain", kind: "polygon", label: "Terrain generation area" })
         }

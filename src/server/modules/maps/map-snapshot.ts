@@ -13,6 +13,7 @@ import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { isDraftRealm } from "./map-draft-guard";
 import { queueTerrainRebuild } from "./map-building";
+import { runInChunks } from "./map-building-shared";
 import { type RowRef } from "./map-change-log";
 import { syncMeasuredFactsToCountry } from "./measured-facts";
 import { planCountryRegions, writeRegionChanges } from "./region-fit";
@@ -581,7 +582,7 @@ export async function applySnapshotToRealm(
     (cid) => !txOutcome.validCountryIds || txOutcome.validCountryIds.has(cid)
   );
   const inDraft = await isDraftRealm(db, realmId).catch(() => false);
-  for (const cid of countryIds) {
+  await runInChunks(countryIds, 5, async (cid) => {
     await syncCountryGeometryFromMapLayer(db, cid).catch((err) => {
       console.error(`[map-snapshot] syncCountryGeometryFromMapLayer failed for ${cid}:`, err);
     });
@@ -602,7 +603,7 @@ export async function applySnapshotToRealm(
         });
       }
     }
-  }
+  });
   await invalidateRealmMap(db, realmId);
   if (!inDraft) {
     broadcastMapUpdate("bulk", undefined, realmId);

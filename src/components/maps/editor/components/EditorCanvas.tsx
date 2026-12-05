@@ -174,6 +174,20 @@ function CountryEditorMap({
         ? editor.riverPath
         : editor.routeWaypoints;
 
+  const applyPolyline = () => {
+    if (editor.mode === "add-route" && editor.routeWaypoints.length >= 2) {
+      void editor.finishRoute().catch(() => undefined);
+    } else if (
+      editor.mode === "split-subdivision" &&
+      editor.selectedFeature &&
+      editor.splitLine.length >= 2
+    ) {
+      void editor.executeSplitSubdivision(editor.selectedFeature.id);
+    } else if (editor.mode === "add-river" && editor.riverPath.length >= 2) {
+      void editor.submitRiver();
+    }
+  };
+
   return (
     <EditorMap
       ref={mapRef}
@@ -198,6 +212,8 @@ function CountryEditorMap({
       editorVisibleLayers={editorVisibleLayers}
       showGrid={showGrid}
       routeWaypoints={activePolyline}
+      onPolylineChange={editor.setActivePolyline}
+      onPolylineApply={applyPolyline}
       drawRouteType={editor.routeType}
       editingRouteId={editor.editingRouteId}
       editingRouteVertices={editor.editingRouteVertices}
@@ -246,7 +262,9 @@ function CanvasOverlays({
 }) {
   const { editor, importer, mapInstance, layerStates, transportRouteData } = state;
   const radiusKm = useRealmPlanetRadius();
-  const transportMap = activeEditorMap ?? mapInstance ?? initialMapInstance;
+  const transportMap = isWorldMode
+    ? (activeEditorMap ?? mapInstance ?? initialMapInstance)
+    : (activeEditorMap ?? mapInstance);
   const isBorderEdit = state.activeEditorMode === "border_edit";
   const { layerVisibility, lockedLayers, layerOpacity } = useLayerProps(layerStates);
   const [portalTarget, setPortalTarget] = React.useState<HTMLDivElement | null>(null);

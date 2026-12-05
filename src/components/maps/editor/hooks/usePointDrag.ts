@@ -25,12 +25,24 @@ type PointType = (typeof POINT_TYPES)[number];
 const isPointType = (type: string): type is PointType =>
   (POINT_TYPES as readonly string[]).includes(type);
 
+const POINT_LAYER_GROUP: Record<PointType, string> = {
+  city: "cities",
+  poi: "pois",
+  storyPin: "stories",
+  mapLabel: "labels",
+  peak: "geography",
+};
+
 interface UsePointDragProps {
   map: MapLibreMap | null;
   isLoaded: boolean;
   mode: EditorMode;
   features: EditorFeature[];
   selectedFeature?: EditorFeature | null;
+  lockedLayers?: Record<string, boolean>;
+  layerVisibility?: Record<string, boolean>;
+  spacebarPanRef?: { readonly current: boolean };
+  isPickingLocation?: boolean;
   onFeatureSelect?: (feature: EditorFeature | null) => void;
   updatePointCoordinates?: (
     featureId: string,
@@ -80,6 +92,10 @@ export function usePointDrag({
   mode,
   features,
   selectedFeature,
+  lockedLayers,
+  layerVisibility,
+  spacebarPanRef,
+  isPickingLocation = false,
   onFeatureSelect,
   updatePointCoordinates,
 }: UsePointDragProps) {
@@ -92,6 +108,9 @@ export function usePointDrag({
     features,
     selectedFeature,
     mode,
+    lockedLayers,
+    layerVisibility,
+    isPickingLocation,
     onFeatureSelect,
     updatePointCoordinates,
   });
@@ -138,6 +157,8 @@ export function usePointDrag({
     };
 
     const onMouseDown = (e: MapLayerMouseEvent) => {
+      if (e.originalEvent && e.originalEvent.button !== 0) return;
+      if (spacebarPanRef?.current || latest.current.isPickingLocation) return;
       if (isPlacementMode(latest.current.mode)) return;
 
       const id = queryNear(map, e.point, 8, DRAGGABLE_LAYERS)[0]?.properties?.id;
@@ -146,6 +167,10 @@ export function usePointDrag({
       // Drag by id so the canonical feature (not the rendered copy) is the source of truth.
       const feature = latest.current.features.find((f) => f.id === id);
       if (!feature?.coordinates || feature.type === "peak" || !isPointType(feature.type)) return;
+      const group = POINT_LAYER_GROUP[feature.type];
+      if (latest.current.lockedLayers?.[group] || latest.current.layerVisibility?.[group] === false) {
+        return;
+      }
 
       // Prevent default map behaviors (like box zoom / canvas text selection)
       e.preventDefault();
@@ -163,8 +188,6 @@ export function usePointDrag({
       const allPointFeatures = buildPointFeatures(latest.current.features);
       cachedPointFeaturesRef.current = allPointFeatures;
       activeFeatureIndexRef.current = allPointFeatures.findIndex((f) => f.properties.id === id);
-
-      latest.current.onFeatureSelect?.(feature);
     };
 
     const onMouseMove = (e: MapLayerMouseEvent) => {
@@ -212,8 +235,24 @@ export function usePointDrag({
 
       finishDrag();
       const { featureId, featureType, originalCoords, currentCoords } = drag;
+      const movedFeature = latest.current.features.find((f) => f.id === featureId);
+      if (movedFeature && latest.current.selectedFeature?.id !== featureId) {
+        latest.current.onFeatureSelect?.(movedFeature);
+      }
       if (originalCoords[0] !== currentCoords[0] || originalCoords[1] !== currentCoords[1]) {
         await latest.current.updatePointCoordinates?.(featureId, featureType, currentCoords);
+      }
+    };
+
+    const cancelActiveDrag = () => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const wasCommitted = drag.committed;
+      syncDrag.cancel();
+      clearDragState();
+      if (wasCommitted) {
+        syncPointsSource(null, null);
+        finishDrag();
       }
     };
 
@@ -225,13 +264,7 @@ export function usePointDrag({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && dragRef.current) {
         e.preventDefault();
-        const wasCommitted = dragRef.current.committed;
-        syncDrag.cancel();
-        clearDragState();
-        if (wasCommitted) {
-          syncPointsSource(null, null);
-          finishDrag();
-        }
+        cancelActiveDrag();
         return;
       }
 
@@ -274,12 +307,14 @@ export function usePointDrag({
     listeners.onMap("mousemove", onMouseMove);
     // Window-scoped so a release or Escape outside the canvas still cleans up.
     listeners.onDom(window, "mouseup", onMouseUp);
+    listeners.onDom(window, "blur", cancelActiveDrag);
     listeners.onDom(window, "keydown", onKeyDown);
 
     return () => {
+      cancelActiveDrag();
       listeners.dispose();
       syncDrag.cancel();
       if (nudgeTimer) clearTimeout(nudgeTimer);
     };
-  }, [map, isLoaded]);
+  }, [map, isLoaded, spacebarPanRef]);
 }

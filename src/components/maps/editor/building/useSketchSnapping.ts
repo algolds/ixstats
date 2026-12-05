@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import type { Feature, FeatureCollection, Polygon, MultiPolygon } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -27,20 +27,35 @@ type Area = Polygon | MultiPolygon;
 const within = (p: Pt, b: ReturnType<typeof getGenericBBox>) =>
   p[0] >= b.minLng && p[0] <= b.maxLng && p[1] >= b.minLat && p[1] <= b.maxLat;
 
+const wrapLng = (lng: number) => {
+  let w = ((((lng + 180) % 360) + 360) % 360) - 180;
+  if (w === -180 && lng > 0) w = 180;
+  return w;
+};
+
+const MAX_SEA_SAMPLES = 120;
+
 /** True when `p` is inside any area of `fc`. */
 function inAny(p: Pt, fc: FeatureCollection): boolean {
+  const wrapped: Pt = [wrapLng(p[0]), p[1]];
   return fc.features.some(
     (f) =>
       (f.geometry?.type === "Polygon" || f.geometry?.type === "MultiPolygon") &&
-      within(p, getGenericBBox(f.geometry)) &&
-      booleanPointInPolygon(p, f as Feature<Area>)
+      within(wrapped, getGenericBBox(f.geometry)) &&
+      booleanPointInPolygon(wrapped, f as Feature<Area>)
   );
 }
 
-/** A border's points and edge midpoints that are at sea (sampled, which is enough for a warning). */
+/** A border's points and edge midpoints that are at sea (sampled, capped so coast-traced borders stay fast). */
 export function borderAtSea(points: readonly Pt[], land: FeatureCollection): boolean {
-  const samples = [...points, ...edgeMidpoints(points, "polygon").map((m) => m.at)];
-  return land.features.length > 0 && samples.some((p) => !inAny(p, land));
+  if (land.features.length === 0 || points.length === 0) return false;
+  const all = [...points, ...edgeMidpoints(points, "polygon").map((m) => m.at)];
+  if (all.length <= MAX_SEA_SAMPLES) return all.some((p) => !inAny(p, land));
+  const step = all.length / MAX_SEA_SAMPLES;
+  for (let i = 0; i < MAX_SEA_SAMPLES; i++) {
+    if (!inAny(all[Math.floor(i * step)]!, land)) return true;
+  }
+  return false;
 }
 
 /** True when the area overlaps a nation linked to a country (claimed land). */
@@ -59,12 +74,16 @@ export function touchesClaimed(points: readonly Pt[], political: FeatureCollecti
       b.maxLat < box.minLat
     )
       return false;
-    return (
-      intersect({
-        type: "FeatureCollection",
-        features: [{ type: "Feature", properties: {}, geometry: area }, f as Feature<Area>],
-      }) !== null
-    );
+    try {
+      return (
+        intersect({
+          type: "FeatureCollection",
+          features: [{ type: "Feature", properties: {}, geometry: area }, f as Feature<Area>],
+        }) !== null
+      );
+    } catch {
+      return false;
+    }
   });
 }
 
@@ -91,7 +110,17 @@ function useDrainageLines(
   const [bbox, setBbox] = useState<Bbox | null>(null);
   useEffect(() => {
     if (!map || !enabled) return;
-    const update = () => setBbox(viewBbox(map));
+    const update = () =>
+      setBbox((prev) => {
+        const next = viewBbox(map);
+        return prev &&
+          prev[0] === next[0] &&
+          prev[1] === next[1] &&
+          prev[2] === next[2] &&
+          prev[3] === next[3]
+          ? prev
+          : next;
+      });
     update();
     map.on("moveend", update);
     return () => {
@@ -103,16 +132,21 @@ function useDrainageLines(
     { enabled: enabled && !!bbox, staleTime: Infinity, placeholderData: keepPreviousData }
   );
   const data = enabled && query.data?.status === "ready" ? query.data : null;
-  return data
-    ? {
-        type: "FeatureCollection",
-        features: data.lines.map((coordinates) => ({
-          type: "Feature",
-          properties: {},
-          geometry: { type: "LineString", coordinates },
-        })),
-      }
-    : null;
+  // Stable FeatureCollection reference so `WeakMap<FeatureCollection, SegmentGrid>` stays warm
+  return useMemo(
+    () =>
+      data
+        ? {
+            type: "FeatureCollection",
+            features: data.lines.map((coordinates) => ({
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates },
+            })),
+          }
+        : null,
+    [data]
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { MAP_DRAFT_REALM_STATUS, realmScopeInput } from "~/lib/realms/realm-ids";
+import { MAP_POWER_LABELS } from "~/lib/realms/realm-region";
 import { viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
 import type { RealmActor } from "~/server/modules/realms/realms.access";
@@ -47,7 +48,7 @@ async function viewer(ctx: Ctx, realm?: string) {
         })
       : Promise.resolve(null),
   ]);
-  let isReadOnly = realmRow?.status === "archived";
+  let isReadOnly = realmRow?.status === "archived" || realmRow?.status === "closed";
   if (!isReadOnly && realmRow?.status === MAP_DRAFT_REALM_STATUS) {
     const draft = await ctx.db.mapDraft?.findUnique({
       where: { draftRealmId: realmId },
@@ -63,11 +64,35 @@ async function viewer(ctx: Ctx, realm?: string) {
     realmId,
     userId,
     isRealmEditor: access.canEdit,
+    isFounder: access.isFounder,
+    mapPowers: access.mapPowers,
     isReadOnly,
     canRevertOthers:
       !isReadOnly && (access.mapPowers ? access.mapPowers.map_revert : access.canEdit),
     countryId: ownedCountryId,
   };
+}
+
+const COASTLINE_CHANGE_KINDS = new Set(["coastline", "continent-created", "terrain-area"]);
+const DELETE_SHAPE_CHANGE_KINDS = new Set([
+  "nation-shape-deleted",
+  "nation-created",
+  "split",
+  "merge",
+]);
+
+function hasEntryRevertPower(
+  kind: string,
+  v: {
+    isFounder: boolean;
+    mapPowers: Partial<Record<keyof typeof MAP_POWER_LABELS, boolean>> | null;
+  }
+): boolean {
+  if (v.isFounder || !v.mapPowers) return true;
+  if (kind === "checkpoint-restored" && !v.mapPowers.map_restore_checkpoint) return false;
+  if (COASTLINE_CHANGE_KINDS.has(kind) && !v.mapPowers.map_coastline) return false;
+  if (DELETE_SHAPE_CHANGE_KINDS.has(kind) && !v.mapPowers.map_delete_shape) return false;
+  return true;
 }
 
 const REVERT_MESSAGES = {
@@ -115,16 +140,17 @@ export const geoEditorHistoryRouter = createTRPCRouter({
       );
       return {
         nextCursor: page.nextCursor,
-        items: page.items.map((i) => ({
-          ...i,
-          byName: i.userId === v.userId ? "You" : (nameOf.get(i.userId) ?? "Someone"),
+        items: page.items.map(({ userId: entryUserId, ...rest }) => ({
+          ...rest,
+          byName: entryUserId === v.userId ? "You" : (nameOf.get(entryUserId) ?? "Someone"),
           canRevert:
             !v.isReadOnly &&
-            !i.revertedAt &&
-            i.kind !== "identity" &&
+            !rest.revertedAt &&
+            rest.kind !== "identity" &&
+            hasEntryRevertPower(rest.kind, v) &&
             (v.canRevertOthers ||
-              (i.userId === v.userId &&
-                (v.isRealmEditor || Boolean(v.countryId && i.countryId === v.countryId)))),
+              (entryUserId === v.userId &&
+                (v.isRealmEditor || Boolean(v.countryId && rest.countryId === v.countryId)))),
         })),
       };
     }),
@@ -151,11 +177,19 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         userId: v.userId,
         isRealmEditor: v.isRealmEditor,
         canRevertOthers: v.canRevertOthers,
+        isFounder: v.isFounder,
+        mapPowers: v.mapPowers,
         ownedCountryId: v.isRealmEditor ? undefined : v.countryId,
       });
       if (result.ok) {
         await invalidateRealmMap(ctx.db, v.realmId);
         return result;
+      }
+      if (result.reason === "missing-power") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: `You need the "${MAP_POWER_LABELS[result.power]}" permission from the realm founder to revert this change`,
+        });
       }
       if (result.reason === "edited-since") {
         const by = await ctx.db.user.findUnique({
@@ -169,7 +203,7 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         throw new TRPCError({
           code: "CONFLICT",
           message: `Edited since by ${name}: revert that first`,
-          cause: result,
+          cause: { reason: result.reason, entryId: result.entryId },
         });
       }
       throw new TRPCError({

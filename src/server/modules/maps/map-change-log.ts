@@ -6,9 +6,11 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { bbox as turfBBox } from "@turf/bbox";
+import type { MapOfficerPower } from "~/lib/realms/realm-region";
 import { currentMapChangeGroup } from "./map-change-group";
 import { combineUnit, isUndoKind, undoTargets } from "./map-change-undo";
 import { isDraftRealm } from "./map-draft-guard";
+import { queueTerrainRebuild } from "./map-building-shared";
 
 const { DbNull } = Prisma;
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
@@ -287,9 +289,12 @@ export async function snapshotRows(db: Db, rows: readonly RowRef[]): Promise<Sna
       const uniqueIds = [...new Set(ids)];
       const batch = uniqueIds.length > 1 ? batchReader(db, table) : null;
       if (batch) {
-        const fetched = await batch(uniqueIds);
-        for (const row of fetched) {
-          out[`${table}:${row.id}`] = toJson(row);
+        const SNAPSHOT_READ_CHUNK = 500;
+        for (let i = 0; i < uniqueIds.length; i += SNAPSHOT_READ_CHUNK) {
+          const fetched = await batch(uniqueIds.slice(i, i + SNAPSHOT_READ_CHUNK));
+          for (const row of fetched) {
+            out[`${table}:${row.id}`] = toJson(row);
+          }
         }
         return;
       }
@@ -418,7 +423,99 @@ const asSnapshot = (value: Prisma.JsonValue | null): Snapshot =>
 export type RevertResult =
   | { ok: true; bbox: [number, number, number, number] | null }
   | { ok: false; reason: "edited-since"; entryId: string; byUserId: string }
+  | { ok: false; reason: "missing-power"; power: MapOfficerPower }
   | { ok: false; reason: "forbidden" | "already-reverted" | "identity" | "not-found" | "changed-outside" };
+
+const COASTLINE_LAYER_TYPES = new Set([
+  "background",
+  "altitudes",
+  "climate",
+  "rivers",
+  "lakes",
+  "icecaps",
+]);
+const COASTLINE_CHANGE_KINDS = new Set(["coastline", "continent-created", "terrain-area"]);
+
+function snapshotHasLayerTypes(
+  snapshots: readonly Snapshot[],
+  layerTypes: ReadonlySet<string>
+): boolean {
+  for (const snap of snapshots) {
+    for (const [k, row] of Object.entries(snap)) {
+      if (!k.startsWith("MapLayer:") || !row) continue;
+      if (typeof row.layerType === "string" && layerTypes.has(row.layerType)) return true;
+    }
+  }
+  return false;
+}
+
+function revertDeletesPoliticalShape(before: Snapshot, after: Snapshot): boolean {
+  for (const [k, afterRow] of Object.entries(after)) {
+    if (!k.startsWith("MapLayer:") || !afterRow) continue;
+    if (
+      afterRow.layerType === "political" &&
+      afterRow.isActive !== false &&
+      (before[k] == null || before[k]?.isActive === false)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const DELETE_SHAPE_CHANGE_KINDS = new Set(["nation-shape-deleted", "split", "merge"]);
+
+/** Granular map power required to revert a step, or null if the viewer is permitted. */
+function missingRevertPower(
+  kinds: readonly string[],
+  unit: { before: Snapshot; after: Snapshot },
+  viewer: {
+    isFounder?: boolean;
+    mapPowers?: Partial<Record<MapOfficerPower, boolean>> | null;
+  }
+): MapOfficerPower | null {
+  if (viewer.isFounder || !viewer.mapPowers) return null;
+  if (
+    !viewer.mapPowers.map_restore_checkpoint &&
+    kinds.some((k) => k === "checkpoint-restored")
+  ) {
+    return "map_restore_checkpoint";
+  }
+  if (
+    !viewer.mapPowers.map_coastline &&
+    (kinds.some((k) => COASTLINE_CHANGE_KINDS.has(k)) ||
+      snapshotHasLayerTypes([unit.before, unit.after], COASTLINE_LAYER_TYPES))
+  ) {
+    return "map_coastline";
+  }
+  if (
+    !viewer.mapPowers.map_delete_shape &&
+    (kinds.some((k) => DELETE_SHAPE_CHANGE_KINDS.has(k)) ||
+      revertDeletesPoliticalShape(unit.before, unit.after))
+  ) {
+    return "map_delete_shape";
+  }
+  return null;
+}
+
+async function resolveTargetKinds(
+  db: PrismaClient,
+  realmId: string,
+  row: LogRecord,
+  rows: readonly LogRecord[]
+): Promise<string[]> {
+  const kinds = rows.map((r) => r.kind);
+  if (row.kind !== "revert" || !row.revertOf) return kinds;
+  if (typeof db.mapChangeLog.findMany !== "function") return kinds;
+  const where = row.revertOf.startsWith("group:")
+    ? { realmId, groupId: row.revertOf.slice(6) }
+    : { realmId, id: row.revertOf };
+  const originals = await db.mapChangeLog.findMany({ where, select: { kind: true } });
+  for (const orig of originals) kinds.push(orig.kind);
+  return kinds;
+}
+
+const TERRAIN_REBUILD_LAYERS = new Set(["background", "altitudes"]);
 
 /** Columns that change on every write and say nothing about the row's content. */
 const VOLATILE = new Set(["updatedAt"]);
@@ -496,6 +593,8 @@ export async function revertMapChange(
     userId: string;
     isRealmEditor: boolean;
     canRevertOthers?: boolean;
+    isFounder?: boolean;
+    mapPowers?: Partial<Record<MapOfficerPower, boolean>> | null;
     realmId: string;
     ownedCountryId?: string | null;
   }
@@ -513,13 +612,17 @@ export async function revertMapChange(
     }
   }
   const rows = await unitOf(db, row, viewer.realmId);
-  for (const r of rows.length > 0 ? rows : [row]) {
+  if (rows.length === 0) return { ok: false, reason: "already-reverted" };
+  for (const r of rows) {
     const blocker = revertBlocker({ ...r, features: asRefs(r.features) }, viewer);
     if (blocker) return { ok: false, reason: blocker };
   }
   const unit = combineUnit(
     rows.map((r) => ({ createdAt: r.createdAt, features: asRefs(r.features), before: asSnapshot(r.before), after: asSnapshot(r.after) }))
   );
+  const allKinds = await resolveTargetKinds(db, viewer.realmId, row, rows);
+  const missingPower = missingRevertPower(allKinds, unit, viewer);
+  if (missingPower) return { ok: false, reason: "missing-power", power: missingPower };
   const oldest = new Date(Math.min(...rows.map((r) => r.createdAt.getTime())));
   const ids = rows.map((r) => r.id);
   const isRedo = row.kind === "revert";
@@ -592,6 +695,9 @@ export async function revertMapChange(
           })
         )
       );
+    }
+    if (snapshotHasLayerTypes([unit.before, restoredCurrent], TERRAIN_REBUILD_LAYERS)) {
+      await queueTerrainRebuild(db, viewer.realmId, viewer.userId).catch(() => undefined);
     }
   }
   return outcome;

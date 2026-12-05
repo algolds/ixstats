@@ -40,10 +40,12 @@ export function DeleteNationShapeDialog({
   const notify = useNotify();
   const utils = api.useUtils();
 
-  const { data: preview, isLoading } = api.geoEditor.inspectDeleteNationShape.useQuery(
-    { realm, featureId },
-    { enabled: open }
-  );
+  const {
+    data: preview,
+    isLoading,
+    isError,
+    error,
+  } = api.geoEditor.inspectDeleteNationShape.useQuery({ realm, featureId }, { enabled: open });
 
   const del = api.geoEditor.deleteNationShape.useMutation({
     onSuccess: (res) => {
@@ -86,6 +88,10 @@ export function DeleteNationShapeDialog({
 
         {isLoading ? (
           <p className="text-footnote text-label-secondary py-2">Checking regions and places inside…</p>
+        ) : isError ? (
+          <p role="alert" className="text-footnote text-destructive py-2">
+            Could not inspect affected regions and places: {error?.message ?? "Unknown error"}
+          </p>
         ) : preview ? (
           <div className="space-y-3 py-1">
             <div className="flex flex-wrap gap-1.5">
@@ -118,7 +124,7 @@ export function DeleteNationShapeDialog({
           </Button>
           <Button
             variant="destructive"
-            disabled={isLoading || del.isPending}
+            disabled={isLoading || isError || !preview || del.isPending}
             onClick={() => del.mutate({ realm, featureId })}
           >
             {del.isPending ? "Deleting…" : "Delete shape"}

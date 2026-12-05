@@ -15,6 +15,7 @@ import { api } from "~/trpc/react";
 import { useTraceImageOverlay, type TraceImageState } from "../hooks/useTraceImageOverlay";
 import { useDrawingEngine, type SketchPhase } from "../hooks/useDrawingEngine";
 import { useSketchSnapping } from "./useSketchSnapping";
+import { useEditorTransform } from "./useEditorTransform";
 import {
   blobRing,
   centerOf,
@@ -28,6 +29,7 @@ import {
 import {
   INITIAL_BUILDING_DRAFTS,
   INITIAL_CONTINENT_DRAFT,
+  INITIAL_TRANSFORM_DRAFT,
   QUICK_AREA_KM,
   type BuildingFormDrafts,
   type BuildingTab,
@@ -122,11 +124,16 @@ export function useEditorBuilding({
       (prev) => prev && { ...prev, points, past: [...prev.past, prev.points].slice(-UNDO_DEPTH) }
     );
   const undo = () =>
-    setSketch((prev) =>
-      prev && prev.past.length > 0
-        ? { ...prev, points: prev.past.at(-1)!, past: prev.past.slice(0, -1) }
-        : prev
-    );
+    setSketch((prev) => {
+      if (!prev || prev.past.length === 0) return prev;
+      const points = prev.past.at(-1)!;
+      return {
+        ...prev,
+        points,
+        phase: points.length < minPoints(prev.target.kind) ? "drawing" : prev.phase,
+        past: prev.past.slice(0, -1),
+      };
+    });
   const setPhase = (phase: SketchPhase) => setSketch((prev) => prev && { ...prev, phase });
   const clearSketch = () => setSketch(null);
 
@@ -135,9 +142,15 @@ export function useEditorBuilding({
     setSheetOpen(true);
   };
 
-  /** Options… opens the tool's tab; Apply also runs its action there */
+  /** Options… opens the tool's tab; Apply also runs its action there (blocked when shape has a warning). */
   const openTarget = (apply: boolean) => {
     if (!sketchTarget) return;
+    if (apply) {
+      const enough = sketchPoints.length >= minPoints(sketchTarget.kind);
+      const stats = sketchStats(sketchPoints, sketchTarget.kind, planetKm);
+      const seamLine = sketchTarget.kind === "line" && crossesSeam(sketchPoints);
+      if (!enough || stats.crossing || seamLine) return;
+    }
     setSketch((prev) => prev && { ...prev, apply });
     openSheet(sketchTarget.tab);
   };
@@ -168,12 +181,30 @@ export function useEditorBuilding({
     trace: snapping.trace,
   });
 
+  const transform = useEditorTransform({
+    map,
+    realm,
+    canEditCoastline,
+    sheetOpen,
+    draft: drafts.transform ?? INITIAL_TRANSFORM_DRAFT,
+    onDraftChange: (next) => setDrafts((d) => ({ ...d, transform: next })),
+    onOpenOptions: () => openSheet("transform"),
+    onCloseSheet: () => setSheetOpen(false),
+    onClearSketch: clearSketch,
+    onMapChanged,
+  });
+
   const setContinentMode = (mode: ContinentPatchMode) =>
     setDrafts((d) => ({ ...d, continent: { ...(d.continent ?? INITIAL_CONTINENT_DRAFT), mode } }));
 
   /** Draws a shape on the map for a tab; a right-click passes the click as its first point */
   const startSketch = (req: SketchRequest, first?: Pt) => {
+    transform.cancel();
     if (req.mode) setContinentMode(req.mode);
+    if (req.waterKind) {
+      const waterKind = req.waterKind;
+      setDrafts((d) => ({ ...d, water: { ...d.water, kind: waterKind } }));
+    }
     setSketch({
       target: req,
       points: first ? [first] : [],
@@ -186,6 +217,7 @@ export function useEditorBuilding({
 
   /** An editable irregular area around a right-click, for the Continent creator */
   const startQuickArea = (center: Pt, mode: ContinentPatchMode) => {
+    transform.cancel();
     setContinentMode(mode);
     const label = mode === "new-continent" ? "New continent area" : "Terrain area";
     const km = (QUICK_AREA_KM * planetKm) / EARTH_RADIUS_KM;
@@ -252,6 +284,7 @@ export function useEditorBuilding({
           onCancel={clearSketch}
         />
       )}
+      {transform.bar}
     </>
   );
 
@@ -276,12 +309,16 @@ export function useEditorBuilding({
         drafts={drafts}
         onDraftsChange={setDrafts}
         onStartSketch={startSketch}
+        onStartTransform={transform.start}
         onResizeQuick={resizeQuick}
         onClearSketch={clearSketch}
         trace={trace}
         onTraceChange={setTrace}
         onFitTraceToView={fitTraceToView}
-        onMapChanged={onMapChanged}
+        onMapChanged={() => {
+          transform.cancel();
+          onMapChanged();
+        }}
       />
     ) : null;
 
@@ -289,9 +326,10 @@ export function useEditorBuilding({
     openSheet,
     banner,
     sheet,
-    isSketching: engineActive,
+    isSketching: engineActive || transform.active,
     startSketch,
     startQuickArea,
+    startTransform: transform.start,
     recomputeDrainage,
   };
 }
@@ -363,7 +401,7 @@ function SketchBar({
             <Button variant="secondary" size="xs" onClick={onOptions}>
               Options…
             </Button>
-            <Button variant="default" size="xs" disabled={!!warning} onClick={onApply}>
+            <Button variant="default" size="xs" disabled={!!warning || !enough} onClick={onApply}>
               Apply
             </Button>
           </>

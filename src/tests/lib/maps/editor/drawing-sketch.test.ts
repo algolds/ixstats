@@ -111,7 +111,7 @@ describe("readouts", () => {
     expect(stats.crossing).toBe(false);
   });
 
-  it("flags a bow-tie as crossing itself", () => {
+  it("flags a bow-tie as crossing itself, but not duplicate consecutive or closing vertices", () => {
     const bowTie: Pt[] = [
       [0, 0],
       [10, 10],
@@ -119,6 +119,13 @@ describe("readouts", () => {
       [0, 10],
     ];
     expect(sketchStats(bowTie, "polygon", EARTH_RADIUS_KM).crossing).toBe(true);
+    expect(
+      sketchStats([...square, square[0]!], "polygon", EARTH_RADIUS_KM).crossing
+    ).toBe(false);
+    expect(
+      sketchStats([square[0]!, square[1]!, square[1]!, square[2]!, square[3]!], "polygon", EARTH_RADIUS_KM)
+        .crossing
+    ).toBe(false);
   });
 });
 

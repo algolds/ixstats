@@ -78,30 +78,19 @@ export function buildTopologyIndex(
 }
 
 /**
- * Given a topology index, move every vertex that shares the `oldKey`
- * coordinate to `newCoord`. Returns a map of featureId → updated geometry
- * for every feature that was modified (including the primary feature).
- *
- * Only the rings that hold a moved vertex are copied (and only shallowly);
- * every other ring, and every other vertex, is shared with the input, so the
- * inputs stay untouched and undo entries can keep them.
- *
- * **Mutates the index** to keep it in sync (moves refs from oldKey to newKey).
- * Callers should hold a single index ref per editing session.
+ * Moves an explicit list of `TopologyRef`s to `newCoord` without mutating any topology index.
+ * Used during vertex drags where partner refs are captured once on pointer-down so dragging
+ * across unrelated vertices never welds them together.
  */
-export function cascadeMoveVertex(
-  index: TopologyIndex,
+export function cascadeMoveRefs(
   geometries: Map<string, Polygon | MultiPolygon>,
-  oldKey: VertexKey | string,
+  refs: readonly TopologyRef[],
   newCoord: Position
 ): Map<string, Polygon | MultiPolygon> {
-  const vKey = oldKey as VertexKey;
-  const refs = index.get(vKey);
   const updated = new Map<string, Polygon | MultiPolygon>();
-  if (!refs || refs.length === 0) return updated;
+  if (refs.length === 0) return updated;
 
   const moved = (): Position => [newCoord[0]!, newCoord[1]!];
-  // Each feature's rings as edited so far, and which of them are already private copies
   const edited = new Map<string, { rings: Position[][]; copied: Set<number> }>();
 
   for (const ref of refs) {
@@ -123,7 +112,6 @@ export function cascadeMoveVertex(
     const ring = entry.rings[ref.ringIndex]!;
     ring[ref.vertexIndex] = moved();
 
-    // Keep a closed ring closed: moving the first vertex moves the last, and vice versa
     if (originalRing.length > 1 && endsMatch(originalRing)) {
       if (ref.vertexIndex === 0) ring[ring.length - 1] = moved();
       if (ref.vertexIndex === ring.length - 1) ring[0] = moved();
@@ -132,6 +120,27 @@ export function cascadeMoveVertex(
   for (const [featureId, { rings }] of edited) {
     updated.set(featureId, rebuildGeometry(geometries.get(featureId)!, rings));
   }
+  return updated;
+}
+
+/**
+ * Given a topology index, move every vertex that shares the `oldKey`
+ * coordinate to `newCoord`. Returns a map of featureId → updated geometry
+ * for every feature that was modified (including the primary feature).
+ *
+ * **Mutates the index** to keep it in sync (moves refs from oldKey to newKey).
+ */
+export function cascadeMoveVertex(
+  index: TopologyIndex,
+  geometries: Map<string, Polygon | MultiPolygon>,
+  oldKey: VertexKey | string,
+  newCoord: Position
+): Map<string, Polygon | MultiPolygon> {
+  const vKey = oldKey as VertexKey;
+  const refs = index.get(vKey);
+  if (!refs || refs.length === 0) return new Map();
+
+  const updated = cascadeMoveRefs(geometries, refs, newCoord);
 
   // Migrate refs from the old key to the new one
   const newKey = vkey(newCoord);
