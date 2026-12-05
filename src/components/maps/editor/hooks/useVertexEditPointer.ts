@@ -4,6 +4,7 @@ import type { Polygon, MultiPolygon, Position } from "geojson";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { moveVertex, addVertex, removeVertex } from "~/lib/maps/border-editor";
+import { unwrapNear } from "~/lib/maps/editor/drawing/sketch";
 import type { VertexRef } from "~/lib/maps/border-editor";
 import {
   buildTopologyIndex,
@@ -272,7 +273,8 @@ export function useVertexEditPointer({
       );
       const lockedCoords = axisLock(
         drag.originalCoord as [number, number],
-        [e.lngLat.lng, e.lngLat.lat],
+        // Next to the point's own lng: a world copy or a drag past ±180° stays on the shape
+        [unwrapNear(e.lngLat.lng, drag.originalCoord[0]), e.lngLat.lat],
         drag.lockedAxis
       );
       // Alt or Ctrl places the point freely
@@ -396,7 +398,10 @@ export function useVertexEditPointer({
       }
 
       const lngLat = map.unproject([point.x, point.y]);
-      const { target } = snapDragTarget(st, latest.current, [lngLat.lng, lngLat.lat]);
+      const { target } = snapDragTarget(st, latest.current, [
+        unwrapNear(lngLat.lng, drag.originalCoord[0]),
+        lngLat.lat,
+      ]);
       st.edit.currentGeometry = moveVertex(st.edit.currentGeometry, drag, target);
       if (drag.partnerRefs.length > 0) {
         cascadePartnerNeighbors(st, drag.partnerRefs, target, queueCascadeVisual);

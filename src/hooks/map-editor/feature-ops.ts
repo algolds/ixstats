@@ -19,6 +19,9 @@ import {
   usable,
 } from "./history-coercion";
 
+/** A region's outline with its vertices wrapped into ±180°; any other geometry passes as recorded. */
+const regionGeometry = (v: unknown) => polygonal(v) ?? geometry(v);
+
 const wikiSrc = (v: Parameters<typeof str>[0]) => {
   const s = str(v);
   return s ? parseWikiSource(s) : null;
@@ -52,7 +55,9 @@ async function restoreSubdivision(
       subdivisionId: c.featureId,
       geometry: polygonal(c.newData.geometry),
     }))
-    .filter((c): c is { subdivisionId: string; geometry: NonNullable<typeof c.geometry> } => !!c.geometry);
+    .filter(
+      (c): c is { subdivisionId: string; geometry: NonNullable<typeof c.geometry> } => !!c.geometry
+    );
   const hasCore =
     !!str(data.name) ||
     !!geometry(data.geometry) ||
@@ -66,7 +71,13 @@ async function restoreSubdivision(
       await m.subdivision.update.mutateAsync({
         countryId,
         subdivisionId,
-        ...usable(data, { name: str, type: str, level: num, geometry, capital: str }),
+        ...usable(data, {
+          name: str,
+          type: str,
+          level: num,
+          geometry: regionGeometry,
+          capital: str,
+        }),
         ...present(data, { population: int }),
         ...(cascadedNeighbors.length > 0 ? { cascadedNeighbors } : {}),
       });
@@ -133,7 +144,7 @@ export function createFeatureOps(
             name: str(data.name) ?? "Restored Region",
             type: str(data.type) ?? "region",
             level: num(data.level) ?? 1,
-            geometry: geometry(data.geometry) as Parameters<
+            geometry: regionGeometry(data.geometry) as Parameters<
               typeof m.subdivision.create.mutateAsync
             >[0]["geometry"],
             capital: str(data.capital),

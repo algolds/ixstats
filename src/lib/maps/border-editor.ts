@@ -253,6 +253,43 @@ export function calculateBBox(geometry: Polygon | MultiPolygon): [number, number
   return [minLng, minLat, maxLng, maxLat];
 }
 
+/** `lng` moved by whole turns into [-180, 180], where stored shapes keep every vertex (the server refuses others). */
+export const wrapLng = (lng: number): number =>
+  lng >= -180 && lng <= 180 ? lng : ((((lng + 180) % 360) + 360) % 360) - 180;
+
+/** The shape with every vertex wrapped into [-180, 180]; the same object when nothing was outside. */
+export function wrapGeometryLng<G extends Polygon | MultiPolygon>(geometry: G): G {
+  const [minLng, , maxLng] = calculateBBox(geometry);
+  if (minLng >= -180 && maxLng <= 180) return geometry;
+  const ring = (r: Position[]) => r.map(([lng, ...rest]) => [wrapLng(lng!), ...rest]);
+  return (
+    geometry.type === "Polygon"
+      ? { ...geometry, coordinates: geometry.coordinates.map(ring) }
+      : { ...geometry, coordinates: geometry.coordinates.map((poly) => poly.map(ring)) }
+  ) as G;
+}
+
+const midLngCache = new WeakMap<object, number>();
+
+/**
+ * A pointer's `lng` moved by whole turns next to the edited shape. A Mercator map draws world copies and reports a
+ * point on one as lng ± 360, and a drag past the seam goes beyond ±180; unwrapped here, the point lands on the shape
+ * and stays continuous while editing, and `wrapGeometryLng` brings it back into range on save.
+ */
+export function lngNearShape(
+  lng: number,
+  geometry: Polygon | MultiPolygon | null | undefined
+): number {
+  if (!geometry) return lng;
+  let mid = midLngCache.get(geometry);
+  if (mid === undefined) {
+    const [minLng, , maxLng] = calculateBBox(geometry);
+    mid = (minLng + maxLng) / 2;
+    midLngCache.set(geometry, mid);
+  }
+  return lng - 360 * Math.round((lng - mid) / 360);
+}
+
 /** Validate geometry: check ring closure, minimum vertices, etc. */
 export function validateGeometry(geometry: Polygon | MultiPolygon): {
   valid: boolean;

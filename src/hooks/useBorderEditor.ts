@@ -30,6 +30,8 @@ import {
   smoothGeometry,
   naturalizeGeometry,
   simplifyGeometry,
+  wrapGeometryLng,
+  wrapLng,
 } from "~/lib/maps/border-editor";
 import {
   applyNeighborUndoChanges,
@@ -414,15 +416,16 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
         throw new Error(`Invalid geometry: ${validation.errors.join(", ")}`);
       }
 
+      // Vertices dragged on a world copy or past ±180° are saved back inside the range
       const neighborUpdates = Object.entries(dirtyNeighbors).map(([nFeatureId, shape]) => ({
         featureId: nFeatureId,
-        geometry: { ...shape },
+        geometry: { ...wrapGeometryLng(shape) },
       }));
 
       const result = await submitBorderEdit({
         featureId,
         editSubtype: "vertex_edit",
-        proposedGeometry: { ...geometry },
+        proposedGeometry: { ...wrapGeometryLng(geometry) },
         neighborUpdates,
         applyDirectly,
         reason,
@@ -462,7 +465,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
 
       await splitCountry({
         featureId,
-        splitLine: splitLine as [number, number][],
+        splitLine: splitLine.map(([lng, lat]): [number, number] => [wrapLng(lng!), lat!]),
         nameA,
         nameB,
         realm,
@@ -552,7 +555,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
     const seq = loadSeqRef.current;
     const { geometry } = stateRef.current;
     if (!geometry) return;
-    const res = await repairGeometry({ geometry: { ...geometry } });
+    const res = await repairGeometry({ geometry: { ...wrapGeometryLng(geometry) } });
     if (seq !== loadSeqRef.current) return;
     setState((s) => withEdit(s, "snap", res.geometry as Polygon | MultiPolygon));
   }, [repairGeometry]);

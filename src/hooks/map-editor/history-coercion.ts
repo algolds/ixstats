@@ -5,6 +5,7 @@
  */
 
 import type { HistoryData } from "./editor-types";
+import { wrapGeometryLng } from "~/lib/maps/border-editor";
 
 export function str(v: unknown): string | undefined {
   return typeof v === "string" && v.length > 0 ? v : undefined;
@@ -79,11 +80,11 @@ type PolygonalInput =
 export function geometry(v: unknown): GeometryInput | undefined {
   return v && typeof v === "object" && "type" in v ? (v as GeometryInput) : undefined;
 }
-/** A Polygon / MultiPolygon snapshot (the server validates its coordinates), else undefined. */
+/** A Polygon / MultiPolygon snapshot with every vertex wrapped into ±180° (as the server requires), else undefined. */
 export function polygonal(v: unknown): PolygonalInput | undefined {
   const g = geometry(v);
   return g && (g.type === "Polygon" || g.type === "MultiPolygon") && Array.isArray(g.coordinates)
-    ? (g as PolygonalInput)
+    ? wrapGeometryLng(g as PolygonalInput)
     : undefined;
 }
 export function lineString(v: unknown): LineStringInput | undefined {

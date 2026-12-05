@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import type { Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import type { Position, Polygon, MultiPolygon, Feature, FeatureCollection } from "geojson";
 import type { VertexRef } from "~/lib/maps/border-editor";
-import { getVertices, getAllRings } from "~/lib/maps/border-editor";
+import { getVertices, getAllRings, lngNearShape } from "~/lib/maps/border-editor";
 import type { BorderDragFrame } from "~/lib/maps/border-drag";
 import { kmPerDegreeLat, kmPerDegreeLng } from "~/lib/maps/planet";
 import {
@@ -241,6 +241,7 @@ export function useBorderEditorLayers({
 
   // Latest props so the once-attached handlers never go stale.
   const latest = useRef({
+    geometry,
     mode,
     brushRadius,
     brushTargetId,
@@ -252,6 +253,7 @@ export function useBorderEditorLayers({
   });
   // oxlint-disable-next-line -- latest-value ref read by the once-attached handlers
   latest.current = {
+    geometry,
     mode,
     brushRadius,
     brushTargetId,
@@ -298,6 +300,12 @@ export function useBorderEditorLayers({
     const canvas = map.getCanvas();
     const listeners = createListeners(map);
 
+    // The pointer next to the edited shape, so a world copy or a drag past ±180° stays on it
+    const at = (e: MapLayerMouseEvent): [number, number] => [
+      lngNearShape(e.lngLat.lng, latest.current.geometry),
+      e.lngLat.lat,
+    ];
+
     const handleClick = (e: MapLayerMouseEvent) => {
       const { mode: current, onToggleMergeTarget: toggleMergeTarget } = latest.current;
       if (current === "brush") return;
@@ -309,7 +317,7 @@ export function useBorderEditorLayers({
           return;
         }
       }
-      latest.current.onMapClick(e.lngLat.lng, e.lngLat.lat);
+      latest.current.onMapClick(...at(e));
     };
 
     const handleVertexMousedown = (e: MapLayerMouseEvent) => {
@@ -321,7 +329,7 @@ export function useBorderEditorLayers({
       draggingVertex.current = {
         ringIndex: props.ringIndex as number,
         vertexIndex: props.vertexIndex as number,
-        coord: [e.lngLat.lng, e.lngLat.lat],
+        coord: at(e),
       };
       canvas.style.cursor = "grabbing";
     };
@@ -330,7 +338,7 @@ export function useBorderEditorLayers({
       if (e.originalEvent && e.originalEvent.button !== 0) return;
       if (latest.current.mode === "brush" && latest.current.brushTargetId) {
         isBrushing.current = true;
-        brushStrokePoints.current = [[e.lngLat.lng, e.lngLat.lat]];
+        brushStrokePoints.current = [at(e)];
         map.dragPan.disable();
       }
     };
@@ -368,7 +376,7 @@ export function useBorderEditorLayers({
 
     const handleMousemove = (e: MapLayerMouseEvent) => {
       const current = latest.current.mode;
-      const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      const lngLat = at(e);
       if (draggingVertex.current) vertexDrag.schedule(lngLat);
 
       if (current === "brush") {
