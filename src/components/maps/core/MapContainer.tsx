@@ -39,6 +39,8 @@ import { useRetryMapLayers } from "~/hooks/useMapLayerData";
 import { useMapTour } from "./hooks/useMapTour";
 import { MapLoadError } from "./components/MapNotices";
 import { MapInfoPanels } from "./components/MapInfoPanels";
+import { MapStatusPills } from "./components/MapStatusPills";
+import { resolveMapInspectorContext } from "./components/resolve-map-inspector";
 import { MapEditors, MapOverlays, MapToolbars } from "./components/MapContainerChrome";
 import { useHistoricalMapLayers } from "./hooks/useHistoricalMapLayers";
 import { isIxnayView } from "~/lib/realms/realm-ids";
@@ -192,6 +194,7 @@ export function MapContainer({
   const getMapLayers = () => mapLayersRef.current;
 
   const state = useMapState({
+    realm,
     userCountryId,
     onCountrySelect,
     mapRef,
@@ -213,18 +216,31 @@ export function MapContainer({
   const { mapEngineReady, setIsWorldEditing } = state;
   // The world editor opens flat; closing it gives the map back the projection it had.
   const projectionBeforeEditor = useRef<ProjectionMode | null>(null);
-  const flattenForEditor = () => {
-    if (projectionBeforeEditor.current === null)
+  const openWorldEditorState = () => {
+    pin.deactivatePinTool();
+    state.setIsMeasuring(false);
+    if (projectionBeforeEditor.current === null) {
       projectionBeforeEditor.current = state.projectionMode;
+    }
     setProjectionMode("mercator");
+    const map = mapRef.current?.getMap();
+    if (map && (map.getPitch() > 0 || map.getBearing() !== 0)) {
+      map.jumpTo({ pitch: 0, bearing: 0 });
+    }
+    state.handleOpenWorldEditor();
   };
-  const flattenFromLink = useEffectEvent(flattenForEditor);
+  const openEditorFromLinkEvent = useEffectEvent(() => {
+    openWorldEditorState();
+  });
   useEffect(() => {
-    if (openedEditor.current || !openEditorFromLink || !mayEditRealmMap || !mapEngineReady) return;
+    if (!openEditorFromLink) {
+      openedEditor.current = false;
+      return;
+    }
+    if (openedEditor.current || !mayEditRealmMap || !mapEngineReady) return;
     openedEditor.current = true;
-    flattenFromLink();
-    setIsWorldEditing(true);
-  }, [openEditorFromLink, mayEditRealmMap, mapEngineReady, setIsWorldEditing]);
+    openEditorFromLinkEvent();
+  }, [openEditorFromLink, mayEditRealmMap, mapEngineReady]);
 
   // The address carries `edit` while the world editor is open, so it can be shared and reloaded.
   const router = useRouter();
@@ -234,9 +250,8 @@ export function MapContainer({
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
   const openWorldEditor = () => {
-    pin.clearPin();
-    flattenForEditor();
-    state.handleOpenWorldEditor();
+    openedEditor.current = true;
+    openWorldEditorState();
     setEditorAddress(true);
   };
   const closeWorldEditor = () => {
@@ -393,7 +408,7 @@ export function MapContainer({
   };
   const editAllowed = toolsVisible && !hideEditButtons && !isEditing && !state.isWorldEditing;
   const onEditMapHere = whenTrue(editAllowed && !!userCountryId, handleOpenMyEditor);
-  const onOpenWorldEditor = whenTrue(editAllowed && mayEditRealmMap, openWorldEditor);
+  const onOpenWorldEditor = editAllowed && mayEditRealmMap ? openWorldEditor : undefined;
   const mapArea = useMapContextArea({
     mapRef,
     visibleLayers: effectiveVisibleLayers,
@@ -414,11 +429,20 @@ export function MapContainer({
     return <MapLoadError className={className} message={error.message} onRetry={retryMapLayers} />;
   }
 
-  const { countryPanelOpen, featurePanelOpen, sidePanelOpen } = getPanelFlags(
+  const { countryPanelOpen, featurePanelOpen } = getPanelFlags(
     showPopup && !pin.isPinToolActive && !isEditing && !state.isWorldEditing,
     selectedCountry,
     state.selectedFeature
   );
+  const sidePanelOpen =
+    !isEditing &&
+    !state.isWorldEditing &&
+    resolveMapInspectorContext({
+      pinOpen: Boolean(pin.isPinToolActive && pin.pinPosition),
+      routeOpen: Boolean(state.selectedRouteId),
+      featureOpen: Boolean(featurePanelOpen && state.selectedFeature),
+      countryOpen: Boolean(countryPanelOpen && selectedCountry),
+    }) !== "none";
 
   const tourIdle = tour.tourState === "idle";
   const mapReady = !isPreloading && state.mapEngineReady;
@@ -481,6 +505,7 @@ export function MapContainer({
           }
           editorInteractionMode={state.isWorldEditing ? worldEditorUi.interactionMode : undefined}
           isMeasuring={state.isMeasuring}
+          isPinToolActive={pin.isPinToolActive}
           geographyFilter={state.isWorldEditing ? null : state.geographyFilter}
           projectionMode={effectiveProjection}
           topCountryNames={topCountrySet}
@@ -489,7 +514,11 @@ export function MapContainer({
           initialCenter={initialCenter}
           initialZoom={initialZoom}
           overlayData={deferredOverlayData}
-          onRouteClick={!anyEditing ? state.setSelectedRouteId : undefined}
+          onRouteClick={
+            !anyEditing && !state.isMeasuring && !pin.isPinToolActive
+              ? state.handleRouteClick
+              : undefined
+          }
           showOceanLabels={ixnay}
           ixnay={ixnay}
           baseImageUrl={realmDisplay?.baseImage}
@@ -502,7 +531,9 @@ export function MapContainer({
           terrainStyle={raster.terrainStyle}
           demLayer={demLayer}
           hillshade={rasterSelection.overlays.includes(RELIEF_LAYER_ID)}
-          terrain={terrain}
+          terrain={
+            state.isWorldEditing ? { mode: "off", exaggeration: terrain.exaggeration } : terrain
+          }
           activeStyle={activeStyle}
         />
       </div>
@@ -562,6 +593,19 @@ export function MapContainer({
         />
       )}
 
+      {/* Bottom-center dismissable HUD pills & compact on-map Search */}
+      {toolsVisible && !generatingWorld && tourIdle && !anyEditing && (
+        <MapStatusPills
+          realm={realm}
+          geographyFilter={state.geographyFilter}
+          onClearGeographyFilter={() => state.setGeographyFilter(null)}
+          historicalYear={historicalYear}
+          onReturnToPresent={() => setHistoricalIxTime(null)}
+          onSearchResult={state.handleSearchResult}
+          sidePanelOpen={sidePanelOpen}
+        />
+      )}
+
       {/* Feature panels read the wiki of the realm this map shows (unmounted while editing) */}
       {!anyEditing && (
         <MapRealmProvider value={realm}>
@@ -571,7 +615,8 @@ export function MapContainer({
             mapRef={mapRef}
             countryPanelOpen={countryPanelOpen}
             featurePanelOpen={featurePanelOpen}
-            canEdit={!!userCountryId}
+            userCountryId={userCountryId}
+            isAdmin={isAdmin}
           />
         </MapRealmProvider>
       )}

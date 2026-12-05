@@ -13,6 +13,7 @@ import type { ProjectionMode } from "~/lib/maps/map-config";
 import { buildDefaultVisibility, applyOverlayToggle } from "~/lib/maps/overlay-registry";
 
 interface UseMapStateProps {
+  realm?: string;
   userCountryId: string | null;
   onCountrySelect?: (country: SelectedCountry | null) => void;
   mapRef: React.RefObject<any>;
@@ -30,7 +31,11 @@ interface UseMapStateProps {
 
 const DEFAULT_COUNTRY_FILL = "#e8e5da";
 
-const SEARCH_RESULT_ZOOM: Record<string, number> = { country: 4, subdivision: 6 };
+const SEARCH_RESULT_ZOOM: Record<string, number> = {
+  country: 4,
+  subdivision: 6,
+  coordinates: 6,
+};
 
 const toSelectedCountry = (
   featureId: string,
@@ -68,6 +73,7 @@ const flyToCountry = (map: IxWorldMapRef, lng: number, lat: number) => {
 };
 
 export function useMapState({
+  realm,
   userCountryId,
   onCountrySelect,
   mapRef,
@@ -140,13 +146,29 @@ export function useMapState({
 
   const handleFeatureClick = useCallback(
     (feature: SelectedFeature | null) => {
+      if (measuringRef.current || pinToolRef.current) return;
       setSelectedFeature(feature);
       if (feature) {
+        setSelectedRouteId(null);
         setSelectedCountry(null);
+        onCountrySelect?.(null);
         mapRef.current?.flyTo(feature.coordinates[0], feature.coordinates[1], 8);
       }
     },
-    [mapRef]
+    [mapRef, onCountrySelect]
+  );
+
+  const handleRouteClick = useCallback(
+    (routeId: string | null) => {
+      if (measuringRef.current || pinToolRef.current) return;
+      setSelectedRouteId(routeId);
+      if (routeId) {
+        setSelectedFeature(null);
+        setSelectedCountry(null);
+        onCountrySelect?.(null);
+      }
+    },
+    [onCountrySelect]
   );
 
   const handleCountryClick = useCallback(
@@ -154,6 +176,7 @@ export function useMapState({
       if (measuringRef.current) return;
       if (pinToolRef.current) return;
 
+      setSelectedRouteId(null);
       setSelectedFeature(null);
       setSelectedCountry(country);
       setGeographyFilter(null);
@@ -232,13 +255,40 @@ export function useMapState({
   const handleEscapePress = useCallback(() => {
     if (isPinToolActive && pinPosition) {
       clearPin();
+    } else if (selectedRouteId) {
+      setSelectedRouteId(null);
     } else if (selectedFeature) {
       setSelectedFeature(null);
     } else if (selectedCountry) {
       setSelectedCountry(null);
       onCountrySelect?.(null);
     }
-  }, [isPinToolActive, pinPosition, clearPin, selectedFeature, selectedCountry, onCountrySelect]);
+  }, [
+    isPinToolActive,
+    pinPosition,
+    clearPin,
+    selectedRouteId,
+    selectedFeature,
+    selectedCountry,
+    onCountrySelect,
+  ]);
+
+  // Reset selections & filters immediately on realm switch so open panels don't flash under the new realm.
+  const [prevRealm, setPrevRealm] = useState(realm);
+  if (prevRealm !== realm) {
+    setPrevRealm(realm);
+    setSelectedCountry(null);
+    setSelectedFeature(null);
+    setSelectedRouteId(null);
+    setStoryPinModalId(null);
+    setGeographyFilter(null);
+  }
+  const notifiedRealmRef = useRef(realm);
+  useEffect(() => {
+    if (notifiedRealmRef.current === realm) return;
+    notifiedRealmRef.current = realm;
+    onCountrySelect?.(null);
+  }, [realm, onCountrySelect]);
 
   const handleSearchResult = useCallback(
     (result: {
@@ -260,11 +310,38 @@ export function useMapState({
           result.centroidLng,
           result.centroidLat
         );
+        setSelectedRouteId(null);
+        setSelectedFeature(null);
         setSelectedCountry(country);
         onCountrySelect?.(country);
+      } else if (result.type === "city" || result.type === "poi") {
+        setSelectedRouteId(null);
+        setSelectedCountry(null);
+        onCountrySelect?.(null);
+        const polFeature = result.countryId
+          ? getMapLayers()
+              .find((l) => l.type === "political")
+              ?.data?.features.find(
+                (f: { properties?: { _countryId?: string; countryId?: string } }) =>
+                  (f.properties?._countryId ?? f.properties?.countryId) === result.countryId
+              )
+          : undefined;
+        const countryName =
+          (polFeature?.properties?._displayName as string | undefined) ?? "";
+        const countrySlug =
+          (polFeature?.properties?._countrySlug as string | undefined) ?? "";
+        setSelectedFeature({
+          id: result.id,
+          name: result.name,
+          featureType: result.type === "city" ? "city" : "poi",
+          countryName,
+          countryId: result.countryId ?? "",
+          countrySlug,
+          coordinates: [result.centroidLng, result.centroidLat],
+        });
       }
     },
-    [onCountrySelect, mapRef]
+    [onCountrySelect, mapRef, getMapLayers]
   );
 
   const handleNeighborClick = useCallback(
@@ -291,6 +368,8 @@ export function useMapState({
         lng,
         lat
       );
+      setSelectedRouteId(null);
+      setSelectedFeature(null);
       setSelectedCountry(country);
       setGeographyFilter(null);
       onCountrySelect?.(country);
@@ -331,6 +410,7 @@ export function useMapState({
     toggleLabels,
     toggleOverlay,
     handleFeatureClick,
+    handleRouteClick,
     handleCountryClick,
     handleCountryHover,
     handleMapClick,

@@ -285,9 +285,15 @@ export function applyFlatMode(map: MapLibreMap, on: boolean, m: FlatMaplibre): v
   for (const listener of listeners.get(map) ?? []) listener();
 }
 
+const flatModeSeq = new WeakMap<MapLibreMap, number>();
+
 /** Switch `map` to flat (Plate Carrée) or back; see the module comment. */
 export async function setFlatMode(map: MapLibreMap, on: boolean): Promise<void> {
+  const seq = (flatModeSeq.get(map) ?? 0) + 1;
+  flatModeSeq.set(map, seq);
   // A map never switched to flat has nothing to undo (and needn't load MapLibre to say so)
   if (!on && !states.get(map)?.on) return;
-  applyFlatMode(map, on, await loadMaplibre());
+  const maplibre = await loadMaplibre();
+  if (flatModeSeq.get(map) !== seq) return;
+  applyFlatMode(map, on, maplibre);
 }

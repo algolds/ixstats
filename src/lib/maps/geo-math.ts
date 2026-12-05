@@ -18,7 +18,7 @@
  * who may need to adjust measurements for their own world.
  */
 
-import { EARTH_RADIUS_KM, kmPerDegree, kmPerDegreeLng } from "./planet";
+import { EARTH_RADIUS_KM, haversineKm, kmPerDegree, kmPerDegreeLng } from "./planet";
 
 /** Planet reference data */
 const IXEARTH_REFERENCE = {
@@ -57,16 +57,15 @@ const KM_PER_MI = 1.60934;
 const SQKM_PER_SQMI = 2.58999;
 
 /**
- * Haversine distance between two [lng, lat] points, in IxEarth km.
- * Applies the world scale factor automatically.
+ * Haversine distance between two [lng, lat] points, in km on the active planet (or an explicit `radiusKm`).
+ * Delegates to the canonical `haversineKm` in `planet.ts`.
  */
-export function distanceKm(a: [number, number], b: [number, number]): number {
-  const dLat = (b[1] - a[1]) * DEG2RAD;
-  const dLng = (b[0] - a[0]) * DEG2RAD;
-  const sinLat = Math.sin(dLat / 2);
-  const sinLng = Math.sin(dLng / 2);
-  const h = sinLat * sinLat + Math.cos(a[1] * DEG2RAD) * Math.cos(b[1] * DEG2RAD) * sinLng * sinLng;
-  return 2 * activeScale.radiusKm * Math.asin(Math.sqrt(h));
+export function distanceKm(
+  a: [number, number],
+  b: [number, number],
+  radiusKm: number = activeScale.radiusKm
+): number {
+  return haversineKm(a, b, radiusKm);
 }
 
 /**

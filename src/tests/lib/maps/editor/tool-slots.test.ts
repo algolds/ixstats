@@ -4,11 +4,13 @@ import {
   editorModeFor,
   shortcutTable,
   slotEnabled,
+  variantDisabledReason,
   variantShortcutTable,
   slotForEditorMode,
   variantForBorderMode,
   variantForEditorMode,
   variantsFor,
+  visibleSlotsFor,
   type SlotContext,
 } from "~/lib/maps/editor/tool-slots";
 
@@ -22,8 +24,17 @@ const ctx = (patch: Partial<SlotContext> = {}): SlotContext => ({
 });
 
 describe("tool slots", () => {
-  it("has six slots in rail order", () => {
+  it("has seven slots in rail order (and hides Build in Country Editor)", () => {
     expect(TOOL_SLOTS.map((s) => s.id)).toEqual([
+      "select",
+      "build",
+      "shape",
+      "region",
+      "place",
+      "water",
+      "measure",
+    ]);
+    expect(visibleSlotsFor(true).map((s) => s.id)).toEqual([
       "select",
       "shape",
       "region",
@@ -39,7 +50,15 @@ describe("tool slots", () => {
     for (const reserved of ["Z", "Y", "A", "D", "J", "G", "H", "F", "?"]) {
       expect(keys).not.toContain(reserved);
     }
-    expect(shortcutTable()).toEqual({ V: "select", E: "shape", R: "region", C: "place", W: "water", U: "measure" });
+    expect(shortcutTable()).toEqual({
+      V: "select",
+      Q: "build",
+      E: "shape",
+      R: "region",
+      C: "place",
+      W: "water",
+      U: "measure",
+    });
   });
 
   it("maps slot variants to editor modes", () => {
@@ -129,7 +148,27 @@ describe("tool slots", () => {
     for (const reserved of ["Z", "Y", "A", "D", "J", "G", "H", "F", "?"]) {
       expect(all).not.toContain(reserved);
     }
-    expect(variantKeys.sort()).toEqual(["B", "I", "K", "L", "M", "N", "O", "P", "T", "X"]);
+    expect(variantKeys.sort()).toEqual(["B", "I", "K", "L", "M", "N", "O", "P", "S", "T", "X"]);
+  });
+
+  it("gates Build, Transform, and realm-level Water on World Mode powers", () => {
+    const worldEditor = ctx({
+      hasNation: false,
+      selectionKind: null,
+      canBuild: true,
+      canEditCoastline: false,
+      canRealmWater: true,
+    });
+    expect(slotEnabled("build", worldEditor)).toBe(true);
+    expect(slotEnabled("shape", worldEditor)).toBe(true);
+    expect(slotEnabled("water", worldEditor)).toBe(true);
+    expect(variantsFor("shape", null, false, false, true, true).map((v) => v.id)).toEqual(["transform"]);
+    expect(variantsFor("shape", "nation", true, false, true, true).map((v) => v.id)).toContain("transform");
+    expect(variantDisabledReason("nation", worldEditor)).toBeUndefined();
+    expect(variantDisabledReason("continent", worldEditor)).toMatch(/Coastline & Terrain/);
+    expect(variantDisabledReason("coastline", worldEditor)).toMatch(/Coastline & Terrain/);
+    expect(variantDisabledReason("terrain", worldEditor)).toMatch(/Coastline & Terrain/);
+    expect(slotEnabled("build", ctx({ isCountryEditor: true, canBuild: true }))).toBe(false);
   });
 
   it("maps each variant shortcut to its slot and variant", () => {

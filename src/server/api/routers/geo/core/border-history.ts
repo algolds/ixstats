@@ -33,7 +33,7 @@ export const borderHistoryProcedures = {
   getWorldMapAsOf: cachedPublicProcedure
     .input(
       z.object({
-        ixTime: z.number(),
+        ixTime: z.number().finite().min(-8.64e15).max(8.64e15),
         zoom: z.number().min(0).max(20).optional(),
         ...realmScopeInput.shape,
       })

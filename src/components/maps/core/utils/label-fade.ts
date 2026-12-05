@@ -19,7 +19,7 @@ function fadeFor(f: Feature, view: LabelFadeView): { importance: number; fade: n
   const geometry = f.geometry;
   if (!geometry || !("coordinates" in geometry)) return null;
   const coords = geometry.coordinates as [number, number];
-  const dlng = coords[0] - view.center.lng;
+  const dlng = ((((coords[0] - view.center.lng + 180) % 360) + 360) % 360) - 180;
   const dlat = coords[1] - view.center.lat;
   const normDist = Math.sqrt(dlng * dlng + dlat * dlat) / Math.max(view.viewRadius, 1);
   const rawFade = Math.max(0, Math.min(1, (1.2 - normDist) / 0.6));

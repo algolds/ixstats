@@ -32,12 +32,23 @@ export function useStudioCountryPick(map: MapLibreMap | null, result: WorldGenRe
       const key = slotKeyAt(map, event);
       setPicked(key && world.current ? { key, world: world.current } : null);
     };
-    const move = (event: MapMouseEvent) => {
+    let frame = 0;
+    let latestEvent: MapMouseEvent | null = null;
+    const flushMove = () => {
+      frame = 0;
+      const event = latestEvent;
+      latestEvent = null;
+      if (!event) return;
       canvas.style.cursor = slotKeyAt(map, event) ? "pointer" : "";
+    };
+    const move = (event: MapMouseEvent) => {
+      latestEvent = event;
+      if (!frame) frame = requestAnimationFrame(flushMove);
     };
     map.on("click", click);
     map.on("mousemove", move);
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       map.off("click", click);
       map.off("mousemove", move);
       canvas.style.cursor = "";

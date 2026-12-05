@@ -25,16 +25,34 @@ const POLITICAL_FILL = "fill-political";
 /** `url` with `land=1` added to its query. */
 const landUrl = (url: string) => `${url}${url.includes("?") ? "&" : "?"}land=1`;
 
+/** Layer ids in draw order, preferring MapLibre's lightweight `getLayersOrder()` over full `getStyle()`. */
+function getLayerOrder(map: MapLibreMap): string[] {
+  if (typeof map.getLayersOrder === "function") return map.getLayersOrder();
+  return (map.getStyle()?.layers ?? []).map((l) => l.id);
+}
+
+/** True when `id` is already positioned right before `beforeId` (or at the top if `beforeId` is undefined). */
+function isAlreadyInPlace(map: MapLibreMap, id: string, beforeId: string | undefined): boolean {
+  const order = getLayerOrder(map);
+  const idx = order.indexOf(id);
+  if (idx < 0) return false;
+  if (beforeId === undefined) return idx === order.length - 1;
+  return order[idx + 1] === beforeId;
+}
+
 /** The layer just above the elevation bands (the colour relief covers them), else just under the political fill. */
 function aboveAltitudes(map: MapLibreMap): string | undefined {
-  const layers = map.getStyle()?.layers ?? [];
+  const order = getLayerOrder(map);
   let last = -1;
-  layers.forEach((layer, i) => {
-    if ("source" in layer && layer.source === "source-altitudes") last = i;
-  });
-  const next = last >= 0 ? layers[last + 1]?.id : undefined;
+  for (let i = 0; i < order.length; i++) {
+    const id = order[i]!;
+    if (id === "fill-altitudes" || id === "stroke-altitudes" || id.startsWith("altitudes-")) {
+      last = i;
+    }
+  }
+  const next = last >= 0 ? order[last + 1] : undefined;
   return next === COLOR_RELIEF_LAYER
-    ? layers[last + 2]?.id
+    ? order[last + 2]
     : (next ?? (map.getLayer(POLITICAL_FILL) ? POLITICAL_FILL : undefined));
 }
 
@@ -60,7 +78,7 @@ function syncSources(map: MapLibreMap, url: string): void {
   if (!map.getSource(TERRAIN_SOURCE)) map.addSource(TERRAIN_SOURCE, spec(landUrl(url)));
 }
 
-/** Add `id` (or move it into place), or remove it when not shown. */
+/** Add `id` (or move it into place only when out of order), or remove it when not shown. */
 function syncLayer(
   map: MapLibreMap,
   id: string,
@@ -72,8 +90,12 @@ function syncLayer(
     if (map.getLayer(id)) map.removeLayer(id);
     return;
   }
-  if (map.getLayer(id)) map.moveLayer(id, before());
-  else add();
+  if (map.getLayer(id)) {
+    const targetBefore = before();
+    if (!isAlreadyInPlace(map, id, targetBefore)) map.moveLayer(id, targetBefore);
+  } else {
+    add();
+  }
 }
 
 interface TerrainLayers {
@@ -151,6 +173,7 @@ export interface RealmTerrainOptions {
   prefs: TerrainPrefs;
   /** A style swap (theme) or new data layers drop or reorder custom layers: sync again after them. */
   theme: unknown;
+  styleEpoch?: number;
   layers: unknown;
 }
 
@@ -167,11 +190,12 @@ export function useRealmTerrain({
   colorRelief,
   prefs,
   theme,
+  styleEpoch = 0,
   layers,
 }: RealmTerrainOptions) {
   useEffect(() => {
     if (map && isLoaded) syncTerrainLayers(map, { demUrl, hillshade, colorRelief });
-  }, [map, isLoaded, demUrl, hillshade, colorRelief, theme, layers]);
+  }, [map, isLoaded, demUrl, hillshade, colorRelief, theme, styleEpoch, layers]);
 
   const { mode, exaggeration } = prefs;
   useEffect(() => {
@@ -187,5 +211,5 @@ export function useRealmTerrain({
       map.off("pitch", frame);
       if (tilt) map.dragRotate.disable();
     };
-  }, [map, isLoaded, demUrl, mode, exaggeration, theme]);
+  }, [map, isLoaded, demUrl, mode, exaggeration, theme, styleEpoch]);
 }

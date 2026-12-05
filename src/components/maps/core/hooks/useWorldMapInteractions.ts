@@ -7,7 +7,7 @@ import type { SelectedCountry, SelectedFeature, HoveredCountry, MapLayerData } f
 import { politicalFillOpacity, type MapLook } from "./useWorldMapLayers";
 import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
 import { computeCountryLabelFade } from "../utils/label-fade";
-import { isRouteClick } from "../../editor/hooks/map-interaction";
+import { isRouteClick } from "~/components/maps/shared/map-interaction";
 import {
   SELECTED_COUNTRY_LAYERS,
   clearAllHover,
@@ -17,6 +17,7 @@ import {
   updateHover,
   type HoverState,
 } from "../utils/world-map-hit-testing";
+import { transientMapStore } from "~/components/maps/editor/utils/transientStore";
 
 const EDITOR_INTERACTIVE_LAYERS = [
   "editor-points-capital",
@@ -42,6 +43,8 @@ interface UseWorldMapInteractionsProps {
   selectedCountryId?: string | null;
   editorInteractionMode?: "select" | "drawing";
   isMeasuring?: boolean;
+  isPinToolActive?: boolean;
+  styleEpoch?: number;
   onCountryClick?: (country: SelectedCountry | null) => void;
   onCountryHover?: (country: HoveredCountry | null) => void;
   onMapClick?: (lng: number, lat: number) => void;
@@ -194,6 +197,8 @@ export function useWorldMapInteractions({
   selectedCountryId,
   editorInteractionMode,
   isMeasuring = false,
+  isPinToolActive = false,
+  styleEpoch = 0,
   onCountryClick,
   onCountryHover,
   onMapClick,
@@ -208,8 +213,9 @@ export function useWorldMapInteractions({
 
   // Keep latest callbacks to avoid stale listeners
   const handlersRef = useRef({ onCountryClick, onCountryHover, onMapClick, onFeatureClick });
-  // oxlint-disable-next-line
-  handlersRef.current = { onCountryClick, onCountryHover, onMapClick, onFeatureClick };
+  useEffect(() => {
+    handlersRef.current = { onCountryClick, onCountryHover, onMapClick, onFeatureClick };
+  }, [onCountryClick, onCountryHover, onMapClick, onFeatureClick]);
 
   const updateDistanceFade = useCallback(() => {
     if (!map) return;
@@ -237,7 +243,16 @@ export function useWorldMapInteractions({
 
   const handleMouseMove = useCallback(
     (e: MapMouseEvent) => {
-      if (!map || isDraggingRef.current || !map.getLayer("fill-political")) return;
+      if (!map || isDraggingRef.current) return;
+      if (isPointOnGlobeOrMap(map, e.point)) {
+        transientMapStore.setCursorCoords([e.lngLat.lng, e.lngLat.lat], {
+          x: e.point.x,
+          y: e.point.y,
+        });
+      } else {
+        transientMapStore.setCursorCoords(null);
+      }
+      if (!map.getLayer("fill-political")) return;
       // A draft world hides the live features: nothing to hit-test, and no tooltip may linger
       if (isWorldDraftShown(map)) {
         clearAllHover(
@@ -253,15 +268,25 @@ export function useWorldMapInteractions({
           map,
           hover: hoverRef.current,
           popup: tooltipPopupRef.current,
-          isMeasuring,
+          isMeasuring: isMeasuring || isPinToolActive,
           onCountryHover: handlersRef.current.onCountryHover,
           editorInteractionMode,
         },
         e
       );
     },
-    [map, isMeasuring, tooltipPopupRef, editorInteractionMode]
+    [map, isMeasuring, isPinToolActive, tooltipPopupRef, editorInteractionMode]
   );
+
+  // Maintain crosshair cursor while Pin Tool is active (when MeasureTool isn't overriding it).
+  useEffect(() => {
+    if (!map || !isLoaded || !isPinToolActive || isMeasuring) return;
+    const canvas = map.getCanvas();
+    canvas.style.cursor = "crosshair";
+    return () => {
+      if (canvas.style.cursor === "crosshair") canvas.style.cursor = "";
+    };
+  }, [map, isLoaded, isPinToolActive, isMeasuring]);
 
   // Immediately drop any lingering hover highlight / tooltip when entering an active drawing/border tool.
   useEffect(() => {
@@ -275,11 +300,12 @@ export function useWorldMapInteractions({
       if (e.defaultPrevented || e.originalEvent?.defaultPrevented || isRouteClick(e)) return;
       const { onMapClick, onFeatureClick, onCountryClick } = handlersRef.current;
 
-      onMapClick?.(e.lngLat.lng, e.lngLat.lat);
       tooltipPopupRef.current?.remove();
       hoverRef.current.overlayKey = null;
 
       if (!isPointOnGlobeOrMap(map, e.point)) return;
+
+      onMapClick?.(e.lngLat.lng, e.lngLat.lat);
 
       // When World Editor interior overlays are mounted, clicks hitting an editor-* feature
       // belong to the editor's selection/edit handlers rather than switching countries.
@@ -322,6 +348,8 @@ export function useWorldMapInteractions({
       isDraggingRef.current = false;
       if (editorInteractionMode === "drawing") {
         canvas.style.cursor = preDragCursor ?? "";
+      } else if (isPinToolActive && !isMeasuring) {
+        canvas.style.cursor = "crosshair";
       } else if (!isMeasuring) {
         canvas.style.cursor = "grab";
       }
@@ -334,13 +362,16 @@ export function useWorldMapInteractions({
     const moves = coalesceToFrame(handleMouseMove);
     const handleMouseLeave = () => {
       moves.cancel();
+      transientMapStore.setCursorCoords(null);
       clearAllHover(
         map,
         hoverRef.current,
         tooltipPopupRef.current,
         handlersRef.current.onCountryHover
       );
-      canvas.style.cursor = "default";
+      if (!isMeasuring && !isPinToolActive && editorInteractionMode !== "drawing") {
+        canvas.style.cursor = "default";
+      }
     };
 
     map.on("mousemove", moves.schedule);
@@ -351,7 +382,9 @@ export function useWorldMapInteractions({
     const detachGuards = attachGlobeGuards(map);
 
     return () => {
+      isDraggingRef.current = false;
       moves.cancel();
+      transientMapStore.setCursorCoords(null);
       map.off("mousemove", moves.schedule);
       map.off("click", handleClick);
       map.off("dragstart", handleDragStart);
@@ -359,7 +392,7 @@ export function useWorldMapInteractions({
       canvas.removeEventListener("mouseleave", handleMouseLeave);
       detachGuards();
     };
-  }, [map, isLoaded, handleMouseMove, handleClick, isMeasuring, tooltipPopupRef]);
+  }, [map, isLoaded, handleMouseMove, handleClick, isMeasuring, isPinToolActive, editorInteractionMode, tooltipPopupRef]);
 
   // Every zoom also ends with a `moveend`, so one listener recomputes the label fade once per
   // gesture (listening to `zoomend` as well pushed the label source twice per zoom).
@@ -379,12 +412,17 @@ export function useWorldMapInteractions({
     if (!map || !isLoaded || !map.getLayer("fill-political")) return;
     if (layers.find((l) => l.type === "political")?.visible === false) return;
     applyGeographyFilter(map, geographyFilter, look);
-  }, [map, isLoaded, geographyFilter, layers, look]);
+  }, [map, isLoaded, geographyFilter, layers, look, styleEpoch]);
 
+  const prevStyleEpochRef = useRef(styleEpoch);
   useEffect(() => {
     if (!map || !isLoaded) return;
+    if (prevStyleEpochRef.current !== styleEpoch) {
+      prevStyleEpochRef.current = styleEpoch;
+      selectedIdxRef.current = { data: null, idx: -1 };
+    }
     syncSelectedCountry(map, layers, selectedCountryId, selectedIdxRef);
-  }, [map, selectedCountryId, isLoaded, layers]);
+  }, [map, selectedCountryId, isLoaded, layers, styleEpoch]);
 
   return { updateDistanceFade };
 }

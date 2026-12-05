@@ -43,7 +43,7 @@ export function RealmWaterRoutesTab({
   onClearSketch,
 }: {
   realm: string | undefined;
-  autoApply?: boolean;
+  autoApply?: boolean | number;
   sketchPoints: ReadonlyArray<[number, number]>;
   initialKind?: "river" | "lake" | "route";
   draft?: WaterRouteDraft;

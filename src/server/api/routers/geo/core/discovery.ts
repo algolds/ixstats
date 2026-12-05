@@ -110,130 +110,146 @@ export const discoveryProcedures = {
       const contains = { contains: input.query, mode: "insensitive" as const };
       const types = new Set(input.types ?? ALL_SEARCH_TYPES);
       const perType = Math.max(4, Math.ceil(limit / Math.max(1, types.size)));
-      const results: SearchResult[] = [];
 
-      if (types.has("political")) {
-        const features = await ctx.db.mapLayer.findMany({
-          where: {
-            layerType: "political",
-            isActive: true,
-            realmId,
-            OR: [{ displayName: contains }, { featureId: contains }],
-          },
-          select: { featureId: true, displayName: true, countryId: true, centroid: true },
-          take: perType,
-          orderBy: { displayName: "asc" },
-        });
-        for (const f of features) {
-          const [cLng, cLat] = centroidLngLat(f.centroid);
-          results.push({
-            type: "country",
-            id: f.featureId,
-            name: f.displayName || featureIdToDisplayName(f.featureId),
-            countryId: f.countryId,
-            centroidLng: cLng,
-            centroidLat: cLat,
-          });
-        }
-      }
+      const [politicalHits, cityHits, subHits, poiHits, labelHits] = await Promise.all([
+        types.has("political")
+          ? ctx.db.mapLayer
+              .findMany({
+                where: {
+                  layerType: "political",
+                  isActive: true,
+                  realmId,
+                  OR: [{ displayName: contains }, { featureId: contains }],
+                },
+                select: { featureId: true, displayName: true, countryId: true, centroid: true },
+                take: perType,
+                orderBy: { displayName: "asc" },
+              })
+              .then((features): SearchResult[] =>
+                features.map((f) => {
+                  const [cLng, cLat] = centroidLngLat(f.centroid);
+                  return {
+                    type: "country",
+                    id: f.featureId,
+                    name: f.displayName || featureIdToDisplayName(f.featureId),
+                    countryId: f.countryId,
+                    centroidLng: cLng,
+                    centroidLat: cLat,
+                  };
+                })
+              )
+          : Promise.resolve<SearchResult[]>([]),
 
-      if (types.has("city")) {
-        const cities = await ctx.db.city.findMany({
-          where: { name: contains, status: "approved", country: { realmId } },
-          select: { id: true, name: true, countryId: true, coordinates: true },
-          take: perType,
-        });
-        for (const c of cities) results.push(pointHit("city", c, c.name));
-      }
+        types.has("city")
+          ? ctx.db.city
+              .findMany({
+                where: { name: contains, status: "approved", country: { realmId } },
+                select: { id: true, name: true, countryId: true, coordinates: true },
+                take: perType,
+              })
+              .then((cities): SearchResult[] => cities.map((c) => pointHit("city", c, c.name)))
+          : Promise.resolve<SearchResult[]>([]),
 
-      if (types.has("subdivision")) {
-        // Compute subdivision centroids in PostGIS when available so megabyte polygons never stream over the wire.
-        let subRows: Array<{
-          id: string;
-          name: string;
-          countryId: string;
-          lng: number | null;
-          lat: number | null;
-        }> | null = null;
-        if (typeof ctx.db.$queryRaw === "function") {
-          try {
-            const pattern = `%${input.query}%`;
-            subRows = await ctx.db.$queryRaw<
-              Array<{ id: string; name: string; countryId: string; lng: number | null; lat: number | null }>
-            >`
-              SELECT s.id, s.name, s."countryId",
-                CASE WHEN s.geometry IS NOT NULL THEN ST_X(ST_PointOnSurface(ST_SetSRID(ST_GeomFromGeoJSON(s.geometry::text), 4326))) ELSE NULL END AS lng,
-                CASE WHEN s.geometry IS NOT NULL THEN ST_Y(ST_PointOnSurface(ST_SetSRID(ST_GeomFromGeoJSON(s.geometry::text), 4326))) ELSE NULL END AS lat
-              FROM subdivisions s
-              JOIN countries c ON c.id = s."countryId"
-              WHERE c."realmId" = ${realmId}
-                AND s.status = 'approved'
-                AND s.name ILIKE ${pattern}
-              ORDER BY s.name ASC
-              LIMIT ${perType}
-            `;
-          } catch {
-            subRows = null;
-          }
-        }
-        if (subRows) {
-          for (const s of subRows) {
-            results.push({
-              type: "subdivision",
-              id: s.id,
-              name: s.name,
-              countryId: s.countryId,
-              centroidLng: Number.isFinite(s.lng) ? Number(s.lng) : 0,
-              centroidLat: Number.isFinite(s.lat) ? Number(s.lat) : 0,
-            });
-          }
-        } else {
-          const subs = await ctx.db.subdivision.findMany({
-            where: { name: contains, status: "approved", country: { realmId } },
-            select: { id: true, name: true, countryId: true, geometry: true },
-            take: perType,
-          });
-          for (const s of subs) {
-            const [cLng, cLat] = s.geometry ? computeVisualCenter(s.geometry) : [0, 0];
-            results.push({
-              type: "subdivision",
-              id: s.id,
-              name: s.name,
-              countryId: s.countryId,
-              centroidLng: cLng,
-              centroidLat: cLat,
-            });
-          }
-        }
-      }
+        types.has("subdivision")
+          ? (async (): Promise<SearchResult[]> => {
+              let subRows: Array<{
+                id: string;
+                name: string;
+                countryId: string;
+                lng: number | null;
+                lat: number | null;
+              }> | null = null;
+              if (typeof ctx.db.$queryRaw === "function") {
+                try {
+                  const escaped = input.query.replace(/[\\%_]/g, "\\$&");
+                  const pattern = `%${escaped}%`;
+                  subRows = await ctx.db.$queryRaw<
+                    Array<{ id: string; name: string; countryId: string; lng: number | null; lat: number | null }>
+                  >`
+                    WITH matched AS (
+                      SELECT s.id, s.name, s."countryId",
+                        COALESCE(
+                          s.geom_postgis,
+                          CASE WHEN s.geometry IS NOT NULL THEN ST_SetSRID(ST_GeomFromGeoJSON(s.geometry::text), 4326) ELSE NULL END
+                        ) AS geom
+                      FROM subdivisions s
+                      JOIN "Country" c ON c.id = s."countryId"
+                      WHERE c."realmId" = ${realmId}
+                        AND s.status = 'approved'
+                        AND s.name ILIKE ${pattern} ESCAPE '\\'
+                      ORDER BY s.name ASC
+                      LIMIT ${perType}
+                    ),
+                    pts AS (
+                      SELECT id, name, "countryId",
+                        CASE WHEN geom IS NOT NULL THEN ST_PointOnSurface(geom) ELSE NULL END AS pt
+                      FROM matched
+                    )
+                    SELECT id, name, "countryId", ST_X(pt) AS lng, ST_Y(pt) AS lat FROM pts
+                  `;
+                } catch {
+                  subRows = null;
+                }
+              }
+              if (subRows) {
+                return subRows.map((s) => ({
+                  type: "subdivision",
+                  id: s.id,
+                  name: s.name,
+                  countryId: s.countryId,
+                  centroidLng: Number.isFinite(s.lng) ? Number(s.lng) : 0,
+                  centroidLat: Number.isFinite(s.lat) ? Number(s.lat) : 0,
+                }));
+              }
+              const subs = await ctx.db.subdivision.findMany({
+                where: { name: contains, status: "approved", country: { realmId } },
+                select: { id: true, name: true, countryId: true, geometry: true },
+                take: perType,
+              });
+              return subs.map((s) => {
+                const [cLng, cLat] = s.geometry ? computeVisualCenter(s.geometry) : [0, 0];
+                return {
+                  type: "subdivision",
+                  id: s.id,
+                  name: s.name,
+                  countryId: s.countryId,
+                  centroidLng: cLng,
+                  centroidLat: cLat,
+                };
+              });
+            })()
+          : Promise.resolve<SearchResult[]>([]),
 
-      if (types.has("poi")) {
-        const pois = await ctx.db.pointOfInterest.findMany({
-          where: { name: contains, status: "approved", country: { realmId } },
-          select: { id: true, name: true, countryId: true, coordinates: true },
-          take: perType,
-        });
-        for (const p of pois) results.push(pointHit("poi", p, p.name));
-      }
+        types.has("poi")
+          ? ctx.db.pointOfInterest
+              .findMany({
+                where: { name: contains, status: "approved", country: { realmId } },
+                select: { id: true, name: true, countryId: true, coordinates: true },
+                take: perType,
+              })
+              .then((pois): SearchResult[] => pois.map((p) => pointHit("poi", p, p.name)))
+          : Promise.resolve<SearchResult[]>([]),
 
-      if (types.has("label")) {
-        const [nationLabels, realmLabels] = await Promise.all([
-          ctx.db.mapLabel.findMany({
-            where: { text: contains, status: "approved", country: { realmId } },
-            select: { id: true, text: true, countryId: true, coordinates: true },
-            take: perType,
-          }),
-          ctx.db.mapLabel.findMany({
-            where: { text: contains, status: "approved", realmId, countryId: null },
-            select: { id: true, text: true, countryId: true, coordinates: true },
-            take: perType,
-          }),
-        ]);
-        for (const l of [...realmLabels, ...nationLabels].slice(0, perType)) {
-          results.push(pointHit("label", l, l.text));
-        }
-      }
+        types.has("label")
+          ? Promise.all([
+              ctx.db.mapLabel.findMany({
+                where: { text: contains, status: "approved", country: { realmId } },
+                select: { id: true, text: true, countryId: true, coordinates: true },
+                take: perType,
+              }),
+              ctx.db.mapLabel.findMany({
+                where: { text: contains, status: "approved", realmId, countryId: null },
+                select: { id: true, text: true, countryId: true, coordinates: true },
+                take: perType,
+              }),
+            ]).then(([nationLabels, realmLabels]): SearchResult[] =>
+              [...realmLabels, ...nationLabels]
+                .slice(0, perType)
+                .map((l) => pointHit("label", l, l.text))
+            )
+          : Promise.resolve<SearchResult[]>([]),
+      ]);
 
-      return results.slice(0, limit);
+      return [...politicalHits, ...cityHits, ...subHits, ...poiHits, ...labelHits].slice(0, limit);
     }),
 };

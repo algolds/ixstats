@@ -5,7 +5,11 @@ import {
   standardMutationCountryOwnerProcedure,
 } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
-import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import {
+  assertCountryRealmReadable,
+  realmScopeInput,
+  viewerRealmId,
+} from "~/server/api/trpc/realm-scope";
 import { GEO_FEATURE_INVALIDATE_KEYS_WITH_STORY_PINS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { validatePointContainment, checkNameUniqueness } from "~/lib/maps/geo-validation";
@@ -102,7 +106,7 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
         }
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_STORY_PINS);
-      broadcastMapUpdate("storyPin", input.countryId);
+      broadcastMapUpdate("storyPin", input.countryId, realmId);
 
       // Auto-generate ThinkPages news for major/legendary story pins
       if (input.importance >= 1) {
@@ -232,7 +236,7 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
         })
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_STORY_PINS);
-      broadcastMapUpdate("storyPin", input.countryId);
+      broadcastMapUpdate("storyPin", input.countryId, realmId);
       return { id: updated.id, title: updated.title };
     }),
 
@@ -255,7 +259,7 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
         async () => ({ result: await ctx.db.storyPin.delete({ where: { id: input.pinId } }) })
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_STORY_PINS);
-      broadcastMapUpdate("storyPin", input.countryId);
+      broadcastMapUpdate("storyPin", input.countryId, realmId);
       return { id: input.pinId, deleted: true };
     }),
 
@@ -265,7 +269,29 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const pin = await ctx.db.storyPin.findUnique({
         where: { id: input.pinId },
-        include: {
+        select: {
+          id: true,
+          countryId: true,
+          subdivisionId: true,
+          title: true,
+          content: true,
+          contentFormat: true,
+          category: true,
+          importance: true,
+          ixTimeYear: true,
+          eraLabel: true,
+          coordinates: true,
+          wikiPageTitle: true,
+          wikiSource: true,
+          photos: true,
+          thumbnailUrl: true,
+          icon: true,
+          metadata: true,
+          storylineId: true,
+          storylineOrder: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
           country: { select: { id: true, name: true, slug: true } },
           storyline: {
             select: {
@@ -289,7 +315,10 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
           },
         },
       });
-      if (!pin) throw new TRPCError({ code: "NOT_FOUND", message: "Story pin not found" });
+      if (!pin || pin.status !== "approved") {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Story pin not found" });
+      }
+      await assertCountryRealmReadable(ctx, pin.countryId, "Story pin not found");
 
       // Fetch wiki enrichment if linked
       let wikiEnrichment = null;
@@ -358,8 +387,24 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
       }
       const pins = await ctx.db.storyPin.findMany({
         where,
-        include: { country: { select: { name: true, slug: true } } },
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          importance: true,
+          storylineId: true,
+          ixTimeYear: true,
+          eraLabel: true,
+          coordinates: true,
+          wikiPageTitle: true,
+          wikiSource: true,
+          thumbnailUrl: true,
+          icon: true,
+          countryId: true,
+          country: { select: { name: true, slug: true } },
+        },
         orderBy: { createdAt: "desc" },
+        take: 10_000,
       });
       return {
         type: "FeatureCollection" as const,

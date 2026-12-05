@@ -131,6 +131,9 @@ export async function GET(
       "Content-Type": rendered.contentType,
       "Cache-Control": cacheControl,
       ETag: preEtag,
+      ...(rendered.extension === "svg"
+        ? { "Content-Security-Policy": "default-src 'none'; sandbox" }
+        : {}),
     };
     if (parseBool(sp.get("download"))) {
       const safeSlug = realm.replace(/[^a-z0-9-_]/gi, "-");

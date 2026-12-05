@@ -170,7 +170,10 @@ const OVERLAY_FEATURES: Record<string, (realmId: string) => Promise<object[]>> =
   },
   mapLabels: async (realmId) => {
     const labels = await db.mapLabel.findMany({
-      where: { status: "approved", country: { realmId } },
+      where: {
+        status: "approved",
+        OR: [{ country: { realmId } }, { realmId, countryId: null }],
+      },
       select: {
         id: true,
         text: true,
@@ -185,6 +188,7 @@ const OVERLAY_FEATURES: Record<string, (realmId: string) => Promise<object[]>> =
         minZoom: true,
         maxZoom: true,
       },
+      take: 10_000,
     });
     return labels.filter(hasPoint).map((label) => {
       const { coordinates: _coordinates, ...properties } = label;
@@ -262,12 +266,6 @@ export async function GET(
     });
   } catch (error) {
     console.error("❌ Map editor source query failed:", error);
-    return NextResponse.json(
-      {
-        error: "Failed to fetch map layer",
-        details: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to fetch map layer" }, { status: 500 });
   }
 }

@@ -36,6 +36,7 @@ import { notifyMapRequestReviewed } from "~/server/modules/maps/request-notifica
 
 jest.mock("~/server/shared/map-invalidation", () => ({
   invalidateRealmMap: jest.fn(async () => 1),
+  onMapInvalidated: jest.fn(() => () => undefined),
 }));
 
 jest.mock("~/lib/country-geo", () => ({

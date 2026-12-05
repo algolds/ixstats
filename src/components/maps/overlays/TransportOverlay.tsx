@@ -19,6 +19,7 @@ import { useEffect, useRef, useCallback, useMemo } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { LazyDeckTransportOverlay } from "~/components/maps/overlays/LazyDeckTransportOverlay";
+import { guardReentry } from "~/components/maps/shared/overlay-primitives";
 import { isMapStyleLoaded, isMapStyleReady } from "~/lib/maps/geojson-layer-helpers";
 import {
   featuresToSegments,
@@ -96,20 +97,24 @@ export function TransportOverlay({
   // Latest props for long-lived map listeners and the animation loop.
   const latest = useRef({
     filteredData,
+    hubData,
     onRouteClick,
     onHubClick,
     selectedRouteId,
     visible,
     animateFlows,
   });
-  latest.current = {
-    filteredData,
-    onRouteClick,
-    onHubClick,
-    selectedRouteId,
-    visible,
-    animateFlows,
-  };
+  useEffect(() => {
+    latest.current = {
+      filteredData,
+      hubData,
+      onRouteClick,
+      onHubClick,
+      selectedRouteId,
+      visible,
+      animateFlows,
+    };
+  }, [filteredData, hubData, onRouteClick, onHubClick, selectedRouteId, visible, animateFlows]);
 
   const startAnimation = useCallback(() => {
     if (!map || !latest.current.animateFlows) return;
@@ -165,6 +170,8 @@ export function TransportOverlay({
     if (hoverCountRef.current === 0 && map) map.getCanvas().style.cursor = "";
   }, [map]);
 
+  const hasHubData = Boolean(hubData);
+
   // Layer lifecycle and event binding (re-run on every style load)
   useEffect(() => {
     if (!map) return;
@@ -180,14 +187,19 @@ export function TransportOverlay({
       onLeave: handleMouseLeave,
     };
 
-    // Runs on every `styledata` event, which MapLibre fires after any style change. It must be
-    // a no-op when all layers already exist: it used to call moveLayer() unconditionally, and
-    // every moveLayer is itself a style change, so the map re-rendered in an endless
-    // styledata → moveLayer loop for as long as the transport overlay was mounted.
+    // Runs on every `styledata` event, which MapLibre fires after any style change. Guarded
+    // against re-entrancy because addSource/addLayer emit `styledata` synchronously.
     let eventsBound = false;
-    const setupLayers = () => {
+    const setupLayers = guardReentry(() => {
       if (!isMapStyleReady(map)) return;
-      if (hasAllTransportLayers(map, !!hubData)) {
+      const {
+        filteredData: routes,
+        hubData: latestHubs,
+        visible: isVisible,
+        animateFlows: shouldAnimate,
+        selectedRouteId: selectedId,
+      } = latest.current;
+      if (hasAllTransportLayers(map, Boolean(latestHubs))) {
         if (!eventsBound) {
           setTransportEvents(map, handlers, true);
           eventsBound = true;
@@ -196,13 +208,12 @@ export function TransportOverlay({
       }
 
       try {
-        const { filteredData: routes, visible, animateFlows, selectedRouteId } = latest.current;
         addTransportLayers(map, {
           routeData: routes,
-          hubData,
-          visible,
-          animateFlows,
-          selectedRouteId,
+          hubData: latestHubs,
+          visible: isVisible,
+          animateFlows: shouldAnimate,
+          selectedRouteId: selectedId,
         });
         setTransportEvents(map, handlers, false);
         setTransportEvents(map, handlers, true);
@@ -210,7 +221,7 @@ export function TransportOverlay({
       } catch (err) {
         console.error("[TransportOverlay] Error during setupLayers:", err);
       }
-    };
+    });
 
     map.on("styledata", setupLayers);
     if (isMapStyleLoaded(map)) {
@@ -230,7 +241,7 @@ export function TransportOverlay({
         /* map destroyed */
       }
     };
-  }, [map, handleMouseEnter, handleMouseLeave]);
+  }, [map, hasHubData, handleMouseEnter, handleMouseLeave]);
 
   // Only update the GeoJSON sources when the data actually changes
   const prevDataRef = useRef<{ routes: FeatureCollection | null; hubs: FeatureCollection | null }>({
@@ -275,7 +286,7 @@ export function TransportOverlay({
     };
   }, [map]);
 
-  if (!enableDeckGl) return null;
+  if (!enableDeckGl || !visible || deckSegments.length === 0) return null;
   return (
     <LazyDeckTransportOverlay
       map={map}

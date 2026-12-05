@@ -72,7 +72,7 @@ export const geoWikiRouter = createTRPCRouter({
   /** Fetch wiki article intro for a map feature (city/POI) by its linked wiki page title. */
   getFeatureWikiIntro: cachedPublicProcedure
     .use(iiwikiFeatureMiddleware("country"))
-    .input(realmScopeInput.extend({ wikiPageTitle: z.string(), ...wikiPick }))
+    .input(realmScopeInput.extend({ wikiPageTitle: z.string().max(200), ...wikiPick }))
     .query(async ({ ctx, input }) => {
       const name = input.wikiPageTitle.trim();
       if (!name) return null;

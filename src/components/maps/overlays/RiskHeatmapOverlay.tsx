@@ -86,7 +86,7 @@ export function RiskHeatmapOverlay({
   useEffect(() => {
     return () => {
       if (!map) return;
-      if (activeRef.current && map.getLayer(POLITICAL_LAYER_ID)) {
+      if (activeRef.current) {
         try {
           restorePoliticalFill(map);
         } catch (err) {

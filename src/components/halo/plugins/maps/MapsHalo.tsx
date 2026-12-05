@@ -25,6 +25,7 @@ import { useDIPlugin } from "~/components/halo/plugin-context";
 import type { PluginCommand } from "~/components/halo/types";
 import type { ProjectionMode } from "~/lib/maps/map-config";
 import { MapViewSettings } from "~/components/maps/core/components/MapViewSettings";
+import { parseCoordinates } from "~/lib/maps/parse-coordinates";
 import { api } from "~/trpc/react";
 
 /** A place the map search found (`geoCore.searchFeatures`). */
@@ -155,17 +156,40 @@ export function mapCommands(p: Omit<MapsHaloProps, "realm" | "onSearchResult">):
 export function MapsHalo({ realm, onSearchResult, ...rest }: MapsHaloProps) {
   const utils = api.useUtils();
   const search = async (query: string): Promise<PluginCommand[]> => {
+    const coords = parseCoordinates(query);
+    const coordItems: PluginCommand[] = coords
+      ? [
+          {
+            key: `coords-${coords[0]}-${coords[1]}`,
+            title: `Jump to ${coords[1].toFixed(2)}°, ${coords[0].toFixed(2)}°`,
+            description: "Coordinates",
+            icon: Position,
+            run: () =>
+              onSearchResult({
+                type: "coordinates",
+                id: `${coords[0]},${coords[1]}`,
+                name: `${coords[1].toFixed(2)}°, ${coords[0].toFixed(2)}°`,
+                countryId: null,
+                centroidLng: coords[0],
+                centroidLat: coords[1],
+              }),
+          },
+        ]
+      : [];
     const places = await utils.geoCore.searchFeatures.fetch({ query, limit: 8, realm });
-    return places.map((place) => {
-      const kind = PLACE_KIND[place.type] ?? PLACE_KIND.poi!;
-      return {
-        key: `place-${place.type}-${place.id}`,
-        title: place.name,
-        description: kind.label,
-        icon: kind.icon,
-        run: () => onSearchResult(place),
-      };
-    });
+    return [
+      ...coordItems,
+      ...places.map((place) => {
+        const kind = PLACE_KIND[place.type] ?? PLACE_KIND.poi!;
+        return {
+          key: `place-${place.type}-${place.id}`,
+          title: place.name,
+          description: kind.label,
+          icon: kind.icon,
+          run: () => onSearchResult(place),
+        };
+      }),
+    ];
   };
   useDIPlugin({
     // The realm is in the id: Halo keys a plugin's search hits by it.

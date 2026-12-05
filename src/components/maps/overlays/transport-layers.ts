@@ -262,9 +262,9 @@ function buildLayerSpecs({
       layout: {
         "symbol-placement": "line",
         "symbol-spacing": 150,
-        "icon-image": "triangle-15",
-        "icon-size": 0.6,
-        "icon-rotate": 90,
+        "icon-image": "transport-arrow",
+        "icon-size": 0.7,
+        "icon-rotate": 0,
         "icon-rotation-alignment": "map",
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
@@ -308,8 +308,33 @@ const EDITOR_POINT_LAYERS = [
   "editor-pending-point-layer",
 ];
 
+const TRANSPORT_ARROW_IMAGE = "transport-arrow";
+
+/** Registers a tiny SDF chevron sprite so line arrows render cleanly without external sprite sheets. */
+function ensureTransportArrowImage(map: MapLibreMap): void {
+  if (typeof document === "undefined" || typeof map.hasImage !== "function") return;
+  if (map.hasImage(TRANSPORT_ARROW_IMAGE)) return;
+  const size = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(3, 2);
+  ctx.lineTo(13, 8);
+  ctx.lineTo(3, 14);
+  ctx.lineTo(6, 8);
+  ctx.closePath();
+  ctx.fill();
+  const img = ctx.getImageData(0, 0, size, size);
+  map.addImage(TRANSPORT_ARROW_IMAGE, img, { sdf: true });
+}
+
 /** Add any missing sources and layers, then order them beneath the editor point layers. */
 export function addTransportLayers(map: MapLibreMap, state: TransportLayerState) {
+  ensureTransportArrowImage(map);
   if (!map.getSource(ROUTES_SOURCE)) {
     map.addSource(ROUTES_SOURCE, { type: "geojson", data: state.routeData });
   }

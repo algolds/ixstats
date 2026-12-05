@@ -39,12 +39,19 @@ import {
   type LngLat,
 } from "~/lib/economy/travel-time";
 import { Card } from "~/components/ui/card";
+import { useNotify } from "~/hooks/useNotify";
+import { useIsMobile } from "~/hooks/useIsMobile";
+import { SnapBottomSheet } from "./SnapBottomSheet";
 
 interface RouteInfoPanelProps {
   routeId: string;
   onClose: () => void;
-  /** Whether the current user can edit this route */
+  /** Whether the current user can edit this route (optional explicit override). */
   canEdit?: boolean;
+  /** Signed-in user's owned countryId for ownership verification. */
+  userCountryId?: string | null;
+  /** Site/system admin override for route management. */
+  isAdmin?: boolean;
   /** Called when user clicks 'Edit Path' to enter vertex editing */
   onEditPath?: (routeId: string) => void;
 }
@@ -164,6 +171,7 @@ function intermodalNote(route: RouteData, family: string) {
 /** Inline edit / delete-confirmation state and the update/delete mutations for one route. */
 function useRouteEditor(routeId: string, onClose: () => void) {
   const utils = api.useUtils();
+  const notify = useNotify();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [status, setStatus] = useState("");
@@ -181,6 +189,9 @@ function useRouteEditor(routeId: string, onClose: () => void) {
       invalidateRoutes();
       setEditing(false);
     },
+    onError: (err) => {
+      notify.error("Failed to save route", err.message);
+    },
   });
 
   const deleteRoute = api.transport.deleteRoute.useMutation({
@@ -188,6 +199,9 @@ function useRouteEditor(routeId: string, onClose: () => void) {
       invalidateRoutes();
       void utils.transport.getTransportStats.invalidate();
       onClose();
+    },
+    onError: (err) => {
+      notify.error("Failed to delete route", err.message);
     },
   });
 
@@ -535,12 +549,16 @@ export const RouteInfoPanel = memo(function RouteInfoPanel({
   routeId,
   onClose,
   canEdit,
+  userCountryId = null,
+  isAdmin = false,
   onEditPath,
 }: RouteInfoPanelProps) {
-  const { data: route, isLoading } = api.transport.getRouteById.useQuery(
-    { id: routeId },
-    { staleTime: 30_000 }
-  );
+  const isMobile = useIsMobile();
+  const {
+    data: route,
+    isLoading,
+    error,
+  } = api.transport.getRouteById.useQuery({ id: routeId }, { staleTime: 30_000 });
   const editor = useRouteEditor(routeId, onClose);
 
   const baseSpeed = route ? routeBaseSpeed(route) : 0;
@@ -570,115 +588,161 @@ export const RouteInfoPanel = memo(function RouteInfoPanel({
     ]
   );
 
-  if (isLoading) {
-    return (
-      <div className="absolute top-16 right-4 z-30 w-72">
-        <FacetMaterial layer="chrome" className="rounded-card space-y-3 p-4" aria-busy="true">
-          <Skeleton className="h-5 w-2/3" />
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-3 w-5/6" />
-        </FacetMaterial>
-      </div>
-    );
-  }
-
-  if (!route) {
-    return (
-      <div className="absolute top-16 right-4 z-30 w-72">
-        <FacetMaterial layer="chrome" className="rounded-card p-4">
-          <p className="text-label-secondary text-body">Route not found</p>
-          <Button variant="link" size="xs" onClick={onClose} className="mt-1 px-0">
-            Close
-          </Button>
-        </FacetMaterial>
-      </div>
-    );
-  }
-
-  const props = (route.properties as RouteDisplayProperties | null) ?? {};
-  const modalFamily = getRouteFamily(route.routeType);
-  const note = intermodalNote(route, modalFamily);
-
-  return (
+  const wrapDesktop = (content: ReactNode) => (
     <div
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
-      className="absolute top-16 right-4 z-30 w-72"
+      role="complementary"
+      aria-label="Route details"
+      className="absolute top-0 right-0 z-20 hidden h-full w-96 sm:block"
     >
-      <FacetMaterial
-        layer="chrome"
-        className="rounded-card max-h-[calc(100dvh-5rem)] overflow-y-auto"
-      >
-        <RouteHeader route={route} editor={editor} onClose={onClose} />
-        <RouteStats route={route} travelTime={travelTime} baseSpeed={baseSpeed} editor={editor} />
-
-        {travelTime.sea && (
-          <SeaTransitDetails sea={travelTime.sea} formattedTime={travelTime.formattedTime} />
-        )}
-
-        {Boolean(props.costBillion || props.maintenanceCost) && (
-          <div className="border-separator text-footnote space-y-2 border-t px-4 py-3">
-            {Boolean(props.costBillion) && (
-              <StatRow icon={Coins} label="Build cost">
-                <span className="font-medium tabular-nums">
-                  {Number(props.costBillion).toFixed(2)}B
-                </span>
-              </StatRow>
-            )}
-            {Boolean(props.maintenanceCost) && (
-              <StatRow label="Annual Maint.">
-                <span className="font-medium tabular-nums">
-                  {Number(props.maintenanceCost).toFixed(3)}B/yr
-                </span>
-              </StatRow>
-            )}
-          </div>
-        )}
-
-        <div className="border-separator text-footnote space-y-2 border-t px-4 py-2">
-          <StatRow label="Modal network">
-            <span className="text-label font-medium capitalize">{modalFamily} Logistics</span>
-          </StatRow>
-          {note && (
-            <Card variant="well" className="text-footnote px-3 py-2">
-              <span className="text-label font-semibold">{note.title}</span>
-              <p className="text-label-secondary text-footnote mt-0.5">{note.detail}</p>
-            </Card>
-          )}
-        </div>
-
-        {Boolean(route.stopsResolved?.length) && (
-          <div className="border-separator border-t px-4 py-3">
-            <h3 className="text-subhead text-label-secondary mb-2">Stops ({route.stopsResolved.length})</h3>
-            <div className="space-y-1">
-              {route.stopsResolved.map((stop, i) => (
-                <div key={i} className="text-footnote flex items-center gap-2">
-                  <MapPin className="text-label-secondary h-3 w-3 shrink-0" />
-                  <span className="flex-1 truncate">
-                    {stop.cityName ?? stop.name ?? `Stop ${i + 1}`}
-                  </span>
-                  {Boolean(stop.cityPopulation) && (
-                    <span className="text-label-secondary text-footnote tabular-nums">
-                      {Number(stop.cityPopulation).toLocaleString()}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {Boolean(canEdit && route.countryId) && (
-          <div className="border-separator flex items-center justify-between gap-1 border-t px-4 py-2">
-            <RouteActions
-              route={route}
-              editor={editor}
-              onEditPath={onEditPath && (() => onEditPath(routeId))}
-            />
-          </div>
-        )}
+      <FacetMaterial layer="chrome" className="flex h-full flex-col overflow-y-auto rounded-none">
+        {content}
       </FacetMaterial>
     </div>
   );
+
+  if (isLoading) {
+    const skeleton = (
+      <div className="space-y-3 p-4" aria-busy="true">
+        <Skeleton className="h-5 w-2/3" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-5/6" />
+      </div>
+    );
+    return isMobile ? (
+      <SnapBottomSheet onClose={onClose} initialSnap="half">
+        {skeleton}
+      </SnapBottomSheet>
+    ) : (
+      wrapDesktop(skeleton)
+    );
+  }
+
+  if (error || !route) {
+    const empty = (
+      <div className="p-4">
+        <p className="text-label-secondary text-body">
+          {error ? "Could not load route details." : "Route not found."}
+        </p>
+        <Button variant="link" size="xs" onClick={onClose} className="mt-1 px-0">
+          Close
+        </Button>
+      </div>
+    );
+    return isMobile ? (
+      <SnapBottomSheet onClose={onClose} initialSnap="half">
+        {empty}
+      </SnapBottomSheet>
+    ) : (
+      wrapDesktop(empty)
+    );
+  }
+
+  const mayEditRoute =
+    Boolean(route.countryId) &&
+    (canEdit ?? Boolean(isAdmin || (userCountryId && route.countryId === userCountryId)));
+  const props = (route.properties as RouteDisplayProperties | null) ?? {};
+  const modalFamily = getRouteFamily(route.routeType);
+  const note = intermodalNote(route, modalFamily);
+  const typeMeta = TYPE_META[route.routeType] ?? TYPE_META.road!;
+
+  const content = (
+    <>
+      <RouteHeader route={route} editor={editor} onClose={onClose} />
+      <RouteStats route={route} travelTime={travelTime} baseSpeed={baseSpeed} editor={editor} />
+
+      {travelTime.sea && (
+        <SeaTransitDetails sea={travelTime.sea} formattedTime={travelTime.formattedTime} />
+      )}
+
+      {Boolean(props.costBillion || props.maintenanceCost) && (
+        <div className="border-separator text-footnote space-y-2 border-t px-4 py-3">
+          {Boolean(props.costBillion) && (
+            <StatRow icon={Coins} label="Build cost">
+              <span className="font-medium tabular-nums">
+                {Number(props.costBillion).toFixed(2)}B
+              </span>
+            </StatRow>
+          )}
+          {Boolean(props.maintenanceCost) && (
+            <StatRow label="Annual Maint.">
+              <span className="font-medium tabular-nums">
+                {Number(props.maintenanceCost).toFixed(3)}B/yr
+              </span>
+            </StatRow>
+          )}
+        </div>
+      )}
+
+      <div className="border-separator text-footnote space-y-2 border-t px-4 py-2">
+        <StatRow label="Modal network">
+          <span className="text-label font-medium capitalize">{modalFamily} Logistics</span>
+        </StatRow>
+        {note && (
+          <Card variant="well" className="text-footnote px-3 py-2">
+            <span className="text-label font-semibold">{note.title}</span>
+            <p className="text-label-secondary text-footnote mt-0.5">{note.detail}</p>
+          </Card>
+        )}
+      </div>
+
+      {Boolean(route.stopsResolved?.length) && (
+        <div className="border-separator border-t px-4 py-3">
+          <h3 className="text-subhead text-label-secondary mb-2">
+            Stops ({route.stopsResolved.length})
+          </h3>
+          <div className="space-y-1">
+            {route.stopsResolved.map((stop, i) => (
+              <div key={i} className="text-footnote flex items-center gap-2">
+                <MapPin className="text-label-secondary h-3 w-3 shrink-0" />
+                <span className="flex-1 truncate">
+                  {stop.cityName ?? stop.name ?? `Stop ${i + 1}`}
+                </span>
+                {Boolean(stop.cityPopulation) && (
+                  <span className="text-label-secondary text-footnote tabular-nums">
+                    {Number(stop.cityPopulation).toLocaleString()}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {mayEditRoute && (
+        <div className="border-separator flex items-center justify-between gap-1 border-t px-4 py-2">
+          <RouteActions
+            route={route}
+            editor={editor}
+            onEditPath={onEditPath && (() => onEditPath(routeId))}
+          />
+        </div>
+      )}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <SnapBottomSheet
+        onClose={onClose}
+        peekContent={
+          <div className="flex items-center gap-3">
+            <typeMeta.icon className="text-label-secondary h-5 w-5 shrink-0" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-label text-headline truncate">
+                {route.name ?? `${typeMeta.label} Route`}
+              </h3>
+              <span className="text-label-secondary text-footnote">{typeMeta.label}</span>
+            </div>
+          </div>
+        }
+      >
+        {content}
+      </SnapBottomSheet>
+    );
+  }
+
+  return wrapDesktop(content);
 });

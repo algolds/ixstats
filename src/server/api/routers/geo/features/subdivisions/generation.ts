@@ -6,7 +6,12 @@ import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { clipAndValidatePolygon, COUNTRY_BORDER_SQL } from "~/lib/maps/geo-validation";
 import { generateProvinces } from "~/lib/maps/province-generator";
 import { syncGeographicDemographics } from "~/lib/country-geo/sync";
-import { withMapChange, type RowRef, nationLogContext } from "~/server/modules/maps/map-change-log";
+import {
+  withMapChange,
+  type RowRef,
+  nationLogContext,
+  nationRealmId,
+} from "~/server/modules/maps/map-change-log";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { assertOwnCountry } from "../../core/shared";
 
@@ -75,6 +80,11 @@ export const geoFeaturesSubdivisionsGenerationRouter = createTRPCRouter({
       }
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
+      if (updated > 0) {
+        const realmId = await nationRealmId(ctx.db, input.countryId);
+        await invalidateRealmMap(ctx.db, realmId, { physical: false });
+        broadcastMapUpdate("subdivision", input.countryId, realmId);
+      }
 
       return {
         updated,
@@ -176,7 +186,7 @@ export const geoFeaturesSubdivisionsGenerationRouter = createTRPCRouter({
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
       // The regions are in the map's detail, keyed by the map version
       await invalidateRealmMap(ctx.db, realmId, { physical: false });
-      broadcastMapUpdate("subdivision", input.countryId);
+      broadcastMapUpdate("subdivision", input.countryId, realmId);
       await syncGeographicDemographics(ctx.db, input.countryId);
 
       return { created: counts.created, skipped: counts.skipped, totalCells: rawCells.length };

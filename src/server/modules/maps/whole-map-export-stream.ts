@@ -5,7 +5,7 @@
 import type { PrismaClient } from "@prisma/client";
 import type { Feature, Geometry } from "geojson";
 import { resolveSourceRealmIdForDraft } from "./map-draft-guard";
-import { acquireRenderSlot } from "./render-limits";
+import { acquireExportSlot } from "./render-limits";
 import { summarizeWholeRealmExport, type WholeMapCollectionKind } from "./whole-map-export-summary";
 
 const STREAM_PAGE_SIZE = 500;
@@ -59,12 +59,15 @@ export interface StreamingWholeMapExport {
  * Streams a complete whole-map GeoJSON FeatureCollection in 500-row keyset-paginated DB chunks
  * so large realms (~300 nations, ~3,000 regions, 10k+ features) never buffer the whole JSON in RAM.
  */
+const EXPORT_IDLE_TIMEOUT_MS = 20_000;
+const EXPORT_MAX_DURATION_MS = 90_000;
+
 export async function createWholeRealmGeoJsonStream(
   db: PrismaClient,
   realmId: string
 ): Promise<StreamingWholeMapExport> {
-  // Acquire the concurrency slot BEFORE returning the stream so RenderBusyError yields HTTP 503.
-  const releaseSlot = await acquireRenderSlot();
+  // Acquire an export concurrency slot BEFORE returning the stream so RenderBusyError yields HTTP 503.
+  const releaseSlot = await acquireExportSlot();
   let summary: Awaited<ReturnType<typeof summarizeWholeRealmExport>>;
   let countryRealmId: string;
   try {
@@ -470,25 +473,69 @@ export async function createWholeRealmGeoJsonStream(
   }
 
   const chunks = produce();
+  let finished = false;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  let totalTimer: ReturnType<typeof setTimeout> | null = null;
+  let activeController: ReadableStreamDefaultController<Uint8Array> | null = null;
+
+  const cleanup = () => {
+    if (finished) return;
+    finished = true;
+    if (idleTimer) clearTimeout(idleTimer);
+    if (totalTimer) clearTimeout(totalTimer);
+    idleTimer = null;
+    totalTimer = null;
+    releaseSlot();
+  };
+
+  const abortOnTimeout = (reason: string) => {
+    if (finished) return;
+    cleanup();
+    try {
+      activeController?.error(new Error(reason));
+    } catch {
+      // stream already closed/errored
+    }
+    void chunks.return(undefined);
+  };
+
+  const resetIdleTimer = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (!finished) {
+      idleTimer = setTimeout(() => abortOnTimeout("Export stream idle timeout"), EXPORT_IDLE_TIMEOUT_MS);
+    }
+  };
+
+  totalTimer = setTimeout(() => abortOnTimeout("Export stream duration limit exceeded"), EXPORT_MAX_DURATION_MS);
+  resetIdleTimer();
+
   // pull, not start: the next rows are read only once the client has taken the last ones, so a slow download
   // never queues the whole export in memory
   const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      activeController = controller;
+    },
     async pull(controller) {
+      activeController = controller;
+      if (finished) return;
+      resetIdleTimer();
       try {
         const next = await chunks.next();
+        if (finished) return;
         if (next.done) {
+          cleanup();
           controller.close();
-          releaseSlot();
         } else {
           controller.enqueue(encoder.encode(next.value));
+          resetIdleTimer();
         }
       } catch (err) {
+        cleanup();
         controller.error(err);
-        releaseSlot();
       }
     },
     async cancel() {
-      releaseSlot();
+      cleanup();
       await chunks.return(undefined);
     },
   });

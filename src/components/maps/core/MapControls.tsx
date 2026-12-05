@@ -160,7 +160,7 @@ export function MapControls({
   return (
     <div
       ref={containerRef}
-      className="absolute top-16 left-3 z-10 sm:top-3"
+      className="absolute top-16 left-3 z-10 max-w-[calc(100%-1.5rem)] sm:top-3"
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
@@ -170,7 +170,7 @@ export function MapControls({
         layer="chrome"
         role="toolbar"
         aria-label="Map controls"
-        className="rounded-row flex w-fit items-center gap-0.5 p-1"
+        className="rounded-row flex w-fit max-w-full flex-wrap items-center gap-0.5 p-1"
       >
         <IconButton
           icon={<Layers className="h-4 w-4" />}

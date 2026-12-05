@@ -23,6 +23,16 @@ export function useMapPinInfo(realm?: string) {
   const [isPinToolActive, setIsPinToolActive] = useState(false);
   const [clientResult, setClientResult] = useState<ClientPointQueryResult | null>(null);
 
+  // Clear dropped pin and deactivate pin tool synchronously during render when switching realms
+  // so no stale-realm `getPointInfo` query fires for the old coordinates.
+  const [prevRealm, setPrevRealm] = useState(realm);
+  if (prevRealm !== realm) {
+    setPrevRealm(realm);
+    setIsPinToolActive(false);
+    setPinPosition(null);
+    setClientResult(null);
+  }
+
   // Server-side enrichment query — only fires when pin is placed
   const serverQuery = api.geoCore.getPointInfo.useQuery(
     { lng: pinPosition?.lng ?? 0, lat: pinPosition?.lat ?? 0, realm },
@@ -39,6 +49,12 @@ export function useMapPinInfo(realm?: string) {
   );
 
   const clearPin = useCallback(() => {
+    setPinPosition(null);
+    setClientResult(null);
+  }, []);
+
+  const deactivatePinTool = useCallback(() => {
+    setIsPinToolActive(false);
     setPinPosition(null);
     setClientResult(null);
   }, []);
@@ -61,7 +77,9 @@ export function useMapPinInfo(realm?: string) {
     clientResult,
     serverResult: serverQuery.data ?? null,
     isServerLoading: serverQuery.isLoading && !!pinPosition,
+    serverError: serverQuery.error?.message ?? null,
     dropPin,
     clearPin,
+    deactivatePinTool,
   };
 }

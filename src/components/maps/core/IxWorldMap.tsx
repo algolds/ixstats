@@ -1,5 +1,14 @@
 "use client";
-import { useRef, useEffect, forwardRef, useImperativeHandle, useState, memo, useMemo } from "react";
+import {
+  useRef,
+  useEffect,
+  useEffectEvent,
+  forwardRef,
+  useImperativeHandle,
+  useState,
+  memo,
+  useMemo,
+} from "react";
 import type { FeatureCollection } from "geojson";
 import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
 import { MAP_DEFAULTS, buildBaseStyle, mapHomeCenter } from "~/lib/maps/map-config";
@@ -123,6 +132,7 @@ interface IxWorldMapProps {
   selectedCountryId?: string | null;
   editorInteractionMode?: "select" | "drawing";
   isMeasuring?: boolean;
+  isPinToolActive?: boolean;
   initialCenter?: [number, number];
   initialZoom?: number;
   className?: string;
@@ -182,6 +192,7 @@ const IxWorldMap = memo(
       selectedCountryId,
       editorInteractionMode,
       isMeasuring = false,
+      isPinToolActive = false,
       initialCenter,
       initialZoom,
       className = "",
@@ -209,6 +220,7 @@ const IxWorldMap = memo(
   ) {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<MapLibreMap | null>(null);
+    const [mapInstance, setMapInstance] = useState<MapLibreMap | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
     const [debugError, setDebugError] = useState<string | null>(null);
 
@@ -226,25 +238,41 @@ const IxWorldMap = memo(
     }));
 
     // Theme changes. The map engine already creates (or resets) the map with the current theme, so
-    // only a later change re-applies the style. Declared before the layer hooks so their effects
-    // re-push data after this empties the sources, not before it.
+    // only a later change re-applies the style. Bumps `styleEpoch` once `style.load` settles so
+    // layer, overlay, and selection hooks re-push deterministically after `setStyle`.
     const styledThemeRef = useRef(theme);
+    const projectionModeRef = useRef(projectionMode);
+    useEffect(() => {
+      projectionModeRef.current = projectionMode;
+    }, [projectionMode]);
+    const [styleEpoch, setStyleEpoch] = useState(0);
     useEffect(() => {
       const map = mapRef.current;
       if (!map || !isLoaded || styledThemeRef.current === theme) return;
       styledThemeRef.current = theme;
+      let cancelled = false;
+      const onStyleLoaded = () => {
+        if (!cancelled) setStyleEpoch((e) => e + 1);
+      };
+      map.once("style.load", onStyleLoaded);
       try {
-        const newStyle = buildBaseStyle(theme, projectionMode) as MapLibreStyle;
+        const newStyle = buildBaseStyle(theme, projectionModeRef.current) as MapLibreStyle;
         map.setStyle(newStyle, { diff: true });
       } catch (err) {
+        map.off("style.load", onStyleLoaded);
         console.warn("[IxWorldMap] setStyle error:", err);
       }
+      return () => {
+        cancelled = true;
+        map.off("style.load", onStyleLoaded);
+      };
     }, [theme, isLoaded]);
 
     const mapLook = artMode ? "art" : terrainStyle ? "terrain" : "standard";
+    const worldEditorActive = editorInteractionMode !== undefined;
 
     const { updateDistanceFade } = useWorldMapInteractions({
-      map: mapRef.current,
+      map: mapInstance,
       isLoaded,
       layers,
       geographyFilter,
@@ -252,7 +280,9 @@ const IxWorldMap = memo(
       selectedCountryId,
       editorInteractionMode,
       isMeasuring,
+      isPinToolActive,
       look: mapLook,
+      styleEpoch,
       onCountryClick,
       onCountryHover,
       onMapClick,
@@ -270,7 +300,7 @@ const IxWorldMap = memo(
     );
 
     useWorldMapLayers({
-      map: mapRef.current,
+      map: mapInstance,
       isLoaded,
       layers,
       projectionMode,
@@ -283,13 +313,16 @@ const IxWorldMap = memo(
       tileSource,
       look: mapLook,
       activeStyle,
+      worldEditorActive,
+      styleEpoch,
     });
 
     useRealmMapLayers({
-      map: mapRef.current,
+      map: mapInstance,
       isLoaded,
       layers,
       theme,
+      styleEpoch,
       baseImageUrl,
       rasterRealmId,
       rasterLayers,
@@ -307,7 +340,7 @@ const IxWorldMap = memo(
         ? `${window.location.origin}${withBasePath(rasterTilePath(rasterRealmId, demLayer))}${demQuery}`
         : null;
     useRealmTerrain({
-      map: mapRef.current,
+      map: mapInstance,
       isLoaded,
       demUrl,
       hillshade,
@@ -315,25 +348,27 @@ const IxWorldMap = memo(
       colorRelief: !artMode && !terrainStyle,
       prefs: terrain,
       theme,
+      styleEpoch,
       layers,
     });
 
     useWorldMapOverlayFeatures({
-      map: mapRef.current,
+      map: mapInstance,
       isLoaded,
       capitals,
       overlayFeatures,
-      theme,
+      styleEpoch,
       selectedCountryId,
     });
 
     useWorldMapDataOverlays({
-      map: mapRef.current,
+      map: mapInstance,
       isLoaded,
       overlayFeatures,
       overlayVisibility,
       labelsVisible,
-      theme,
+      styleEpoch,
+      worldEditorActive,
       selectedCountryId,
     });
 
@@ -344,61 +379,61 @@ const IxWorldMap = memo(
     }, [isLoaded, shownRealmId]);
 
     // Initialize a standalone MapLibre instance for the main world map.
+    const initSurface = useEffectEvent((el: HTMLDivElement) => {
+      const handle = acquireSurface("world", {
+        container: el,
+        initialCenter: initialCenter || mapHomeCenter(ixnay),
+        initialZoom: initialZoom ?? MAP_DEFAULTS.zoom,
+        minZoom: MAP_DEFAULTS.minZoom,
+        maxZoom: MAP_DEFAULTS.maxZoom,
+        theme,
+        projectionMode,
+        // The realm the data is of: a map parked with another realm's data starts clean
+        warmKey: tileSource?.realmId,
+        interactive: true,
+        onCreate: (map, maplibregl) => {
+          map.__mlgl = maplibregl;
+          map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+        },
+        onReady: (map, { styleReset }) => {
+          mapRef.current = map;
+          setMapInstance(map);
+          // The base style was put back: its sources are empty, so every layer's data goes in again
+          if (styleReset) forgetLoadedLayers(map);
+
+          // Remove stale zoomend handlers to prevent setData zoom thrashing
+          if (map.__ixZoomHandler) {
+            map.off("zoomend", map.__ixZoomHandler);
+            map.__ixZoomHandler = undefined;
+          }
+
+          // Tooltip popup lives on the persistent instance; reuse across mounts.
+          if (!map.__ixTooltip && map.__mlgl) {
+            map.__ixTooltip = new map.__mlgl.Popup({
+              closeButton: false,
+              closeOnClick: false,
+              className: "ixmap-feature-tooltip",
+              offset: 12,
+              maxWidth: "220px",
+            });
+          }
+          tooltipPopupRef.current = map.__ixTooltip ?? null;
+
+          setIsLoaded(true);
+          onReady?.();
+        },
+      });
+
+      handle.ready.catch((err) => {
+        console.error("[IxWorldMap] init error:", err);
+        setDebugError(`Load error: ${err instanceof Error ? err.message : String(err)}`);
+      });
+      return handle;
+    });
+
     useEffect(() => {
       const el = containerRef.current;
       if (!el) return;
-
-      // Borrow the persistent "world" instance (kept warm across navigation).
-      const init = () => {
-        const handle = acquireSurface("world", {
-          container: el,
-          initialCenter: initialCenter || mapHomeCenter(ixnay),
-          initialZoom: initialZoom ?? MAP_DEFAULTS.zoom,
-          minZoom: MAP_DEFAULTS.minZoom,
-          maxZoom: MAP_DEFAULTS.maxZoom,
-          theme,
-          projectionMode,
-          // The realm the data is of: a map parked with another realm's data starts clean
-          warmKey: tileSource?.realmId,
-          interactive: true,
-          onCreate: (map, maplibregl) => {
-            map.__mlgl = maplibregl;
-            map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
-          },
-          onReady: (map, { styleReset }) => {
-            mapRef.current = map;
-            // The base style was put back: its sources are empty, so every layer's data goes in again
-            if (styleReset) forgetLoadedLayers(map);
-
-            // Remove stale zoomend handlers to prevent setData zoom thrashing
-            if (map.__ixZoomHandler) {
-              map.off("zoomend", map.__ixZoomHandler);
-              map.__ixZoomHandler = undefined;
-            }
-
-            // Tooltip popup lives on the persistent instance; reuse across mounts.
-            if (!map.__ixTooltip) {
-              map.__ixTooltip = new map.__mlgl.Popup({
-                closeButton: false,
-                closeOnClick: false,
-                className: "ixmap-feature-tooltip",
-                offset: 12,
-                maxWidth: "220px",
-              });
-            }
-            tooltipPopupRef.current = map.__ixTooltip;
-
-            setIsLoaded(true);
-            onReady?.();
-          },
-        });
-
-        handle.ready.catch((err) => {
-          console.error("[IxWorldMap] init error:", err);
-          setDebugError(`Load error: ${err instanceof Error ? err.message : String(err)}`);
-        });
-        return handle;
-      };
 
       // A 0×0 container (hidden tab, collapsed panel, unsettled layout) can't host a map yet —
       // wait for it to get a size instead of giving up.
@@ -409,12 +444,12 @@ const IxWorldMap = memo(
         return r.width > 0 && r.height > 0;
       };
       if (hasSize()) {
-        handle = init();
+        handle = initSurface(el);
       } else {
         ro = new ResizeObserver(() => {
           if (handle || !hasSize()) return;
           ro?.disconnect();
-          handle = init();
+          handle = initSurface(el);
         });
         ro.observe(el);
       }
@@ -423,8 +458,8 @@ const IxWorldMap = memo(
         ro?.disconnect();
         handle?.release();
         mapRef.current = null;
+        setMapInstance(null);
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     return (
@@ -467,7 +502,7 @@ const IxWorldMap = memo(
               const data = overlayData?.[def.id];
               if (data === undefined || data === null) return null;
               const props = def.renderProps({
-                map: mapRef.current,
+                map: mapInstance,
                 data,
                 visible: true,
                 onRouteClick: onRouteClick ? (id) => onRouteClick(id) : undefined,

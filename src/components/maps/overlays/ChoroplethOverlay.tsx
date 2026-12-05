@@ -85,7 +85,7 @@ export function ChoroplethOverlay({
     return () => {
       if (!map || !activeRef.current) return;
       try {
-        if (map.getLayer(POLITICAL_LAYER_ID)) restorePoliticalFill(map);
+        restorePoliticalFill(map);
       } catch {
         /* map may be destroyed */
       }

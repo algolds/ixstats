@@ -1,10 +1,184 @@
 import { z } from "zod";
 import { cachedPublicProcedure } from "~/server/api/trpc";
-import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import {
+  assertCountryRealmReadable,
+  realmScopeInput,
+  viewerRealmId,
+} from "~/server/api/trpc/realm-scope";
 import { TRPCError } from "@trpc/server";
 import type { Geometry } from "geojson";
+import { parseCentroidCoords } from "~/server/modules/maps/layer-geometry";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { truncateGeometry } from "~/lib/maps/geojson-compress";
+
+/** Public/editor-safe field projections omitting internal Clerk IDs (`submittedBy`, `reviewedBy`) and moderation notes. */
+const PUBLIC_SUBDIVISION_SELECT = {
+  id: true,
+  countryId: true,
+  name: true,
+  type: true,
+  geometry: true,
+  level: true,
+  population: true,
+  capital: true,
+  capitalCityId: true,
+  areaSqKm: true,
+  color: true,
+  gdpContribution: true,
+  budgetShare: true,
+  governorName: true,
+  governmentType: true,
+  editableByOwner: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  climateProfile: true,
+  elevationProfile: true,
+  waterAccess: true,
+} as const;
+
+const PUBLIC_CITY_SELECT = {
+  id: true,
+  countryId: true,
+  subdivisionId: true,
+  name: true,
+  type: true,
+  coordinates: true,
+  population: true,
+  isNationalCapital: true,
+  isSubdivisionCapital: true,
+  wikiPageTitle: true,
+  wikiSource: true,
+  elevation: true,
+  foundedYear: true,
+  gdpContribution: true,
+  populationShare: true,
+  economyOutput: true,
+  specialization: true,
+  infrastructureLevel: true,
+  isPort: true,
+  mayorName: true,
+  editableByOwner: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  climate: true,
+  waterAccess: true,
+} as const;
+
+const PUBLIC_POI_SELECT = {
+  id: true,
+  countryId: true,
+  subdivisionId: true,
+  name: true,
+  category: true,
+  icon: true,
+  coordinates: true,
+  description: true,
+  wikiPageTitle: true,
+  wikiSource: true,
+  images: true,
+  metadata: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const PUBLIC_STORY_PIN_SELECT = {
+  id: true,
+  countryId: true,
+  subdivisionId: true,
+  title: true,
+  content: true,
+  contentFormat: true,
+  category: true,
+  importance: true,
+  ixTimeYear: true,
+  eraLabel: true,
+  coordinates: true,
+  wikiPageTitle: true,
+  wikiSource: true,
+  photos: true,
+  thumbnailUrl: true,
+  icon: true,
+  metadata: true,
+  storylineId: true,
+  storylineOrder: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const PUBLIC_MAP_LABEL_SELECT = {
+  id: true,
+  countryId: true,
+  realmId: true,
+  text: true,
+  labelType: true,
+  coordinates: true,
+  fontSize: true,
+  color: true,
+  rotation: true,
+  letterSpacing: true,
+  fontWeight: true,
+  fontStyle: true,
+  opacity: true,
+  minZoom: true,
+  maxZoom: true,
+  wikiPageTitle: true,
+  wikiSource: true,
+  metadata: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const PUBLIC_PEAK_SELECT = {
+  id: true,
+  countryId: true,
+  subdivisionId: true,
+  name: true,
+  coordinates: true,
+  elevation: true,
+  prominence: true,
+  wikiPageTitle: true,
+  wikiSource: true,
+  editableByOwner: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const PUBLIC_RIVER_SELECT = {
+  id: true,
+  countryId: true,
+  realmId: true,
+  name: true,
+  geometry: true,
+  lengthKm: true,
+  wikiPageTitle: true,
+  wikiSource: true,
+  editableByOwner: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const PUBLIC_LAKE_SELECT = {
+  id: true,
+  countryId: true,
+  realmId: true,
+  name: true,
+  geometry: true,
+  areaSqKm: true,
+  maxDepthM: true,
+  wikiPageTitle: true,
+  wikiSource: true,
+  editableByOwner: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 export const countryProcedures = {
   getCountryGeometry: cachedPublicProcedure
@@ -31,12 +205,7 @@ export const countryProcedures = {
       if (input.countryId) {
         const realmId = input.realm
           ? await viewerRealmId(ctx, input.realm)
-          : (
-              await ctx.db.country.findUnique({
-                where: { id: input.countryId },
-                select: { realmId: true },
-              })
-            )?.realmId;
+          : await assertCountryRealmReadable(ctx, input.countryId);
         mapLayer = await ctx.db.mapLayer.findFirst({
           where: {
             layerType: "political",
@@ -84,14 +253,8 @@ export const countryProcedures = {
       // A nation without drawn territory has no geometry yet: that is a state, not an error.
       if (!mapLayer) return null;
 
-      const rawC = mapLayer.centroid as
-        [number, number] | { coordinates?: [number, number] } | null;
-      let parsedCentroid: { lng: number; lat: number } | null = null;
-      if (Array.isArray(rawC) && rawC.length >= 2) {
-        parsedCentroid = { lng: rawC[0], lat: rawC[1] };
-      } else if (rawC && "coordinates" in rawC && Array.isArray(rawC.coordinates)) {
-        parsedCentroid = { lng: rawC.coordinates[0], lat: rawC.coordinates[1] };
-      }
+      const parsedCoords = parseCentroidCoords(mapLayer.centroid);
+      const parsedCentroid = parsedCoords ? { lng: parsedCoords[0], lat: parsedCoords[1] } : null;
       const bbox = mapLayer.boundingBox as number[] | null;
 
       return {
@@ -111,43 +274,52 @@ export const countryProcedures = {
   getCountryFeatures: cachedPublicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      await assertCountryRealmReadable(ctx, input.countryId);
       const [subdivisions, cities, pois, storyPins, mapLabels, peaks, namedRivers, namedLakes] =
         await Promise.all([
           ctx.db.subdivision.findMany({
             where: { countryId: input.countryId, status: "approved" },
+            select: PUBLIC_SUBDIVISION_SELECT,
             orderBy: { name: "asc" },
           }),
           ctx.db.city.findMany({
             where: { countryId: input.countryId, status: "approved" },
+            select: PUBLIC_CITY_SELECT,
             orderBy: [{ isNationalCapital: "desc" }, { population: "desc" }],
           }),
           ctx.db.pointOfInterest.findMany({
             where: { countryId: input.countryId, status: "approved" },
+            select: PUBLIC_POI_SELECT,
             orderBy: { name: "asc" },
           }),
           ctx.db.storyPin.findMany({
             where: { countryId: input.countryId, status: "approved" },
+            select: PUBLIC_STORY_PIN_SELECT,
             orderBy: { ixTimeYear: "asc" },
           }),
           ctx.db.mapLabel.findMany({
             where: { countryId: input.countryId, status: "approved" },
+            select: PUBLIC_MAP_LABEL_SELECT,
             orderBy: { text: "asc" },
           }),
           ctx.db.peak
             .findMany({
               where: { countryId: input.countryId, status: "approved" },
+              select: PUBLIC_PEAK_SELECT,
               orderBy: { name: "asc" },
             })
             .catch(() => []),
           ctx.db.namedRiver
             .findMany({
               where: { countryId: input.countryId, status: "approved" },
+              select: PUBLIC_RIVER_SELECT,
               orderBy: { name: "asc" },
             })
             .catch(() => []),
           ctx.db.namedLake
             .findMany({
               where: { countryId: input.countryId, status: "approved" },
+              select: PUBLIC_LAKE_SELECT,
               orderBy: { name: "asc" },
             })
             .catch(() => []),
@@ -227,15 +399,12 @@ export const countryProcedures = {
   getCountryLinkage: cachedPublicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
-      const country = await ctx.db.country.findUnique({
-        where: { id: input.countryId },
-        select: { realmId: true },
-      });
+      const realmId = await assertCountryRealmReadable(ctx, input.countryId);
       const mapLayer = await ctx.db.mapLayer.findFirst({
         where: {
           layerType: "political",
           countryId: input.countryId,
-          ...(country?.realmId ? { realmId: country.realmId } : {}),
+          ...(realmId ? { realmId } : {}),
           isActive: true,
         },
         select: {
@@ -261,18 +430,16 @@ export const countryProcedures = {
   getNeighbors: cachedPublicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
-      const country = await ctx.db.country.findUnique({
-        where: { id: input.countryId },
-        select: { realmId: true },
-      });
+      const realmId = await assertCountryRealmReadable(ctx, input.countryId);
       // Get the country's live map feature (scoped by its own realmId so hidden map_draft copies never match)
       const mapLayer = await ctx.db.mapLayer.findFirst({
         where: {
           layerType: "political",
           countryId: input.countryId,
-          ...(country?.realmId ? { realmId: country.realmId } : {}),
+          ...(realmId ? { realmId } : {}),
           isActive: true,
         },
+        select: { id: true },
       });
 
       if (!mapLayer) {
@@ -281,7 +448,7 @@ export const countryProcedures = {
 
       // Neighbours share an edge. ST_Intersects, not ST_Touches: shapes traced one by one (realm maps) overlap by
       // rounding slivers along a shared border, and ST_Touches is false for any overlap.
-      // Uses pre-computed centroid JSON field instead of ST_Centroid()
+      // Handles both [lng, lat] array centroids and GeoJSON { type: "Point", coordinates: [lng, lat] }.
       try {
         const neighbors = await ctx.db.$queryRawUnsafe<
           Array<{
@@ -293,8 +460,12 @@ export const countryProcedures = {
           }>
         >(
           `SELECT ml2."featureId", ml2."displayName", ml2."countryId",
-                  (ml2.centroid -> 'coordinates' ->> 0)::float AS "centroidLng",
-                  (ml2.centroid -> 'coordinates' ->> 1)::float AS "centroidLat"
+                  CASE WHEN jsonb_typeof(ml2.centroid::jsonb) = 'array'
+                       THEN (ml2.centroid::jsonb ->> 0)::float
+                       ELSE (ml2.centroid::jsonb -> 'coordinates' ->> 0)::float END AS "centroidLng",
+                  CASE WHEN jsonb_typeof(ml2.centroid::jsonb) = 'array'
+                       THEN (ml2.centroid::jsonb ->> 1)::float
+                       ELSE (ml2.centroid::jsonb -> 'coordinates' ->> 1)::float END AS "centroidLat"
            FROM map_layers ml1
            JOIN map_layers ml2 ON ml2."layerType" = 'political'
              AND ml2."isActive" = true

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { api } from "~/trpc/react";
 
 interface UseStoryPinModalStateProps {
@@ -19,27 +19,10 @@ export function useStoryPinModalState({
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   // Fetch full pin data with wiki enrichment
-  const { data, isLoading } = api.geoFeatures.getStoryPinFull.useQuery(
+  const { data, isLoading, error } = api.geoFeatures.getStoryPinFull.useQuery(
     { pinId },
     { staleTime: 5 * 60_000, gcTime: 30 * 60_000 }
   );
-
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
-
-  // Prevent body scroll when modal is open
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, []);
 
   const handleFlyTo = useCallback(() => {
     if (!data?.pin?.coordinates) return;
@@ -60,6 +43,7 @@ export function useStoryPinModalState({
     setLightboxSrc,
     data,
     isLoading,
+    error,
     handleFlyTo,
     handleNavigatePin,
   };

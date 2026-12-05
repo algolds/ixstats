@@ -3,7 +3,6 @@ import type { Feature } from "geojson";
 import type { Map as MapLibreMap, GeoJSONSource } from "maplibre-gl";
 import type { MapOverlayFeatures, OverlayVisibility } from "../IxWorldMap";
 import { registerStoryPinIcons } from "~/lib/maps/story-pin-icons";
-import type { MapTheme } from "~/lib/map-styles/registry";
 import { matchesCountry, setFilteredSourceData, setLayersVisible } from "../utils/map-core-helpers";
 
 interface UseWorldMapDataOverlaysProps {
@@ -12,9 +11,49 @@ interface UseWorldMapDataOverlaysProps {
   overlayFeatures?: MapOverlayFeatures;
   overlayVisibility?: OverlayVisibility;
   labelsVisible?: boolean;
-  theme?: MapTheme;
+  styleEpoch?: number;
+  worldEditorActive?: boolean;
   selectedCountryId?: string | null;
 }
+
+const OVERLAY_NON_LABEL_LAYERS: Record<string, readonly string[]> = {
+  cities: [
+    "overlay-cities-major-circle",
+    "overlay-cities-medium-circle",
+    "overlay-cities-minor-circle",
+  ],
+  pois: [
+    "overlay-pois-circle",
+    "overlay-pois-circle-cluster",
+    "overlay-pois-circle-cluster-count",
+  ],
+  subdivisions: ["overlay-subdivisions-fill", "overlay-subdivisions-stroke"],
+  storyPins: [
+    "story-pins-icon",
+    "story-pins-glow",
+    "story-pins-cluster",
+    "story-pins-cluster-count",
+  ],
+};
+
+const OVERLAY_LABEL_LAYERS: Record<string, readonly string[]> = {
+  cities: [
+    "overlay-cities-major-label",
+    "overlay-cities-medium-label",
+    "overlay-cities-minor-label",
+  ],
+  pois: ["overlay-pois-label"],
+  subdivisions: ["overlay-subdivisions-label"],
+  storyPins: ["story-pins-label"],
+  mapLabels: ["custom-map-labels"],
+};
+
+const BASE_LABEL_LAYERS = [
+  "sovereignty-labels",
+  "ocean-labels",
+  "capitals-label",
+  "capitals-star",
+] as const;
 
 export function useWorldMapDataOverlays({
   map,
@@ -22,21 +61,28 @@ export function useWorldMapDataOverlays({
   overlayFeatures,
   overlayVisibility,
   labelsVisible,
-  theme,
+  styleEpoch = 0,
+  worldEditorActive = false,
   selectedCountryId,
 }: UseWorldMapDataOverlaysProps) {
   // Last feature lists pushed to each source: zoom handlers only re-send data when the
   // filtered list changes, not on every animation frame of a zoom.
   const lastStoryPinsRef = useRef<Feature[] | null>(null);
   const lastMapLabelsRef = useRef<Feature[] | null>(null);
+  const pinsStyleRef = useRef(styleEpoch);
+  const labelsStyleRef = useRef(styleEpoch);
 
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures?.storyPins) return;
 
-    lastStoryPinsRef.current = null;
+    if (pinsStyleRef.current !== styleEpoch) {
+      pinsStyleRef.current = styleEpoch;
+      lastStoryPinsRef.current = null;
+    }
     const rawFeatures = overlayFeatures.storyPins.features || [];
     const focusKey = selectedCountryId || null;
     const focused = focusKey ? rawFeatures.filter((f) => matchesCountry(f, focusKey)) : [];
+    let lastHighZoom: boolean | null = null;
 
     try {
       registerStoryPinIcons(map);
@@ -45,8 +91,11 @@ export function useWorldMapDataOverlays({
     }
 
     const updateStoryPins = () => {
+      const highZoom = map.getZoom() >= 4.0;
+      if (highZoom === lastHighZoom) return;
+      lastHighZoom = highZoom;
       const source = map.getSource("source-story-pins") as GeoJSONSource | undefined;
-      const features = map.getZoom() >= 4.0 ? rawFeatures : focused;
+      const features = highZoom ? rawFeatures : focused;
       setFilteredSourceData(source, features, lastStoryPinsRef);
     };
 
@@ -60,23 +109,29 @@ export function useWorldMapDataOverlays({
     return () => {
       map.off("zoom", updateStoryPins);
     };
-    // oxlint-disable-next-line
-  }, [map, isLoaded, overlayFeatures?.storyPins, selectedCountryId, theme]);
+  }, [map, isLoaded, overlayFeatures?.storyPins, selectedCountryId, styleEpoch]);
 
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures?.mapLabels) return;
 
-    lastMapLabelsRef.current = null;
+    if (labelsStyleRef.current !== styleEpoch) {
+      labelsStyleRef.current = styleEpoch;
+      lastMapLabelsRef.current = null;
+    }
     // A realm's own labels (oceans, seas, regions, continents) draw in the ocean-label layer
     const rawFeatures: Feature[] = (overlayFeatures.mapLabels.features || []).filter(
       (f) => f.properties?.realmLabel !== true
     );
     const focusKey = selectedCountryId || null;
+    let lastZoomBucket = -1;
 
     const updateFilteredLabels = () => {
-      const source = map.getSource("source-map-labels") as GeoJSONSource | undefined;
       const currentZoom = map.getZoom();
+      const bucket = currentZoom < 4.0 ? -2 : Math.floor(currentZoom * 2);
+      if (bucket === lastZoomBucket) return;
+      lastZoomBucket = bucket;
 
+      const source = map.getSource("source-map-labels") as GeoJSONSource | undefined;
       const features = rawFeatures.filter((f) => {
         if (currentZoom >= 4.0) {
           const minZ = f.properties?.minZoom ?? 4;
@@ -100,65 +155,22 @@ export function useWorldMapDataOverlays({
     return () => {
       map.off("zoom", updateFilteredLabels);
     };
-    // oxlint-disable-next-line
-  }, [map, isLoaded, overlayFeatures?.mapLabels, selectedCountryId, theme]);
+  }, [map, isLoaded, overlayFeatures?.mapLabels, selectedCountryId, styleEpoch]);
 
+  // Unified visibility pass combining overlay toggles with the global Labels toggle so neither clobbers the other.
+  // Yields while the World Editor owns shared layer visibility via `useSharedWorldLayerSync`.
   useEffect(() => {
-    if (!map || !isLoaded || !overlayVisibility) return;
+    if (!map || !isLoaded || worldEditorActive) return;
 
-    const overlayLayers = {
-      cities: [
-        "overlay-cities-major-circle",
-        "overlay-cities-major-label",
-        "overlay-cities-medium-circle",
-        "overlay-cities-medium-label",
-        "overlay-cities-minor-circle",
-        "overlay-cities-minor-label",
-      ],
-      pois: [
-        "overlay-pois-circle",
-        "overlay-pois-circle-cluster",
-        "overlay-pois-circle-cluster-count",
-        "overlay-pois-label",
-      ],
-      subdivisions: [
-        "overlay-subdivisions-fill",
-        "overlay-subdivisions-stroke",
-        "overlay-subdivisions-label",
-      ],
-      storyPins: [
-        "story-pins-icon",
-        "story-pins-glow",
-        "story-pins-label",
-        "story-pins-cluster",
-        "story-pins-cluster-count",
-      ],
-      mapLabels: ["custom-map-labels"],
-    };
+    const showLabels = labelsVisible !== false;
+    setLayersVisible(map, [...BASE_LABEL_LAYERS], showLabels);
 
-    for (const [key, layerIds] of Object.entries(overlayLayers)) {
-      setLayersVisible(map, layerIds, overlayVisibility[key]);
+    if (!overlayVisibility) return;
+    for (const [key, layerIds] of Object.entries(OVERLAY_NON_LABEL_LAYERS)) {
+      setLayersVisible(map, [...layerIds], Boolean(overlayVisibility[key]));
     }
-    // oxlint-disable-next-line
-  }, [map, isLoaded, overlayVisibility, theme]);
-
-  useEffect(() => {
-    if (!map || !isLoaded) return;
-
-    const labelLayerIds = [
-      "country-name-labels",
-      "sovereignty-labels",
-      "ocean-labels",
-      "capitals-label",
-      "capitals-star",
-      "overlay-subdivisions-label",
-      "overlay-cities-major-label",
-      "overlay-cities-medium-label",
-      "overlay-cities-minor-label",
-      "overlay-pois-label",
-    ];
-
-    setLayersVisible(map, labelLayerIds, labelsVisible);
-    // oxlint-disable-next-line
-  }, [map, isLoaded, labelsVisible, theme]);
+    for (const [key, layerIds] of Object.entries(OVERLAY_LABEL_LAYERS)) {
+      setLayersVisible(map, [...layerIds], Boolean(overlayVisibility[key]) && showLabels);
+    }
+  }, [map, isLoaded, overlayVisibility, labelsVisible, styleEpoch, worldEditorActive]);
 }

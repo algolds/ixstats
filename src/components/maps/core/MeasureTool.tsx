@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useImperativeHandle } from "react";
-import { Trash as Trash2 } from "iconoir-react";
+import { Ruler, Trash as Trash2 } from "iconoir-react";
 import type { IxWorldMapRef } from "./IxWorldMap";
 import { useMeasureToolState } from "./hooks/useMeasureToolState";
 import { formatArea, formatDistance, type MeasureMode } from "./utils/measure-helpers";
@@ -101,7 +101,7 @@ export const MeasureTool = forwardRef<MeasureToolRef, MeasureToolProps>(function
           className={`min-h-11 sm:min-h-0 ${active ? "bg-tint text-on-tint hover:bg-tint-hover" : ""}`}
           title="Measure distance or area (M)"
         >
-          <Trash2 aria-hidden />
+          <Ruler aria-hidden />
           Measure
         </Button>
       )}

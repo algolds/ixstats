@@ -20,6 +20,8 @@ import {
 import { resolveRateLimitIdentifier } from "~/server/api/trpc/rate-limit-identity";
 import { getColorForFeature } from "./layer-loader";
 import { resolveSourceRealmIdForDraft } from "./map-draft-guard";
+import { onMapInvalidated } from "~/server/shared/map-invalidation";
+import { parseCentroidCoords } from "./layer-geometry";
 import { PromiseCache, RenderBusyError, withRenderSlot } from "./render-limits";
 import {
   composeMapSvg,
@@ -32,6 +34,7 @@ import {
 const MAX_RENDER_PX = 4800;
 const RENDER_CACHE_MAX = 48;
 const RENDER_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const RENDER_CACHE_TTL_MS = 10 * 60_000;
 /** Free-text title, subtitle and attribution are clamped to this many characters. */
 export const MAX_RENDER_TEXT_CHARS = 120;
 const RENDER_RATE_WINDOW_MS = 60_000;
@@ -39,7 +42,7 @@ const RENDER_RATE_MAX_PER_IP = 60;
 
 export { RenderBusyError, withRenderSlot };
 
-const renderLru = new Map<string, RenderedMapOutput>();
+const renderLru = new Map<string, { value: RenderedMapOutput; at: number }>();
 let renderLruBytes = 0;
 const renderInFlight = new Map<string, Promise<RenderedMapOutput>>();
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -87,23 +90,27 @@ export function computeRenderEtag(
 function lruGet(key: string): RenderedMapOutput | undefined {
   const hit = renderLru.get(key);
   if (!hit) return undefined;
+  if (Date.now() - hit.at >= RENDER_CACHE_TTL_MS) {
+    lruDelete(key);
+    return undefined;
+  }
   renderLru.delete(key);
   renderLru.set(key, hit);
-  return hit;
+  return hit.value;
 }
 
 function lruDelete(key: string): void {
   const old = renderLru.get(key);
   if (!old) return;
   renderLru.delete(key);
-  renderLruBytes -= old.body.length;
+  renderLruBytes -= old.value.body.length;
 }
 
 function lruSet(key: string, value: RenderedMapOutput): void {
   lruDelete(key);
   // ponytail: a single output over the byte cap is served but never kept.
   if (value.body.length > RENDER_CACHE_MAX_BYTES) return;
-  renderLru.set(key, value);
+  renderLru.set(key, { value, at: Date.now() });
   renderLruBytes += value.body.length;
   while (renderLru.size > RENDER_CACHE_MAX || renderLruBytes > RENDER_CACHE_MAX_BYTES) {
     const oldest = renderLru.keys().next().value;
@@ -113,11 +120,24 @@ function lruSet(key: string, value: RenderedMapOutput): void {
 }
 
 /** Empties the render output cache and the loaded-scene cache (tests, and after bulk map imports). */
-export function clearRenderCaches(): void {
-  renderLru.clear();
-  renderLruBytes = 0;
+export function clearRenderCaches(realmId?: string | null): void {
+  if (!realmId) {
+    renderLru.clear();
+    renderLruBytes = 0;
+    layerSceneCache.clear();
+    placeSceneCache.clear();
+    return;
+  }
+  const needle = `render-${realmId}-`;
+  for (const key of renderLru.keys()) {
+    if (key.includes(needle)) lruDelete(key);
+  }
   layerSceneCache.clear();
   placeSceneCache.clear();
+}
+
+if (typeof onMapInvalidated === "function") {
+  onMapInvalidated((realmId) => clearRenderCaches(realmId));
 }
 
 /**
@@ -192,12 +212,7 @@ function asGeometry(raw: Prisma.JsonValue | null | undefined): Geometry | null {
   return raw as unknown as Geometry;
 }
 
-function asPointCoords(raw: Prisma.JsonValue | null | undefined): [number, number] | null {
-  if (!Array.isArray(raw) || raw.length < 2) return null;
-  const lng = Number(raw[0]);
-  const lat = Number(raw[1]);
-  return Number.isFinite(lng) && Number.isFinite(lat) ? [lng, lat] : null;
-}
+const asPointCoords = parseCentroidCoords;
 
 /**
  * Wraps a JPEG byte buffer into a clean, standards-compliant single-page PDF 1.4 document
@@ -360,11 +375,13 @@ async function tryLoadBBoxLayersPostgis(
         centroid,
         properties,
         CASE
-          WHEN geom_postgis IS NOT NULL THEN ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom_postgis, ${tolerance}), 5)
+          WHEN geom_postgis IS NOT NULL AND ST_XMax(geom_postgis) - ST_XMin(geom_postgis) <= 180
+            THEN ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom_postgis, ${tolerance}), 5)
           ELSE NULL
         END AS geom_json,
         CASE
-          WHEN geom_postgis IS NULL THEN geometry
+          WHEN geom_postgis IS NULL OR ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180
+            THEN geometry
           ELSE NULL
         END AS geometry
       FROM map_layers
@@ -373,12 +390,13 @@ async function tryLoadBBoxLayersPostgis(
         AND "layerType" = ANY(${layerTypes}::text[])
         AND (
           geom_postgis IS NULL
+          OR ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180
           OR ST_Intersects(geom_postgis, ST_MakeEnvelope(${minX}, ${minY}, ${maxX}, ${maxY}, 4326))
         )
       ORDER BY "layerType" ASC, "featureId" ASC
       LIMIT 50000
     `;
-    if (!Array.isArray(rows) || rows.length === 0) return null;
+    if (!Array.isArray(rows)) return null;
     return rows.map((r) => ({
       layerType: r.layer_type,
       featureId: r.feature_id,

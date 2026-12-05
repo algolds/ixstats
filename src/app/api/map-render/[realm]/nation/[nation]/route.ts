@@ -81,6 +81,9 @@ export async function GET(
       "Content-Type": rendered.contentType,
       "Cache-Control": cacheControl,
       ETag: preEtag,
+      ...(rendered.extension === "svg"
+        ? { "Content-Security-Policy": "default-src 'none'; sandbox" }
+        : {}),
     };
     if (sp.get("download") === "1") {
       const safeNation = nation.replace(/[^a-z0-9-_]/gi, "-");

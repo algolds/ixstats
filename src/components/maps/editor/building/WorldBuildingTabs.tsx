@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CursorPointer, EditPencil } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -74,7 +74,7 @@ export function DrawNationTab({
   onDone,
 }: {
   realm: string | undefined;
-  autoApply?: boolean;
+  autoApply?: boolean | number;
   countries: ReadonlyArray<{ id: string; name: string }>;
   sketchPoints: ReadonlyArray<[number, number]>;
   draft?: NationShapeDraft;
@@ -85,6 +85,7 @@ export function DrawNationTab({
 }) {
   const notify = useNotify();
   const utils = api.useUtils();
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [localForm, setLocalForm] = useState<NationShapeDraft>(INITIAL_BUILDING_DRAFTS.nation);
   const form = draft ?? localForm;
   const setForm = (updater: (prev: NationShapeDraft) => NationShapeDraft) => {
@@ -108,7 +109,12 @@ export function DrawNationTab({
 
   const poly = sketchArea(sketchPoints);
   const submit = () => {
-    if (!poly || !form.name.trim()) return;
+    if (!poly) return;
+    if (!form.name.trim()) {
+      notify.warning("Enter a nation name", "Give the new nation a name in the inspector before creating it.");
+      nameInputRef.current?.focus();
+      return;
+    }
     create.mutate({
       realm,
       name: form.name.trim(),
@@ -138,6 +144,7 @@ export function DrawNationTab({
       />
 
       <Input
+        ref={nameInputRef}
         aria-label="Nation shape name"
         placeholder="Nation name"
         value={form.name}
@@ -194,7 +201,7 @@ export function CoastlineTab({
   onDone,
 }: {
   realm: string | undefined;
-  autoApply?: boolean;
+  autoApply?: boolean | number;
   canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
   initialOperation?: CoastlineOperation;
@@ -493,7 +500,7 @@ export function TerrainAreaTab({
   onDone,
 }: {
   realm: string | undefined;
-  autoApply?: boolean;
+  autoApply?: boolean | number;
   canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
   draft?: TerrainAreaDraft;

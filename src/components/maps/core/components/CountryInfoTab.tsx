@@ -139,7 +139,7 @@ export function CountryInfoTab({
         </WikiLinkButton>
       )}
 
-      {!wikiRichIntro && !wikiSections && !wikiImages && (
+      {!wikiRichIntro && wikiSections.length === 0 && wikiImages.length === 0 && (
         <div className="text-label-secondary text-footnote py-8 text-center">
           No wiki article found for this country.
         </div>

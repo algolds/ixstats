@@ -82,7 +82,12 @@ export function useMapContextArea(o: MapContextOptions) {
   const openCountry = useOpenCountryActions();
 
   const copy = (text: string, done: string) => {
-    navigator.clipboard.writeText(text).then(
+    const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (!clipboard?.writeText) {
+      notify.error("Could not copy", "Clipboard access is unavailable in this browser context.");
+      return;
+    }
+    clipboard.writeText(text).then(
       () => notify.success(done),
       () => notify.error("Could not copy", "The browser blocked clipboard access.")
     );

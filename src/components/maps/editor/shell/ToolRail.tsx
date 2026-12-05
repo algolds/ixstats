@@ -9,10 +9,13 @@ import {
   Droplet,
   EditPencil,
   GitMerge,
+  Globe,
   HexagonPlus,
+  Map as MapIcon,
   MapPin,
   PathArrow,
   Ruler,
+  ScaleFrameEnlarge,
   SeaWaves,
   SelectFace3d,
   Text,
@@ -27,18 +30,28 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { Tooltip } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils/cn";
-import { TOOL_SLOTS, type ToolSlotId, type ToolVariant } from "~/lib/maps/editor/tool-slots";
+import {
+  TOOL_SLOTS,
+  type ToolSlot,
+  type ToolSlotId,
+  type ToolVariant,
+} from "~/lib/maps/editor/tool-slots";
 
 type IconComponent = ComponentType<{ className?: string }>;
 
 const VARIANT_ICONS: Record<ToolVariant, IconComponent> = {
   click: CursorPointer,
   lasso: SelectFace3d,
+  nation: MapIcon,
+  continent: Globe,
+  coastline: SeaWaves,
+  terrain: Triangle,
   reshape: EditPencil,
   split: Cut,
   merge: GitMerge,
   brush: ColorPicker,
   trace: SeaWaves,
+  transform: ScaleFrameEnlarge,
   draw: HexagonPlus,
   city: City,
   place: MapPin,
@@ -57,6 +70,8 @@ export interface ToolVariantOption {
 }
 
 interface ToolRailProps {
+  /** Slots rendered on the rail; defaults to all TOOL_SLOTS */
+  slots?: readonly ToolSlot[];
   active: ToolSlotId | null;
   onSelect: (slot: ToolSlotId) => void;
   enabled: (slot: ToolSlotId) => boolean;
@@ -66,6 +81,8 @@ interface ToolRailProps {
   variantOf: (slot: ToolSlotId) => ToolVariant;
   /** The variants a slot offers right now; two or more open the flyout */
   variantsOf: (slot: ToolSlotId) => readonly ToolVariantOption[];
+  /** Optional per-variant disable reason (e.g. missing Coastline & Terrain power) */
+  variantDisabled?: (variant: ToolVariant) => string | undefined;
   onPickVariant: (slot: ToolSlotId, variant: ToolVariant) => void;
 }
 
@@ -73,12 +90,14 @@ const LONG_PRESS_MS = 400;
 
 /** The six task slots of the editor. Each shows its current variant; a slot with several opens a flyout on right-click or long-press. */
 export function ToolRail({
+  slots = TOOL_SLOTS,
   active,
   onSelect,
   enabled,
   disabledHint,
   variantOf,
   variantsOf,
+  variantDisabled,
   onPickVariant,
 }: ToolRailProps) {
   const [menuSlot, setMenuSlot] = useState<ToolSlotId | null>(null);
@@ -94,7 +113,7 @@ export function ToolRail({
 
   return (
     <>
-      {TOOL_SLOTS.map(({ id, label, shortcut }) => {
+      {slots.map(({ id, label, shortcut }) => {
         const variants = variantsOf(id);
         const current = variantOf(id);
         const currentEntry = variants.find((v) => v.id === current);
@@ -177,14 +196,24 @@ export function ToolRail({
                     <span aria-hidden className="pointer-events-none absolute inset-0" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent side="right" align="start">
-                    {variants.map((v) => (
-                      <DropdownMenuItem key={v.id} onSelect={() => onPickVariant(id, v.id)}>
-                        {v.label}
-                        {v.shortcut && (
-                          <span className="ml-auto pl-4 text-label-secondary">{v.shortcut}</span>
-                        )}
-                      </DropdownMenuItem>
-                    ))}
+                    {variants.map((v) => {
+                      const reason = variantDisabled?.(v.id);
+                      const VIcon = VARIANT_ICONS[v.id];
+                      return (
+                        <DropdownMenuItem
+                          key={v.id}
+                          disabled={Boolean(reason)}
+                          title={reason}
+                          onSelect={() => onPickVariant(id, v.id)}
+                        >
+                          <VIcon className="mr-2 h-3.5 w-3.5 shrink-0" />
+                          <span>{v.label}</span>
+                          {v.shortcut && !reason && (
+                            <span className="ml-auto pl-4 text-label-secondary">{v.shortcut}</span>
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </>

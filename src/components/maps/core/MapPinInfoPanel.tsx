@@ -15,6 +15,8 @@ import { getZoneByColor, isLandBand } from "~/lib/maps/elevation-config";
 import { formatLatLng } from "~/lib/maps/map-view-link";
 import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
+import { useIsMobile } from "~/hooks/useIsMobile";
+import { SnapBottomSheet } from "./SnapBottomSheet";
 
 interface PointInfoServerResult {
   coordinates: { lng: number; lat: number };
@@ -57,6 +59,7 @@ interface MapPinInfoPanelProps {
   clientResult: ClientPointQueryResult | null;
   serverResult: PointInfoServerResult | null;
   isServerLoading: boolean;
+  serverError?: string | null;
   onClose: () => void;
 }
 
@@ -140,8 +143,10 @@ export default function MapPinInfoPanel({
   clientResult,
   serverResult,
   isServerLoading,
+  serverError,
   onClose,
 }: MapPinInfoPanelProps) {
+  const isMobile = useIsMobile();
   const elevation = resolveElevation(serverResult, clientResult?.altitude?.properties);
   const climate = resolveClimate(serverResult, clientResult?.climate?.properties);
   const countryName = resolveCountryName(serverResult, clientResult?.political?.properties);
@@ -203,49 +208,55 @@ export default function MapPinInfoPanel({
         ))}
       </div>
 
+      {serverError && (
+        <div className="border-separator border-t px-4 py-2">
+          <span className="text-destructive text-footnote">
+            Live terrain lookup failed; showing cached map layers.
+          </span>
+        </div>
+      )}
+
       <div className="px-4 py-2 text-center">
-        <span className="text-label-secondary text-footnote">Select another place to move the pin</span>
+        <span className="text-label-secondary text-footnote">
+          Select another place to move the pin
+        </span>
       </div>
     </>
   );
 
-  return (
-    <>
-      {/* Desktop: top-right card */}
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        onTouchStart={(e) => e.stopPropagation()}
-        className="absolute top-3 right-3 z-20 hidden w-72 sm:block"
-      >
-        <FacetMaterial layer="chrome" className="rounded-card">
-          {panelContent}
-        </FacetMaterial>
-      </div>
-
-      {/* Mobile: bottom sheet */}
-      <div
-        className="absolute inset-x-0 bottom-0 z-20 sm:hidden"
-        style={{ animation: "slideInUp 0.25s ease-out" }}
-      >
-        <FacetMaterial layer="chrome" className="rounded-t-card max-h-[50vh] rounded-b-none">
-          <div className="flex justify-center pt-2 pb-1">
-            <div className="bg-separator h-1 w-8 rounded-full" />
+  if (isMobile) {
+    return (
+      <SnapBottomSheet
+        onClose={onClose}
+        peekContent={
+          <div className="flex items-center gap-3">
+            <MapPin className="text-blue h-5 w-5 shrink-0" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-label text-headline truncate">What&apos;s here</h3>
+              <span className="text-label-secondary text-footnote tabular-nums">
+                {formatLatLng(pinPosition.lng, pinPosition.lat)}
+              </span>
+            </div>
           </div>
-          {panelContent}
-        </FacetMaterial>
-      </div>
-
-      <style jsx>{`
-        @keyframes slideInUp {
-          from {
-            transform: translateY(100%);
-          }
-          to {
-            transform: translateY(0);
-          }
         }
-      `}</style>
-    </>
+      >
+        {panelContent}
+      </SnapBottomSheet>
+    );
+  }
+
+  return (
+    <div
+      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      role="complementary"
+      aria-label="Dropped pin details"
+      className="absolute top-0 right-0 z-20 hidden h-full w-96 sm:block"
+    >
+      <FacetMaterial layer="chrome" className="flex h-full flex-col overflow-y-auto rounded-none">
+        {panelContent}
+      </FacetMaterial>
+    </div>
   );
 }

@@ -69,7 +69,7 @@ export async function buildTile(
     : `ST_Transform(${sourceGeometry("$6::int")}, 3857)`;
   const within = flat
     ? `ST_MakeEnvelope($8::float8, $9::float8, $10::float8, $11::float8, 4326)`
-    : `ST_Transform(bounds.env, 4326)`;
+    : `ST_Transform(ST_Intersection(ST_TileEnvelope($1::int, $2::int, $3::int, margin => 0.0625), ST_TileEnvelope(0, 0, 0)), 4326)`;
   const sql = `
     WITH bounds AS (SELECT ST_TileEnvelope($1::int, $2::int, $3::int) AS env),
     rows AS (

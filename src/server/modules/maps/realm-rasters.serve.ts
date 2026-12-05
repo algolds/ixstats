@@ -4,12 +4,13 @@
  * under it and are cached for a year as immutable. Server only.
  */
 import { randomBytes } from "node:crypto";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { RASTER_TILE_SIZE } from "~/lib/maps/raster-tiles";
 import { MERCATOR_MAX_LAT } from "~/lib/maps/realm-map-settings";
 import { PRIVATE_TILE_CACHE, resolveTileRealm } from "./realm-tile-access";
+import { createRenderLimiter, RenderBusyError } from "./render-limits";
 import {
   flatRasterTileFile,
   landDemTileFile,
@@ -20,8 +21,32 @@ import {
 } from "./realm-rasters.storage";
 
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+const SLUG_CACHE = "public, max-age=300";
 
-const notFound = () => new NextResponse(null, { status: 404 });
+const notFound = () =>
+  new NextResponse(null, { status: 404, headers: { "Cache-Control": PRIVATE_TILE_CACHE } });
+
+const rasterComposeLimiter = createRenderLimiter(4, 16);
+const composeInFlight = new Map<string, Promise<Uint8Array | null>>();
+
+function dedupeCompose(key: string, work: () => Promise<Uint8Array | null>): Promise<Uint8Array | null> {
+  const existing = composeInFlight.get(key);
+  if (existing) return existing;
+  const promise = rasterComposeLimiter.run(work).finally(() => {
+    if (composeInFlight.get(key) === promise) composeInFlight.delete(key);
+  });
+  composeInFlight.set(key, promise);
+  return promise;
+}
+
+async function zoomDirExists(dir: string, z: number): Promise<boolean> {
+  try {
+    await access(path.join(dir, String(z)));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export interface RasterRef {
   realm: string;
@@ -83,42 +108,50 @@ export async function composeFlatRasterTile(
 ): Promise<Uint8Array | null> {
   const out = flatRasterTileFile(dir, z, x, y);
   if (!out) return null;
-  const { default: sharp } = await import("sharp");
-  const size = RASTER_TILE_SIZE;
-  const worldPx = size * 2 ** z;
-  const decoded = new Map<number, Promise<Buffer | null>>();
-  const mercatorTile = (ty: number) => {
-    if (!decoded.has(ty)) {
-      const file = rasterTileFile(dir, z, x, ty);
-      decoded.set(
-        ty,
-        (file ? readRasterFile(file) : Promise.resolve(null)).then((bytes) =>
-          bytes ? sharp(bytes).ensureAlpha().raw().toBuffer() : null
-        )
-      );
+  if (!(await zoomDirExists(dir, z))) return null;
+  return dedupeCompose(`flat:${out}:${dem ? 1 : 0}`, async () => {
+    const { default: sharp } = await import("sharp");
+    const size = RASTER_TILE_SIZE;
+    const worldPx = size * 2 ** z;
+    const decoded = new Map<number, Promise<Buffer | null>>();
+    const mercatorTile = (ty: number) => {
+      if (!decoded.has(ty)) {
+        const file = rasterTileFile(dir, z, x, ty);
+        decoded.set(
+          ty,
+          (file ? readRasterFile(file) : Promise.resolve(null)).then((bytes) =>
+            bytes ? sharp(bytes).ensureAlpha().raw().toBuffer() : null
+          )
+        );
+      }
+      return decoded.get(ty)!;
+    };
+    const pixels = Buffer.alloc(size * size * 4);
+    let anySource = false;
+    for (let r = 0; r < size; r++) {
+      // In carrier space a row's Mercator y is its true latitude, in radians
+      const trueLat = Math.PI * (1 - (2 * (y * size + r + 0.5)) / worldPx);
+      const edge = (MERCATOR_MAX_LAT * Math.PI) / 180 - 1e-6;
+      if (Math.abs(trueLat) >= edge && !dem) continue;
+      const lat = Math.max(-edge, Math.min(edge, trueLat));
+      const mercatorY = ((1 - Math.log(Math.tan(Math.PI / 4 + lat / 2)) / Math.PI) / 2) * worldPx;
+      const ty = Math.floor(mercatorY / size);
+      const row = Math.floor(mercatorY) - ty * size;
+      const source = await mercatorTile(ty);
+      if (source) {
+        anySource = true;
+        source.copy(pixels, r * size * 4, row * size * 4, (row + 1) * size * 4);
+      }
     }
-    return decoded.get(ty)!;
-  };
-  const pixels = Buffer.alloc(size * size * 4);
-  for (let r = 0; r < size; r++) {
-    // In carrier space a row's Mercator y is its true latitude, in radians
-    const trueLat = Math.PI * (1 - (2 * (y * size + r + 0.5)) / worldPx);
-    const edge = (MERCATOR_MAX_LAT * Math.PI) / 180 - 1e-6;
-    if (Math.abs(trueLat) >= edge && !dem) continue;
-    const lat = Math.max(-edge, Math.min(edge, trueLat));
-    const mercatorY = ((1 - Math.log(Math.tan(Math.PI / 4 + lat / 2)) / Math.PI) / 2) * worldPx;
-    const ty = Math.floor(mercatorY / size);
-    const row = Math.floor(mercatorY) - ty * size;
-    const source = await mercatorTile(ty);
-    source?.copy(pixels, r * size * 4, row * size * 4, (row + 1) * size * 4);
-  }
-  const bytes = new Uint8Array(
-    await sharp(pixels, { raw: { width: size, height: size, channels: 4 } })
-      .webp(dem ? { lossless: true, effort: 2 } : { quality: 90, alphaQuality: 100, effort: 4 })
-      .toBuffer()
-  );
-  await keepFile(out, bytes);
-  return bytes;
+    if (!anySource) return null;
+    const bytes = new Uint8Array(
+      await sharp(pixels, { raw: { width: size, height: size, channels: 4 } })
+        .webp(dem ? { lossless: true, effort: 2 } : { quality: 90, alphaQuality: 100, effort: 4 })
+        .toBuffer()
+    );
+    await keepFile(out, bytes);
+    return bytes;
+  });
 }
 
 /** Terrarium RGB of 0 m: `R·256 + G + B/256 − 32768` with R = 128. */
@@ -143,23 +176,25 @@ export async function composeLandDemTile(
     (await readRasterFile(source)) ??
     (flat ? await composeFlatRasterTile(dir, z, x, y, true) : null);
   if (!bytes) return null;
-  const { default: sharp } = await import("sharp");
-  const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += info.channels) {
-    // Below sea level: R < 128 (whole metres under 32768)
-    if (data[i]! < SEA_LEVEL_RGB[0]) {
-      data[i] = SEA_LEVEL_RGB[0];
-      data[i + 1] = SEA_LEVEL_RGB[1];
-      data[i + 2] = SEA_LEVEL_RGB[2];
+  return dedupeCompose(`land:${out}`, async () => {
+    const { default: sharp } = await import("sharp");
+    const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < data.length; i += info.channels) {
+      // Below sea level: R < 128 (whole metres under 32768)
+      if (data[i]! < SEA_LEVEL_RGB[0]) {
+        data[i] = SEA_LEVEL_RGB[0];
+        data[i + 1] = SEA_LEVEL_RGB[1];
+        data[i + 2] = SEA_LEVEL_RGB[2];
+      }
     }
-  }
-  const land = new Uint8Array(
-    await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
-      .webp({ lossless: true, effort: 2 })
-      .toBuffer()
-  );
-  await keepFile(out, land);
-  return land;
+    const land = new Uint8Array(
+      await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
+        .webp({ lossless: true, effort: 2 })
+        .toBuffer()
+    );
+    await keepFile(out, land);
+    return land;
+  });
 }
 
 /**
@@ -180,12 +215,12 @@ export async function serveRealmRaster(
     previewToken?: string | null;
   } = {}
 ): Promise<NextResponse> {
-  const dir = rasterVersionDir(ref.realm, ref.layer, ref.version);
-  const file = dir && pick(dir);
-  if (!dir || !file) return notFound();
   try {
-    const access = (await resolveTileRealm(ref.realm, previewToken))?.access ?? null;
-    if (!access) return notFound();
+    const target = await resolveTileRealm(ref.realm, previewToken);
+    if (!target) return notFound();
+    const dir = rasterVersionDir(target.id, ref.layer, ref.version);
+    const file = dir && pick(dir);
+    if (!dir || !file) return notFound();
     const found = await readRasterFile(file);
     const exists = found === null && (await rasterVersionExists(dir));
     const bytes =
@@ -193,15 +228,27 @@ export async function serveRealmRaster(
       (exists && compose ? await compose(dir) : null) ??
       (exists && transparentWhenMissing ? await transparentRasterTile() : null);
     if (!bytes) return notFound();
+    const cacheControl =
+      target.access !== "public"
+        ? PRIVATE_TILE_CACHE
+        : ref.realm === target.id
+          ? IMMUTABLE_CACHE
+          : SLUG_CACHE;
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "image/webp",
-        "Cache-Control": access === "public" ? IMMUTABLE_CACHE : PRIVATE_TILE_CACHE,
+        "Cache-Control": cacheControl,
       },
     });
   } catch (err) {
+    if (err instanceof RenderBusyError) {
+      return new NextResponse(null, {
+        status: 503,
+        headers: { "Retry-After": String(err.retryAfterSec), "Cache-Control": "no-store" },
+      });
+    }
     console.error(`[map-rasters] ${ref.realm}/${ref.layer}/${ref.version} failed`, err);
-    return new NextResponse(null, { status: 500 });
+    return new NextResponse(null, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 }
 

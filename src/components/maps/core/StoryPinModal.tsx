@@ -314,7 +314,25 @@ export const StoryPinModal = memo(function StoryPinModal({
     );
   }
 
-  if (!state.data?.pin) return null;
+  if (!state.data?.pin) {
+    return (
+      <Sheet open onOpenChange={handleOpenChange}>
+        <SheetContent size="wide" className="p-8">
+          <SheetTitle className="text-title-3">
+            {state.error ? "Could not load story" : "Story pin not found"}
+          </SheetTitle>
+          <p className="text-label-secondary text-body mt-2">
+            {state.error
+              ? "There was a problem loading this story pin. Please try again."
+              : "This story pin may have been removed or is unavailable."}
+          </p>
+          <Button variant="outline" size="sm" onClick={onClose} className="mt-4">
+            Close
+          </Button>
+        </SheetContent>
+      </Sheet>
+    );
+  }
   const view = getStoryPinView(state.data.pin, state.data);
 
   const { pin, wikiEnrichment, relatedPins, photos, wikiImages, wikiUrl } = view;

@@ -77,12 +77,6 @@ function climateInfo(climate: PointLayer | undefined, key: ClimateKey | null) {
   };
 }
 
-/** The realm's climate key, read only when the point has a climate zone to name. */
-async function realmClimateKey(db: PrismaClient, realmId: string): Promise<ClimateKey | null> {
-  const realm = await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } });
-  return parseRealmMapSettings(realm?.settings).climateKey ?? null;
-}
-
 /** The approved subdivision containing the point, or null (also when PostGIS data is not there yet). */
 async function findSubdivisionAt(db: PrismaClient, countryId: string, lng: number, lat: number) {
   try {
@@ -119,48 +113,57 @@ export const pointQueryProcedures = {
     )
     .query(async ({ ctx, input }) => {
       try {
-        // Query the viewed realm's altitude, climate, and political layers at this point
+        // Query the viewed realm's altitude, climate, and political layers + settings once in parallel
         const realmId = await viewerRealmId(ctx, input.realm);
-        const layerResults = await withPointQueryTimeout(ctx.db, (tx) =>
-          tx.$queryRawUnsafe<
-            Array<{
-              layerType: string;
-              featureId: string;
-              displayName: string | null;
-              properties: Record<string, unknown>;
-              countryId: string | null;
-            }>
-          >(
-            `SELECT "layerType", "featureId", "displayName", properties, "countryId"
-           FROM map_layers
-           WHERE "isActive" = true
-             AND geom_postgis IS NOT NULL
-             AND "layerType" IN ('altitudes', 'climate', 'political')
-             AND "worldId" = $3
-             AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($1, $2), 4326))`,
-            input.lng,
-            input.lat,
-            realmId
-          )
-        );
+        const [layerResults, realmRow] = await Promise.all([
+          withPointQueryTimeout(ctx.db, (tx) =>
+            tx.$queryRawUnsafe<
+              Array<{
+                layerType: string;
+                featureId: string;
+                displayName: string | null;
+                properties: Record<string, unknown>;
+                countryId: string | null;
+              }>
+            >(
+              `SELECT "layerType", "featureId", "displayName", properties, "countryId"
+             FROM map_layers
+             WHERE "isActive" = true
+               AND geom_postgis IS NOT NULL
+               AND "layerType" IN ('altitudes', 'climate', 'political')
+               AND "worldId" = $3
+               AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($1, $2), 4326))`,
+              input.lng,
+              input.lat,
+              realmId
+            )
+          ),
+          ctx.db.realm.findUnique({ where: { id: realmId }, select: { settings: true } }),
+        ]);
 
+        const mapSettings = parseRealmMapSettings(realmRow?.settings);
         const political = layerResults.find((r) => r.layerType === "political");
         const climate = layerResults.find((r) => r.layerType === "climate");
-        const climateKey = climate ? await realmClimateKey(ctx.db, realmId) : null;
+        const climateKey = climate ? (mapSettings.climateKey ?? null) : null;
 
-        let subdivision = null;
-        let countryInfo = null;
-        if (political?.countryId) {
-          countryInfo = await ctx.db.country.findUnique({
-            where: { id: political.countryId },
-            select: { id: true, name: true, slug: true, flag: true },
-          });
-          subdivision = await findSubdivisionAt(ctx.db, political.countryId, input.lng, input.lat);
-        }
-
-        const height = await realmDemElevation(ctx.db, realmId, input.lng, input.lat).catch(
-          () => null
-        );
+        const [countryInfo, subdivision, height] = await Promise.all([
+          political?.countryId
+            ? ctx.db.country.findUnique({
+                where: { id: political.countryId },
+                select: { id: true, name: true, slug: true, flag: true },
+              })
+            : Promise.resolve(null),
+          political?.countryId
+            ? findSubdivisionAt(ctx.db, political.countryId, input.lng, input.lat)
+            : Promise.resolve(null),
+          realmDemElevation(
+            ctx.db,
+            realmId,
+            input.lng,
+            input.lat,
+            realmRow?.settings ?? null
+          ).catch(() => null),
+        ]);
         return {
           coordinates: { lng: input.lng, lat: input.lat },
           elevation: elevationInfo(layerResults.find((r) => r.layerType === "altitudes")),

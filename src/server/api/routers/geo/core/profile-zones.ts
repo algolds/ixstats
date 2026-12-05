@@ -97,6 +97,7 @@ export async function countryZoneFills(
     const layers = await db.mapLayer.findMany({
       where: { layerType, isActive: true, realmId: country.realmId },
       select: LAYER_SELECT,
+      take: 50_000,
     });
     return overlappingFills(layers, bbox);
   }

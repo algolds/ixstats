@@ -13,7 +13,7 @@
  * - Facet Design System aesthetics: violet-cyan gradient arcs, frosted glass column pillars
  */
 
-import { useEffect, useRef, useMemo, useCallback } from "react";
+import { useEffect, useRef, useMemo, useCallback, useState } from "react";
 import { isFlatMap } from "~/lib/maps/flat-map-adapter";
 import type { Map as MapLibreMap, IControl as MapLibreControl } from "maplibre-gl";
 import type { Layer } from "@deck.gl/core";
@@ -226,6 +226,8 @@ export function DeckTransportOverlay({
     buildDeckLayersRef.current = buildDeckLayers;
   });
 
+  const [adapterAttached, setAdapterAttached] = useState(false);
+
   // 5. Mount & Lifecycle management (mounted once per map instance)
   useEffect(() => {
     if (!map) return;
@@ -237,6 +239,7 @@ export function DeckTransportOverlay({
       const adapter = adapterRef.current;
       if (!adapter) return;
       adapterRef.current = null;
+      setAdapterAttached(false);
       try {
         map.removeControl(adapter);
         adapter.finalize();
@@ -255,6 +258,7 @@ export function DeckTransportOverlay({
         const adapter = new DeckMapLibreAdapter({ interleaved: false, layers: [] });
         map.addControl(adapter);
         adapterRef.current = adapter;
+        setAdapterAttached(true);
         pushLayers();
       }
     };
@@ -296,7 +300,7 @@ export function DeckTransportOverlay({
 
   // 7. Animation Clock Loop for dynamic GPU trips (requestAnimationFrame capped at ~40 FPS)
   useEffect(() => {
-    if (!map || !visible || !enableGpuTrips || trips.length === 0) {
+    if (!map || !adapterAttached || !visible || !enableGpuTrips || trips.length === 0) {
       if (animFrameRef.current) {
         cancelAnimationFrame(animFrameRef.current);
         animFrameRef.current = 0;
@@ -335,7 +339,7 @@ export function DeckTransportOverlay({
         animFrameRef.current = 0;
       }
     };
-  }, [map, visible, enableGpuTrips, trips.length, speedMultiplier]);
+  }, [map, adapterAttached, visible, enableGpuTrips, trips.length, speedMultiplier]);
 
   return null;
 }

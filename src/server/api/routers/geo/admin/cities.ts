@@ -44,7 +44,7 @@ export const geoAdminCitiesRouter = createTRPCRouter({
     .input(
       z.object({
         countryId: z.string(),
-        cities: z.array(cityImportRowSchema),
+        cities: z.array(cityImportRowSchema).max(500),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -122,7 +122,7 @@ export const geoAdminCitiesRouter = createTRPCRouter({
     .input(
       z.object({
         countryId: z.string(),
-        svgContent: z.string().min(1),
+        svgContent: z.string().min(1).max(15_000_000),
         citiesLayerId: z.string().optional(),
         capitalLayerId: z.string().optional(),
         cityNameLayerId: z.string().optional(),

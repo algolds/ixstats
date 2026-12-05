@@ -77,7 +77,8 @@ export function applyVectorTiles(map: MapLibreMap, layer: TiledLayer, url: strin
     if (vector.tiles?.[0] !== url) vector.setTiles([url]);
     return;
   }
-  const order = map.getStyle().layers;
+  const order = map.getStyle()?.layers;
+  if (!order) return;
   const specs = order.filter((l) => "source" in l && l.source === sourceId);
   const last = specs.length ? order.indexOf(specs[specs.length - 1]!) : -1;
   const beforeId = last >= 0 ? order[last + 1]?.id : undefined;

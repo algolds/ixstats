@@ -190,7 +190,6 @@ function syncPoliticalHover(
 
   if (!feature || nextId === null) {
     transientMapStore.setHoveredFeatureId(null);
-    transientMapStore.setCursorCoords(null);
     onCountryHover?.(null);
     setCursor("");
     return;
@@ -202,7 +201,6 @@ function syncPoliticalHover(
   transientMapStore.setHoveredFeatureId(
     (props?._countryId as string) || (props?._id as string) || String(nextId)
   );
-  if (e.lngLat) transientMapStore.setCursorCoords([e.lngLat.lng, e.lngLat.lat]);
   onCountryHover?.(toCountry(props));
 }
 

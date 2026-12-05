@@ -6,12 +6,14 @@ import {
   addMeasureLayers,
   bindMeasureInteractions,
   buildMeasureFeatures,
+  hasMeasureLayers,
   measurePerimeterKm,
   measureTotalKm,
   removeMeasureLayers,
   type MeasureMode,
 } from "../utils/measure-helpers";
 import { sphericalRingAreaSqKm } from "~/lib/maps/planet";
+import { guardReentry, isOverlayKeyBlocked } from "~/components/maps/shared/overlay-primitives";
 
 type Coord = [number, number];
 
@@ -42,9 +44,21 @@ export function useMeasureToolState({
   // oxlint-disable-next-line
   activeRef.current = active;
 
+  const onActiveChangeRef = useRef(onActiveChange);
+  useEffect(() => {
+    onActiveChangeRef.current = onActiveChange;
+  }, [onActiveChange]);
+
   useEffect(() => {
     onActiveChange?.(active);
   }, [active, onActiveChange]);
+
+  // Reset parent measuring state if MeasureTool unmounts while active (e.g. entering World Editor).
+  useEffect(() => {
+    return () => {
+      if (activeRef.current) onActiveChangeRef.current?.(false);
+    };
+  }, []);
 
   const updateMapLayers = useCallback(
     (pts: Coord[]) => {
@@ -81,19 +95,29 @@ export function useMeasureToolState({
     setActive(false);
   }, [clearPoints, removeLayers]);
 
-  // Set up map sources/layers when activated
+  // Set up map sources/layers when activated and re-mount across style swaps
   useEffect(() => {
     const map = mapRef.current?.getMap();
-    if (!map) return;
+    if (!map || !active) return;
 
-    if (active) {
+    const mountInitial = () => {
+      if (!map.getStyle()) return;
       addMeasureLayers(map);
       // A measurement started at a point (startAt) has its first point before the layers exist
       updateMapLayers(pointsRef.current);
-    }
+    };
+
+    const ensureMountedOnStyle = guardReentry(() => {
+      if (!map.getStyle() || hasMeasureLayers(map)) return;
+      mountInitial();
+    });
+
+    mountInitial();
+    map.on("styledata", ensureMountedOnStyle);
 
     return () => {
-      if (map.getStyle() && !active) removeLayers();
+      map.off("styledata", ensureMountedOnStyle);
+      if (map.getStyle()) removeLayers();
     };
   }, [active, mapRef, removeLayers, updateMapLayers]);
 
@@ -124,8 +148,7 @@ export function useMeasureToolState({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (isOverlayKeyBlocked(e)) return;
       // Leave browser/OS shortcuts (Ctrl/Cmd+M minimises on macOS) alone.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 

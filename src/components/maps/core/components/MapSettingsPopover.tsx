@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Settings, Magnet } from "iconoir-react";
 import { Popover, PopoverTrigger, PopoverContent } from "~/components/ui/popover";
 import { Button } from "~/components/ui/button";
@@ -12,6 +12,7 @@ import {
   setSnapEnabled,
   getSnapTolerance,
   setSnapTolerance,
+  subscribeEditorPrefs,
 } from "~/lib/maps/editor-prefs";
 import { MapViewSettings } from "./MapViewSettings";
 
@@ -33,6 +34,14 @@ export function MapSettingsPopover({
 }: MapSettingsPopoverProps) {
   const [snapEnabled, setSnapEnabledState] = useState(getSnapEnabled);
   const [snapTol, setSnapTolState] = useState(getSnapTolerance);
+  useEffect(
+    () =>
+      subscribeEditorPrefs(() => {
+        setSnapEnabledState(getSnapEnabled());
+        setSnapTolState(getSnapTolerance());
+      }),
+    []
+  );
   const showView = !!projectionMode && !!onProjectionChange;
 
   return (

@@ -3,6 +3,7 @@ import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/se
 import { withMapChange, nationRealmId } from "~/server/modules/maps/map-change-log";
 import { GEO_FEATURE_INVALIDATE_KEYS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { ActivityGenerator } from "~/lib/activity";
 import {
   validatePointContainment,
@@ -113,7 +114,8 @@ export const geoFeaturesPoisRouter = createTRPCRouter({
       }
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
-      broadcastMapUpdate("poi", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("poi", input.countryId, realmId);
 
       if (poi.category === "resource") {
         await syncResourcePoolModifiers(ctx.db, input.countryId);
@@ -199,7 +201,8 @@ export const geoFeaturesPoisRouter = createTRPCRouter({
       );
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
-      broadcastMapUpdate("poi", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("poi", input.countryId, realmId);
 
       if (poi.category === "resource" || updated.category === "resource") {
         await syncResourcePoolModifiers(ctx.db, input.countryId);
@@ -244,7 +247,8 @@ export const geoFeaturesPoisRouter = createTRPCRouter({
         })
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
-      broadcastMapUpdate("poi", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("poi", input.countryId, realmId);
 
       if (poi.category === "resource") {
         await syncResourcePoolModifiers(ctx.db, input.countryId);

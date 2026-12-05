@@ -42,6 +42,8 @@ export interface EditorKeyState {
   vertexEditDirty: boolean;
   /** True while a world sketch or Transform overlay owns pointer/keys on the map. */
   isSketching?: boolean;
+  /** Closes an open non-sketching world-building panel (e.g. Trace image) on Escape. */
+  closeBuildingTool?: () => boolean;
 }
 
 type StateRef = { readonly current: EditorKeyState };
@@ -69,6 +71,7 @@ function handleSlotKey(e: KeyboardEvent, k: EditorKeyState, mod: boolean) {
 
 function handleEscape(k: EditorKeyState) {
   const ed = k.editor;
+  if (k.closeBuildingTool?.()) return;
   if (ed.mode === "import-provinces") {
     k.importer.reset();
     ed.setMode("view");

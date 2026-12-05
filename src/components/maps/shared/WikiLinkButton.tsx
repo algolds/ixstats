@@ -5,12 +5,15 @@ import { toRouterPath } from "~/lib/base-path";
 import { Button } from "~/components/ui/button";
 
 /**
- * In-app wiki pages (WikiOS paths) open via `Link`; anything else opens in a new tab. `Link` adds the base path
- * itself, so a path that arrives with it (`/projects/ixstates/wiki/X`) is handed over without it (`toRouterPath`).
+ * In-app wiki pages (WikiOS relative paths like `/wiki/X` or `/projects/ixstates/wiki/X`) open via `Link`;
+ * external `http(s)` URLs open in a new tab; protocol-relative (`//`, `/\`) or non-http schemes are rejected.
  */
-const isInternalWikiUrl = (url: string) => url.startsWith("/") || url.includes("/wiki/");
+export const isInternalWikiUrl = (url: string) =>
+  url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\");
 
-/** Plain wiki link: `Link` for in-app pages, a new-tab anchor otherwise. */
+export const isSafeExternalWikiUrl = (url: string) => /^https?:\/\//i.test(url.trim());
+
+/** Plain wiki link: `Link` for in-app pages, a new-tab anchor for safe http(s) URLs, or plain text otherwise. */
 export function WikiAnchor({
   href,
   className,
@@ -20,11 +23,17 @@ export function WikiAnchor({
   className?: string;
   children: ReactNode;
 }) {
-  return isInternalWikiUrl(href) ? (
-    <Link href={toRouterPath(href)} className={className}>
-      {children}
-    </Link>
-  ) : (
+  if (isInternalWikiUrl(href)) {
+    return (
+      <Link href={toRouterPath(href)} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  if (!isSafeExternalWikiUrl(href)) {
+    return <span className={className}>{children}</span>;
+  }
+  return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
       {children}
     </a>
@@ -38,16 +47,20 @@ export function WikiLinkButton({
   children,
   ...buttonProps
 }: ComponentProps<typeof Button> & { url: string; externalIcon?: boolean }) {
+  if (isInternalWikiUrl(url)) {
+    return (
+      <Button asChild {...buttonProps}>
+        <Link href={toRouterPath(url)}>{children}</Link>
+      </Button>
+    );
+  }
+  if (!isSafeExternalWikiUrl(url)) return null;
   return (
     <Button asChild {...buttonProps}>
-      {isInternalWikiUrl(url) ? (
-        <Link href={toRouterPath(url)}>{children}</Link>
-      ) : (
-        <a href={url} target="_blank" rel="noopener noreferrer">
-          {children}
-          {externalIcon && <ExternalLink aria-hidden />}
-        </a>
-      )}
+      <a href={url} target="_blank" rel="noopener noreferrer">
+        {children}
+        {externalIcon && <ExternalLink aria-hidden />}
+      </a>
     </Button>
   );
 }

@@ -7,25 +7,21 @@ import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlaySt
 import type { ToolSlotId } from "~/lib/maps/editor/tool-slots";
 import { FloatingDock } from "./FloatingDock";
 import { LassoOptions, RulerReadout, SnapOptions, SplitRegionOptions } from "./ToolOptionsDock";
-import { DraftBar, ShapeOptions } from "./ShapeDock";
+import { DraftBar } from "./ShapeDock";
 
 interface EditorDockSlotProps {
   state: MapEditorOverlayReturnState;
   isWorldMode: boolean;
   editorMap: MapLibreMap | null;
   activeSlot: ToolSlotId | null;
-  brush: { radius: number; targetId: string | null };
-  onBrushChange: (updater: (prev: { radius: number; targetId: string | null }) => { radius: number; targetId: string | null }) => void;
 }
 
-/** Floating bottom dock composing active tool options and the shape draft bar. */
+/** Slim floating bottom canvas HUD: quick readouts, Snap/Grid, and the shape draft commit bar. */
 export function EditorDockSlot({
   state,
   isWorldMode,
   editorMap,
   activeSlot,
-  brush,
-  onBrushChange,
 }: EditorDockSlotProps) {
   const { editor, borderState, borderActions, activeEditorMode } = state;
   const inShape = activeEditorMode === "border_edit" && !!borderState.featureId;
@@ -58,17 +54,6 @@ export function EditorDockSlot({
           onSplit={() => {
             if (selectedRegionId) void editor.executeSplitSubdivision(selectedRegionId);
           }}
-        />
-      )}
-      {inShape && (
-        <ShapeOptions
-          state={borderState}
-          actions={borderActions}
-          brushRadius={brush.radius}
-          onBrushRadius={(radius) => onBrushChange((prev) => ({ ...prev, radius }))}
-          brushTargetId={brush.targetId}
-          onBrushTarget={(targetId) => onBrushChange((prev) => ({ ...prev, targetId }))}
-          sharedEdgesLocked={!isWorldMode}
         />
       )}
       {snaps && (

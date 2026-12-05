@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PrismaClient } from "@prisma/client";
 import { cachedStaticProcedure } from "~/server/api/trpc";
+import { assertCountryRealmReadable } from "~/server/api/trpc/realm-scope";
 import { TRPCError } from "@trpc/server";
 import {
   buildGeoProfile,
@@ -12,7 +13,22 @@ import {
 } from "~/lib/maps/geo-analytics";
 import { kmPerDegree, kmPerDegreeLng, scaleDistanceToRadius } from "~/lib/maps/planet";
 import { parseRealmMapSettings, realmRadiusKm } from "~/lib/maps/realm-map-settings";
+import { parseCentroidCoords } from "~/server/modules/maps/layer-geometry";
 import { buildClimateZones, buildElevationZones, countryZoneFills } from "./profile-zones";
+
+/**
+ * Unwraps antimeridian-crossing country geometry into clean split pieces (matching tile-render.ts),
+ * so PostGIS spatial intersections, borders, and perimeters stay consistent across ±180°.
+ */
+const UNWRAPPED_COUNTRY_GEOM = `CASE
+  WHEN ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180 AND geometry IS NOT NULL
+    THEN ST_CollectionExtract(
+      (SELECT ST_Collect(CASE WHEN ST_XMax(d.geom) - ST_XMin(d.geom) > 180
+          THEN ST_WrapX(ST_ShiftLongitude(d.geom), 180, -360) ELSE d.geom END)
+        FROM ST_Dump(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326), 3)) d),
+      3)
+  ELSE geom_postgis
+END`;
 
 /**
  * $1 country: how many of the realm's rivers or lakes touch the country and their summed length/area inside it.
@@ -24,13 +40,14 @@ function clippedLayerSql(layerType: "rivers" | "lakes") {
   const [measure, perUnit] = layerType === "rivers" ? ["ST_Length", "1000"] : ["ST_Area", "1e6"];
   return `
     WITH c AS MATERIALIZED (
-      SELECT "realmId", geom_postgis FROM "Country" WHERE id = $1 AND geom_postgis IS NOT NULL
+      SELECT "realmId", (${UNWRAPPED_COUNTRY_GEOM}) AS geom FROM "Country"
+      WHERE id = $1 AND geom_postgis IS NOT NULL
     ),
-    parts AS MATERIALIZED (SELECT ST_Subdivide(c.geom_postgis, 256) AS g FROM c),
+    parts AS MATERIALIZED (SELECT ST_Subdivide(c.geom, 256) AS g FROM c WHERE c.geom IS NOT NULL),
     cand AS MATERIALIZED (
       SELECT ml.id, ml.geom_postgis AS g
         FROM c JOIN map_layers ml ON ml."layerType" = '${layerType}' AND ml."isActive" = true
-         AND ml."worldId" = c."realmId" AND ml.geom_postgis && c.geom_postgis
+         AND ml."worldId" = c."realmId" AND ml.geom_postgis && c.geom
     )
     SELECT COUNT(DISTINCT cand.id)::int AS count,
       COALESCE(SUM(${measure}((CASE WHEN ST_CoveredBy(cand.g, parts.g) THEN cand.g
@@ -73,9 +90,13 @@ async function loadHydrography(db: PrismaClient, countryId: string) {
  * border they share. The `&&` test lets the GiST index on `geom_postgis` prune the realm's features first.
  */
 const NEIGHBOURS_SQL = `
-  WITH c AS MATERIALIZED (
-    SELECT id, "realmId", geom_postgis, ST_Boundary(geom_postgis) AS edge
-      FROM "Country" WHERE id = $1 AND geom_postgis IS NOT NULL
+  WITH c_raw AS MATERIALIZED (
+    SELECT id, "realmId", (${UNWRAPPED_COUNTRY_GEOM}) AS geom
+      FROM "Country"
+     WHERE id = $1 AND geom_postgis IS NOT NULL
+  ),
+  c AS MATERIALIZED (
+    SELECT id, "realmId", geom, ST_Boundary(geom) AS edge FROM c_raw WHERE geom IS NOT NULL
   )
   SELECT DISTINCT ON (c2.id)
     c2.id, c2.name, c2.slug,
@@ -83,13 +104,13 @@ const NEIGHBOURS_SQL = `
     FROM c
     JOIN map_layers ml ON ml."layerType" = 'political' AND ml."isActive" = true
      AND ml."worldId" = c."realmId" AND ml."countryId" IS NOT NULL AND ml."countryId" != c.id
-     AND ml.geom_postgis && c.geom_postgis
+     AND ml.geom_postgis && c.geom
     JOIN "Country" c2 ON c2.id = ml."countryId" AND c2."realmId" = c."realmId"
-   WHERE ST_Intersects(ml.geom_postgis, c.geom_postgis)
+   WHERE ST_Intersects(ml.geom_postgis, c.geom)
    ORDER BY c2.id, shared_border_km DESC`;
 
 const PERIMETER_SQL = `
-  SELECT ST_Perimeter(geom_postgis::geography) / 1000 AS perimeter_km
+  SELECT ST_Perimeter((${UNWRAPPED_COUNTRY_GEOM})::geography) / 1000 AS perimeter_km
     FROM "Country" WHERE id = $1 AND geom_postgis IS NOT NULL`;
 
 /**
@@ -171,6 +192,7 @@ export const geoProfileProcedures = {
   getCountryGeoProfile: cachedStaticProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      await assertCountryRealmReadable(ctx, input.countryId);
       const country = await ctx.db.country.findUnique({
         where: { id: input.countryId },
         select: {
@@ -189,7 +211,7 @@ export const geoProfileProcedures = {
         throw new TRPCError({ code: "NOT_FOUND", message: "Country not found" });
       }
 
-      const centroid = country.centroid as [number, number] | null;
+      const centroid = parseCentroidCoords(country.centroid);
       const bbox = country.boundingBox as [number, number, number, number] | null;
 
       if (!country.geometry || !centroid) {
@@ -249,9 +271,9 @@ export const geoProfileProcedures = {
       );
       const centroidLat = centroid[1] ?? 0;
       const nsSpanKm = bbox ? Math.abs(bbox[3] - bbox[1]) * kmPerDegree(radiusKm) : 0;
-      const ewSpanKm = bbox
-        ? Math.abs(bbox[2] - bbox[0]) * kmPerDegreeLng(centroidLat, radiusKm)
-        : 0;
+      const rawEwDeg = bbox ? Math.abs(bbox[2] - bbox[0]) : 0;
+      const ewDeg = rawEwDeg > 180 ? 360 - rawEwDeg : rawEwDeg;
+      const ewSpanKm = bbox ? ewDeg * kmPerDegreeLng(centroidLat, radiusKm) : 0;
 
       return {
         countryId: country.id,

@@ -62,8 +62,12 @@ export function createRenderLimiter(maxActive: number, maxQueued: number): Rende
 
 // ponytail: one 8 GB server, so 2 concurrent renders and 8 waiting is the ceiling; raise only with more RAM.
 export const renderLimiter = createRenderLimiter(2, 8);
+/** Separate limiter for streaming GeoJSON exports so stalled downloads never starve map renders. */
+export const exportLimiter = createRenderLimiter(3, 8);
+/** Bounds concurrent on-demand PostGIS vector tile builds to protect the PostgreSQL connection pool. */
+export const tileRenderLimiter = createRenderLimiter(6, 24);
 
-/** Runs a heavy render/export under the global concurrency limit. */
+/** Runs a heavy render under the global concurrency limit. */
 export function withRenderSlot<T>(task: () => Promise<T>): Promise<T> {
   return renderLimiter.run(task);
 }
@@ -71,6 +75,16 @@ export function withRenderSlot<T>(task: () => Promise<T>): Promise<T> {
 /** Acquires a render slot for streaming responses; caller must invoke the returned release fn when done/cancelled. */
 export function acquireRenderSlot(): Promise<() => void> {
   return renderLimiter.acquire();
+}
+
+/** Acquires an export stream slot isolated from image/PDF renders. */
+export function acquireExportSlot(): Promise<() => void> {
+  return exportLimiter.acquire();
+}
+
+/** Runs an on-demand PostGIS vector tile build under the bounded tile semaphore. */
+export function withTileRenderSlot<T>(task: () => Promise<T>): Promise<T> {
+  return tileRenderLimiter.run(task);
 }
 
 /** Insertion-ordered cache of promises: dedupes in-flight loads, expires after `ttlMs`, keeps at most `max` entries. */

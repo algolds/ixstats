@@ -51,30 +51,25 @@ interface UseEditorTransformOptions {
   map: MapLibreMap | null | undefined;
   realm: string | undefined;
   canEditCoastline?: boolean;
-  sheetOpen: boolean;
   draft: TransformDraft;
   onDraftChange: (next: TransformDraft) => void;
-  onOpenOptions: () => void;
-  onCloseSheet: () => void;
   onClearSketch: () => void;
+  onCancel?: () => void;
   onMapChanged: () => void;
 }
 
 /**
- * Manages Step 4 on-map Transform state: selected nations, live ghost + handles via
- * `useTransformOverlay`, local undo stack, live number fields in `TransformBar`, and applying the
- * transform via `geoEditor.transformArea`.
+ * Manages on-map Transform state: selected nations, live ghost + handles via `useTransformOverlay`,
+ * local undo stack, live number fields in `TransformBar`, and applying via `geoEditor.transformArea`.
  */
 export function useEditorTransform({
   map,
   realm,
   canEditCoastline = true,
-  sheetOpen,
   draft,
   onDraftChange,
-  onOpenOptions,
-  onCloseSheet,
   onClearSketch,
+  onCancel,
   onMapChanged,
 }: UseEditorTransformOptions) {
   const notify = useNotify();
@@ -83,7 +78,7 @@ export function useEditorTransform({
   const [past, setPast] = useState<TransformDraft[]>([]);
   const [liveChannel] = useState(createLiveChannel);
 
-  const active = transforming && !sheetOpen;
+  const active = transforming;
   const visible = transforming;
   const { layers } = useDecodedMapLayers({ layers: POLITICAL_ONLY, realm, enabled: visible });
   const political = layers?.political;
@@ -118,9 +113,11 @@ export function useEditorTransform({
     onDraftChange(prev);
   };
 
-  const start = () => {
+  const start = (preselectFeatureId?: string | null) => {
     onClearSketch();
-    onCloseSheet();
+    if (preselectFeatureId && draft.selected.length === 0) {
+      onDraftChange({ ...draft, selected: [preselectFeatureId] });
+    }
     setTransforming(true);
   };
 
@@ -128,6 +125,7 @@ export function useEditorTransform({
     setTransforming(false);
     setPast([]);
     liveChannel.emit(null);
+    onCancel?.();
   };
 
   const stepBack = () => {
@@ -195,7 +193,6 @@ export function useEditorTransform({
       onDraftChange={onDraftChange}
       onUndo={undo}
       onReset={reset}
-      onOptions={onOpenOptions}
       onApply={apply}
       onCancel={cancel}
     />

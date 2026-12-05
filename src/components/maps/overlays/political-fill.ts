@@ -4,6 +4,20 @@ import { matchExpression } from "~/lib/maps/match-expression";
 export const POLITICAL_LAYER_ID = "fill-political";
 const ORIGINAL_FILL_COLOR: ExpressionSpecification = ["coalesce", ["get", "_fillColor"], "#e8e5da"];
 
+const savedBaseFill = new WeakMap<MapLibreMap, ExpressionSpecification | string>();
+const overlayFillActive = new WeakSet<MapLibreMap>();
+
+/** Updates the base political fill expression; defers painting if a choropleth/risk overlay currently owns the fill. */
+export function applyPoliticalBaseFill(
+  map: MapLibreMap,
+  fill: ExpressionSpecification | string
+): void {
+  savedBaseFill.set(map, fill);
+  if (!overlayFillActive.has(map) && map.getLayer(POLITICAL_LAYER_ID)) {
+    map.setPaintProperty(POLITICAL_LAYER_ID, "fill-color", fill);
+  }
+}
+
 export type ColorStops = [number, string][];
 
 const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
@@ -35,6 +49,14 @@ export function interpolateColor(value: number, stops: ColorStops): string {
  */
 export function colorPoliticalFill(map: MapLibreMap, colors: [id: string, color: string][]) {
   if (colors.length === 0) return false;
+  if (!overlayFillActive.has(map) && !savedBaseFill.has(map) && map.getLayer(POLITICAL_LAYER_ID)) {
+    const current = map.getPaintProperty(POLITICAL_LAYER_ID, "fill-color") as
+      | ExpressionSpecification
+      | string
+      | undefined;
+    if (current) savedBaseFill.set(map, current);
+  }
+  overlayFillActive.add(map);
   map.setPaintProperty(
     POLITICAL_LAYER_ID,
     "fill-color",
@@ -44,5 +66,8 @@ export function colorPoliticalFill(map: MapLibreMap, colors: [id: string, color:
 }
 
 export function restorePoliticalFill(map: MapLibreMap) {
-  map.setPaintProperty(POLITICAL_LAYER_ID, "fill-color", ORIGINAL_FILL_COLOR);
+  overlayFillActive.delete(map);
+  if (!map.getLayer(POLITICAL_LAYER_ID)) return;
+  const restore = savedBaseFill.get(map) ?? ORIGINAL_FILL_COLOR;
+  map.setPaintProperty(POLITICAL_LAYER_ID, "fill-color", restore);
 }

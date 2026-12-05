@@ -38,7 +38,6 @@ import type {
   OverlayPluginDefinition,
   OverlayRenderCtx,
   OverlayRow,
-  TRPCUtils,
 } from "./overlay-types";
 
 // Lazy overlay components (mirrors the original IxWorldMap lazy imports so the
@@ -260,11 +259,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: TrendingUp,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) =>
-      utils.geoCore.getRegionalChoropleth.fetch({
-        metric: "gdpPerCapita",
-        groupBy: "country",
-      }),
     component: ChoroplethOverlay,
     renderProps: choroplethRenderProps("wealth", "wealth"),
     legend: WEALTH_LEGEND,
@@ -275,11 +269,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: Users,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) =>
-      utils.geoCore.getRegionalChoropleth.fetch({
-        metric: "population",
-        groupBy: "country",
-      }),
     component: ChoroplethOverlay,
     renderProps: choroplethRenderProps("population", "population"),
     legend: POPULATION_LEGEND,
@@ -290,7 +279,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: AlertTriangle,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) => utils.geoCore.getCrisisRiskMap.fetch({}),
     component: RiskHeatmapOverlay,
     renderProps: ({ map, data, visible }: OverlayRenderCtx) => {
       if (!data) return null;
@@ -315,10 +303,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "analytics",
     icon: Network,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) =>
-      utils.geoCore.getGeopoliticalOverlay
-        .fetch()
-        .then((d) => ({ relations: d.relations, conflicts: d.conflicts })),
     component: GeopoliticalOverlay,
     renderProps: ({ map, data, visible }: OverlayRenderCtx) => {
       if (!data) return null;
@@ -341,7 +325,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "analytics",
     icon: Truck,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) => utils.transport.getAllRoutesGeoJSON.fetch({}),
     component: TransportOverlay,
     renderProps: ({ map, data, visible, onRouteClick }: OverlayRenderCtx) => {
       if (!data) return null;
@@ -363,11 +346,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: Activity,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) =>
-      utils.geoCore.getRegionalChoropleth.fetch({
-        metric: "gdpPerCapita",
-        groupBy: "country",
-      }),
     component: ChoroplethOverlay,
     renderProps: choroplethRenderProps("wealth", "economicTier"),
     legend: ECONOMIC_TIER_LEGEND,
@@ -378,11 +356,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: Gauge,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) =>
-      utils.geoCore.getRegionalChoropleth.fetch({
-        metric: "vitality",
-        groupBy: "country",
-      }),
     component: ChoroplethOverlay,
     renderProps: choroplethRenderProps("wealth", "vitality"),
     legend: VITALITY_LEGEND,
@@ -393,11 +366,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: Heart,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) =>
-      utils.geoCore.getRegionalChoropleth.fetch({
-        metric: "health",
-        groupBy: "country",
-      }),
     component: ChoroplethOverlay,
     renderProps: choroplethRenderProps("neutral", "health"),
     legend: HEALTH_LEGEND,
@@ -408,11 +376,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: Scale,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) =>
-      utils.geoCore.getRegionalChoropleth.fetch({
-        metric: "tradeBalance",
-        groupBy: "country",
-      }),
     component: ChoroplethOverlay,
     renderProps: choroplethRenderProps("neutral", "tradeBalance"),
     legend: TRADE_BALANCE_LEGEND,
@@ -423,7 +386,6 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
     category: "fill",
     icon: Flame,
     defaultVisible: false,
-    dataFetcher: (utils: TRPCUtils) => utils.geoCore.getCanonDensity.fetch(),
     component: ChoroplethOverlay,
     renderProps: choroplethRenderProps("canon", "canonDensity"),
     legend: CANON_DENSITY_LEGEND,

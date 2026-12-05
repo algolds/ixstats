@@ -121,19 +121,23 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
   // its own request.
   const bucket: MapLayerBucket = getMapZoomBucket(zoom) === 2 ? 2 : 1;
 
-  // Extra (non-critical) layers the user has switched on this session, e.g. climate. The set
-  // only grows: switching a layer off hides it on the map but keeps its data, so switching it
-  // back on is instant and never re-sends the GeoJSON to the map worker.
-  const [requestedExtraLayers, setRequestedExtraLayers] = useState<MapLayerType[]>([]);
+  // Extra (non-critical) layers the user has switched on this session, e.g. climate or icecaps.
+  // Scoped by `realm` so switching realms does not eagerly download the previous realm's extra layers.
+  const [extraByRealm, setExtraByRealm] = useState<{ realm?: string; layers: MapLayerType[] }>({
+    realm,
+    layers: [],
+  });
+  const requestedExtraLayers = extraByRealm.realm === realm ? extraByRealm.layers : [];
   useEffect(() => {
+    const current = extraByRealm.realm === realm ? extraByRealm.layers : [];
     const missing = [...visibleLayers].filter(
       (layer) =>
-        !CRITICAL_LAYERS.includes(layer) &&
-        !isTiledLayer(layer) &&
-        !requestedExtraLayers.includes(layer)
+        !CRITICAL_LAYERS.includes(layer) && !isTiledLayer(layer) && !current.includes(layer)
     );
-    if (missing.length > 0) setRequestedExtraLayers((prev) => [...prev, ...missing]);
-  }, [visibleLayers, requestedExtraLayers]);
+    if (extraByRealm.realm !== realm || missing.length > 0) {
+      setExtraByRealm({ realm, layers: [...current, ...missing] });
+    }
+  }, [realm, visibleLayers, extraByRealm]);
 
   // Phase 1: the first-paint layers, from the versioned layer route
   const critical = useDecodedMapLayers({ layers: CRITICAL_LAYERS, realm, bucket });
@@ -161,13 +165,21 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
   );
   const markers = useKeptForRealm(markersAtVersion, realmId);
 
-  // Cities and subdivisions draw from zoom 4: fetch them once the viewer first passes zoom 3, so
-  // they are there in time and the globe view never downloads them. Latched: zooming back out
-  // keeps them.
-  const [wantDetail, setWantDetail] = useState(false);
+  // Cities and subdivisions draw from zoom 4: fetch them once the viewer first passes zoom 3 in
+  // the current realm, so they are there in time and the globe view never downloads them.
+  const [detailRealm, setDetailRealm] = useState<{ realm?: string; want: boolean }>({
+    realm,
+    want: (zoom ?? 0) >= DETAIL_FETCH_ZOOM,
+  });
+  const wantDetail =
+    (detailRealm.realm === realm && detailRealm.want) || (zoom ?? 0) >= DETAIL_FETCH_ZOOM;
   useEffect(() => {
-    if ((zoom ?? 0) >= DETAIL_FETCH_ZOOM) setWantDetail(true);
-  }, [zoom]);
+    if (detailRealm.realm !== realm) {
+      setDetailRealm({ realm, want: (zoom ?? 0) >= DETAIL_FETCH_ZOOM });
+    } else if (!detailRealm.want && (zoom ?? 0) >= DETAIL_FETCH_ZOOM) {
+      setDetailRealm({ realm, want: true });
+    }
+  }, [realm, zoom, detailRealm]);
   const { data: detailAtVersion } = api.geoCore.getMapBundleDetail.useQuery(
     { realm, version },
     { ...MAP_QUERY_OPTIONS, enabled: wantDetail && version !== undefined }

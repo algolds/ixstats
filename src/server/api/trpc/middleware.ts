@@ -569,10 +569,15 @@ function realmAwareCacheMiddleware(config: keyof typeof cacheConfigs) {
     ) {
       return next();
     }
+    const entityScoped =
+      typeof rawInput === "object" &&
+      rawInput !== null &&
+      ("countryId" in rawInput || "pinId" in rawInput);
     const realmKey = cacheRealmKey({
       activeRealmId: ctx.user?.country?.realmId ?? undefined,
       realmSlug: scope.success ? scope.data.realm : undefined,
       userId: ctx.auth?.userId ?? undefined,
+      entityScoped,
     });
     const cacheFactory = createCacheMiddlewareFactory(cacheConfigs[config]);
     return cacheFactory({ ctx, path, type, input: rawInput, next, realmKey });

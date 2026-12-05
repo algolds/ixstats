@@ -18,6 +18,11 @@ export function useHistoricalMapLayers(
   realm: string | undefined
 ) {
   const [historicalIxTime, setHistoricalIxTime] = useState<number | null>(null);
+  const [prevRealm, setPrevRealm] = useState(realm);
+  if (prevRealm !== realm) {
+    setPrevRealm(realm);
+    setHistoricalIxTime(null);
+  }
   const clock = useTimelineClock(realm);
 
   const { data: historicalPolitical } = api.geoCore.getWorldMapAsOf.useQuery(

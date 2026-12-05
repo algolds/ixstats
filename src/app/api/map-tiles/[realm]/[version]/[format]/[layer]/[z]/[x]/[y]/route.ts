@@ -10,6 +10,7 @@ import {
   type TileRealm,
 } from "~/server/modules/maps/realm-tile-access";
 import { getTile } from "~/server/modules/maps/tile-cache";
+import { RenderBusyError, withTileRenderSlot } from "~/server/modules/maps/render-limits";
 
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 // A slug can be renamed or given to another realm, so a slug-addressed URL names no fixed content
@@ -82,7 +83,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<Ti
     const tile = await getTile(
       [target.id, physicalVersion, tileLayerKey(key.layer, key.flat), zn, xn, yn],
       {
-        render: () => buildTile(db, target.id, key.layer, zn, xn, yn, key.flat),
+        render: () => withTileRenderSlot(() => buildTile(db, target.id, key.layer, zn, xn, yn, key.flat)),
         currentVersion: () => currentPhysicalVersion(target.id),
       }
     );
@@ -97,6 +98,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<Ti
       },
     });
   } catch (err) {
+    if (err instanceof RenderBusyError) {
+      return new NextResponse(null, {
+        status: 503,
+        headers: { "Retry-After": String(err.retryAfterSec), "Cache-Control": "no-store" },
+      });
+    }
     console.error(`[map-tiles] ${realm}/${version}/${format}/${layer}/${z}/${x}/${y} failed`, err);
     return failure(500);
   }

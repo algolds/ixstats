@@ -21,7 +21,7 @@
  * When running on maps.ixwiki.com, renders full-screen (standalone mode).
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import nextDynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { MapContainer } from "~/components/maps/core/MapContainer";
@@ -79,7 +79,11 @@ export default function WorldMapPage() {
   const latParam = searchParams.get("lat");
   const lngParam = searchParams.get("lng");
   const zoomParam = searchParams.get("zoom");
-  const initialZoom = zoomParam ? parseFloat(zoomParam) : undefined;
+  const initialZoom = useMemo(() => {
+    if (!zoomParam) return undefined;
+    const parsed = parseFloat(zoomParam);
+    return Number.isFinite(parsed) ? Math.max(0, Math.min(22, parsed)) : undefined;
+  }, [zoomParam]);
   const angle = (name: string) => {
     const value = parseFloat(searchParams.get(name) ?? "");
     return Number.isFinite(value) ? value : undefined;
@@ -90,7 +94,7 @@ export default function WorldMapPage() {
     return !isNaN(lng) && !isNaN(lat) ? ([lng, lat] as [number, number]) : undefined;
   }, [latParam, lngParam]);
 
-  const layerParam = searchParams.get("layer") as MapLayerType | null;
+  const layerParam = searchParams.get("layer");
   const layersParam = searchParams.get("layers");
   const styleParam = searchParams.get("style") || undefined;
 
@@ -98,10 +102,15 @@ export default function WorldMapPage() {
 
   const realm = searchParams.get("realm") || undefined;
   const previewToken = searchParams.get("preview") || undefined;
-  // Seed the preview token synchronously before tRPC queries fire so initial draft-preview requests authenticate cleanly.
+  // Seed the preview token synchronously before tRPC queries fire so initial draft-preview requests authenticate cleanly,
+  // and clear it on unmount so preview tokens never leak across later non-preview map views.
   if (typeof window !== "undefined") {
     setMapPreviewToken(previewToken ?? null);
   }
+  useEffect(() => {
+    setMapPreviewToken(previewToken ?? null);
+    return () => setMapPreviewToken(null);
+  }, [previewToken]);
   const [mapInstance, setMapInstance] = useState<import("maplibre-gl").Map | null>(null);
 
   const { data: styleMeta } = api.geoEditor.listMapStyles.useQuery(
@@ -119,12 +128,16 @@ export default function WorldMapPage() {
     return pickRealmStyle(styleMeta.styles, styleParam, styleMeta.defaultStyleId);
   }, [styleMeta, styleParam]);
 
-  const initialLayers = useMemo(() => {
+  const initialLayers = useMemo<MapLayerType[] | undefined>(() => {
     if (layersParam) {
-      return ["background", ...layersParam.split(",").filter(Boolean)] as MapLayerType[];
+      const valid = layersParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s): s is MapLayerType => VALID_MAP_LAYERS.has(s));
+      return valid.length > 0 ? ["background", ...valid] : undefined;
     }
-    if (layerParam) {
-      return ["background", "political", layerParam] as MapLayerType[];
+    if (layerParam && VALID_MAP_LAYERS.has(layerParam)) {
+      return ["background", "political", layerParam as MapLayerType];
     }
     if (!activeStyle) return undefined;
     return styleLayersToMapLayerTypes(activeStyle.layers);

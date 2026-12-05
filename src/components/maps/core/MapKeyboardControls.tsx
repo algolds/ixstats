@@ -25,6 +25,7 @@ import { FacetMaterial } from "~/components/ui/facet";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { IxWorldMapRef } from "./IxWorldMap";
 import { MAP_DEFAULTS, type ProjectionMode } from "~/lib/maps/map-config";
+import { isOverlayKeyBlocked } from "~/components/maps/shared/overlay-primitives";
 
 interface MapKeyboardControlsProps {
   mapRef: React.RefObject<IxWorldMapRef | null>;
@@ -101,7 +102,7 @@ export function MapKeyboardControls({
 
   const handleKey = useCallback(
     (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isOverlayKeyBlocked(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest?.(OWN_KEYS_SELECTOR)) return;
 

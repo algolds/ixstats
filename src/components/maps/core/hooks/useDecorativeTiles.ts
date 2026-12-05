@@ -6,6 +6,7 @@ import {
   tileUrlTemplate,
   type TileSource,
 } from "~/lib/maps/decorative-tiles";
+import { guardReentry } from "~/components/maps/shared/overlay-primitives";
 
 /**
  * Draw the decorative layers (altitudes, rivers, lakes) from the realm's vector tiles once its map version is
@@ -23,11 +24,11 @@ export function useDecorativeTiles(
   const version = source?.version;
   useEffect(() => {
     if (!map || !isLoaded || realmId === undefined || version === undefined) return;
-    const apply = () => {
+    const apply = guardReentry(() => {
       for (const layer of TILED_LAYERS) {
         applyVectorTiles(map, layer, tileUrlTemplate({ realmId, version }, layer, flat));
       }
-    };
+    });
     apply();
     map.on("styledata", apply);
     return () => {

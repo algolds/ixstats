@@ -3,6 +3,7 @@ import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/se
 import { withMapChange, type RowRef, nationLogContext } from "~/server/modules/maps/map-change-log";
 import { GEO_FEATURE_INVALIDATE_KEYS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import {
   validatePointContainment,
   checkPointCollision,
@@ -112,7 +113,8 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
       if (input.isNationalCapital) {
         await invalidateCache(["geoCore.getCapitalCities"]);
       }
-      broadcastMapUpdate("city", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("city", input.countryId, realmId);
 
       if (city.subdivisionId) {
         await syncGeographicDemographics(ctx.db, input.countryId, city.subdivisionId);
@@ -206,7 +208,8 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
       );
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
-      broadcastMapUpdate("city", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("city", input.countryId, realmId);
 
       if (updated.subdivisionId) {
         await syncGeographicDemographics(ctx.db, input.countryId, updated.subdivisionId);
@@ -254,7 +257,8 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
       if (wasCapital) {
         await invalidateCache(["geoCore.getCapitalCities"]);
       }
-      broadcastMapUpdate("city", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("city", input.countryId, realmId);
 
       if (city.subdivisionId) {
         await syncGeographicDemographics(ctx.db, input.countryId, city.subdivisionId);

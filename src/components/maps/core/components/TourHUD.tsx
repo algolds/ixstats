@@ -79,21 +79,26 @@ export function TourHUD({
   currentStepData,
   totalSteps,
 }: TourHUDProps) {
+  const isVisible = tourState !== "idle" && tourState !== "completed" && Boolean(currentStepData);
   const { stats, statsLoading, isWikiLoading, condensedIntro, capital } = useTourStepData(
-    currentStepData?.name
+    isVisible ? currentStepData?.name : undefined
   );
-  const isVisible = tourState !== "idle" && tourState !== "completed" && currentStepData;
-  if (!isVisible || !currentStepData) return null;
 
   const quickStats = [
     { icon: MapPin, label: "Capital", value: capital || "–" },
     { icon: Users, label: "Population", value: formatPopulation(stats?.population) },
-    { icon: TrendingUp, label: "GDP (total)", value: formatCurrency(stats?.totalGdp ?? 0) },
+    {
+      icon: TrendingUp,
+      label: "GDP (total)",
+      value: stats?.totalGdp != null ? formatCurrency(stats.totalGdp) : "–",
+    },
   ];
 
   return (
-    <AnimatePresence>
+    <AnimatePresence mode="wait">
+      {isVisible && currentStepData && (
       <motion.div
+        key={currentStepData.name}
         initial={{ opacity: 0, y: 16, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.95 }}
@@ -205,6 +210,7 @@ export function TourHUD({
           </div>
         </FacetMaterial>
       </motion.div>
+      )}
     </AnimatePresence>
   );
 }

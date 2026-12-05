@@ -1,5 +1,26 @@
+import type { Prisma } from "@prisma/client";
 import type { Geometry } from "geojson";
 import { polygonAreaSqKm, ringAreaSqKm } from "~/lib/maps/planet";
+
+/** Extracts finite `[lng, lat]` from either a raw `[lng, lat]` array or a GeoJSON `{ coordinates }` point object. */
+export function parseCentroidCoords(
+  raw: Prisma.JsonValue | null | undefined
+): [number, number] | null {
+  if (Array.isArray(raw) && raw.length >= 2) {
+    const lng = Number(raw[0]);
+    const lat = Number(raw[1]);
+    return Number.isFinite(lng) && Number.isFinite(lat) ? [lng, lat] : null;
+  }
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && "coordinates" in raw) {
+    const coords = raw.coordinates;
+    if (Array.isArray(coords) && coords.length >= 2) {
+      const lng = Number(coords[0]);
+      const lat = Number(coords[1]);
+      return Number.isFinite(lng) && Number.isFinite(lat) ? [lng, lat] : null;
+    }
+  }
+  return null;
+}
 
 /** A ring closed if needed, or null when it has too few points to enclose anything. */
 function closedRing(ring: [number, number][]): [number, number][] | null {

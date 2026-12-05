@@ -29,7 +29,7 @@ interface TransformBarProps {
   onDraftChange: (next: TransformDraft) => void;
   onUndo: () => void;
   onReset: () => void;
-  onOptions: () => void;
+  onOptions?: () => void;
   onApply: () => void;
   onCancel: () => void;
 }
@@ -171,7 +171,7 @@ export function TransformBar({
       )}
       {!outOfBounds && overlapName && !draft.allowOverlap && (
         <span role="alert" className="text-caption-1 text-destructive">
-          Overlaps {overlapName}. Move away or allow overlap in Options…
+          Overlaps {overlapName}. Move away or allow overlap in the inspector.
         </span>
       )}
 
@@ -182,9 +182,11 @@ export function TransformBar({
         <Button variant="ghost" size="xs" disabled={isIdentity} onClick={onReset}>
           Reset
         </Button>
-        <Button variant="secondary" size="xs" onClick={onOptions}>
-          Options…
-        </Button>
+        {onOptions && (
+          <Button variant="secondary" size="xs" onClick={onOptions}>
+            Options…
+          </Button>
+        )}
         <Button variant="default" size="xs" disabled={!canApply} onClick={onApply}>
           {isPending ? "Applying…" : "Apply"}
         </Button>

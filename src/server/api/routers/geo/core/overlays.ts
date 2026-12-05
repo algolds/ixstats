@@ -5,11 +5,10 @@ import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { computeCrisisRiskFactors } from "~/lib/maps/geo-analytics";
 import {
   deriveNationalHealthScore,
-  deriveNetTradeBalance,
   type HealthInput,
 } from "~/lib/maps/overlay-metrics";
 import { parseAffectedCountries } from "~/lib/maps/crisis-affected-countries";
-import { percentileRanks } from "~/server/modules/maps/layer-geometry";
+import { parseCentroidCoords, percentileRanks } from "~/server/modules/maps/layer-geometry";
 
 /**
  * Weighted canon sources used by the Canon Density overlay. Each source is
@@ -98,10 +97,17 @@ export const overlayProcedures = {
         },
       });
 
-      // Derive trade balance from bilateral trade rows when requested.
+      // Derive trade balance from bilateral trade rows scoped to this realm in O(trades).
       const tradeBalanceMap = new Map<string, number>();
-      if (input.metric === "tradeBalance") {
+      if (input.metric === "tradeBalance" && countries.length > 0) {
+        const realmCountryIds = countries.map((c) => c.id);
         const trades = await ctx.db.bilateralTrade.findMany({
+          where: {
+            OR: [
+              { country1Id: { in: realmCountryIds } },
+              { country2Id: { in: realmCountryIds } },
+            ],
+          },
           select: {
             country1Id: true,
             country2Id: true,
@@ -109,9 +115,17 @@ export const overlayProcedures = {
             exportsFrom2: true,
             tradeBalance1: true,
           },
+          take: 10_000,
         });
-        for (const c of countries) {
-          tradeBalanceMap.set(c.id, deriveNetTradeBalance(c.id, trades));
+        const realmSet = new Set(realmCountryIds);
+        for (const t of trades) {
+          const bal1 = t.tradeBalance1 ?? (t.exportsFrom1 ?? 0) - (t.exportsFrom2 ?? 0);
+          if (realmSet.has(t.country1Id)) {
+            tradeBalanceMap.set(t.country1Id, (tradeBalanceMap.get(t.country1Id) ?? 0) + bal1);
+          }
+          if (realmSet.has(t.country2Id)) {
+            tradeBalanceMap.set(t.country2Id, (tradeBalanceMap.get(t.country2Id) ?? 0) - bal1);
+          }
         }
       }
 
@@ -265,7 +279,7 @@ export const overlayProcedures = {
 
     const countryIds = countries.map((c) => c.id);
 
-    // Per-source groupBy counts (single round-trip per source, no N+1).
+    // Per-source groupBy counts scoped strictly to this realm's countries (no global scans).
     const [
       storytellerEffects,
       diplomaticEvents,
@@ -273,35 +287,41 @@ export const overlayProcedures = {
       conflictsAsInitiator,
       conflictsAsDefender,
       storyPins,
-    ] = await Promise.all([
-      ctx.db.storytellerEffect.groupBy({
-        by: ["countryId"],
-        where: { countryId: { not: null } },
-        _count: { _all: true },
-      }),
-      ctx.db.diplomaticEvent.groupBy({
-        by: ["country1Id"],
-        _count: { _all: true },
-      }),
-      ctx.db.nationalIssue.groupBy({
-        by: ["countryId"],
-        where: { status: { in: ["responded", "auto_resolved"] } },
-        _count: { _all: true },
-      }),
-      ctx.db.militaryConflict.groupBy({
-        by: ["initiatorId"],
-        _count: { _all: true },
-      }),
-      ctx.db.militaryConflict.groupBy({
-        by: ["defenderId"],
-        _count: { _all: true },
-      }),
-      ctx.db.storyPin.groupBy({
-        by: ["countryId"],
-        where: { status: { not: "rejected" } },
-        _count: { _all: true },
-      }),
-    ]);
+    ] =
+      countryIds.length === 0
+        ? [[], [], [], [], [], []]
+        : await Promise.all([
+            ctx.db.storytellerEffect.groupBy({
+              by: ["countryId"],
+              where: { countryId: { in: countryIds } },
+              _count: { _all: true },
+            }),
+            ctx.db.diplomaticEvent.groupBy({
+              by: ["country1Id"],
+              where: { country1Id: { in: countryIds } },
+              _count: { _all: true },
+            }),
+            ctx.db.nationalIssue.groupBy({
+              by: ["countryId"],
+              where: { countryId: { in: countryIds }, status: { in: ["responded", "auto_resolved"] } },
+              _count: { _all: true },
+            }),
+            ctx.db.militaryConflict.groupBy({
+              by: ["initiatorId"],
+              where: { initiatorId: { in: countryIds } },
+              _count: { _all: true },
+            }),
+            ctx.db.militaryConflict.groupBy({
+              by: ["defenderId"],
+              where: { defenderId: { in: countryIds } },
+              _count: { _all: true },
+            }),
+            ctx.db.storyPin.groupBy({
+              by: ["countryId"],
+              where: { countryId: { in: countryIds }, status: { not: "rejected" } },
+              _count: { _all: true },
+            }),
+          ]);
 
     // Aggregate military conflict counts from both sides.
     const conflictCounts: Record<string, number> = {};
@@ -464,8 +484,8 @@ export const overlayProcedures = {
         const country = (refsByCrisis[i] ?? [])
           .map((ref) => countryByRef.get(ref))
           .find((c) => c?.centroid);
-        if (!country?.centroid) continue;
-        const coords = (country.centroid as { coordinates: [number, number] }).coordinates;
+        const coords = parseCentroidCoords(country?.centroid);
+        if (!country || !coords) continue;
         crisisPoints.push({
           type: "Feature" as const,
           geometry: { type: "Point" as const, coordinates: coords },
@@ -516,31 +536,33 @@ export const overlayProcedures = {
       memberCountryIds: a.members.map((m) => m.countryId),
     }));
 
-    // 2. Diplomatic relations as lines between country centroids
-    const relations = await ctx.db.diplomaticRelation.findMany({
-      where: {
-        strength: { gt: 0 },
-      },
-      select: {
-        country1: true,
-        country2: true,
-        relationship: true,
-        strength: true,
-      },
-      take: 100,
-      orderBy: { strength: "desc" },
-    });
-
-    const uniqueCountryIds = Array.from(
-      new Set(relations.flatMap((r) => [r.country1, r.country2]))
-    );
-
-    const relationCountries = await ctx.db.country.findMany({
-      where: { id: { in: uniqueCountryIds }, realmId },
+    // 2. Diplomatic relations scoped to this realm's countries before `take` so other realms are never crowded out
+    const realmCountries = await ctx.db.country.findMany({
+      where: { realmId },
       select: { id: true, name: true, centroid: true },
+      take: 2_000,
     });
+    const relationCountryMap = new Map(realmCountries.map((c) => [c.id, c]));
+    const realmCountryIds = realmCountries.map((c) => c.id);
 
-    const relationCountryMap = new Map(relationCountries.map((c) => [c.id, c]));
+    const relations =
+      realmCountryIds.length > 0
+        ? await ctx.db.diplomaticRelation.findMany({
+            where: {
+              strength: { gt: 0 },
+              country1: { in: realmCountryIds },
+              country2: { in: realmCountryIds },
+            },
+            select: {
+              country1: true,
+              country2: true,
+              relationship: true,
+              strength: true,
+            },
+            take: 100,
+            orderBy: { strength: "desc" },
+          })
+        : [];
 
     const relationFeatures = [];
     for (const r of relations) {
@@ -548,8 +570,8 @@ export const overlayProcedures = {
       const country2Obj = relationCountryMap.get(r.country2);
       if (!country1Obj || !country2Obj) continue;
 
-      const c1 = country1Obj.centroid as { coordinates: [number, number] } | null;
-      const c2 = country2Obj.centroid as { coordinates: [number, number] } | null;
+      const c1 = parseCentroidCoords(country1Obj.centroid);
+      const c2 = parseCentroidCoords(country2Obj.centroid);
       if (!c1 || !c2) continue;
 
       const relType = (r.relationship ?? "neutral").toLowerCase();
@@ -562,7 +584,7 @@ export const overlayProcedures = {
 
       relationFeatures.push({
         type: "Feature" as const,
-        geometry: { type: "LineString" as const, coordinates: [c1.coordinates, c2.coordinates] },
+        geometry: { type: "LineString" as const, coordinates: [c1, c2] },
         properties: {
           country1Name: country1Obj.name,
           country2Name: country2Obj.name,
@@ -588,13 +610,18 @@ export const overlayProcedures = {
 
     const conflictFeatures = [];
     for (const c of conflicts) {
-      const c1 = c.initiator.centroid as { coordinates: [number, number] } | null;
-      const c2 = c.defender.centroid as { coordinates: [number, number] } | null;
+      const c1 = parseCentroidCoords(c.initiator.centroid);
+      const c2 = parseCentroidCoords(c.defender.centroid);
       if (!c1 || !c2) continue;
 
-      // Place marker at midpoint
-      const midLng = (c1.coordinates[0] + c2.coordinates[0]) / 2;
-      const midLat = (c1.coordinates[1] + c2.coordinates[1]) / 2;
+      // Antimeridian-aware midpoint so +170° and -170° meet at ±180°, not 0°
+      let dlng = c2[0] - c1[0];
+      if (dlng > 180) dlng -= 360;
+      else if (dlng < -180) dlng += 360;
+      let midLng = c1[0] + dlng / 2;
+      if (midLng > 180) midLng -= 360;
+      else if (midLng < -180) midLng += 360;
+      const midLat = (c1[1] + c2[1]) / 2;
 
       conflictFeatures.push({
         type: "Feature" as const,

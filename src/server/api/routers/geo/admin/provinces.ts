@@ -157,25 +157,28 @@ export const geoAdminProvincesRouter = createTRPCRouter({
     .input(
       z.object({
         countryId: z.string(),
-        provinces: z.array(
-          z.object({
-            name: z.string().min(1).max(100),
-            type: z.string().default("province"),
-            geometry: z.record(z.string(), z.unknown()),
-            level: z.number().int().min(1).max(5).default(1),
-            capital: z.string().optional(),
-            population: z.number().int().min(0).optional(),
-            color: z.string().optional(),
-          })
-        ),
+        provinces: z
+          .array(
+            z.object({
+              name: z.string().min(1).max(100),
+              type: z.string().default("province"),
+              geometry: z.record(z.string(), z.unknown()),
+              level: z.number().int().min(1).max(5).default(1),
+              capital: z.string().optional(),
+              population: z.number().int().min(0).optional(),
+              color: z.string().optional(),
+            })
+          )
+          .max(300),
         cities: z
           .array(
             z.object({
               name: z.string().min(1).max(100),
-              coordinates: z.array(z.number()).length(2),
+              coordinates: z.array(z.number().finite()).length(2),
               isCapital: z.boolean().default(false),
             })
           )
+          .max(500)
           .optional(),
         replaceExisting: z.boolean().default(false),
       })

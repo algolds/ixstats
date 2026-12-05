@@ -72,7 +72,7 @@ const SHORTCUTS = [
   { keys: ["Mod", "K"], action: "Open search" }, // Mod: ⌘ on Apple platforms, Ctrl elsewhere
   { keys: ["+", "−"], action: "Zoom in / out" },
   { keys: ["R"], action: "Reset view" },
-  { keys: ["G"], action: "Toggle globe/flat" },
+  { keys: ["P"], action: "Cycle projection" },
   { keys: ["Esc"], action: "Close panels" },
 ];
 

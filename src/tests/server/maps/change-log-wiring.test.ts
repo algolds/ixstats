@@ -11,6 +11,9 @@ jest.mock("~/lib/cache", () => ({
   invalidateCache: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("~/lib/maps/map-update-bus", () => ({ broadcastMapUpdate: jest.fn() }));
+jest.mock("~/server/shared/map-invalidation", () => ({
+  invalidateRealmMap: jest.fn().mockResolvedValue(2),
+}));
 jest.mock("~/lib/country-geo/sync", () => ({
   syncGeographicDemographics: jest.fn().mockResolvedValue(undefined),
 }));

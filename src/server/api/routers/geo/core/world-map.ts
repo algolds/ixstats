@@ -67,6 +67,7 @@ async function loadCities(db: PrismaClient, inRealm: InRealm) {
         countryId: true,
         ...countryRef,
       },
+      take: 10_000,
     }),
     "cities"
   );
@@ -109,6 +110,7 @@ async function loadPois(db: PrismaClient, inRealm: InRealm) {
         countryId: true,
         ...countryRef,
       },
+      take: 10_000,
     }),
     "points of interest"
   );
@@ -150,6 +152,7 @@ async function loadSubdivisions(db: PrismaClient, inRealm: InRealm, zoomBucket: 
         countryId: true,
         ...countryRef,
       },
+      take: 10_000,
     }),
     "subdivisions"
   );
@@ -205,6 +208,7 @@ export const worldMapProcedures = {
               countryId: true,
               country: { select: { name: true, slug: true } },
             },
+            take: 10_000,
           }),
           "capitals"
         ),

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   getSnapEnabled,
   setSnapEnabled as persistSnapEnabled,
   getSnapTolerance,
   setSnapTolerance as persistSnapTolerance,
+  subscribeEditorPrefs,
 } from "~/lib/maps/editor-prefs";
 import type { LayerStateRecord } from "~/components/maps/editor/types/editor-state";
 
@@ -13,9 +14,18 @@ export function useEditorToolState() {
   const [cursorZoom, setCursorZoom] = useState<number | undefined>(undefined);
   const [showGrid, setShowGrid] = useState(false);
   const [showGuides, setShowGuides] = useState(true);
-  const [snapEnabled, setSnapEnabledState] = useState(getSnapEnabled());
-  const [snapTolerance, setSnapToleranceState] = useState(getSnapTolerance());
+  const [snapEnabled, setSnapEnabledState] = useState(getSnapEnabled);
+  const [snapTolerance, setSnapToleranceState] = useState(getSnapTolerance);
   const [showShortcuts, setShowShortcuts] = useState(false);
+
+  useEffect(
+    () =>
+      subscribeEditorPrefs(() => {
+        setSnapEnabledState(getSnapEnabled());
+        setSnapToleranceState(getSnapTolerance());
+      }),
+    []
+  );
 
   const setSnapEnabled = useCallback((v: boolean) => {
     setSnapEnabledState(v);

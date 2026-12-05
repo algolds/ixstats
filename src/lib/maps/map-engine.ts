@@ -25,8 +25,18 @@
 
 import { buildBaseStyle, type ProjectionMode } from "./map-config";
 import { applyFlatMode } from "./flat-map-adapter";
-import type { MapTheme } from "~/lib/map-styles/registry";
 import { loadMaplibre } from "~/lib/maps/load-maplibre";
+import type { Map as MapLibreMap, Popup as MapLibrePopup, StyleSpecification } from "maplibre-gl";
+import type { MapTheme } from "~/lib/map-styles/registry";
+
+type MapLibreModule = typeof import("maplibre-gl");
+
+/** Persistent MapLibre instance with optional IxWorld host attachments. */
+export type EngineMap = MapLibreMap & {
+  __mlgl?: MapLibreModule;
+  __ixZoomHandler?: () => void;
+  __ixTooltip?: MapLibrePopup;
+};
 
 type MapRole = "world" | "editor";
 
@@ -47,25 +57,25 @@ interface AcquireOpts {
    */
   warmKey?: string;
   /** Runs ONCE after the role's instance is created AND its style has loaded (add controls, etc.). */
-  onCreate?: (map: any, maplibregl: any) => void;
+  onCreate?: (map: EngineMap, maplibregl: MapLibreModule) => void;
   /**
    * Runs on every successful acquire, after attach + style ready + resize. `styleReset`: the base style was put
    * back, so the map's sources are empty again.
    */
-  onReady?: (map: any, info: { styleReset: boolean }) => void;
+  onReady?: (map: EngineMap, info: { styleReset: boolean }) => void;
 }
 
 interface SurfaceHandle {
-  ready: Promise<any>;
-  getMap: () => any | null;
+  ready: Promise<EngineMap>;
+  getMap: () => EngineMap | null;
   release: () => void;
 }
 
 interface RoleState {
-  map: any | null;
+  map: EngineMap | null;
   holder: HTMLDivElement;
   container: HTMLDivElement;
-  base: Promise<any> | null; // resolves once, on first 'load'
+  base: Promise<EngineMap> | null; // resolves once, on first 'load'
   activeId: number | null;
   theme: MapTheme | null; // the base style currently in place
   projectionMode: ProjectionMode | null;
@@ -136,11 +146,12 @@ function ensureRole(role: MapRole, opts: AcquireOpts): RoleState {
 
   st.base = (async () => {
     const mod = await loadMaplibre();
-    const maplibregl = ("Map" in mod ? mod : (mod as any).default) as any;
+    const maplibregl: MapLibreModule =
+      "Map" in mod ? mod : ((mod as { default: MapLibreModule }).default ?? mod);
 
     const map = new maplibregl.Map({
       container,
-      style: buildBaseStyle(theme, proj) as any,
+      style: buildBaseStyle(theme, proj) as StyleSpecification,
       center: opts.initialCenter ?? [0, 0],
       zoom: opts.initialZoom ?? 1,
       minZoom: opts.minZoom,
@@ -171,28 +182,32 @@ function ensureRole(role: MapRole, opts: AcquireOpts): RoleState {
       console.info(
         `[map-engine] created role "${role}" in ${st!.createdMs.toFixed(0)}ms · live WebGL contexts: ${liveContexts}`
       );
-      (window as any).__mapEngine = { getStats: getMapEngineStats };
+      (window as Window & { __mapEngine?: { getStats: typeof getMapEngineStats } }).__mapEngine = {
+        getStats: getMapEngineStats,
+      };
     }
-    return map;
+    return map as EngineMap;
   })();
 
   return st;
 }
 
-function applyInteractivity(map: any, interactive?: boolean) {
+const INTERACTION_HANDLERS = [
+  "boxZoom",
+  "doubleClickZoom",
+  "dragPan",
+  "keyboard",
+  "scrollZoom",
+  "touchZoomRotate",
+] as const;
+
+function applyInteractivity(map: MapLibreMap, interactive?: boolean) {
   if (interactive === undefined) return;
-  const handlers = [
-    "boxZoom",
-    "doubleClickZoom",
-    "dragPan",
-    "keyboard",
-    "scrollZoom",
-    "touchZoomRotate",
-  ];
-  for (const h of handlers) {
-    if (map[h]) {
-      if (interactive) map[h].enable();
-      else map[h].disable();
+  for (const h of INTERACTION_HANDLERS) {
+    const handler = map[h];
+    if (handler) {
+      if (interactive) handler.enable();
+      else handler.disable();
     }
   }
 }
@@ -225,7 +240,9 @@ export function acquireSurface(role: MapRole, opts: AcquireOpts): SurfaceHandle 
     const styleReset = needsStyleReset(role, st, want);
     if (styleReset) {
       await new Promise<void>((res) => {
-        map.setStyle(buildBaseStyle(want.theme, want.projectionMode) as any, { diff: false });
+        map.setStyle(buildBaseStyle(want.theme, want.projectionMode) as StyleSpecification, {
+          diff: false,
+        });
         st.theme = want.theme;
         st.projectionMode = want.projectionMode;
         st.warmKey = null;
@@ -307,6 +324,7 @@ function destroyAllSurfaces() {
 
 // Dev-only: dispose the singleton on hot reload so old parked instances/holders don't
 // orphan and collide with the freshly-evaluated module.
-if (isDev && typeof module !== "undefined" && (module as any).hot) {
-  (module as any).hot.dispose(() => destroyAllSurfaces());
+type HotModule = typeof module & { hot?: { dispose: (cb: () => void) => void } };
+if (isDev && typeof module !== "undefined" && (module as HotModule).hot) {
+  (module as HotModule).hot!.dispose(() => destroyAllSurfaces());
 }

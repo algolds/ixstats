@@ -160,12 +160,6 @@ export default function MapEditorOverlay({
     if (focus) editor.setSelectedFeature(null);
     setLabelFocus(focus ? { focus, nationAt: nationNow } : null);
   };
-  const rail = useToolRail(state, isMobile, {
-    canLabel: !!labelsRealm,
-    placingLabel:
-      shownLabel?.kind === "new" && editor.mode === "view" && activeEditorMode !== "border_edit",
-    onPlaceLabel: () => focusLabel({ kind: "new" }),
-  });
   // The editor's map as state (the world map, or the country editor's own), never read from a ref during render
   const editorMap = isWorldMode ? sharedWorldMap : state.mapInstance;
   // Every nation selection (map click, outline, search) fits the world map to it
@@ -244,8 +238,40 @@ export default function MapEditorOverlay({
       countryId: n.countryId ?? null,
     })),
     countries: (state.countries ?? []).map((c) => ({ id: c.id, name: c.name })),
+    selectedNationFeatureId: state.mapSelectedCountry?.featureId ?? null,
     onMapChanged: refreshAfterRevert,
   });
+  const rail = useToolRail(
+    state,
+    isMobile,
+    {
+      canLabel: !!labelsRealm,
+      placingLabel:
+        shownLabel?.kind === "new" && editor.mode === "view" && activeEditorMode !== "border_edit",
+      onPlaceLabel: () => focusLabel({ kind: "new" }),
+    },
+    {
+      canBuild: Boolean(isWorldMode && display?.canEdit),
+      canEditCoastline: Boolean(display?.mapPowers?.map_coastline),
+      activeTool: building.activeTool,
+      activeWaterKind: building.activeWaterKind,
+      onActivateBuild: (variant) => {
+        focusLabel(null);
+        building.activateTool(variant);
+      },
+      onActivateTransform: () => {
+        focusLabel(null);
+        building.activateTool("transform", {
+          preselectFeatureId: state.mapSelectedCountry?.featureId ?? null,
+        });
+      },
+      onActivateRealmWater: (waterKind) => {
+        focusLabel(null);
+        building.activateTool("water", { waterKind });
+      },
+      onDeactivate: building.deactivateTool,
+    }
+  );
   const output = useEditorOutput({
     map: editorMap,
     canEdit: !!display?.canEdit,
@@ -264,10 +290,10 @@ export default function MapEditorOverlay({
       onShowShortcuts: () => state.setShowShortcuts(true),
       onOpenDrafts: () => drafts.openSheet("drafts"),
       onOpenCompare: () => drafts.openSheet("compare"),
-      onOpenBuildTools: () => building.openSheet("nation"),
-      onOpenContinentCreator: () => building.openSheet("continent"),
-      onOpenTransform: building.startTransform,
-      onOpenTraceImage: () => building.openSheet("trace"),
+      onOpenBuildTools: () => building.activateTool("nation"),
+      onOpenContinentCreator: () => building.activateTool("continent"),
+      onOpenTransform: () => building.activateTool("transform"),
+      onOpenTraceImage: () => building.activateTool("trace"),
       onOpenStyles: () => output.openSheet("styles"),
       onOpenExportEmbed: () => output.openSheet(isWorldMode && display?.canEdit ? "export" : "embed"),
       onOpenSync: () => sync.openSheet("facts"),
@@ -300,6 +326,7 @@ export default function MapEditorOverlay({
       return false;
     }
     highlight(null);
+    if (building.activeTool === "trace") building.deactivateTool();
     state.handleMapSelect(nation);
     return true;
   };
@@ -434,6 +461,11 @@ export default function MapEditorOverlay({
     pickTool: guardedPickTool,
     leaveShape: () => void leaveShape(),
     isSketching: building.isSketching,
+    closeBuildingTool: () => {
+      if (!building.activeTool) return false;
+      building.deactivateTool();
+      return true;
+    },
   });
 
   // Attach border-editing layers/handlers to the shared world map when active.
@@ -457,6 +489,7 @@ export default function MapEditorOverlay({
     onToggleMergeTarget: borderActions.toggleMergeTarget,
   });
 
+  const realmName = display?.realmName ?? "World map";
   const inspector = (
     <InspectorPanel
       state={state}
@@ -474,8 +507,23 @@ export default function MapEditorOverlay({
       enabled={rail.enabled}
       onPickTool={guardedPickTool}
       onEditShape={() => void handleEditShape()}
+      onExitShape={() => void leaveShape()}
       onFlyTo={flyTo}
       onReverted={refreshAfterRevert}
+      buildingInspector={building.inspectorProps}
+      brush={brush}
+      onBrushChange={setBrush}
+      worldOverview={{
+        realmName,
+        canEdit: !!display?.canEdit,
+        canEditCoastline: Boolean(display?.mapPowers?.map_coastline),
+        trace: building.trace,
+        onToggleTraceVisible: building.toggleTraceVisible,
+        onActivateTool: (tool) => {
+          focusLabel(null);
+          building.activateTool(tool);
+        },
+      }}
     />
   );
 
@@ -485,8 +533,6 @@ export default function MapEditorOverlay({
       isWorldMode={isWorldMode}
       editorMap={editorMap}
       activeSlot={rail.active}
-      brush={brush}
-      onBrushChange={setBrush}
     />
   );
 
@@ -521,7 +567,6 @@ export default function MapEditorOverlay({
     }
   };
   const featureName = editor.selectedFeature?.name;
-  const realmName = display?.realmName ?? "World map";
   const nationName = state.activeCountryId
     ? countryTitle(state, countryId)
     : (state.mapSelectedCountry?.displayName ?? null);
@@ -646,12 +691,14 @@ export default function MapEditorOverlay({
           outlineCollapsed={outline.collapsed}
           rail={
             <ToolRail
+              slots={rail.slots}
               active={rail.active}
               onSelect={guardedSelectSlot}
               enabled={rail.enabled}
               disabledHint={rail.disabledHint}
               variantOf={rail.variantOf}
               variantsOf={rail.variantsOf}
+              variantDisabled={rail.variantDisabled}
               onPickVariant={guardedPickTool}
             />
           }
@@ -695,7 +742,6 @@ export default function MapEditorOverlay({
           onImportGeoJSON={() => importInputRef.current?.click()}
         />
         {drafts.dialogs}
-        {building.sheet}
         {output.sheet}
         {sync.sheet}
         {collab.notesSheet}

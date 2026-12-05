@@ -5,6 +5,8 @@ import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
 import { GEO_FEATURE_INVALIDATE_KEYS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
+import { geoPolygonalSchema } from "~/server/shared/map-geojson-zod";
 import { getTerrainForArea } from "~/lib/country-geo";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { clipAndValidatePolygon, checkNameUniqueness } from "~/lib/maps/geo-validation";
@@ -99,21 +101,18 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
       // Get terrain breakdown for the subdivision from its country's realm (informational)
       let terrainInfo: Awaited<ReturnType<typeof getTerrainForArea>> | null = null;
       try {
-        const country = await ctx.db.country.findUnique({
-          where: { id: input.countryId },
-          select: { realmId: true },
-        });
         terrainInfo = await getTerrainForArea(
           ctx.db as any,
           alignedGeometry as unknown as import("geojson").Geometry,
-          country?.realmId ?? DEFAULT_REALM_ID
+          realmId ?? DEFAULT_REALM_ID
         );
       } catch {
         // Terrain query failed — non-blocking
       }
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
-      broadcastMapUpdate("subdivision", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("subdivision", input.countryId, realmId);
 
       await syncGeographicDemographics(ctx.db, input.countryId);
 
@@ -145,9 +144,10 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
           .array(
             z.object({
               subdivisionId: z.string(),
-              geometry: z.record(z.string(), z.unknown()),
+              geometry: geoPolygonalSchema,
             })
           )
+          .max(50)
           .optional(),
       })
     )
@@ -254,7 +254,8 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
       );
 
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
-      broadcastMapUpdate("subdivision", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("subdivision", input.countryId, realmId);
 
       await syncGeographicDemographics(ctx.db, input.countryId);
 
@@ -318,7 +319,8 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
         })
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS);
-      broadcastMapUpdate("subdivision", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("subdivision", input.countryId, realmId);
 
       await syncGeographicDemographics(ctx.db, input.countryId);
 

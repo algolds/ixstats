@@ -13,6 +13,7 @@ interface UseRealmMapLayersProps {
   isLoaded: boolean;
   layers: MapLayerData[];
   theme?: MapTheme;
+  styleEpoch?: number;
   /** The realm's base image (`Realm.settings.map.baseImage`), or null. */
   baseImageUrl?: string | null;
   /** The realm whose raster art `rasterLayers` are. */
@@ -34,6 +35,7 @@ export function useRealmMapLayers({
   isLoaded,
   layers,
   theme,
+  styleEpoch = 0,
   baseImageUrl = null,
   rasterRealmId = null,
   rasterLayers = NO_RASTERS,
@@ -46,7 +48,7 @@ export function useRealmMapLayers({
     } catch (err) {
       console.warn("[useRealmMapLayers] base image:", err);
     }
-  }, [map, isLoaded, baseImageUrl, theme, layers, flat]);
+  }, [map, isLoaded, baseImageUrl, theme, styleEpoch, layers, flat]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -60,10 +62,11 @@ export function useRealmMapLayers({
       .join("&");
     const urlFor = (layer: RealmRasterLayer) =>
       `${window.location.origin}${withBasePath(rasterTilePath(rasterRealmId ?? "", layer))}${query ? `?${query}` : ""}`;
+    const shownRasters = rasterRealmId ? rasterLayers : NO_RASTERS;
     try {
-      syncRasterLayers(map, rasterRealmId ? rasterLayers : NO_RASTERS, urlFor);
+      syncRasterLayers(map, shownRasters, urlFor);
     } catch (err) {
       console.warn("[useRealmMapLayers] raster art:", err);
     }
-  }, [map, isLoaded, rasterRealmId, rasterLayers, theme, layers, flat]);
+  }, [map, isLoaded, rasterRealmId, rasterLayers, theme, styleEpoch, layers, flat]);
 }

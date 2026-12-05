@@ -203,14 +203,15 @@ type SovInfo = {
   relationLabel: string;
 };
 
-/** Active sovereignty relations: subject -> its sovereign, plus the set of sovereigns. */
-async function loadSovereignty(db: LayerDb) {
+/** Active sovereignty relations scoped to `realmId`: subject -> its sovereign, plus the set of sovereigns. */
+async function loadSovereignty(db: LayerDb, realmId: string) {
   const subjectMap = new Map<string, SovInfo>();
   const sovereignSet = new Set<string>();
   try {
     const rels = await db.countrySovereignty.findMany({
-      where: { isActive: true },
+      where: { isActive: true, subject: { realmId } },
       include: { sovereign: { select: { id: true, name: true } } },
+      take: 10_000,
     });
     for (const r of rels) {
       subjectMap.set(r.subjectId, {
@@ -364,7 +365,7 @@ async function buildLayerFromDB(
   if (layers.length === 0) return null;
 
   const sovereignty = isPolitical
-    ? await loadSovereignty(db)
+    ? await loadSovereignty(db, realmId)
     : { subjectMap: new Map<string, SovInfo>(), sovereignSet: new Set<string>() };
   // countryId -> feature colour, for sovereignty colour blending
   const countryColorMap = new Map<string, string>();

@@ -87,10 +87,13 @@ export function TimelineScrubber({
     };
   }, [draft, currentValue, maxTime, onChange, effectivelyHidden]);
 
-  const label = useMemo(
-    () => (isAtNow ? "Viewing: now" : `Viewing: ${timelineDate(value as number, clock)}`),
-    [isAtNow, value, clock]
-  );
+  const isSinglePoint = Math.abs(maxTime - minTime) < 1;
+  const isDraftAtNow = isAtNow && Math.abs(draft - maxTime) < 1;
+  const label = useMemo(() => {
+    if (isDraftAtNow) return "Viewing: now";
+    const shownMs = draft !== currentValue ? draft : (value ?? draft);
+    return `Viewing: ${timelineDate(shownMs, clock)}`;
+  }, [isDraftAtNow, draft, currentValue, value, clock]);
 
   if (effectivelyHidden) return null;
 
@@ -144,6 +147,11 @@ export function TimelineScrubber({
               variant="ghost"
               size="icon"
               onClick={() => {
+                if (commitTimer.current) {
+                  clearTimeout(commitTimer.current);
+                  commitTimer.current = null;
+                }
+                setDraft(maxTime);
                 if (!isAtNow) onChange(null);
                 setExpanded(false);
               }}
@@ -155,14 +163,31 @@ export function TimelineScrubber({
           </div>
         </div>
 
-        <Slider
-          min={minTime}
-          max={maxTime}
-          step={Math.max(1, Math.floor((maxTime - minTime) / 1000))}
-          value={[draft]}
-          onValueChange={(v) => setDraft(v[0] ?? maxTime)}
-          aria-label="Historical timeline scrubber"
-        />
+        {isSinglePoint ? (
+          <div className="bg-fill-3 rounded-control-sm flex items-center justify-between gap-2 px-3 py-2">
+            <span className="text-label text-footnote font-medium">
+              Single snapshot: {timelineDate(minTime, clock)}
+            </span>
+            {isAtNow ? (
+              <Button type="button" variant="outline" size="xs" onClick={() => onChange(minTime)}>
+                View snapshot
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="xs" onClick={() => onChange(null)}>
+                Now
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Slider
+            min={minTime}
+            max={maxTime}
+            step={Math.max(1, Math.floor((maxTime - minTime) / 1000))}
+            value={[draft]}
+            onValueChange={(v) => setDraft(v[0] ?? maxTime)}
+            aria-label="Historical timeline scrubber"
+          />
+        )}
 
         <div className="text-label-secondary text-footnote mt-2 flex items-center justify-between">
           <span>{timelineDate(minTime, clock)}</span>

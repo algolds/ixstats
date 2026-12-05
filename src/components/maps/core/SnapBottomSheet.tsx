@@ -123,10 +123,10 @@ export function SnapBottomSheet({
     return () => clearTimeout(timer);
   }, []);
 
-  // Close when dismissed (after the slide-out)
+  // Close when dismissed (after the 300ms SNAP_TRANSITION slide-out completes)
   useEffect(() => {
     if (snap !== "dismissed") return;
-    const timer = setTimeout(onClose, 200);
+    const timer = setTimeout(onClose, 300);
     return () => clearTimeout(timer);
   }, [snap, onClose]);
 
@@ -314,15 +314,14 @@ export function SnapBottomSheet({
           </div>
         )}
 
-        {/* Scrollable content — rendered at half/full */}
-        {snap !== "peek" && (
-          <div
-            className="min-h-0 flex-1 overflow-y-auto"
-            style={{ overscrollBehavior: "contain", paddingBottom: `${hiddenBelow}px` }}
-          >
-            {children}
-          </div>
-        )}
+        {/* Scrollable content — kept mounted & un-collapsed (clipped below fold by translate3d) so scrollTop and upward drag reveal stay smooth */}
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto ${peekContent && snap === "peek" ? "pointer-events-none" : ""}`}
+          aria-hidden={Boolean(peekContent) && snap === "peek"}
+          style={{ overscrollBehavior: "contain", paddingBottom: `${hiddenBelow}px` }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

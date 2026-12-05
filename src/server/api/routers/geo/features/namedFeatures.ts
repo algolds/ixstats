@@ -3,6 +3,7 @@ import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/se
 import { withMapChange, nationRealmId } from "~/server/modules/maps/map-change-log";
 import { invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { upsertPeak, upsertNamedRiver, upsertNamedLake } from "~/lib/country-geo/named-features";
 import { normalizeFeatureWikiUpdate } from "~/lib/maps/wiki-link-fields";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
@@ -54,7 +55,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("peak", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("peak", input.countryId, realmId);
 
       return peak;
     }),
@@ -114,7 +116,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("peak", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("peak", input.countryId, realmId);
 
       return peak;
     }),
@@ -147,7 +150,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("peak", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("peak", input.countryId, realmId);
 
       return { id: input.peakId, deleted: true };
     }),
@@ -182,7 +186,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("river", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("river", input.countryId, realmId);
 
       return river;
     }),
@@ -235,7 +240,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("river", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("river", input.countryId, realmId);
 
       return river;
     }),
@@ -268,7 +274,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("river", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("river", input.countryId, realmId);
 
       return { id: input.riverId, deleted: true };
     }),
@@ -304,7 +311,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("lake", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("lake", input.countryId, realmId);
 
       return lake;
     }),
@@ -359,7 +367,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("lake", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("lake", input.countryId, realmId);
 
       return lake;
     }),
@@ -392,7 +401,8 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       );
 
       await invalidateCache(["geoCore.getAllMapFeatures", "countryGeo.getCountryGeoBundle"]);
-      broadcastMapUpdate("lake", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("lake", input.countryId, realmId);
 
       return { id: input.lakeId, deleted: true };
     }),

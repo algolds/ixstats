@@ -488,14 +488,19 @@ export async function demElevationAt(
   return { metres, approximate, belowSea: raw < 0 };
 }
 
-/** `demElevationAt` for a realm, reading its raster layers from its settings. */
+/** `demElevationAt` for a realm, reading its raster layers from its settings (or a pre-fetched settings JSON). */
 export async function realmDemElevation(
   db: Pick<PrismaClient, "realm">,
   realmId: string,
   lng: number,
-  lat: number
+  lat: number,
+  prefetchedSettings?: Prisma.JsonValue | null
 ): Promise<DemHeight | null> {
-  const realm = await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } });
-  const layers = parseRealmMapSettings(realm?.settings as Prisma.JsonValue).rasterLayers;
+  const settings =
+    prefetchedSettings !== undefined
+      ? prefetchedSettings
+      : (await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } }))
+          ?.settings;
+  const layers = parseRealmMapSettings(settings as Prisma.JsonValue).rasterLayers;
   return demElevationAt(layers, realmId, lng, lat);
 }

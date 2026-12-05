@@ -5,16 +5,20 @@
 import type { EditorMode } from "~/hooks/map-editor/editor-types";
 import type { BorderEditMode } from "~/hooks/useBorderEditor";
 
-export type ToolSlotId = "select" | "shape" | "region" | "place" | "water" | "measure";
+export type ToolSlotId = "select" | "build" | "shape" | "region" | "place" | "water" | "measure";
+
+export type BuildToolVariant = "nation" | "continent" | "coastline" | "terrain";
 
 export type ToolVariant =
   | "click"
   | "lasso"
+  | BuildToolVariant
   | "reshape"
   | "split"
   | "merge"
   | "brush"
   | "trace"
+  | "transform"
   | "draw"
   | "city"
   | "place"
@@ -50,6 +54,17 @@ export const TOOL_SLOTS: readonly ToolSlot[] = [
     ],
   },
   {
+    id: "build",
+    label: "Build",
+    shortcut: "Q",
+    variants: [
+      { id: "nation", label: "New nation" },
+      { id: "continent", label: "New continent" },
+      { id: "coastline", label: "Coastline", shortcut: "S" },
+      { id: "terrain", label: "Terrain" },
+    ],
+  },
+  {
     id: "shape",
     label: "Shape",
     shortcut: "E",
@@ -59,6 +74,7 @@ export const TOOL_SLOTS: readonly ToolSlot[] = [
       { id: "merge", label: "Merge", shortcut: "M" },
       { id: "brush", label: "Brush", shortcut: "B" },
       { id: "trace", label: "Trace", shortcut: "T" },
+      { id: "transform", label: "Transform" },
     ],
   },
   { id: "region", label: "Draw region", shortcut: "R", variants: [{ id: "draw", label: "Draw" }] },
@@ -154,16 +170,47 @@ export interface SlotContext {
   isCountryEditor: boolean;
   /** False in World Mode where only the world map canvas (no interior EditorMap) is mounted. */
   hasInteriorCanvas?: boolean;
+  /** World Mode editor with map-building permissions (New Nation, Continent, Coastline, Terrain, Transform). */
+  canBuild?: boolean;
+  /** Granular `map_coastline` permission gating Continent, Coastline, and Terrain variants. */
+  canEditCoastline?: boolean;
+  /** Allows the Water & routes slot to draw realm-level water/routes when no nation is active. */
+  canRealmWater?: boolean;
 }
 
 const PHONE_SLOTS: ReadonlySet<ToolSlotId> = new Set(["select", "place", "measure"]);
 const NATION_SLOTS: ReadonlySet<ToolSlotId> = new Set(["region", "place", "water"]);
+const COASTLINE_VARIANTS: ReadonlySet<ToolVariant> = new Set(["continent", "coastline", "terrain"]);
+
+/** Slots shown on the rail (Country Editor hides the World-only Build slot). */
+export function visibleSlotsFor(isCountryEditor: boolean): readonly ToolSlot[] {
+  return isCountryEditor ? TOOL_SLOTS.filter((s) => s.id !== "build") : TOOL_SLOTS;
+}
+
+/** Returns a tooltip reason if `variant` is gated off by missing map powers, else undefined. */
+export function variantDisabledReason(
+  variant: ToolVariant,
+  ctx: Pick<SlotContext, "canEditCoastline">
+): string | undefined {
+  if (COASTLINE_VARIANTS.has(variant) && ctx.canEditCoastline === false) {
+    return "Requires the Coastline & Terrain power";
+  }
+  return undefined;
+}
 
 export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
   if (ctx.isPhone && !PHONE_SLOTS.has(slot)) return false;
   if (ctx.hasInteriorCanvas === false && slot === "measure") return false;
+  if (slot === "build") return !ctx.isCountryEditor && Boolean(ctx.canBuild);
+  if (slot === "water" && !ctx.hasNation) return !ctx.isCountryEditor && Boolean(ctx.canRealmWater);
   if (!ctx.hasNation && NATION_SLOTS.has(slot)) return slot === "place" && ctx.canLabel;
-  if (slot === "shape") return ctx.selectionKind === "nation" || ctx.selectionKind === "region";
+  if (slot === "shape") {
+    return (
+      ctx.selectionKind === "nation" ||
+      ctx.selectionKind === "region" ||
+      (!ctx.isCountryEditor && Boolean(ctx.canBuild))
+    );
+  }
   return true;
 }
 
@@ -202,12 +249,19 @@ export function variantsFor(
   selectionKind: SlotContext["selectionKind"],
   hasNation = true,
   countryEditor = false,
-  hasInteriorCanvas = true
+  hasInteriorCanvas = true,
+  canBuild = false
 ) {
   const variants = TOOL_SLOTS.find((s) => s.id === slot)?.variants ?? [];
   if (slot === "select" && !hasInteriorCanvas) return variants.filter((v) => v.id === "click");
-  if (slot === "shape" && selectionKind === "nation" && countryEditor) return variants.filter((v) => v.id === "reshape");
-  if (slot === "shape" && selectionKind === "region") return variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id));
+  if (slot === "shape") {
+    if (selectionKind === "nation" && countryEditor) return variants.filter((v) => v.id === "reshape");
+    if (selectionKind === "region") return variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id));
+    if (selectionKind === "nation") {
+      return canBuild && !countryEditor ? variants : variants.filter((v) => v.id !== "transform");
+    }
+    return canBuild && !countryEditor ? variants.filter((v) => v.id === "transform") : [];
+  }
   if (slot === "place" && !hasNation) return variants.filter((v) => v.id === "label");
   return variants;
 }

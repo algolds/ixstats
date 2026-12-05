@@ -7,6 +7,7 @@ import {
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS, invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { validatePointContainment } from "~/lib/maps/geo-validation";
 import { realmLabelRank } from "~/lib/maps/realm-labels";
 import {
@@ -92,7 +93,8 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
         }
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
-      broadcastMapUpdate("mapLabel", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("mapLabel", input.countryId, realmId);
       return { id: label.id, text: label.text, status: "approved" as const };
     }),
 
@@ -181,7 +183,8 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
         })
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
-      broadcastMapUpdate("mapLabel", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("mapLabel", input.countryId, realmId);
       return { id: updated.id, text: updated.text };
     }),
 
@@ -204,7 +207,8 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
         async () => ({ result: await ctx.db.mapLabel.delete({ where: { id: input.labelId } }) })
       );
       await invalidateCache(GEO_FEATURE_INVALIDATE_KEYS_WITH_MAP_LABELS);
-      broadcastMapUpdate("mapLabel", input.countryId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
+      broadcastMapUpdate("mapLabel", input.countryId, realmId);
       return { id: input.labelId, deleted: true };
     }),
 

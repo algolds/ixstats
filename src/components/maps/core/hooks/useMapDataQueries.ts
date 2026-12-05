@@ -85,7 +85,7 @@ export function useMapDataQueries({
   const cacheOpts = { staleTime: 5 * 60_000, gcTime: 30 * 60_000 };
   const { data: storyPinsGeoJson } = api.geoFeatures.getAllStoryPins.useQuery(
     { realm },
-    { ...cacheOpts, enabled: mapEngineReady }
+    { ...cacheOpts, enabled: mapEngineReady && Boolean(overlayVisibility.storyPins) }
   );
   const { data: mapLabelsGeoJson } = api.geoFeatures.getAllMapLabels.useQuery(
     { realm },
@@ -123,14 +123,16 @@ export function useMapDataQueries({
 
   const topCountrySet = useMemo(() => new Set(topCountryNames ?? []), [topCountryNames]);
 
-  const deepLinkFiredRef = useRef(false);
+  const deepLinkFiredKeyRef = useRef<string | null>(null);
+  const deepLinkKey = initialCountryId ? `${realm ?? "default"}:${initialCountryId}` : null;
   useEffect(() => {
-    if (!initialCountryId || !initialGeo || deepLinkFiredRef.current) return;
+    if (!initialCountryId || !initialGeo || !deepLinkKey) return;
+    if (deepLinkFiredKeyRef.current === deepLinkKey) return;
     if (!mapRef.current) return;
 
-    deepLinkFiredRef.current = true;
+    deepLinkFiredKeyRef.current = deepLinkKey;
     focusCountry(initialGeo, mapRef.current, setSelectedCountry, onCountrySelect);
-  }, [initialCountryId, initialGeo, onCountrySelect, mapRef, setSelectedCountry]);
+  }, [initialCountryId, initialGeo, deepLinkKey, onCountrySelect, mapRef, setSelectedCountry]);
 
   const { data: selectedGeo } = api.geoCore.getCountryGeometry.useQuery(
     { countryId: selectedCountryId! },

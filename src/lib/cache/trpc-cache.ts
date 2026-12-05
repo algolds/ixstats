@@ -105,9 +105,10 @@ export function cacheRealmKey(opts: {
   activeRealmId?: string;
   realmSlug?: string;
   userId?: string;
+  entityScoped?: boolean;
 }): string | undefined {
   const active = opts.activeRealmId === DEFAULT_REALM_ID ? undefined : opts.activeRealmId;
-  const viewer = opts.realmSlug && opts.userId ? `v:${opts.userId}` : undefined;
+  const viewer = (opts.realmSlug || opts.entityScoped) && opts.userId ? `v:${opts.userId}` : undefined;
   return [active, viewer].filter(Boolean).join(":") || undefined;
 }
 

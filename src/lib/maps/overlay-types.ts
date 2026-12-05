@@ -12,9 +12,6 @@ import type { ComponentType, LazyExoticComponent } from "react";
 
 type MapLibreMap = import("maplibre-gl").Map;
 
-/** tRPC `api.useUtils()` return value (kept loose to avoid a hard import cycle). */
-export type TRPCUtils = ReturnType<typeof import("~/trpc/react").api.useUtils>;
-
 /**
  * How an overlay relates to the political fill layer / other overlays.
  * - `fill`     — recolors the shared `fill-political` layer; mutually exclusive
@@ -25,12 +22,6 @@ export type TRPCUtils = ReturnType<typeof import("~/trpc/react").api.useUtils>;
  *                combinable; usually default-off.
  */
 type OverlayCategory = "fill" | "feature" | "analytics";
-
-/** Context handed to fetchers / availability gates. */
-interface OverlayFetchCtx {
-  focusedCountryId?: string;
-  zoom: number;
-}
 
 /** Declarative legend shapes consumed by AnalyticsLegend. */
 export type OverlayLegend =
@@ -80,11 +71,6 @@ export interface OverlayPluginDefinition {
   icon?: React.ComponentType<{ className?: string }>;
   /** Whether the overlay is visible on first load. */
   defaultVisible?: boolean;
-  /**
-   * Fetch the GeoJSON/metadata this overlay needs. `utils = api.useUtils()`.
-   * Feature overlays (managed entirely by IxWorldMap) omit this.
-   */
-  dataFetcher?: (utils: TRPCUtils, ctx: OverlayFetchCtx) => Promise<unknown>;
   /** Imperative MapLibre renderer (add/remove sources+layers). Lazy-loaded. */
   component?: LazyExoticComponent<ComponentType<any>>;
   /**
@@ -95,6 +81,4 @@ export interface OverlayPluginDefinition {
   renderProps?: (ctx: OverlayRenderCtx) => Record<string, unknown> | null;
   /** Optional declarative legend. */
   legend?: OverlayLegend;
-  /** Gate availability (e.g. premium, or "only when a country is focused"). */
-  isAvailable?: (ctx: OverlayFetchCtx) => boolean;
 }

@@ -5,18 +5,14 @@
  * and 2D Mercator projection without view juts.
  */
 
-import type { Map as MapLibreMap } from "maplibre-gl";
+import type { Map as MapLibreMap, ProjectionSpecification } from "maplibre-gl";
 import type { ProjectionMode } from "~/lib/maps/map-config";
-
-interface ProjectionSpec {
-  type: string | unknown[];
-}
 
 /**
  * Returns a continuous interpolated projection spec for dynamic mode
  * that smoothly transitions between globe (z <= 2.5) and mercator (z >= 5.5).
  */
-function getInterpolatedProjectionSpec(mode: ProjectionMode): ProjectionSpec {
+function getInterpolatedProjectionSpec(mode: ProjectionMode): ProjectionSpecification {
   switch (mode) {
     case "globe":
       return { type: "globe" };
@@ -38,9 +34,8 @@ export function applySmoothProjection(map: MapLibreMap, mode: ProjectionMode): v
 
   try {
     const spec = getInterpolatedProjectionSpec(mode);
-
-    if ("setProjection" in map && typeof (map as any).setProjection === "function") {
-      (map as any).setProjection(spec);
+    if (typeof map.setProjection === "function") {
+      map.setProjection(spec);
     }
   } catch (err) {
     console.warn("[ProjectionTransition] Smooth transition caught:", err);

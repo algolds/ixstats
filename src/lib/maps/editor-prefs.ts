@@ -15,8 +15,22 @@ const DEFAULT_TOLERANCE = 0.015; // ~1.7 km at equator
 
 const memoryStore: Record<string, string> = {};
 const prefCache = new Map<string, string | null>();
+const prefListeners = new Set<() => void>();
 let disabledLayersCache: Set<SnapLayerType> | null = null;
 let storageBound = false;
+
+function notifyPrefListeners(): void {
+  for (const listener of prefListeners) listener();
+}
+
+/** Subscribe to live changes in snap/editor preferences (same tab and cross-tab). */
+export function subscribeEditorPrefs(listener: () => void): () => void {
+  ensureStorageListener();
+  prefListeners.add(listener);
+  return () => {
+    prefListeners.delete(listener);
+  };
+}
 
 function ensureStorageListener(): void {
   if (storageBound || typeof window === "undefined") return;
@@ -25,9 +39,11 @@ function ensureStorageListener(): void {
     if (!e.key) {
       prefCache.clear();
       disabledLayersCache = null;
+      notifyPrefListeners();
     } else if (e.key === PREFS_KEY || e.key === TOLERANCE_KEY || e.key === SNAP_LAYERS_OFF_KEY) {
       prefCache.delete(e.key);
       if (e.key === SNAP_LAYERS_OFF_KEY) disabledLayersCache = null;
+      notifyPrefListeners();
     }
   });
 }
@@ -56,6 +72,7 @@ function writePref(key: string, value: string): void {
   } catch {
     /* quota / private-browsing — silently ignore */
   }
+  notifyPrefListeners();
 }
 
 export function getSnapEnabled(): boolean {

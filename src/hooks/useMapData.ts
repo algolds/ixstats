@@ -35,12 +35,7 @@ const ALL_PREFETCH_LAYERS: MapLayerType[] = [...DEFAULT_VISIBLE];
 /** The /maps bundle's layers: what the viewer needs as GeoJSON. Altitudes, rivers, lakes and climate
  * come from vector tiles (`~/lib/maps/decorative-tiles`). Shared with useMapDataBatched so
  * useMapPrefetch fills the exact bundle key /maps reads first. */
-export const CRITICAL_LAYERS: MapLayerType[] = [
-  "background",
-  "political",
-  "country_labels",
-  "icecaps",
-];
+export const CRITICAL_LAYERS: MapLayerType[] = ["background", "political", "country_labels"];
 
 /** Query options for the map's POIs, capitals, cities and subdivisions - long cache, no refetching */
 export const MAP_QUERY_OPTIONS = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "~/components/ui/button";
 import { useStudioPresetActions, type PresetSummary } from "~/hooks/useStudioPresetActions";
 import { isNoChange, paramsForPreset } from "~/lib/worldgen/studio-fields";
 import { presetParamsOf } from "~/lib/worldgen/studio-preset-params";
@@ -22,6 +23,7 @@ export function StudioPresetsTab() {
     useStudio();
   const actions = useStudioPresetActions();
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingSwitchSlug, setPendingSwitchSlug] = useState<string | null>(null);
   // A preset just made is picked once the refetched list holds it, whichever of the two arrives first
   const [wanted, setWanted] = useState<string | null>(null);
   const picked = useRef<string | null>(null);
@@ -38,15 +40,26 @@ export function StudioPresetsTab() {
   const settle = async <T,>(write: Promise<T | null>, text: string, then?: (done: T) => void) => {
     const done = await write;
     if (done === null) return;
+    setPendingSwitchSlug(null);
     setNotice(text);
     then?.(done);
   };
 
   if (!selected) return null;
   const { slug } = selected;
+  const dirty = !isNoChange(presetParams, params);
   // The draft a restore or a reset wrote goes straight into the rail
   const intoRail = ({ draft }: PresetSummary) => {
     if (draft) setParams(paramsForPreset(draft.params));
+  };
+  const handleSelectPreset = (nextSlug: string) => {
+    if (nextSlug === slug) return;
+    if (dirty) {
+      setPendingSwitchSlug(nextSlug);
+      return;
+    }
+    setPendingSwitchSlug(null);
+    pickPreset(nextSlug);
   };
 
   return (
@@ -74,11 +87,43 @@ export function StudioPresetsTab() {
           {notice}
         </p>
       )}
+      {pendingSwitchSlug && dirty && (
+        <div
+          role="alert"
+          className="border-separator bg-fill-3 rounded-control-sm space-y-2 border p-2.5"
+        >
+          <p className="text-label text-caption">
+            Unsaved changes to this preset will be lost if you switch.
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              size="xs"
+              onClick={() => {
+                const target = pendingSwitchSlug;
+                setPendingSwitchSlug(null);
+                pickPreset(target);
+              }}
+            >
+              Discard &amp; switch
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => setPendingSwitchSlug(null)}
+            >
+              Keep editing
+            </Button>
+          </div>
+        </div>
+      )}
       <StudioPresetList
         presets={presets}
         selected={slug}
         locked={locked}
-        onSelect={pickPreset}
+        onSelect={handleSelectPreset}
         onMove={(moved, by) => {
           const order = presets.map((preset) => preset.slug);
           const from = order.indexOf(moved);
@@ -89,7 +134,7 @@ export function StudioPresetsTab() {
       />
       <StudioPresetEditor
         preset={selected}
-        dirty={!isNoChange(presetParams, params)}
+        dirty={dirty}
         locked={locked}
         onSaveDraft={() =>
           void settle(actions.saveDraft(slug, presetParamsOf(params)), "Draft saved.")

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
 import { useIsMobile } from "~/hooks/useIsMobile";
@@ -220,6 +220,8 @@ export function MapOverlays({
   sidePanelOpen,
 }: MapOverlaysProps) {
   const tourIdle = tour.tourState === "idle";
+  const [tourMounted, setTourMounted] = useState(false);
+  if (!tourIdle && !tourMounted) setTourMounted(true);
   const failed = state.webglError || (state.mapLoadTimeout && !state.mapEngineReady);
   return (
     <>
@@ -234,7 +236,7 @@ export function MapOverlays({
         />
       )}
 
-      {!tourIdle && <TourHUD {...tour} />}
+      {tourMounted && <TourHUD {...tour} />}
 
       {/* Historical timeline scrubber (read-only). Collapsed to a pill until opened; hidden on
           mobile while the bottom sheet is up and shifted clear of the desktop side panel. */}

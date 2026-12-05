@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "react";
 import { setFlatMode } from "~/lib/maps/flat-map-adapter";
-import type { ExpressionSpecification, Map as MapLibreMap, GeoJSONSource } from "maplibre-gl";
+import type {
+  DataDrivenPropertyValueSpecification,
+  ExpressionSpecification,
+  Map as MapLibreMap,
+  GeoJSONSource,
+} from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import type { MapLayerData } from "../IxWorldMap";
 import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
@@ -17,6 +22,7 @@ import type { MapStyleFont, RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import { applySmoothProjection } from "../utils/projectionTransition";
 import { useDecorativeTiles } from "./useDecorativeTiles";
 import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
+import { applyPoliticalBaseFill } from "../../overlays/political-fill";
 
 type LayerConfig = (typeof LAYER_CONFIGS)[MapLayerType];
 
@@ -44,7 +50,7 @@ export function forgetLoadedLayers(map: MapLibreMap): void {
 }
 
 /** Rivers fade in with zoom (thin, faint at globe view). */
-const RIVER_LINE_OPACITY = [
+const RIVER_LINE_OPACITY: ExpressionSpecification = [
   "interpolate",
   ["linear"],
   ["zoom"],
@@ -60,7 +66,8 @@ const RIVER_LINE_OPACITY = [
   0.9,
 ];
 
-const lineOpacity = (type: MapLayerType) => (type === "rivers" ? RIVER_LINE_OPACITY : 0.9) as any;
+const lineOpacity = (type: MapLayerType): DataDrivenPropertyValueSpecification<number> =>
+  type === "rivers" ? RIVER_LINE_OPACITY : 0.9;
 
 const graticuleLine = (id: number, label: string, coordinates: number[][]) => ({
   type: "Feature" as const,
@@ -79,19 +86,9 @@ function addCountryLabelLayer(map: MapLibreMap) {
     // visible names; leave them out
     filter: [">", ["coalesce", ["get", "_distFade"], 1], 0],
     layout: {
-      "text-field": ["get", "_displayName"] as unknown as string,
+      "text-field": ["get", "_displayName"],
       "text-font": [...MAP_SYMBOL_FONTS.regular],
-      "text-size": [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        1.5,
-        10,
-        3,
-        12,
-        5,
-        14,
-      ] as unknown as number,
+      "text-size": ["interpolate", ["linear"], ["zoom"], 1.5, 10, 3, 12, 5, 14],
       "text-allow-overlap": false,
       "text-ignore-placement": false,
       "text-optional": true,
@@ -180,7 +177,7 @@ export function applyRealmMapStyle(
     map.setPaintProperty("fill-background", "fill-color", palette?.land ?? base.land);
   }
   if (map.getLayer("fill-political")) {
-    map.setPaintProperty("fill-political", "fill-color", [
+    applyPoliticalBaseFill(map, [
       "coalesce",
       ["get", "_fillColor"],
       palette?.defaultNationFill ?? base.defaultNationFill,
@@ -298,7 +295,11 @@ function addLineLayer(
     type: "line",
     source: sourceId,
     paint: {
-      "line-color": ["coalesce", ["get", "fill"], config.strokeColor ?? "#5295c4"] as any,
+      "line-color": [
+        "coalesce",
+        ["get", "fill"],
+        config.strokeColor ?? "#5295c4",
+      ] as ExpressionSpecification,
       "line-width":
         layer.type === "rivers"
           ? ["interpolate", ["exponential", 1.2], ["zoom"], 0, 0.4, 2, 0.6, 4, 1.0, 6, 1.8, 9, 3.2]
@@ -323,7 +324,7 @@ function addSovereigntyLayers(map: MapLibreMap, layer: MapLayerData, sourceId: s
       source: sourceId,
       filter: ["has", "_sovereignId"],
       paint: {
-        "line-color": ["coalesce", ["get", "_fillColor"], "#888"] as any,
+        "line-color": ["coalesce", ["get", "_fillColor"], "#888"] as ExpressionSpecification,
         "line-width": 2.5,
         "line-dasharray": [4, 2],
         "line-opacity": layer.visible ? 0.7 : 0,
@@ -345,7 +346,7 @@ function addSovereigntyLayers(map: MapLibreMap, layer: MapLayerData, sourceId: s
           ["get", "_relationLabel"],
           " of ",
           ["get", "_sovereignName"],
-        ] as any,
+        ] as ExpressionSpecification,
         "text-size": 9,
         "text-offset": [0, 1.5],
         "text-allow-overlap": false,
@@ -362,17 +363,20 @@ function addFillLayers(
   config: LayerConfig,
   sourceId: string
 ) {
+  const fillColor: ExpressionSpecification | string =
+    config.fillColor === "from-property"
+      ? (["coalesce", ["get", "_fillColor"], "#e8e5da"] as ExpressionSpecification)
+      : typeof config.fillColor === "string"
+        ? config.fillColor
+        : "#e8e5da";
   map.addLayer({
     id: `fill-${layer.type}`,
     type: "fill",
     source: sourceId,
     paint: {
       "fill-opacity": layer.visible ? config.fillOpacity : 0,
-      "fill-color":
-        config.fillColor === "from-property"
-          ? ["coalesce", ["get", "_fillColor"], "#e8e5da"]
-          : config.fillColor,
-    } as Record<string, unknown>,
+      "fill-color": fillColor,
+    },
   });
 
   if (config.strokeColor) {
@@ -495,6 +499,52 @@ function applyLayerVisibility(
   }
 }
 
+/**
+ * Synchronizes a single non-tiled GeoJSON layer onto the MapLibre instance.
+ * Kept at module scope so React Compiler optimizes `useWorldMapLayers` cleanly without try/catch value blocks.
+ */
+function syncWorldLayer(
+  map: MapLibreMap,
+  layer: MapLayerData,
+  config: LayerConfig,
+  loaded: Map<MapLayerType, FeatureCollection>,
+  labelFeaturesRef: React.MutableRefObject<FeatureCollection | null>,
+  updateDistanceFade: () => void
+): void {
+  const sourceId = `source-${layer.type}`;
+  if (map.getSource(sourceId)?.type === "vector") return;
+  const isLabels = layer.type === "country_labels";
+  const targetSource = isLabels ? "source-country-labels" : sourceId;
+  const source = map.getSource(targetSource) as GeoJSONSource | undefined;
+  const changed = loaded.get(layer.type) !== layer.data;
+  if (!changed && isLabels && !labelFeaturesRef.current) {
+    labelFeaturesRef.current = layer.data;
+  }
+  if (!changed && (isLabels || source)) return;
+  loaded.set(layer.type, layer.data);
+
+  if (isLabels) labelFeaturesRef.current = layer.data;
+  if (source) {
+    source.setData(layer.data);
+  } else {
+    map.addSource(targetSource, {
+      type: "geojson",
+      data: layer.data,
+      generateId: true,
+      ...(!isLabels && { tolerance: 0, buffer: 256 }),
+    });
+  }
+
+  if (isLabels) {
+    if (!map.getLayer("country-name-labels")) addCountryLabelLayer(map);
+    updateDistanceFade();
+  } else if (!source && config.type === "line") {
+    addLineLayer(map, layer, config, sourceId);
+  } else if (!source && config.type === "fill") {
+    addFillLayers(map, layer, config, sourceId);
+  }
+}
+
 interface UseWorldMapLayersProps {
   map: MapLibreMap | null;
   isLoaded: boolean;
@@ -516,6 +566,10 @@ interface UseWorldMapLayersProps {
   look?: MapLook;
   /** Optional realm saved style whose palette, label font, and graticule setting override theme defaults. */
   activeStyle?: RealmMapStyle | null;
+  /** True while the World Editor owns shared layer visibility/opacity via `useSharedWorldLayerSync`. */
+  worldEditorActive?: boolean;
+  /** Incremented after a theme `setStyle` completes `style.load`. */
+  styleEpoch?: number;
 }
 
 export function useWorldMapLayers({
@@ -532,6 +586,8 @@ export function useWorldMapLayers({
   tileSource,
   look = "standard",
   activeStyle = null,
+  worldEditorActive = false,
+  styleEpoch = 0,
 }: UseWorldMapLayersProps) {
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -542,20 +598,21 @@ export function useWorldMapLayers({
 
   useEffect(() => {
     if (!map || !isLoaded) return;
+    const showFullGrid = Boolean(activeStyle?.showGrid);
     try {
-      syncGraticuleAndOceanLabels(map, oceanLabels, showPrimeMeridian, Boolean(activeStyle?.showGrid));
+      syncGraticuleAndOceanLabels(map, oceanLabels, showPrimeMeridian, showFullGrid);
     } catch (err) {
       console.error("[useWorldMapLayers] Failed to add base components", err);
     }
-  }, [map, isLoaded, theme, oceanLabels, showPrimeMeridian, activeStyle?.showGrid]);
+  }, [map, isLoaded, styleEpoch, oceanLabels, showPrimeMeridian, activeStyle?.showGrid]);
 
-  const lastThemeRef = useRef(theme);
+  const lastStyleEpochRef = useRef(styleEpoch);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
-    // A theme change re-applies the base style, whose sources are empty: push everything again
-    if (lastThemeRef.current !== theme) {
-      lastThemeRef.current = theme;
+    // A theme change re-applies the base style, whose sources are empty: push everything again once style.load settles
+    if (lastStyleEpochRef.current !== styleEpoch) {
+      lastStyleEpochRef.current = styleEpoch;
       forgetLoadedLayers(map);
     }
     const loaded = loadedDataOf(map);
@@ -567,67 +624,32 @@ export function useWorldMapLayers({
     for (const layer of sortedLayers) {
       const config = LAYER_CONFIGS[layer.type];
       if (!config) continue;
-      const sourceId = `source-${layer.type}`;
-      // On /maps the decorative sources are vector tiles (effect below) and these layers are listed
-      // only for visibility; a map with no tile source still gets its GeoJSON pushed
-      if (map.getSource(sourceId)?.type === "vector") continue;
-      const isLabels = layer.type === "country_labels";
-
       try {
-        // Country labels are point features rendered by one symbol layer on their own source
-        // (`source-country-labels`, handled on data change only). They used to also get a
-        // generic `source-country_labels` + (invisible) fill layer, so the worker tiled the
-        // same points twice; and on a remount of the persistent map the label source/ref was
-        // never refreshed.
-        const targetSource = isLabels ? "source-country-labels" : sourceId;
-        const source = map.getSource(targetSource) as GeoJSONSource | undefined;
-        const changed = loaded.get(layer.type) !== layer.data;
-        // This mount's label ref starts empty; the source already has the labels when the map is borrowed again
-        if (!changed && isLabels) labelFeaturesRef.current ??= layer.data;
-        if (!changed && (isLabels || source)) continue;
-        loaded.set(layer.type, layer.data);
-
-        if (isLabels) labelFeaturesRef.current = layer.data;
-        if (source) {
-          source.setData(layer.data);
-        } else {
-          map.addSource(targetSource, {
-            type: "geojson",
-            data: layer.data,
-            generateId: true,
-            ...(!isLabels && { tolerance: 0, buffer: 256 }),
-          });
-        }
-
-        if (isLabels) {
-          if (!map.getLayer("country-name-labels")) addCountryLabelLayer(map);
-          updateDistanceFade();
-        } else if (!source && config.type === "line") {
-          addLineLayer(map, layer, config, sourceId);
-        } else if (!source && config.type === "fill") {
-          addFillLayers(map, layer, config, sourceId);
-        }
+        syncWorldLayer(map, layer, config, loaded, labelFeaturesRef, updateDistanceFade);
       } catch (err) {
         console.error("[useWorldMapLayers] Failed to add layer", layer.type, err);
       }
     }
 
-    applyLayerVisibility(map, layers, labelsVisible, look);
+    if (!worldEditorActive) {
+      applyLayerVisibility(map, layers, labelsVisible, look);
+    }
   }, [
     map,
     isLoaded,
     layers,
     updateDistanceFade,
     labelFeaturesRef,
-    theme,
+    styleEpoch,
     labelsVisible,
     look,
+    worldEditorActive,
   ]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
     applyRealmMapStyle(map, activeStyle, theme);
-  }, [map, isLoaded, activeStyle, theme, layers]);
+  }, [map, isLoaded, activeStyle, theme, styleEpoch, layers]);
 
   useDecorativeTiles(map, isLoaded, tileSource, projectionMode === "mercator");
 }

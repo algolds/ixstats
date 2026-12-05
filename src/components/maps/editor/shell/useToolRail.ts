@@ -7,9 +7,12 @@ import {
   editorModeFor,
   slotEnabled,
   slotForEditorMode,
+  variantDisabledReason,
   variantForBorderMode,
   variantForEditorMode,
   variantsFor,
+  visibleSlotsFor,
+  type BuildToolVariant,
   type SlotContext,
   type ToolSlotId,
   type ToolVariant,
@@ -62,7 +65,36 @@ interface LabelPlacement {
   onPlaceLabel: () => void;
 }
 
-export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean, labels: LabelPlacement) {
+export interface WorldBuildingRailBridge {
+  /** True when the viewer can use World-level Build & Transform tools */
+  canBuild: boolean;
+  /** Granular `map_coastline` permission */
+  canEditCoastline: boolean;
+  /** Active world-building tool currently armed on the map/sidebar */
+  activeTool: BuildToolVariant | "transform" | "water" | "trace" | null;
+  /** Active water kind when `activeTool === "water"` */
+  activeWaterKind: "river" | "lake" | "route" | null;
+  onActivateBuild: (variant: BuildToolVariant) => void;
+  onActivateTransform: () => void;
+  onActivateRealmWater: (kind: "river" | "lake" | "route") => void;
+  onDeactivate: () => void;
+}
+
+function activeWorldToolSlot(
+  wb: WorldBuildingRailBridge | undefined
+): { slot: ToolSlotId; variant: ToolVariant } | null {
+  if (!wb?.activeTool || wb.activeTool === "trace") return null;
+  if (wb.activeTool === "transform") return { slot: "shape", variant: "transform" };
+  if (wb.activeTool === "water") return { slot: "water", variant: wb.activeWaterKind ?? "river" };
+  return { slot: "build", variant: wb.activeTool };
+}
+
+export function useToolRail(
+  state: MapEditorOverlayReturnState,
+  isPhone: boolean,
+  labels: LabelPlacement,
+  worldBuilding?: WorldBuildingRailBridge
+) {
   const { editor, borderState, borderActions } = state;
   const [lastVariant, setLastVariant] = useState(FIRST_VARIANTS);
   const inShape = state.activeEditorMode === "border_edit";
@@ -79,6 +111,9 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     hasInteriorCanvas &&
     !state.toolsDisabled &&
     (!state.isWorldMode || Boolean(state.activeCountryId));
+  const canBuild = Boolean(state.isWorldMode && worldBuilding?.canBuild);
+  const canEditCoastline = worldBuilding?.canEditCoastline ?? true;
+  const canRealmWater = canBuild;
   const ctx: SlotContext = {
     selectionKind,
     hasNation,
@@ -86,21 +121,30 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     isPhone,
     isCountryEditor: !state.isWorldMode,
     hasInteriorCanvas,
+    canBuild,
+    canEditCoastline,
+    canRealmWater,
   };
 
-  const active: ToolSlotId | null = labels.placingLabel
-    ? "place"
-    : inShape
-      ? "shape"
-      : slotForEditorMode(editor.mode);
-  const variant: ToolVariant | null = labels.placingLabel
-    ? "label"
-    : active
-    ? ((inShape ? variantForBorderMode(borderState.mode) : variantForEditorMode(editor.mode)) ??
-      lastVariant[active])
-    : null;
+  const wbActive = activeWorldToolSlot(worldBuilding);
+  const active: ToolSlotId | null = wbActive
+    ? wbActive.slot
+    : labels.placingLabel
+      ? "place"
+      : inShape
+        ? "shape"
+        : slotForEditorMode(editor.mode);
+  const variant: ToolVariant | null = wbActive
+    ? wbActive.variant
+    : labels.placingLabel
+      ? "label"
+      : active
+        ? ((inShape ? variantForBorderMode(borderState.mode) : variantForEditorMode(editor.mode)) ??
+          lastVariant[active])
+        : null;
 
   const startShape = (next: ToolVariant) => {
+    worldBuilding?.onDeactivate();
     if (selectionKind === "region") {
       const mode = REGION_SHAPE_MODES[next];
       if (mode) editor.setMode(mode);
@@ -116,17 +160,60 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
 
   const pick = async (slot: ToolSlotId, chosen?: ToolVariant) => {
     if (!slotEnabled(slot, ctx)) return;
-    const allowed = variantsFor(slot, selectionKind, hasNation, !state.isWorldMode, hasInteriorCanvas);
+    const allowed = variantsFor(
+      slot,
+      selectionKind,
+      hasNation,
+      !state.isWorldMode,
+      hasInteriorCanvas,
+      canBuild
+    );
     if (chosen && allowed.length > 0 && !allowed.some((v) => v.id === chosen)) return;
-    const fallback = allowed[0]?.id ?? lastVariant[slot];
+    const fallback =
+      allowed.find((v) => !variantDisabledReason(v.id, ctx))?.id ?? allowed[0]?.id ?? lastVariant[slot];
     const next =
-      chosen ?? (allowed.some((v) => v.id === lastVariant[slot]) ? lastVariant[slot] : fallback);
+      chosen ??
+      (allowed.some((v) => v.id === lastVariant[slot]) && !variantDisabledReason(lastVariant[slot], ctx)
+        ? lastVariant[slot]
+        : fallback);
+    if (variantDisabledReason(next, ctx)) return;
+
+    // World-building tools (Build slot, Shape -> Transform, or realm-level Water & routes)
+    if (slot === "build" && worldBuilding) {
+      if (!(await confirmDropDraft(state))) return;
+      if (inShape) state.handleExitBorderEdit();
+      editor.setSelectedFeature(null);
+      editor.setMode("view");
+      setLastVariant((prev) => ({ ...prev, build: next }));
+      worldBuilding.onActivateBuild(next as BuildToolVariant);
+      return;
+    }
+    if (slot === "shape" && next === "transform" && worldBuilding) {
+      if (!(await confirmDropDraft(state))) return;
+      if (inShape) state.handleExitBorderEdit();
+      editor.setSelectedFeature(null);
+      editor.setMode("view");
+      setLastVariant((prev) => ({ ...prev, shape: "transform" }));
+      worldBuilding.onActivateTransform();
+      return;
+    }
+    if (slot === "water" && !hasNation && canRealmWater && worldBuilding) {
+      if (!(await confirmDropDraft(state))) return;
+      if (inShape) state.handleExitBorderEdit();
+      editor.setSelectedFeature(null);
+      editor.setMode("view");
+      setLastVariant((prev) => ({ ...prev, water: next }));
+      worldBuilding.onActivateRealmWater(next as "river" | "lake" | "route");
+      return;
+    }
+
     if (slot === "shape") {
       setLastVariant((prev) => ({ ...prev, [slot]: next }));
       return startShape(next);
     }
     const nextVariant = slot === "place" && !hasNation ? "label" : next;
     if (!(await confirmDropDraft(state))) return;
+    worldBuilding?.onDeactivate();
     setLastVariant((prev) => ({ ...prev, [slot]: nextVariant }));
     if (inShape) state.handleExitBorderEdit();
     if (nextVariant === "label") {
@@ -139,23 +226,26 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
   };
 
   return {
+    slots: visibleSlotsFor(!state.isWorldMode),
     active,
     variant,
     selectionKind,
     hasNation,
     enabled: (slot: ToolSlotId) => slotEnabled(slot, ctx),
+    variantDisabled: (v: ToolVariant) => variantDisabledReason(v, ctx),
     disabledHint: (slot: ToolSlotId) => {
       if (isPhone && slot !== "select" && slot !== "place") return "Use a larger screen to edit shapes";
+      if (slot === "build") return "Requires map editor access";
       if (!hasInteriorCanvas && (slot === "region" || slot === "water" || slot === "measure")) {
         return "Open the nation editor to edit regions, water, and measurements";
       }
       if (!hasInteriorCanvas && slot === "place" && !labels.canLabel) {
         return "Open the nation editor to place cities and points of interest";
       }
-      if (inDraft && (slot === "region" || slot === "place" || slot === "water")) {
+      if (inDraft && (slot === "region" || slot === "place")) {
         return "Regions and places are edited on the live map, not in a draft";
       }
-      if (state.isWorldMode && state.isUnclaimed && (slot === "region" || slot === "place" || slot === "water")) {
+      if (state.isWorldMode && state.isUnclaimed && (slot === "region" || slot === "place")) {
         return "Claim or link this shape to a nation first";
       }
       if (slot === "shape") return "Select a nation or region first";
@@ -164,8 +254,27 @@ export function useToolRail(state: MapEditorOverlayReturnState, isPhone: boolean
     selectSlot: (slot: ToolSlotId) => void pick(slot),
     pickTool: (slot: ToolSlotId, variant: ToolVariant) => void pick(slot, variant),
     /** The variant a slot shows: the one in use, else the last picked */
-    variantOf: (slot: ToolSlotId) => (slot === active && variant) || lastVariant[slot],
+    variantOf: (slot: ToolSlotId) => {
+      if (slot === active && variant) return variant;
+      const allowed = variantsFor(
+        slot,
+        selectionKind,
+        hasNation,
+        !state.isWorldMode,
+        hasInteriorCanvas,
+        canBuild
+      );
+      if (allowed.some((v) => v.id === lastVariant[slot])) return lastVariant[slot];
+      return allowed[0]?.id ?? lastVariant[slot];
+    },
     variantsOf: (slot: ToolSlotId) =>
-      variantsFor(slot, selectionKind, hasNation, !state.isWorldMode, hasInteriorCanvas),
+      variantsFor(
+        slot,
+        selectionKind,
+        hasNation,
+        !state.isWorldMode,
+        hasInteriorCanvas,
+        canBuild
+      ),
   };
 }

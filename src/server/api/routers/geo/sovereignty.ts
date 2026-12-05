@@ -7,7 +7,11 @@ import { invalidateAllRealmMaps, invalidateRealmMap } from "~/server/shared/map-
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { SOVEREIGNTY_TYPES } from "~/lib/maps/map-config";
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
-import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import {
+  assertCountryRealmReadable,
+  realmScopeInput,
+  viewerRealmId,
+} from "~/server/api/trpc/realm-scope";
 
 type Relation = { sovereignId: string; subjectId: string } | null;
 
@@ -15,7 +19,7 @@ type Relation = { sovereignId: string; subjectId: string } | null;
  * A sovereignty change moves the colours and tags on the political layer of the realm(s) its two countries are in
  * (a relation names no realm). Without the countries (a delete that returned nothing), every realm's map.
  */
-async function refreshSovereigntyMaps(db: PrismaClient, relation: Relation): Promise<void> {
+async function refreshSovereigntyMaps(db: PrismaClient, relation: Relation): Promise<string[]> {
   await invalidateCache([
     "geoSovereignty.getSovereigntyRelations",
     "geoSovereignty.getCountrySovereignty",
@@ -27,8 +31,20 @@ async function refreshSovereigntyMaps(db: PrismaClient, relation: Relation): Pro
       })
     : [];
   const realmIds = [...new Set(countries.map((c) => c.realmId))];
-  if (realmIds.length === 0) return invalidateAllRealmMaps(db);
+  if (realmIds.length === 0) {
+    await invalidateAllRealmMaps(db);
+    return [];
+  }
   for (const realmId of realmIds) await invalidateRealmMap(db, realmId, { physical: false });
+  return realmIds;
+}
+
+function broadcastSovereigntyUpdate(realmIds: readonly string[]): void {
+  if (realmIds.length === 0) {
+    broadcastMapUpdate("sovereignty");
+    return;
+  }
+  for (const realmId of realmIds) broadcastMapUpdate("sovereignty", undefined, realmId);
 }
 
 export const geoSovereigntyRouter = createTRPCRouter({
@@ -68,6 +84,7 @@ export const geoSovereigntyRouter = createTRPCRouter({
   getCountrySovereignty: cachedPublicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      await assertCountryRealmReadable(ctx, input.countryId);
       const [sovereign, subjects] = await Promise.all([
         ctx.db.countrySovereignty.findFirst({
           where: { subjectId: input.countryId, isActive: true },
@@ -172,8 +189,8 @@ export const geoSovereigntyRouter = createTRPCRouter({
         },
       });
 
-      await refreshSovereigntyMaps(ctx.db, relation);
-      broadcastMapUpdate("sovereignty");
+      const realmIds = await refreshSovereigntyMaps(ctx.db, relation);
+      broadcastSovereigntyUpdate(realmIds);
 
       return relation;
     }),
@@ -208,8 +225,8 @@ export const geoSovereigntyRouter = createTRPCRouter({
         data,
       });
 
-      await refreshSovereigntyMaps(ctx.db, updated);
-      broadcastMapUpdate("sovereignty");
+      const realmIds = await refreshSovereigntyMaps(ctx.db, updated);
+      broadcastSovereigntyUpdate(realmIds);
       return updated;
     }),
 
@@ -218,8 +235,8 @@ export const geoSovereigntyRouter = createTRPCRouter({
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const deleted = await ctx.db.countrySovereignty.delete({ where: { id: input.id } });
-      await refreshSovereigntyMaps(ctx.db, deleted);
-      broadcastMapUpdate("sovereignty");
+      const realmIds = await refreshSovereigntyMaps(ctx.db, deleted);
+      broadcastSovereigntyUpdate(realmIds);
       return { success: true };
     }),
 });

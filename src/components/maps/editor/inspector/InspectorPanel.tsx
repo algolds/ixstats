@@ -4,7 +4,11 @@ import dynamic from "next/dynamic";
 import { api, type RouterInputs } from "~/trpc/react";
 import { STORY_PIN_CATEGORY_IDS, oneOf, type FeatureType } from "~/hooks/map-editor/editor-types";
 import { formKindForMode } from "~/lib/maps/editor/feature-fields";
+import { resolveInspectorContext } from "~/lib/maps/editor/inspector-context";
 import type { ToolSlotId, ToolVariant } from "~/lib/maps/editor/tool-slots";
+import type { BuildingTab } from "../building/building-types";
+import type { BuildingInspectorControllerProps } from "../building/EditorBuildingHost";
+import type { TraceImageState } from "../hooks/useTraceImageOverlay";
 import {
   FeatureInspector,
   type FeaturePropertyUpdates,
@@ -12,6 +16,7 @@ import {
 import { useFeatureWikiLink } from "../hooks/useEditorOverlayServices";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import type { EditorFeature, MapEditorInstance } from "../types/editor-state";
+import { BuildingInspector } from "./BuildingInspector";
 import { CountryInspector } from "./CountryInspector";
 import { EmptyInspector } from "./EmptyInspector";
 import { MultiSelectionInspector } from "./MultiSelectionInspector";
@@ -21,6 +26,8 @@ import type { NationAction } from "../WorldContextItems";
 import { PlacementInspector } from "./PlacementInspector";
 import { RealmLabelInspector, type LabelFocus } from "./RealmLabelInspector";
 import { RequestInspector } from "./RequestInspector";
+import { ShapeToolInspector } from "./ShapeToolInspector";
+import { WorldOverviewInspector } from "./WorldOverviewInspector";
 
 /** What the inspector was asked to show besides the selection: a realm label, or a player request. */
 export type InspectorFocus =
@@ -227,65 +234,68 @@ interface InspectorPanelProps {
   enabled: (slot: ToolSlotId) => boolean;
   onPickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
   onEditShape: () => void;
+  onExitShape?: () => void;
   onFlyTo: (lng: number, lat: number) => void;
   onReverted?: () => void;
+  /** Active world-building / trace inspector props when a world tool is armed. */
+  buildingInspector?: BuildingInspectorControllerProps | null;
+  /** Brush tool state shared with border-shaping layers. */
+  brush?: { radius: number; targetId: string | null };
+  onBrushChange?: (
+    updater: (prev: { radius: number; targetId: string | null }) => {
+      radius: number;
+      targetId: string | null;
+    }
+  ) => void;
+  /** World-level overview metadata & quick tool launcher when nothing is selected. */
+  worldOverview?: {
+    realmName: string;
+    canEdit: boolean;
+    canEditCoastline: boolean;
+    trace: TraceImageState | null;
+    onToggleTraceVisible: () => void;
+    onActivateTool: (tool: BuildingTab) => void;
+  };
 }
 
-/** The right panel: shows whatever is selected or being placed, and what to do when nothing is. */
+/** The dynamic right sidebar: adapts to active tools, selections, focused items, or the world overview. */
 export function InspectorPanel(props: InspectorPanelProps) {
   const { state } = props;
   const { editor } = state;
-  if (editor.selectedIds.size > 1) {
-    return (
-      <MultiSelectionInspector
-        editor={editor}
-        onDeleteAll={() => void state.requestDeleteSelection()}
-        onClear={editor.clearMultiSelect}
-      />
-    );
-  }
-  if (editor.mode === "add-route" || editor.mode === "edit-route")
-    return <RouteTool state={state} />;
-  const placing = formKindForMode(editor.mode);
-  if (placing) return <PlacementInspector key={placing} editor={editor} kind={placing} />;
-  if (editor.selectedFeature)
-    return <SelectedFeature state={state} feature={editor.selectedFeature} />;
   const reqRealm = props.requestRealm ?? props.labelsRealm;
-  if (props.labelFocus?.kind === "request" && reqRealm) {
-    return (
-      <RequestInspector
-        realm={reqRealm}
-        requestId={props.labelFocus.id}
-        map={props.map}
-        canApprove={props.canApproveRequests}
-        onDone={() => props.onLabelFocus(null)}
-      />
-    );
-  }
   const focus = props.labelFocus;
-  if (focus?.kind === "hydrology") {
-    return (
-      <HydrologyInspector
-        key={focus.n}
-        map={props.map}
-        center={focus.center}
-        canRecompute={!!props.canRecomputeDrainage}
-        onDone={() => props.onLabelFocus(null)}
-      />
-    );
+  const hasExplicitFocus = Boolean(
+    (focus?.kind === "request" && reqRealm) ||
+      focus?.kind === "hydrology" ||
+      (focus && focus.kind !== "request" && focus.kind !== "nation" && props.labelsRealm)
+  );
+  const inBorderEdit = state.activeEditorMode === "border_edit" && Boolean(state.borderState.featureId);
+
+  const kind = resolveInspectorContext({
+    isWorldMode: state.isWorldMode,
+    activeBuildingTool: props.buildingInspector?.activeTool ?? null,
+    editorMode: editor.mode,
+    inBorderEdit,
+    hasExplicitFocus,
+    multiSelectedCount: editor.selectedIds.size,
+    hasSelectedFeature: Boolean(editor.selectedFeature),
+    hasSelectedNation: Boolean(state.mapSelectedCountry),
+  });
+
+  if ((kind === "building" || kind === "trace") && props.buildingInspector) {
+    return <BuildingInspector key={props.buildingInspector.activeTool} {...props.buildingInspector} />;
   }
-  if (focus && focus.kind !== "request" && focus.kind !== "nation" && props.labelsRealm) {
-    return (
-      <RealmLabelInspector
-        realm={props.labelsRealm}
-        focus={focus}
-        centre={props.mapCentre}
-        onDone={props.onLabelFocus}
-      />
-    );
+
+  if (kind === "placement") {
+    if (editor.mode === "add-route" || editor.mode === "edit-route") {
+      return <RouteTool state={state} />;
+    }
+    const placing = formKindForMode(editor.mode);
+    if (placing) return <PlacementInspector key={placing} editor={editor} kind={placing} />;
   }
-  if (state.isWorldMode && state.mapSelectedCountry) {
-    return (
+
+  const nationInspectorNode =
+    state.isWorldMode && state.mapSelectedCountry ? (
       <NationInspector
         key={state.mapSelectedCountry.featureId}
         intent={focus?.kind === "nation" ? focus.action : null}
@@ -301,11 +311,101 @@ export function InspectorPanel(props: InspectorPanelProps) {
         onOpenRequest={(id) => props.onLabelFocus({ kind: "request", id })}
         onReverted={props.onReverted}
       />
+    ) : null;
+
+  if (kind === "shape-tool") {
+    return (
+      <ShapeToolInspector
+        borderState={state.borderState}
+        borderActions={state.borderActions}
+        nationName={
+          state.selectedCountryName || state.mapSelectedCountry?.displayName || "Selected nation"
+        }
+        brushRadius={props.brush?.radius ?? 20}
+        onBrushRadius={(radius) => props.onBrushChange?.((prev) => ({ ...prev, radius }))}
+        brushTargetId={props.brush?.targetId ?? null}
+        onBrushTarget={(targetId) => props.onBrushChange?.((prev) => ({ ...prev, targetId }))}
+        sharedEdgesLocked={!state.isWorldMode}
+        onDone={props.onExitShape ?? state.handleExitBorderEdit}
+        nationInspector={nationInspectorNode}
+      />
     );
   }
-  if (!state.isWorldMode) {
+
+  if (kind === "focus") {
+    if (focus?.kind === "request" && reqRealm) {
+      return (
+        <RequestInspector
+          realm={reqRealm}
+          requestId={focus.id}
+          map={props.map}
+          canApprove={props.canApproveRequests}
+          onDone={() => props.onLabelFocus(null)}
+        />
+      );
+    }
+    if (focus?.kind === "hydrology") {
+      return (
+        <HydrologyInspector
+          key={focus.n}
+          map={props.map}
+          center={focus.center}
+          canRecompute={!!props.canRecomputeDrainage}
+          onDone={() => props.onLabelFocus(null)}
+        />
+      );
+    }
+    if (focus && focus.kind !== "request" && focus.kind !== "nation" && props.labelsRealm) {
+      return (
+        <RealmLabelInspector
+          realm={props.labelsRealm}
+          focus={focus}
+          centre={props.mapCentre}
+          onDone={props.onLabelFocus}
+        />
+      );
+    }
+  }
+
+  if (kind === "multi-selection") {
+    return (
+      <MultiSelectionInspector
+        editor={editor}
+        onDeleteAll={() => void state.requestDeleteSelection()}
+        onClear={editor.clearMultiSelect}
+      />
+    );
+  }
+
+  if (kind === "feature" && editor.selectedFeature) {
+    return <SelectedFeature state={state} feature={editor.selectedFeature} />;
+  }
+
+  if (kind === "nation" && nationInspectorNode) {
+    return nationInspectorNode;
+  }
+
+  if (kind === "country") {
     return <CountryInspector state={state} enabled={props.enabled} onPickTool={props.onPickTool} />;
   }
+
+  if (kind === "world-overview" && props.worldOverview) {
+    const features = state.featureList ?? [];
+    const unclaimedCount = features.filter((f) => !f.countryId).length;
+    return (
+      <WorldOverviewInspector
+        realmName={props.worldOverview.realmName}
+        nationCount={features.length}
+        unclaimedCount={unclaimedCount}
+        canEdit={props.worldOverview.canEdit}
+        canEditCoastline={props.worldOverview.canEditCoastline}
+        trace={props.worldOverview.trace}
+        onToggleTraceVisible={props.worldOverview.onToggleTraceVisible}
+        onActivateTool={props.worldOverview.onActivateTool}
+      />
+    );
+  }
+
   return (
     <EmptyInspector
       atRealm={state.isWorldMode && !state.activeCountryId}

@@ -30,8 +30,8 @@ The matrix below is generated from the **internal** registry (`INTERNAL_VERSIONS
 <!-- BEGIN_DOCS:VERSION_MATRIX -->
 | Capability Domain | Component / Layer | Version / Release | Channel / Granularity |
 | :--- | :--- | :---: | :--- |
-| **Platform** | **IxStates (Lobster Crosby)** | **1.5.8 "Lobster Crosby"** | **Release Candidate** |
-| **Apps** | IxWorld | v5 | Standalone & Embedded Maps Engine |
+| **Platform** | **IxStates (Lobster Crosby)** | **1.5.9 "Lobster Crosby"** | **Release Candidate** |
+| **Apps** | IxWorld | v6 | Standalone & Embedded Maps Engine |
 | | WikiOS | v1 | Headless Wiki & Canvas Architecture |
 | | IxVault | v3 | Wallet, Achievements, Cards & Store |
 | **Engines** | MyCountry Engine | v4 | Deterministic Nation Simulation |

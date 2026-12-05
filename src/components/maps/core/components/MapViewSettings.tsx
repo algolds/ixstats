@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { EXAGGERATION_RANGE } from "~/lib/maps/terrain";
 import type { ProjectionMode } from "~/lib/maps/map-config";
 import { SegmentedControl } from "~/components/ui/segmented-control";
@@ -27,14 +28,16 @@ export function MapViewSettings({
   hasTerrain,
 }: MapViewSettingsProps) {
   const terrain = useTerrainPrefs();
+  const projectionId = useId();
+  const terrainId = useId();
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <span id="map-settings-projection" className="text-label text-footnote block font-medium">
+        <span id={projectionId} className="text-label text-footnote block font-medium">
           Projection
         </span>
         <SegmentedControl
-          aria-labelledby="map-settings-projection"
+          aria-labelledby={projectionId}
           options={PROJECTION_OPTIONS}
           value={projectionMode}
           onValueChange={(mode) => onProjectionChange(mode as ProjectionMode)}
@@ -46,12 +49,12 @@ export function MapViewSettings({
       {hasTerrain && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span id="map-settings-terrain" className="text-label text-footnote font-medium">
+            <span id={terrainId} className="text-label text-footnote font-medium">
               3D terrain
             </span>
             <Switch
               checked={terrain.mode !== "off"}
-              aria-labelledby="map-settings-terrain"
+              aria-labelledby={terrainId}
               onCheckedChange={(on) => setTerrainPrefs({ mode: on ? "auto" : "off" })}
             />
           </div>

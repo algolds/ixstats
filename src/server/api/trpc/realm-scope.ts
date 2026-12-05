@@ -1,17 +1,66 @@
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { ALL_REALMS, realmScopeInput } from "~/lib/realms/realm-ids";
+import { ALL_REALMS, MAP_DRAFT_REALM_STATUS, realmScopeInput } from "~/lib/realms/realm-ids";
 import { MAP_POWER_LABELS, type MapOfficerPower } from "~/lib/realms/realm-region";
 import {
   findRealmIdBySlug,
+  isRealmHiddenFrom,
+  isRealmPublished,
   isSiteAdmin,
+  isSystemRealm,
   realmMapAccess,
   resolveViewerRealmId,
   type RealmActor,
 } from "~/server/modules/realms";
+import { canViewMapDraftRealm } from "~/server/modules/realms/realms.context";
 
 export { realmScopeInput };
 
+/**
+ * Verifies the viewer may read data belonging to `countryId`'s realm.
+ * Returns the country's `realmId` (or `null` if the country does not exist); throws `NOT_FOUND`
+ * if the country lives in a system realm or an unpublished/draft realm hidden from this viewer.
+ */
+export async function assertCountryRealmReadable(
+  ctx: {
+    db: Pick<PrismaClient, "country" | "realm">;
+    headers?: Headers;
+    user?: (Partial<RealmActor> & { country?: { realmId?: string | null } | null }) | null;
+  },
+  countryId: string,
+  notFoundMessage = "Country not found"
+): Promise<string | null> {
+  const country = await ctx.db.country.findUnique({
+    where: { id: countryId },
+    select: {
+      realmId: true,
+      realm: { select: { id: true, status: true, ownerId: true } },
+    },
+  });
+  if (!country) return null;
+  const realm = country.realm;
+  if (realm) {
+    if (isSystemRealm(realm)) {
+      throw new TRPCError({ code: "NOT_FOUND", message: notFoundMessage });
+    }
+    if (!isRealmPublished(realm.id, realm.status)) {
+      const viewer = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
+      const previewToken = ctx.headers?.get("x-map-preview-token") ?? undefined;
+      const allowed =
+        realm.status === MAP_DRAFT_REALM_STATUS
+          ? await canViewMapDraftRealm(ctx.db, realm.id, viewer, previewToken)
+          : !isRealmHiddenFrom(viewer, realm);
+      if (!allowed) {
+        throw new TRPCError({ code: "NOT_FOUND", message: notFoundMessage });
+      }
+    }
+  }
+  return country.realmId;
+}
+
+/**
+ * The realm a viewer is looking at: ?realm=<slug>, else their active nation's realm, else Ixnay (decision 4).
+ */
 export function viewerRealmId(
   ctx: {
     db: Pick<PrismaClient, "realm">;

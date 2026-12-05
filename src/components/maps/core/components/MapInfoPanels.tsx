@@ -7,6 +7,7 @@ import { CountryInfoPanel } from "../CountryInfoPanel";
 import { FeatureInfoPanel } from "../FeatureInfoPanel";
 import type { IxWorldMapRef } from "../IxWorldMap";
 import type { useMapState } from "../hooks/useMapState";
+import { resolveMapInspectorContext } from "./resolve-map-inspector";
 
 const StoryPinModal = dynamic(
   () => import("../StoryPinModal").then((m) => m.StoryPinModal),
@@ -27,34 +28,46 @@ export interface MapInfoPanelsProps {
   mapRef: RefObject<IxWorldMapRef | null>;
   countryPanelOpen: boolean;
   featurePanelOpen: boolean;
-  canEdit: boolean;
+  userCountryId: string | null;
+  isAdmin: boolean;
 }
 
-/** The map's info panels: dropped pin, selected country / feature, story pin modal, route. */
+/** The map's unified right inspector (at most one active context) plus the full-story modal. */
 export function MapInfoPanels({
   state,
   pin,
   mapRef,
   countryPanelOpen,
   featurePanelOpen,
-  canEdit,
+  userCountryId,
+  isAdmin,
 }: MapInfoPanelsProps) {
   const { selectedCountry, selectedFeature, storyPinModalId, selectedRouteId } = state;
   const editing = state.isEditing || state.isWorldEditing;
   if (editing) return null;
+
+  const pinOpen = Boolean(pin.isPinToolActive && pin.pinPosition);
+  const activeInspector = resolveMapInspectorContext({
+    pinOpen,
+    routeOpen: Boolean(selectedRouteId),
+    featureOpen: Boolean(featurePanelOpen && selectedFeature),
+    countryOpen: Boolean(countryPanelOpen && selectedCountry),
+  });
+
   return (
     <>
-      {pin.isPinToolActive && pin.pinPosition && (
+      {activeInspector === "pin" && pin.pinPosition && (
         <MapPinInfoPanel
           pinPosition={pin.pinPosition}
           clientResult={pin.clientResult}
           serverResult={pin.serverResult}
           isServerLoading={pin.isServerLoading}
+          serverError={pin.serverError}
           onClose={pin.clearPin}
         />
       )}
 
-      {countryPanelOpen && selectedCountry && (
+      {activeInspector === "country" && selectedCountry && (
         <CountryInfoPanel
           key={selectedCountry.featureId}
           country={selectedCountry}
@@ -65,8 +78,9 @@ export function MapInfoPanels({
         />
       )}
 
-      {featurePanelOpen && selectedFeature && (
+      {activeInspector === "feature" && selectedFeature && (
         <FeatureInfoPanel
+          key={`${selectedFeature.featureType}:${selectedFeature.id}`}
           feature={selectedFeature}
           onClose={() => state.setSelectedFeature(null)}
           onOpenStoryModal={(pinId) => {
@@ -76,20 +90,23 @@ export function MapInfoPanels({
         />
       )}
 
+      {activeInspector === "route" && selectedRouteId && (
+        <RouteInfoPanel
+          key={selectedRouteId}
+          routeId={selectedRouteId}
+          onClose={() => state.setSelectedRouteId(null)}
+          userCountryId={userCountryId}
+          isAdmin={isAdmin}
+        />
+      )}
+
       {storyPinModalId && (
         <StoryPinModal
+          key={storyPinModalId}
           pinId={storyPinModalId}
           onClose={() => state.setStoryPinModalId(null)}
           onFlyTo={(lng, lat) => mapRef.current?.flyTo(lng, lat, 8)}
           onNavigateToPin={state.setStoryPinModalId}
-        />
-      )}
-
-      {selectedRouteId && (
-        <RouteInfoPanel
-          routeId={selectedRouteId}
-          onClose={() => state.setSelectedRouteId(null)}
-          canEdit={canEdit}
         />
       )}
     </>

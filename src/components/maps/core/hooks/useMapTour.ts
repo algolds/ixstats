@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type RefObject } from "react";
 import type { ProjectionMode } from "~/lib/maps/map-config";
+import type { IxWorldMapRef, MapLayerData, SelectedCountry } from "../IxWorldMap";
 
 export interface TourStep {
   name: string;
@@ -77,11 +78,11 @@ const WORLD_VIEW = { center: [56.1842, 0] as [number, number], zoom: 1.8, pitch:
 export type TourState = "idle" | "intro" | "flying" | "paused_at_step" | "outro" | "completed";
 
 interface UseMapTourProps {
-  mapRef: React.RefObject<any>;
+  mapRef: RefObject<IxWorldMapRef | null>;
   projectionMode: ProjectionMode;
   setProjectionMode: (mode: ProjectionMode) => void;
-  setSelectedCountry: (country: any) => void;
-  mapLayers?: any[];
+  setSelectedCountry: (country: SelectedCountry | null) => void;
+  mapLayers?: MapLayerData[];
 }
 
 export function useMapTour({
@@ -97,57 +98,44 @@ export function useMapTour({
   const [progress, setProgress] = useState<number>(0);
 
   const savedProjectionMode = useRef<ProjectionMode | null>(null);
-
-  const startTour = useCallback(() => {
-    // Remember the projection to restore on exit; the tour runs in dynamic (globe at low zoom)
-    savedProjectionMode.current = projectionMode;
-    setProjectionMode("dynamic");
-    setSelectedCountry(null);
-    setTourState("intro");
-    setCurrentStepIndex(0);
-    setProgress(0);
-    setIsPaused(false);
-
-    mapRef.current?.getMap()?.flyTo({ ...WORLD_VIEW, speed: 1.0, essential: true });
-  }, [projectionMode, setProjectionMode, setSelectedCountry, mapRef]);
-
-  const exitTour = useCallback(() => {
-    setTourState("idle");
-    setProgress(0);
-    setIsPaused(false);
-
-    // Restore saved projection
-    if (savedProjectionMode.current) {
-      setProjectionMode(savedProjectionMode.current);
-    }
-
-    mapRef.current?.getMap()?.flyTo({ pitch: 0, bearing: 0, speed: 1.2, essential: true });
-  }, [setProjectionMode, mapRef]);
+  // Tracks the active camera flight so interrupted flights' synchronous `moveend` events are ignored.
+  const flightSeqRef = useRef(0);
+  const expectingSeqRef = useRef<number | null>(null);
 
   const flyToStepIndex = useCallback(
     (idx: number) => {
+      const stop = TOUR_STEPS[idx];
+      const map = mapRef.current?.getMap();
       setTourState("flying");
       setCurrentStepIndex(idx);
       setProgress(0);
-
-      const stop = TOUR_STEPS[idx];
-      const map = mapRef.current?.getMap();
       if (!map || !stop) return;
 
       // Prefer the country's live centroid over the hard-coded camera centre.
       const name = stop.name.toLowerCase();
       const props = mapLayers
         ?.find((l) => l.type === "political")
-        ?.data?.features?.find(
-          (f: any) =>
-            f.properties?._id?.toLowerCase() === name ||
-            f.properties?._displayName?.toLowerCase() === name
-        )?.properties;
+        ?.data?.features?.find((f) => {
+          const id = typeof f.properties?._id === "string" ? f.properties._id.toLowerCase() : "";
+          const disp =
+            typeof f.properties?._displayName === "string"
+              ? f.properties._displayName.toLowerCase()
+              : "";
+          return id === name || disp === name;
+        })?.properties;
       const lng = props?._centroidLng;
       const lat = props?._centroidLat;
       const hasCentroid =
-        typeof lng === "number" && typeof lat === "number" && lng !== 0 && lat !== 0;
+        typeof lng === "number" &&
+        typeof lat === "number" &&
+        Number.isFinite(lng) &&
+        Number.isFinite(lat) &&
+        !(lng === 0 && lat === 0);
 
+      const seq = ++flightSeqRef.current;
+      expectingSeqRef.current = null;
+      map.stop();
+      expectingSeqRef.current = seq;
       map.flyTo({
         center: hasCentroid ? [lng, lat] : stop.camera.center,
         zoom: stop.camera.zoom,
@@ -160,6 +148,53 @@ export function useMapTour({
     [mapRef, mapLayers]
   );
 
+  const startTour = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+
+    // Remember the projection to restore on exit; the tour runs in dynamic (globe at low zoom)
+    savedProjectionMode.current = projectionMode;
+    setProjectionMode("dynamic");
+    setSelectedCountry(null);
+    setCurrentStepIndex(0);
+    setProgress(0);
+    setIsPaused(false);
+
+    // If the camera is already resting at WORLD_VIEW, MapLibre skips firing `moveend` — go straight to step 0.
+    const center = map.getCenter();
+    const alreadyAtWorld =
+      Math.hypot(center.lng - WORLD_VIEW.center[0], center.lat - WORLD_VIEW.center[1]) < 0.05 &&
+      Math.abs(map.getZoom() - WORLD_VIEW.zoom) < 0.05 &&
+      map.getPitch() < 1 &&
+      Math.abs(map.getBearing()) < 1;
+    if (alreadyAtWorld) {
+      flyToStepIndex(0);
+      return;
+    }
+
+    setTourState("intro");
+    const seq = ++flightSeqRef.current;
+    expectingSeqRef.current = null;
+    map.stop();
+    expectingSeqRef.current = seq;
+    map.flyTo({ ...WORLD_VIEW, speed: 1.0, essential: true });
+  }, [projectionMode, setProjectionMode, setSelectedCountry, mapRef, flyToStepIndex]);
+
+  const exitTour = useCallback(() => {
+    flightSeqRef.current++;
+    expectingSeqRef.current = null;
+    setTourState("idle");
+    setProgress(0);
+    setIsPaused(false);
+
+    // Restore saved projection
+    if (savedProjectionMode.current) {
+      setProjectionMode(savedProjectionMode.current);
+    }
+
+    mapRef.current?.getMap()?.flyTo({ pitch: 0, bearing: 0, speed: 1.2, essential: true });
+  }, [setProjectionMode, mapRef]);
+
   const nextStep = useCallback(() => {
     if (currentStepIndex < TOUR_STEPS.length - 1) {
       flyToStepIndex(currentStepIndex + 1);
@@ -167,7 +202,13 @@ export function useMapTour({
       // Outro sequence
       setTourState("outro");
       setProgress(0);
-      mapRef.current?.getMap()?.flyTo({ ...WORLD_VIEW, speed: 0.7, essential: true });
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const seq = ++flightSeqRef.current;
+      expectingSeqRef.current = null;
+      map.stop();
+      expectingSeqRef.current = seq;
+      map.flyTo({ ...WORLD_VIEW, speed: 0.7, essential: true });
     }
   }, [currentStepIndex, flyToStepIndex, mapRef]);
 
@@ -179,12 +220,20 @@ export function useMapTour({
 
   const togglePause = useCallback(() => setIsPaused((p) => !p), []);
 
-  // Listen to MapLibre transition end events
+  // Listen to MapLibre transition end events and pause cleanly if the user grabs the camera mid-flight
   useEffect(() => {
     const map = mapRef.current?.getMap();
     if (!map || tourState === "idle") return;
 
+    const handleMoveStart = (e: { originalEvent?: Event }) => {
+      if (!e.originalEvent) return;
+      expectingSeqRef.current = null;
+      setIsPaused(true);
+    };
+
     const handleMoveEnd = () => {
+      if (expectingSeqRef.current !== flightSeqRef.current) return;
+      expectingSeqRef.current = null;
       if (tourState === "intro") {
         // Intro zoom out is complete, fly to first country
         flyToStepIndex(0);
@@ -201,13 +250,20 @@ export function useMapTour({
       }
     };
 
+    map.on("movestart", handleMoveStart);
     map.on("moveend", handleMoveEnd);
     return () => {
+      map.off("movestart", handleMoveStart);
       map.off("moveend", handleMoveEnd);
     };
   }, [mapRef, tourState, flyToStepIndex, setProjectionMode]);
 
-  // Timed transition progress bar logic
+  // Timed transition progress bar logic (advance outside React state updater to avoid render-phase side effects)
+  const progressRef = useRef(0);
+  useEffect(() => {
+    progressRef.current = progress;
+  }, [progress]);
+
   useEffect(() => {
     if (tourState !== "paused_at_step" || isPaused) return;
 
@@ -216,14 +272,16 @@ export function useMapTour({
     const stepProgress = (intervalMs / durationMs) * 100;
 
     const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(timer);
-          nextStep();
-          return 100;
-        }
-        return prev + stepProgress;
-      });
+      const next = progressRef.current + stepProgress;
+      if (next >= 100) {
+        clearInterval(timer);
+        progressRef.current = 100;
+        setProgress(100);
+        nextStep();
+        return;
+      }
+      progressRef.current = next;
+      setProgress(next);
     }, intervalMs);
 
     return () => clearInterval(timer);

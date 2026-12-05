@@ -11,6 +11,9 @@ import {
   haversineKm as planetHaversineKm,
   sphericalRingAreaSqKm,
 } from "~/lib/maps/planet";
+import { isRouteClick, type EditorMouseEvent } from "~/components/maps/shared/map-interaction";
+import { suspendDoubleClickZoom } from "~/components/maps/shared/overlay-primitives";
+import { isPointOnGlobeOrMap } from "./world-map-hit-testing";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -285,24 +288,27 @@ export function buildMeasureFeatures(
 export const MEASURE_SOURCE_ID = "measure-source";
 const MEASURE_POINT_LAYER_ID = "measure-points";
 
-const ofKind = (kind: string) => ["==", ["get", "kind"], kind];
+const ofKind = (kind: string): ["==", ["get", "kind"], string] => ["==", ["get", "kind"], kind];
 
-const MEASURE_LAYERS = [
+const MEASURE_LAYERS: LayerSpecification[] = [
   {
     id: "measure-fill",
     type: "fill",
+    source: MEASURE_SOURCE_ID,
     filter: ofKind("area"),
     paint: { "fill-color": "#3b82f6", "fill-opacity": 0.15 },
   },
   {
     id: "measure-line",
     type: "line",
+    source: MEASURE_SOURCE_ID,
     filter: ofKind("line"),
     paint: { "line-color": "#3b82f6", "line-width": 2.5, "line-dasharray": [3, 2] },
   },
   {
     id: MEASURE_POINT_LAYER_ID,
     type: "circle",
+    source: MEASURE_SOURCE_ID,
     filter: ofKind("point"),
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 10, 6, 7],
@@ -314,6 +320,7 @@ const MEASURE_LAYERS = [
   {
     id: "measure-labels",
     type: "symbol",
+    source: MEASURE_SOURCE_ID,
     filter: ofKind("label"),
     layout: {
       "text-field": ["get", "text"],
@@ -323,7 +330,14 @@ const MEASURE_LAYERS = [
     },
     paint: { "text-color": "#1e40af", "text-halo-color": "#ffffff", "text-halo-width": 2 },
   },
-] as unknown as Omit<LayerSpecification, "source">[];
+];
+
+export function hasMeasureLayers(map: MapLibreMap): boolean {
+  return (
+    Boolean(map.getSource(MEASURE_SOURCE_ID)) &&
+    MEASURE_LAYERS.every((layer) => Boolean(map.getLayer(layer.id)))
+  );
+}
 
 export function addMeasureLayers(map: MapLibreMap) {
   if (!map.getSource(MEASURE_SOURCE_ID)) {
@@ -334,7 +348,7 @@ export function addMeasureLayers(map: MapLibreMap) {
   }
   for (const layer of MEASURE_LAYERS) {
     if (!map.getLayer(layer.id)) {
-      map.addLayer({ ...layer, source: MEASURE_SOURCE_ID } as LayerSpecification);
+      map.addLayer(layer);
     }
   }
   map.getCanvas().style.cursor = MEASURE_CURSOR;
@@ -395,7 +409,15 @@ export function bindMeasureInteractions(
   };
 
   const onClick = (e: MapMouseEvent) => {
-    if (draggingIndexRef.current !== null || hitTestPoint(e) !== null) return;
+    if (
+      e.defaultPrevented ||
+      isRouteClick(e as EditorMouseEvent) ||
+      !isPointOnGlobeOrMap(map, e.point) ||
+      draggingIndexRef.current !== null ||
+      hitTestPoint(e) !== null
+    ) {
+      return;
+    }
     applyUpdate([...pointsRef.current, [e.lngLat.lng, e.lngLat.lat]]);
   };
   const onMouseDown = (e: MapMouseEvent) => startDrag(e, "grabbing");
@@ -412,22 +434,28 @@ export function bindMeasureInteractions(
   };
   const onTouchEnd = () => endDrag();
 
+  const restoreDblClick = suspendDoubleClickZoom(map);
+
   map.on("click", onClick);
   map.on("mousedown", MEASURE_POINT_LAYER_ID, onMouseDown);
   map.on("mousemove", onMouseMove);
-  map.on("mouseup", onMouseUp);
+  window.addEventListener("mouseup", onMouseUp);
   map.on("touchstart", MEASURE_POINT_LAYER_ID, onTouchStart);
   map.on("touchmove", dragTo);
   map.on("touchend", onTouchEnd);
+  map.on("touchcancel", onTouchEnd);
 
   return () => {
     map.off("click", onClick);
     map.off("mousedown", MEASURE_POINT_LAYER_ID, onMouseDown);
     map.off("mousemove", onMouseMove);
-    map.off("mouseup", onMouseUp);
+    window.removeEventListener("mouseup", onMouseUp);
     map.off("touchstart", MEASURE_POINT_LAYER_ID, onTouchStart);
     map.off("touchmove", dragTo);
     map.off("touchend", onTouchEnd);
+    map.off("touchcancel", onTouchEnd);
+    draggingIndexRef.current = null;
     map.dragPan.enable();
+    restoreDblClick();
   };
 }

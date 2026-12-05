@@ -41,15 +41,17 @@ export const FLAT_BASE_IMAGE_COORDINATES: typeof BASE_IMAGE_COORDINATES = [
 /** The corners each base image was last given, so a switch to or from flat moves them. */
 const imageCorners = new WeakMap<ImageSource, typeof BASE_IMAGE_COORDINATES>();
 
+/** Lightweight layer-id list preferring `getLayersOrder()` over full `getStyle()` serialization. */
+function layerOrder(map: MapLibreMap): string[] {
+  if (typeof map.getLayersOrder === "function") return map.getLayersOrder();
+  return (map.getStyle()?.layers ?? []).map((layer) => layer.id);
+}
+
 /** The first data layer in the style (the map's own fills and lines), which the base image goes under. */
 function firstDataLayerId(map: MapLibreMap): string | undefined {
-  return map
-    .getStyle()
-    ?.layers?.find(
-      (layer) =>
-        layer.id !== BASE_IMAGE_LAYER_ID &&
-        (layer.id.startsWith("fill-") || layer.id.startsWith("stroke-"))
-    )?.id;
+  return layerOrder(map).find(
+    (id) => id !== BASE_IMAGE_LAYER_ID && (id.startsWith("fill-") || id.startsWith("stroke-"))
+  );
 }
 
 /**
@@ -107,7 +109,7 @@ export function syncRasterLayers(
   urlFor: (layer: RealmRasterLayer) => string
 ): void {
   const wanted = new Map(layers.map((layer) => [rasterStyleId(layer.id), urlFor(layer)]));
-  for (const { id } of map.getStyle()?.layers ?? []) {
+  for (const id of layerOrder(map)) {
     if (!id.startsWith(RASTER_LAYER_PREFIX)) continue;
     const source = map.getSource(id) as RasterTileSource | undefined;
     if (source?.tiles?.[0] === wanted.get(id)) continue;
@@ -125,7 +127,13 @@ export function syncRasterLayers(
       });
     }
     const before = rasterAnchor(map, layer.kind);
-    if (map.getLayer(id)) map.moveLayer(id, before);
-    else map.addLayer({ id, type: "raster", source: id }, before);
+    if (map.getLayer(id)) {
+      const order = layerOrder(map);
+      const idx = order.indexOf(id);
+      const inPlace = before === undefined ? idx === order.length - 1 : order[idx + 1] === before;
+      if (!inPlace) map.moveLayer(id, before);
+    } else {
+      map.addLayer({ id, type: "raster", source: id }, before);
+    }
   }
 }

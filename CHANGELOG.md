@@ -5,11 +5,32 @@ All notable changes to IxStats will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning follows the [Versioning & Release Architecture](./docs/reference/revision.md) (`revision.md`): the
 platform uses `Major.Minor.Patch` + a permanent epoch **release name** + **channel** (current:
-**IxStates 1.0.9 "Lobster Crosby"**, channel Stable, to players; internally 1.5.8, see
+**IxStates 1.0.10 "Lobster Crosby"**, channel Stable, to players; internally 1.5.9, see
 [public and internal versions](./docs/reference/revision.md#5-public-and-internal-versions)), while Apps / Engines / Systems each carry a single
 capability integer. Each release entry below lists which components advanced and why.
 
 ## [Unreleased]
+
+## [1.5.9] — 2026-12-04 "Lobster Crosby" (public 1.0.10)
+
+### 🗺️ IxWorld 6: 7-Slot World Editor Toolbar & Dynamic Inspector + Main Map System Overhaul (IxWorld 6, public 4)
+
+- **`IXWORLD_VERSION` 6 (public 4).** Upgraded both the World Editor and Main Map onto unified, context-aware inspector workflows and completed a four-batch audit and hardening pass across the entire Main Map stack.
+- **World Editor 7-slot toolbar & dynamic right inspector:**
+  - Promoted landmass/terrain/country building into a first-class **`Build`** toolbar slot (`B`), added **`Transform`** inside `Shape`, and made **`Water & routes`** adapt automatically between world-level geography and nation-interior water/route editing (`ToolRail`, `useToolRail`, `tool-slots.ts`).
+  - Added context-driven right-sidebar resolution (`resolveInspectorContext`, `BuildingInspector`, `ShapeToolInspector`, `WorldOverviewInspector`) so the inspector dynamically swaps between building tools, shape editing/transforms, selected features, and a clean default world overview with a dismissable `AttentionTipBadge`.
+- **Main Map server security, realm isolation & tile/export hardening (Batch 1):**
+  - Added `assertCountryRealmReadable` and `assertRealmReadable` across map queries and point/discovery endpoints; stripped user PII (`createdBy`/`userId`) from public map responses; scoped tRPC cache keys by entity (`entityId`/`slug`/`countryId`) and SSE broadcasts/invalidations by `realmId`.
+  - Hardened MVT tile, terrain raster, and map export routes against DoS (clamped Web Mercator envelopes via `ST_Intersection(..., ST_TileEnvelope(0,0,0))`, bounded zoom/dimensions/rate limits, antimeridian unwrapping in `geo-profile.ts`, `parseCentroidCoords`, and eliminated error-message existence oracles on `storyPins`).
+- **Map surface lifecycle, rendering & performance (Batch 2):**
+  - Fixed `MeasureTool` lifecycle cleanup/re-mount and `styledata` re-attachment, added `guardReentry` for Main Map ↔ World Editor handoffs (including `worldEditorActive` layer-ownership handoff for `"country-name-labels"`), and gated route clicks while measuring or pinning.
+  - Added SDF `"transport-arrow"` sprite registration, rAF gating in `DeckTransportOverlay`, `styleEpoch`-only data pushes for theme switches, `applyPoliticalBaseFill`/`restorePoliticalFill` preservation, Euclidean modulo label fading, zoom-threshold memoization, lazy fetches, and `getLayersOrder()` performance optimizations.
+- **Unified Main Map UX & World Editor primitive reuse (Batch 3):**
+  - Replaced overlapping right-hand overlays with a single context-resolved right inspector (`resolveMapInspectorContext`) docked on desktop and backed by `SnapBottomSheet` on mobile, with mutual exclusion across country/feature/route/search/Escape handlers.
+  - Added bottom-center `MapStatusPills` with on-map search, coordinate jump (`parse-coordinates`), and dismissable geography/historical HUD badges; ported shared `overlay-primitives`, `drag-utils`, `map-interaction`, planet-aware `geo-math`, live `editor-prefs` snap sync, `TimelineScrubber` timer cleanup, and render-time realm-switch resets.
+- **React Compiler parity, Tour/Studio hardening & type hygiene (Batch 4):**
+  - Eliminated React Compiler skips across five core map modules (`IxWorldMap`, `MapContainer`, `useWorldMapLayers`, `useMapTour`, `StudioPresetsTab`), lowering the repository compiler ratchet from `255 → 250` skipped functions (`scripts/verification/react-compiler-ratchet.baseline.json`).
+  - Hardened `WikiLinkButton` URL validation (`http:`/`https:` and `/\` rejection), added `StudioPresetsTab` dirty-switch guard, `useStudioCountryPick` rAF coalescing, `useMapTour` `map.stop()` + user-drag pause, persistent `TourHUD` `<AnimatePresence mode="wait">` transitions, and removed dead `dataFetcher` / unused types.
 
 ## [1.5.8] — 2026-12-04 "Lobster Crosby" (public 1.0.9)
 
