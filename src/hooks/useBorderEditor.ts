@@ -30,6 +30,7 @@ import {
   smoothGeometry,
   naturalizeGeometry,
   simplifyGeometry,
+  unwrapSeamRings,
   wrapGeometryLng,
   wrapLng,
 } from "~/lib/maps/border-editor";
@@ -209,7 +210,8 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
         {
           onSuccess: (data) => {
             if (loadSeqRef.current !== seq) return;
-            const geom = data.feature.geometry as unknown as Polygon | MultiPolygon;
+            // Seam-crossing rings are edited continuous and wrapped back on save
+            const geom = unwrapSeamRings(data.feature.geometry as unknown as Polygon | MultiPolygon);
             const neighborGeoms: Record<string, Polygon | MultiPolygon> = {};
             const rawNeighbors = data.neighbors as Array<{
               featureId: string;
@@ -218,7 +220,7 @@ export function useBorderEditor(): [BorderEditorState, BorderEditorActions] {
             }>;
             for (const n of rawNeighbors) {
               if (n.geometry) {
-                neighborGeoms[n.featureId] = n.geometry as Polygon | MultiPolygon;
+                neighborGeoms[n.featureId] = unwrapSeamRings(n.geometry as Polygon | MultiPolygon);
               }
             }
             setState((s) => ({

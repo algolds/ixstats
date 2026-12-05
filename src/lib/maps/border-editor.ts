@@ -7,7 +7,7 @@
 
 import type { Position, Polygon, MultiPolygon } from "geojson";
 import { distanceDeg, projectPointToSegment } from "./planar";
-import { kmPerDegree, kmPerDegreeLng } from "./planet";
+import { kmPerDegree, kmPerDegreeLng, unwrapRingLng } from "./planet";
 import { polygonPlanarArea } from "./ring-assembly";
 
 // Re-exported for the editor components that import them from here
@@ -267,6 +267,53 @@ export function wrapGeometryLng<G extends Polygon | MultiPolygon>(geometry: G): 
       ? { ...geometry, coordinates: geometry.coordinates.map(ring) }
       : { ...geometry, coordinates: geometry.coordinates.map((poly) => poly.map(ring)) }
   ) as G;
+}
+
+/**
+ * The shape for drawing and editing: each ring stored across ±180° (179.9 → -179.9) made continuous, which a Mercator
+ * map with world copies draws in place instead of as an edge across the whole map. `wrapGeometryLng` undoes it on save.
+ */
+export function unwrapSeamRings<G extends Polygon | MultiPolygon>(geometry: G): G {
+  let changed = false;
+  const ring = (r: Position[]) => {
+    const out = unwrapRingLng(r);
+    if (out !== r) changed = true;
+    return out;
+  };
+  const next =
+    geometry.type === "Polygon"
+      ? { ...geometry, coordinates: geometry.coordinates.map(ring) }
+      : { ...geometry, coordinates: geometry.coordinates.map((poly) => poly.map(ring)) };
+  return changed ? (next as G) : geometry;
+}
+
+/**
+ * A continuous copy for measuring: seam rings unwrapped, then, when the shape still spans more than 180°, each part
+ * moved by whole turns next to the circular mean longitude (an island group on both sides of ±180° comes together; a
+ * nation that is truly wide keeps every part where it is). Same object when nothing moves.
+ */
+export function continuousCopy<G extends Polygon | MultiPolygon>(geometry: G): G {
+  const g = unwrapSeamRings(geometry);
+  if (g.type !== "MultiPolygon") return g;
+  const [minLng, , maxLng] = calculateBBox(g);
+  if (maxLng - minLng <= 180) return g;
+  let sin = 0;
+  let cos = 0;
+  for (const poly of g.coordinates) {
+    for (const [lng] of poly[0] ?? []) {
+      sin += Math.sin((lng! * Math.PI) / 180);
+      cos += Math.cos((lng! * Math.PI) / 180);
+    }
+  }
+  const mid = (Math.atan2(sin, cos) * 180) / Math.PI;
+  let moved = false;
+  const coordinates = g.coordinates.map((poly) => {
+    const shift = 360 * Math.round(((poly[0]?.[0]?.[0] ?? mid) - mid) / 360);
+    if (shift === 0) return poly;
+    moved = true;
+    return poly.map((r) => r.map(([lng, ...rest]) => [lng! - shift, ...rest]));
+  });
+  return moved ? ({ ...g, coordinates } as G) : g;
 }
 
 const midLngCache = new WeakMap<object, number>();

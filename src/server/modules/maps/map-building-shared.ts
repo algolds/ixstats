@@ -9,6 +9,7 @@ import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { centroid as turfCentroid } from "@turf/centroid";
 import { pointOnFeature } from "@turf/point-on-feature";
 import { polygonalAreaSqKm } from "~/lib/maps/planet";
+import { continuousCopy, wrapLng } from "~/lib/maps/border-editor";
 import { cachedBBox, type LinearGeom, type Polygonal } from "~/lib/maps/editor/building-geom";
 import { MAP_PIPELINE_KIND } from "./realm-map-pipeline.job";
 import { kickMapImports } from "./map-import.jobs";
@@ -186,11 +187,13 @@ export function belongingTo<T extends { countryId: string | null }>(
 export function geometryMetrics(geometry: Polygonal, radiusKm: number) {
   const feat: Feature<Polygonal> = { type: "Feature", properties: {}, geometry };
   const areaSqKm = Math.round(polygonalAreaSqKm(geometry, radiusKm) * 10) / 10;
-  const c = turfCentroid(feat).geometry.coordinates;
+  // The centroid of a shape across ±180° is taken on its continuous copy, else it lands mid-globe
+  const continuous: Feature<Polygonal> = { ...feat, geometry: continuousCopy(geometry) };
+  const c = turfCentroid(continuous).geometry.coordinates;
   const b = turfBBox(feat);
   return {
     areaSqKm,
-    centroid: [c[0] ?? 0, c[1] ?? 0] as [number, number],
+    centroid: [wrapLng(c[0] ?? 0), c[1] ?? 0] as [number, number],
     boundingBox: [b[0], b[1], b[2], b[3]] as [number, number, number, number],
   };
 }

@@ -29,6 +29,7 @@ import { useWorldContextLayers } from "./useWorldContextLayers";
 import { useDecorativeTiles } from "~/components/maps/core/hooks/useDecorativeTiles";
 import { useRealmMapVersion } from "~/hooks/useRealmMapVersion";
 import { tileSourceOf } from "~/lib/maps/decorative-tiles";
+import { unwrapSeamRings } from "~/lib/maps/border-editor";
 import type { MapTheme } from "~/lib/map-styles/registry";
 
 interface UseMapLayersProps {
@@ -260,17 +261,19 @@ export function useMapLayers({
       return;
     }
     const isFirstAdd = !map.getSource(sourceId);
+    // A nation stored across ±180° is drawn continuous, not as an edge across the whole map
+    const outline = unwrapSeamRings(countryGeometry as Polygon | MultiPolygon);
     upsertGeoJSONLayers(
       map,
       sourceId,
-      collection([{ type: "Feature", geometry: countryGeometry as Geometry, properties: {} }]),
+      collection([{ type: "Feature", geometry: outline as Geometry, properties: {} }]),
       COUNTRY_BOUNDARY_LAYERS
     );
     if (!sharedWorldMap && isFirstAdd && !map.getSource("editor-nonplayer-mask")) {
       upsertGeoJSONLayers(
         map,
         "editor-nonplayer-mask",
-        nonPlayerMask(countryGeometry as Polygon | MultiPolygon),
+        nonPlayerMask(outline),
         COUNTRY_MASK_LAYERS
       );
     }

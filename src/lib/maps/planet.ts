@@ -39,8 +39,29 @@ export function kmPerDegreeLat(radiusKm: number = EARTH_RADIUS_KM): number {
  * Approximate area (km²) inside one closed ring: the shoelace formula over degrees, scaled by the km per degree at
  * the ring's mean latitude. Unsigned: the ring's direction does not matter.
  */
-export function ringAreaSqKm(ring: Position[], radiusKm: number = EARTH_RADIUS_KM): number {
-  if (ring.length === 0) return 0;
+/**
+ * The ring with each vertex's lng moved by whole turns next to the one before, so an outline stored across ±180°
+ * (179.9 → -179.9 inside one ring) is continuous. A ring that winds round a pole does not close once unwrapped and is
+ * returned as is, as is a ring with no jump (the same array).
+ */
+export function unwrapRingLng(ring: Position[]): Position[] {
+  let prev: number | undefined;
+  let jumped = false;
+  const out = ring.map((p) => {
+    const lng = prev === undefined ? p[0]! : p[0]! - 360 * Math.round((p[0]! - prev) / 360);
+    prev = lng;
+    if (lng === p[0]) return p;
+    jumped = true;
+    return [lng, ...p.slice(1)];
+  });
+  if (!jumped) return ring;
+  return Math.abs(out[0]![0]! - out[out.length - 1]![0]!) < 180 ? out : ring;
+}
+
+export function ringAreaSqKm(rawRing: Position[], radiusKm: number = EARTH_RADIUS_KM): number {
+  if (rawRing.length === 0) return 0;
+  // Planar shoelace: a jump across ±180° inside the ring would count most of the globe
+  const ring = unwrapRingLng(rawRing);
   const meanLat = ring.reduce((sum, p) => sum + p[1]!, 0) / ring.length;
   const kmLng = kmPerDegreeLng(meanLat, radiusKm);
   const kmLat = kmPerDegreeLat(radiusKm);
