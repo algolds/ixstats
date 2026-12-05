@@ -374,11 +374,18 @@ describe("the style editor's map sources", () => {
       model.findMany.mock.calls.map((call: unknown[]) => call[0])
     );
     expect(wheres).toHaveLength(layers.length);
+    const nationScoped = expect.objectContaining({
+      where: expect.objectContaining({ country: { realmId: "r_live" } }),
+    });
+    // Labels also carry the realm's own labels (no nation), still only from this realm
+    const labelScoped = expect.objectContaining({
+      where: expect.objectContaining({
+        OR: [{ country: { realmId: "r_live" } }, { realmId: "r_live", countryId: null }],
+      }),
+    });
     expect(wheres).toEqual(
-      layers.map(() =>
-        expect.objectContaining({
-          where: expect.objectContaining({ country: { realmId: "r_live" } }),
-        })
+      overlays.flatMap((model) =>
+        model.findMany.mock.calls.map(() => (model === fakeDb.mapLabel ? labelScoped : nationScoped))
       )
     );
     expect(fakeDb.mapLayer.findMany).toHaveBeenCalledWith(

@@ -1,23 +1,16 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
 /**
- * The drawing bar's Apply trigger: runs `run` once when `autoApply` is `true`, or whenever a
- * positive numeric sequence counter increments (used when the panel stays mounted in the docked
- * right sidebar). `run` validates its own fields so incomplete forms stay visible.
+ * The drawing bar's Apply: runs `run` each time the host's Apply counter goes up while this panel is mounted. The
+ * counter the panel mounts with was handled before (by this tool or another one), so a remount never applies.
+ * `run` validates its own fields, so an incomplete form stays visible.
  */
-export function useAutoApply(autoApply: boolean | number | undefined, run: () => void) {
-  const lastFiredRef = useRef<number>(0);
-  const doneBoolRef = useRef(false);
+export function useAutoApply(applySeq: number | undefined, run: () => void) {
+  const handled = useRef(applySeq ?? 0);
   const fire = useEffectEvent(run);
   useEffect(() => {
-    if (typeof autoApply === "number") {
-      if (autoApply <= 0 || autoApply === lastFiredRef.current) return;
-      lastFiredRef.current = autoApply;
-      fire();
-      return;
-    }
-    if (!autoApply || doneBoolRef.current) return;
-    doneBoolRef.current = true;
+    if (!applySeq || applySeq === handled.current) return;
+    handled.current = applySeq;
     fire();
-  }, [autoApply]);
+  }, [applySeq]);
 }

@@ -2,7 +2,6 @@ import { resolveMapInspectorContext } from "~/components/maps/core/components/re
 import { distanceKm } from "~/lib/maps/geo-math";
 import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
 import { parseCoordinates } from "~/lib/maps/parse-coordinates";
-import { parseCoordinates as editorParseCoordinates } from "~/lib/maps/editor/parse-coordinates";
 import {
   getSnapEnabled,
   getSnapTolerance,
@@ -63,8 +62,7 @@ describe("Batch 3: planet-aware geo-math & shared parseCoordinates", () => {
     expect(doublePlanet).toBeCloseTo(earth * 2, 6);
   });
 
-  it("shares parseCoordinates between main map and editor entrypoints", () => {
-    expect(parseCoordinates).toBe(editorParseCoordinates);
+  it("parses latitude-first coordinates for the main map and the editor alike", () => {
     expect(parseCoordinates("41.9, -12.5")).toEqual([-12.5, 41.9]);
     expect(parseCoordinates("95, 10")).toBeNull();
   });

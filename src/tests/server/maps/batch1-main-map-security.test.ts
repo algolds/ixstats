@@ -123,11 +123,14 @@ describe("Batch 1: entity-scoped tRPC cache key isolation", () => {
 describe("Batch 1: serveRealmRaster slug resolution and Cache-Control headers", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // The URL's own path is checked first, then the canonical id's folder is read
+    mockedRasterVersionDir.mockImplementation(
+      (realm: string, layer: string, version: string) => `/tmp/rasters/${realm}/${layer}/${version}`
+    );
   });
 
   it("resolves realm slug to canonical id before looking up disk directory and serves shorter slug Cache-Control", async () => {
     mockedResolveTileRealm.mockResolvedValueOnce({ id: "realm_canon_id", access: "public" });
-    mockedRasterVersionDir.mockReturnValueOnce("/tmp/rasters/realm_canon_id/relief/v1");
     mockedReadRasterFile.mockResolvedValueOnce(new Uint8Array([1, 2, 3, 4]));
 
     const res = await serveRealmRaster(
@@ -142,7 +145,6 @@ describe("Batch 1: serveRealmRaster slug resolution and Cache-Control headers", 
 
   it("serves immutable Cache-Control when addressed by canonical realm id", async () => {
     mockedResolveTileRealm.mockResolvedValueOnce({ id: "realm_canon_id", access: "public" });
-    mockedRasterVersionDir.mockReturnValueOnce("/tmp/rasters/realm_canon_id/relief/v1");
     mockedReadRasterFile.mockResolvedValueOnce(new Uint8Array([9, 8, 7]));
 
     const res = await serveRealmRaster(
@@ -156,7 +158,6 @@ describe("Batch 1: serveRealmRaster slug resolution and Cache-Control headers", 
 
   it("returns private, no-store on 404 misses", async () => {
     mockedResolveTileRealm.mockResolvedValueOnce({ id: "realm_canon_id", access: "public" });
-    mockedRasterVersionDir.mockReturnValueOnce("/tmp/rasters/realm_canon_id/relief/v1");
     mockedReadRasterFile.mockResolvedValueOnce(null);
     mockedRasterVersionExists.mockResolvedValueOnce(false);
 

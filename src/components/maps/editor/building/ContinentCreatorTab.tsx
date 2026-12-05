@@ -142,7 +142,7 @@ function clearContinentPreview(map: MapLibreMap | null | undefined) {
 interface ContinentCreatorTabProps {
   realm: string | undefined;
   /** The drawing bar's Apply: runs the preview at once */
-  autoApply?: boolean | number;
+  autoApply?: number;
   map?: MapLibreMap | null;
   canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;

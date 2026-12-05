@@ -12,11 +12,11 @@ import {
   labelType,
   lineString,
   num,
+  polygonal,
   present,
   storyCategory,
   str,
   usable,
-  type GeometryInput,
 } from "./history-coercion";
 
 const wikiSrc = (v: Parameters<typeof str>[0]) => {
@@ -50,9 +50,9 @@ async function restoreSubdivision(
   const cascadedNeighbors = (cascaded ?? [])
     .map((c) => ({
       subdivisionId: c.featureId,
-      geometry: geometry(c.newData.geometry),
+      geometry: polygonal(c.newData.geometry),
     }))
-    .filter((c): c is { subdivisionId: string; geometry: GeometryInput } => !!c.geometry);
+    .filter((c): c is { subdivisionId: string; geometry: NonNullable<typeof c.geometry> } => !!c.geometry);
   const hasCore =
     !!str(data.name) ||
     !!geometry(data.geometry) ||

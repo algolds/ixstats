@@ -116,7 +116,7 @@ export function ShapeToolInspector({
 
   return (
     <div className="flex flex-col" data-inspector-kind="shape-tool">
-      <div className="border-separator bg-surface/95 sticky top-0 z-10 space-y-2.5 border-b px-4 py-3 backdrop-blur-sm">
+      <div className="border-separator bg-surface sticky top-0 z-10 space-y-2.5 border-b px-4 py-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-2.5">
             <span className="bg-fill-3 text-label mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md">

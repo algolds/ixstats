@@ -215,6 +215,9 @@ export async function serveRealmRaster(
     previewToken?: string | null;
   } = {}
 ): Promise<NextResponse> {
+  // Refuse a malformed realm, layer, version or tile from the URL before any realm lookup
+  const requested = rasterVersionDir(ref.realm, ref.layer, ref.version);
+  if (!requested || !pick(requested)) return notFound();
   try {
     const target = await resolveTileRealm(ref.realm, previewToken);
     if (!target) return notFound();

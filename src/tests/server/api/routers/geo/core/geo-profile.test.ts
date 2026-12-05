@@ -184,7 +184,11 @@ describe("getCountryGeoProfile", () => {
 
     failing = false;
     expect((await profileOf(db)).hydro.riverCount).toBe(3);
-    expect(db.country.findUnique).toHaveBeenCalledTimes(2);
+    // Built twice (the failure was not cached); the realm read check's own lookup selects `realm`
+    const profileLoads = (db.country.findUnique.mock.calls as unknown[][]).filter(
+      ([args]) => !(args as { select?: { realm?: unknown } }).select?.realm
+    );
+    expect(profileLoads).toHaveLength(2);
   });
 });
 

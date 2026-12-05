@@ -6,7 +6,7 @@ import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-lis
 import { SearchField } from "~/components/ui/search-field";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { api } from "~/trpc/react";
-import { parseCoordinates } from "~/lib/maps/editor/parse-coordinates";
+import { parseCoordinates } from "~/lib/maps/parse-coordinates";
 
 const KIND: Record<string, string> = {
   country: "Nation",

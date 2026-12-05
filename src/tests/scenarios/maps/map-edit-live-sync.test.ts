@@ -140,7 +140,7 @@ function editorDb() {
     mapVersion: 7,
   };
   const square = (x: number) => ({
-    type: "Polygon",
+    type: "Polygon" as const,
     coordinates: [
       [
         [x, 0],

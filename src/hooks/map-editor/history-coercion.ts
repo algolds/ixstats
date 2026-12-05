@@ -72,9 +72,19 @@ export function hexColor(v: unknown): string | undefined {
 
 export type GeometryInput = Record<string, unknown>;
 type LineStringInput = { type: "LineString"; coordinates: [number, number][] };
+type PolygonalInput =
+  | { type: "Polygon"; coordinates: number[][][] }
+  | { type: "MultiPolygon"; coordinates: number[][][][] };
 
 export function geometry(v: unknown): GeometryInput | undefined {
   return v && typeof v === "object" && "type" in v ? (v as GeometryInput) : undefined;
+}
+/** A Polygon / MultiPolygon snapshot (the server validates its coordinates), else undefined. */
+export function polygonal(v: unknown): PolygonalInput | undefined {
+  const g = geometry(v);
+  return g && (g.type === "Polygon" || g.type === "MultiPolygon") && Array.isArray(g.coordinates)
+    ? (g as PolygonalInput)
+    : undefined;
 }
 export function lineString(v: unknown): LineStringInput | undefined {
   const g = geometry(v) as { type?: string; coordinates?: unknown } | undefined;

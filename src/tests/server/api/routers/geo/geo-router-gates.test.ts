@@ -70,6 +70,19 @@ import { createMockRouterContext, type MockUser } from "~/tests/helpers/router-c
 import { createMockPrisma, type MockPrismaProxy } from "~/tests/helpers/mock-db";
 import { fakeDb as atlasFakeDb, founder } from "~/tests/server/maps/map-import-fakes";
 
+/** A valid ring: the cascade schema refuses a bare `{ type }` before the lock gates run. */
+const CASCADE_SQUARE = {
+  type: "Polygon" as const,
+  coordinates: [
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ],
+  ],
+};
+
 const COUNTRY = { id: "c1", name: "Aurelia", slug: "aurelia", flag: null };
 const owner: MockUser = {
   id: "u_owner",
@@ -378,7 +391,7 @@ describe("refused, and nothing written", () => {
             countryId: "c1",
             subdivisionId: "f1",
             population: 1,
-            cascadedNeighbors: [{ subdivisionId: "f2", geometry: { type: "Polygon" } }],
+            cascadedNeighbors: [{ subdivisionId: "f2", geometry: CASCADE_SQUARE }],
           }),
           writes: [db.subdivision.update],
         };
@@ -395,7 +408,7 @@ describe("refused, and nothing written", () => {
             countryId: "c1",
             subdivisionId: "f1",
             population: 1,
-            cascadedNeighbors: [{ subdivisionId: "foreign", geometry: { type: "Polygon" } }],
+            cascadedNeighbors: [{ subdivisionId: "foreign", geometry: CASCADE_SQUARE }],
           }),
           writes: [db.subdivision.update, db.$transaction],
         };

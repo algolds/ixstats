@@ -97,8 +97,18 @@ export function useMapState({
   const [selectedFeature, setSelectedFeature] = useState<SelectedFeature | null>(null);
   const [isMeasuring, setIsMeasuring] = useState(false);
   const [mapEngineReady, setMapEngineReady] = useState(false);
-  const [webglError, setWebglError] = useState<string | null>(null);
-  const [mapLoadTimeout, setMapLoadTimeout] = useState(false);
+  // One load problem at a time: a WebGL failure outranks the load timeout and is never cleared by it
+  const [loadProblem, setLoadProblem] = useState<
+    { kind: "webgl"; message: string } | { kind: "timeout" } | null
+  >(null);
+  const webglError = loadProblem?.kind === "webgl" ? loadProblem.message : null;
+  const mapLoadTimeout = loadProblem?.kind === "timeout";
+  const setWebglError = (message: string) => setLoadProblem({ kind: "webgl", message });
+  const setMapLoadTimeout = useCallback(
+    (timeout: boolean) =>
+      setLoadProblem((prev) => (prev?.kind === "webgl" ? prev : timeout ? { kind: "timeout" } : null)),
+    []
+  );
 
   const [geographyFilter, setGeographyFilter] = useState<{
     type: "continent" | "region";

@@ -1,7 +1,12 @@
+import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { DeleteNationShapeDialog } from "~/components/maps/editor/building/DeleteNationShapeDialog";
 import { TraceImagePanel } from "~/components/maps/editor/building/TraceImagePanel";
-import { WorldBuildingSheet } from "~/components/maps/editor/building/WorldBuildingSheet";
+import {
+  INITIAL_BUILDING_DRAFTS,
+  type BuildingFormDrafts,
+} from "~/components/maps/editor/building/building-types";
+import { BuildingInspector } from "~/components/maps/editor/inspector/BuildingInspector";
 
 const deleteShapeMutate = jest.fn();
 const createNationMutate = jest.fn();
@@ -124,31 +129,52 @@ describe("TraceImagePanel", () => {
   });
 });
 
-describe("WorldBuildingSheet", () => {
-  it("creates a nation shape from sketched vertices and transforms selected nations", () => {
+type InspectorProps = Parameters<typeof BuildingInspector>[0];
+
+/** The inspector as the host drives it: drafts held in state, everything else from `overrides`. */
+function Inspector(overrides: Partial<InspectorProps> & Pick<InspectorProps, "activeTool">) {
+  const [drafts, setDrafts] = useState<BuildingFormDrafts>(INITIAL_BUILDING_DRAFTS);
+  return (
+    <BuildingInspector
+      realm="ostrava"
+      map={null}
+      canEditCoastline
+      nations={[]}
+      countries={[]}
+      sketchPoints={[]}
+      sketchTarget={null}
+      applySeq={0}
+      drafts={drafts}
+      onDraftsChange={setDrafts}
+      onStartSketch={jest.fn()}
+      onStartTransform={jest.fn()}
+      onResizeQuick={jest.fn()}
+      onClearSketch={jest.fn()}
+      trace={null}
+      onTraceChange={jest.fn()}
+      onFitTraceToView={() => null}
+      onClose={jest.fn()}
+      onDone={jest.fn()}
+      {...overrides}
+    />
+  );
+}
+
+const TRIANGLE: [number, number][] = [
+  [0, 0],
+  [5, 0],
+  [5, 5],
+];
+const NATION_SKETCH = { tab: "nation", kind: "polygon", label: "New nation border" } as const;
+
+describe("BuildingInspector", () => {
+  it("creates a nation shape from sketched vertices", () => {
     render(
-      <WorldBuildingSheet
-        open
-        onOpenChange={jest.fn()}
-        initialTab="nation"
-        realm="ostrava"
-        nations={[
-          { featureId: "caphiria", displayName: "Caphiria", countryId: "c1" },
-          { featureId: "urcea", displayName: "Urcea", countryId: "c2" },
-        ]}
+      <Inspector
+        activeTool="nation"
         countries={[{ id: "c1", name: "Caphiria" }]}
-        sketchPoints={[
-          [0, 0],
-          [5, 0],
-          [5, 5],
-        ]}
-        sketchTarget={{ tab: "nation", kind: "polygon", label: "New nation border" }}
-        onStartSketch={jest.fn()}
-        onClearSketch={jest.fn()}
-        trace={null}
-        onTraceChange={jest.fn()}
-        onFitTraceToView={() => null}
-        onMapChanged={jest.fn()}
+        sketchPoints={TRIANGLE}
+        sketchTarget={NATION_SKETCH}
       />
     );
 
@@ -157,11 +183,18 @@ describe("WorldBuildingSheet", () => {
     expect(createNationMutate).toHaveBeenCalledWith(
       expect.objectContaining({ realm: "ostrava", name: "Valenholm" })
     );
+  });
 
-    // Switch to Transform tab (Radix Tabs activates on mouseDown)
-    const txTab = screen.getByRole("tab", { name: "Transform" });
-    fireEvent.mouseDown(txTab);
-    fireEvent.click(txTab);
+  it("transforms the selected nations", () => {
+    render(
+      <Inspector
+        activeTool="transform"
+        nations={[
+          { featureId: "caphiria", displayName: "Caphiria", countryId: "c1" },
+          { featureId: "urcea", displayName: "Urcea", countryId: "c2" },
+        ]}
+      />
+    );
 
     fireEvent.click(screen.getByLabelText("Caphiria"));
     fireEvent.click(screen.getByLabelText("Urcea"));
@@ -171,56 +204,22 @@ describe("WorldBuildingSheet", () => {
     );
   });
 
-  it("does not leak sketch points across unrelated tabs", () => {
-    render(
-      <WorldBuildingSheet
-        open
-        onOpenChange={jest.fn()}
-        initialTab="coastline"
-        realm="ostrava"
-        nations={[]}
-        countries={[]}
-        sketchPoints={[
-          [0, 0],
-          [5, 0],
-          [5, 5],
-        ]}
-        sketchTarget={{ tab: "nation", kind: "polygon", label: "New nation border" }}
-        onStartSketch={jest.fn()}
-        onClearSketch={jest.fn()}
-        trace={null}
-        onTraceChange={jest.fn()}
-        onFitTraceToView={() => null}
-        onMapChanged={jest.fn()}
-      />
-    );
-
+  it("does not leak another tool's sketch points into this tool", () => {
+    render(<Inspector activeTool="coastline" sketchPoints={TRIANGLE} sketchTarget={NATION_SKETCH} />);
     expect(screen.getByRole("button", { name: "Apply coastline edit" })).toBeDisabled();
   });
 
-  it("enters on-map Transform mode from the Transform tab when onStartTransform is wired", () => {
-    const onStartTransform = jest.fn();
-    render(
-      <WorldBuildingSheet
-        open
-        onOpenChange={jest.fn()}
-        initialTab="transform"
-        realm="ostrava"
-        nations={[{ featureId: "caphiria", displayName: "Caphiria", countryId: "c1" }]}
-        countries={[]}
-        sketchPoints={[]}
-        sketchTarget={null}
-        onStartSketch={jest.fn()}
-        onStartTransform={onStartTransform}
-        onClearSketch={jest.fn()}
-        trace={null}
-        onTraceChange={jest.fn()}
-        onFitTraceToView={() => null}
-        onMapChanged={jest.fn()}
-      />
-    );
+  it("applies when the Apply counter goes up, and never again on a remount", () => {
+    const sketch = { sketchPoints: TRIANGLE, sketchTarget: NATION_SKETCH } as const;
+    const { rerender, unmount } = render(<Inspector activeTool="nation" {...sketch} applySeq={0} />);
+    fireEvent.change(screen.getByLabelText("Nation shape name"), { target: { value: "Valenholm" } });
+    rerender(<Inspector activeTool="nation" {...sketch} applySeq={1} />);
+    expect(createNationMutate).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Select & drag on map" }));
-    expect(onStartTransform).toHaveBeenCalledTimes(1);
+    // A panel opened later (another tool, or this one again) mounts with the counter already handled
+    unmount();
+    render(<Inspector activeTool="nation" {...sketch} applySeq={1} />);
+    fireEvent.change(screen.getByLabelText("Nation shape name"), { target: { value: "Valenholm" } });
+    expect(createNationMutate).toHaveBeenCalledTimes(1);
   });
 });

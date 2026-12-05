@@ -74,7 +74,7 @@ export function DrawNationTab({
   onDone,
 }: {
   realm: string | undefined;
-  autoApply?: boolean | number;
+  autoApply?: number;
   countries: ReadonlyArray<{ id: string; name: string }>;
   sketchPoints: ReadonlyArray<[number, number]>;
   draft?: NationShapeDraft;
@@ -201,7 +201,7 @@ export function CoastlineTab({
   onDone,
 }: {
   realm: string | undefined;
-  autoApply?: boolean | number;
+  autoApply?: number;
   canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
   initialOperation?: CoastlineOperation;
@@ -500,7 +500,7 @@ export function TerrainAreaTab({
   onDone,
 }: {
   realm: string | undefined;
-  autoApply?: boolean | number;
+  autoApply?: number;
   canEditCoastline?: boolean;
   sketchPoints: ReadonlyArray<[number, number]>;
   draft?: TerrainAreaDraft;

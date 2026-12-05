@@ -416,8 +416,6 @@ export function useEditorBuilding({
     toggleTraceVisible,
     activateTool,
     deactivateTool,
-    /** Legacy alias kept for menu/external callers. */
-    openSheet: activateTool,
     inspectorProps,
     banner,
     isSketching: engineActive || transform.active,

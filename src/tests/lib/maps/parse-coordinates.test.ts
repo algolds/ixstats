@@ -1,4 +1,4 @@
-import { parseCoordinates } from "~/lib/maps/editor/parse-coordinates";
+import { parseCoordinates } from "~/lib/maps/parse-coordinates";
 
 test("latitude first, comma or space, in range only", () => {
   expect(parseCoordinates("41.9, 12.5")).toEqual([12.5, 41.9]);
