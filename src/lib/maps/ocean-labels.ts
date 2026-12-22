@@ -1,8 +1,8 @@
 /**
  * The map's ocean-label layer data: Ixnay's water names (`WATER_BODY_LABELS`) and every realm's own labels
- * (oceans, seas, regions, continents; `realm-labels.ts`) as one feature list for the theme style's `ocean-labels`
- * layer (src/lib/map-styles/*.json), so a realm's names look and behave exactly like Ixnay's: size, spacing and
- * zoom steps by rank, water in the theme's blues, land names (regions, continents) in capitals and a land colour.
+ * (oceans, seas, regions, continents; `realm-labels.ts`) as one feature list for the base style's `ocean-labels`
+ * layer (src/lib/map-styles/standard.json), so a realm's names look and behave exactly like Ixnay's: size, spacing and
+ * zoom steps by rank, water in the style's blues, land names (regions, continents) in capitals and a land colour.
  * Client-safe.
  */
 import type { Feature, FeatureCollection, Point } from "geojson";

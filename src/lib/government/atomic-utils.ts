@@ -16,11 +16,19 @@
 import { ComponentType } from "@prisma/client";
 import type { AtomicGovernmentComponent } from "./atomic-data";
 import { ATOMIC_COMPONENTS } from "./atomic-data";
-import type { EffectivenessMetrics } from "./tax/atomic-tax-components";
 import { EconomicComponentType } from "~/lib/economy/atomic-data";
 import { ATOMIC_ECONOMIC_COMPONENTS } from "~/lib/economy/atomic-data";
 import { ATOMIC_TAX_COMPONENTS } from "./tax/atomic-tax-components";
 import { CONFLICT_PENALTY, findSynergyPair, synergyScoreDelta } from "./synergy-table";
+
+interface EffectivenessMetrics {
+  baseEffectiveness: number;
+  synergyBonus: number;
+  conflictPenalty: number;
+  totalEffectiveness: number;
+  synergyCount: number;
+  conflictCount: number;
+}
 
 /**
  * Calculate government effectiveness metrics based on selected components
@@ -259,7 +267,7 @@ export function calculateTotalConsumedStaff(
   taxComponents.forEach((id) => {
     const component = ATOMIC_TAX_COMPONENTS[id];
     if (component) {
-      totalStaff += component.metadata.staffRequired || 0;
+      totalStaff += component.staffRequired || 0;
     }
   });
 

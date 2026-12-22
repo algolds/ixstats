@@ -9,6 +9,8 @@
 // The valid-token set is seeded from the misaki en inventory; refine it with
 // `scripts/onoma/kokoro-vocab-oracle.ts` once the container is up.
 
+import { pairs, words } from "./compact-tables";
+
 interface KokoroPhonemeResult {
   phonemes: string; // ready for /dev/generate_from_phonemes
   dropped: string[]; // IPA tokens removed (not in Kokoro's vocab, no mapping)
@@ -18,148 +20,44 @@ interface KokoroPhonemeResult {
 // unchanged. Multi-char tokens (affricates, diphthongs, long vowels) are listed
 // before their single-char components so the longest-first scanner prefers them.
 export const KOKORO_VALID_TOKENS: ReadonlySet<string> = new Set([
-  // affricates & common clusters
-  "tʃ",
-  "dʒ",
-  "ts",
-  // diphthongs
-  "aɪ",
-  "eɪ",
-  "aʊ",
-  "ɔɪ",
-  "oʊ",
-  "əʊ",
-  // long vowels
-  "iː",
-  "uː",
-  "ɑː",
-  "ɔː",
-  "ɜː",
-  "əː",
+  // affricates, diphthongs, long vowels
+  ...words("tʃ dʒ ts aɪ eɪ aʊ ɔɪ oʊ əʊ iː uː ɑː ɔː ɜː əː"),
   // consonants
-  "p",
-  "b",
-  "t",
-  "d",
-  "k",
-  "ɡ",
-  "f",
-  "v",
-  "θ",
-  "ð",
-  "s",
-  "z",
-  "ʃ",
-  "ʒ",
-  "h",
-  "m",
-  "n",
-  "ŋ",
-  "l",
-  "ɹ",
-  "j",
-  "w",
-  "ɾ",
+  ...words("p b t d k ɡ f v θ ð s z ʃ ʒ h m n ŋ l ɹ j w ɾ"),
   // vowels (monophthongs)
-  "i",
-  "ɪ",
-  "e",
-  "ɛ",
-  "æ",
-  "ɑ",
-  "ɒ",
-  "ɔ",
-  "o",
-  "ʊ",
-  "u",
-  "ʌ",
-  "ə",
-  "ɚ",
-  "ɝ",
-  "ɐ",
-  "ɨ",
-  "ʉ",
-  "a",
+  ...words("i ɪ e ɛ æ ɑ ɒ ɔ o ʊ u ʌ ə ɚ ɝ ɐ ɨ ʉ a"),
   // stress, length, syllable boundary -- preserved verbatim
-  "ˈ",
-  "ˌ",
-  "ː",
-  ".",
+  ...words("ˈ ˌ ː ."),
   " ",
 ]);
 
 // IPA token -> nearest valid misaki-en equivalent. Empty target = drop (and the
 // token is recorded in `dropped`).
-export const KOKORO_REMAP: ReadonlyMap<string, string> = new Map<string, string>([
-  // Multi-char IPA clusters & long vowels from culture/template tables
-  ["tʃʰ", "tʃ"],
-  ["dʒʱ", "dʒ"],
-  ["ʈʂʰ", "tʃ"],
-  ["ʈʂ", "dʒ"],
-  ["t̪ʰ", "t"],
-  ["ᶮdʒ", "ndʒ"],
-  ["aːɪ", "aɪ"],
-  ["aːʊ", "aʊ"],
-  ["ɔʏ", "ɔɪ"],
-  ["uɪ", "wɪ"],
-  ["aː", "ɑː"],
-  ["eː", "eɪ"],
-  ["oː", "oʊ"],
-  ["ɒː", "ɑː"],
-  ["tɕ", "tʃ"],
-  ["ɡb", "ɡb"],
-  ["kp", "kp"],
-  ["ᵐb", "mb"],
-  ["ⁿd", "nd"],
-  // Single-char IPA -> Misaki-en equivalents
-  ["r", "ɹ"], // American approximant
-  ["ʁ", "ɹ"], // uvular -> approximant
-  ["x", "k"], // voiceless velar fricative absent in en
-  ["χ", "k"], // voiceless uvular fricative -> k
-  ["ɣ", "ɡ"], // voiced velar fricative
-  ["ɬ", "l"], // lateral fricative
-  ["ɮ", "l"], // voiced lateral fricative -> l
-  ["ʎ", "lj"], // palatal lateral approximant -> lj
-  ["ɲ", "nj"], // palatal nasal -> nj
-  ["ɳ", "n"], // retroflex nasal -> n
-  ["ʈ", "t"], // retroflex plosive -> t
-  ["ɖ", "d"], // voiced retroflex plosive -> d
-  ["ɟ", "dʒ"], // voiced palatal plosive -> dʒ
-  ["ɕ", "ʃ"], // alveolo-palatal fricative -> ʃ
-  ["ʑ", "ʒ"], // voiced alveolo-palatal fricative -> ʒ
-  ["ʂ", "ʃ"], // retroflex fricative -> ʃ
-  ["ʐ", "ʒ"], // voiced retroflex fricative -> ʒ
-  ["ɸ", "f"], // voiceless bilabial fricative -> f
-  ["ʋ", "v"], // labiodental approximant -> v
-  ["ħ", "h"], // voiceless pharyngeal fricative -> h
-  ["ʕ", ""], // voiced pharyngeal fricative -- drop
-  ["ʔ", ""], // glottal stop -- drop
-  ["y", "iː"], // close front rounded -> unrounded
-  ["ʏ", "ɪ"], // near-close near-front rounded -> ɪ
-  ["ɯ", "u"], // close back unrounded -> u
-  ["ø", "ɛ"], // mid front rounded -> eh
-  ["œ", "ɛ"], // mid front rounded -> eh
-  ["q", "k"], // uvular stop -> k
-  ["g", "ɡ"], // ASCII g -> IPA voiced velar stop
-  ["c", "k"], // palatal stop / bare c -> k
-  ["-", " "], // hyphenated word boundary -> space
-  // Misaki G2P shorthand tokens returned by /dev/phonemize
-  ["O", "oʊ"],
-  ["I", "aɪ"],
-  ["A", "eɪ"],
-  ["W", "aʊ"],
-  ["Y", "ɔɪ"],
-  ["Q", "əʊ"],
-  ["ʧ", "tʃ"],
-  ["ʤ", "dʒ"],
-  ["T", "ɾ"],
-  ["ᵻ", "ɪ"],
-  ["ɜ", "ɜː"],
-  // Suprasegmental / modifier diacritics that remap to audible glides/nasals
-  ["ʲ", "j"],
-  ["ᵐ", "m"],
-  ["ⁿ", "n"],
-  ["ᶮ", "n"],
+export const KOKORO_REMAP: ReadonlyMap<string, string> = new Map([
+  // Clusters and long vowels from the culture and template tables
+  ...pairs(`
+    tʃʰ>tʃ, dʒʱ>dʒ, ʈʂʰ>tʃ, ʈʂ>dʒ, t\u032aʰ>t, ᶮdʒ>ndʒ, aːɪ>aɪ, aːʊ>aʊ, ɔʏ>ɔɪ, uɪ>wɪ, aː>ɑː, eː>eɪ,
+    oː>oʊ, ɒː>ɑː, tɕ>tʃ, ɡb>ɡb, kp>kp, ᵐb>mb, ⁿd>nd
+  `),
+  // Rhotics become the American approximant
+  ...pairs("r>ɹ, ʁ>ɹ"),
+  // Velar, uvular and lateral fricatives English lacks
+  ...pairs("x>k, χ>k, ɣ>ɡ, ɬ>l, ɮ>l"),
+  // Palatals and retroflexes
+  ...pairs("ʎ>lj, ɲ>nj, ɳ>n, ʈ>t, ɖ>d, ɟ>dʒ, ɕ>ʃ, ʑ>ʒ, ʂ>ʃ, ʐ>ʒ"),
+  // Other fricatives and the labiodental approximant
+  ...pairs("ɸ>f, ʋ>v, ħ>h"),
+  // Pharyngeal fricative and glottal stop: dropped
+  ...pairs("ʕ>, ʔ>"),
+  // Rounded front and unrounded back vowels
+  ...pairs("y>iː, ʏ>ɪ, ɯ>u, ø>ɛ, œ>ɛ"),
+  // Uvular and palatal stops; ASCII g becomes the IPA voiced velar stop
+  ...pairs("q>k, g>ɡ, c>k"),
+  ["-", " "], // hyphenated word boundary
+  // Misaki G2P shorthand returned by /dev/phonemize
+  ...pairs("O>oʊ, I>aɪ, A>eɪ, W>aʊ, Y>ɔɪ, Q>əʊ, ʧ>tʃ, ʤ>dʒ, T>ɾ, ᵻ>ɪ, ɜ>ɜː"),
+  // Modifiers that remap to audible glides and nasals
+  ...pairs("ʲ>j, ᵐ>m, ⁿ>n, ᶮ>n"),
 ]);
 
 // Vowel tokens in Kokoro's inventory (syllable nuclei). In Misaki's phoneme
@@ -167,39 +65,9 @@ export const KOKORO_REMAP: ReadonlyMap<string, string> = new Map<string, string>
 // vowel nucleus (e.g. "mˈɑɹkəs", "sˈakuɾə"), never the onset consonant
 // ("ˈmɑɹkəs", "ˈsakuɾə") — placing ˈ before a consonant causes Kokoro's neural
 // acoustic model to synthesize a phantom vowel ("uh-") before the consonant.
-const KOKORO_VOWEL_TOKENS: ReadonlySet<string> = new Set([
-  "aɪ",
-  "eɪ",
-  "aʊ",
-  "ɔɪ",
-  "oʊ",
-  "əʊ",
-  "iː",
-  "uː",
-  "ɑː",
-  "ɔː",
-  "ɜː",
-  "əː",
-  "i",
-  "ɪ",
-  "e",
-  "ɛ",
-  "æ",
-  "ɑ",
-  "ɒ",
-  "ɔ",
-  "o",
-  "ʊ",
-  "u",
-  "ʌ",
-  "ə",
-  "ɚ",
-  "ɝ",
-  "ɐ",
-  "ɨ",
-  "ʉ",
-  "a",
-]);
+const KOKORO_VOWEL_TOKENS: ReadonlySet<string> = new Set(
+  words("aɪ eɪ aʊ ɔɪ oʊ əʊ iː uː ɑː ɔː ɜː əː i ɪ e ɛ æ ɑ ɒ ɔ o ʊ u ʌ ə ɚ ɝ ɐ ɨ ʉ a")
+);
 
 /**
  * Relocates IPA syllable-initial stress markers (`ˈ`, `ˌ`) past any onset
@@ -259,62 +127,15 @@ const STRESS_ONSET = new RegExp(`([ˈˌ])([^${KOKORO_VOWELS}ˈˌ\\s]+)(?=[${KOKO
 
 // Diphthongs / long vowels that are already English-natural — skipped whole so we
 // never crack "oʊ" into a bare "o" and then reduce it.
-const ANGLICIZE_SKIP_VOWELS: readonly string[] = [
-  "aːɪ",
-  "aːʊ",
-  "aɪ",
-  "eɪ",
-  "aʊ",
-  "ɔɪ",
-  "ɔʏ",
-  "uɪ",
-  "oʊ",
-  "əʊ",
-  "iː",
-  "uː",
-  "ɑː",
-  "aː",
-  "eː",
-  "oː",
-  "ɒː",
-  "ɔː",
-  "ɜː",
-  "əː",
-];
+const ANGLICIZE_SKIP_VOWELS = words(
+  "aːɪ aːʊ aɪ eɪ aʊ ɔɪ ɔʏ uɪ oʊ əʊ iː uː ɑː aː eː oː ɒː ɔː ɜː əː"
+);
 
 // Other single-char vowels that act as syllable nuclei (so they clear the "stressed"
 // flag) but are left as-is — only the over-articulated cardinals a/e/o get reworked.
-const ANGLICIZE_OTHER_VOWELS = new Set([
-  "i",
-  "ɪ",
-  "u",
-  "ʊ",
-  "ɛ",
-  "æ",
-  "ɑ",
-  "ɒ",
-  "ɔ",
-  "ʌ",
-  "ə",
-  "ɚ",
-  "ɝ",
-  "ɜ",
-  "ɐ",
-  "ɨ",
-  "ᵻ",
-  "ʉ",
-  "ɯ",
-  "y",
-  "ʏ",
-  "ø",
-  "œ",
-  "O",
-  "I",
-  "A",
-  "W",
-  "Y",
-  "Q",
-]);
+const ANGLICIZE_OTHER_VOWELS = new Set(
+  words("i ɪ u ʊ ɛ æ ɑ ɒ ɔ ʌ ə ɚ ɝ ɜ ɐ ɨ ᵻ ʉ ɯ y ʏ ø œ O I A W Y Q")
+);
 
 // Stressed cardinals keep their quality; word-initial ones keep a clear onset instead of a
 // hesitation schwa. Any other unstressed cardinal reduces to a schwa.

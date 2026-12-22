@@ -5,7 +5,7 @@
  * Uses UPG v2 (`generateWorldStaged`) constrained to a drawn ocean/land area so admins can expand active realms
  * with new fractal continents (or regenerate canonical 9-zone terrain) while preserving existing continents & nations.
  */
-import type { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson";
+import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { bbox as turfBBox } from "@turf/bbox";
 import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import {

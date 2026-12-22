@@ -11,13 +11,18 @@ import {
   PHONOLOGY_RULES_KEY,
   OVERRIDES_UPDATED_EVENT,
 } from "~/lib/onoma/ipa-overrides";
+import {
+  backupVoiceSettings,
+  restoreVoiceSettings,
+  type VoiceSettings,
+} from "~/lib/onoma/voice-settings";
 import { Button } from "~/components/ui/button";
 
 interface ConlangDataManagerPanelProps {
-  onImportComplete: (backup: any) => void;
+  onVoiceSettingsRestored: (restored: Partial<VoiceSettings>) => void;
 }
 
-export function ConlangDataManagerPanel({ onImportComplete }: ConlangDataManagerPanelProps) {
+export function ConlangDataManagerPanel({ onVoiceSettingsRestored }: ConlangDataManagerPanelProps) {
   const notify = useNotify();
 
   // Export local conlang data as a JSON file
@@ -27,21 +32,7 @@ export function ConlangDataManagerPanel({ onImportComplete }: ConlangDataManager
       nameOverrides: JSON.parse(localStorage.getItem(NAME_OVERRIDES_KEY) || "{}"),
       phonologyRules: JSON.parse(localStorage.getItem(PHONOLOGY_RULES_KEY) || "{}"),
       lexiconDefinitions: JSON.parse(localStorage.getItem("onoma-lexicon-definitions") || "{}"),
-      personalVoice: localStorage.getItem("onoma-personal-voice") || "",
-      personalSpeed: localStorage.getItem("onoma-personal-speed") || "",
-      personalForceNative: localStorage.getItem("onoma-personal-force-native") || "",
-      personalVolume: localStorage.getItem("onoma-personal-volume") || "",
-      personalPitch: localStorage.getItem("onoma-personal-pitch") || "",
-      personalAnglicize: localStorage.getItem("onoma-personal-anglicize") || "",
-      personalPhonemePrefix: localStorage.getItem("onoma-personal-phoneme-prefix") || "",
-      personalStripStress: localStorage.getItem("onoma-personal-strip-stress") || "",
-      personalModel: localStorage.getItem("onoma-personal-model") || "",
-      personalProsody: localStorage.getItem("onoma-personal-prosody") || "",
-      voiceBlendActive: localStorage.getItem("onoma-personal-voice-blend-active") || "",
-      voiceBlendPrimary: localStorage.getItem("onoma-personal-voice-blend-primary") || "",
-      voiceBlendSecondary: localStorage.getItem("onoma-personal-voice-blend-secondary") || "",
-      personalVoiceMap: localStorage.getItem("onoma-personal-voice-map") || "",
-      personalPreset: localStorage.getItem("onoma-personal-preset") || "",
+      ...backupVoiceSettings(),
       exportedAt: new Date().toISOString(),
     };
 
@@ -78,65 +69,7 @@ export function ConlangDataManagerPanel({ onImportComplete }: ConlangDataManager
               JSON.stringify(backup.lexiconDefinitions)
             );
           }
-          if (backup.personalVoice !== undefined) {
-            localStorage.setItem("onoma-personal-voice", backup.personalVoice);
-          }
-          if (backup.personalSpeed !== undefined) {
-            localStorage.setItem("onoma-personal-speed", String(backup.personalSpeed));
-          }
-          if (backup.personalForceNative !== undefined) {
-            localStorage.setItem("onoma-personal-force-native", String(backup.personalForceNative));
-          }
-          if (backup.personalVolume !== undefined) {
-            localStorage.setItem("onoma-personal-volume", String(backup.personalVolume));
-          }
-          if (backup.personalPitch !== undefined) {
-            localStorage.setItem("onoma-personal-pitch", String(backup.personalPitch));
-          }
-          if (backup.personalAnglicize !== undefined) {
-            localStorage.setItem("onoma-personal-anglicize", String(backup.personalAnglicize));
-          }
-          if (backup.personalPhonemePrefix !== undefined) {
-            localStorage.setItem(
-              "onoma-personal-phoneme-prefix",
-              String(backup.personalPhonemePrefix)
-            );
-          }
-          if (backup.personalStripStress !== undefined) {
-            localStorage.setItem("onoma-personal-strip-stress", String(backup.personalStripStress));
-          }
-          if (backup.personalModel !== undefined) {
-            localStorage.setItem("onoma-personal-model", String(backup.personalModel));
-          }
-          if (backup.personalProsody !== undefined) {
-            localStorage.setItem("onoma-personal-prosody", String(backup.personalProsody));
-          }
-          if (backup.voiceBlendActive !== undefined) {
-            localStorage.setItem(
-              "onoma-personal-voice-blend-active",
-              String(backup.voiceBlendActive)
-            );
-          }
-          if (backup.voiceBlendPrimary !== undefined) {
-            localStorage.setItem(
-              "onoma-personal-voice-blend-primary",
-              String(backup.voiceBlendPrimary)
-            );
-          }
-          if (backup.voiceBlendSecondary !== undefined) {
-            localStorage.setItem(
-              "onoma-personal-voice-blend-secondary",
-              String(backup.voiceBlendSecondary)
-            );
-          }
-          if (backup.personalVoiceMap !== undefined) {
-            localStorage.setItem("onoma-personal-voice-map", String(backup.personalVoiceMap));
-          }
-          if (backup.personalPreset !== undefined) {
-            localStorage.setItem("onoma-personal-preset", String(backup.personalPreset));
-          }
-
-          onImportComplete(backup);
+          onVoiceSettingsRestored(restoreVoiceSettings(backup));
 
           // Trigger update events
           window.dispatchEvent(new Event(OVERRIDES_UPDATED_EVENT));

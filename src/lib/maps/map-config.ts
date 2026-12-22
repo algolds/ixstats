@@ -515,13 +515,13 @@ export const MAP_SYMBOL_FONTS =
         sans: ["DejaVu Sans Regular"] as [string],
       };
 
-import { getStyleForTheme } from "~/lib/map-styles/registry";
+import { getMapStyle } from "~/lib/map-styles/registry";
 
 /** Build the base MapLibre style */
 export function buildBaseStyle(
   projectionMode: ProjectionMode = "dynamic"
 ): Record<string, unknown> {
-  const base = getStyleForTheme("standard", getMapGlyphsUrl(), MAP_SYMBOL_FONTS);
+  const base = getMapStyle(getMapGlyphsUrl(), MAP_SYMBOL_FONTS);
   // The style-level projection wins over the constructor option and survives
   // setStyle(), so it must reflect the requested mode — otherwise a forced-flat
   // editor map snaps back to the globe on every style apply.

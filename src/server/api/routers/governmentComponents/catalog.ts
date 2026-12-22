@@ -9,7 +9,7 @@
 
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { getAllComponentsSchema, listCatalogComponents } from "~/server/shared/component-catalog";
-import { getLibraryComponents } from "./serializer";
+import { getLibraryComponents, getLibraryRows } from "./serializer";
 
 /**
  * Ensure the usage-count table has a row per component
@@ -19,26 +19,7 @@ async function ensureSeeded(db: any) {
     const count = await db.governmentComponentData.count();
     if (count === 0) {
       console.info("[governmentComponents] Reference database is empty. Seeding components...");
-      const components = getLibraryComponents();
-      const dataToInsert = components.map((comp) => ({
-        componentType: comp.type,
-        name: comp.name,
-        description: comp.description,
-        category: comp.category,
-        effectiveness: comp.effectiveness,
-        implementationCost: comp.implementationCost,
-        maintenanceCost: comp.maintenanceCost,
-        requiredCapacity: comp.requiredCapacity,
-        synergies: JSON.stringify(comp.synergies),
-        conflicts: JSON.stringify(comp.conflicts),
-        prerequisites: JSON.stringify(comp.prerequisites),
-        metadata: JSON.stringify(comp.metadata),
-        color: comp.color,
-        iconName: comp.type.toLowerCase(),
-        isActive: true,
-        usageCount: 0,
-      }));
-
+      const dataToInsert = getLibraryRows();
       await db.governmentComponentData.createMany({
         data: dataToInsert,
         skipDuplicates: true,

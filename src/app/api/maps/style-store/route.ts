@@ -6,12 +6,13 @@ import { join } from "path";
 import { readFile } from "fs/promises";
 import { getMapGlyphsUrl } from "~/lib/base-path";
 
-const THEMES = ["standard", "dark", "paper"];
+/** The one map style: its row in `map_style_overrides` and its template in src/lib/map-styles. */
+const THEME = "standard";
 
-/** The `theme` query parameter when it names a known theme. */
-function readTheme(request: NextRequest) {
-  const theme = new URL(request.url).searchParams.get("theme");
-  return theme && THEMES.includes(theme) ? theme : null;
+/** The refusal for a request whose `theme` parameter is not the map style, else null. */
+function refuseUnknownTheme(request: NextRequest) {
+  if (new URL(request.url).searchParams.get("theme") === THEME) return null;
+  return NextResponse.json({ error: "Invalid theme parameter" }, { status: 400 });
 }
 
 export async function GET(request: NextRequest) {
@@ -19,21 +20,21 @@ export async function GET(request: NextRequest) {
     const denied = await requireAdminSession();
     if (denied instanceof NextResponse) return denied;
 
-    const theme = readTheme(request);
-    if (!theme) return NextResponse.json({ error: "Invalid theme parameter" }, { status: 400 });
+    const refused = refuseUnknownTheme(request);
+    if (refused) return refused;
 
     let styleJson: any;
 
     // 1. Check database first
     const override = await db.mapStyleOverride.findUnique({
-      where: { theme },
+      where: { theme: THEME },
     });
 
     if (override) {
       styleJson = override.styleJson;
     } else {
       // 2. Fall back to local file template
-      const filePath = join(process.cwd(), "src", "lib", "map-styles", `${theme}.json`);
+      const filePath = join(process.cwd(), "src", "lib", "map-styles", `${THEME}.json`);
       const fileContent = await readFile(filePath, "utf-8");
       styleJson = JSON.parse(fileContent);
     }
@@ -63,8 +64,8 @@ export async function PUT(request: NextRequest) {
     const denied = await requireAdminSession();
     if (denied instanceof NextResponse) return denied;
 
-    const theme = readTheme(request);
-    if (!theme) return NextResponse.json({ error: "Invalid theme parameter" }, { status: 400 });
+    const refused = refuseUnknownTheme(request);
+    if (refused) return refused;
 
     const body = await request.json();
 
@@ -83,9 +84,9 @@ export async function PUT(request: NextRequest) {
 
     // Save style to DB
     const override = await db.mapStyleOverride.upsert({
-      where: { theme },
+      where: { theme: THEME },
       update: { styleJson: body },
-      create: { theme, styleJson: body },
+      create: { theme: THEME, styleJson: body },
     });
 
     return NextResponse.json({ success: true, override }, { status: 200 });

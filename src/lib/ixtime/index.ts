@@ -1,8 +1,6 @@
 /**
- * src/lib/ixtime/index.ts — Master barrel export for IxTime chronometry & sync systems.
+ * src/lib/ixtime/index.ts — Master barrel export for IxTime chronometry.
  */
 
 export * from "./core";
-export * from "./sync";
-export * from "./accuracy";
 export * from "./range";

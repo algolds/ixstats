@@ -1,8 +1,4 @@
 import standardStyleTemplate from "./standard.json";
-import darkStyleTemplate from "./dark.json";
-import paperStyleTemplate from "./paper.json";
-
-export type MapTheme = "standard" | "dark" | "paper";
 
 interface FontConfig {
   regular: string[];
@@ -32,31 +28,10 @@ function resolveStylePlaceholders(obj: any, glyphsUrl: string, fonts: FontConfig
   return obj;
 }
 
-/**
- * Resolves the MapLibre Style Specification object for the requested theme.
- */
-export function getStyleForTheme(
-  theme: MapTheme,
-  glyphsUrl: string,
-  fonts: FontConfig
-): Record<string, unknown> {
-  let template: Record<string, unknown>;
-
-  switch (theme) {
-    case "dark":
-      template = darkStyleTemplate as Record<string, unknown>;
-      break;
-    case "paper":
-      template = paperStyleTemplate as Record<string, unknown>;
-      break;
-    case "standard":
-    default:
-      template = standardStyleTemplate as Record<string, unknown>;
-      break;
-  }
-
+/** Resolves the map's MapLibre Style Specification object. */
+export function getMapStyle(glyphsUrl: string, fonts: FontConfig): Record<string, unknown> {
   // Deep clone and resolve placeholders
-  const style = JSON.parse(JSON.stringify(template));
+  const style = JSON.parse(JSON.stringify(standardStyleTemplate));
   style.glyphs = glyphsUrl;
 
   return resolveStylePlaceholders(style, glyphsUrl, fonts);

@@ -15,12 +15,10 @@ import type {
   ProvinceFeature,
   ImportStep,
   AlignmentMode,
-  ReferencePoint,
   AffineMatrix,
   ManualTransform,
 } from "~/lib/maps/province-importer/types";
 import {
-  computeAffineFromReferencePoints,
   autoAlignToCountryBorder,
   manualTransformToMatrix,
   applyAffineToProvinces,
@@ -302,25 +300,6 @@ export function useProvinceImporter(countryId: string) {
     [changeSettings]
   );
 
-  const addReferencePoint = useCallback((point: ReferencePoint) => {
-    dispatch({ type: "referencePointAdded", point });
-  }, []);
-
-  const removeReferencePoint = useCallback((index: number) => {
-    dispatch({ type: "referencePointRemoved", index });
-  }, []);
-
-  const applyReferencePointAlignment = useCallback(() => {
-    if (s.referencePoints.length < 2) {
-      dispatch({ type: "failed", message: "At least 2 reference points required" });
-      return;
-    }
-
-    const result = computeAffineFromReferencePoints(s.referencePoints);
-    const provinces = applyAffineToProvinces(s.rawProvinces, result.matrix);
-    dispatch({ type: "aligned", transform: result.matrix, provinces });
-  }, [s.referencePoints, s.rawProvinces]);
-
   const applyAutoAlignment = useCallback(() => {
     if (!s.countryBorder) {
       dispatch({ type: "failed", message: "Country border not available" });
@@ -538,7 +517,6 @@ export function useProvinceImporter(countryId: string) {
     currentProvinces,
     includedCount,
     alignmentMode,
-    referencePoints: s.referencePoints,
     transform: s.transform,
     manualTransform,
     snapTolerance,
@@ -564,9 +542,6 @@ export function useProvinceImporter(countryId: string) {
     toggleProvinceIncluded,
 
     setAlignmentMode,
-    addReferencePoint,
-    removeReferencePoint,
-    applyReferencePointAlignment,
     applyAutoAlignment,
     setManualTransform,
 

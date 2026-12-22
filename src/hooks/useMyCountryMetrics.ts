@@ -4,8 +4,6 @@ import { useMemo, useState, useEffect } from "react";
 import { api } from "~/trpc/react";
 import { useUser } from "~/context/auth-context";
 import { useCountryData } from "~/components/mycountry/primitives";
-import type { CardImageType } from "~/lib/cards/image-presets";
-import { extractCountryImageData } from "~/lib/media";
 import { useMetricDetailsModal } from "~/hooks/useMetricDetailsModal";
 import { getWikiCache, setWikiCache } from "~/lib/wiki-os/editor/local-cache";
 import { resolveImageUrl } from "~/lib/wiki-os/adapters/ixstates/unified-parser";
@@ -33,8 +31,7 @@ export interface MyCountryMetricView {
 /**
  * Aggregates all data, query, and local UI state for the MyCountry tab system:
  * country/economy data, government structure, wiki queries, the "At a Glance"
- * metric-view toggles, wiki-sections collapse state, the card-image upload
- * modal state, and the metric-details modal.
+ * metric-view toggles, wiki-sections collapse state, and the metric-details modal.
  *
  * Extracted from MyCountryTabSystem during modular decomposition.
  * Behavior preserved exactly.
@@ -46,7 +43,6 @@ export interface MyCountryMetricView {
 export function useMyCountryMetrics(activeTab: string) {
   const { user } = useUser();
   const { country, economyData, currentIxTime } = useCountryData();
-  const countryImageData = useMemo(() => extractCountryImageData(country), [country]);
 
   // Fetch government structure for dynamic spending data
   const { data: governmentStructure } = api.government.getByCountryId.useQuery(
@@ -119,12 +115,6 @@ export function useMyCountryMetrics(activeTab: string) {
     return null;
   }, [profileData]);
 
-  // Card image upload modal state
-  const [imageUploadModal, setImageUploadModal] = useState<{
-    isOpen: boolean;
-    cardType: CardImageType;
-  }>({ isOpen: false, cardType: "national_identity" });
-
   // Metric details modal state for clickable cards
   const {
     isOpen: isMetricModalOpen,
@@ -140,7 +130,6 @@ export function useMyCountryMetrics(activeTab: string) {
     country,
     economyData,
     currentIxTime,
-    countryImageData,
     governmentStructure,
     // At a Glance metric view toggles
     metricView,
@@ -149,9 +138,6 @@ export function useMyCountryMetrics(activeTab: string) {
     wikiIntro,
     wikiLoading,
     wikiImages,
-    // Card image upload modal
-    imageUploadModal,
-    setImageUploadModal,
     // Metric details modal
     isMetricModalOpen,
     metricType,

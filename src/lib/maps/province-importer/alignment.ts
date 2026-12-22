@@ -4,10 +4,9 @@
  * Pure math functions for aligning imported province geometries
  * to a country's existing border polygon.
  *
- * Three alignment modes:
- * 1. Reference Points — user-placed 3+ point pairs → least-squares affine
- * 2. Auto-Align — ICP-inspired shape matching of province outline to country border
- * 3. Manual — interactive drag/rotate/scale
+ * Two alignment modes:
+ * 1. Auto-Align — ICP-inspired shape matching of province outline to country border
+ * 2. Manual — interactive drag/rotate/scale
  *
  * All functions operate on GeoJSON coordinates (WGS84 [lng, lat]).
  * No React, no database dependencies — purely functional.
@@ -15,13 +14,7 @@
 
 import type { Position, Polygon, MultiPolygon } from "geojson";
 import { boxDistanceSq, distanceDeg, projectPointToSegment } from "../planar";
-import type {
-  AffineMatrix,
-  ReferencePoint,
-  AlignmentResult,
-  ManualTransform,
-  ProvinceFeature,
-} from "./types";
+import type { AffineMatrix, AlignmentResult, ManualTransform, ProvinceFeature } from "./types";
 
 const IDENTITY_MATRIX: AffineMatrix = {
   a: 1,
@@ -31,102 +24,6 @@ const IDENTITY_MATRIX: AffineMatrix = {
   tx: 0,
   ty: 0,
 };
-
-/**
- * Compute least-squares affine transform from 3+ reference point pairs.
- * Returns the 6-parameter affine matrix that best maps source → target.
- *
- * For < 3 points, computes a similarity transform (translate + uniform scale + rotation).
- * For >= 3 points, computes a full affine (includes shear).
- */
-export function computeAffineFromReferencePoints(points: ReferencePoint[]): AlignmentResult {
-  if (points.length < 2) {
-    return { matrix: IDENTITY_MATRIX, rmse: Infinity, matchCount: 0 };
-  }
-
-  const n = points.length;
-
-  if (n === 2) {
-    // Similarity transform from 2 points
-    const matrix = computeSimilarityTransform(
-      points.map((p) => p.source),
-      points.map((p) => p.target)
-    );
-    const rmse = computeRMSE(points, matrix);
-    return { matrix, rmse, matchCount: 2 };
-  }
-
-  // Full affine from 3+ points using least-squares
-  // We solve: [a b tx; c d ty] minimizing sum of squared residuals
-  // System: for each point (sx, sy) → (tx, ty):
-  //   a*sx + b*sy + tx = target_x
-  //   c*sx + d*sy + ty = target_y
-
-  let sumSx = 0,
-    sumSy = 0,
-    sumTx = 0,
-    sumTy = 0;
-  let sumSxSx = 0,
-    sumSxSy = 0,
-    sumSySy = 0;
-  let sumSxTx = 0,
-    sumSyTx = 0,
-    sumSxTy = 0,
-    sumSyTy = 0;
-
-  for (const p of points) {
-    const sx = p.source[0]!,
-      sy = p.source[1]!;
-    const tx = p.target[0]!,
-      ty = p.target[1]!;
-
-    sumSx += sx;
-    sumSy += sy;
-    sumTx += tx;
-    sumTy += ty;
-    sumSxSx += sx * sx;
-    sumSxSy += sx * sy;
-    sumSySy += sy * sy;
-    sumSxTx += sx * tx;
-    sumSyTx += sy * tx;
-    sumSxTy += sx * ty;
-    sumSyTy += sy * ty;
-  }
-
-  // Solve the 3x3 system for X-axis: [sumSxSx, sumSxSy, sumSx; sumSxSy, sumSySy, sumSy; sumSx, sumSy, n] * [a, b, tx]' = [sumSxTx, sumSyTx, sumTx]'
-  const A = [
-    [sumSxSx, sumSxSy, sumSx],
-    [sumSxSy, sumSySy, sumSy],
-    [sumSx, sumSy, n],
-  ];
-  const bX = [sumSxTx, sumSyTx, sumTx];
-  const bY = [sumSxTy, sumSyTy, sumTy];
-
-  const solX = solve3x3(A, bX);
-  const solY = solve3x3(A, bY);
-
-  if (!solX || !solY) {
-    // Degenerate — fall back to similarity
-    const matrix = computeSimilarityTransform(
-      points.map((p) => p.source),
-      points.map((p) => p.target)
-    );
-    const rmse = computeRMSE(points, matrix);
-    return { matrix, rmse, matchCount: n };
-  }
-
-  const matrix: AffineMatrix = {
-    a: solX[0]!,
-    b: solX[1]!,
-    tx: solX[2]!,
-    c: solY[0]!,
-    d: solY[1]!,
-    ty: solY[2]!,
-  };
-
-  const rmse = computeRMSE(points, matrix);
-  return { matrix, rmse, matchCount: n };
-}
 
 /**
  * Auto-align province outline to country border using ICP-inspired algorithm.
@@ -580,58 +477,6 @@ function coordsEqual(a: Position, b: Position): boolean {
   return Math.abs(a[0]! - b[0]!) < 1e-10 && Math.abs(a[1]! - b[1]!) < 1e-10;
 }
 
-function computeSimilarityTransform(source: Position[], target: Position[]): AffineMatrix {
-  const n = source.length;
-  if (n === 0) return IDENTITY_MATRIX;
-
-  // Compute centroids
-  const srcCx = source.reduce((s, p) => s + p[0]!, 0) / n;
-  const srcCy = source.reduce((s, p) => s + p[1]!, 0) / n;
-  const tgtCx = target.reduce((s, p) => s + p[0]!, 0) / n;
-  const tgtCy = target.reduce((s, p) => s + p[1]!, 0) / n;
-
-  // Compute rotation + scale via least-squares
-  let sumSxTx = 0,
-    sumSxTy = 0,
-    sumSxSx = 0;
-  for (let i = 0; i < n; i++) {
-    const sx = source[i]![0]! - srcCx;
-    const sy = source[i]![1]! - srcCy;
-    const tx = target[i]![0]! - tgtCx;
-    const ty = target[i]![1]! - tgtCy;
-
-    sumSxTx += sx * tx + sy * ty;
-    sumSxTy += sx * ty - sy * tx;
-    sumSxSx += sx * sx + sy * sy;
-  }
-
-  if (Math.abs(sumSxSx) < 1e-15) return IDENTITY_MATRIX;
-
-  const a = sumSxTx / sumSxSx; // scale * cos(theta)
-  const b = sumSxTy / sumSxSx; // scale * sin(theta)
-
-  return {
-    a,
-    b: -b,
-    c: b,
-    d: a,
-    tx: tgtCx - a * srcCx + b * srcCy,
-    ty: tgtCy - b * srcCx - a * srcCy,
-  };
-}
-
-function computeRMSE(points: ReferencePoint[], matrix: AffineMatrix): number {
-  if (points.length === 0) return Infinity;
-  let sumSq = 0;
-  for (const p of points) {
-    const [px, py] = applyAffineToPoint(p.source, matrix);
-    const dx = px! - p.target[0]!;
-    const dy = py! - p.target[1]!;
-    sumSq += dx * dx + dy * dy;
-  }
-  return Math.sqrt(sumSq / points.length);
-}
-
 function computeBBoxAlignment(source: Position[], target: Position[]): AffineMatrix {
   // Compute bounding boxes
   let srcMinX = Infinity,
@@ -727,34 +572,4 @@ function findNearestPoint(point: Position, candidates: Position[]): Position | n
     }
   }
   return best;
-}
-
-/** Solve a 3x3 linear system Ax = b via Cramer's rule. */
-function solve3x3(A: number[][], b: number[]): number[] | null {
-  const det =
-    A[0]![0]! * (A[1]![1]! * A[2]![2]! - A[1]![2]! * A[2]![1]!) -
-    A[0]![1]! * (A[1]![0]! * A[2]![2]! - A[1]![2]! * A[2]![0]!) +
-    A[0]![2]! * (A[1]![0]! * A[2]![1]! - A[1]![1]! * A[2]![0]!);
-
-  if (Math.abs(det) < 1e-15) return null;
-
-  const x0 =
-    (b[0]! * (A[1]![1]! * A[2]![2]! - A[1]![2]! * A[2]![1]!) -
-      A[0]![1]! * (b[1]! * A[2]![2]! - A[1]![2]! * b[2]!) +
-      A[0]![2]! * (b[1]! * A[2]![1]! - A[1]![1]! * b[2]!)) /
-    det;
-
-  const x1 =
-    (A[0]![0]! * (b[1]! * A[2]![2]! - A[1]![2]! * b[2]!) -
-      b[0]! * (A[1]![0]! * A[2]![2]! - A[1]![2]! * A[2]![0]!) +
-      A[0]![2]! * (A[1]![0]! * b[2]! - b[1]! * A[2]![0]!)) /
-    det;
-
-  const x2 =
-    (A[0]![0]! * (A[1]![1]! * b[2]! - b[1]! * A[2]![1]!) -
-      A[0]![1]! * (A[1]![0]! * b[2]! - b[1]! * A[2]![0]!) +
-      b[0]! * (A[1]![0]! * A[2]![1]! - A[1]![1]! * A[2]![0]!)) /
-    det;
-
-  return [x0, x1, x2];
 }

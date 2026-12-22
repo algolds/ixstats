@@ -131,10 +131,16 @@ export function applyRealmMapStyle(
   activeStyle: RealmMapStyle | null | undefined
 ): void {
   const palette = activeStyle?.palette;
-  const fontStack = activeStyle ? resolveMapStyleFont(activeStyle.labelFont) : [...MAP_SYMBOL_FONTS.regular];
+  const fontStack = activeStyle
+    ? resolveMapStyleFont(activeStyle.labelFont)
+    : [...MAP_SYMBOL_FONTS.regular];
 
   if (map.getLayer("ocean-background")) {
-    map.setPaintProperty("ocean-background", "background-color", palette?.ocean ?? STYLE_DEFAULTS.ocean);
+    map.setPaintProperty(
+      "ocean-background",
+      "background-color",
+      palette?.ocean ?? STYLE_DEFAULTS.ocean
+    );
   }
   if (map.getLayer("fill-background")) {
     map.setPaintProperty("fill-background", "fill-color", palette?.land ?? STYLE_DEFAULTS.land);
@@ -147,7 +153,11 @@ export function applyRealmMapStyle(
     ]);
   }
   if (map.getLayer("stroke-political")) {
-    map.setPaintProperty("stroke-political", "line-color", palette?.border ?? STYLE_DEFAULTS.border);
+    map.setPaintProperty(
+      "stroke-political",
+      "line-color",
+      palette?.border ?? STYLE_DEFAULTS.border
+    );
     map.setPaintProperty(
       "stroke-political",
       "line-width",
@@ -214,10 +224,20 @@ function syncGraticuleAndOceanLabels(
   if (showFullGrid) {
     let nextId = 10;
     for (const lat of [-60, -30, 30, 60]) {
-      features.push(graticuleLine(nextId++, `${Math.abs(lat)}°${lat > 0 ? "N" : "S"}`, [[-180, lat], [180, lat]]));
+      features.push(
+        graticuleLine(nextId++, `${Math.abs(lat)}°${lat > 0 ? "N" : "S"}`, [
+          [-180, lat],
+          [180, lat],
+        ])
+      );
     }
     for (let lng = -150; lng <= 180; lng += 30) {
-      features.push(graticuleLine(nextId++, `${Math.abs(lng)}°`, [[lng, -85], [lng, 85]]));
+      features.push(
+        graticuleLine(nextId++, `${Math.abs(lng)}°`, [
+          [lng, -85],
+          [lng, 85],
+        ])
+      );
     }
   }
   const graticuleData = { type: "FeatureCollection" as const, features };
@@ -237,7 +257,7 @@ function syncGraticuleAndOceanLabels(
     });
   }
 
-  // The theme style carries the `ocean-labels` layer and its look (src/lib/map-styles/*.json)
+  // The base style carries the `ocean-labels` layer and its look (src/lib/map-styles/standard.json)
   const oceanSource = map.getSource("source-ocean-labels") as GeoJSONSource | undefined;
   if (oceanSource) {
     oceanSource.setData(oceanLabelsData);

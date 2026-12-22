@@ -70,7 +70,7 @@ src/app/labs/onoma/
 │   ├── sections/
 │   │   ├── OverviewSection.tsx      # Sandbox: unified CREATE quick-synthesis surface
 │   │   ├── QuickGeneratorControls.tsx # Sandbox generator controls
-│   │   ├── CategoryDomainSection.tsx # Unified declarative domain panel (Places, People, Factions, Culture; a `military` taxonomy exists but has no tab)
+│   │   ├── CategoryDomainSection.tsx # Unified declarative domain panel (Places, People, Factions, Culture)
 │   │   ├── domain-taxonomies.ts     # Domain category definitions and subtype options
 │   │   ├── batch/                   # BatchResultsTable + batch-constants (client-side batch generation)
 │   │   ├── StudioSection.tsx        # STUDIO pillar: Workshop · Path Visualizer · Name Sets · Sound Shifts

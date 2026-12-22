@@ -4,7 +4,7 @@
  * Used across the province import pipeline: parsing, alignment, topology, and UI.
  */
 
-import type { Position, Polygon, MultiPolygon } from "geojson";
+import type { Polygon, MultiPolygon } from "geojson";
 
 /** A parsed province from an SVG or PNG input. */
 export interface ProvinceFeature {
@@ -71,15 +71,7 @@ export interface AffineMatrix {
   ty: number;
 }
 
-/** A pair of corresponding points in source and target space. */
-export interface ReferencePoint {
-  /** Point in the imported province coordinate space [lng, lat] */
-  source: Position;
-  /** Corresponding point on the country border [lng, lat] */
-  target: Position;
-}
-
-export type AlignmentMode = "reference-points" | "auto-align" | "manual";
+export type AlignmentMode = "auto-align" | "manual";
 
 export interface AlignmentResult {
   /** The computed affine transform */

@@ -12,7 +12,7 @@ import type { NameCategory, CulturalProfile } from "~/lib/onoma/types";
 import { DOMAIN_CONFIGS } from "./domain-taxonomies";
 
 interface CategoryDomainSectionProps {
-  domain: "places" | "people" | "organizations" | "culture" | "military";
+  domain: "places" | "people" | "organizations" | "culture";
 }
 
 function CategoryDomainSection({ domain }: CategoryDomainSectionProps) {

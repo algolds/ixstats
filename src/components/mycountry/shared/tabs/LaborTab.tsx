@@ -292,8 +292,6 @@ function HumanCapitalSection({
 export function LaborTab({
   country,
   economyData,
-  countryImageData,
-  setImageUploadModalAction,
   openMetricModalAction,
   metricView,
   setMetricViewAction,
@@ -306,10 +304,6 @@ export function LaborTab({
 
   return (
     <TabShell
-      country={country}
-      countryImageData={countryImageData}
-      setImageUploadModalAction={setImageUploadModalAction}
-      cardType="labor"
       title="Labor & workforce"
       help="View national employment rates, labor participation, wages, and education levels. Click values to open historical charts and details."
       subtitle={`Employment, wages, and human capital for ${country.name}`}

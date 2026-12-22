@@ -1,6 +1,6 @@
 // Onoma Lab — Group & Organization Name Generator
 
-import { COVERT_ORG_DATA, MILITARY_UNIT_DATA, MYSTIC_ORDER_DATA } from "./data/group-data";
+import { COVERT_ORG_DATA, MYSTIC_ORDER_DATA } from "./data/group-data";
 import { MarkovChain } from "./markov-chain";
 import { generateFantasySyllableName } from "./name-generator";
 import { type GenerateOptions } from "./types";
@@ -37,44 +37,6 @@ export function generateMysticOrderName(_chain?: MarkovChain, _options?: Generat
   };
 
   return resolvePatternTemplate(pattern, mapOptions, { capitalize: true });
-}
-
-/**
- * Generates a name for a military unit or formation.
- */
-export function generateMilitaryUnitName(chain?: MarkovChain, options?: GenerateOptions): string {
-  const d10 = Math.floor(Math.random() * 10) + 1;
-  let pattern = "";
-
-  if (d10 < 2) {
-    pattern = MILITARY_UNIT_DATA.patterns[0]; // "<commander>'s <group>"
-  } else if (d10 < 8) {
-    pattern = MILITARY_UNIT_DATA.patterns[1]; // "<description> <group>"
-  } else if (d10 < 10) {
-    pattern = MILITARY_UNIT_DATA.patterns[2]; // "<description> <description> <group>"
-  } else {
-    pattern = MILITARY_UNIT_DATA.patterns[3]; // "<group> of the <place>"
-  }
-
-  // Choose a random group type from the 6 military unit group categories
-  const randomGroupSetIdx = Math.floor(Math.random() * 6);
-  const groupList = [...MILITARY_UNIT_DATA.groups[randomGroupSetIdx]];
-
-  const descList = MILITARY_UNIT_DATA.description.colour.concat(
-    MILITARY_UNIT_DATA.description.other
-  );
-  const placeList = MILITARY_UNIT_DATA.places.seas.concat(MILITARY_UNIT_DATA.places.lands);
-
-  const commanderName = chain?.generate(options) || generateFantasySyllableName();
-
-  const mapOptions: Record<string, string[]> = {
-    commander: [commanderName],
-    group: groupList,
-    description: descList,
-    place: placeList,
-  };
-
-  return resolvePatternTemplate(pattern, mapOptions, { consumeElements: true, capitalize: true });
 }
 
 /**
@@ -225,67 +187,6 @@ export function generateAcademicInstitutionName(
     return `${type} of ${field} of ${name}`;
   } else {
     return `${name} ${type}`;
-  }
-}
-
-/**
- * Generates a name for a mercenary company or combat band.
- */
-export function generateMercenaryBandName(chain?: MarkovChain, options?: GenerateOptions): string {
-  const d3 = Math.floor(Math.random() * 3);
-  const commander = chain?.generate(options) || generateFantasySyllableName();
-
-  const groups = [
-    "Mercenaries",
-    "Company",
-    "Free Company",
-    "Legion",
-    "Band",
-    "Raiders",
-    "Soldiers",
-    "Blades",
-    "Swords",
-    "Hounds",
-    "Wolves",
-  ];
-  const descriptions = [
-    "Crimson",
-    "Golden",
-    "Black",
-    "Silver",
-    "Iron",
-    "Red",
-    "Grey",
-    "Blood",
-    "Death",
-    "Doom",
-    "Dark",
-    "Free",
-    "Wild",
-  ];
-  const entities = [
-    "Coast",
-    "North",
-    "South",
-    "East",
-    "West",
-    "Valley",
-    "Ridge",
-    "Sea",
-    "Shield",
-    "Skull",
-  ];
-
-  const group = pickRandom(groups);
-  const desc = pickRandom(descriptions);
-  const ent = pickRandom(entities);
-
-  if (d3 === 0) {
-    return `${commander}'s ${group}`;
-  } else if (d3 === 1) {
-    return `${desc} ${group}`;
-  } else {
-    return `${group} of the ${desc} ${ent}`;
   }
 }
 

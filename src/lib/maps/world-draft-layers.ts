@@ -8,7 +8,7 @@
  * `ImageData` (`updateImage({ image })`), with no encoding or URL, in the Web Mercator rows the worker already
  * warped it to.
  *
- * Everything here is idempotent, because `sync()` runs on every `styledata`: after a style reload (a theme change
+ * Everything here is idempotent, because `sync()` runs on every `styledata`: after a style reload (setStyle
  * wipes all sources and layers) it adds the draft back, pushes the data again and hides the live layers that came
  * back. A live layer someone shows again while previewing is hidden again, and the visibility it is then restored
  * to is the one it was last given. A world that keeps the realm's borders has no political layer, so the live

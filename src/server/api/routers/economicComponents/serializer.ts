@@ -1,68 +1,51 @@
-import type { EconomicComponentType } from "@prisma/client";
 import { ATOMIC_ECONOMIC_COMPONENTS } from "~/lib/economy/atomic-data";
 
-interface ParsedEconomicComponent {
-  id: string;
-  type: EconomicComponentType;
-  name: string;
-  description: string;
-  effectiveness: number;
-  synergies: EconomicComponentType[];
-  conflicts: EconomicComponentType[];
-  governmentSynergies: string[];
-  governmentConflicts: string[];
-  taxImpact: {
-    optimalCorporateRate: number;
-    optimalIncomeRate: number;
-    revenueEfficiency: number;
-  };
-  sectorImpact: Record<string, number>;
-  employmentImpact: {
-    unemploymentModifier: number;
-    participationModifier: number;
-    wageGrowthModifier: number;
-  };
-  implementationCost: number;
-  maintenanceCost: number;
-  requiredCapacity: number;
-  category: string;
-  color: string;
-  metadata: {
-    complexity: "Low" | "Medium" | "High";
-    timeToImplement: string;
-    staffRequired: number;
-    technologyRequired: boolean;
-  };
-  usageCount?: number;
-  isActive?: boolean;
+/**
+ * Components from the ATOMIC_ECONOMIC_COMPONENTS code library. The library only defines what the
+ * simulation and the admin catalog read; the neutral values here fill the remaining fields, which
+ * are required columns of EconomicComponentData.
+ */
+export function getLibraryComponents() {
+  return Object.values(ATOMIC_ECONOMIC_COMPONENTS).map((comp) => ({
+    ...comp,
+    governmentSynergies: [] as string[],
+    governmentConflicts: [] as string[],
+    taxImpact: { optimalCorporateRate: 0, optimalIncomeRate: 0, revenueEfficiency: 1 },
+    sectorImpact: {} as Record<string, number>,
+    employmentImpact: {
+      ...comp.employmentImpact,
+      participationModifier: 1,
+      wageGrowthModifier: 1,
+    },
+    implementationCost: 0,
+    requiredCapacity: 0,
+    color: "gray",
+    metadata: { ...comp.metadata, timeToImplement: "", technologyRequired: false },
+    usageCount: 0,
+    isActive: true,
+  }));
 }
 
-/**
- * Components from the ATOMIC_ECONOMIC_COMPONENTS code library
- */
-export function getLibraryComponents(): ParsedEconomicComponent[] {
-  return Object.values(ATOMIC_ECONOMIC_COMPONENTS)
-    .filter((comp): comp is NonNullable<typeof comp> => comp !== undefined)
-    .map((comp) => ({
-      id: comp.id,
-      type: comp.type,
-      name: comp.name,
-      description: comp.description,
-      effectiveness: comp.effectiveness,
-      synergies: comp.synergies,
-      conflicts: comp.conflicts,
-      governmentSynergies: comp.governmentSynergies,
-      governmentConflicts: comp.governmentConflicts,
-      taxImpact: comp.taxImpact,
-      sectorImpact: comp.sectorImpact,
-      employmentImpact: comp.employmentImpact,
-      implementationCost: comp.implementationCost,
-      maintenanceCost: comp.maintenanceCost,
-      requiredCapacity: comp.requiredCapacity,
-      category: comp.category,
-      color: comp.color,
-      metadata: comp.metadata,
-      usageCount: 0,
-      isActive: true,
-    }));
+/** The library as EconomicComponentData rows (JSON columns encoded, isActive and usageCount left to the defaults). */
+export function getLibraryRows() {
+  return getLibraryComponents().map((comp) => ({
+    componentType: comp.type,
+    name: comp.name,
+    description: comp.description,
+    category: comp.category,
+    effectiveness: comp.effectiveness,
+    synergies: JSON.stringify(comp.synergies),
+    conflicts: JSON.stringify(comp.conflicts),
+    governmentSynergies: JSON.stringify(comp.governmentSynergies),
+    governmentConflicts: JSON.stringify(comp.governmentConflicts),
+    taxImpact: JSON.stringify(comp.taxImpact),
+    sectorImpact: JSON.stringify(comp.sectorImpact),
+    employmentImpact: JSON.stringify(comp.employmentImpact),
+    implementationCost: comp.implementationCost,
+    maintenanceCost: comp.maintenanceCost,
+    requiredCapacity: comp.requiredCapacity,
+    color: comp.color,
+    iconName: comp.type.toLowerCase(),
+    metadata: JSON.stringify(comp.metadata),
+  }));
 }

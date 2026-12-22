@@ -19,7 +19,6 @@ import {
 } from "./species-generator";
 import {
   generateMysticOrderName,
-  generateMilitaryUnitName,
   generateCovertOrgName,
   generateBusinessCompanyName,
   generateAcademicInstitutionName,
@@ -28,7 +27,6 @@ import {
   generateMediaOutletName,
   generateNgoName,
   generateReligiousOrderName,
-  generateMercenaryBandName,
 } from "./group-generator";
 import { pickRandom } from "./template-resolver";
 
@@ -201,7 +199,6 @@ const PRESET_GENERATORS: Partial<Record<NameCategory, Record<string, PresetGener
   },
   organization: {
     "mystic-order": withChain(generateMysticOrderName),
-    "military-unit": withChain(generateMilitaryUnitName),
     "covert-org": withChain(generateCovertOrgName),
     "business-company": withChain(generateBusinessCompanyName),
     "academic-institution": withChain(generateAcademicInstitutionName),
@@ -217,10 +214,6 @@ const PRESET_GENERATORS: Partial<Record<NameCategory, Record<string, PresetGener
       if (base && Math.random() < 0.3) return `${MarkovChain.capitalize(base)}'s ${noun}`;
       return `The ${adj} ${noun}`;
     },
-  },
-  military: {
-    "military-unit": withChain(generateMilitaryUnitName),
-    "mercenary-band": withChain(generateMercenaryBandName),
   },
   dynasty: {
     "fantasy-syllable": () => generateFantasySyllableName(),

@@ -132,25 +132,4 @@ export const DOMAIN_CONFIGS: Record<string, DomainConfig> = {
       },
     ],
   },
-  military: {
-    domain: "military",
-    defaultTab: "military",
-    tabs: [
-      {
-        id: "military",
-        label: "Units & Operations",
-        desc: "Assemble names for military regiments, divisions, brigades, task forces, or military operations.",
-        subTypes: [
-          { value: "generic", label: "Military Name (Default)" },
-          { value: "military-unit", label: "Template-Generated Military Unit" },
-          { value: "mercenary-band", label: "Mercenary Company / Band" },
-        ],
-      },
-      {
-        id: "ship",
-        label: "Naval Ships & Assets",
-        desc: "Assemble names for aircraft carriers, destroyers, submarines, and fleets.",
-      },
-    ],
-  },
 };

@@ -10,7 +10,7 @@ import { guardReentry } from "~/components/maps/shared/overlay-primitives";
 
 /**
  * Draw the decorative layers (altitudes, rivers, lakes) from the realm's vector tiles once its map version is
- * known; a new version points the sources at new URLs. A theme change re-applies the shared base style, whose
+ * known; a new version points the sources at new URLs. The map engine can put the shared base style back, whose
  * sources are GeoJSON, so they are re-pointed on every style change; a no-op when they are already these tiles.
  */
 export function useDecorativeTiles(

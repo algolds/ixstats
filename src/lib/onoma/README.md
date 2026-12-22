@@ -54,6 +54,8 @@ src/lib/onoma/
   loanwords-presets.ts         Loanword contact presets
   custom-dictionaries.ts / lexicon-loader.ts / data-bridge.ts   Custom dictionary storage, lexicon loading, universal data bridge
   template-resolver.ts / phonetics-shared.ts / ipa-overrides.ts  Shared token interpolation, phonetic helpers, IPA overrides
+  compact-tables.ts            Parsers for the sound and word tables ("a b c" word lists, "from>to" rules; order matters)
+  voice-settings.ts            The user's voice settings: localStorage keys, backup field names, defaults (Settings section)
   data/                        Generated, COMMITTED:
     fantasy-names-data / group-data / species-data   syllable/template data
     lexicon/<category>.json + manifest.json  compact wiki dictionaries (build output)

@@ -4,7 +4,6 @@
 
 export * from "./types";
 export * from "./IxMediaEngine";
-export * from "./image-color-extractor";
 export * from "./image-download-service";
 export * from "./unsplash-service";
 export * from "./country-image-engine";

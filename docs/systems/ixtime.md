@@ -35,8 +35,6 @@ IxTime features bidirectional mathematical time conversion, cross-service synchr
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │ 2. MASTER TEMPORAL ENGINE (src/lib/ixtime/)                                           │
 │    • core.ts (IxTime)                 — Synchronous epoch math & pivot conversions     │
-│    • sync.ts (IxTimeSyncManager)      — 15s daemon polling & automated drift correction│
-│    • accuracy.ts                      — 12 verification suites (Jest only; not run at runtime)│
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │ 3. API & GATEWAY LAYER                                                                │
 │    • tRPC Routers                     — api.system.getCurrentIxTime, api.admin.bot.*   │
@@ -57,8 +55,6 @@ IxTime features bidirectional mathematical time conversion, cross-service synchr
 
 ### Component Breakdown
 - **`src/lib/ixtime/core.ts`**: Pure mathematical calculations, era pivot transforms, and local memory overrides.
-- **`src/lib/ixtime/sync.ts`**: Centralized `IxTimeSyncManager` singleton polling external daemons every 15s with drift correction.
-- **`src/lib/ixtime/accuracy.ts`**: Verification suite validating precision, continuity, and leap year handling.
 - **`src/stores/ixtime-store.ts`**: Zustand client state running continuous linear time interpolation from local timestamps.
 - **`src/context/IxTimeContext.tsx`**: Application-level React provider managing interval ticks and 30s reconciliation syncs.
 - **`src/server/api/routers/system.ts`**: Public tRPC endpoint exposing authoritative game time to unauthenticated clients.
@@ -130,7 +126,7 @@ $$\text{CurrentGameYear}(t_{\text{ix}}) = 2028 + \lfloor \text{ElapsedYears}(t_{
 
 ## Core Backend Library (`src/lib/ixtime/`)
 
-The backend temporal engine architecture is split into three decoupled modules:
+The backend temporal engine architecture starts from one class, with the clock shared between processes:
 
 ### 1. `core.ts` — The Master Time Core
 The `IxTime` class provides synchronous static methods for fast in-process time calculations:
@@ -145,29 +141,6 @@ The `IxTime` class provides synchronous static methods for fast in-process time 
 
 ### Shared clock across processes (`shared-clock.ts`)
 The bot pushes its clock to one web process (`/api/ixtime/sync-from-bot`, the admin sync and set-override/set-natural routes), which adopts it in memory and persists the override state (`IxTime.getClockState()`) to the `ixtime_clock_state` SystemConfig row. Every other server process loads it with `refreshSharedClock(db)`: the tRPC context at most once per 30 s, and the cron runner before every job (forced). So stored stats, history months, elections, budget years and drift run on the same "now" as MyCountry's on-read numbers, and a restarted web process picks the override up again without waiting for the bot. No row (the bot never pushed an override) leaves each process on the canonical clock. Server-only; the browser keeps using `IxTime` alone.
-
-### 2. `sync.ts` — Synchronization Manager (`IxTimeSyncManager`)
-A server-side singleton managing cross-service consistency:
-- **Sync Targets**: Registers the Discord bot (`http://localhost:3001` or `IXTIME_BOT_URL`).
-- **Drift Thresholds**:
-  - `DRIFT_WARNING_THRESHOLD`: $1,000\text{ ms}$ ($1\text{ second}$). Emits warning log.
-  - `DRIFT_CRITICAL_THRESHOLD`: $5,000\text{ ms}$ ($5\text{ seconds}$). Triggers automated drift correction by posting override sync packets to the target endpoint.
-  - `ACCURACY_THRESHOLD`: $99.99\%$.
-- **Polling Loop**: Runs every 15 seconds (using `.unref()` so background timers do not block process teardown). Disabled automatically in test suites (`NODE_ENV === "test"`).
-
-### 3. `accuracy.ts` — Automated Accuracy Verifier (`IxTimeAccuracyVerifier`)
-Maintains 12 rigorous mathematical validation suites ensuring $>99.9998\%$ calculation integrity:
-1. `epoch_real_world`: Validates Oct 4, 2020 exact millisecond match.
-2. `epoch_in_game`: Validates Jan 1, 2028 baseline match.
-3. `transition_4x_to_2x`: Validates exact intersection at July 27, 2025 $\equiv$ Jan 1, 2040.
-4. `transition_continuity`: Asserts zero time gap/jump ($\Delta t \le 1\text{ ms}$) across transition boundary.
-5. `calc_4x_period` & `calc_2x_period` (two suites): Validates linear speed slope precision in both eras.
-6. `calc_year_progression`: Validates year rollover arithmetic.
-7. `edge_leap_years`: Ensures quadrennial leap day ($365.25\text{ d}$) stability.
-8. `edge_dst_transitions`: Proves immunity to local daylight saving shifts via UTC-only arithmetic.
-9. `edge_large_numbers`: Asserts IEEE-754 64-bit float precision for timestamps beyond year 2100.
-10. `sync_real_to_ix`: Proves bijective round-trip equivalence ($\text{convertFromIxTime}(\text{convertToIxTime}(t)) \equiv t$).
-11. `sync_consistency`: Verifies monotonically increasing clock output under sequential sampling.
 
 ---
 
@@ -330,7 +303,6 @@ pm2 restart ixwiki-discord-bot
 | :--- | :--- | :--- |
 | **"Bot connection failed" warning in Admin** | `ixwiki-discord-bot` is not running on port 3001. | The app automatically falls back to local server-side calculation. Start the bot via PM2 or ignore if running in isolated local dev. |
 | **Client clock jumps or stutters** | Client machine system clock adjusted or tab was throttled. | The next 30s background sync from `/api/ixtime/current` automatically recalibrates `referenceRealTime`. |
-| **Drift warnings in server logs (`>1000ms`)** | Network latency or clock skew on external bot service. | `IxTimeSyncManager` will auto-correct if drift exceeds 5,000ms. If persistent, check NTP sync on the host server (`timedatectl status`). |
 
 ---
 
@@ -340,7 +312,6 @@ pm2 restart ixwiki-discord-bot
 - `delete` **`src/app/api/ixtime/set-override-direct/`**: ✅ Deleted unreferenced legacy duplicate route handler. All overrides cleanly route to authenticated `POST /api/ixtime/set-override`.
 - `shrink` **`src/app/api/ixtime-status/route.ts`**: ✅ Cleaned up into a concise, lightweight status proxy.
 - `shrink` **`src/context/IxTimeContext.tsx`**: ✅ Purged redundant wrapper functions; exports only `IxTimeProvider`; components needing one slice select it directly from `useIxTimeStore` for $O(1)$ selective re-rendering.
-- `yagni` **`src/lib/ixtime/accuracy.ts` runtime invocation in `updateMasterState()`**: ✅ Eliminated recurring execution of 12 dynamic test suites from the 15s server sync loop. Verification tests now execute exclusively in dedicated Jest suites.
 - `shrink` **`src/lib/ixtime/core.ts` legacy fallbacks**: ✅ Removed uncalled `getCurrentIxTimeInternal()` duplicate and simplified override logic.
 
 **Net Reduction Summary:**  

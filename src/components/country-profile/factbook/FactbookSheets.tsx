@@ -88,8 +88,6 @@ function MetricsSection({ section }: { section: "economy" | "labor" | "governmen
   const common = {
     country: m.country,
     economyData: m.economyData,
-    countryImageData: m.countryImageData,
-    setImageUploadModalAction: m.setImageUploadModal,
     openMetricModalAction: m.openMetricModal,
     metricView: m.metricView,
     setMetricViewAction: m.setMetricView,

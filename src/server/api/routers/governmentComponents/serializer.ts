@@ -1,52 +1,39 @@
-import type { ComponentType } from "@prisma/client";
 import { ATOMIC_COMPONENTS } from "~/lib/government/atomic-data";
 
-interface ParsedComponent {
-  id: string;
-  type: ComponentType;
-  name: string;
-  description: string;
-  effectiveness: number;
-  synergies: ComponentType[];
-  conflicts: ComponentType[];
-  implementationCost: number;
-  maintenanceCost: number;
-  requiredCapacity: number;
-  category: string;
-  prerequisites: string[];
-  color: string;
-  metadata: {
-    complexity: "Low" | "Medium" | "High";
-    timeToImplement: string;
-    staffRequired: number;
-    technologyRequired: boolean;
-  };
-  usageCount?: number;
-  isActive?: boolean;
+/**
+ * Components from the ATOMIC_COMPONENTS code library. The library only defines what the simulation
+ * and the admin catalog read; the neutral values here fill the remaining fields, which are
+ * required columns of GovernmentComponentData.
+ */
+export function getLibraryComponents() {
+  return Object.values(ATOMIC_COMPONENTS).map((comp) => ({
+    ...comp,
+    implementationCost: 0,
+    requiredCapacity: 0,
+    prerequisites: [] as string[],
+    color: "gray",
+    metadata: { ...comp.metadata, timeToImplement: "", technologyRequired: false },
+    usageCount: 0,
+    isActive: true,
+  }));
 }
 
-/**
- * Components from the ATOMIC_COMPONENTS code library
- */
-export function getLibraryComponents(): ParsedComponent[] {
-  return Object.values(ATOMIC_COMPONENTS)
-    .filter((comp): comp is NonNullable<typeof comp> => comp !== undefined)
-    .map((comp) => ({
-      id: comp.id,
-      type: comp.type,
-      name: comp.name,
-      description: comp.description,
-      effectiveness: comp.effectiveness,
-      synergies: comp.synergies,
-      conflicts: comp.conflicts,
-      implementationCost: comp.implementationCost,
-      maintenanceCost: comp.maintenanceCost,
-      requiredCapacity: comp.requiredCapacity,
-      category: comp.category,
-      prerequisites: comp.prerequisites,
-      color: comp.color,
-      metadata: comp.metadata,
-      usageCount: 0,
-      isActive: true,
-    }));
+/** The library as GovernmentComponentData rows (JSON columns encoded, isActive and usageCount left to the defaults). */
+export function getLibraryRows() {
+  return getLibraryComponents().map((comp) => ({
+    componentType: comp.type,
+    name: comp.name,
+    description: comp.description,
+    category: comp.category,
+    effectiveness: comp.effectiveness,
+    implementationCost: comp.implementationCost,
+    maintenanceCost: comp.maintenanceCost,
+    requiredCapacity: comp.requiredCapacity,
+    synergies: JSON.stringify(comp.synergies),
+    conflicts: JSON.stringify(comp.conflicts),
+    prerequisites: JSON.stringify(comp.prerequisites),
+    metadata: JSON.stringify(comp.metadata),
+    color: comp.color,
+    iconName: comp.type.toLowerCase(),
+  }));
 }

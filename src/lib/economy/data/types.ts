@@ -127,36 +127,14 @@ export interface AtomicEconomicComponent {
   effectiveness: number;
   synergies: EconomicComponentType[];
   conflicts: EconomicComponentType[];
-  governmentSynergies: string[];
-  governmentConflicts: string[];
-  taxImpact: {
-    optimalCorporateRate: number;
-    optimalIncomeRate: number;
-    revenueEfficiency: number;
-  };
-  sectorImpact: Record<string, number>;
   employmentImpact: {
     unemploymentModifier: number;
-    participationModifier: number;
-    wageGrowthModifier: number;
   };
-  demographicImpact: {
-    populationGrowthModifier: number;
-    lifeExpectancyModifier: number;
-    literacyModifier: number;
-    urbanizationModifier: number;
-  };
-  implementationCost: number;
   maintenanceCost: number;
-  requiredCapacity: number;
   category: EconomicCategory;
-  icon: React.ComponentType<{ className?: string }>;
-  color: string;
   metadata: {
     complexity: "Low" | "Medium" | "High";
-    timeToImplement: string;
     staffRequired: number;
-    technologyRequired: boolean;
   };
 }
 

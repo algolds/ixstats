@@ -16,7 +16,6 @@ import type {
   ImportStep,
   ManualTransform,
   ProvinceFeature,
-  ReferencePoint,
   TopologyReport,
 } from "./types";
 
@@ -62,7 +61,6 @@ export interface ImportSession {
   countryBorder: Polygon | MultiPolygon | null;
   parseLog: string[];
   detectedLayers: string[];
-  referencePoints: ReferencePoint[];
   transform: AffineMatrix | null;
   /** Whether the automatic post-parse alignment has run for this file */
   autoAligned: boolean;
@@ -129,8 +127,6 @@ type SettingsAction =
 type SessionAction =
   | { type: "provinceRenamed"; sourceId: string; name: string }
   | { type: "provinceIncludedToggled"; sourceId: string }
-  | { type: "referencePointAdded"; point: ReferencePoint }
-  | { type: "referencePointRemoved"; index: number }
   /** `provinces` is omitted when only the transform changes (cities-only manual alignment) */
   | { type: "aligned"; transform: AffineMatrix; provinces?: ProvinceFeature[]; auto?: boolean }
   | { type: "provincesReplaced"; provinces: ProvinceFeature[] }
@@ -192,7 +188,6 @@ export function createSession(upload: ParsedUpload): ImportSession {
     countryBorder: upload.countryBorder,
     parseLog: upload.parseLog,
     detectedLayers: upload.detectedLayers,
-    referencePoints: [],
     transform: null,
     autoAligned: false,
     conformance: null,
@@ -291,13 +286,6 @@ function editSession(session: ImportSession, action: SessionAction): ImportSessi
       return patchProvince(session, action.sourceId, (p) => ({ ...p, name: action.name }));
     case "provinceIncludedToggled":
       return patchProvince(session, action.sourceId, (p) => ({ ...p, included: !p.included }));
-    case "referencePointAdded":
-      return { ...session, referencePoints: [...session.referencePoints, action.point] };
-    case "referencePointRemoved":
-      return {
-        ...session,
-        referencePoints: session.referencePoints.filter((_, i) => i !== action.index),
-      };
     case "aligned":
       return applyAlignment(session, action);
     case "provincesReplaced":

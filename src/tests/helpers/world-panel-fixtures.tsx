@@ -10,7 +10,6 @@ import { useWorldPreview } from "~/hooks/useWorldPreview";
 import { useDecodedMapLayers, useRetryMapLayers } from "~/hooks/useMapLayerData";
 import { WorldApplyRegion } from "~/components/maps/editor/panels/WorldApplyRegion";
 import { WorldPanel } from "~/components/maps/editor/panels/WorldPanel";
-import { transientMapStore } from "~/components/maps/editor/utils/transientStore";
 import { FACTORY_PRESETS } from "~/lib/worldgen/world-presets";
 import { fakeWorldWorkers, resultMessage } from "~/tests/helpers/fake-world-worker";
 import { resetFakeMapImport } from "~/tests/helpers/fake-map-import";

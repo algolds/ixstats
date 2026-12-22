@@ -2,7 +2,7 @@ export { AuthenticationGuard } from "./AuthenticationGuard";
 export { CountryDataProvider, useCountryData } from "./CountryDataProvider";
 
 // Tab animation primitives
-export { MetricCardGrid, createVitalityRingsFromCountry, SectorBreakdownCard } from "./tabs";
+export { createVitalityRingsFromCountry, SectorBreakdownCard } from "./tabs";
 
 // Refactor primitives
 export { PremiumPreviewFrame } from "./PremiumPreviewFrame";

@@ -3,14 +3,14 @@
  */
 /**
  * The IxTime corpus. The calendar: 4x before July 2025, 2x from the 2040 pivot, an exact round trip, the IxDay
- * boundary before the epoch, UTC month arithmetic, and the built-in accuracy suites. The clock: a speed change keeps
+ * boundary before the epoch, UTC month arithmetic, and no gap at the pivot. The clock: a speed change keeps
  * game time continuous (no snap back), conversions agree under an override and never rewrite history. The Discord
  * bot's clock is adopted as it reports it (paused, overridden, natural, a pushed `/time set`), and a failed sync
  * leaves the local clock alone.
  *
  * Folds accuracy, day, multiplier-continuity and bot-sync.
  */
-import { IxTime, IxTimeAccuracyVerifier } from "~/lib/ixtime";
+import { IxTime } from "~/lib/ixtime";
 import { roundToIxDay } from "~/lib/ixtime/day";
 import type { BotTimeResponse } from "~/types/ixstats";
 
@@ -63,13 +63,14 @@ describe("the IxTime calendar", () => {
     expect(IxTime.addMonths(Date.UTC(2043, 1, 28), -12)).toBe(Date.UTC(2042, 1, 28));
   });
 
-  it("passes every built-in accuracy suite", () => {
-    const report = IxTimeAccuracyVerifier.runAllTests();
-    expect(report.totalTests).toBeGreaterThanOrEqual(11);
-    expect(report.failedTests).toBe(0);
-    expect(report.passedTests).toBe(report.totalTests);
-    expect(report.overallAccuracy).toBeGreaterThanOrEqual(99.9998);
-    expect(report.criticalIssues).toHaveLength(0);
+  it("runs without a gap or a jump across the 4x to 2x pivot", () => {
+    const realPivot = Date.parse("2025-07-27T00:00:00.000Z");
+    // One real second at 4x, then one at 2x
+    expect(
+      IxTime.convertToIxTime(realPivot + 1000) - IxTime.convertToIxTime(realPivot - 1000)
+    ).toBeCloseTo(6000, -1);
+    expect(IxTime.getRealWorldEpoch()).toBe(Date.UTC(2020, 9, 4));
+    expect(IxTime.getInGameEpoch()).toBe(Date.UTC(2028, 0, 1));
   });
 });
 

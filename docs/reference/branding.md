@@ -590,9 +590,7 @@ Entry-point pages that aggregate content from multiple systems. Not branded prod
 
 **Department categories**: GraduationCap, Briefcase, Globe, Home, Users, Truck, Leaf, Building, Wifi, Palette, Beaker, Medal, Eye, AlertTriangle, MoreHorizontal
 
-**Government component defaults**: Settings, Building2, Vote, Clock, TrendingUp, Cross, Scale, Flag, Cpu, DollarSign, Target, BarChart3, Brain, Monitor, Network, CheckCircle, BookOpen, Handshake, Microscope, Lightbulb, ArrowRightLeft, Copyright, MessageSquare, RefreshCw, Info, Upload
-
-(Imported directly from `iconoir-react` under Lucide-style aliases, e.g. `City as Building2` in `src/lib/government/data/components-part*.ts`; the former `resolve-lucide-icon.ts` resolver no longer exists.)
+The atomic government and economic components carry no icons.
 
 ---
 

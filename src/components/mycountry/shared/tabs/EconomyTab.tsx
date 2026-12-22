@@ -149,8 +149,6 @@ function EconomyMetrics(props: MetricProps) {
 export function EconomyTab({
   country,
   economyData,
-  countryImageData,
-  setImageUploadModalAction,
   openMetricModalAction,
   metricView,
   setMetricViewAction,
@@ -162,10 +160,6 @@ export function EconomyTab({
 
   return (
     <TabShell
-      country={country}
-      countryImageData={countryImageData}
-      setImageUploadModalAction={setImageUploadModalAction}
-      cardType="economic_indicators"
       title="Economic overview"
       help="View key economic indicators, sectors, trade balances, and business environments. Toggles allow you to view detailed stats per capita or in totals."
       subtitle={`GDP, trade, and sector analysis for ${country.name}`}

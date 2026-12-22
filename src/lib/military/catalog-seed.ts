@@ -1,18 +1,13 @@
 // Rows that seed the MilitaryEquipmentCatalog and DefenseManufacturer tables from the
-// built-in equipment data in ./equipment and ./equipment-extended.
+// built-in equipment data in ./equipment.json and ./equipment-extended.json. Units in
+// equipment.json: speed in km/h, displacement in tons, depth, ceiling and altitude in meters, range
+// in km (weapon ranges and firingRange in meters), costs per unit (air defense per battery).
 //
 // Used by prisma/seeds/military-equipment-catalog.ts and by the militaryEquipment router,
 // which seeds an empty catalog on an admin's first catalog create (db:seed doesn't run in
 // production). Reads never seed.
 
-import {
-  DEFENSE_MANUFACTURERS,
-  MILITARY_ERAS,
-  MILITARY_AIRCRAFT,
-  MILITARY_SHIPS,
-  MILITARY_VEHICLES,
-  WEAPON_SYSTEMS,
-} from "./equipment";
+import equipment from "./equipment.json";
 import {
   FIGHTERS_GENERATION_5,
   FIGHTERS_GENERATION_4_5,
@@ -76,8 +71,22 @@ interface EquipmentSource {
 
 type EquipmentGroup = Record<string, EquipmentSource>;
 
+const { DEFENSE_MANUFACTURERS } = equipment;
+const MILITARY_AIRCRAFT: EquipmentGroup = equipment.MILITARY_AIRCRAFT;
+const MILITARY_SHIPS: EquipmentGroup = equipment.MILITARY_SHIPS;
+const MILITARY_VEHICLES: EquipmentGroup = equipment.MILITARY_VEHICLES;
+const WEAPON_SYSTEMS: EquipmentGroup = equipment.WEAPON_SYSTEMS;
+
+const ERA_TECH_LEVELS: Record<string, number> = {
+  COLD_WAR: 60, // 1947-1991
+  MODERN: 75, // 1992-2010
+  CONTEMPORARY: 85, // 2011-2020
+  ADVANCED: 95, // 2021 on
+  NEXT_GEN: 100,
+};
+
 function techLevelForEra(era: string): number {
-  return MILITARY_ERAS[era as keyof typeof MILITARY_ERAS]?.techLevel ?? 75;
+  return ERA_TECH_LEVELS[era] ?? 75;
 }
 
 function json(value: Record<string, unknown>): string {
@@ -246,17 +255,17 @@ export function buildEquipmentCatalogSeed(): EquipmentCatalogSeedRow[] {
   for (const [group, subcategory] of aircraftGroups) {
     for (const [key, item] of Object.entries(group)) add(aircraftRow(key, item, subcategory));
   }
-  for (const [key, item] of Object.entries(MILITARY_AIRCRAFT as unknown as EquipmentGroup)) {
+  for (const [key, item] of Object.entries(MILITARY_AIRCRAFT)) {
     add(aircraftRow(key, item, aircraftSubcategory(item.category)));
   }
 
-  const ships = { ...(MILITARY_SHIPS as unknown as EquipmentGroup), ...NAVAL_SHIPS };
+  const ships = { ...MILITARY_SHIPS, ...NAVAL_SHIPS };
   for (const [key, item] of Object.entries(ships)) add(shipRow(key, item));
 
-  const vehicles = { ...(MILITARY_VEHICLES as unknown as EquipmentGroup), ...GROUND_VEHICLES };
+  const vehicles = { ...MILITARY_VEHICLES, ...GROUND_VEHICLES };
   for (const [key, item] of Object.entries(vehicles)) add(vehicleRow(key, item));
 
-  const weapons = { ...(WEAPON_SYSTEMS as unknown as EquipmentGroup), ...WEAPON_SYSTEMS_EXTENDED };
+  const weapons = { ...WEAPON_SYSTEMS, ...WEAPON_SYSTEMS_EXTENDED };
   for (const [key, item] of Object.entries(weapons)) add(weaponRow(key, item));
 
   return Array.from(rows.values());

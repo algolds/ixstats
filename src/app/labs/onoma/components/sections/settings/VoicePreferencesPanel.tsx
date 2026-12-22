@@ -28,6 +28,7 @@ import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Slider } from "~/components/ui/slider";
+import type { VoiceSettings } from "~/lib/onoma/voice-settings";
 
 export const VOICE_LABELS: Record<string, string> = {
   af_heart: "Female US - Soft / Celtic & Elven tone",
@@ -59,7 +60,7 @@ const CULTURES = [
   "constructed",
 ];
 
-export const SPECIES_PRESETS: Record<string, any> = {
+export const SPECIES_PRESETS: Record<string, Partial<VoiceSettings>> = {
   elven: {
     voice: "af_heart",
     speed: 0.85,
@@ -119,23 +120,9 @@ export const SPECIES_PRESETS: Record<string, any> = {
 
 interface VoicePreferencesPanelProps {
   voiceOptions: string[];
-  personalVoice: string;
-  personalSpeed: number;
-  forceNative: boolean;
-  personalVolume: number;
-  personalPitch: number;
-  personalAnglicize: boolean;
-  personalPhonemePrefix: string;
-  personalStripStress: boolean;
-  personalModel: string;
-  personalVoiceMap: Record<string, string>;
-  personalProsody: string;
-  voiceBlendActive: boolean;
-  voiceBlendPrimary: string;
-  voiceBlendSecondary: string;
-  selectedPreset: string;
-  onSavePreferences: (voice: string, speed: number) => void;
-  onUpdateAdvanced: (key: string, value: any) => void;
+  settings: VoiceSettings;
+  onSaveMainControls: (changes: { voice?: string; speed?: number }) => void;
+  onUpdate: (changes: Partial<VoiceSettings>) => void;
   onUpdateCultureMap: (culture: string, voiceId: string) => void;
   onApplyPreset: (presetName: string) => void;
   onResetPreferences: () => void;
@@ -143,23 +130,9 @@ interface VoicePreferencesPanelProps {
 
 export function VoicePreferencesPanel({
   voiceOptions,
-  personalVoice,
-  personalSpeed,
-  forceNative,
-  personalVolume,
-  personalPitch,
-  personalAnglicize,
-  personalPhonemePrefix,
-  personalStripStress,
-  personalModel,
-  personalVoiceMap,
-  personalProsody,
-  voiceBlendActive,
-  voiceBlendPrimary,
-  voiceBlendSecondary,
-  selectedPreset,
-  onSavePreferences,
-  onUpdateAdvanced,
+  settings,
+  onSaveMainControls,
+  onUpdate,
   onUpdateCultureMap,
   onApplyPreset,
   onResetPreferences,
@@ -263,8 +236,8 @@ export function VoicePreferencesPanel({
         <div className="space-y-1">
           <label className="text-label-secondary text-subhead">Personal default voice</label>
           <ValueSelect
-            value={personalVoice || "default"}
-            onValueChange={(val) => onSavePreferences(val === "default" ? "" : val, personalSpeed)}
+            value={settings.voice || "default"}
+            onValueChange={(val) => onSaveMainControls({ voice: val === "default" ? "" : val })}
             options={[
               ["default", "Use system default"],
               ...voiceOptions.map((id) => [id, voiceLabel(id)] as const),
@@ -279,14 +252,14 @@ export function VoicePreferencesPanel({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-label-secondary text-subhead">Personal speed override</label>
-            <span className="text-tint text-footnote font-mono font-medium">{personalSpeed}x</span>
+            <span className="text-tint text-footnote font-mono font-medium">{settings.speed}x</span>
           </div>
           <Slider
             min={0.5}
             max={2.0}
             step={0.05}
-            value={[Number(personalSpeed)]}
-            onValueChange={([v = 0.5]) => onSavePreferences(personalVoice, v)}
+            value={[settings.speed]}
+            onValueChange={([v = 0.5]) => onSaveMainControls({ speed: v })}
           />
         </div>
 
@@ -313,7 +286,7 @@ export function VoicePreferencesPanel({
             <div className="text-label-secondary text-caption mt-3 space-y-4 pl-1">
               <div className="space-y-1">
                 <label className="text-label text-subhead">Species preset</label>
-                <Select value={selectedPreset} onValueChange={(v) => onApplyPreset(v)}>
+                <Select value={settings.preset} onValueChange={(v) => onApplyPreset(v)}>
                   <SelectTrigger size="sm" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -331,10 +304,8 @@ export function VoicePreferencesPanel({
               <div className="text-label flex items-center justify-between py-1">
                 <span className="text-caption text-label-secondary">Force Native Browser TTS</span>
                 <Checkbox
-                  checked={forceNative}
-                  onCheckedChange={(checked) =>
-                    onUpdateAdvanced("onoma-personal-force-native", String(checked === true))
-                  }
+                  checked={settings.forceNative}
+                  onCheckedChange={(checked) => onUpdate({ forceNative: checked === true })}
                 />
               </div>
 
@@ -342,15 +313,15 @@ export function VoicePreferencesPanel({
                 <div className="flex justify-between">
                   <span className="text-caption text-label-secondary">Local playback volume</span>
                   <span className="text-tint text-footnote font-mono font-medium">
-                    {Math.round(personalVolume * 100)}%
+                    {Math.round(settings.volume * 100)}%
                   </span>
                 </div>
                 <Slider
                   min={0}
                   max={1}
                   step={0.05}
-                  value={[Number(personalVolume)]}
-                  onValueChange={([v = 0]) => onUpdateAdvanced("onoma-personal-volume", String(v))}
+                  value={[settings.volume]}
+                  onValueChange={([v = 0]) => onUpdate({ volume: v })}
                 />
               </div>
 
@@ -358,15 +329,15 @@ export function VoicePreferencesPanel({
                 <div className="flex justify-between">
                   <span className="text-caption text-label-secondary">Browser speech pitch</span>
                   <span className="text-tint text-footnote font-mono font-medium">
-                    {personalPitch}x
+                    {settings.pitch}x
                   </span>
                 </div>
                 <Slider
                   min={0.5}
                   max={2.0}
                   step={0.05}
-                  value={[Number(personalPitch)]}
-                  onValueChange={([v = 0.5]) => onUpdateAdvanced("onoma-personal-pitch", String(v))}
+                  value={[settings.pitch]}
+                  onValueChange={([v = 0.5]) => onUpdate({ pitch: v })}
                 />
               </div>
 
@@ -374,24 +345,17 @@ export function VoicePreferencesPanel({
                 <div className="text-label flex items-center justify-between">
                   <span className="text-caption text-label-secondary">Voice blending</span>
                   <Checkbox
-                    checked={voiceBlendActive}
-                    onCheckedChange={(checked) =>
-                      onUpdateAdvanced(
-                        "onoma-personal-voice-blend-active",
-                        String(checked === true)
-                      )
-                    }
+                    checked={settings.blendActive}
+                    onCheckedChange={(checked) => onUpdate({ blendActive: checked === true })}
                   />
                 </div>
-                {voiceBlendActive && (
+                {settings.blendActive && (
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <label className="text-caption font-medium">Primary voice</label>
                       <ValueSelect
-                        value={voiceBlendPrimary}
-                        onValueChange={(v) =>
-                          onUpdateAdvanced("onoma-personal-voice-blend-primary", v)
-                        }
+                        value={settings.blendPrimary}
+                        onValueChange={(v) => onUpdate({ blendPrimary: v })}
                         options={voiceOptions.map((id) => [id, voiceLabel(id)] as const)}
                         size="sm"
                         className="w-full"
@@ -400,10 +364,8 @@ export function VoicePreferencesPanel({
                     <div className="space-y-1">
                       <label className="text-caption font-medium">Secondary voice</label>
                       <ValueSelect
-                        value={voiceBlendSecondary}
-                        onValueChange={(v) =>
-                          onUpdateAdvanced("onoma-personal-voice-blend-secondary", v)
-                        }
+                        value={settings.blendSecondary}
+                        onValueChange={(v) => onUpdate({ blendSecondary: v })}
                         options={voiceOptions.map((id) => [id, voiceLabel(id)] as const)}
                         size="sm"
                         className="w-full"
@@ -416,8 +378,8 @@ export function VoicePreferencesPanel({
               <div className="border-separator space-y-1 border-t pt-2">
                 <label className="text-label text-subhead">Emotional prosody</label>
                 <ValueSelect
-                  value={personalProsody}
-                  onValueChange={(v) => onUpdateAdvanced("onoma-personal-prosody", v)}
+                  value={settings.prosody}
+                  onValueChange={(v) => onUpdate({ prosody: v })}
                   options={[
                     ["neutral", "Neutral (Standard)"],
                     ["exclamatory", "Energetic / Exclamatory (!)"],
@@ -435,20 +397,16 @@ export function VoicePreferencesPanel({
                 <div className="text-label flex items-center justify-between">
                   <span className="font-medium">Anglicize Vowels (Soft/English tones)</span>
                   <Checkbox
-                    checked={personalAnglicize}
-                    onCheckedChange={(checked) =>
-                      onUpdateAdvanced("onoma-personal-anglicize", String(checked === true))
-                    }
+                    checked={settings.anglicize}
+                    onCheckedChange={(checked) => onUpdate({ anglicize: checked === true })}
                   />
                 </div>
 
                 <div className="text-label flex items-center justify-between">
                   <span className="font-medium">Strip Stress Marks (Flatter pitch)</span>
                   <Checkbox
-                    checked={personalStripStress}
-                    onCheckedChange={(checked) =>
-                      onUpdateAdvanced("onoma-personal-strip-stress", String(checked === true))
-                    }
+                    checked={settings.stripStress}
+                    onCheckedChange={(checked) => onUpdate({ stripStress: checked === true })}
                   />
                 </div>
 
@@ -457,10 +415,8 @@ export function VoicePreferencesPanel({
                     Initial Breath/Aspiration Prefix
                   </label>
                   <ValueSelect
-                    value={personalPhonemePrefix || "__none__"}
-                    onValueChange={(v) =>
-                      onUpdateAdvanced("onoma-personal-phoneme-prefix", v === "__none__" ? "" : v)
-                    }
+                    value={settings.phonemePrefix || "__none__"}
+                    onValueChange={(v) => onUpdate({ phonemePrefix: v === "__none__" ? "" : v })}
                     options={[
                       ["__none__", "None (Standard start)"],
                       ["h", "Soft H (h) - breathy aspiration"],
@@ -478,8 +434,8 @@ export function VoicePreferencesPanel({
                   <Input
                     type="text"
                     placeholder="e.g. model_q8f16"
-                    value={personalModel}
-                    onChange={(e) => onUpdateAdvanced("onoma-personal-model", e.target.value)}
+                    value={settings.model}
+                    onChange={(e) => onUpdate({ model: e.target.value })}
                     className="text-caption w-full"
                   />
                 </div>
@@ -516,7 +472,7 @@ export function VoicePreferencesPanel({
                 <div key={c} className="text-caption flex items-center justify-between gap-2">
                   <span className="text-label-secondary truncate font-medium capitalize">{c}</span>
                   <ValueSelect
-                    value={personalVoiceMap[c] || "" || "__none__"}
+                    value={settings.voiceMap[c] || "__none__"}
                     onValueChange={(v) => onUpdateCultureMap(c, v === "__none__" ? "" : v)}
                     options={[
                       ["__none__", "Inherit default"],

@@ -14,7 +14,7 @@ import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { ECONOMIC_TEMPLATES } from "~/lib/economy/atomic-data";
 
 import { getAllComponentsSchema, listCatalogComponents } from "~/server/shared/component-catalog";
-import { getLibraryComponents } from "./serializer";
+import { getLibraryComponents, getLibraryRows } from "./serializer";
 
 /**
  * Ensure the usage-count table has a row per component
@@ -24,30 +24,7 @@ async function ensureSeeded(db: any) {
     const count = await db.economicComponentData.count();
     if (count === 0) {
       console.info("[economicComponents] Reference database is empty. Seeding components...");
-      const components = getLibraryComponents();
-      const dataToInsert = components.map((comp) => ({
-        componentType: comp.type,
-        name: comp.name,
-        description: comp.description,
-        category: comp.category,
-        effectiveness: comp.effectiveness,
-        synergies: JSON.stringify(comp.synergies),
-        conflicts: JSON.stringify(comp.conflicts),
-        governmentSynergies: JSON.stringify(comp.governmentSynergies),
-        governmentConflicts: JSON.stringify(comp.governmentConflicts),
-        taxImpact: JSON.stringify(comp.taxImpact),
-        sectorImpact: JSON.stringify(comp.sectorImpact),
-        employmentImpact: JSON.stringify(comp.employmentImpact),
-        implementationCost: comp.implementationCost,
-        maintenanceCost: comp.maintenanceCost,
-        requiredCapacity: comp.requiredCapacity,
-        color: comp.color,
-        iconName: comp.type.toLowerCase(),
-        metadata: JSON.stringify(comp.metadata),
-        isActive: true,
-        usageCount: 0,
-      }));
-
+      const dataToInsert = getLibraryRows();
       await db.economicComponentData.createMany({
         data: dataToInsert,
         skipDuplicates: true,

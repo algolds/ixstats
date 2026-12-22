@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * The map's styles as MapLibre reads them, checked with MapLibre's own style validator: every theme's style is valid
+ * The map's styles as MapLibre reads them, checked with MapLibre's own style validator: the base style is valid
  * with its font placeholders resolved and its clustered sources undone before the viewer's max zoom (else the last
  * markers stay stuck in a cluster), and the `match` expressions the map builds from data stay valid when the data has
  * no pairs or repeats a label (MapLibre rejects a case-less match and duplicate labels, and drops the layer).
@@ -13,7 +13,7 @@ import {
   type SourceSpecification,
   type StyleSpecification,
 } from "@maplibre/maplibre-gl-style-spec";
-import { getStyleForTheme, type MapTheme } from "~/lib/map-styles/registry";
+import { getMapStyle } from "~/lib/map-styles/registry";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { MAP_DEFAULTS, MAP_SYMBOL_FONTS } from "~/lib/maps/map-config";
@@ -32,20 +32,16 @@ const problems = (style: StyleSpecification) => validateStyleMin(style).map((e) 
 const clustered = (source: SourceSpecification): source is GeoJSONSourceSpecification =>
   source.type === "geojson" && source.cluster === true;
 
-describe("every theme's style", () => {
-  it.each<MapTheme>(["standard", "dark", "paper"])(
-    "%s is valid MapLibre, its fonts resolved and its clusters undone before the viewer's max zoom",
-    (theme) => {
-      const style = getStyleForTheme(theme, GLYPHS, FONTS) as unknown as StyleSpecification;
-      expect(problems(style)).toEqual([]);
-      expect(style.glyphs).toBe(GLYPHS);
-      expect(JSON.stringify(style.layers)).not.toMatch(/__FONT_/);
-      const clusters = Object.values(style.sources).filter(clustered);
-      expect(clusters.length).toBeGreaterThan(0);
-      for (const source of clusters)
-        expect(source.clusterMaxZoom).toBeLessThan(MAP_DEFAULTS.maxZoom);
-    }
-  );
+describe("the base style", () => {
+  it("is valid MapLibre, its fonts resolved and its clusters undone before the viewer's max zoom", () => {
+    const style = getMapStyle(GLYPHS, FONTS) as unknown as StyleSpecification;
+    expect(problems(style)).toEqual([]);
+    expect(style.glyphs).toBe(GLYPHS);
+    expect(JSON.stringify(style.layers)).not.toMatch(/__FONT_/);
+    const clusters = Object.values(style.sources).filter(clustered);
+    expect(clusters.length).toBeGreaterThan(0);
+    for (const source of clusters) expect(source.clusterMaxZoom).toBeLessThan(MAP_DEFAULTS.maxZoom);
+  });
 });
 
 describe("a match expression built from data", () => {

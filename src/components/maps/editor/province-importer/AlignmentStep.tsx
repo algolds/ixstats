@@ -3,13 +3,11 @@
 import { Button } from "~/components/ui/button";
 import React, { memo } from "react";
 import {
-  Archery as Crosshair,
   MagicWand as Wand2,
   ArrowSeparate as Move,
   Refresh as RotateCw,
   ZoomIn,
   SystemRestart as Loader2,
-  Trash as Trash2,
   Check,
   Magnet,
 } from "iconoir-react";
@@ -22,13 +20,7 @@ interface AlignmentStepProps {
   importer: ReturnType<typeof useProvinceImporter>;
 }
 
-const MODES: { key: AlignmentMode; label: string; icon: typeof Crosshair; desc: string }[] = [
-  {
-    key: "reference-points",
-    label: "Reference points",
-    icon: Crosshair,
-    desc: "Place 3+ matching points",
-  },
+const MODES: { key: AlignmentMode; label: string; icon: typeof Move; desc: string }[] = [
   { key: "auto-align", label: "Auto-Align", icon: Wand2, desc: "ICP shape matching" },
   { key: "manual", label: "Manual adjust", icon: Move, desc: "Fine-tune position" },
 ];
@@ -189,48 +181,6 @@ export const AlignmentStep = memo(function AlignmentStep({ importer }: Alignment
           icon: <m.icon aria-hidden />,
         }))}
       />
-
-      {importer.alignmentMode === "reference-points" && (
-        <div className="space-y-3">
-          <p className="text-label-secondary text-footnote">
-            Click corresponding points on the province map and the country border. Need at least 3
-            point pairs for accurate alignment.
-          </p>
-
-          {importer.referencePoints.length > 0 && (
-            <div className="space-y-1">
-              {importer.referencePoints.map((pt, i) => (
-                <div
-                  key={i}
-                  className="bg-fill-3 text-footnote rounded-control-sm flex items-center justify-between px-2 py-1"
-                >
-                  <span className="font-data tabular-nums">
-                    Point {i + 1}: [{pt.source[0]?.toFixed(2)}, {pt.source[1]?.toFixed(2)}] → [
-                    {pt.target[0]?.toFixed(2)}, {pt.target[1]?.toFixed(2)}]
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => importer.removeReferencePoint(i)}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <Button
-            size="sm"
-            className="w-full"
-            onClick={importer.applyReferencePointAlignment}
-            disabled={importer.referencePoints.length < 2}
-          >
-            Apply Alignment ({importer.referencePoints.length} points)
-          </Button>
-        </div>
-      )}
 
       {importer.alignmentMode === "auto-align" && (
         <div className="space-y-3">

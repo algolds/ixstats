@@ -21,7 +21,7 @@ export function useOnomaGenerator() {
   const [lexiconDict, setLexiconDict] = useState<Record<string, string[]> | null>(null);
   const [category, setCategory] = useState<NameCategory>("city");
   const [gender, setGender] = useState<Gender>("neutral");
-  const [subType, setSubType] = useState<string>("generic"); // e.g. "dwarf", "elf", "tavern", "military-unit"
+  const [subType, setSubType] = useState<string>("generic"); // e.g. "dwarf", "elf", "tavern", "covert-org"
   const [order, setOrder] = useState<number>(2);
   const [options, setOptions] = useState<GenerateOptions>({
     minLength: 4,

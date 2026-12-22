@@ -2,7 +2,6 @@
 
 import React from "react";
 import { useFactbookMetrics } from "~/components/mycountry/shared/headers/FactbookMetricsProvider";
-import { CardImageUploadModal, useCountryData } from "~/components/mycountry/shared/primitives";
 import {
   GdpDetailsModal,
   PopulationDetailsModal,
@@ -36,45 +35,25 @@ const METRIC_MODALS: Record<string, MetricModalComponent> = {
 };
 
 /**
- * FactbookModals — shared metric-details + card-image-upload modal renderer.
+ * FactbookModals — shared metric-details modal renderer.
  *
  * Reads all modal state from `useFactbookMetrics()` context so the modals are
  * rendered once per provider tree (both the /mycountry tab system and the
  * public factbook route shell).
  */
 export function FactbookModals() {
-  const {
-    country,
-    imageUploadModal,
-    setImageUploadModal,
-    isMetricModalOpen,
-    metricType,
-    modalCountryId,
-    closeMetricModal,
-  } = useFactbookMetrics();
-  const { isPublicReadOnly } = useCountryData();
+  const { country, isMetricModalOpen, metricType, modalCountryId, closeMetricModal } =
+    useFactbookMetrics();
   const ActiveMetricModal = metricType ? METRIC_MODALS[metricType] : undefined;
 
-  return (
-    <>
-      {!isPublicReadOnly && (
-        <CardImageUploadModal
-          isOpen={imageUploadModal.isOpen}
-          onClose={() => setImageUploadModal({ ...imageUploadModal, isOpen: false })}
-          countryId={country?.id || ""}
-          cardType={imageUploadModal.cardType}
-        />
-      )}
+  if (!ActiveMetricModal) return null;
 
-      {/* Metric detail modal for the open metric */}
-      {ActiveMetricModal && (
-        <ActiveMetricModal
-          isOpen={isMetricModalOpen}
-          onClose={closeMetricModal}
-          countryId={modalCountryId || country?.id || ""}
-          countryName={country?.name}
-        />
-      )}
-    </>
+  return (
+    <ActiveMetricModal
+      isOpen={isMetricModalOpen}
+      onClose={closeMetricModal}
+      countryId={modalCountryId || country?.id || ""}
+      countryName={country?.name}
+    />
   );
 }

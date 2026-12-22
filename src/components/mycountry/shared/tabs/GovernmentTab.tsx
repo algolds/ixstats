@@ -302,9 +302,7 @@ function StructureSection({
 export function GovernmentTab({
   country,
   economyData,
-  countryImageData,
   governmentStructure,
-  setImageUploadModalAction,
   openMetricModalAction,
   metricView,
   setMetricViewAction,
@@ -314,10 +312,6 @@ export function GovernmentTab({
 
   return (
     <TabShell
-      country={country}
-      countryImageData={countryImageData}
-      setImageUploadModalAction={setImageUploadModalAction}
-      cardType="government"
       title="Government & fiscal"
       help="View your nation's leadership, official capital and currency metadata, and public budget allocation details. Click values to analyze spending or debt."
       subtitle={`Structure, spending, and fiscal policy for ${country.name}`}

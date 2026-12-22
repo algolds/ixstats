@@ -9,21 +9,17 @@ import { Card, CardContent } from "~/components/ui/card";
 import { InlineHelpIcon } from "~/components/ui/help-icon";
 import { Tooltip, TooltipTrigger, TooltipContent } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
-import { MetricCardGrid, useCountryData } from "~/components/mycountry/shared/primitives";
+import { useCountryData } from "~/components/mycountry/shared/primitives";
 import type {
   CountryWithEconomicData,
   MappedEconomyData,
 } from "~/components/mycountry/shared/primitives/CountryDataProvider";
-import type { CardImageType } from "~/lib/cards/image-presets";
-import type { extractCountryImageData } from "~/lib/media";
 import type { MetricType } from "~/hooks/useMetricDetailsModal";
 import type { MyCountryMetricView } from "~/hooks/useMyCountryMetrics";
 
 export interface DataTabProps {
   country: CountryWithEconomicData;
   economyData: MappedEconomyData;
-  countryImageData: ReturnType<typeof extractCountryImageData>;
-  setImageUploadModalAction: (state: { isOpen: boolean; cardType: CardImageType }) => void;
   openMetricModalAction: (metricType: MetricType, countryId: string) => void;
   metricView: MyCountryMetricView;
   setMetricViewAction: React.Dispatch<React.SetStateAction<MyCountryMetricView>>;
@@ -56,11 +52,7 @@ export function useAccordion(initial: string) {
   });
 }
 
-interface TabShellProps extends Pick<
-  DataTabProps,
-  "country" | "countryImageData" | "setImageUploadModalAction"
-> {
-  cardType: CardImageType;
+interface TabShellProps {
   title: string;
   help: string;
   subtitle: string;
@@ -71,12 +63,8 @@ interface TabShellProps extends Pick<
   children: React.ReactNode;
 }
 
-/** Card chrome shared by the Economy, Labor and Government tabs: image wash, header, metrics, sections. */
+/** Card chrome shared by the Economy, Labor and Government tabs: header, metrics, sections. */
 export function TabShell({
-  country,
-  countryImageData,
-  setImageUploadModalAction,
-  cardType,
   title,
   help,
   subtitle,
@@ -88,21 +76,7 @@ export function TabShell({
   const { isPublicReadOnly } = useCountryData();
   return (
     <Card className="rounded-card relative overflow-hidden">
-      <MetricCardGrid
-        metrics={[]}
-        backgroundImage={{
-          countryId: country.id,
-          cardType,
-          showEditButton: !isPublicReadOnly,
-          onEditClick: () => setImageUploadModalAction({ isOpen: true, cardType }),
-          autoFallback: true,
-          countryImageData: countryImageData ?? undefined,
-          countryName: country.name,
-        }}
-        className="pointer-events-none absolute inset-0 z-0"
-      />
-
-      <CardContent className="relative z-10 space-y-4 pt-4 pb-4">
+      <CardContent className="space-y-4 pt-4 pb-4">
         <div className="border-separator flex items-center justify-between border-b pb-3">
           <div>
             <div className="flex items-center gap-2">
