@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "~/components/ui/card";
+import { SearchField } from "~/components/ui/search-field";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { Input } from "~/components/ui/input";
@@ -16,7 +17,6 @@ import {
   ClockRotateRight as History,
   Refresh as RefreshCw,
   OpenNewWindow as ExternalLink,
-  Search,
   Trash as Trash2,
   SystemRestart as Loader2,
 } from "iconoir-react";
@@ -593,15 +593,11 @@ export function AwardsManagerSection() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="relative">
-              <Search className="text-label-secondary absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-              <Input
-                placeholder="Search awards by page title..."
-                value={awardSearch}
-                onChange={(e) => setAwardSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+            <SearchField
+              placeholder="Search awards by page title..."
+              value={awardSearch}
+              onValueChange={setAwardSearch}
+            />
 
             {isLoadingAwards ? (
               <div className="space-y-2">

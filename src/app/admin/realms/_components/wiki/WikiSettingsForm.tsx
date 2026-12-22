@@ -7,13 +7,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { ValueSelect } from "~/components/ui/value-select";
 import {
   MAX_KEYWORD_LENGTH,
   MAX_MAP_CATEGORIES,
@@ -43,7 +37,12 @@ function toForm(wiki: RealmWikiSettings | null, fallbackSource: RealmWikiSource)
   };
 }
 
-const FIELDS: Array<{ key: Exclude<keyof FormValues, "source" | "mapCategories">; label: string; placeholder: string; hint: string }> = [
+const FIELDS: Array<{
+  key: Exclude<keyof FormValues, "source" | "mapCategories">;
+  label: string;
+  placeholder: string;
+  hint: string;
+}> = [
   {
     key: "rootCategory",
     label: "Root category",
@@ -110,8 +109,8 @@ export function WikiSettingsForm({ slug, view }: { slug: string; view: RealmWiki
       <div>
         <h3 className="text-label text-headline">Wiki</h3>
         <p className="text-label-secondary text-footnote">
-          The wiki the realm&apos;s lore lives on and how its world is found there. The lore import and
-          discovery read these; a wiki not listed here can&apos;t be used.
+          The wiki the realm&apos;s lore lives on and how its world is found there. The lore import
+          and discovery read these; a wiki not listed here can&apos;t be used.
         </p>
       </div>
 
@@ -119,18 +118,13 @@ export function WikiSettingsForm({ slug, view }: { slug: string; view: RealmWiki
         <div className="bg-fill-4 rounded-row flex flex-wrap items-end gap-3 p-3">
           <div className="flex min-w-56 flex-col gap-1">
             <Label htmlFor="wiki-preset">Preset</Label>
-            <Select value={presetId} onValueChange={setPresetId}>
-              <SelectTrigger id="wiki-preset">
-                <SelectValue placeholder="Choose a preset" />
-              </SelectTrigger>
-              <SelectContent>
-                {view.presets.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ValueSelect
+              value={presetId}
+              onValueChange={setPresetId}
+              options={view.presets.map((p) => [p.id, p.label] as const)}
+              id="wiki-preset"
+              placeholder="Choose a preset"
+            />
           </div>
           <Button
             variant="outline"
@@ -149,18 +143,12 @@ export function WikiSettingsForm({ slug, view }: { slug: string; view: RealmWiki
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="wiki-source">Wiki</Label>
-          <Select value={values.source} onValueChange={(source) => set({ source: source as RealmWikiSource })}>
-            <SelectTrigger id="wiki-source">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {view.sources.map((source) => (
-                <SelectItem key={source.id} value={source.id}>
-                  {source.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ValueSelect
+            value={values.source}
+            onValueChange={(source) => set({ source: source as RealmWikiSource })}
+            options={view.sources.map((source) => [source.id, source.name] as const)}
+            id="wiki-source"
+          />
         </div>
         {FIELDS.map((field) => (
           <div key={field.key} className="flex flex-col gap-1">
@@ -185,15 +173,20 @@ export function WikiSettingsForm({ slug, view }: { slug: string; view: RealmWiki
             placeholder="Category:Maps of Eurth"
           />
           <p className="text-label-secondary text-footnote">
-            Up to {MAX_MAP_CATEGORIES}. &quot;Category:Maps of &lt;keyword&gt;&quot;, &quot;Category:&lt;keyword&gt;
-            maps&quot; and the root&apos;s map subcategories are always searched.
+            Up to {MAX_MAP_CATEGORIES}. &quot;Category:Maps of &lt;keyword&gt;&quot;,
+            &quot;Category:&lt;keyword&gt; maps&quot; and the root&apos;s map subcategories are
+            always searched.
           </p>
         </div>
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
         {view.wiki && (
-          <Button variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ slug, wiki: null })}>
+          <Button
+            variant="ghost"
+            disabled={save.isPending}
+            onClick={() => save.mutate({ slug, wiki: null })}
+          >
             Clear
           </Button>
         )}

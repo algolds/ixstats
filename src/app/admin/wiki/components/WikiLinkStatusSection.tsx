@@ -1,12 +1,12 @@
 "use client";
 // Wiki Link Status table & filtering overview.
 import { SegmentedControl } from "~/components/ui/segmented-control";
+import { SearchField } from "~/components/ui/search-field";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { Badge } from "~/components/ui/badge";
-import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
-import { Search, Link as Link2, CheckCircle, XmarkCircle as XCircle } from "iconoir-react";
+import { Link as Link2, CheckCircle, XmarkCircle as XCircle } from "iconoir-react";
 import { countryRows, type CountriesData, type FilterTab } from "./types";
 import { parseWikiSource, WIKI_SOURCES, wikiReaderPath } from "~/lib/wiki-os/config";
 import {
@@ -80,15 +80,13 @@ export function WikiLinkStatusSection({
         />
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-        <Input
-          placeholder="Search countries..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-        />
-      </div>
+      <SearchField
+        size="sm"
+        placeholder="Search countries..."
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+        containerClassName="max-w-sm"
+      />
 
       {isLoading ? (
         <div className="space-y-2">

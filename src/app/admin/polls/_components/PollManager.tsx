@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { api } from "~/trpc/react";
 import { ALL_REALMS } from "~/lib/realms/realm-ids";
+import { StatTiles } from "~/app/admin/_components/StatTiles";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle, CardDescription } from "~/components/ui/card";
 import { Badge } from "~/components/ui/badge";
@@ -112,22 +113,14 @@ export function PollManager({ onCreateNew }: PollManagerProps) {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Ballots configured</p>
-          <p className="text-label text-title-2 mt-1 tabular-nums">{polls.length}</p>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Active ballots</p>
-          <p className="text-title-2 text-green mt-1 tabular-nums">{activePollsCount}</p>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Responses collected</p>
-          <p className="text-title-2 text-teal mt-1 tabular-nums">{totalVotesCast}</p>
-        </Card>
-      </div>
+      <StatTiles
+        className="grid-cols-1 sm:grid-cols-1 md:grid-cols-3"
+        stats={[
+          ["Ballots configured", polls.length, "text-label"],
+          ["Active ballots", activePollsCount, "text-green"],
+          ["Responses collected", totalVotesCast, "text-teal"],
+        ]}
+      />
 
       <div className="grid grid-cols-1 gap-4">
         {polls.map((poll: any) => {

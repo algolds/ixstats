@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { useNotify } from "~/hooks/useNotify";
 import { useNotificationStore } from "~/stores/notificationStore";
 import { Button } from "~/components/ui/button";
@@ -11,7 +11,8 @@ import { Switch } from "~/components/ui/switch";
 import { Label } from "~/components/ui/label";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import type { ToastType, ToastPriority } from "~/stores/toastQueueStore";
-import type { NotificationCategory } from "~/types/unified-notifications";
+import type { NotifyStoreOptions } from "~/lib/notifications/notify-store";
+import type { NotificationCategory, UnifiedNotification } from "~/types/unified-notifications";
 import {
   Shield,
   Dollar as DollarSign,
@@ -56,6 +57,44 @@ const PRIORITIES: { label: string; value: ToastPriority }[] = [
   { label: "Critical", value: "critical" },
 ];
 
+/** First marker found in a result line sets its colour; anything else is blue. */
+const RESULT_COLORS = [
+  ["✅", "bg-green/10 text-green"],
+  ["❌", "bg-red/10 text-red"],
+  ["🧪", "bg-purple/10 text-purple"],
+  ["🎉", "bg-purple/10 text-purple"],
+  ["🔴", "bg-red/10 text-red"],
+  ["🏆", "bg-yellow/10 text-yellow"],
+  ["🛡️", "bg-yellow/10 text-yellow"],
+] as const;
+
+const resultColor = (result: string) =>
+  RESULT_COLORS.find(([marker]) => result.includes(marker))?.[1] ?? "bg-blue/10 text-blue";
+
+const CUSTOM_SWITCHES = [
+  { key: "persistent", label: "Persistent", hint: "Requires manual closing" },
+  { key: "silent", label: "Silent", hint: "Suppress toast, add to center only" },
+  { key: "hasAction", label: "Action callback", hint: "Include clickable action" },
+] as const;
+
+interface Preset {
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  notification: NotifyStoreOptions;
+  result: string;
+}
+
+interface PipelineTest extends Omit<Preset, "notification"> {
+  hint: string;
+  iconColor: string;
+  notification: Omit<UnifiedNotification, "id" | "timestamp" | "status" | "context">;
+  failure?: string;
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const buttonVariant = (priority?: string) =>
+  priority === "critical" ? "destructive" : "secondary";
+
 export function TestSuitePanel() {
   const notify = useNotify();
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -63,110 +102,91 @@ export function TestSuitePanel() {
   const [testResults, setTestResults] = useState<string[]>([]);
 
   // Custom notification simulator
-  const [title, setTitle] = useState("Test Alert");
-  const [message, setMessage] = useState("This is a simulated notification from the admin panel.");
-  const [type, setType] = useState<ToastType>("info");
-  const [priority, setPriority] = useState<ToastPriority>("medium");
-  const [category, setCategory] = useState<NotificationCategory>("system");
-  const [persistent, setPersistent] = useState(false);
-  const [silent, setSilent] = useState(false);
-  const [hasAction, setHasAction] = useState(false);
-  const [duration, setDuration] = useState("5000");
+  const [draft, setDraft] = useState({
+    title: "Test Alert",
+    message: "This is a simulated notification from the admin panel.",
+    type: "info" as ToastType,
+    priority: "medium" as ToastPriority,
+    category: "system" as NotificationCategory,
+    persistent: false,
+    silent: false,
+    hasAction: false,
+    duration: "5000",
+  });
+  const change = (changes: Partial<typeof draft>) => setDraft((prev) => ({ ...prev, ...changes }));
 
   const addResult = (msg: string) => setTestResults((prev) => [...prev, msg]);
   const clearResults = () => setTestResults([]);
+  const action = (label: string, result: string) => ({ label, onClick: () => addResult(result) });
 
-  const triggerPreset = (preset: string) => {
-    switch (preset) {
-      case "crisis":
-        notify.notify({
-          title: "Major Crisis Declared",
-          message:
-            "A severe diplomatic crisis has broken out in Sector 4. Immediate intervention required.",
-          type: "error",
-          priority: "critical",
-          category: "crisis",
-          persistent: true,
-          actions: [
-            {
-              label: "Deploy peacekeepers",
-              onClick: () => addResult("✅ Peacekeepers deployed"),
-            },
-          ],
-        });
-        addResult("🔴 Crisis alert triggered");
-        break;
-      case "achievement":
-        notify.notify({
-          title: "Milestone Achieved!",
-          message: "Your nation has entered the top 5% of global GDP per capita.",
-          type: "success",
-          priority: "high",
-          category: "achievement",
-          duration: 7000,
-        });
-        addResult("🏆 Achievement notification fired");
-        break;
-      case "security":
-        notify.notify({
-          title: "Intrusion Attempt Blocked",
-          message:
-            "Firewall detected and neutralized a brute force attack on your intelligence database.",
-          type: "warning",
-          priority: "high",
-          category: "security",
-          duration: 6000,
-        });
-        addResult("🛡️ Security alert fired");
-        break;
-      case "trade":
-        notify.notify({
-          title: "New Trade Pact Proposal",
-          message:
-            "Burgundie has sent a bilateral commerce treaty proposal offering +12% Tariff efficiency.",
-          type: "info",
-          priority: "medium",
-          category: "economic",
-          duration: 5000,
-          actions: [
-            {
-              label: "Accept treaty",
-              onClick: () => addResult("✅ Treaty accepted"),
-            },
-          ],
-        });
-        addResult("🤝 Trade pact notification fired");
-        break;
-      default:
-        break;
-    }
-  };
+  const presets: Preset[] = [
+    {
+      label: "Crisis alert",
+      icon: ShieldAlert,
+      notification: {
+        title: "Major Crisis Declared",
+        message:
+          "A severe diplomatic crisis has broken out in Sector 4. Immediate intervention required.",
+        type: "error",
+        priority: "critical",
+        category: "crisis",
+        persistent: true,
+        actions: [action("Deploy peacekeepers", "✅ Peacekeepers deployed")],
+      },
+      result: "🔴 Crisis alert triggered",
+    },
+    {
+      label: "Achievement",
+      icon: Award,
+      notification: {
+        title: "Milestone Achieved!",
+        message: "Your nation has entered the top 5% of global GDP per capita.",
+        type: "success",
+        priority: "high",
+        category: "achievement",
+        duration: 7000,
+      },
+      result: "🏆 Achievement notification fired",
+    },
+    {
+      label: "Security intel",
+      icon: AlertTriangle,
+      notification: {
+        title: "Intrusion Attempt Blocked",
+        message:
+          "Firewall detected and neutralized a brute force attack on your intelligence database.",
+        type: "warning",
+        priority: "high",
+        category: "security",
+        duration: 6000,
+      },
+      result: "🛡️ Security alert fired",
+    },
+    {
+      label: "Trade pact",
+      icon: Sparkles,
+      notification: {
+        title: "New Trade Pact Proposal",
+        message:
+          "Burgundie has sent a bilateral commerce treaty proposal offering +12% Tariff efficiency.",
+        type: "info",
+        priority: "medium",
+        category: "economic",
+        duration: 5000,
+        actions: [action("Accept treaty", "✅ Treaty accepted")],
+      },
+      result: "🤝 Trade pact notification fired",
+    },
+  ];
 
-  const handleCustomTrigger = () => {
-    notify.notify({
-      title,
-      message: message || undefined,
-      type,
-      priority,
-      category,
-      persistent,
-      silent,
-      duration: duration ? parseInt(duration, 10) : undefined,
-      actions: hasAction
-        ? [
-            {
-              label: "Run test callback",
-              onClick: () => addResult("✅ Custom callback executed"),
-            },
-          ]
-        : undefined,
-    });
-    addResult(`📨 Custom "${title}" notification triggered`);
-  };
-
-  const testIntelligence = async () => {
-    try {
-      await addNotification({
+  // Sent through the notification store, in this order when the full suite runs
+  const pipelineTests: PipelineTest[] = [
+    {
+      label: "Intelligence",
+      hint: "Critical alert",
+      icon: Shield,
+      iconColor: "text-red",
+      notification: {
         source: "intelligence",
         title: "🚨 TEST: Critical Intelligence Alert",
         message: "High-priority security alert detected. Test from admin panel.",
@@ -175,29 +195,20 @@ export function TestSuitePanel() {
         priority: "critical",
         severity: "urgent",
         deliveryMethod: "dynamic-island",
-        actionable: true,
         actions: [
-          {
-            id: "test",
-            label: "Investigate",
-            type: "primary",
-            onClick: () => addResult("🔍 Investigate clicked"),
-          },
+          { id: "test", type: "primary", ...action("Investigate", "🔍 Investigate clicked") },
         ],
         triggers: [{ type: "data-change", source: "admin-panel", data: {}, confidence: 1.0 }],
-        status: "pending" as const,
         relevanceScore: 90,
-        context: {} as any,
-      });
-      addResult("✅ Intelligence notification created");
-    } catch (e) {
-      addResult(`❌ Failed: ${e}`);
-    }
-  };
-
-  const testEconomic = async () => {
-    try {
-      await addNotification({
+      },
+      result: "✅ Intelligence notification created",
+    },
+    {
+      label: "Economic",
+      hint: "GDP update",
+      icon: DollarSign,
+      iconColor: "text-green",
+      notification: {
         source: "intelligence",
         title: "📈 TEST: Economic Alert",
         message: "GDP has increased by 15.2% this quarter.",
@@ -206,29 +217,20 @@ export function TestSuitePanel() {
         priority: "high",
         severity: "important",
         deliveryMethod: "dynamic-island",
-        actionable: true,
         actions: [
-          {
-            id: "view",
-            label: "View dashboard",
-            type: "primary",
-            onClick: () => addResult("📊 Dashboard opened"),
-          },
+          { id: "view", type: "primary", ...action("View dashboard", "📊 Dashboard opened") },
         ],
         triggers: [{ type: "data-change", source: "economic-system", data: {}, confidence: 0.9 }],
-        status: "pending" as const,
         relevanceScore: 85,
-        context: {} as any,
-      });
-      addResult("✅ Economic notification created");
-    } catch (e) {
-      addResult(`❌ Failed: ${e}`);
-    }
-  };
-
-  const testDiplomatic = async () => {
-    try {
-      await addNotification({
+      },
+      result: "✅ Economic notification created",
+    },
+    {
+      label: "Diplomatic",
+      hint: "Treaty event",
+      icon: Globe,
+      iconColor: "text-blue",
+      notification: {
         source: "intelligence",
         title: "🕊️ TEST: Diplomatic Event",
         message: "Peace treaty signed between test countries.",
@@ -237,21 +239,18 @@ export function TestSuitePanel() {
         priority: "medium",
         severity: "info",
         deliveryMethod: "toast",
-        actionable: false,
         triggers: [{ type: "event", source: "diplomatic-system", data: {}, confidence: 0.95 }],
-        status: "pending" as const,
         relevanceScore: 80,
-        context: {} as any,
-      });
-      addResult("✅ Diplomatic notification processed");
-    } catch (e) {
-      addResult(`❌ Diplomatic failed: ${e}`);
-    }
-  };
-
-  const testAchievement = async () => {
-    try {
-      await addNotification({
+      },
+      result: "✅ Diplomatic notification processed",
+      failure: "❌ Diplomatic failed",
+    },
+    {
+      label: "Achievement",
+      hint: "Unlock test",
+      icon: Trophy,
+      iconColor: "text-yellow",
+      notification: {
         source: "system",
         title: "🏆 TEST: Achievement Unlocked",
         message: "Admin Test Achievement: Successfully tested from admin panel.",
@@ -260,29 +259,50 @@ export function TestSuitePanel() {
         priority: "high",
         severity: "important",
         deliveryMethod: "toast",
-        actionable: false,
         triggers: [{ type: "achievement-unlocked", source: "system", data: {}, confidence: 1.0 }],
-        status: "pending" as const,
         relevanceScore: 90,
-        context: {} as any,
+      },
+      result: "✅ Achievement notification created",
+    },
+  ];
+
+  const triggerPreset = ({ notification, result }: Preset) => {
+    notify.notify(notification);
+    addResult(result);
+  };
+
+  const handleCustomTrigger = () => {
+    const { hasAction, ...fields } = draft;
+    notify.notify({
+      ...fields,
+      message: draft.message || undefined,
+      duration: draft.duration ? parseInt(draft.duration, 10) : undefined,
+      actions: hasAction ? [action("Run test callback", "✅ Custom callback executed")] : undefined,
+    });
+    addResult(`📨 Custom "${draft.title}" notification triggered`);
+  };
+
+  const runTest = async ({ notification, result, failure = "❌ Failed" }: PipelineTest) => {
+    try {
+      await addNotification({
+        ...notification,
+        actionable: !!notification.actions,
+        status: "pending",
+        context: {} as UnifiedNotification["context"],
       });
-      addResult("✅ Achievement notification created");
+      addResult(result);
     } catch (e) {
-      addResult(`❌ Failed: ${e}`);
+      addResult(`${failure}: ${e}`);
     }
   };
 
   const runFullTest = async () => {
     setTestResults(["🧪 Starting full system test..."]);
-    await new Promise((r) => setTimeout(r, 500));
-    await testIntelligence();
-    await new Promise((r) => setTimeout(r, 800));
-    await testEconomic();
-    await new Promise((r) => setTimeout(r, 800));
-    await testDiplomatic();
-    await new Promise((r) => setTimeout(r, 800));
-    await testAchievement();
-    await new Promise((r) => setTimeout(r, 500));
+    for (const [i, test] of pipelineTests.entries()) {
+      await wait(i === 0 ? 500 : 800);
+      await runTest(test);
+    }
+    await wait(500);
     addResult("🎉 Full system test completed!");
   };
 
@@ -298,22 +318,16 @@ export function TestSuitePanel() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Button variant="destructive" onClick={() => triggerPreset("crisis")}>
-              <ShieldAlert className="mr-2 h-4 w-4" />
-              Crisis alert
-            </Button>
-            <Button variant="secondary" onClick={() => triggerPreset("achievement")}>
-              <Award className="mr-2 h-4 w-4" />
-              Achievement
-            </Button>
-            <Button variant="secondary" onClick={() => triggerPreset("security")}>
-              <AlertTriangle className="mr-2 h-4 w-4" />
-              Security intel
-            </Button>
-            <Button variant="secondary" onClick={() => triggerPreset("trade")}>
-              <Sparkles className="mr-2 h-4 w-4" />
-              Trade pact
-            </Button>
+            {presets.map((preset) => (
+              <Button
+                key={preset.label}
+                variant={buttonVariant(preset.notification.priority)}
+                onClick={() => triggerPreset(preset)}
+              >
+                <preset.icon className="mr-2 h-4 w-4" />
+                {preset.label}
+              </Button>
+            ))}
           </div>
         </CardContent>
       </Card>
@@ -330,34 +344,20 @@ export function TestSuitePanel() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Button variant="destructive" onClick={testIntelligence} className="h-auto">
-              <Shield className="text-red mr-2 h-5 w-5" />
-              <div className="text-left">
-                <div className="text-body font-medium">Intelligence</div>
-                <div className="text-footnote opacity-70">Critical alert</div>
-              </div>
-            </Button>
-            <Button variant="secondary" onClick={testEconomic} className="h-auto">
-              <DollarSign className="text-green mr-2 h-5 w-5" />
-              <div className="text-left">
-                <div className="text-body font-medium">Economic</div>
-                <div className="text-footnote opacity-70">GDP update</div>
-              </div>
-            </Button>
-            <Button variant="secondary" onClick={testDiplomatic} className="h-auto">
-              <Globe className="text-blue mr-2 h-5 w-5" />
-              <div className="text-left">
-                <div className="text-body font-medium">Diplomatic</div>
-                <div className="text-footnote opacity-70">Treaty event</div>
-              </div>
-            </Button>
-            <Button variant="secondary" onClick={testAchievement} className="h-auto">
-              <Trophy className="text-yellow mr-2 h-5 w-5" />
-              <div className="text-left">
-                <div className="text-body font-medium">Achievement</div>
-                <div className="text-footnote opacity-70">Unlock test</div>
-              </div>
-            </Button>
+            {pipelineTests.map((test) => (
+              <Button
+                key={test.label}
+                variant={buttonVariant(test.notification.priority)}
+                onClick={() => runTest(test)}
+                className="h-auto"
+              >
+                <test.icon className={`${test.iconColor} mr-2 h-5 w-5`} />
+                <div className="text-left">
+                  <div className="text-body font-medium">{test.label}</div>
+                  <div className="text-footnote opacity-70">{test.hint}</div>
+                </div>
+              </Button>
+            ))}
           </div>
 
           <div className="flex gap-3">
@@ -387,13 +387,13 @@ export function TestSuitePanel() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Title</Label>
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+                <Input value={draft.title} onChange={(e) => change({ title: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <Label>Message</Label>
                 <Textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  value={draft.message}
+                  onChange={(e) => change({ message: e.target.value })}
                   className="h-20"
                 />
               </div>
@@ -401,8 +401,8 @@ export function TestSuitePanel() {
                 <div className="space-y-2">
                   <Label className="text-footnote">Type</Label>
                   <ValueSelect
-                    value={type}
-                    onValueChange={(v) => setType(v as ToastType)}
+                    value={draft.type}
+                    onValueChange={(type) => change({ type })}
                     options={TYPES.map((t) => [t.value, t.label] as const)}
                     size="sm"
                     className="w-full"
@@ -411,8 +411,8 @@ export function TestSuitePanel() {
                 <div className="space-y-2">
                   <Label className="text-footnote">Priority</Label>
                   <ValueSelect
-                    value={priority}
-                    onValueChange={(v) => setPriority(v as ToastPriority)}
+                    value={draft.priority}
+                    onValueChange={(priority) => change({ priority })}
                     options={PRIORITIES.map((p) => [p.value, p.label] as const)}
                     size="sm"
                     className="w-full"
@@ -422,8 +422,8 @@ export function TestSuitePanel() {
               <div className="space-y-2">
                 <Label className="text-footnote">Category</Label>
                 <ValueSelect
-                  value={category}
-                  onValueChange={(v) => setCategory(v as NotificationCategory)}
+                  value={draft.category}
+                  onValueChange={(category) => change({ category })}
                   options={CATEGORIES.map((c) => [c.value, c.label] as const)}
                   size="sm"
                   className="w-full"
@@ -432,29 +432,18 @@ export function TestSuitePanel() {
             </div>
 
             <div className="border-separator bg-surface rounded-control space-y-4 border p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-body font-medium">Persistent</Label>
-                  <p className="text-label-secondary text-footnote">Requires manual closing</p>
+              {CUSTOM_SWITCHES.map(({ key, label, hint }) => (
+                <div key={key} className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-body font-medium">{label}</Label>
+                    <p className="text-label-secondary text-footnote">{hint}</p>
+                  </div>
+                  <Switch
+                    checked={draft[key]}
+                    onCheckedChange={(checked) => change({ [key]: checked })}
+                  />
                 </div>
-                <Switch checked={persistent} onCheckedChange={setPersistent} />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-body font-medium">Silent</Label>
-                  <p className="text-label-secondary text-footnote">
-                    Suppress toast, add to center only
-                  </p>
-                </div>
-                <Switch checked={silent} onCheckedChange={setSilent} />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-body font-medium">Action callback</Label>
-                  <p className="text-label-secondary text-footnote">Include clickable action</p>
-                </div>
-                <Switch checked={hasAction} onCheckedChange={setHasAction} />
-              </div>
+              ))}
               <div className="space-y-2">
                 <Label htmlFor="notif-duration" className="text-footnote">
                   Auto-dismiss duration (ms)
@@ -462,9 +451,9 @@ export function TestSuitePanel() {
                 <Input
                   id="notif-duration"
                   type="number"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  disabled={persistent}
+                  value={draft.duration}
+                  onChange={(e) => change({ duration: e.target.value })}
+                  disabled={draft.persistent}
                 />
               </div>
               <Button onClick={handleCustomTrigger} className="w-full" size="lg">
@@ -491,26 +480,14 @@ export function TestSuitePanel() {
               </p>
             ) : (
               <div className="space-y-2">
-                {testResults.map((result, i) => {
-                  let color = "bg-blue/10 text-blue";
-                  if (result.includes("✅")) color = "bg-green/10 text-green";
-                  else if (result.includes("❌")) color = "bg-red/10 text-red";
-                  else if (result.includes("🧪") || result.includes("🎉"))
-                    color = "bg-purple/10 text-purple";
-                  else if (result.includes("🔴")) color = "bg-red/10 text-red";
-                  else if (result.includes("🏆")) color = "bg-yellow/10 text-yellow";
-                  else if (result.includes("🛡️")) color = "bg-yellow/10 text-yellow";
-                  else if (result.includes("🤝") || result.includes("📨"))
-                    color = "bg-blue/10 text-blue";
-                  return (
-                    <div
-                      key={i}
-                      className={`rounded-control-sm text-footnote px-3 py-2 tabular-nums ${color}`}
-                    >
-                      {result}
-                    </div>
-                  );
-                })}
+                {testResults.map((result, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-control-sm text-footnote px-3 py-2 tabular-nums ${resultColor(result)}`}
+                  >
+                    {result}
+                  </div>
+                ))}
               </div>
             )}
           </ScrollArea>

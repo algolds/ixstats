@@ -1,9 +1,9 @@
 "use client";
 import { PageHeader } from "~/components/shell/PageHeader";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { SearchField } from "~/components/ui/search-field";
 import { ValueSelect } from "~/components/ui/value-select";
-import { Page as FileText, InfoCircle as Info, Search } from "iconoir-react";
+import { Page as FileText, InfoCircle as Info } from "iconoir-react";
 import { COMPLEXITY_LEVELS } from "~/lib/admin/atomic-component-filters";
 
 interface AtomicComponentsHeaderProps {
@@ -61,15 +61,13 @@ export function AtomicComponentsHeader({
       </p>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative max-w-sm min-w-[200px] flex-1">
-          <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-          <Input
-            placeholder="Search components"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-          />
-        </div>
+        <SearchField
+          size="sm"
+          placeholder="Search components"
+          value={searchTerm}
+          onValueChange={setSearchTerm}
+          containerClassName="max-w-sm min-w-[200px] flex-1"
+        />
 
         <ValueSelect
           value={categoryFilter}

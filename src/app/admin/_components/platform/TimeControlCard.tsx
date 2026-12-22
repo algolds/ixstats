@@ -1,5 +1,4 @@
 "use client";
-// Refactored with premium glassmorphism styles and visual updates
 
 import { useState, useEffect } from "react";
 import {
@@ -17,21 +16,11 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Slider } from "~/components/ui/slider";
 import { Separator } from "~/components/ui/separator";
+import { useNotify } from "~/hooks/useNotify";
 import { IxTime } from "~/lib/ixtime";
+import { api } from "~/trpc/react";
 import { cn } from "~/lib/utils";
 import { Switch } from "~/components/ui/switch";
-
-interface TimeControlCardProps {
-  timeMultiplier: number;
-  customDate: string;
-  customTime: string;
-  onTimeMultiplierChange: (value: number) => void;
-  onCustomDateChange: (value: string) => void;
-  onCustomTimeChange: (value: string) => void;
-  onSetCustomTime: () => void;
-  onResetToRealTime: () => void;
-  setTimePending: boolean;
-}
 
 const SPEED_PRESETS = [
   {
@@ -68,32 +57,58 @@ const SPEED_PRESETS = [
 
 const YEAR_JUMP_TARGETS = [2045, 2050, 2055, 2060, 2070, 2080];
 
-export function TimeControlCard({
-  timeMultiplier,
-  customDate,
-  customTime,
-  onTimeMultiplierChange,
-  onCustomDateChange,
-  onCustomTimeChange,
-  onSetCustomTime,
-  onResetToRealTime,
-  setTimePending,
-}: TimeControlCardProps) {
-  const [formattedIxTime, setFormattedIxTime] = useState("");
-  const [gameYear, setGameYear] = useState(2040);
+export function TimeControlCard() {
+  const notify = useNotify();
+  const utils = api.useUtils();
+  const { data: status } = api.admin.getSystemStatus.useQuery(undefined, {
+    refetchOnWindowFocus: false,
+  });
+  // The speed being picked; the server's own speed otherwise
+  const [pickedSpeed, setPickedSpeed] = useState<number | null>(null);
+  const timeMultiplier = pickedSpeed ?? status?.ixTime.multiplier ?? 2;
+  const [custom, setCustom] = useState(() => ({
+    date: new Date().toISOString().slice(0, 10),
+    time: "12:00",
+  }));
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [now, setNow] = useState(() => IxTime.getCurrentIxTime());
+  const gameYear = IxTime.getCurrentGameYear(now);
 
   // Poll IxTime every second for live display
   useEffect(() => {
-    const update = () => {
-      const ix = IxTime.getCurrentIxTime();
-      setFormattedIxTime(IxTime.formatIxTime(ix, true));
-      setGameYear(IxTime.getCurrentGameYear(ix));
-    };
-    update();
-    const interval = setInterval(update, 1000);
+    const interval = setInterval(() => setNow(IxTime.getCurrentIxTime()), 1000);
     return () => clearInterval(interval);
   }, []);
+
+  const setCustomTime = api.admin.setCustomTime.useMutation();
+  const syncBot = api.admin.syncBot.useMutation();
+  const setTimePending = setCustomTime.isPending || syncBot.isPending;
+
+  const applyTime = async (ixTime: number, multiplier: number, thenSyncBot: boolean) => {
+    try {
+      const result = await setCustomTime.mutateAsync({ ixTime, multiplier });
+      if (thenSyncBot) await syncBot.mutateAsync();
+      notify.success("Time updated", result.message);
+    } catch (error) {
+      notify.error("Time not updated", error instanceof Error ? error.message : undefined);
+    }
+    await Promise.all([
+      utils.admin.getSystemStatus.invalidate(),
+      utils.admin.getBotStatus.invalidate(),
+    ]);
+    setPickedSpeed(null);
+  };
+
+  const applySpeed = (speed: number) => {
+    setPickedSpeed(speed);
+    void applyTime(IxTime.getCurrentIxTime(), speed, true);
+  };
+
+  const applyCustomTime = () => {
+    const [year = 0, month = 1, day = 1] = custom.date.split("-").map(Number);
+    const [hour = 0, minute = 0] = custom.time.split(":").map(Number);
+    void applyTime(IxTime.createGameTime(year, month, day, hour, minute), timeMultiplier, false);
+  };
 
   const ixDaysPerRealDay = IxTime.getIxDaysPerRealDay(timeMultiplier);
   const predictedIn24h = IxTime.predictIxTimeAfterRealHours(24, timeMultiplier);
@@ -101,8 +116,7 @@ export function TimeControlCard({
   const handleJumpToYear = (year: number) => {
     const ixTs = IxTime.createGameTime(year, 1, 1);
     const d = new Date(ixTs);
-    onCustomDateChange(d.toISOString().split("T")[0] ?? "");
-    onCustomTimeChange("00:00");
+    setCustom({ date: d.toISOString().slice(0, 10), time: "00:00" });
   };
 
   return (
@@ -146,7 +160,7 @@ export function TimeControlCard({
             Current simulation time
           </div>
           <div className="text-headline text-blue leading-tight break-words tabular-nums">
-            {formattedIxTime}
+            {IxTime.formatIxTime(now, true)}
           </div>
           <div className="text-label-secondary border-blue/10 text-caption grid grid-cols-1 gap-2 border-t pt-2 sm:grid-cols-2">
             <div>
@@ -174,7 +188,10 @@ export function TimeControlCard({
           </div>
           <Slider
             value={[timeMultiplier]}
-            onValueChange={([v]) => v !== undefined && onTimeMultiplierChange(v)}
+            onValueChange={([v]) => v !== undefined && setPickedSpeed(v)}
+            onValueCommit={([v]) => v !== undefined && applySpeed(v)}
+            disabled={setTimePending}
+            aria-label="Speed multiplier"
             min={0}
             max={10}
             step={0.1}
@@ -198,7 +215,8 @@ export function TimeControlCard({
                 key={preset.label}
                 variant="outline"
                 size="sm"
-                onClick={() => onTimeMultiplierChange(preset.value)}
+                onClick={() => applySpeed(preset.value)}
+                disabled={setTimePending}
                 aria-pressed={isSelected}
                 className={cn(
                   "text-caption duration-fast flex h-9 items-center justify-center gap-2 transition-[color,background-color,border-color,box-shadow,opacity,scale,translate]",
@@ -213,7 +231,8 @@ export function TimeControlCard({
           <Button
             variant="outline"
             size="sm"
-            onClick={onResetToRealTime}
+            onClick={() => void applyTime(Date.now(), 1, true)}
+            disabled={setTimePending}
             className="col-span-2 flex items-center justify-center gap-2 sm:col-span-1"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -264,8 +283,8 @@ export function TimeControlCard({
                   <Input
                     id="custom-date"
                     type="date"
-                    value={customDate}
-                    onChange={(e) => onCustomDateChange(e.target.value)}
+                    value={custom.date}
+                    onChange={(e) => setCustom({ ...custom, date: e.target.value })}
                     className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
                   />
                 </div>
@@ -276,15 +295,15 @@ export function TimeControlCard({
                   <Input
                     id="custom-time"
                     type="time"
-                    value={customTime}
-                    onChange={(e) => onCustomTimeChange(e.target.value)}
+                    value={custom.time}
+                    onChange={(e) => setCustom({ ...custom, time: e.target.value })}
                     className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
                   />
                 </div>
               </div>
               <Button
-                onClick={onSetCustomTime}
-                disabled={!customDate || !customTime || setTimePending}
+                onClick={applyCustomTime}
+                disabled={!custom.date || !custom.time || setTimePending}
                 className="h-10 w-full"
               >
                 {setTimePending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

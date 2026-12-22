@@ -6,16 +6,12 @@ import { PageHeader } from "~/components/shell/PageHeader";
 import { api } from "~/trpc/react";
 import { LogViewerFilterable, type LogEntry } from "~/components/admin/log-viewer";
 import { toLogLevel, useClearSystemLogs } from "../_hooks/useSystemLogs";
+import { StatTiles } from "~/app/admin/_components/StatTiles";
 import { Button } from "~/components/ui/button";
+import { SearchField } from "~/components/ui/search-field";
 import { Switch } from "~/components/ui/switch";
-import { Input } from "~/components/ui/input";
 import { ValueSelect } from "~/components/ui/value-select";
-import {
-  Refresh as RefreshCw,
-  Trash as Trash2,
-  Search,
-  SystemRestart as Loader2,
-} from "iconoir-react";
+import { Refresh as RefreshCw, Trash as Trash2, SystemRestart as Loader2 } from "iconoir-react";
 import { Card } from "~/components/ui/card";
 
 export default function DedicatedLogsPage() {
@@ -107,42 +103,24 @@ export default function DedicatedLogsPage() {
         subtitle="Search and filter database logs, runtime exceptions and client-side rejections."
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Fetched logs</p>
-          <p className="text-label text-title-2 mt-1 tabular-nums">{entries.length}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Errors / warnings</p>
-          <p
-            className={`text-title-2 mt-1 tabular-nums ${errorCount > 0 ? "text-red" : "text-green"}`}
-          >
-            {errorCount}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Auto-Refresh</p>
-          <p className="text-title-2 text-teal mt-1 tabular-nums">
-            {autoRefresh ? "8s Live" : "Paused"}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Level scope</p>
-          <p className="text-title-2 text-purple mt-1 tabular-nums">{selectedLevel}</p>
-        </Card>
-      </div>
+      <StatTiles
+        stats={[
+          ["Fetched logs", entries.length, "text-label"],
+          ["Errors / warnings", errorCount, errorCount > 0 ? "text-red" : "text-green"],
+          ["Auto-Refresh", autoRefresh ? "8s Live" : "Paused", "text-teal"],
+          ["Level scope", selectedLevel, "text-purple"],
+        ]}
+      />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative max-w-xs min-w-[180px] flex-1">
-            <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-            <Input
-              placeholder="Search log messages..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-            />
-          </div>
+          <SearchField
+            size="sm"
+            placeholder="Search log messages..."
+            value={searchTerm}
+            onValueChange={setSearchTerm}
+            containerClassName="max-w-xs min-w-[180px] flex-1"
+          />
 
           <ValueSelect
             value={selectedLevel}
@@ -220,12 +198,7 @@ export default function DedicatedLogsPage() {
             <RefreshCw className={`mr-2 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
             Reload
           </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={handleClearLogs}
-            disabled={isClearing}
-          >
+          <Button variant="destructive" size="sm" onClick={handleClearLogs} disabled={isClearing}>
             <Trash2 className="mr-2 h-3.5 w-3.5" />
             Purge logs
           </Button>

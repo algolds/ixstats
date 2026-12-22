@@ -10,10 +10,6 @@ import { cn } from "~/lib/utils";
 import {
   Refresh as RefreshCw,
   SystemRestart as Loader2,
-  Play,
-  Square,
-  Terminal,
-  ControlSlider as Sliders,
   Database,
   Trash as Trash2,
   Trophy as Award,
@@ -145,42 +141,6 @@ export function LorewardsBotSection() {
     setSearchTerm("");
   };
 
-  // PM2 Process control
-  const { data: botProcesses, refetch: refetchProcesses } = api.admin.getBotProcesses.useQuery(
-    undefined,
-    { refetchInterval: 5000 }
-  );
-
-  const controlBotMutation = api.admin.controlBotProcess.useMutation({
-    onSuccess: (data) => {
-      notify.success("Process control", data.message);
-      refetchProcesses();
-    },
-    onError: (err) => notify.error("Process error", err.message),
-  });
-
-  const handleProcessControl = (
-    processName: "ixwiki-discord-bot" | "ixstats-ixtwitter",
-    action: "start" | "stop" | "restart"
-  ) => {
-    controlBotMutation.mutate({ processName, action });
-  };
-
-  // Bot Logs terminal
-  const [selectedProcess, setSelectedProcess] = useState<
-    "ixwiki-discord-bot" | "ixstats-ixtwitter"
-  >("ixwiki-discord-bot");
-  const [logType, setLogType] = useState<"out" | "err">("out");
-
-  const {
-    data: logsData,
-    refetch: refetchLogs,
-    isFetching: isFetchingLogs,
-  } = api.admin.getBotProcessLogs.useQuery(
-    { processName: selectedProcess, logType },
-    { refetchInterval: 5000 }
-  );
-
   // Manual Loreward Run Console
   const [runDate, setRunDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [scoringResult, setScoringResult] = useState<any>(null);
@@ -221,167 +181,8 @@ export function LorewardsBotSection() {
     });
   };
 
-  const formatBytes = (bytes: number) => {
-    if (!bytes) return "0 bytes";
-    const k = 1024;
-    const dm = 2;
-    const sizes = ["bytes", "KB", "MB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
-  };
-
   return (
     <div className="space-y-6">
-      {/* PM2 Controls */}
-      <Card className="flex flex-col gap-6 py-6">
-        <CardHeader>
-          <CardTitle className="text-title-3 flex items-center gap-2">
-            <Sliders className="text-indigo h-5 w-5" />
-            PM2 process manager
-          </CardTitle>
-          <CardDescription>Switch backend integrations on or off</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2">
-            {botProcesses?.map((proc) => (
-              <div
-                key={proc.name}
-                className="border-separator bg-fill-4 rounded-row flex flex-col justify-between border p-4"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h4 className="text-label font-semibold">{proc.name}</h4>
-                    <div className="mt-1 flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "h-2 w-2 rounded-full",
-                          proc.status === "online" ? "bg-green" : "bg-red"
-                        )}
-                      />
-                      <span className="text-label-secondary text-footnote capitalize">
-                        {proc.status}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleProcessControl(proc.name as any, "start")}
-                      disabled={proc.status === "online"}
-                      className="w-8"
-                    >
-                      <Play className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleProcessControl(proc.name as any, "stop")}
-                      disabled={proc.status !== "online"}
-                      className="text-destructive w-8"
-                    >
-                      <Square className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleProcessControl(proc.name as any, "restart")}
-                      className="w-8"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="border-separator text-label-secondary text-footnote mt-4 grid grid-cols-2 gap-2 border-t pt-3">
-                  <div>
-                    <span className="block opacity-60">CPU load</span>
-                    <span className="text-label font-medium tabular-nums">{proc.cpu}%</span>
-                  </div>
-                  <div>
-                    <span className="block opacity-60">Memory</span>
-                    <span className="text-label font-medium tabular-nums">
-                      {formatBytes(proc.memory)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block opacity-60">Restarts</span>
-                    <span className="text-label font-medium tabular-nums">{proc.restarts}</span>
-                  </div>
-                  <div>
-                    <span className="block opacity-60">Uptime</span>
-                    <span className="text-label font-medium tabular-nums">
-                      {proc.uptime ? `${Math.round(proc.uptime / 60000)}m` : "–"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="flex flex-col gap-6 py-6">
-        <CardHeader>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-title-3 flex items-center gap-2">
-                <Terminal className="text-green h-5 w-5" />
-                Live console logs
-              </CardTitle>
-              <CardDescription>Auditing output stream of Discord bot processes</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <ValueSelect
-                value={selectedProcess}
-                onValueChange={(v) => setSelectedProcess(v as any)}
-                options={[
-                  ["ixwiki-discord-bot", "Discord bot"],
-                  ["ixstats-ixtwitter", "IxTwitter feed"],
-                ]}
-                size="sm"
-              />
-              <ValueSelect
-                value={logType}
-                onValueChange={(v) => setLogType(v as any)}
-                options={[
-                  ["out", "Stdout (info)"],
-                  ["err", "Stderr (errors)"],
-                ]}
-                size="sm"
-              />
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => refetchLogs()}
-                disabled={isFetchingLogs}
-                className="w-8"
-              >
-                <RefreshCw className={cn("h-4 w-4", isFetchingLogs && "animate-spin")} />
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="scrollbar-thumb-muted-foreground/30 bg-fill-4 border-separator text-label rounded-row text-footnote max-h-72 min-h-60 scrollbar-thin overflow-y-auto border p-4 font-mono">
-            {logsData && logsData.length > 0 ? (
-              logsData.map((line, idx) => (
-                <div key={idx} className="hover:bg-fill-4 py-0.5 leading-5 transition-colors">
-                  <span className="text-label-secondary pr-3 select-none">{idx + 1}</span>
-                  <span className={cn(logType === "err" ? "text-destructive" : "text-label")}>
-                    {line}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="text-label-secondary flex min-h-48 items-center justify-center italic">
-                No logs recorded yet.
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
       <Card className="flex flex-col gap-6 py-6">
         <CardHeader>
           <CardTitle className="text-title-3 flex items-center gap-2">

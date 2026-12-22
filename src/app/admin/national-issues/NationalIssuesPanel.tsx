@@ -9,7 +9,9 @@ import {
   Trash as Trash2,
   ControlSlider as Sliders,
 } from "iconoir-react";
+import { StatTiles } from "~/app/admin/_components/StatTiles";
 import { Button } from "~/components/ui/button";
+import { SearchField } from "~/components/ui/search-field";
 import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
 import { ValueSelect } from "~/components/ui/value-select";
@@ -153,34 +155,24 @@ function NationalIssuesPanel() {
         subtitle="Decision trees, generation triggers and storyteller injections."
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Total evaluations</p>
-          <p className="text-label text-title-2 mt-1 tabular-nums">
-            {stats?.totalEvaluations ?? "—"}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Generated (7d)</p>
-          <p className="text-title-2 text-teal mt-1 tabular-nums">
-            {stats?.totalIssuesGenerated ?? "—"}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Avg exec time</p>
-          <p className="text-title-2 text-green mt-1 tabular-nums">
-            {stats?.avgExecutionTime ? `${stats.avgExecutionTime}ms` : "—"}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Top domain</p>
-          <p className="text-title-2 text-purple mt-1 tabular-nums">
-            {stats?.domainStats?.[0]?.domain
+      <StatTiles
+        stats={[
+          ["Total evaluations", stats?.totalEvaluations ?? "—", "text-label"],
+          ["Generated (7d)", stats?.totalIssuesGenerated ?? "—", "text-teal"],
+          [
+            "Avg exec time",
+            stats?.avgExecutionTime ? `${stats.avgExecutionTime}ms` : "—",
+            "text-green",
+          ],
+          [
+            "Top domain",
+            stats?.domainStats?.[0]?.domain
               ? String(stats.domainStats[0].domain).toUpperCase()
-              : "—"}
-          </p>
-        </Card>
-      </div>
+              : "—",
+            "text-purple",
+          ],
+        ]}
+      />
 
       <Tabs
         value={activeTab}
@@ -222,14 +214,13 @@ function NationalIssuesPanel() {
 
         <TabsContent value="templates" className="mt-4 space-y-4 focus-visible:outline-none">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative max-w-sm min-w-[200px] flex-1">
-              <Input
-                placeholder="Search templates..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-3"
-              />
-            </div>
+            <SearchField
+              size="sm"
+              placeholder="Search templates..."
+              value={search}
+              onValueChange={setSearch}
+              containerClassName="max-w-sm min-w-[200px] flex-1"
+            />
             <ValueSelect
               value={domainFilter}
               onValueChange={setDomainFilter}

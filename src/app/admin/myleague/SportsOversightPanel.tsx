@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { api } from "~/trpc/react";
+import { StatTiles } from "~/app/admin/_components/StatTiles";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { PageHeader } from "~/components/shell/PageHeader";
 import { Button } from "~/components/ui/button";
@@ -1087,34 +1088,15 @@ export default function SportsOversightPanel() {
 
       <NotificationSettingsCard />
 
-      <div className="border-separator bg-surface rounded-row border p-6">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <div className="bg-surface-secondary border-separator rounded-control border p-3">
-            <span className="text-label-secondary text-stat-label">Total leagues</span>
-            <div className="text-label text-title-2 mt-0.5 tabular-nums">
-              {globalStats?.totalLeagues ?? 0}
-            </div>
-          </div>
-          <div className="bg-surface-secondary border-separator rounded-control border p-3">
-            <span className="text-label-secondary text-stat-label">Simulated matches</span>
-            <div className="text-title-2 text-purple mt-0.5 tabular-nums">
-              {globalStats?.totalMatches ?? 0}
-            </div>
-          </div>
-          <div className="bg-surface-secondary border-separator rounded-control border p-3">
-            <span className="text-label-secondary text-stat-label">Total players</span>
-            <div className="text-title-2 text-green mt-0.5 tabular-nums">
-              {globalStats?.totalPlayers ?? 0}
-            </div>
-          </div>
-          <div className="bg-surface-secondary border-separator rounded-control border p-3">
-            <span className="text-label-secondary text-stat-label">LLM news Auto-Posts</span>
-            <div className="text-title-2 text-yellow mt-0.5 tabular-nums">
-              {globalStats?.llmPosts ?? 0}
-            </div>
-          </div>
-        </div>
-      </div>
+      <StatTiles
+        className="grid-cols-1 sm:grid-cols-4"
+        stats={[
+          ["Total leagues", globalStats?.totalLeagues ?? 0, "text-label"],
+          ["Simulated matches", globalStats?.totalMatches ?? 0, "text-purple"],
+          ["Total players", globalStats?.totalPlayers ?? 0, "text-green"],
+          ["LLM news Auto-Posts", globalStats?.llmPosts ?? 0, "text-yellow"],
+        ]}
+      />
 
       {managedLeagueId && managedLeague ? (
         /* Expanded Drill-down League Manage Panel */

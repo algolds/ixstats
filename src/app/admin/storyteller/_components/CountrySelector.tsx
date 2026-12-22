@@ -4,12 +4,12 @@
 import { useState, useMemo } from "react";
 import { api } from "~/trpc/react";
 import { ALL_REALMS } from "~/lib/realms/realm-ids";
-import { Input } from "~/components/ui/input";
 import { Badge } from "~/components/ui/badge";
+import { SearchField } from "~/components/ui/search-field";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { UnifiedCountryFlag } from "~/components/shared/flags/UnifiedCountryFlag";
-import { Search, Xmark as X, Globe } from "iconoir-react";
+import { Xmark as X, Globe } from "iconoir-react";
 import { FacetListSection, FacetRow } from "~/components/ui/facet-list";
 
 interface CountrySelectorProps {
@@ -52,15 +52,12 @@ export function CountrySelector({ selectedIds, onSelectionChange }: CountrySelec
     <div className="space-y-3">
       {/* Search + bulk actions */}
       <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="text-label-secondary absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-          <Input
-            placeholder="Search countries..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <SearchField
+          placeholder="Search countries..."
+          value={search}
+          onValueChange={setSearch}
+          containerClassName="flex-1"
+        />
         <div className="flex gap-1">
           <Button variant="outline" size="sm" onClick={selectAll}>
             <Globe className="mr-1 h-3 w-3" />

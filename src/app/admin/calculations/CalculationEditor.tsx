@@ -2,10 +2,10 @@
 // Formula & Macro Simulation Engine Editor
 
 import { useState, useEffect } from "react";
-import { Calculator, FloppyDisk as Save, EditPencil as Pencil, Search } from "iconoir-react";
+import { Calculator, FloppyDisk as Save, EditPencil as Pencil } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
+import { SearchField } from "~/components/ui/search-field";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/trpc/react";
 import { useNotify } from "~/hooks/useNotify";
@@ -143,15 +143,12 @@ export function CalculationEditor() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
       <Card className="space-y-3 p-4 lg:col-span-1">
-        <div className="relative">
-          <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-          <Input
-            placeholder="Search formulas..."
-            value={sidebarSearch}
-            onChange={(e) => setSidebarSearch(e.target.value)}
-            className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-          />
-        </div>
+        <SearchField
+          size="sm"
+          placeholder="Search formulas..."
+          value={sidebarSearch}
+          onValueChange={setSidebarSearch}
+        />
         <FacetListSection
           variant="plain"
           aria-label="Formulas"

@@ -11,7 +11,7 @@ import {
   defaultChoiceFormData,
   scenarioToFormData,
   scenarioToCloneFormData,
-  calculateScenarioExpiry,
+  scenarioPayload,
   filterDiplomaticScenarios,
 } from "~/lib/admin/diplomatic-scenario-transforms";
 
@@ -119,45 +119,19 @@ export function useDiplomaticScenariosAdmin() {
       return;
     }
 
-    const expiresAt = calculateScenarioExpiry(formData.timeFrame);
-
     createMutation.mutate({
-      type: formData.type,
-      title: formData.title,
-      narrative: formData.narrative,
+      ...scenarioPayload(formData, responseOptions),
       country1Id: formData.country1Id,
       country2Id: formData.country2Id,
-      relationshipState: formData.relationshipState,
-      relationshipStrength: formData.relationshipStrength,
-      responseOptions: responseOptions,
-      tags: [formData.type, formData.difficulty, formData.timeFrame],
-      culturalImpact: formData.culturalImpact,
-      diplomaticRisk: formData.diplomaticRisk,
-      economicCost: formData.economicCost,
-      expiresAt,
-      status: formData.status as any,
     });
   };
 
   const handleUpdate = () => {
     if (!editingScenario?.id) return;
 
-    const expiresAt = calculateScenarioExpiry(formData.timeFrame);
-
     updateMutation.mutate({
       id: editingScenario.id,
-      type: formData.type,
-      title: formData.title,
-      narrative: formData.narrative,
-      relationshipState: formData.relationshipState,
-      relationshipStrength: formData.relationshipStrength,
-      responseOptions: responseOptions,
-      tags: [formData.type, formData.difficulty, formData.timeFrame],
-      culturalImpact: formData.culturalImpact,
-      diplomaticRisk: formData.diplomaticRisk,
-      economicCost: formData.economicCost,
-      expiresAt,
-      status: formData.status as any,
+      ...scenarioPayload(formData, responseOptions),
     });
   };
 
@@ -183,41 +157,24 @@ export function useDiplomaticScenariosAdmin() {
     setActiveTab("general");
   };
 
-  const handleBulkActivate = () => {
+  const setSelectedStatus = (
+    status: "active" | "expired",
+    verb: "activate" | "deactivate",
+    done: "Activated" | "Deactivated"
+  ) => {
     if (selectedIds.size === 0) {
       notify.warning("No selection", "Please select at least one scenario");
       return;
     }
 
-    Promise.all(
-      Array.from(selectedIds).map((id) => updateMutation.mutateAsync({ id, status: "active" }))
-    )
+    Promise.all(Array.from(selectedIds).map((id) => updateMutation.mutateAsync({ id, status })))
       .then(() => {
-        notify.success("Success", `Activated ${selectedIds.size} scenarios`);
+        notify.success("Success", `${done} ${selectedIds.size} scenarios`);
         setSelectedIds(new Set());
         refetch();
       })
       .catch(() => {
-        notify.error("Error", "Failed to activate some scenarios");
-      });
-  };
-
-  const handleBulkDeactivate = () => {
-    if (selectedIds.size === 0) {
-      notify.warning("No selection", "Please select at least one scenario");
-      return;
-    }
-
-    Promise.all(
-      Array.from(selectedIds).map((id) => updateMutation.mutateAsync({ id, status: "expired" }))
-    )
-      .then(() => {
-        notify.success("Success", `Deactivated ${selectedIds.size} scenarios`);
-        setSelectedIds(new Set());
-        refetch();
-      })
-      .catch(() => {
-        notify.error("Error", "Failed to deactivate some scenarios");
+        notify.error("Error", `Failed to ${verb} some scenarios`);
       });
   };
 
@@ -246,18 +203,14 @@ export function useDiplomaticScenariosAdmin() {
   };
 
   // Choice management
+  const closeChoiceEditor = () => {
+    setEditingChoiceIndex(null);
+    setChoiceFormData(defaultChoiceFormData());
+  };
+
   const handleAddChoice = () => {
     setEditingChoiceIndex(responseOptions.length);
-    setChoiceFormData({
-      id: `choice_${Date.now()}`,
-      label: "",
-      description: "",
-      skillRequired: "diplomacy",
-      skillLevel: 50,
-      riskLevel: "medium",
-      effects: {},
-      predictedOutcomes: {},
-    });
+    setChoiceFormData({ ...defaultChoiceFormData(), id: `choice_${Date.now()}` });
   };
 
   const handleEditChoice = (index: number) => {
@@ -273,38 +226,23 @@ export function useDiplomaticScenariosAdmin() {
       notify.error("Validation Error", "Choice label and description are required");
       return;
     }
+    if (editingChoiceIndex === null) return;
 
-    if (editingChoiceIndex !== null) {
-      if (editingChoiceIndex < responseOptions.length) {
-        // Edit existing
-        const updated = [...responseOptions];
-        updated[editingChoiceIndex] = choiceFormData;
-        setResponseOptions(updated);
-      } else {
-        // Add new
-        setResponseOptions([...responseOptions, choiceFormData]);
-      }
-      setEditingChoiceIndex(null);
-      setChoiceFormData(defaultChoiceFormData());
-    }
+    setResponseOptions(
+      editingChoiceIndex < responseOptions.length
+        ? responseOptions.map((choice, i) => (i === editingChoiceIndex ? choiceFormData : choice))
+        : [...responseOptions, choiceFormData]
+    );
+    closeChoiceEditor();
   };
 
   const handleDeleteChoice = (index: number) => {
     setResponseOptions(responseOptions.filter((_, i) => i !== index));
-    if (editingChoiceIndex === index) {
-      setEditingChoiceIndex(null);
-      setChoiceFormData(defaultChoiceFormData());
-    }
-  };
-
-  const handleCancelChoiceEdit = () => {
-    setEditingChoiceIndex(null);
-    setChoiceFormData(defaultChoiceFormData());
+    if (editingChoiceIndex === index) closeChoiceEditor();
   };
 
   return {
     // Data
-    scenarios,
     filteredScenarios,
     countries: countries?.countries || [],
     isLoading,
@@ -325,11 +263,10 @@ export function useDiplomaticScenariosAdmin() {
 
     // Selection
     selectedIds,
-    setSelectedIds,
     handleSelectAll,
     handleToggleSelect,
-    handleBulkActivate,
-    handleBulkDeactivate,
+    handleBulkActivate: () => setSelectedStatus("active", "activate", "Activated"),
+    handleBulkDeactivate: () => setSelectedStatus("expired", "deactivate", "Deactivated"),
 
     isAddDialogOpen,
     setIsAddDialogOpen,
@@ -339,25 +276,23 @@ export function useDiplomaticScenariosAdmin() {
     handleCloseDialog,
 
     editingChoiceIndex,
-    setEditingChoiceIndex,
     choiceFormData,
     setChoiceFormData,
     handleAddChoice,
     handleEditChoice,
     handleSaveChoice,
     handleDeleteChoice,
-    handleCancelChoiceEdit,
+    closeChoiceEditor,
 
     // Form state & actions
     formData,
     setFormData,
     responseOptions,
-    setResponseOptions,
-    resetForm,
-    handleCreate,
-    handleUpdate,
+    handleSave: editingScenario ? handleUpdate : handleCreate,
     handleDelete,
     handleEdit,
     handleClone,
   };
 }
+
+export type DiplomaticScenariosAdmin = ReturnType<typeof useDiplomaticScenariosAdmin>;

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { api } from "~/trpc/react";
 import { ALL_REALMS } from "~/lib/realms/realm-ids";
 import { Card } from "~/components/ui/card";
+import { SearchField } from "~/components/ui/search-field";
 import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
@@ -14,7 +15,6 @@ import {
   Xmark as X,
   CheckCircle,
   WarningCircle as AlertCircle,
-  Search,
   Refresh as RefreshCw,
   EyeClosed as EyeOff,
 } from "iconoir-react";
@@ -167,16 +167,12 @@ export function CountryAdminPanel() {
           <h2 className="text-title-1">Country admin</h2>
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="text-label-secondary absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform" />
-            <Input
-              type="text"
-              placeholder="Search countries..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-64 pl-10"
-            />
-          </div>
+          <SearchField
+            placeholder="Search countries..."
+            value={search}
+            onValueChange={setSearch}
+            containerClassName="w-64"
+          />
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-4 w-4" />
             Refresh

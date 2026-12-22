@@ -9,19 +9,10 @@ import { Globe, Search, Page as FileText } from "iconoir-react";
 import { CountryAdminPanel } from "../_components/CountryAdminPanel";
 import { CountryInspector } from "../_components/CountryInspector";
 import { DataImportCard } from "../_components/platform/DataImportCard";
-import { useAdminState } from "../_hooks/useAdminState";
-import { useAdminHandlers } from "../_hooks/useAdminHandlers";
 
 export function CountriesAdminPanel() {
   usePageTitle({ title: "Admin - Countries" });
   const [activeTab, setActiveTab] = useState("grid");
-
-  const { importState, setImportState } = useAdminState();
-
-  const { handleFileSelect, handleImportConfirm, handleImportClose } = useAdminHandlers({
-    importState,
-    setImportState,
-  });
 
   return (
     <div className="space-y-6">
@@ -64,12 +55,7 @@ export function CountriesAdminPanel() {
         </TabsContent>
 
         <TabsContent value="import" className="mt-4 space-y-6 focus-visible:outline-none">
-          <DataImportCard
-            importState={importState}
-            onFileSelect={handleFileSelect}
-            onImportClose={handleImportClose}
-            onImportConfirm={handleImportConfirm}
-          />
+          <DataImportCard />
         </TabsContent>
       </Tabs>
     </div>

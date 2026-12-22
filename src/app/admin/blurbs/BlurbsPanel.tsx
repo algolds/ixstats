@@ -5,6 +5,7 @@ import { useState } from "react";
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { PageHeader } from "~/components/shell/PageHeader";
 import { Button } from "~/components/ui/button";
+import { SearchField } from "~/components/ui/search-field";
 import { Badge } from "~/components/ui/badge";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
@@ -32,7 +33,6 @@ import {
   Clock,
   Page as FileText,
   User,
-  Search,
 } from "iconoir-react";
 import { useNotify } from "~/hooks/useNotify";
 import { Card } from "~/components/ui/card";
@@ -197,15 +197,13 @@ function PromptManagementSection() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 items-center gap-2">
-          <div className="relative max-w-sm flex-1">
-            <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-            <Input
-              placeholder="Search prompts..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-            />
-          </div>
+          <SearchField
+            size="sm"
+            placeholder="Search prompts..."
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            containerClassName="max-w-sm flex-1"
+          />
 
           <div className="flex gap-1">
             {[undefined, "ACTIVE", "DRAFT", "CLOSED", "ARCHIVED"].map((s) => (

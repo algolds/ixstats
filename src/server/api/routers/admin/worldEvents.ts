@@ -4,6 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 import { AppError } from "~/lib/app-error";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { clockTimeAt } from "~/lib/realms/realm-time-convert";
+import { logAdminAction } from "~/server/shared/admin-audit";
 import { clocksForRealms, pickClock } from "~/server/shared/realm-time";
 import { createStorytellerEffects, endStorytellerEffects } from "~/lib/economy/storyteller-effects";
 import { worldEventEffectDrafts, worldEventImpact } from "~/lib/economy/world-event-effects";
@@ -17,6 +18,20 @@ async function eventCountryIds(
   const rows = await db.country.findMany({ where: { isDemo: false }, select: { id: true } });
   return rows.map((r) => r.id);
 }
+
+/** The audit columns every diplomatic option change shares; the address is the raw forwarded header. */
+const optionAudit = (
+  ctx: { user?: { id: string; clerkUserId: string } | null; headers: Headers },
+  option: { id: string; value: string }
+) => ({
+  targetType: "diplomatic_option",
+  targetId: option.id,
+  targetName: option.value,
+  adminId: ctx.user?.id || "system",
+  adminName: ctx.user?.clerkUserId || "System",
+  timestamp: new Date(),
+  ipAddress: ctx.headers.get("x-forwarded-for") || ctx.headers.get("x-real-ip") || "unknown",
+});
 
 export const adminWorldEventsRouter = createTRPCRouter({
   /**
@@ -82,19 +97,10 @@ export const adminWorldEventsRouter = createTRPCRouter({
         });
 
         // Log the creation
-        await ctx.db.adminAuditLog.create({
-          data: {
-            action: "DIPLOMATIC_OPTION_CREATED",
-            targetType: "diplomatic_option",
-            targetId: option.id,
-            targetName: option.value,
-            changes: JSON.stringify({ type: option.type, category: option.category }),
-            adminId: ctx.user?.id || "system",
-            adminName: ctx.user?.clerkUserId || "System",
-            timestamp: new Date(),
-            ipAddress:
-              ctx.headers.get("x-forwarded-for") || ctx.headers.get("x-real-ip") || "unknown",
-          },
+        await logAdminAction(ctx.db, {
+          ...optionAudit(ctx, option),
+          action: "DIPLOMATIC_OPTION_CREATED",
+          changes: { type: option.type, category: option.category },
         });
 
         return {
@@ -143,19 +149,10 @@ export const adminWorldEventsRouter = createTRPCRouter({
         });
 
         // Log the update
-        await ctx.db.adminAuditLog.create({
-          data: {
-            action: "DIPLOMATIC_OPTION_UPDATED",
-            targetType: "diplomatic_option",
-            targetId: option.id,
-            targetName: option.value,
-            changes: JSON.stringify(input.data),
-            adminId: ctx.user?.id || "system",
-            adminName: ctx.user?.clerkUserId || "System",
-            timestamp: new Date(),
-            ipAddress:
-              ctx.headers.get("x-forwarded-for") || ctx.headers.get("x-real-ip") || "unknown",
-          },
+        await logAdminAction(ctx.db, {
+          ...optionAudit(ctx, option),
+          action: "DIPLOMATIC_OPTION_UPDATED",
+          changes: input.data,
         });
 
         return {
@@ -190,19 +187,10 @@ export const adminWorldEventsRouter = createTRPCRouter({
         });
 
         // Log the deletion
-        await ctx.db.adminAuditLog.create({
-          data: {
-            action: "DIPLOMATIC_OPTION_DELETED",
-            targetType: "diplomatic_option",
-            targetId: option.id,
-            targetName: option.value,
-            changes: JSON.stringify({ isActive: false }),
-            adminId: ctx.user?.id || "system",
-            adminName: ctx.user?.clerkUserId || "System",
-            timestamp: new Date(),
-            ipAddress:
-              ctx.headers.get("x-forwarded-for") || ctx.headers.get("x-real-ip") || "unknown",
-          },
+        await logAdminAction(ctx.db, {
+          ...optionAudit(ctx, option),
+          action: "DIPLOMATIC_OPTION_DELETED",
+          changes: { isActive: false },
         });
 
         return {
@@ -476,23 +464,21 @@ export const adminWorldEventsRouter = createTRPCRouter({
         );
       }
 
-      await ctx.db.adminAuditLog.create({
-        data: {
-          action: "CREATE_WORLD_EVENT",
-          targetType: "world_event",
-          targetId: event.id,
-          targetName: event.name,
-          changes: JSON.stringify({
-            eventId: event.id,
-            name: input.name,
-            type: input.type,
-            severity: input.severity,
-            affectedCountries: affectedCountryIds.length,
-          }),
-          adminId: userId,
-          adminName: "Admin",
-          timestamp: new Date(),
+      await logAdminAction(ctx.db, {
+        action: "CREATE_WORLD_EVENT",
+        targetType: "world_event",
+        targetId: event.id,
+        targetName: event.name,
+        changes: {
+          eventId: event.id,
+          name: input.name,
+          type: input.type,
+          severity: input.severity,
+          affectedCountries: affectedCountryIds.length,
         },
+        adminId: userId,
+        adminName: "Admin",
+        timestamp: new Date(),
       });
 
       return event;

@@ -109,52 +109,30 @@ export const adminSystemRouter = createTRPCRouter({
       "minGrowthFloor",
     ];
 
-    try {
-      const m = await readConfigKeys(ctx.db, ALL_CONFIG_KEYS);
+    // A failed read is an error, not the defaults: the settings card would save them over the live values.
+    const m = await readConfigKeys(ctx.db, ALL_CONFIG_KEYS);
 
-      return {
-        globalGrowthFactor: parseFloat(
-          m.globalGrowthFactor || CONFIG_CONSTANTS.GLOBAL_GROWTH_FACTOR.toString()
-        ),
-        autoUpdate: m.autoUpdate !== undefined ? m.autoUpdate === "true" : true,
-        botSyncEnabled: m.botSyncEnabled !== undefined ? m.botSyncEnabled === "true" : true,
-        timeMultiplier: parseFloat(m.timeMultiplier || "2.0"),
-        baseInflationRate: parseFloat(m.baseInflationRate || "0.02"),
-        tierGrowthModifiers: {
-          Impoverished: parseFloat(m.tierGrowthModifier_Impoverished || "1.0"),
-          Developing: parseFloat(m.tierGrowthModifier_Developing || "1.0"),
-          Developed: parseFloat(m.tierGrowthModifier_Developed || "1.0"),
-          Healthy: parseFloat(m.tierGrowthModifier_Healthy || "1.0"),
-          Strong: parseFloat(m.tierGrowthModifier_Strong || "1.0"),
-          "Very Strong": parseFloat(m.tierGrowthModifier_VeryStrong || "1.0"),
-          Extravagant: parseFloat(m.tierGrowthModifier_Extravagant || "1.0"),
-        },
-        diminishingReturnsThreshold: parseFloat(m.diminishingReturnsThreshold || "60000"),
-        diminishingReturnsFactor: parseFloat(m.diminishingReturnsFactor || "0.5"),
-        minGrowthFloor: parseFloat(m.minGrowthFloor || "-0.1"),
-      };
-    } catch (error) {
-      console.error("Failed to get config:", error);
-      return {
-        globalGrowthFactor: CONFIG_CONSTANTS.GLOBAL_GROWTH_FACTOR,
-        autoUpdate: true,
-        botSyncEnabled: true,
-        timeMultiplier: 2.0,
-        baseInflationRate: 0.02,
-        tierGrowthModifiers: {
-          Impoverished: 1.0,
-          Developing: 1.0,
-          Developed: 1.0,
-          Healthy: 1.0,
-          Strong: 1.0,
-          "Very Strong": 1.0,
-          Extravagant: 1.0,
-        },
-        diminishingReturnsThreshold: 60000,
-        diminishingReturnsFactor: 0.5,
-        minGrowthFloor: -0.1,
-      };
-    }
+    return {
+      globalGrowthFactor: parseFloat(
+        m.globalGrowthFactor || CONFIG_CONSTANTS.GLOBAL_GROWTH_FACTOR.toString()
+      ),
+      autoUpdate: m.autoUpdate !== undefined ? m.autoUpdate === "true" : true,
+      botSyncEnabled: m.botSyncEnabled !== undefined ? m.botSyncEnabled === "true" : true,
+      timeMultiplier: parseFloat(m.timeMultiplier || "2.0"),
+      baseInflationRate: parseFloat(m.baseInflationRate || "0.02"),
+      tierGrowthModifiers: {
+        Impoverished: parseFloat(m.tierGrowthModifier_Impoverished || "1.0"),
+        Developing: parseFloat(m.tierGrowthModifier_Developing || "1.0"),
+        Developed: parseFloat(m.tierGrowthModifier_Developed || "1.0"),
+        Healthy: parseFloat(m.tierGrowthModifier_Healthy || "1.0"),
+        Strong: parseFloat(m.tierGrowthModifier_Strong || "1.0"),
+        "Very Strong": parseFloat(m.tierGrowthModifier_VeryStrong || "1.0"),
+        Extravagant: parseFloat(m.tierGrowthModifier_Extravagant || "1.0"),
+      },
+      diminishingReturnsThreshold: parseFloat(m.diminishingReturnsThreshold || "60000"),
+      diminishingReturnsFactor: parseFloat(m.diminishingReturnsFactor || "0.5"),
+      minGrowthFloor: parseFloat(m.minGrowthFloor || "-0.1"),
+    };
   }),
 
   // Save system configuration (all economic control parameters)

@@ -24,6 +24,11 @@ import {
   type PersonalityFormData,
   ARCHETYPES,
 } from "./_components/NPCPersonalityFormDialog";
+import {
+  emptyPersonalityForm,
+  personalityToForm,
+  traitsToSave,
+} from "./_components/personality-form";
 import { NPCPersonalityAssignDialog } from "./_components/NPCPersonalityAssignDialog";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
@@ -47,28 +52,9 @@ export function NPCPersonalitiesPanel() {
   const [showActiveOnly, setShowActiveOnly] = useState(true);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingPersonality, setEditingPersonality] = useState<any | null>(null);
-  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [assigningPersonality, setAssigningPersonality] = useState<any | null>(null);
-  const [assignCountryId, setAssignCountryId] = useState("");
-  const [assignReason, setAssignReason] = useState("");
-
-  const [formData, setFormData] = useState<PersonalityFormData>({
-    name: "",
-    archetype: "pragmatic_realist",
-    historicalBasis: "",
-    historicalContext: "",
-    isActive: true,
-    traits: {
-      assertiveness: 50,
-      cooperativeness: 50,
-      militarism: 50,
-      culturalOpenness: 50,
-      economicFocus: 50,
-      diplomaticTendency: 50,
-      riskTolerance: 50,
-      ideologicalRigidity: 50,
-    },
-  });
+  const [assignment, setAssignment] = useState({ countryId: "", reason: "" });
+  const [formData, setFormData] = useState<PersonalityFormData>(emptyPersonalityForm);
 
   // Queries
   const {
@@ -117,35 +103,15 @@ export function NPCPersonalitiesPanel() {
   const assignMutation = api.npcPersonalities.assignPersonalityToCountry.useMutation({
     onSuccess: () => {
       notify.success("Success", "Personality assigned to country successfully");
-      setIsAssignDialogOpen(false);
       setAssigningPersonality(null);
-      setAssignCountryId("");
-      setAssignReason("");
+      setAssignment({ countryId: "", reason: "" });
     },
     onError: (error) => {
       notify.error("Error", error.message || "Failed to assign personality");
     },
   });
 
-  const resetForm = () => {
-    setFormData({
-      name: "",
-      archetype: "pragmatic_realist",
-      historicalBasis: "",
-      historicalContext: "",
-      isActive: true,
-      traits: {
-        assertiveness: 50,
-        cooperativeness: 50,
-        militarism: 50,
-        culturalOpenness: 50,
-        economicFocus: 50,
-        diplomaticTendency: 50,
-        riskTolerance: 50,
-        ideologicalRigidity: 50,
-      },
-    });
-  };
+  const resetForm = () => setFormData(emptyPersonalityForm);
 
   const handleCreate = () => {
     if (!formData.name.trim()) {
@@ -156,16 +122,7 @@ export function NPCPersonalitiesPanel() {
     createMutation.mutate({
       name: formData.name,
       archetype: formData.archetype as any,
-      traits: {
-        assertiveness: formData.traits.assertiveness,
-        cooperativeness: formData.traits.cooperativeness,
-        militarism: formData.traits.militarism,
-        culturalOpenness: formData.traits.culturalOpenness,
-        economicFocus: formData.traits.economicFocus,
-        riskTolerance: formData.traits.riskTolerance,
-        ideologicalRigidity: formData.traits.ideologicalRigidity,
-        isolationism: 100 - formData.traits.diplomaticTendency,
-      },
+      traits: traitsToSave(formData.traits),
       traitDescriptions: {},
       culturalProfile: {
         formality: 50,
@@ -189,16 +146,7 @@ export function NPCPersonalitiesPanel() {
     updateMutation.mutate({
       id: editingPersonality.id,
       name: formData.name,
-      traits: {
-        assertiveness: formData.traits.assertiveness,
-        cooperativeness: formData.traits.cooperativeness,
-        militarism: formData.traits.militarism,
-        culturalOpenness: formData.traits.culturalOpenness,
-        economicFocus: formData.traits.economicFocus,
-        riskTolerance: formData.traits.riskTolerance,
-        ideologicalRigidity: formData.traits.ideologicalRigidity,
-        isolationism: 100 - formData.traits.diplomaticTendency,
-      },
+      traits: traitsToSave(formData.traits),
       historicalBasis: formData.historicalBasis,
       historicalContext: formData.historicalContext,
     });
@@ -206,42 +154,14 @@ export function NPCPersonalitiesPanel() {
 
   const handleEdit = (personality: any) => {
     setEditingPersonality(personality);
-    setFormData({
-      name: personality.name,
-      archetype: personality.archetype,
-      historicalBasis: personality.historicalBasis || "",
-      historicalContext: personality.historicalContext || "",
-      isActive: personality.isActive,
-      traits: {
-        assertiveness: personality.traits?.assertiveness ?? 50,
-        cooperativeness: personality.traits?.cooperativeness ?? 50,
-        militarism: personality.traits?.militarism ?? 50,
-        culturalOpenness: personality.traits?.culturalOpenness ?? 50,
-        economicFocus: personality.traits?.economicFocus ?? 50,
-        diplomaticTendency: 100 - (personality.traits?.isolationism ?? 50),
-        riskTolerance: personality.traits?.riskTolerance ?? 50,
-        ideologicalRigidity: personality.traits?.ideologicalRigidity ?? 50,
-      },
-    });
+    setFormData(personalityToForm(personality));
   };
 
   const handleClone = (personality: any) => {
     setFormData({
+      ...personalityToForm(personality),
       name: `${personality.name} (Clone)`,
-      archetype: personality.archetype,
-      historicalBasis: personality.historicalBasis || "",
-      historicalContext: personality.historicalContext || "",
       isActive: true,
-      traits: {
-        assertiveness: personality.traits?.assertiveness ?? 50,
-        cooperativeness: personality.traits?.cooperativeness ?? 50,
-        militarism: personality.traits?.militarism ?? 50,
-        culturalOpenness: personality.traits?.culturalOpenness ?? 50,
-        economicFocus: personality.traits?.economicFocus ?? 50,
-        diplomaticTendency: 100 - (personality.traits?.isolationism ?? 50),
-        riskTolerance: personality.traits?.riskTolerance ?? 50,
-        ideologicalRigidity: personality.traits?.ideologicalRigidity ?? 50,
-      },
     });
     setIsAddDialogOpen(true);
   };
@@ -422,11 +342,7 @@ export function NPCPersonalitiesPanel() {
                           variant="ghost"
                           size="icon-sm"
                           aria-label="Assign to country"
-                          onClick={() => {
-                            setAssigningPersonality(p);
-                            setIsAssignDialogOpen(true);
-                          }}
-
+                          onClick={() => setAssigningPersonality(p)}
                           title="Assign to country"
                         >
                           <Globe className="h-3.5 w-3.5" />
@@ -460,23 +376,20 @@ export function NPCPersonalitiesPanel() {
         />
       )}
 
-      {isAssignDialogOpen && (
+      {assigningPersonality && (
         <NPCPersonalityAssignDialog
-          isOpen={isAssignDialogOpen}
+          isOpen
           personality={assigningPersonality}
-          countryId={assignCountryId}
-          setCountryId={setAssignCountryId}
-          reason={assignReason}
-          setReason={setAssignReason}
-          onClose={() => {
-            setIsAssignDialogOpen(false);
-            setAssigningPersonality(null);
-          }}
+          countryId={assignment.countryId}
+          setCountryId={(countryId) => setAssignment((prev) => ({ ...prev, countryId }))}
+          reason={assignment.reason}
+          setReason={(reason) => setAssignment((prev) => ({ ...prev, reason }))}
+          onClose={() => setAssigningPersonality(null)}
           onAssign={() =>
             assignMutation.mutate({
-              countryId: assignCountryId.trim(),
+              countryId: assignment.countryId.trim(),
               personalityId: assigningPersonality.id,
-              reason: assignReason || undefined,
+              reason: assignment.reason || undefined,
             })
           }
           isPending={assignMutation.isPending}

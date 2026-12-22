@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { invalidateCache, globalCache } from "~/lib/cache";
+import { adminStamp, logAdminAction } from "~/server/shared/admin-audit";
 import { readConfigKeys, writeConfigKeys } from "~/server/shared/config-kv";
 import {
   adminAssignNation,
@@ -23,27 +24,6 @@ function forumTrpcError(error: Error): never {
   if (error instanceof ForumError)
     throw new TRPCError({ code: error.code, message: error.message });
   throw error;
-}
-
-/** The audit row for an old forum account change (adminProcedure also logs the call itself). */
-function forumAuditRow(
-  ctx: { user: { id: string; clerkUserId: string } },
-  action: string,
-  userId: string,
-  changes: object
-) {
-  return {
-    data: {
-      action,
-      targetType: "user",
-      targetId: userId,
-      targetName: userId,
-      changes: JSON.stringify(changes),
-      adminId: ctx.user.id,
-      adminName: ctx.user.clerkUserId,
-      timestamp: new Date(),
-    },
-  };
 }
 
 export const adminUsersRouter = createTRPCRouter({
@@ -324,12 +304,17 @@ export const adminUsersRouter = createTRPCRouter({
         xenforoUserId: input.xenforoUserId,
         username: input.forumUsername,
       }).catch(forumTrpcError);
-      await ctx.db.adminAuditLog.create(
-        forumAuditRow(ctx, "FORUM_ACCOUNT_LINKED", input.userId, {
+      await logAdminAction(ctx.db, {
+        ...adminStamp(ctx),
+        action: "FORUM_ACCOUNT_LINKED",
+        targetType: "user",
+        targetId: input.userId,
+        targetName: input.userId,
+        changes: {
           xenforoUserId: input.xenforoUserId,
           ...result,
-        })
-      );
+        },
+      });
       await globalCache.delete(`user_profile:${input.userId}`);
       return result;
     }),
@@ -339,9 +324,14 @@ export const adminUsersRouter = createTRPCRouter({
     .input(z.object({ userId: z.string().min(1).max(191) }))
     .mutation(async ({ ctx, input }) => {
       const result = await unlinkOldForumAccount(ctx.db, input.userId).catch(forumTrpcError);
-      await ctx.db.adminAuditLog.create(
-        forumAuditRow(ctx, "FORUM_ACCOUNT_UNLINKED", input.userId, result)
-      );
+      await logAdminAction(ctx.db, {
+        ...adminStamp(ctx),
+        action: "FORUM_ACCOUNT_UNLINKED",
+        targetType: "user",
+        targetId: input.userId,
+        targetName: input.userId,
+        changes: result,
+      });
       await globalCache.delete(`user_profile:${input.userId}`);
       return result;
     }),

@@ -4,16 +4,9 @@
 import { useState } from "react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
+import { SearchField } from "~/components/ui/search-field";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { Input } from "~/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +16,6 @@ import {
 } from "~/components/ui/dialog";
 import {
   Shield,
-  Search,
   Sparks as Sparkles,
   Group as Users,
   EditPencil,
@@ -38,6 +30,7 @@ import { PageHeader } from "~/components/shell/PageHeader";
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Card } from "~/components/ui/card";
+import { ValueSelect } from "~/components/ui/value-select";
 import { RoleEditorDialog, type EditableRole } from "./RoleEditorDialog";
 import { InviteUserDialog } from "./InviteUserDialog";
 
@@ -211,15 +204,13 @@ export function UserRolesPanel() {
             </div>
 
             {/* Role search */}
-            <div className="relative max-w-sm">
-              <Search className="text-label-secondary absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
-              <Input
-                placeholder="Filter roles..."
-                value={roleSearchTerm}
-                onChange={(e) => setRoleSearchTerm(e.target.value)}
-                className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-              />
-            </div>
+            <SearchField
+              size="sm"
+              placeholder="Filter roles..."
+              value={roleSearchTerm}
+              onValueChange={setRoleSearchTerm}
+              containerClassName="max-w-sm"
+            />
 
             {/* Role cards */}
             <div className="space-y-3">
@@ -364,32 +355,29 @@ export function UserRolesPanel() {
 
             {/* Filter and Search Bar */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative max-w-sm flex-1">
-                <Search className="text-label-secondary absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
-                <Input
-                  placeholder="Search user ID, nation, or role..."
-                  value={userSearchTerm}
-                  onChange={(e) => setUserSearchTerm(e.target.value)}
-                  className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-                />
-              </div>
+              <SearchField
+                size="sm"
+                placeholder="Search user ID, nation, or role..."
+                value={userSearchTerm}
+                onValueChange={setUserSearchTerm}
+                containerClassName="max-w-sm flex-1"
+              />
 
               <div className="flex items-center gap-2">
                 <span className="text-label-secondary text-footnote">Filter by role:</span>
-                <Select value={userRoleFilter} onValueChange={setUserRoleFilter}>
-                  <SelectTrigger size="sm" className="w-44">
-                    <SelectValue placeholder="All roles" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All roles</SelectItem>
-                    <SelectItem value="unassigned">Unassigned (None)</SelectItem>
-                    {roles?.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>
-                        {r.displayName} (Level {r.level})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ValueSelect
+                  value={userRoleFilter}
+                  onValueChange={setUserRoleFilter}
+                  options={[
+                    ["all", "All roles"],
+                    ["unassigned", "Unassigned (None)"],
+                    ...(roles?.map((r) => [r.id, `${r.displayName} (Level ${r.level})`] as const) ??
+                      []),
+                  ]}
+                  size="sm"
+                  className="w-44"
+                  placeholder="All roles"
+                />
               </div>
             </div>
 
@@ -445,7 +433,7 @@ export function UserRolesPanel() {
 
                     <div className="flex items-center gap-3">
                       <span className="text-label-secondary text-footnote shrink-0">Role:</span>
-                      <Select
+                      <ValueSelect
                         value={user.role?.id || "none"}
                         onValueChange={(newRoleId) =>
                           assignUserRoleMutation.mutate({
@@ -456,21 +444,21 @@ export function UserRolesPanel() {
                         disabled={
                           assignUserRoleMutation.isPending || !ability.can("manage", "User")
                         }
-                      >
-                        <SelectTrigger size="sm" className="w-48">
-                          <SelectValue placeholder="Select role..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">
-                            <span className="text-label-tertiary">None (Unassigned)</span>
-                          </SelectItem>
-                          {roles?.map((r) => (
-                            <SelectItem key={r.id} value={r.id}>
-                              {r.displayName} (L{r.level})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        options={[
+                          [
+                            "none",
+                            <span key="none" className="text-label-tertiary">
+                              None (Unassigned)
+                            </span>,
+                          ],
+                          ...(roles?.map(
+                            (r) => [r.id, `${r.displayName} (L${r.level})`] as const
+                          ) ?? []),
+                        ]}
+                        size="sm"
+                        className="w-48"
+                        placeholder="Select role..."
+                      />
                     </div>
                   </div>
                 ))
@@ -482,15 +470,13 @@ export function UserRolesPanel() {
         {/* TAB 3: ACCOUNT ELEVATION / MEMBERSHIP TIERS */}
         <TabsContent value="memberships" className="mt-4 space-y-4 focus-visible:outline-none">
           <div className="flex items-center justify-between">
-            <div className="relative max-w-sm flex-1">
-              <Search className="text-label-secondary absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
-              <Input
-                placeholder="Search accounts..."
-                value={userSearchTerm}
-                onChange={(e) => setUserSearchTerm(e.target.value)}
-                className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-              />
-            </div>
+            <SearchField
+              size="sm"
+              placeholder="Search accounts..."
+              value={userSearchTerm}
+              onValueChange={setUserSearchTerm}
+              containerClassName="max-w-sm flex-1"
+            />
           </div>
 
           <div className="space-y-2">

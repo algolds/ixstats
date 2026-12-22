@@ -6,8 +6,8 @@ import {
   AnalyticsSkeleton,
   DistributionPieCard,
   HorizontalBarCard,
-  StatTiles,
 } from "../../_components/UsageAnalytics";
+import { StatTiles } from "../../_components/StatTiles";
 
 const COLORS = [
   "var(--color-chart-1)",

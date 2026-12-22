@@ -13,13 +13,7 @@ import { useNotify } from "~/hooks/useNotify";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { StepIndicator } from "~/components/ui/step-indicator";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { ValueSelect } from "~/components/ui/value-select";
 import type { MapImportApplyInput, MapImportOptionsInput } from "~/lib/maps/import/options";
 import type { RegionMappingPlan } from "~/lib/maps/import/mapping";
 import { MAX_MAP_IMPORT_BYTES } from "~/lib/maps/import/options";
@@ -167,18 +161,13 @@ export function RealmMapImportWizard({ realmId: fixedRealmId, initialJobId = nul
       {!fixedRealmId && shownStep === "upload" && (
         <div className="flex flex-wrap items-center gap-3">
           <Label>Realm</Label>
-          <Select value={chosenRealm} onValueChange={setChosenRealm}>
-            <SelectTrigger className="w-56">
-              <SelectValue placeholder="Choose the realm" />
-            </SelectTrigger>
-            <SelectContent>
-              {realms?.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ValueSelect
+            value={chosenRealm}
+            onValueChange={setChosenRealm}
+            options={realms?.map((r) => [r.id, r.name] as const) ?? []}
+            className="w-56"
+            placeholder="Choose the realm"
+          />
         </div>
       )}
       {context.error && <p className="text-destructive text-footnote">{context.error.message}</p>}

@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { isSystemOwner } from "~/lib/auth";
 import { globalCache } from "~/lib/cache";
 import type { PrismaClient } from "@prisma/client";
+import { adminStamp, logAdminAction } from "~/server/shared/admin-audit";
 
 /** Lower level = more privilege. A non-owner may act only on levels strictly below (numerically above) their own. */
 function assertOutranks(isOwner: boolean, callerLevel: number, targetLevel: number, what: string) {
@@ -189,21 +190,17 @@ export const rolesRouter = createTRPCRouter({
         return created;
       });
 
-      await ctx.db.adminAuditLog.create({
-        data: {
-          action: "ROLE_CREATED",
-          targetType: "role",
-          targetId: role.id,
-          targetName: role.name,
-          changes: JSON.stringify({
-            name: input.name,
-            displayName: input.displayName,
-            level: input.level,
-            permissionsCount: input.permissionIds.length,
-          }),
-          adminId: ctx.user.id,
-          adminName: ctx.user.clerkUserId,
-          timestamp: new Date(),
+      await logAdminAction(ctx.db, {
+        ...adminStamp(ctx),
+        action: "ROLE_CREATED",
+        targetType: "role",
+        targetId: role.id,
+        targetName: role.name,
+        changes: {
+          name: input.name,
+          displayName: input.displayName,
+          level: input.level,
+          permissionsCount: input.permissionIds.length,
         },
       });
 
@@ -299,17 +296,13 @@ export const rolesRouter = createTRPCRouter({
         }
       });
 
-      await ctx.db.adminAuditLog.create({
-        data: {
-          action: "ROLE_UPDATED",
-          targetType: "role",
-          targetId: role.id,
-          targetName: role.name,
-          changes: JSON.stringify(input),
-          adminId: ctx.user.id,
-          adminName: ctx.user.clerkUserId,
-          timestamp: new Date(),
-        },
+      await logAdminAction(ctx.db, {
+        ...adminStamp(ctx),
+        action: "ROLE_UPDATED",
+        targetType: "role",
+        targetId: role.id,
+        targetName: role.name,
+        changes: input,
       });
 
       return { success: true };
@@ -359,17 +352,13 @@ export const rolesRouter = createTRPCRouter({
         where: { id: input.roleId },
       });
 
-      await ctx.db.adminAuditLog.create({
-        data: {
-          action: "ROLE_DELETED",
-          targetType: "role",
-          targetId: role.id,
-          targetName: role.name,
-          changes: JSON.stringify({ roleName: role.name, level: role.level }),
-          adminId: ctx.user.id,
-          adminName: ctx.user.clerkUserId,
-          timestamp: new Date(),
-        },
+      await logAdminAction(ctx.db, {
+        ...adminStamp(ctx),
+        action: "ROLE_DELETED",
+        targetType: "role",
+        targetId: role.id,
+        targetName: role.name,
+        changes: { roleName: role.name, level: role.level },
       });
 
       return { success: true };
@@ -446,20 +435,16 @@ export const rolesRouter = createTRPCRouter({
 
       await globalCache.delete(`user_profile:${input.clerkUserId}`);
 
-      await ctx.db.adminAuditLog.create({
-        data: {
-          action: "USER_ROLE_ASSIGNED",
-          targetType: "user",
-          targetId: targetUser.id,
-          targetName: targetUser.clerkUserId,
-          changes: JSON.stringify({
-            previousRoleId: targetUser.roleId,
-            newRoleId: targetRole?.id ?? null,
-            newRoleName: targetRole?.name ?? null,
-          }),
-          adminId: ctx.user.id,
-          adminName: ctx.user.clerkUserId,
-          timestamp: new Date(),
+      await logAdminAction(ctx.db, {
+        ...adminStamp(ctx),
+        action: "USER_ROLE_ASSIGNED",
+        targetType: "user",
+        targetId: targetUser.id,
+        targetName: targetUser.clerkUserId,
+        changes: {
+          previousRoleId: targetUser.roleId,
+          newRoleId: targetRole?.id ?? null,
+          newRoleName: targetRole?.name ?? null,
         },
       });
 

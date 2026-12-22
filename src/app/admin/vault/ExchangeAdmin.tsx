@@ -9,14 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { EmptyState } from "~/components/ui/empty-state";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
+import { ValueSelect } from "~/components/ui/value-select";
 
 const CONFIG_FIELDS = [
   { key: "charterFee", label: "Company charter fee (₷)", step: "1" },
@@ -158,16 +152,12 @@ function SectorDmForm() {
   });
   const setMod = api.exchange.adminSetSectorDmModifier.useMutation({
     onSuccess: (r) => {
-      notify.success(
-        "Sector modifier saved",
-        `${r.label} in ${r.realmId} set to ${r.dmModifier}`
-      );
+      notify.success("Sector modifier saved", `${r.label} in ${r.realmId} set to ${r.dmModifier}`);
     },
     onError: (e) => notify.error("Could not set modifier", e.message),
   });
   const val = Number(dmState.value);
-  const valid =
-    Boolean(dmState.realmId.trim()) && Number.isFinite(val) && val >= -0.5 && val <= 2;
+  const valid = Boolean(dmState.realmId.trim()) && Number.isFinite(val) && val >= -0.5 && val <= 2;
 
   return (
     <form
@@ -192,20 +182,19 @@ function SectorDmForm() {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="exchange-dm-sector">Sector</Label>
-        <Select
+        <ValueSelect
           value={dmState.sectorKey}
           onValueChange={(v) => setDmState({ ...dmState, sectorKey: v as SectorKey })}
-        >
-          <SelectTrigger id="exchange-dm-sector" size="sm" aria-label="Sector">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="agriculture">Agriculture</SelectItem>
-            <SelectItem value="industry">Industry</SelectItem>
-            <SelectItem value="services">Services</SelectItem>
-            <SelectItem value="government">Government</SelectItem>
-          </SelectContent>
-        </Select>
+          options={[
+            ["agriculture", "Agriculture"],
+            ["industry", "Industry"],
+            ["services", "Services"],
+            ["government", "Government"],
+          ]}
+          id="exchange-dm-sector"
+          size="sm"
+          aria-label="Sector"
+        />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="exchange-dm-value">Modifier (-0.5 to 2.0)</Label>

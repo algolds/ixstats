@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { SearchField } from "~/components/ui/search-field";
 import { Card, CardContent } from "~/components/ui/card";
 import { Badge } from "~/components/ui/badge";
 import { Switch } from "~/components/ui/switch";
@@ -15,7 +15,6 @@ import {
   CATEGORY_ORDER,
 } from "~/lib/notifications/events-registry";
 import {
-  Search,
   Undo as RotateCcw,
   Filter,
   Activity,
@@ -229,15 +228,11 @@ export function EventsRegistryPanel() {
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-[200px] flex-1">
                   <label className="text-label-secondary text-caption mb-1 block">Search</label>
-                  <div className="relative">
-                    <Search className="text-label-secondary absolute top-2 left-2 h-4 w-4" />
-                    <Input
-                      placeholder="Search events..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      className="pl-8"
-                    />
-                  </div>
+                  <SearchField
+                    placeholder="Search events..."
+                    value={search}
+                    onValueChange={setSearch}
+                  />
                 </div>
 
                 <div className="w-[160px]">

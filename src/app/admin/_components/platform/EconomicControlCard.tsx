@@ -16,28 +16,16 @@ import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
 import { Slider } from "~/components/ui/slider";
 import { Separator } from "~/components/ui/separator";
+import { Skeleton } from "~/components/ui/skeleton";
+import { useNotify } from "~/hooks/useNotify";
+import { api, type RouterOutputs } from "~/trpc/react";
 
-interface EconomicControlCardProps {
-  globalGrowthFactor: number;
-  autoUpdate: boolean;
-  botSyncEnabled: boolean;
-  onGlobalGrowthFactorChange: (value: number) => void;
-  onAutoUpdateChange: (value: boolean) => void;
-  onBotSyncEnabledChange: (value: boolean) => void;
-  onForceCalculation: () => void;
-  calculationPending: boolean;
-  // New economic control parameters
-  baseInflationRate: number;
-  onBaseInflationRateChange: (value: number) => void;
-  tierGrowthModifiers: Record<string, number>;
-  onTierGrowthModifierChange: (tier: string, value: number) => void;
-  diminishingReturnsThreshold: number;
-  onDiminishingReturnsThresholdChange: (value: number) => void;
-  diminishingReturnsFactor: number;
-  onDiminishingReturnsFactorChange: (value: number) => void;
-  minGrowthFloor: number;
-  onMinGrowthFloorChange: (value: number) => void;
-}
+type AdminConfig = RouterOutputs["admin"]["getConfig"];
+type Tier = keyof AdminConfig["tierGrowthModifiers"];
+/** The settings one slider moves. */
+type NumberSetting = {
+  [K in keyof AdminConfig]: AdminConfig[K] extends number ? K : never;
+}[keyof AdminConfig];
 
 const GROWTH_PRESETS = [
   { label: "Recession", value: 0.98, color: "text-red" },
@@ -46,7 +34,7 @@ const GROWTH_PRESETS = [
   { label: "Boom", value: 1.08, color: "text-blue" },
 ];
 
-const TIER_INFO = [
+const TIER_INFO: { tier: Tier; range: string; maxGrowth: string }[] = [
   { tier: "Impoverished", range: "$0-$9,999", maxGrowth: "10%" },
   { tier: "Developing", range: "$10k-$24.9k", maxGrowth: "7.5%" },
   { tier: "Developed", range: "$25k-$34.9k", maxGrowth: "5%" },
@@ -56,29 +44,110 @@ const TIER_INFO = [
   { tier: "Extravagant", range: "$65k+", maxGrowth: "0.5%" },
 ];
 
-export function EconomicControlCard({
-  globalGrowthFactor,
-  autoUpdate,
-  botSyncEnabled,
-  onGlobalGrowthFactorChange,
-  onAutoUpdateChange,
-  onBotSyncEnabledChange,
-  onForceCalculation,
-  calculationPending,
-  baseInflationRate,
-  onBaseInflationRateChange,
-  tierGrowthModifiers,
-  onTierGrowthModifierChange,
-  diminishingReturnsThreshold,
-  onDiminishingReturnsThresholdChange,
-  diminishingReturnsFactor,
-  onDiminishingReturnsFactorChange,
-  minGrowthFloor,
-  onMinGrowthFloorChange,
-}: EconomicControlCardProps) {
+const usd = (value: number) => `$${(value / 1000).toFixed(0)}k`;
+const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+interface SettingSliderProps {
+  label: string;
+  /** The value as the badge shows it. */
+  text: string;
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  step: number;
+  /** Labels spread under the track. */
+  marks?: string[];
+}
+
+function SettingSlider({ label, text, marks = [], value, onChange, ...range }: SettingSliderProps) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <Label className="text-label text-caption">{label}</Label>
+        <Badge variant="secondary" className="rounded-full px-3 py-0.5 tabular-nums">
+          {text}
+        </Badge>
+      </div>
+      <Slider
+        aria-label={label}
+        value={[value]}
+        onValueChange={([v]) => v !== undefined && onChange(v)}
+        {...range}
+        className="cursor-grab py-1 active:cursor-grabbing"
+      />
+      {marks.length > 0 && (
+        <div className="text-label-secondary text-caption flex justify-between">
+          {marks.map((mark) => (
+            <span key={mark}>{mark}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SWITCHES = [
+  {
+    key: "autoUpdate",
+    label: "Auto calculations",
+    hint: "Enable automatic economic calculations",
+  },
+  {
+    key: "botSyncEnabled",
+    label: "Discord bot sync",
+    hint: "Enable time synchronization with Discord bot",
+  },
+] as const;
+
+/** The engine's economic settings. Nothing changes until Save; the engine reads them at its next calculation. */
+export function EconomicControlCard() {
+  const notify = useNotify();
+  const utils = api.useUtils();
+  const { data: saved, error } = api.admin.getConfig.useQuery();
+  // Only the settings changed here, so a save can never put a default over a live value
+  const [draft, setDraft] = useState<Partial<AdminConfig>>({});
   const [showTierModifiers, setShowTierModifiers] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const growthPercent = ((globalGrowthFactor - 1) * 100).toFixed(2);
+  const saveConfig = api.admin.saveConfig.useMutation({
+    onSuccess: async () => {
+      await utils.admin.getConfig.invalidate();
+      setDraft({});
+      notify.success("Economic settings saved", "They apply from the next calculation.");
+    },
+    onError: (e) => notify.error("Economic settings not saved", e.message),
+  });
+  const recalculate = api.admin.forceRecalculation.useMutation({
+    onSuccess: async () => {
+      notify.success("Recalculation finished");
+      await Promise.all([
+        utils.admin.getSystemStatus.invalidate(),
+        utils.admin.getCalculationLogs.invalidate(),
+      ]);
+    },
+    onError: (e) => notify.error("Recalculation failed", e.message),
+  });
+
+  if (!saved) {
+    return error ? (
+      <Card className="text-label-secondary text-footnote p-6">
+        Economic settings could not be loaded: {error.message}
+      </Card>
+    ) : (
+      <Skeleton className="rounded-card h-96 w-full" aria-label="Loading economic settings" />
+    );
+  }
+
+  const config = { ...saved, ...draft };
+  const change = (patch: Partial<AdminConfig>) => setDraft((prev) => ({ ...prev, ...patch }));
+  const setting = (key: NumberSetting) => ({
+    value: config[key],
+    onChange: (value: number) => change({ [key]: value }),
+  });
+  const changeTier = (tier: Tier, value: number) =>
+    change({ tierGrowthModifiers: { ...config.tierGrowthModifiers, [tier]: value } });
+  const hasChanges = Object.keys(draft).length > 0;
+  const growthPercent = ((config.globalGrowthFactor - 1) * 100).toFixed(2);
 
   return (
     <Card className="flex flex-col gap-6 py-6">
@@ -92,8 +161,8 @@ export function EconomicControlCard({
               Global economic controls
             </CardTitle>
             <CardDescription className="text-footnote">
-              Growth factor, inflation, tier modifiers, and diminishing returns. Changes apply on
-              next calculation cycle.
+              Growth factor, inflation, tier modifiers, and diminishing returns. Saved changes apply
+              on the next calculation cycle.
             </CardDescription>
           </div>
           <div className="border-separator bg-surface rounded-control flex shrink-0 items-center gap-2 border px-3 py-2">
@@ -113,35 +182,24 @@ export function EconomicControlCard({
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Label className="text-label text-caption">Global growth factor</Label>
-            <Badge variant="secondary" className="rounded-full px-3 py-0.5 tabular-nums">
-              {globalGrowthFactor.toFixed(4)} ({growthPercent}%)
-            </Badge>
-          </div>
-          <Slider
-            value={[globalGrowthFactor]}
-            onValueChange={([v]) => v !== undefined && onGlobalGrowthFactorChange(v)}
+          <SettingSlider
+            label="Global growth factor"
+            text={`${config.globalGrowthFactor.toFixed(4)} (${growthPercent}%)`}
+            {...setting("globalGrowthFactor")}
             min={0.5}
             max={2.0}
             step={0.001}
-            className="cursor-grab py-1 active:cursor-grabbing"
+            marks={["-50%", "0%", "+3.21%", "+100%"]}
           />
-          <div className="text-label-secondary text-caption flex justify-between">
-            <span>-50%</span>
-            <span>0%</span>
-            <span>+3.21%</span>
-            <span>+100%</span>
-          </div>
           <div className="flex flex-wrap gap-2">
             {GROWTH_PRESETS.map((preset) => {
-              const isActive = Math.abs(globalGrowthFactor - preset.value) < 0.001;
+              const isActive = Math.abs(config.globalGrowthFactor - preset.value) < 0.001;
               return (
                 <Button
                   key={preset.label}
                   variant={isActive ? "default" : "outline"}
                   size="sm"
-                  onClick={() => onGlobalGrowthFactorChange(preset.value)}
+                  onClick={() => change({ globalGrowthFactor: preset.value })}
                 >
                   <span className={isActive ? "" : preset.color}>{preset.label}</span>
                 </Button>
@@ -152,28 +210,15 @@ export function EconomicControlCard({
 
         <Separator className="border-separator" />
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Label className="text-label text-caption">Base inflation rate</Label>
-            <Badge variant="info" className="rounded-full px-3 py-0.5 tabular-nums">
-              {(baseInflationRate * 100).toFixed(1)}%
-            </Badge>
-          </div>
-          <Slider
-            value={[baseInflationRate]}
-            onValueChange={([v]) => v !== undefined && onBaseInflationRateChange(v)}
-            min={0}
-            max={0.1}
-            step={0.001}
-            className="cursor-grab py-1 active:cursor-grabbing"
-          />
-          <div className="text-label-secondary text-caption flex justify-between">
-            <span>0%</span>
-            <span>2% (default)</span>
-            <span>5%</span>
-            <span>10%</span>
-          </div>
-        </div>
+        <SettingSlider
+          label="Base inflation rate"
+          text={percent(config.baseInflationRate)}
+          {...setting("baseInflationRate")}
+          min={0}
+          max={0.1}
+          step={0.001}
+          marks={["0%", "2% (default)", "5%", "10%"]}
+        />
 
         {showAdvanced && (
           <div className="space-y-6 pt-1">
@@ -188,69 +233,36 @@ export function EconomicControlCard({
                 Countries above the GDP/capita threshold experience reduced growth rates.
               </p>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-label text-caption">Threshold</Label>
-                  <Badge variant="secondary" className="rounded-full px-3 py-0.5 tabular-nums">
-                    ${(diminishingReturnsThreshold / 1000).toFixed(0)}k
-                  </Badge>
-                </div>
-                <Slider
-                  value={[diminishingReturnsThreshold]}
-                  onValueChange={([v]) => v !== undefined && onDiminishingReturnsThresholdChange(v)}
-                  min={40000}
-                  max={100000}
-                  step={1000}
-                  className="cursor-grab py-1 active:cursor-grabbing"
-                />
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-label text-caption">Factor (strength)</Label>
-                  <Badge variant="secondary" className="rounded-full px-3 py-0.5 tabular-nums">
-                    {diminishingReturnsFactor.toFixed(2)}
-                  </Badge>
-                </div>
-                <Slider
-                  value={[diminishingReturnsFactor]}
-                  onValueChange={([v]) => v !== undefined && onDiminishingReturnsFactorChange(v)}
-                  min={0.1}
-                  max={1.0}
-                  step={0.01}
-                  className="cursor-grab py-1 active:cursor-grabbing"
-                />
-                <div className="text-label-secondary text-caption flex justify-between">
-                  <span>Weak (0.1)</span>
-                  <span>Default (0.5)</span>
-                  <span>Strong (1.0)</span>
-                </div>
-              </div>
+              <SettingSlider
+                label="Threshold"
+                text={usd(config.diminishingReturnsThreshold)}
+                {...setting("diminishingReturnsThreshold")}
+                min={40000}
+                max={100000}
+                step={1000}
+              />
+              <SettingSlider
+                label="Factor (strength)"
+                text={config.diminishingReturnsFactor.toFixed(2)}
+                {...setting("diminishingReturnsFactor")}
+                min={0.1}
+                max={1.0}
+                step={0.01}
+                marks={["Weak (0.1)", "Default (0.5)", "Strong (1.0)"]}
+              />
             </div>
 
             <Separator className="border-separator my-1" />
 
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-label text-caption">Minimum growth floor</Label>
-                <Badge variant="secondary" className="rounded-full px-3 py-0.5 tabular-nums">
-                  {(minGrowthFloor * 100).toFixed(1)}%
-                </Badge>
-              </div>
-              <Slider
-                value={[minGrowthFloor]}
-                onValueChange={([v]) => v !== undefined && onMinGrowthFloorChange(v)}
-                min={-0.2}
-                max={0}
-                step={0.005}
-                className="cursor-grab py-1 active:cursor-grabbing"
-              />
-              <div className="text-label-secondary text-caption flex justify-between">
-                <span>-20%</span>
-                <span>-10% (default)</span>
-                <span>0%</span>
-              </div>
-            </div>
+            <SettingSlider
+              label="Minimum growth floor"
+              text={percent(config.minGrowthFloor)}
+              {...setting("minGrowthFloor")}
+              min={-0.2}
+              max={0}
+              step={0.005}
+              marks={["-20%", "-10% (default)", "0%"]}
+            />
 
             <Separator className="border-separator my-1" />
 
@@ -263,7 +275,7 @@ export function EconomicControlCard({
                 aria-expanded={showTierModifiers}
                 className="group text-label-secondary hover:text-label text-subhead w-full justify-between px-2 text-left"
               >
-                Tier Growth Modifiers
+                Tier growth modifiers
                 {showTierModifiers ? (
                   <ChevronUp aria-hidden className="h-4 w-4" />
                 ) : (
@@ -278,30 +290,20 @@ export function EconomicControlCard({
                 <div className="border-separator bg-surface rounded-control space-y-4 border p-4">
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     {TIER_INFO.map(({ tier, range, maxGrowth }) => {
-                      const value = tierGrowthModifiers[tier] ?? 1.0;
+                      const value = config.tierGrowthModifiers[tier];
                       return (
                         <div
                           key={tier}
-                          className="border-separator bg-surface rounded-control space-y-2 border p-3"
+                          className="border-separator bg-surface rounded-control border p-3"
                         >
-                          <div className="text-caption flex items-center justify-between">
-                            <span className="text-label font-semibold">{tier}</span>
-                            <span className="text-label-secondary text-footnote">
-                              {range} | max {maxGrowth} |{" "}
-                              <span className="text-blue font-semibold tabular-nums">
-                                {value.toFixed(2)}x
-                              </span>
-                            </span>
-                          </div>
-                          <Slider
-                            value={[value]}
-                            onValueChange={([v]) =>
-                              v !== undefined && onTierGrowthModifierChange(tier, v)
-                            }
+                          <SettingSlider
+                            label={tier}
+                            text={`${range} | max ${maxGrowth} | ${value.toFixed(2)}x`}
+                            value={value}
+                            onChange={(v) => changeTier(tier, v)}
                             min={0.5}
                             max={2.0}
                             step={0.01}
-                            className="cursor-grab py-1 active:cursor-grabbing"
                           />
                         </div>
                       );
@@ -312,10 +314,20 @@ export function EconomicControlCard({
                     size="sm"
                     className="w-full"
                     onClick={() =>
-                      TIER_INFO.forEach(({ tier }) => onTierGrowthModifierChange(tier, 1.0))
+                      change({
+                        tierGrowthModifiers: {
+                          Impoverished: 1,
+                          Developing: 1,
+                          Developed: 1,
+                          Healthy: 1,
+                          Strong: 1,
+                          "Very Strong": 1,
+                          Extravagant: 1,
+                        },
+                      })
                     }
                   >
-                    Reset All to 1.0x
+                    Reset all to 1.0x
                   </Button>
                 </div>
               )}
@@ -327,47 +339,54 @@ export function EconomicControlCard({
 
         <div className="space-y-3">
           <h3 className="text-subhead text-label-secondary">Calculation automation</h3>
-          <div className="space-y-3">
-            <div className="border-separator bg-surface rounded-control flex items-center justify-between border p-3">
+          {SWITCHES.map(({ key, label, hint }) => (
+            <div
+              key={key}
+              className="border-separator bg-surface rounded-control flex items-center justify-between border p-3"
+            >
               <div className="space-y-0.5">
-                <Label htmlFor="auto-update" className="text-label text-caption">
-                  Auto calculations
+                <Label htmlFor={key} className="text-label text-caption">
+                  {label}
                 </Label>
-                <p className="text-label-secondary text-footnote">
-                  Enable automatic economic calculations
-                </p>
-              </div>
-              <Switch id="auto-update" checked={autoUpdate} onCheckedChange={onAutoUpdateChange} />
-            </div>
-
-            <div className="border-separator bg-surface rounded-control flex items-center justify-between border p-3">
-              <div className="space-y-0.5">
-                <Label htmlFor="bot-sync" className="text-label text-caption">
-                  Discord bot sync
-                </Label>
-                <p className="text-label-secondary text-footnote">
-                  Enable time synchronization with Discord bot
-                </p>
+                <p className="text-label-secondary text-footnote">{hint}</p>
               </div>
               <Switch
-                id="bot-sync"
-                checked={botSyncEnabled}
-                onCheckedChange={onBotSyncEnabledChange}
+                id={key}
+                checked={config[key]}
+                onCheckedChange={(checked) => change({ [key]: checked })}
               />
             </div>
-          </div>
+          ))}
         </div>
 
         <Separator className="border-separator" />
 
-        <Button onClick={onForceCalculation} disabled={calculationPending} className="h-10 w-full">
-          {calculationPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Zap className="mr-2 h-4 w-4 fill-current" />
-          )}
-          {calculationPending ? "Calculating..." : "Force Recalculation"}
-        </Button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button
+            onClick={() => saveConfig.mutate(config)}
+            disabled={!hasChanges || saveConfig.isPending}
+          >
+            {saveConfig.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save settings
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => recalculate.mutate()}
+            disabled={hasChanges || saveConfig.isPending || recalculate.isPending}
+          >
+            {recalculate.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Zap className="mr-2 h-4 w-4 fill-current" />
+            )}
+            {recalculate.isPending ? "Calculating..." : "Force recalculation"}
+          </Button>
+        </div>
+        {hasChanges && (
+          <p className="text-label-secondary text-footnote">
+            Unsaved changes. Save them before you recalculate.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

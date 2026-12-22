@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { createTRPCRouter, adminProcedure, publicProcedure } from "~/server/api/trpc";
+import { adminAuditTrail } from "~/server/shared/admin-audit";
 import { buildEquipmentCatalogSeed, buildManufacturerSeed } from "~/lib/military/catalog-seed";
 import {
   builtinEquipmentPresets,
@@ -84,8 +85,11 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
-/** Admin context the audited mutations run in. */
-type AdminCtx = { db: PrismaClient; auth?: { userId: string | null } | null };
+const { auditSuccess, auditedMutation } = adminAuditTrail(
+  "military_equipment",
+  "MILITARY_EQUIPMENT",
+  "MilitaryEquipment"
+);
 
 const parseJsonColumns = <T extends { specifications: string | null; capabilities: string | null }>(
   item: T
@@ -94,67 +98,6 @@ const parseJsonColumns = <T extends { specifications: string | null; capabilitie
   specifications: item.specifications ? JSON.parse(item.specifications) : null,
   capabilities: item.capabilities ? JSON.parse(item.capabilities) : null,
 });
-
-/** Records a successful admin action in the audit log and the server log. */
-async function auditSuccess(ctx: AdminCtx, action: string, details: object, logLine: string) {
-  await ctx.db.auditLog.create({
-    data: {
-      userId: ctx.auth!.userId,
-      action: `military_equipment.${action}`,
-      details: JSON.stringify(details),
-      success: true,
-      timestamp: new Date(),
-    },
-  });
-  console.log(`[MILITARY_EQUIPMENT] Admin ${ctx.auth!.userId} ${logLine}`);
-}
-
-/**
- * Runs an admin mutation; on failure it is logged, recorded in the audit log, and surfaced as
- * `failureMessage` (INTERNAL_SERVER_ERROR) unless `mapError` or `passThroughTrpc` says otherwise.
- */
-async function auditedMutation<T>(
-  ctx: AdminCtx,
-  opts: {
-    action: string;
-    label: string;
-    input: object;
-    failureMessage: string;
-    passThroughTrpc?: boolean;
-    mapError?: (error: unknown) => TRPCError | null;
-  },
-  run: () => Promise<T>
-): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    console.error(`[MILITARY_EQUIPMENT] Admin failed to ${opts.label}:`, error);
-    await ctx.db.auditLog
-      .create({
-        data: {
-          userId: ctx.auth!.userId,
-          action: `military_equipment.${opts.action}`,
-          details: JSON.stringify({ input: opts.input }),
-          success: false,
-          error: error instanceof Error ? error.message : "Unknown error",
-          timestamp: new Date(),
-        },
-      })
-      .catch((err: unknown) => {
-        console.error("[MilitaryEquipment] Background op failed:", (err as Error).message);
-      });
-
-    if (opts.passThroughTrpc && error instanceof TRPCError) throw error;
-    throw (
-      opts.mapError?.(error) ??
-      new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: opts.failureMessage,
-        cause: error,
-      })
-    );
-  }
-}
 
 /** Update fields that store an empty string as null. */
 const NULLABLE_TEXT_FIELDS = [

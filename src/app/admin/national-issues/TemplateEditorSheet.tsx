@@ -73,6 +73,37 @@ const DEFAULT_RESPONSE = `[
   }
 ]`;
 
+const NEW_TEMPLATE = {
+  slug: "",
+  title: "",
+  description: "",
+  longDescription: "",
+  domain: "economic" as (typeof DOMAINS)[number],
+  category: "governance" as (typeof CATEGORIES)[number],
+  baseSeverity: "medium" as (typeof SEVERITIES)[number],
+  baseUrgency: 50,
+  deadlineDaysBase: "" as number | "",
+  cooldownDays: 30,
+  maxActivePerCountry: 1,
+  triggerConditions: DEFAULT_TRIGGER,
+  responseOptions: DEFAULT_RESPONSE,
+  isActive: true,
+  isGlobal: false,
+};
+type TemplateDraft = typeof NEW_TEMPLATE;
+
+function isValidJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const prettyJson = (text: string) =>
+  isValidJson(text) ? JSON.stringify(JSON.parse(text), null, 2) : text;
+
 export function TemplateEditorSheet({
   isOpen,
   onOpenChange,
@@ -81,27 +112,11 @@ export function TemplateEditorSheet({
 }: TemplateEditorSheetProps) {
   const isEdit = !!templateId;
 
-  // Form State
-  const [slug, setSlug] = useState("");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [longDescription, setLongDescription] = useState("");
-  const [domain, setDomain] = useState<(typeof DOMAINS)[number]>("economic");
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("governance");
-  const [baseSeverity, setBaseSeverity] = useState<(typeof SEVERITIES)[number]>("medium");
-  const [baseUrgency, setBaseUrgency] = useState(50);
-  const [deadlineDaysBase, setDeadlineDaysBase] = useState<number | "">("");
-  const [cooldownDays, setCooldownDays] = useState(30);
-  const [maxActivePerCountry, setMaxActivePerCountry] = useState(1);
-  const [triggerConditions, setTriggerConditions] = useState(DEFAULT_TRIGGER);
-  const [responseOptions, setResponseOptions] = useState(DEFAULT_RESPONSE);
-  const [isActive, setIsActive] = useState(true);
-  const [isGlobal, setIsGlobal] = useState(false);
-
-  // Validation State
-  const [triggerValid, setTriggerValid] = useState(true);
-  const [responseValid, setResponseValid] = useState(true);
+  const [draft, setDraft] = useState(NEW_TEMPLATE);
+  const change = (changes: Partial<TemplateDraft>) => setDraft((prev) => ({ ...prev, ...changes }));
   const [formError, setFormError] = useState<string | null>(null);
+  const triggerValid = isValidJson(draft.triggerConditions);
+  const responseValid = isValidJson(draft.responseOptions);
 
   // Fetch Template (if Edit)
   const { data: template, isLoading: isQueryLoading } = api.nationalIssues.getTemplate.useQuery(
@@ -115,101 +130,43 @@ export function TemplateEditorSheet({
   // Load template fields on fetch
   useEffect(() => {
     if (template && isOpen) {
-      setSlug(template.slug);
-      setTitle(template.title);
-      setDescription(template.description);
-      setLongDescription(template.longDescription ?? "");
-      setDomain(template.domain as any);
-      setCategory(template.category as any);
-      setBaseSeverity(template.baseSeverity as any);
-      setBaseUrgency(template.baseUrgency);
-      setDeadlineDaysBase(template.deadlineDaysBase ?? "");
-      setCooldownDays(template.cooldownDays);
-      setMaxActivePerCountry(template.maxActivePerCountry);
-
-      // format JSON strings for nice display
-      try {
-        setTriggerConditions(JSON.stringify(JSON.parse(template.triggerConditions), null, 2));
-      } catch {
-        setTriggerConditions(template.triggerConditions);
-      }
-      try {
-        setResponseOptions(JSON.stringify(JSON.parse(template.responseOptions), null, 2));
-      } catch {
-        setResponseOptions(template.responseOptions);
-      }
-      setIsActive(template.isActive);
-      setIsGlobal(template.isGlobal);
+      setDraft({
+        slug: template.slug,
+        title: template.title,
+        description: template.description,
+        longDescription: template.longDescription ?? "",
+        domain: template.domain as TemplateDraft["domain"],
+        category: template.category as TemplateDraft["category"],
+        baseSeverity: template.baseSeverity as TemplateDraft["baseSeverity"],
+        baseUrgency: template.baseUrgency,
+        deadlineDaysBase: template.deadlineDaysBase ?? "",
+        cooldownDays: template.cooldownDays,
+        maxActivePerCountry: template.maxActivePerCountry,
+        triggerConditions: prettyJson(template.triggerConditions),
+        responseOptions: prettyJson(template.responseOptions),
+        isActive: template.isActive,
+        isGlobal: template.isGlobal,
+      });
     } else if (!isEdit && isOpen) {
-      // Clear for new template
-      setSlug("");
-      setTitle("");
-      setDescription("");
-      setLongDescription("");
-      setDomain("economic");
-      setCategory("governance");
-      setBaseSeverity("medium");
-      setBaseUrgency(50);
-      setDeadlineDaysBase("");
-      setCooldownDays(30);
-      setMaxActivePerCountry(1);
-      setTriggerConditions(DEFAULT_TRIGGER);
-      setResponseOptions(DEFAULT_RESPONSE);
-      setIsActive(true);
-      setIsGlobal(false);
+      setDraft(NEW_TEMPLATE);
     }
     setFormError(null);
   }, [template, isOpen, isEdit]);
-
-  // Live validation on triggers
-  useEffect(() => {
-    try {
-      JSON.parse(triggerConditions);
-      setTriggerValid(true);
-    } catch {
-      setTriggerValid(false);
-    }
-  }, [triggerConditions]);
-
-  // Live validation on responses
-  useEffect(() => {
-    try {
-      JSON.parse(responseOptions);
-      setResponseValid(true);
-    } catch {
-      setResponseValid(false);
-    }
-  }, [responseOptions]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    if (!slug) return setFormError("Slug is required.");
-    if (!title) return setFormError("Title is required.");
-    if (!description) return setFormError("Description is required.");
+    if (!draft.slug) return setFormError("Slug is required.");
+    if (!draft.title) return setFormError("Title is required.");
+    if (!draft.description) return setFormError("Description is required.");
     if (!triggerValid) return setFormError("Trigger Conditions must be valid JSON.");
     if (!responseValid) return setFormError("Response Options must be valid JSON.");
 
-    // Format fields
-    const parsedDeadline = deadlineDaysBase === "" ? null : Number(deadlineDaysBase);
-
     const payload = {
-      slug,
-      title,
-      description,
-      longDescription: longDescription || undefined,
-      domain,
-      category,
-      baseSeverity,
-      baseUrgency,
-      deadlineDaysBase: parsedDeadline,
-      cooldownDays,
-      maxActivePerCountry,
-      triggerConditions,
-      responseOptions,
-      isActive,
-      isGlobal,
+      ...draft,
+      longDescription: draft.longDescription || undefined,
+      deadlineDaysBase: draft.deadlineDaysBase === "" ? null : draft.deadlineDaysBase,
     };
 
     try {
@@ -228,17 +185,15 @@ export function TemplateEditorSheet({
     }
   };
 
-  const handlePrefillResponse = () => {
-    setResponseOptions(JSON.stringify(JSON.parse(DEFAULT_RESPONSE), null, 2));
-  };
-
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent className="w-full max-w-xl overflow-y-auto sm:max-w-xl">
         <SheetHeader className="mb-4">
-          <SheetTitle>{isEdit ? `Edit Template: ${slug}` : "Create Issue Template"}</SheetTitle>
+          <SheetTitle>
+            {isEdit ? `Edit Template: ${draft.slug}` : "Create Issue Template"}
+          </SheetTitle>
           <SheetDescription>
             {isEdit
               ? "Update this template configuration. Fields persist immediately on submit."
@@ -265,9 +220,9 @@ export function TemplateEditorSheet({
                   Slug (Unique identifier)
                 </label>
                 <Input
-                  value={slug}
+                  value={draft.slug}
                   onChange={(e) =>
-                    setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))
+                    change({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "") })
                   }
                   placeholder="e.g. workers_strike"
                   disabled={isEdit}
@@ -278,8 +233,8 @@ export function TemplateEditorSheet({
               <div>
                 <label className="text-subhead text-label-secondary mb-1 block">Title</label>
                 <Input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  value={draft.title}
+                  onChange={(e) => change({ title: e.target.value })}
                   placeholder="Workers Strike in {{sectorName}}"
                   required
                   className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
@@ -290,8 +245,8 @@ export function TemplateEditorSheet({
             <div>
               <label className="text-subhead text-label-secondary mb-1 block">Description</label>
               <Textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                value={draft.description}
+                onChange={(e) => change({ description: e.target.value })}
                 placeholder="Labor unions in {{countryName}} are threatening a general strike..."
                 required
                 rows={2}
@@ -304,8 +259,8 @@ export function TemplateEditorSheet({
                 Long Description (Optional)
               </label>
               <Textarea
-                value={longDescription}
-                onChange={(e) => setLongDescription(e.target.value)}
+                value={draft.longDescription}
+                onChange={(e) => change({ longDescription: e.target.value })}
                 placeholder="Union leaders demand a {{percentageMedium}}% wage increase..."
                 rows={3}
                 className="md:text-footnote"
@@ -316,8 +271,8 @@ export function TemplateEditorSheet({
               <div>
                 <label className="text-subhead text-label-secondary mb-1 block">Domain</label>
                 <ValueSelect
-                  value={domain}
-                  onValueChange={(val: any) => setDomain(val)}
+                  value={draft.domain}
+                  onValueChange={(domain) => change({ domain })}
                   options={DOMAINS.map((d) => [d, d] as const)}
                   size="sm"
                   itemClassName="text-footnote focus:bg-fill-4 focus:text-label"
@@ -327,8 +282,8 @@ export function TemplateEditorSheet({
               <div>
                 <label className="text-subhead text-label-secondary mb-1 block">Category</label>
                 <ValueSelect
-                  value={category}
-                  onValueChange={(val: any) => setCategory(val)}
+                  value={draft.category}
+                  onValueChange={(category) => change({ category })}
                   options={CATEGORIES.map((c) => [c, c] as const)}
                   size="sm"
                   itemClassName="text-footnote focus:bg-fill-4 focus:text-label"
@@ -338,8 +293,8 @@ export function TemplateEditorSheet({
               <div>
                 <label className="text-subhead text-label-secondary mb-1 block">Severity</label>
                 <ValueSelect
-                  value={baseSeverity}
-                  onValueChange={(val: any) => setBaseSeverity(val)}
+                  value={draft.baseSeverity}
+                  onValueChange={(baseSeverity) => change({ baseSeverity })}
                   options={SEVERITIES.map((s) => [s, s.toUpperCase()] as const)}
                   size="sm"
                   itemClassName="text-footnote focus:bg-fill-4 focus:text-label"
@@ -356,8 +311,8 @@ export function TemplateEditorSheet({
                   type="number"
                   min={0}
                   max={100}
-                  value={baseUrgency}
-                  onChange={(e) => setBaseUrgency(Number(e.target.value))}
+                  value={draft.baseUrgency}
+                  onChange={(e) => change({ baseUrgency: Number(e.target.value) })}
                   className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
                 />
               </div>
@@ -369,9 +324,11 @@ export function TemplateEditorSheet({
                 <Input
                   type="number"
                   min={1}
-                  value={deadlineDaysBase}
+                  value={draft.deadlineDaysBase}
                   onChange={(e) =>
-                    setDeadlineDaysBase(e.target.value === "" ? "" : Number(e.target.value))
+                    change({
+                      deadlineDaysBase: e.target.value === "" ? "" : Number(e.target.value),
+                    })
                   }
                   placeholder="None"
                   className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
@@ -385,8 +342,8 @@ export function TemplateEditorSheet({
                 <Input
                   type="number"
                   min={1}
-                  value={cooldownDays}
-                  onChange={(e) => setCooldownDays(Number(e.target.value))}
+                  value={draft.cooldownDays}
+                  onChange={(e) => change({ cooldownDays: Number(e.target.value) })}
                   className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
                 />
               </div>
@@ -396,8 +353,8 @@ export function TemplateEditorSheet({
                 <Input
                   type="number"
                   min={1}
-                  value={maxActivePerCountry}
-                  onChange={(e) => setMaxActivePerCountry(Number(e.target.value))}
+                  value={draft.maxActivePerCountry}
+                  onChange={(e) => change({ maxActivePerCountry: Number(e.target.value) })}
                   className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
                 />
               </div>
@@ -406,16 +363,16 @@ export function TemplateEditorSheet({
             <div className="flex gap-4">
               <label className="text-caption flex cursor-pointer items-center gap-2">
                 <Checkbox
-                  checked={isActive}
-                  onCheckedChange={(checked) => setIsActive(checked === true)}
+                  checked={draft.isActive}
+                  onCheckedChange={(checked) => change({ isActive: checked === true })}
                 />
                 <span>Active template</span>
               </label>
 
               <label className="text-caption flex cursor-pointer items-center gap-2">
                 <Checkbox
-                  checked={isGlobal}
-                  onCheckedChange={(checked) => setIsGlobal(checked === true)}
+                  checked={draft.isGlobal}
+                  onCheckedChange={(checked) => change({ isGlobal: checked === true })}
                 />
                 <span>Is global event</span>
               </label>
@@ -436,8 +393,8 @@ export function TemplateEditorSheet({
                 </Badge>
               </div>
               <Textarea
-                value={triggerConditions}
-                onChange={(e) => setTriggerConditions(e.target.value)}
+                value={draft.triggerConditions}
+                onChange={(e) => change({ triggerConditions: e.target.value })}
                 rows={5}
                 className="md:text-footnote font-mono"
               />
@@ -450,7 +407,12 @@ export function TemplateEditorSheet({
                   Response Options (JSON Option Array)
                 </label>
                 <div className="flex items-center gap-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={handlePrefillResponse}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => change({ responseOptions: prettyJson(DEFAULT_RESPONSE) })}
+                  >
                     Prefill template
                   </Button>
                   <Badge
@@ -463,8 +425,8 @@ export function TemplateEditorSheet({
                 </div>
               </div>
               <Textarea
-                value={responseOptions}
-                onChange={(e) => setResponseOptions(e.target.value)}
+                value={draft.responseOptions}
+                onChange={(e) => change({ responseOptions: e.target.value })}
                 rows={8}
                 className="md:text-footnote font-mono"
               />

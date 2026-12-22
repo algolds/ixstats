@@ -34,6 +34,7 @@ import {
   TableCell,
 } from "~/components/ui/table";
 import { Card } from "~/components/ui/card";
+import { ValueSelect } from "~/components/ui/value-select";
 import { STAFF_FOUNDER_ID } from "~/lib/realms/realm-region";
 import {
   FoundingClockFields,
@@ -337,20 +338,17 @@ export function RealmsTab() {
                   </TableCell>
                   <TableCell className="px-4">
                     {isEditing ? (
-                      <Select
+                      <ValueSelect
                         value={editForm.status}
                         onValueChange={(v) => setEditForm((f) => ({ ...f, status: v }))}
-                      >
-                        <SelectTrigger size="sm">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="draft">Draft</SelectItem>
-                          <SelectItem value="generating">Generating</SelectItem>
-                          <SelectItem value="active">Active</SelectItem>
-                          <SelectItem value="archived">Archived</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        options={[
+                          ["draft", "Draft"],
+                          ["generating", "Generating"],
+                          ["active", "Active"],
+                          ["archived", "Archived"],
+                        ]}
+                        size="sm"
+                      />
                     ) : (
                       <span
                         className={`text-caption inline-flex rounded-full border px-2 py-1 ${STATUS_COLORS[realm.status] ?? STATUS_COLORS.draft}`}
@@ -361,18 +359,15 @@ export function RealmsTab() {
                   </TableCell>
                   <TableCell className="px-4">
                     {isEditing ? (
-                      <Select
+                      <ValueSelect
                         value={editForm.visibility}
                         onValueChange={(v) => setEditForm((f) => ({ ...f, visibility: v }))}
-                      >
-                        <SelectTrigger size="sm">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="public">Public</SelectItem>
-                          <SelectItem value="unlisted">Unlisted</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        options={[
+                          ["public", "Public"],
+                          ["unlisted", "Unlisted"],
+                        ]}
+                        size="sm"
+                      />
                     ) : (
                       <span className="text-label-secondary text-footnote inline-flex items-center gap-1">
                         <VisIcon className="h-3 w-3" />

@@ -1,7 +1,9 @@
 "use client";
 // Admin interface for managing diplomatic options (strategic priorities, partnership goals, key achievements)
 
+import { StatTiles } from "~/app/admin/_components/StatTiles";
 import { Skeleton } from "~/components/ui/skeleton";
+import { SearchField } from "~/components/ui/search-field";
 import { useState, useMemo } from "react";
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { api } from "~/trpc/react";
@@ -27,7 +29,6 @@ import {
   Trash as Trash2,
   Check,
   Xmark as X,
-  Search,
   Filter,
   StatsReport as BarChart3,
 } from "iconoir-react";
@@ -240,26 +241,14 @@ export function DiplomaticOptionsPanel() {
         subtitle="Reference catalog for diplomatic profiles, strategic priorities and partnership goals."
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Total options</p>
-          <p className="text-label text-title-2 mt-1 tabular-nums">{options?.length || 0}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Active registry</p>
-          <p className="text-title-2 text-green mt-1 tabular-nums">
-            {options?.filter((o) => o.isActive).length || 0}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Filtered results</p>
-          <p className="text-title-2 text-teal mt-1 tabular-nums">{filteredOptions.length}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Selected</p>
-          <p className="text-title-2 text-purple mt-1 tabular-nums">{selectedIds.size}</p>
-        </Card>
-      </div>
+      <StatTiles
+        stats={[
+          ["Total options", options?.length || 0, "text-label"],
+          ["Active registry", options?.filter((o) => o.isActive).length || 0, "text-green"],
+          ["Filtered results", filteredOptions.length, "text-teal"],
+          ["Selected", selectedIds.size, "text-purple"],
+        ]}
+      />
 
       <Tabs value={activeMainTab} onValueChange={setActiveMainTab} className="w-full">
         <TabsList className="bg-fill-3 rounded-row mb-4 flex w-full flex-wrap justify-start gap-1 p-1">
@@ -282,15 +271,13 @@ export function DiplomaticOptionsPanel() {
         <TabsContent value="catalog" className="mt-4 space-y-4 focus-visible:outline-none">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-1 flex-wrap items-center gap-2">
-              <div className="relative max-w-xs min-w-[180px] flex-1">
-                <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-                <Input
-                  placeholder="Search options..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-                />
-              </div>
+              <SearchField
+                size="sm"
+                placeholder="Search options..."
+                value={searchQuery}
+                onValueChange={setSearchQuery}
+                containerClassName="max-w-xs min-w-[180px] flex-1"
+              />
 
               <ValueSelect
                 value={typeFilter}

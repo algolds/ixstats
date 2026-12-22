@@ -107,27 +107,7 @@ export function DiplomaticScenariosPanel() {
       </Tabs>
 
       {(admin.isAddDialogOpen || admin.editingScenario) && (
-        <DiplomaticScenarioFormDialog
-          isOpen={admin.isAddDialogOpen || !!admin.editingScenario}
-          isEditing={!!admin.editingScenario}
-          formData={admin.formData}
-          setFormData={admin.setFormData}
-          responseOptions={admin.responseOptions}
-          activeTab={admin.activeTab}
-          setActiveTab={admin.setActiveTab}
-          choiceFormData={admin.choiceFormData}
-          setChoiceFormData={admin.setChoiceFormData}
-          editingChoiceIndex={admin.editingChoiceIndex}
-          countries={admin.countries}
-          onAddChoice={admin.handleAddChoice}
-          onEditChoice={admin.handleEditChoice}
-          onSaveChoice={admin.handleSaveChoice}
-          onDeleteChoice={admin.handleDeleteChoice}
-          onCancelChoiceEdit={admin.handleCancelChoiceEdit}
-          onClose={admin.handleCloseDialog}
-          onSave={admin.editingScenario ? admin.handleUpdate : admin.handleCreate}
-          isPending={admin.isPending}
-        />
+        <DiplomaticScenarioFormDialog admin={admin} />
       )}
     </div>
   );

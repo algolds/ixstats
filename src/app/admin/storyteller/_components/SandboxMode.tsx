@@ -9,14 +9,8 @@ import { Label } from "~/components/ui/label";
 import { Badge } from "~/components/ui/badge";
 import { Slider } from "~/components/ui/slider";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { ValueSelect } from "~/components/ui/value-select";
 import { CountrySelector } from "./CountrySelector";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import {
   Flask as FlaskConical,
   Play,
@@ -70,24 +64,15 @@ export function SandboxMode() {
         <div className="space-y-5">
           <div>
             <Label>Event type</Label>
-            <Select
+            <ValueSelect
               value={type}
               onValueChange={(v) => {
                 setType(v);
                 setRunSimulation(false);
               }}
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EVENT_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              options={EVENT_TYPES.map((t) => [t.value, t.label] as const)}
+              className="mt-1"
+            />
           </div>
 
           <div>

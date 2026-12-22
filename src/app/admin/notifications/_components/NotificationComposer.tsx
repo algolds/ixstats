@@ -8,13 +8,6 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "~/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { ValueSelect } from "~/components/ui/value-select";
 import { Switch } from "~/components/ui/switch";
 import { Label } from "~/components/ui/label";
@@ -478,18 +471,13 @@ export function NotificationComposer() {
             {form.scope === "country" && (
               <div className="space-y-2">
                 <Label className="text-caption">Target country</Label>
-                <Select value={form.countryId} onValueChange={(v) => handleField("countryId", v)}>
-                  <SelectTrigger size="sm">
-                    <SelectValue placeholder="Select country" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {countries?.map((c: any) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ValueSelect
+                  value={form.countryId}
+                  onValueChange={(v) => handleField("countryId", v)}
+                  options={countries?.map((c: any) => [c.id, c.name] as const) ?? []}
+                  size="sm"
+                  placeholder="Select country"
+                />
               </div>
             )}
 

@@ -4,6 +4,13 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
+import { adminAuditTrail } from "~/server/shared/admin-audit";
+
+const { auditSuccess, auditedMutation } = adminAuditTrail(
+  "military_manufacturer",
+  "MILITARY_EQUIPMENT",
+  "MilitaryEquipment"
+);
 
 /**
  * Military Equipment Catalog Router
@@ -61,66 +68,44 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
         isActive: z.boolean().optional().default(true),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      try {
-        const manufacturer = await ctx.db.defenseManufacturer.create({
-          data: {
-            key: input.name.toLowerCase().replace(/\s+/g, "-"),
-            name: input.name,
-            country: input.country,
-            specialty: input.specialty || "",
-            isActive: input.isActive ?? true,
-          },
-        });
+    .mutation(({ ctx, input }) =>
+      auditedMutation(
+        ctx,
+        {
+          action: "create",
+          label: "create manufacturer",
+          input,
+          failureMessage: "Failed to create manufacturer",
+        },
+        async () => {
+          const manufacturer = await ctx.db.defenseManufacturer.create({
+            data: {
+              key: input.name.toLowerCase().replace(/\s+/g, "-"),
+              name: input.name,
+              country: input.country,
+              specialty: input.specialty || "",
+              isActive: input.isActive ?? true,
+            },
+          });
 
-        await ctx.db.auditLog.create({
-          data: {
-            userId: ctx.auth!.userId,
-            action: "military_manufacturer.create",
-            details: JSON.stringify({
+          await auditSuccess(
+            ctx,
+            "create",
+            {
               manufacturerId: manufacturer.id,
               name: manufacturer.name,
               country: manufacturer.country,
-            }),
-            success: true,
-            timestamp: new Date(),
-          },
-        });
-
-        console.log(
-          `[MILITARY_EQUIPMENT] Admin ${ctx.auth!.userId} created manufacturer: ${manufacturer.name} (${manufacturer.id})`
-        );
-
-        return {
-          success: true,
-          manufacturer,
-        };
-      } catch (error) {
-        console.error("[MILITARY_EQUIPMENT] Admin failed to create manufacturer:", error);
-
-        // Audit log failure
-        await ctx.db.auditLog
-          .create({
-            data: {
-              userId: ctx.auth!.userId,
-              action: "military_manufacturer.create",
-              details: JSON.stringify({ input }),
-              success: false,
-              error: error instanceof Error ? error.message : "Unknown error",
-              timestamp: new Date(),
             },
-          })
-          .catch((err: unknown) => {
-            console.error("[MilitaryEquipment] Background op failed:", (err as Error).message);
-          });
+            `created manufacturer: ${manufacturer.name} (${manufacturer.id})`
+          );
 
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to create manufacturer",
-          cause: error,
-        });
-      }
-    }),
+          return {
+            success: true,
+            manufacturer,
+          };
+        }
+      )
+    ),
 
   /**
    * Admin: Update manufacturer
@@ -137,82 +122,60 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
         isActive: z.boolean().optional(),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      try {
-        // Verify manufacturer exists
-        const existing = await ctx.db.defenseManufacturer.findUnique({
-          where: { id: input.id },
-        });
-
-        if (!existing) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Manufacturer not found",
+    .mutation(({ ctx, input }) =>
+      auditedMutation(
+        ctx,
+        {
+          action: "update",
+          label: "update manufacturer",
+          input,
+          failureMessage: "Failed to update manufacturer",
+          passThroughTrpc: true,
+        },
+        async () => {
+          // Verify manufacturer exists
+          const existing = await ctx.db.defenseManufacturer.findUnique({
+            where: { id: input.id },
           });
-        }
 
-        const updateData: any = { updatedAt: new Date() };
-        if (input.name !== undefined) updateData.name = input.name;
-        if (input.country !== undefined) updateData.country = input.country;
-        if (input.specialty !== undefined) updateData.specialty = input.specialty;
-        if (input.founded !== undefined) updateData.founded = input.founded;
-        if (input.description !== undefined) updateData.description = input.description;
-        if (input.isActive !== undefined) updateData.isActive = input.isActive;
+          if (!existing) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Manufacturer not found",
+            });
+          }
 
-        const manufacturer = await ctx.db.defenseManufacturer.update({
-          where: { id: input.id },
-          data: updateData,
-        });
+          const updateData: any = { updatedAt: new Date() };
+          if (input.name !== undefined) updateData.name = input.name;
+          if (input.country !== undefined) updateData.country = input.country;
+          if (input.specialty !== undefined) updateData.specialty = input.specialty;
+          if (input.founded !== undefined) updateData.founded = input.founded;
+          if (input.description !== undefined) updateData.description = input.description;
+          if (input.isActive !== undefined) updateData.isActive = input.isActive;
 
-        await ctx.db.auditLog.create({
-          data: {
-            userId: ctx.auth!.userId,
-            action: "military_manufacturer.update",
-            details: JSON.stringify({
+          const manufacturer = await ctx.db.defenseManufacturer.update({
+            where: { id: input.id },
+            data: updateData,
+          });
+
+          await auditSuccess(
+            ctx,
+            "update",
+            {
               manufacturerId: manufacturer.id,
               name: manufacturer.name,
               changes: Object.keys(updateData),
-            }),
-            success: true,
-            timestamp: new Date(),
-          },
-        });
-
-        console.log(
-          `[MILITARY_EQUIPMENT] Admin ${ctx.auth!.userId} updated manufacturer: ${manufacturer.name} (${manufacturer.id})`
-        );
-
-        return {
-          success: true,
-          manufacturer,
-        };
-      } catch (error) {
-        console.error("[MILITARY_EQUIPMENT] Admin failed to update manufacturer:", error);
-
-        // Audit log failure
-        await ctx.db.auditLog
-          .create({
-            data: {
-              userId: ctx.auth!.userId,
-              action: "military_manufacturer.update",
-              details: JSON.stringify({ input }),
-              success: false,
-              error: error instanceof Error ? error.message : "Unknown error",
-              timestamp: new Date(),
             },
-          })
-          .catch((err: unknown) => {
-            console.error("[MilitaryEquipment] Background op failed:", (err as Error).message);
-          });
+            `updated manufacturer: ${manufacturer.name} (${manufacturer.id})`
+          );
 
-        if (error instanceof TRPCError) throw error;
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to update manufacturer",
-          cause: error,
-        });
-      }
-    }),
+          return {
+            success: true,
+            manufacturer,
+          };
+        }
+      )
+    ),
 
   /**
    * Get manufacturer statistics

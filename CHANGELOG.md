@@ -33,7 +33,13 @@ capability integer. Each release entry below lists which components advanced and
 - **Database:** 16 tables that nothing reads or writes, the unused `IntelligenceAlert.briefingId` column and 7 unused enums are dropped at the next deploy by `prisma/migrations/20261221120000_drop_unused_tables/migration.sql`. The deploy's backup is the only copy. The conversion and forum-reward ledgers stay.
 - **Tests:** money, security, data safety, maps and WikiOS keep their full suites; other areas keep a few basic ones.
 - **WikiOS:** removed the unused HTML path of the visual editor, old AST converters, unused bridge calls, dead styles and endpoints with no caller (`searchFiles`, `getSiteStats`, `getUserInfo`). Reading, editing and saving work as before.
-- Retired files can be read with `git show 9503c02d1:<path>`.
+- **Fixed on the way:**
+  - The economic settings at `/admin/platform` had no way to be saved, so moving the sliders did nothing. They now have a **Save settings** button, and nothing can be saved until the live values have loaded.
+  - Four of the six NPC archetypes never got their cultural-exchange modifier.
+  - "Policy maintenance" in the National budget always read 0; it now shows the year's figure.
+- **Admin:** one route serves every section (`/admin/[section]`), with 404 for any other name; process controls and live logs are in one place at `/admin/bot`; the clock, bot and import controls now say when something fails; the speed slider sends its change once, on release. Search boxes now have a clear button, and Escape empties them.
+- **Removed, on the owner's decision:** the MyCountry tab background image (it could never appear), the province importer's Reference points tab (it could never be used), the dark and paper map styles (no map showed them), the clock's in-browser self-tests, the sports "Simulation diagnostics" badges (they never changed) and Onoma's unlisted military names.
+- Retired files can be read with `git show 9503c02d1:<path>`, and this second round's with `git show a151c710e:<path>`.
 
 ## [1.5.9] — 2026-12-04 "Lobster Crosby" (public 1.0.10)
 
@@ -1828,7 +1834,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Cleaned up [`src/app/api/ixtime-status/route.ts`](src/app/api/ixtime-status/route.ts) into a concise diagnostic proxy.
   - Removed dead/buggy `getCurrentIxTimeInternal()` in [`src/lib/ixtime/core.ts`](src/lib/ixtime/core.ts) and fixed multiplier override pause logic.
 - **Runtime Efficiency, Alerting & Safe Coercion**:
-  - Decoupled 11-test accuracy verification suite execution from the 15-second background server synchronization loop in [`src/lib/ixtime/sync.ts`](src/lib/ixtime/sync.ts).
+  - Decoupled 11-test accuracy verification suite execution from the 15-second background server synchronization loop in `src/lib/ixtime/sync.ts`.
   - Added production alert notification hook in `correctDrift()` notifying sysadmins via `/usr/local/bin/ixwiki-notify.sh` when critical drift ($>5,000\text{ms}$) is corrected on the Discord bot daemon.
   - Added `applyExternalTimeUpdate` to [`src/stores/ixtime-store.ts`](src/stores/ixtime-store.ts) for instant client-side synchronization on WebSocket or admin broadcast events.
   - Added safe timestamp coercion helpers (`IxTime.toTimestamp`, `IxTime.toDate`, `IxTime.toIsoString`) in [`src/lib/ixtime/core.ts`](src/lib/ixtime/core.ts).
@@ -1842,7 +1848,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Consolidated 151 test suites from across scattered directories (`src/app/**/__tests__`, `src/components/**/__tests__`, `src/lib/**/__tests__`, `src/server/**/__tests__`, `src/sports/**/__tests__`) into the canonical [`src/tests/`](src/tests/) directory structure (`src/tests/{app,components,lib,server,sports,security,auth,validators,hooks}/`).
   - Fixed test runner import resolution, mock paths, and missing utility exports across onoma, spatial, intent resistance, and caching benchmarks.
 - **Zero Console Noise & Worker Teardown Leak Elimination**:
-  - Eliminated `A worker process has failed to exit gracefully` teardown failures by adding test environment skips (`process.env.NODE_ENV === "test" || typeof process.env.JEST_WORKER_ID !== "undefined"`) and `.unref()` calls to background intervals across `websocket/server.ts`, `intelligence-websocket-server.ts`, [`market-websocket-server.ts`](src/lib/websocket/market-websocket-server.ts), [`production-optimizations.ts`](src/lib/system/production-optimizations.ts), [`ixtime/sync.ts`](src/lib/ixtime/sync.ts), and `broadcast-service.ts`.
+  - Eliminated `A worker process has failed to exit gracefully` teardown failures by adding test environment skips (`process.env.NODE_ENV === "test" || typeof process.env.JEST_WORKER_ID !== "undefined"`) and `.unref()` calls to background intervals across `websocket/server.ts`, `intelligence-websocket-server.ts`, [`market-websocket-server.ts`](src/lib/websocket/market-websocket-server.ts), [`production-optimizations.ts`](src/lib/system/production-optimizations.ts), `ixtime/sync.ts`, and `broadcast-service.ts`.
   - Silenced noisy Redis fallback warnings during test execution in [`rate-limiter.ts`](src/lib/cache/rate-limiter.ts) and [`advanced-cache-system.ts`](src/lib/cache/advanced-cache-system.ts).
   - Guarded database mock queries against unmocked Prisma tables in sports, activity hooks, and diplomatic news generators.
   - Spied and restored `console.warn` / `console.error` during tests explicitly asserting error handlers (500 status codes, invalid currency codes, corrupted localStorage, WebGL context lost).
@@ -2979,7 +2985,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 
 - **Subdivision Custom Colors Support**:
   - Serialized the `color` property for subdivisions in the public batched map endpoints (`getMapBundle` and `getAllMapFeatures` procedures in [world-map.ts](src/server/api/routers/geo/core/world-map.ts)).
-  - Updated map style templates [standard.json](src/lib/map-styles/standard.json), [dark.json](src/lib/map-styles/dark.json), and [paper.json](src/lib/map-styles/paper.json) to dynamically render subdivisions using their custom colors via MapLibre GL coalescing expressions instead of fallback default styles.
+  - Updated map style templates [standard.json](src/lib/map-styles/standard.json), dark.json, and paper.json to dynamically render subdivisions using their custom colors via MapLibre GL coalescing expressions instead of fallback default styles.
   - Relaxed the color validation schema in the subdivision upsert schema ([countryGeo.ts](src/server/api/routers/countryGeo.ts)) to support 3-digit shorthand SVG hex colors (e.g. `#fff`, `#f00`).
 
 - **Flat Projection Locking for Map Editors**:
@@ -2987,7 +2993,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Added a `useEffect` hook in [EditorMap.tsx](src/components/maps/editor/EditorMap.tsx) to explicitly enforce flat mercator projection whenever stylesheets or themes are loaded.
 
 - **Hierarchical City Visibility & De-Clustering (LOD)**:
-  - Disabled city grouping/clustering across [standard.json](src/lib/map-styles/standard.json), [dark.json](src/lib/map-styles/dark.json), and [paper.json](src/lib/map-styles/paper.json) to render cities as individual standard points rather than cluster bubbles.
+  - Disabled city grouping/clustering across [standard.json](src/lib/map-styles/standard.json), dark.json, and paper.json to render cities as individual standard points rather than cluster bubbles.
   - Formulated a client-side three-tier city visibility hierarchy using disjoint filters (Major Tier showing at Zoom 4+ for cities $\ge$ 500k pop or type `"major"`; Medium Tier showing at Zoom 5.5+ for subdivision capitals or cities $\ge$ 100k pop; Minor Tier showing at Zoom 7+ for other cities).
   - Selected and mapped `isSubdivisionCapital` from the database in the `getMapBundle` procedure inside [world-map.ts](src/server/api/routers/geo/core/world-map.ts) to support subdivision capital visibility.
   - Configured tiered visual weights (larger, bolded labels for Major Tier; standard for Medium Tier; smaller, regular labels for Minor Tier).
@@ -2999,7 +3005,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   - Lowered minimum zoom bounds for Points of Interest (POIs) and Story Pins to Zoom 1.5+ to allow global cluster discoverability, and lowered individual POI icon/label gates to Zoom 5.5+/7.0+ (and story pin labels to Zoom 4.5+).
 
 - **Declarative Map Overlays Integration**:
-  - Migrated dynamic map overlay layers (national capitals, subdivisions, cities, points of interest, story pins, and custom map labels) from imperative JavaScript hook additions to declarative MapLibre GL style templates ([standard.json](src/lib/map-styles/standard.json), [dark.json](src/lib/map-styles/dark.json), [paper.json](src/lib/map-styles/paper.json)).
+  - Migrated dynamic map overlay layers (national capitals, subdivisions, cities, points of interest, story pins, and custom map labels) from imperative JavaScript hook additions to declarative MapLibre GL style templates ([standard.json](src/lib/map-styles/standard.json), dark.json, paper.json).
   - Cleaned up client-side hooks [useWorldMapOverlayFeatures.ts](src/components/maps/core/hooks/useWorldMapOverlayFeatures.ts) and [useWorldMapDataOverlays.ts](src/components/maps/core/hooks/useWorldMapDataOverlays.ts) to eliminate all `addSource` and `addLayer` calls, leaving only reactive `setData` and layout visibility toggles.
   - Implemented static source-level clustering properties (`clusterMaxZoom`, `clusterRadius`, and `generateId: true`) inside stylesheet sources.
   - Created a comprehensive test suite in `route.test.ts` validating the `/api/maps/editor-source/[layer]` endpoint GeoJSON formatting.

@@ -26,16 +26,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from "~/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { ColorPickerInput } from "~/components/ui/color-picker";
 import { cn } from "~/lib/utils";
 import { Popover, PopoverTrigger, PopoverContent } from "~/components/ui/popover";
+import { ValueSelect } from "~/components/ui/value-select";
 import {
   NavArrowDown as ChevronDown,
   Plus,
@@ -408,18 +402,15 @@ export function VaultStoreControl() {
 
               <div className="space-y-2">
                 <Label htmlFor="item-category">Category</Label>
-                <Select
+                <ValueSelect
                   value={formData.category}
                   onValueChange={(val) => setFormData({ ...formData, category: val })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="cosmetics">Cosmetics</SelectItem>
-                    <SelectItem value="upgrades">Upgrades</SelectItem>
-                  </SelectContent>
-                </Select>
+                  options={[
+                    ["cosmetics", "Cosmetics"],
+                    ["upgrades", "Upgrades"],
+                  ]}
+                  placeholder="Select category"
+                />
               </div>
             </div>
 
@@ -450,20 +441,17 @@ export function VaultStoreControl() {
 
               <div className="space-y-2">
                 <Label htmlFor="item-quality">Quality</Label>
-                <Select
+                <ValueSelect
                   value={formData.quality}
                   onValueChange={(val) => setFormData({ ...formData, quality: val })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select quality" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="COMMON">Common</SelectItem>
-                    <SelectItem value="RARE">Rare</SelectItem>
-                    <SelectItem value="EPIC">Epic</SelectItem>
-                    <SelectItem value="LEGENDARY">Legendary</SelectItem>
-                  </SelectContent>
-                </Select>
+                  options={[
+                    ["COMMON", "Common"],
+                    ["RARE", "Rare"],
+                    ["EPIC", "Epic"],
+                    ["LEGENDARY", "Legendary"],
+                  ]}
+                  placeholder="Select quality"
+                />
               </div>
 
               <div className="space-y-2">
@@ -588,7 +576,7 @@ export function VaultStoreControl() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="fx-kind">Effect type</Label>
-                    <Select
+                    <ValueSelect
                       value={formData.cosmeticKind}
                       onValueChange={(val) =>
                         setFormData({
@@ -596,16 +584,12 @@ export function VaultStoreControl() {
                           cosmeticKind: val as typeof formData.cosmeticKind,
                         })
                       }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="avatarGlow">Avatar glow</SelectItem>
-                        <SelectItem value="neonFrame">Neon frame</SelectItem>
-                        <SelectItem value="chatBadge">Chat badge</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={[
+                        ["avatarGlow", "Avatar glow"],
+                        ["neonFrame", "Neon frame"],
+                        ["chatBadge", "Chat badge"],
+                      ]}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="fx-color">Effect color</Label>

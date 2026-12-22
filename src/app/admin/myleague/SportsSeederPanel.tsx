@@ -11,14 +11,10 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
 import {
-  Database,
   Refresh as RefreshCw,
   Trash as Trash2,
   Sparks as Sparkles,
-  Activity,
   Component as Layers,
-  Cpu,
-  Trophy,
 } from "iconoir-react";
 import { cn } from "~/lib/utils";
 
@@ -301,54 +297,6 @@ export default function SportsSeederPanel() {
                   </>
                 )}
               </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="flex flex-col gap-6 py-6">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-headline flex items-center gap-2">
-                <Activity className="text-green h-4 w-4" />
-                Simulation diagnostics
-              </CardTitle>
-              <CardDescription>Live health checks of the sports engine components.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-2">
-              <div className="border-separator text-footnote flex items-center justify-between border-b pb-2">
-                <span className="text-label-secondary flex items-center gap-2">
-                  <Cpu className="text-green h-3.5 w-3.5" />
-                  Sports presets engine
-                </span>
-                <Badge variant="success" className="text-caption">
-                  Operational
-                </Badge>
-              </div>
-              <div className="border-separator text-footnote flex items-center justify-between border-b pb-2">
-                <span className="text-label-secondary flex items-center gap-2">
-                  <Sparkles className="text-green h-3.5 w-3.5" />
-                  AI Commentary Narrator
-                </span>
-                <Badge variant="success" className="text-caption">
-                  Connected
-                </Badge>
-              </div>
-              <div className="border-separator text-footnote flex items-center justify-between border-b pb-2">
-                <span className="text-label-secondary flex items-center gap-2">
-                  <Database className="text-green h-3.5 w-3.5" />
-                  Redis cache connection
-                </span>
-                <Badge variant="success" className="text-caption">
-                  Online
-                </Badge>
-              </div>
-              <div className="text-footnote flex items-center justify-between">
-                <span className="text-label-secondary flex items-center gap-2">
-                  <Trophy className="text-green h-3.5 w-3.5" />
-                  Simulation kernel status
-                </span>
-                <Badge variant="success" className="text-caption">
-                  Active loop
-                </Badge>
-              </div>
             </CardContent>
           </Card>
         </div>

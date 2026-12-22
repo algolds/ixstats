@@ -2,13 +2,7 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Badge } from "~/components/ui/badge";
 import { Label } from "~/components/ui/label";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "~/components/ui/select";
+import { ValueSelect } from "~/components/ui/value-select";
 import { Trophy } from "iconoir-react";
 import { getAllPresets, getPreset, type SportPresetKey } from "~/lib/sports";
 
@@ -31,21 +25,12 @@ export const PresetsInspectorNode = React.memo(function PresetsInspectorNode({
       <div className="space-y-4">
         <div className="space-y-2">
           <Label>Select sport preset</Label>
-          <Select
+          <ValueSelect
             value={selectedSport}
             onValueChange={(v) => setSelectedSport(v as SportPresetKey)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select sport" />
-            </SelectTrigger>
-            <SelectContent>
-              {presetList.map((p) => (
-                <SelectItem key={p.key} value={p.key}>
-                  {p.icon} {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            options={presetList.map((p) => [p.key, `${p.icon} ${p.name}`] as const)}
+            placeholder="Select sport"
+          />
         </div>
 
         <Card className="flex flex-col gap-6 py-6">

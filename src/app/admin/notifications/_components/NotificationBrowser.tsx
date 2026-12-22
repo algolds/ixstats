@@ -3,20 +3,13 @@
 import { useState } from "react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { SearchField } from "~/components/ui/search-field";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Badge } from "~/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { ValueSelect } from "~/components/ui/value-select";
 import { useNotify } from "~/hooks/useNotify";
 import {
-  Search,
   Trash as Trash2,
   Undo as RotateCcw,
   NavArrowLeft as ChevronLeft,
@@ -338,73 +331,52 @@ export function NotificationBrowser() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="text-label-secondary absolute top-2 left-2 h-4 w-4" />
-          <Input
-            placeholder="Search title, description, message..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-            className="pl-8"
-          />
-        </div>
+        <SearchField
+          placeholder="Search title, description, message..."
+          value={search}
+          onValueChange={(value) => {
+            setSearch(value);
+            setPage(0);
+          }}
+          containerClassName="min-w-[200px] flex-1"
+        />
 
-        <Select
+        <ValueSelect
           value={typeFilter}
           onValueChange={(v) => {
             setTypeFilter(v);
             setPage(0);
           }}
-        >
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Type" />
-          </SelectTrigger>
-          <SelectContent>
-            {TYPE_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={TYPE_OPTIONS.map((o) => [o.value, o.label] as const)}
+          className="w-[140px]"
+          placeholder="Type"
+        />
 
-        <Select
+        <ValueSelect
           value={priorityFilter}
           onValueChange={(v) => {
             setPriorityFilter(v);
             setPage(0);
           }}
-        >
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Priority" />
-          </SelectTrigger>
-          <SelectContent>
-            {PRIORITY_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={PRIORITY_OPTIONS.map((o) => [o.value, o.label] as const)}
+          className="w-[140px]"
+          placeholder="Priority"
+        />
 
-        <Select
+        <ValueSelect
           value={readFilter}
           onValueChange={(v) => {
             setReadFilter(v);
             setPage(0);
           }}
-        >
-          <SelectTrigger className="w-[130px]">
-            <SelectValue placeholder="Read status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="read">Read</SelectItem>
-            <SelectItem value="unread">Unread</SelectItem>
-          </SelectContent>
-        </Select>
+          options={[
+            ["all", "All"],
+            ["read", "Read"],
+            ["unread", "Unread"],
+          ]}
+          className="w-[130px]"
+          placeholder="Read status"
+        />
 
         <Button variant="outline" size="sm" onClick={() => refetch()}>
           <RotateCcw className="mr-2 h-4 w-4" />

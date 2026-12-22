@@ -4,45 +4,12 @@ import { usePageTitle } from "~/hooks/usePageTitle";
 import { PageHeader } from "~/components/shell/PageHeader";
 import { SystemCronScheduleWidget } from "./SystemCronScheduleWidget";
 import { BotControlCard } from "./platform/BotControlCard";
-import { api } from "~/trpc/react";
-import { useAdminState } from "../_hooks/useAdminState";
-import { useAdminHandlers } from "../_hooks/useAdminHandlers";
 import { Cpu } from "iconoir-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs";
 import { LorewardsBotSection } from "./platform/LorewardsBotSection";
 
 export function BotIntegrationCenter() {
   usePageTitle({ title: "Admin - Bot Settings" });
-
-  const { config, setConfig, actionState, setActionState } = useAdminState();
-
-  // tRPC queries
-  const { refetch: refetchStatus } = api.admin.getSystemStatus.useQuery(undefined, {
-    enabled: false,
-  });
-
-  const { data: botStatus, refetch: refetchBotStatus } = api.admin.getBotStatus.useQuery(
-    undefined,
-    {
-      refetchInterval: 15000,
-      refetchOnWindowFocus: false,
-    }
-  );
-
-  // Handlers
-  const {
-    handleSyncEpoch,
-    handleSyncFromBot,
-    handlePauseBot,
-    handleResumeBot,
-    handleClearOverrides,
-  } = useAdminHandlers({
-    config,
-    setActionState,
-    setConfig,
-    refetchStatus,
-    refetchBotStatus,
-  });
 
   return (
     <div className="space-y-6">
@@ -69,20 +36,7 @@ export function BotIntegrationCenter() {
         </TabsList>
         <TabsContent value="general" className="mt-6 space-y-6">
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <BotControlCard
-              botStatus={botStatus}
-              onPauseBot={handlePauseBot}
-              onResumeBot={handleResumeBot}
-              onClearOverrides={handleClearOverrides}
-              onSyncFromBot={handleSyncFromBot}
-              onSyncEpoch={handleSyncEpoch}
-              pausePending={actionState.pausePending}
-              resumePending={actionState.resumePending}
-              clearPending={actionState.clearPending}
-              autoSyncPending={actionState.autoSyncPending}
-              syncEpochPending={actionState.syncEpochPending}
-              lastBotSync={actionState.lastBotSync}
-            />
+            <BotControlCard />
 
             <SystemCronScheduleWidget />
           </div>

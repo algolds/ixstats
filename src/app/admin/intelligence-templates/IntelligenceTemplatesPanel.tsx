@@ -5,7 +5,9 @@ import { RowActions } from "../_components/RowActions";
 import { useState } from "react";
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { api } from "~/trpc/react";
+import { StatTiles } from "~/app/admin/_components/StatTiles";
 import { Button } from "~/components/ui/button";
+import { SearchField } from "~/components/ui/search-field";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +20,7 @@ import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { ValueSelect } from "~/components/ui/value-select";
 import { useNotify } from "~/hooks/useNotify";
-import { Plus, Eye, Search } from "iconoir-react";
+import { Plus, Eye } from "iconoir-react";
 import { PageHeader } from "~/components/shell/PageHeader";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
@@ -177,42 +179,32 @@ export function IntelligenceTemplatesPanel() {
         subtitle="Analytical templates, classification rules and findings formats."
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Total templates</p>
-          <p className="text-label text-title-2 mt-1 tabular-nums">{templates?.length || 0}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Restricted clearance</p>
-          <p className="text-title-2 text-yellow mt-1 tabular-nums">
-            {templates?.filter((t: any) => t.classification === "RESTRICTED").length || 0}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Public briefings</p>
-          <p className="text-title-2 text-teal mt-1 tabular-nums">
-            {templates?.filter((t: any) => t.classification === "PUBLIC").length || 0}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Active registry</p>
-          <p className="text-title-2 text-green mt-1 tabular-nums">
-            {templates?.filter((t: any) => t.isActive).length || 0}
-          </p>
-        </Card>
-      </div>
+      <StatTiles
+        stats={[
+          ["Total templates", templates?.length || 0, "text-label"],
+          [
+            "Restricted clearance",
+            templates?.filter((t: any) => t.classification === "RESTRICTED").length || 0,
+            "text-yellow",
+          ],
+          [
+            "Public briefings",
+            templates?.filter((t: any) => t.classification === "PUBLIC").length || 0,
+            "text-teal",
+          ],
+          ["Active registry", templates?.filter((t: any) => t.isActive).length || 0, "text-green"],
+        ]}
+      />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative max-w-sm min-w-[200px] flex-1">
-            <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-            <Input
-              placeholder="Search templates..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-            />
-          </div>
+          <SearchField
+            size="sm"
+            placeholder="Search templates..."
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            containerClassName="max-w-sm min-w-[200px] flex-1"
+          />
 
           <ValueSelect
             value={typeFilter}

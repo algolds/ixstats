@@ -68,6 +68,28 @@ const emptyForm: ThresholdForm = {
   isActive: true,
 };
 
+/** One threshold row per severity. */
+const LEVELS = [
+  {
+    label: "Critical",
+    color: "text-red",
+    min: "criticalMin",
+    max: "criticalMax",
+    notify: "notifyOnCritical",
+  },
+  { label: "High", color: "text-orange", min: "highMin", max: "highMax", notify: "notifyOnHigh" },
+  {
+    label: "Medium",
+    color: "text-yellow",
+    min: "mediumMin",
+    max: "mediumMax",
+    notify: "notifyOnMedium",
+  },
+] as const;
+
+/** A blank bound is left out of the saved rule. */
+const parseBound = (text: string) => (text ? parseFloat(text) : undefined);
+
 export function AlertRulesPanel() {
   const notify = useNotify();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -125,21 +147,13 @@ export function AlertRulesPanel() {
     }
 
     updateMutation.mutate({
-      id: form.id,
-      countryId: form.countryId,
-      userId: form.userId,
-      alertType: form.alertType,
-      metricName: form.metricName,
-      criticalMin: form.criticalMin ? parseFloat(form.criticalMin) : undefined,
-      criticalMax: form.criticalMax ? parseFloat(form.criticalMax) : undefined,
-      highMin: form.highMin ? parseFloat(form.highMin) : undefined,
-      highMax: form.highMax ? parseFloat(form.highMax) : undefined,
-      mediumMin: form.mediumMin ? parseFloat(form.mediumMin) : undefined,
-      mediumMax: form.mediumMax ? parseFloat(form.mediumMax) : undefined,
-      notifyOnCritical: form.notifyOnCritical,
-      notifyOnHigh: form.notifyOnHigh,
-      notifyOnMedium: form.notifyOnMedium,
-      isActive: form.isActive,
+      ...form,
+      criticalMin: parseBound(form.criticalMin),
+      criticalMax: parseBound(form.criticalMax),
+      highMin: parseBound(form.highMin),
+      highMax: parseBound(form.highMax),
+      mediumMin: parseBound(form.mediumMin),
+      mediumMax: parseBound(form.mediumMax),
     });
   };
 
@@ -181,9 +195,11 @@ export function AlertRulesPanel() {
                 <TableHead>Metric</TableHead>
                 <TableHead>Alert type</TableHead>
                 <TableHead>Country</TableHead>
-                <TableHead className="text-center">Critical</TableHead>
-                <TableHead className="text-center">High</TableHead>
-                <TableHead className="text-center">Medium</TableHead>
+                {LEVELS.map((level) => (
+                  <TableHead key={level.label} className="text-center">
+                    {level.label}
+                  </TableHead>
+                ))}
                 <TableHead className="text-center">Active</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -218,15 +234,11 @@ export function AlertRulesPanel() {
                       <TableCell className="text-body">
                         {country?.name ?? t.countryId.slice(0, 8)}
                       </TableCell>
-                      <TableCell className="text-center">
-                        {t.criticalMin ?? "—"} / {t.criticalMax ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        {t.highMin ?? "—"} / {t.highMax ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        {t.mediumMin ?? "—"} / {t.mediumMax ?? "—"}
-                      </TableCell>
+                      {LEVELS.map((level) => (
+                        <TableCell key={level.label} className="text-center">
+                          {t[level.min] ?? "—"} / {t[level.max] ?? "—"}
+                        </TableCell>
+                      ))}
                       <TableCell className="text-center">
                         <div
                           className={`mx-auto h-2 w-2 rounded-full ${t.isActive ? "bg-green" : "bg-fill"}`}
@@ -279,65 +291,27 @@ export function AlertRulesPanel() {
               <Input placeholder="Country ID" {...field("countryId")} />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-2">
-                <Label className="text-red">Critical min</Label>
-                <Input type="number" placeholder="Min" {...field("criticalMin")} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-red">Critical max</Label>
-                <Input type="number" placeholder="Max" {...field("criticalMax")} />
-              </div>
-              <div className="space-y-2">
-                <Label>Notify</Label>
-                <div className="pt-2">
-                  <Switch
-                    checked={form.notifyOnCritical}
-                    onCheckedChange={(v) => setForm((p) => ({ ...p, notifyOnCritical: v }))}
-                  />
+            {LEVELS.map((level) => (
+              <div key={level.label} className="grid grid-cols-3 gap-3">
+                <div className="space-y-2">
+                  <Label className={level.color}>{level.label} min</Label>
+                  <Input type="number" placeholder="Min" {...field(level.min)} />
+                </div>
+                <div className="space-y-2">
+                  <Label className={level.color}>{level.label} max</Label>
+                  <Input type="number" placeholder="Max" {...field(level.max)} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Notify</Label>
+                  <div className="pt-2">
+                    <Switch
+                      checked={form[level.notify]}
+                      onCheckedChange={(v) => setForm((p) => ({ ...p, [level.notify]: v }))}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-2">
-                <Label className="text-orange">High min</Label>
-                <Input type="number" placeholder="Min" {...field("highMin")} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-orange">High max</Label>
-                <Input type="number" placeholder="Max" {...field("highMax")} />
-              </div>
-              <div className="space-y-2">
-                <Label>Notify</Label>
-                <div className="pt-2">
-                  <Switch
-                    checked={form.notifyOnHigh}
-                    onCheckedChange={(v) => setForm((p) => ({ ...p, notifyOnHigh: v }))}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-2">
-                <Label className="text-yellow">Medium min</Label>
-                <Input type="number" placeholder="Min" {...field("mediumMin")} />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-yellow">Medium max</Label>
-                <Input type="number" placeholder="Max" {...field("mediumMax")} />
-              </div>
-              <div className="space-y-2">
-                <Label>Notify</Label>
-                <div className="pt-2">
-                  <Switch
-                    checked={form.notifyOnMedium}
-                    onCheckedChange={(v) => setForm((p) => ({ ...p, notifyOnMedium: v }))}
-                  />
-                </div>
-              </div>
-            </div>
+            ))}
 
             <div className="flex items-center gap-2">
               <Switch

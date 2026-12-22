@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Database,
   WarningCircle as AlertCircle,
@@ -8,25 +9,63 @@ import {
 } from "iconoir-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "~/components/ui/card";
 import { Alert, AlertDescription } from "~/components/ui/alert";
+import { useNotify } from "~/hooks/useNotify";
+import { api } from "~/trpc/react";
 import { FileUpload } from "../FileUpload";
 import { ImportPreviewDialog, type ImportPreviewDialogProps } from "../ImportPreviewDialog";
-import type { ImportState } from "../../_hooks/useAdminState";
 
-interface DataImportCardProps {
-  importState: ImportState;
-  onFileSelect: (file: File) => void;
-  onImportClose: () => void;
-  onImportConfirm: ImportPreviewDialogProps["onConfirm"];
+interface PickedFile {
+  fileData: number[];
+  fileName: string;
 }
 
 /** The roster upload card, plus the change-preview dialog its analysis opens. */
-export function DataImportCard({
-  importState,
-  onFileSelect,
-  onImportClose,
-  onImportConfirm,
-}: DataImportCardProps) {
-  const { isUploading, isAnalyzing, analyzeError, importError, previewData } = importState;
+export function DataImportCard() {
+  const notify = useNotify();
+  const utils = api.useUtils();
+  // Set while the change preview is open
+  const [picked, setPicked] = useState<PickedFile | null>(null);
+  const analyze = api.admin.analyzeImport.useMutation({
+    onSuccess: (_analysis, file) => setPicked(file),
+  });
+  const importRoster = api.admin.importRosterData.useMutation();
+  const syncEpoch = api.admin.syncEpochWithData.useMutation();
+  const recalculate = api.admin.forceRecalculation.useMutation();
+  const previewData = analyze.data;
+  const importError = importRoster.error ?? syncEpoch.error ?? recalculate.error;
+  const isUploading = importRoster.isPending || syncEpoch.isPending || recalculate.isPending;
+
+  const handleFileSelect = async (file: File) => {
+    for (const mutation of [importRoster, syncEpoch, recalculate]) mutation.reset();
+    setPicked(null);
+    const fileData = Array.from(new Uint8Array(await file.arrayBuffer()));
+    analyze.mutate({ fileData, fileName: file.name });
+  };
+
+  const handleConfirm: ImportPreviewDialogProps["onConfirm"] = async (
+    replaceExisting,
+    shouldSyncEpoch,
+    targetEpoch
+  ) => {
+    if (!picked || !previewData) return;
+    const importPicked = async () => {
+      await importRoster.mutateAsync({
+        analysisId: previewData.totalCountries.toString(),
+        replaceExisting,
+        ...picked,
+      });
+      if (shouldSyncEpoch && targetEpoch) {
+        await syncEpoch.mutateAsync({ targetEpoch, reason: `Import sync: ${picked.fileName}` });
+      }
+      await recalculate.mutateAsync();
+      notify.success("Roster imported", picked.fileName);
+      void utils.admin.invalidate();
+    };
+    // A failed mutation's message shows on the card, behind the dialog
+    await importPicked().catch(() => undefined);
+    setPicked(null);
+  };
+
   return (
     <>
       <Card className="flex flex-col gap-6 py-6">
@@ -46,16 +85,16 @@ export function DataImportCard({
             <div className="space-y-3">
               <p className="text-label text-label-secondary text-caption">Upload roster file</p>
               <FileUpload
-                onFileSelect={onFileSelect}
+                onFileSelect={handleFileSelect}
                 isUploading={isUploading}
-                isAnalyzing={isAnalyzing}
+                isAnalyzing={analyze.isPending}
               />
 
-              {analyzeError && (
+              {analyze.error && (
                 <Alert variant="destructive" className="py-2">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-footnote">
-                    Error analyzing file: {analyzeError}
+                    Error analyzing file: {analyze.error.message}
                   </AlertDescription>
                 </Alert>
               )}
@@ -64,7 +103,7 @@ export function DataImportCard({
                 <Alert variant="destructive" className="py-2">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-footnote">
-                    Error importing file: {importError}
+                    Error importing file: {importError.message}
                   </AlertDescription>
                 </Alert>
               )}
@@ -115,11 +154,11 @@ export function DataImportCard({
           </div>
         </CardContent>
       </Card>
-      {importState.showPreview && previewData && (
+      {picked && previewData && (
         <ImportPreviewDialog
-          isOpen={importState.showPreview}
-          onClose={onImportClose}
-          onConfirm={onImportConfirm}
+          isOpen
+          onClose={() => setPicked(null)}
+          onConfirm={handleConfirm}
           changes={previewData.changes}
           isLoading={isUploading}
         />

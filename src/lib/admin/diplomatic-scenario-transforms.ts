@@ -116,11 +116,29 @@ export function defaultChoiceFormData(): ChoiceFormData {
   };
 }
 
-export function calculateScenarioExpiry(timeFrame: string, now: Date = new Date()): Date {
+function calculateScenarioExpiry(timeFrame: string, now: Date = new Date()): Date {
   const timeFrameData = TIME_FRAMES.find((t) => t.value === timeFrame);
   const expiresAt = new Date(now.getTime());
   expiresAt.setDate(expiresAt.getDate() + (timeFrameData?.duration || 14));
   return expiresAt;
+}
+
+/** What creating and updating both send. Every save restarts the expiry from the time frame. */
+export function scenarioPayload(formData: ScenarioFormData, responseOptions: ChoiceFormData[]) {
+  return {
+    type: formData.type,
+    title: formData.title,
+    narrative: formData.narrative,
+    relationshipState: formData.relationshipState,
+    relationshipStrength: formData.relationshipStrength,
+    responseOptions,
+    tags: [formData.type, formData.difficulty, formData.timeFrame],
+    culturalImpact: formData.culturalImpact,
+    diplomaticRisk: formData.diplomaticRisk,
+    economicCost: formData.economicCost,
+    expiresAt: calculateScenarioExpiry(formData.timeFrame),
+    status: formData.status as "active" | "pending" | "completed" | "expired" | "declined",
+  };
 }
 
 export function extractTagsFromScenario(scenario: any): { difficulty: string; timeFrame: string } {

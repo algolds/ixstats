@@ -32,7 +32,7 @@ import { Switch } from "~/components/ui/switch";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { api } from "~/trpc/react";
-import type { AdminPageBotStatusView } from "~/types/ixstats";
+import { useNotify } from "~/hooks/useNotify";
 import { cn } from "~/lib/utils";
 import {
   Select,
@@ -51,35 +51,40 @@ import {
   TableCell,
 } from "~/components/ui/table";
 
-interface BotControlCardProps {
-  botStatus: AdminPageBotStatusView | undefined;
-  onPauseBot: () => void;
-  onResumeBot: () => void;
-  onClearOverrides: () => void;
-  onSyncFromBot?: () => void;
-  onSyncEpoch?: (targetEpoch: number) => void;
-  pausePending: boolean;
-  resumePending: boolean;
-  clearPending: boolean;
-  autoSyncPending?: boolean;
-  syncEpochPending?: boolean;
-  lastBotSync?: Date | null;
-}
+type BotProcess = "ixwiki-discord-bot" | "ixstats-ixtwitter";
+type ProcessAction = "start" | "stop" | "restart";
 
-export function BotControlCard({
-  botStatus,
-  onPauseBot,
-  onResumeBot,
-  onClearOverrides,
-  onSyncFromBot,
-  onSyncEpoch,
-  pausePending,
-  resumePending,
-  clearPending,
-  autoSyncPending = false,
-  syncEpochPending = false,
-  lastBotSync,
-}: BotControlCardProps) {
+const PROCESS_ACTIONS = [
+  { action: "start", label: "Start", Icon: Play, color: "text-green" },
+  { action: "stop", label: "Stop", Icon: Pause, color: "text-red" },
+  { action: "restart", label: "Restart", Icon: RotateCcw, color: "text-blue" },
+] as const;
+
+export function BotControlCard() {
+  const notify = useNotify();
+  const utils = api.useUtils();
+  const { data: botStatus } = api.admin.getBotStatus.useQuery(undefined, {
+    refetchInterval: 15000,
+    refetchOnWindowFocus: false,
+  });
+
+  /** Toasts what the bot answered (it can refuse without an error), then reloads both statuses. */
+  const botAction = (title: string) => ({
+    onSuccess: async (result: { success: boolean; message?: string }) => {
+      notify[result.success ? "success" : "error"](title, result.message);
+      await Promise.all([
+        utils.admin.getSystemStatus.invalidate(),
+        utils.admin.getBotStatus.invalidate(),
+      ]);
+    },
+    onError: (error: { message: string }) => notify.error(title, error.message),
+  });
+  const pauseBot = api.admin.pauseBot.useMutation(botAction("Pause bot time"));
+  const resumeBot = api.admin.resumeBot.useMutation(botAction("Resume bot time"));
+  const clearOverrides = api.admin.clearBotOverrides.useMutation(botAction("Clear overrides"));
+  const syncBot = api.admin.syncBot.useMutation(botAction("Sync from bot"));
+  const syncEpoch = api.admin.syncEpochWithData.useMutation(botAction("Sync epoch"));
+
   const [activeSubTab, setActiveSubTab] = useState<"processes" | "commands" | "roles" | "logs">(
     "processes"
   );
@@ -93,24 +98,17 @@ export function BotControlCard({
     refetchOnWindowFocus: false,
   });
 
-  const controlMutation = api.admin.controlBotProcess.useMutation();
-  const [actionPending, setActionPending] = useState<Record<string, boolean>>({});
-
-  const handleControlProcess = async (
-    processName: "ixwiki-discord-bot" | "ixstats-ixtwitter",
-    action: "start" | "stop" | "restart"
-  ) => {
-    const key = `${processName}-${action}`;
-    setActionPending((prev) => ({ ...prev, [key]: true }));
-    try {
-      await controlMutation.mutateAsync({ processName, action });
+  const controlMutation = api.admin.controlBotProcess.useMutation({
+    onSuccess: async (result) => {
+      notify.success("Process control", result.message);
       await refetchProcesses();
-    } catch (err) {
-      console.error(`PM2 command error for ${processName}:`, err);
-    } finally {
-      setActionPending((prev) => ({ ...prev, [key]: false }));
-    }
-  };
+    },
+    onError: (error) => notify.error("Process control", error.message),
+  });
+  const isControlling = (processName: string, action: ProcessAction) =>
+    controlMutation.isPending &&
+    controlMutation.variables.processName === processName &&
+    controlMutation.variables.action === action;
 
   const { data: commands, isLoading: isCommandsLoading } = api.admin.getBotCommands.useQuery(
     undefined,
@@ -163,9 +161,7 @@ export function BotControlCard({
     refetchOnWindowFocus: false,
   });
 
-  const [logProcess, setLogProcess] = useState<"ixwiki-discord-bot" | "ixstats-ixtwitter">(
-    "ixwiki-discord-bot"
-  );
+  const [logProcess, setLogProcess] = useState<BotProcess>("ixwiki-discord-bot");
   const [logType, setLogType] = useState<"out" | "err">("out");
   const [autoRefreshLogs, setAutoRefreshLogs] = useState(true);
 
@@ -443,48 +439,35 @@ export function BotControlCard({
 
                     {/* PM2 Controls */}
                     <div className="border-separator mt-3 grid grid-cols-3 gap-2 border-t pt-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={isOnline || actionPending[`${proc.name}-start`]}
-                        onClick={() => handleControlProcess(proc.name as any, "start")}
-                        className="flex items-center justify-center p-0"
-                      >
-                        {actionPending[`${proc.name}-start`] ? (
-                          <Loader2 className="text-label-secondary h-3 w-3 animate-spin" />
-                        ) : (
-                          <Play className="text-green mr-1 h-3 w-3" />
-                        )}
-                        Start
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!isOnline || actionPending[`${proc.name}-stop`]}
-                        onClick={() => handleControlProcess(proc.name as any, "stop")}
-                        className="flex items-center justify-center p-0"
-                      >
-                        {actionPending[`${proc.name}-stop`] ? (
-                          <Loader2 className="text-label-secondary h-3 w-3 animate-spin" />
-                        ) : (
-                          <Pause className="text-red mr-1 h-3 w-3" />
-                        )}
-                        Stop
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={actionPending[`${proc.name}-restart`]}
-                        onClick={() => handleControlProcess(proc.name as any, "restart")}
-                        className="flex items-center justify-center p-0"
-                      >
-                        {actionPending[`${proc.name}-restart`] ? (
-                          <Loader2 className="text-label-secondary h-3 w-3 animate-spin" />
-                        ) : (
-                          <RotateCcw className="text-blue mr-1 h-3 w-3" />
-                        )}
-                        Restart
-                      </Button>
+                      {PROCESS_ACTIONS.map(({ action, label, Icon, color }) => {
+                        const pending = isControlling(proc.name, action);
+                        return (
+                          <Button
+                            key={action}
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                              pending ||
+                              (action === "start" && isOnline) ||
+                              (action === "stop" && !isOnline)
+                            }
+                            onClick={() =>
+                              controlMutation.mutate({
+                                processName: proc.name as BotProcess,
+                                action,
+                              })
+                            }
+                            className="flex items-center justify-center p-0"
+                          >
+                            {pending ? (
+                              <Loader2 className="text-label-secondary h-3 w-3 animate-spin" />
+                            ) : (
+                              <Icon className={cn("mr-1 h-3 w-3", color)} />
+                            )}
+                            {label}
+                          </Button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -513,7 +496,9 @@ export function BotControlCard({
                 <div className="space-y-0.5">
                   <span className="text-label-secondary text-caption block">Sync time</span>
                   <span className="text-label block font-semibold">
-                    {lastBotSync ? lastBotSync.toLocaleTimeString() : "Never synced"}
+                    {syncBot.isSuccess
+                      ? new Date(syncBot.submittedAt).toLocaleTimeString()
+                      : "Never synced"}
                   </span>
                 </div>
               </div>
@@ -526,10 +511,10 @@ export function BotControlCard({
                   <Button
                     variant="destructive"
                     size="sm"
-                    onClick={onPauseBot}
-                    disabled={pausePending || !isAvailable}
+                    onClick={() => pauseBot.mutate()}
+                    disabled={pauseBot.isPending || !isAvailable}
                   >
-                    {pausePending ? (
+                    {pauseBot.isPending ? (
                       <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                     ) : (
                       <Pause className="mr-1 h-3.5 w-3.5" />
@@ -539,10 +524,10 @@ export function BotControlCard({
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={onResumeBot}
-                    disabled={resumePending || !isAvailable}
+                    onClick={() => resumeBot.mutate()}
+                    disabled={resumeBot.isPending || !isAvailable}
                   >
-                    {resumePending ? (
+                    {resumeBot.isPending ? (
                       <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                     ) : (
                       <Play className="mr-1 h-3.5 w-3.5" />
@@ -552,10 +537,10 @@ export function BotControlCard({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={onClearOverrides}
-                    disabled={clearPending || !isAvailable}
+                    onClick={() => clearOverrides.mutate()}
+                    disabled={clearOverrides.isPending || !isAvailable}
                   >
-                    {clearPending ? (
+                    {clearOverrides.isPending ? (
                       <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                     ) : (
                       <RotateCcw className="mr-2 h-3.5 w-3.5" />
@@ -573,10 +558,10 @@ export function BotControlCard({
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={onSyncFromBot}
-                    disabled={autoSyncPending || !isAvailable}
+                    onClick={() => syncBot.mutate()}
+                    disabled={syncBot.isPending || !isAvailable}
                   >
-                    {autoSyncPending ? (
+                    {syncBot.isPending ? (
                       <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                     ) : (
                       <RefreshCw className="mr-1 h-3.5 w-3.5" />
@@ -586,10 +571,15 @@ export function BotControlCard({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => onSyncEpoch && onSyncEpoch(Date.now())}
-                    disabled={syncEpochPending}
+                    onClick={() =>
+                      syncEpoch.mutate({
+                        targetEpoch: Date.now(),
+                        reason: "Manual epoch sync from admin panel",
+                      })
+                    }
+                    disabled={syncEpoch.isPending}
                   >
-                    {syncEpochPending ? (
+                    {syncEpoch.isPending ? (
                       <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                     ) : (
                       <RefreshCw className="mr-1 h-3.5 w-3.5" />

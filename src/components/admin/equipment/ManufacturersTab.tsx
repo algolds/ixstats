@@ -3,7 +3,7 @@
 // Manufacturers tab: filters, sortable table, and aggregate stats.
 
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { SearchField } from "~/components/ui/search-field";
 import { cn } from "~/lib/utils/cn";
 import {
   Select,
@@ -24,7 +24,6 @@ import { Badge } from "~/components/ui/badge";
 import {
   Plus,
   EditPencil as Pencil,
-  Search,
   Filter,
   Globe,
   SwitchOff as ToggleLeft,
@@ -136,15 +135,11 @@ export function ManufacturersTab({
         </div>
 
         <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-4">
-          <div className="relative">
-            <Search className="text-label-secondary absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform" />
-            <Input
-              placeholder="Search manufacturers..."
-              value={manufacturerSearchQuery}
-              onChange={(e) => setManufacturerSearchQuery(e.target.value)}
-              className="pl-10"
-            />
-          </div>
+          <SearchField
+            placeholder="Search manufacturers..."
+            value={manufacturerSearchQuery}
+            onValueChange={setManufacturerSearchQuery}
+          />
 
           <Select value={countryFilter} onValueChange={setCountryFilter}>
             <SelectTrigger>

@@ -2,7 +2,7 @@
 
 **Last updated:** September 2026
 
-The admin console at `/admin` is the operator surface for IxStats. It exposes **37 top-level route directories** with a `page.tsx` under `src/app/admin/` (40 `page.tsx` files including the root and the nested `maps/editor` and `maps/style-editor`). Every route except the two map editors renders the shared `AdminRouter`, which picks the active section from the pathname (39 sections + the dashboard). Navigation between areas is the sidebar's Admin area list: plain Next `Link`s, so each move is a normal route transition. The console renders no navigation of its own.
+The admin console at `/admin` is the operator surface for IxStats. One route, `[section]/page.tsx`, serves every section listed in `_components/admin-sections.ts` (38, plus the dashboard at the root) and answers 404 to any other name. It renders the shared `AdminRouter`, which picks the active section from the pathname. The map tools under `maps/` have their own pages. Navigation between areas is the sidebar's Admin area list: plain Next `Link`s, so each move is a normal route transition. The console renders no navigation of its own.
 
 ## Scope
 - Review system status, calculation logs, live dashboard metrics, and health
@@ -16,7 +16,7 @@ The admin console at `/admin` is the operator surface for IxStats. It exposes **
 - Labs panels: MyLeague, Onoma, Facet lab
 
 ## Admin Directories
-All routes below render `AdminRouter`; the section panel is chosen by `AdminRouter.renderContent()`. Only `maps/editor`, `maps/style-editor` and `maps/studio` render their own page content (`maps/realms/[slug]` has its own `page.tsx` but renders inside the admin shell).
+All sections below render `AdminRouter`; the section panel is chosen by its `SECTIONS` table. Only `maps/editor`, `maps/style-editor` and `maps/studio` render their own page content (`maps/realms/[slug]` has its own `page.tsx` but renders inside the admin shell).
 
 | Directory | Section panel / purpose |
 | --- | --- |
@@ -90,6 +90,6 @@ The admin tRPC router was split by domain on 2026-06-13 and recombined with `mer
 
 ## Maintenance
 
-- Update `docs/systems/admin-cms.md` when adding or removing admin interfaces, and keep this directory table in sync with `AdminRouter.renderContent()` and the Admin sections in `src/lib/navigation/app-sections.ts` (the sidebar area list).
+- Update `docs/systems/admin-cms.md` when adding or removing admin interfaces, and keep this directory table in sync with `ADMIN_SECTIONS`, `AdminRouter`'s `SECTIONS` and the Admin sections in `src/lib/navigation/app-sections.ts` (the sidebar area list).
 - New admin mutations must go through a domain service and be guarded; never bypass the layout auth check.
 - Register any new admin router file in `routers/admin/index.ts` and verify procedure parity at the AST level after splitting (`scripts/split-router-template.ts` runs that check itself).

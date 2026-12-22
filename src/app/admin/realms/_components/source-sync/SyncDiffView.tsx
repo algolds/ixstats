@@ -3,13 +3,7 @@
 import { useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { ValueSelect } from "~/components/ui/value-select";
 import {
   ALLIANCE_TYPES,
   SYNC_FIELD_LABELS,
@@ -17,7 +11,12 @@ import {
   type SyncField,
 } from "~/lib/realms/sources/config";
 import type { SyncSummary } from "~/lib/realms/sources/summary";
-import { RunStatusBadge, type OverrideActions, type SourceSyncView, type SyncRun } from "./SourceSyncPanel";
+import {
+  RunStatusBadge,
+  type OverrideActions,
+  type SourceSyncView,
+  type SyncRun,
+} from "./SourceSyncPanel";
 
 const figure = (value: string | number | null | undefined) =>
   typeof value === "number"
@@ -66,19 +65,16 @@ function MatchPicker({
   const preferred = candidates?.length ? countries.filter((c) => candidates.includes(c.id)) : [];
   const rest = countries.filter((c) => !candidates?.includes(c.id));
   return (
-    <Select onValueChange={onMatch} disabled={disabled}>
-      <SelectTrigger className="h-(--control-height-sm) w-48" aria-label="Match to a nation">
-        <SelectValue placeholder="Match to a nation" />
-      </SelectTrigger>
-      <SelectContent>
-        {[...preferred, ...rest].map((c) => (
-          <SelectItem key={c.id} value={c.id}>
-            {c.name}
-            {c.claimed ? " (claimed)" : ""}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ValueSelect
+      onValueChange={onMatch}
+      disabled={disabled}
+      options={[...preferred, ...rest].map(
+        (c) => [c.id, `${c.name}${c.claimed ? " (claimed)" : ""}`] as const
+      )}
+      className="h-(--control-height-sm) w-48"
+      aria-label="Match to a nation"
+      placeholder="Match to a nation"
+    />
   );
 }
 
@@ -105,7 +101,9 @@ export function SyncDiffView({
   const decide = (key: string, patch: Partial<NationOverride>) =>
     overrides.nation(key, { ...nationOverrides[key], ...patch });
   const pin = (key: string, field: SyncField) =>
-    decide(key, { lockedFields: [...new Set([...(nationOverrides[key]?.lockedFields ?? []), field])] });
+    decide(key, {
+      lockedFields: [...new Set([...(nationOverrides[key]?.lockedFields ?? []), field])],
+    });
   const c = summary.counts;
   const decided = Object.entries(nationOverrides);
 
@@ -114,12 +112,15 @@ export function SyncDiffView({
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-label text-headline">{run.dryRun ? "Dry run" : "Applied run"}</h3>
         <RunStatusBadge status={run.status} />
-        <span className="text-label-secondary text-footnote">{new Date(run.startedAt).toLocaleString()}</span>
+        <span className="text-label-secondary text-footnote">
+          {new Date(run.startedAt).toLocaleString()}
+        </span>
       </div>
       <p className="text-label-secondary text-footnote">
-        {c.sourceNations} source nations: {c.matched} matched, {c.create} new, {c.update} with changed figures,{" "}
-        {c.unmatched} left to you, {c.missing} no longer in the source. Borders: {c.features} to write,{" "}
-        {summary.featuresUnchanged} unchanged. Alliances: {c.alliances} to write.
+        {c.sourceNations} source nations: {c.matched} matched, {c.create} new, {c.update} with
+        changed figures, {c.unmatched} left to you, {c.missing} no longer in the source. Borders:{" "}
+        {c.features} to write, {summary.featuresUnchanged} unchanged. Alliances: {c.alliances} to
+        write.
       </p>
       {summary.applied && (
         <p className="text-label text-footnote">
@@ -131,7 +132,12 @@ export function SyncDiffView({
         </p>
       )}
 
-      <DiffSection title="Left to you" count={summary.unmatched.length} defaultOpen hint="nothing is guessed">
+      <DiffSection
+        title="Left to you"
+        count={summary.unmatched.length}
+        defaultOpen
+        hint="nothing is guessed"
+      >
         <ul className="divide-separator divide-y">
           {summary.unmatched.map((u) => (
             <li key={u.key} className="flex flex-wrap items-center gap-2 py-2">
@@ -193,7 +199,10 @@ export function SyncDiffView({
         </ul>
       </DiffSection>
 
-      <DiffSection title="Figure changes" count={summary.updates.filter((u) => u.changes.length).length}>
+      <DiffSection
+        title="Figure changes"
+        count={summary.updates.filter((u) => u.changes.length).length}
+      >
         <ul className="divide-separator divide-y">
           {summary.updates
             .filter((u) => u.changes.length > 0)
@@ -203,7 +212,10 @@ export function SyncDiffView({
                   {u.name} {u.claimed && <Badge variant="warning">claimed</Badge>}
                 </span>
                 {u.changes.map((ch) => (
-                  <span key={ch.field} className="text-label-secondary text-footnote flex items-center gap-2">
+                  <span
+                    key={ch.field}
+                    className="text-label-secondary text-footnote flex items-center gap-2"
+                  >
                     {SYNC_FIELD_LABELS[ch.field]}: {figure(ch.from)} to {figure(ch.to)}
                     <Button
                       size="xs"
@@ -238,7 +250,8 @@ export function SyncDiffView({
         <ul className="text-label-secondary text-footnote flex flex-col gap-1">
           {(showAllBorders ? summary.features : summary.features.slice(0, 20)).map((f) => (
             <li key={f.key}>
-              {f.action === "create" ? "New" : f.action === "update" ? "Changed" : "Linked"}: {f.key}
+              {f.action === "create" ? "New" : f.action === "update" ? "Changed" : "Linked"}:{" "}
+              {f.key}
               {f.nation ? ` to ${f.nation}` : " (no nation, imported unlinked)"}
             </li>
           ))}
@@ -250,7 +263,10 @@ export function SyncDiffView({
         )}
       </DiffSection>
 
-      <DiffSection title="Alliances" count={summary.alliances.length + summary.unknownMembers.length}>
+      <DiffSection
+        title="Alliances"
+        count={summary.alliances.length + summary.unknownMembers.length}
+      >
         <ul className="divide-separator divide-y">
           {summary.alliances.map((a) => (
             <li key={a.key} className="flex flex-wrap items-center gap-2 py-2">
@@ -258,8 +274,10 @@ export function SyncDiffView({
                 {a.name}
                 {a.shortName && ` (${a.shortName})`}
               </span>
-              <Badge variant="outline">{a.isNew ? "new" : `update: ${a.changes.join(", ") || "members"}`}</Badge>
-              <Select
+              <Badge variant="outline">
+                {a.isNew ? "new" : `update: ${a.changes.join(", ") || "members"}`}
+              </Badge>
+              <ValueSelect
                 value={organizationOverrides[a.key]?.type ?? a.type ?? undefined}
                 onValueChange={(type) =>
                   overrides.organization(a.key, {
@@ -268,28 +286,25 @@ export function SyncDiffView({
                   })
                 }
                 disabled={overrides.pending}
-              >
-                <SelectTrigger className="h-(--control-height-sm) w-36" aria-label={`Type of ${a.name}`}>
-                  <SelectValue placeholder="Type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ALLIANCE_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={ALLIANCE_TYPES.map((t) => [t, t] as const)}
+                className="h-(--control-height-sm) w-36"
+                aria-label={`Type of ${a.name}`}
+                placeholder="Type"
+              />
               <Button
                 size="xs"
                 variant="ghost"
                 disabled={overrides.pending}
-                onClick={() => overrides.organization(a.key, { ...organizationOverrides[a.key], exclude: true })}
+                onClick={() =>
+                  overrides.organization(a.key, { ...organizationOverrides[a.key], exclude: true })
+                }
               >
                 Exclude
               </Button>
               {a.addMembers.length > 0 && (
-                <span className="text-label-secondary text-footnote basis-full">Adds {a.addMembers.join(", ")}</span>
+                <span className="text-label-secondary text-footnote basis-full">
+                  Adds {a.addMembers.join(", ")}
+                </span>
               )}
               {a.notInSource.length > 0 && (
                 <span className="text-label-secondary text-footnote basis-full">
@@ -299,14 +314,21 @@ export function SyncDiffView({
             </li>
           ))}
           {summary.unknownMembers.map((m) => (
-            <li key={`${m.organization}:${m.member}`} className="text-label-secondary text-footnote py-2">
+            <li
+              key={`${m.organization}:${m.member}`}
+              className="text-label-secondary text-footnote py-2"
+            >
               {m.organization}: member {m.member} skipped. {m.reason}.
             </li>
           ))}
         </ul>
       </DiffSection>
 
-      <DiffSection title="No longer in the source" count={summary.missing.length} hint="never deleted">
+      <DiffSection
+        title="No longer in the source"
+        count={summary.missing.length}
+        hint="never deleted"
+      >
         <ul className="text-label-secondary text-footnote flex flex-col gap-1">
           {summary.missing.map((m) => (
             <li key={m.countryId}>
@@ -316,7 +338,10 @@ export function SyncDiffView({
         </ul>
       </DiffSection>
 
-      <DiffSection title="Your decisions" count={decided.length + Object.keys(organizationOverrides).length}>
+      <DiffSection
+        title="Your decisions"
+        count={decided.length + Object.keys(organizationOverrides).length}
+      >
         <ul className="divide-separator divide-y">
           {decided.map(([key, o]) => (
             <li key={key} className="flex flex-wrap items-center gap-2 py-2">
@@ -324,8 +349,10 @@ export function SyncDiffView({
               <span className="text-label-secondary text-footnote">
                 {[
                   o.exclude && "excluded",
-                  o.countryId && `matched to ${countries.find((x) => x.id === o.countryId)?.name ?? o.countryId}`,
-                  o.lockedFields?.length && `pinned: ${o.lockedFields.map((f) => SYNC_FIELD_LABELS[f]).join(", ")}`,
+                  o.countryId &&
+                    `matched to ${countries.find((x) => x.id === o.countryId)?.name ?? o.countryId}`,
+                  o.lockedFields?.length &&
+                    `pinned: ${o.lockedFields.map((f) => SYNC_FIELD_LABELS[f]).join(", ")}`,
                 ]
                   .filter(Boolean)
                   .join("; ")}
@@ -361,7 +388,10 @@ export function SyncDiffView({
         </ul>
       </DiffSection>
 
-      <DiffSection title="Warnings" count={summary.warnings.length + (summary.applied?.errors.length ?? 0)}>
+      <DiffSection
+        title="Warnings"
+        count={summary.warnings.length + (summary.applied?.errors.length ?? 0)}
+      >
         <ul className="text-label-secondary text-footnote flex flex-col gap-1">
           {(summary.applied?.errors ?? []).map((e) => (
             <li key={e} className="text-destructive-ink">

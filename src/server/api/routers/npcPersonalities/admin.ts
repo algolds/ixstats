@@ -1,7 +1,9 @@
 /** Admin writes and usage statistics for NPC personalities (audit-logged). */
 
 import { z } from "zod";
+import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
+import { logAdminAction } from "~/server/shared/admin-audit";
 import { archetypeEnum, parsePersonalityJSON } from "./shared";
 
 const traitSchema = z.object({
@@ -14,6 +16,25 @@ const traitSchema = z.object({
   militarism: z.number().min(0).max(100),
   isolationism: z.number().min(0).max(100),
 });
+
+type NpcAction = Omit<Parameters<typeof logAdminAction>[1], "adminId" | "adminName" | "ipAddress">;
+
+/** Records an NPC admin action; a failed write is only warned about, never surfaced. */
+async function logNpcAction(
+  ctx: { db: PrismaClient; user?: { id: string; clerkUserId: string } | null },
+  action: NpcAction
+) {
+  try {
+    await logAdminAction(ctx.db, {
+      ...action,
+      adminId: ctx.user?.id || "system",
+      adminName: ctx.user?.clerkUserId || "System",
+      ipAddress: "",
+    });
+  } catch {
+    console.warn("Admin audit logging skipped (model may not exist)");
+  }
+}
 
 export const npcPersonalitiesAdminRouter = createTRPCRouter({
   /**
@@ -58,14 +79,12 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
       });
 
       // Audit log
-      await logAdminAction(ctx.db, {
+      await logNpcAction(ctx, {
         action: "NPC_PERSONALITY_CREATED",
         targetType: "npc_personality",
         targetId: personality.id,
         targetName: personality.name,
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.clerkUserId,
-        changes: JSON.stringify({ archetype: personality.archetype }),
+        changes: { archetype: personality.archetype },
       });
 
       return { success: true, personality: parsePersonalityJSON(personality) };
@@ -136,13 +155,11 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
         data: updateData,
       });
 
-      await logAdminAction(ctx.db, {
+      await logNpcAction(ctx, {
         action: "NPC_PERSONALITY_UPDATED",
         targetType: "npc_personality",
         targetId: updated.id,
         targetName: updated.name,
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.clerkUserId,
       });
 
       return { success: true, personality: parsePersonalityJSON(updated) };
@@ -159,13 +176,11 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
         data: { isActive: false },
       });
 
-      await logAdminAction(ctx.db, {
+      await logNpcAction(ctx, {
         action: "NPC_PERSONALITY_DELETED",
         targetType: "npc_personality",
         targetId: personality.id,
         targetName: personality.name,
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.clerkUserId,
       });
 
       return { success: true };
@@ -200,14 +215,12 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
           },
         });
 
-        await logAdminAction(ctx.db, {
+        await logNpcAction(ctx, {
           action: "NPC_PERSONALITY_REASSIGNED",
           targetType: "npc_personality_assignment",
           targetId: updated.id,
           targetName: input.countryId,
-          adminId: ctx.user?.id,
-          adminName: ctx.user?.clerkUserId,
-          changes: JSON.stringify({ personalityId: input.personalityId }),
+          changes: { personalityId: input.personalityId },
         });
 
         return { success: true, assignment: updated };
@@ -228,51 +241,14 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
         data: { usageCount: { increment: 1 } },
       });
 
-      await logAdminAction(ctx.db, {
+      await logNpcAction(ctx, {
         action: "NPC_PERSONALITY_ASSIGNED",
         targetType: "npc_personality_assignment",
         targetId: assignment.id,
         targetName: input.countryId,
-        adminId: ctx.user?.id,
-        adminName: ctx.user?.clerkUserId,
-        changes: JSON.stringify({ personalityId: input.personalityId }),
+        changes: { personalityId: input.personalityId },
       });
 
       return { success: true, assignment };
     }),
 });
-
-/**
- * Log admin action to database audit log
- */
-async function logAdminAction(
-  db: any,
-  data: {
-    action: string;
-    targetType: string;
-    targetId: string;
-    targetName: string;
-    adminId?: string;
-    adminName?: string;
-    changes?: string;
-  }
-) {
-  // Check if AdminAuditLog model exists, otherwise skip logging
-  try {
-    await db.adminAuditLog.create({
-      data: {
-        action: data.action,
-        targetType: data.targetType,
-        targetId: data.targetId,
-        targetName: data.targetName,
-        adminId: data.adminId || "system",
-        adminName: data.adminName || "System",
-        changes: data.changes || "",
-        ipAddress: "",
-      },
-    });
-  } catch {
-    // Silently fail if AdminAuditLog doesn't exist
-    console.warn("Admin audit logging skipped (model may not exist)");
-  }
-}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { StatTiles } from "~/app/admin/_components/StatTiles";
 import { Button } from "~/components/ui/button";
 import {
   SystemRestart as Loader2,
@@ -105,31 +106,14 @@ export function UnifiedMediaServiceAdmin() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Cached items</p>
-          <p className="text-label text-title-2 mt-1 tabular-nums">{stats?.cacheSize ?? "—"}</p>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Hit rate</p>
-          <p className="text-title-2 text-green mt-1 tabular-nums">{stats ? `${hitRate}%` : "—"}</p>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Flag requests</p>
-          <p className="text-title-2 text-yellow mt-1 tabular-nums">
-            {stats?.serviceStats?.flagRequests ?? "—"}
-          </p>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-label-secondary text-stat-label">Total requests</p>
-          <p className="text-title-2 text-purple mt-1 tabular-nums">
-            {stats?.serviceStats?.totalRequests ?? "—"}
-          </p>
-        </Card>
-      </div>
+      <StatTiles
+        stats={[
+          ["Cached items", stats?.cacheSize ?? "—", "text-label"],
+          ["Hit rate", stats ? `${hitRate}%` : "—", "text-green"],
+          ["Flag requests", stats?.serviceStats?.flagRequests ?? "—", "text-yellow"],
+          ["Total requests", stats?.serviceStats?.totalRequests ?? "—", "text-purple"],
+        ]}
+      />
 
       <Card className="space-y-5 p-5">
         <div className="border-separator flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">

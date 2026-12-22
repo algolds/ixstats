@@ -1,11 +1,14 @@
 "use client";
-// Central pushState single-page router for the admin sections (see renderContent)
+// Central pushState single-page router: SECTIONS maps each /admin/<section> to its panel
 
-import React from "react";
+import type { ComponentType } from "react";
 import dynamic from "next/dynamic";
 import { LiveAdminDashboard } from "./LiveAdminDashboard";
 import { BotIntegrationCenter } from "./BotIntegrationCenter";
 import { NotificationsAdmin } from "./NotificationsAdmin";
+import { UserRolesPanel } from "../user-roles/UserRolesPanel";
+import { UsersPanel } from "../users/UsersPanel";
+import type { AdminSection } from "./admin-sections";
 import { StashSettingsContent } from "./StashSettingsContent";
 import { ThinkPagesSettingsContent } from "./ThinkPagesSettingsContent";
 
@@ -26,284 +29,124 @@ const Loader = () => (
   </div>
 );
 
-// Dynamic imports for modular panels
-const PlatformSettingsPanel = dynamic(
-  () => import("../platform/PlatformSettingsPanel").then((m) => m.PlatformSettingsPanel),
-  { loading: Loader, ssr: false }
+/** A panel in its own chunk, loaded when its section opens. */
+const panel = <P extends object>(load: () => Promise<ComponentType<P>>) =>
+  dynamic(load, { loading: Loader, ssr: false });
+
+const PlatformSettingsPanel = panel(() =>
+  import("../platform/PlatformSettingsPanel").then((m) => m.PlatformSettingsPanel)
+);
+const RealmsPanel = panel(() => import("../realms/RealmsPanel").then((m) => m.RealmsPanel));
+const CalculationEditor = panel(() =>
+  import("../calculations/CalculationEditor").then((m) => m.CalculationEditor)
 );
 
-const StorytellerPanel = dynamic(
-  () => import("../storyteller/StorytellerPanel").then((m) => m.default),
-  { loading: Loader, ssr: false }
-);
+function Calculations() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Calculation formula editor"
+        subtitle="Edit world-sim economic equations and projection formulas."
+      />
+      <CalculationEditor />
+    </div>
+  );
+}
 
-const RealmsPanel = dynamic(() => import("../realms/RealmsPanel").then((m) => m.RealmsPanel), {
-  loading: Loader,
-  ssr: false,
-});
+const SECTIONS: Record<AdminSection, ComponentType> = {
+  // Platform and systems
+  platform: () => <PlatformSettingsPanel />,
+  "autosave-monitor": () => <PlatformSettingsPanel defaultTab="autosave" />,
+  countries: panel(() =>
+    import("../countries/CountriesAdminPanel").then((m) => m.CountriesAdminPanel)
+  ),
+  bot: BotIntegrationCenter,
+  notifications: NotificationsAdmin,
+  stash: StashSettingsContent,
+  thinkpages: ThinkPagesSettingsContent,
+  blurbs: panel(() => import("../blurbs/BlurbsPanel").then((m) => m.default)),
 
-const CardsPanel = dynamic(() => import("../cards/CardsPanel").then((m) => m.default), {
-  loading: Loader,
-  ssr: false,
-});
+  // World and simulation
+  storyteller: panel(() => import("../storyteller/StorytellerPanel").then((m) => m.default)),
+  realms: () => <RealmsPanel defaultTab="realms" />,
+  maps: panel(() => import("../maps/_components/atlas/AtlasPanel").then((m) => m.AtlasPanel)),
+  cards: panel(() => import("../cards/CardsPanel").then((m) => m.default)),
+  vault: panel(() => import("../vault/VaultPanel").then((m) => m.default)),
+  achievements: panel(() =>
+    import("../achievements/AchievementsPanel").then((m) => m.AchievementsPanel)
+  ),
+  "reference-data": panel(() =>
+    import("../reference-data/ReferenceDataPanel").then((m) => m.default)
+  ),
+  "national-issues": panel(() =>
+    import("../national-issues/NationalIssuesPanel").then((m) => m.default)
+  ),
+  calculations: Calculations,
+  "rings-audit": panel(() =>
+    import("../rings-audit/RingsAuditPanel").then((m) => m.RingsAuditPanel)
+  ),
 
-const VaultPanel = dynamic(() => import("../vault/VaultPanel").then((m) => m.default), {
-  loading: Loader,
-  ssr: false,
-});
+  // Users and security
+  users: UsersPanel,
+  "user-roles": UserRolesPanel,
+  membership: panel(() => import("../membership/MembershipPanel").then((m) => m.MembershipPanel)),
+  logs: panel(() => import("../logs/LogsPanel").then((m) => m.default)),
 
-const AchievementsPanel = dynamic(
-  () => import("../achievements/AchievementsPanel").then((m) => m.AchievementsPanel),
-  { loading: Loader, ssr: false }
-);
-
-const ReferenceDataPanel = dynamic(
-  () => import("../reference-data/ReferenceDataPanel").then((m) => m.default),
-  { loading: Loader, ssr: false }
-);
-
-const BlurbsPanel = dynamic(() => import("../blurbs/BlurbsPanel").then((m) => m.default), {
-  loading: Loader,
-  ssr: false,
-});
-
-const PollsPanel = dynamic(() => import("../polls/PollsPanel").then((m) => m.default), {
-  loading: Loader,
-  ssr: false,
-});
-
-const NationalIssuesPanel = dynamic(
-  () => import("../national-issues/NationalIssuesPanel").then((m) => m.default),
-  { loading: Loader, ssr: false }
-);
-
-const AtlasPanel = dynamic(
-  () => import("../maps/_components/atlas/AtlasPanel").then((m) => m.AtlasPanel),
-  { loading: Loader, ssr: false }
-);
-
-const CalculationEditor = dynamic(
-  () => import("../calculations/CalculationEditor").then((m) => m.CalculationEditor),
-  { loading: Loader, ssr: false }
-);
-
-const RingsAuditPanel = dynamic(
-  () => import("../rings-audit/RingsAuditPanel").then((m) => m.RingsAuditPanel),
-  { loading: Loader, ssr: false }
-);
-
-const LogsPanel = dynamic(() => import("../logs/LogsPanel").then((m) => m.default), {
-  loading: Loader,
-  ssr: false,
-});
-
-const FacetLabPanel = dynamic(
-  () => import("../facet-materials-lab/FacetLabPanel").then((m) => m.default),
-  { loading: Loader, ssr: false }
-);
-
-const MyLeagueAdminPanel = dynamic(
-  () => import("../myleague/MyLeagueAdminPanel").then((m) => m.default),
-  { loading: Loader, ssr: false }
-);
-
-const OnomaAdminPanel = dynamic(() => import("./OnomaAdminPanel").then((m) => m.OnomaAdminPanel), {
-  loading: Loader,
-  ssr: false,
-});
-
-const WikiOSSettingsPanel = dynamic(
-  () => import("../wikios-settings/WikiOSSettingsPanel").then((m) => m.WikiOSSettingsPanel),
-  { loading: Loader, ssr: false }
-);
-
-const IiwikiAdminPanel = dynamic(
-  () => import("../iiwiki/IiwikiAdminPanel").then((m) => m.IiwikiAdminPanel),
-  { loading: Loader, ssr: false }
-);
-
-const LoreScannerPanel = dynamic(
-  () => import("../lorescanner/LoreScannerPanel").then((m) => m.LoreScannerPanel),
-  { loading: Loader, ssr: false }
-);
-
-const ImageRepoPanel = dynamic(
-  () => import("../image-repo/ImageRepoPanel").then((m) => m.ImageRepoPanel),
-  { loading: Loader, ssr: false }
-);
-
-const CountriesAdminPanel = dynamic(
-  () => import("../countries/CountriesAdminPanel").then((m) => m.CountriesAdminPanel),
-  { loading: Loader, ssr: false }
-);
-
-const DiplomaticOptionsPanel = dynamic(
-  () =>
-    import("../diplomatic-options/DiplomaticOptionsPanel").then((m) => m.DiplomaticOptionsPanel),
-  { loading: Loader, ssr: false }
-);
-
-const DiplomaticScenariosPanel = dynamic(
-  () =>
+  // Simulation catalogs
+  "diplomatic-options": panel(() =>
+    import("../diplomatic-options/DiplomaticOptionsPanel").then((m) => m.DiplomaticOptionsPanel)
+  ),
+  "diplomatic-scenarios": panel(() =>
     import("../diplomatic-scenarios/DiplomaticScenariosPanel").then(
       (m) => m.DiplomaticScenariosPanel
-    ),
-  { loading: Loader, ssr: false }
-);
-
-const MilitaryEquipmentPanel = dynamic(
-  () =>
-    import("../military-equipment/MilitaryEquipmentPanel").then((m) => m.MilitaryEquipmentPanel),
-  { loading: Loader, ssr: false }
-);
-
-const EconomicArchetypesPanel = dynamic(
-  () =>
-    import("../economic-archetypes/EconomicArchetypesPanel").then((m) => m.EconomicArchetypesPanel),
-  { loading: Loader, ssr: false }
-);
-
-const IntelligenceTemplatesPanel = dynamic(
-  () =>
+    )
+  ),
+  "military-equipment": panel(() =>
+    import("../military-equipment/MilitaryEquipmentPanel").then((m) => m.MilitaryEquipmentPanel)
+  ),
+  "economic-archetypes": panel(() =>
+    import("../economic-archetypes/EconomicArchetypesPanel").then((m) => m.EconomicArchetypesPanel)
+  ),
+  "intelligence-templates": panel(() =>
     import("../intelligence-templates/IntelligenceTemplatesPanel").then(
       (m) => m.IntelligenceTemplatesPanel
-    ),
-  { loading: Loader, ssr: false }
-);
-
-const NPCPersonalitiesPanel = dynamic(
-  () => import("../npc-personalities/NPCPersonalitiesPanel").then((m) => m.NPCPersonalitiesPanel),
-  { loading: Loader, ssr: false }
-);
-
-const MembershipPanel = dynamic(
-  () => import("../membership/MembershipPanel").then((m) => m.MembershipPanel),
-  { loading: Loader, ssr: false }
-);
-
-const EconomicComponentsPanel = dynamic(
-  () =>
-    import("../economic-components/EconomicComponentsPanel").then((m) => m.EconomicComponentsPanel),
-  { loading: Loader, ssr: false }
-);
-
-const GovernmentComponentsPanel = dynamic(
-  () =>
+    )
+  ),
+  "npc-personalities": panel(() =>
+    import("../npc-personalities/NPCPersonalitiesPanel").then((m) => m.NPCPersonalitiesPanel)
+  ),
+  "economic-components": panel(() =>
+    import("../economic-components/EconomicComponentsPanel").then((m) => m.EconomicComponentsPanel)
+  ),
+  "government-components": panel(() =>
     import("../government-components/GovernmentComponentsPanel").then(
       (m) => m.GovernmentComponentsPanel
-    ),
-  { loading: Loader, ssr: false }
-);
+    )
+  ),
 
-import { UsersPanel } from "../users/UsersPanel";
-import { UserRolesPanel } from "../user-roles/UserRolesPanel";
+  // WikiOS
+  "wikios-settings": panel(() =>
+    import("../wikios-settings/WikiOSSettingsPanel").then((m) => m.WikiOSSettingsPanel)
+  ),
+  iiwiki: panel(() => import("../iiwiki/IiwikiAdminPanel").then((m) => m.IiwikiAdminPanel)),
+  lorescanner: panel(() =>
+    import("../lorescanner/LoreScannerPanel").then((m) => m.LoreScannerPanel)
+  ),
+  "image-repo": panel(() => import("../image-repo/ImageRepoPanel").then((m) => m.ImageRepoPanel)),
+
+  // Labs
+  myleague: panel(() => import("../myleague/MyLeagueAdminPanel").then((m) => m.default)),
+  onoma: panel(() => import("./OnomaAdminPanel").then((m) => m.OnomaAdminPanel)),
+  "facet-lab": panel(() => import("../facet-materials-lab/FacetLabPanel").then((m) => m.default)),
+  polls: panel(() => import("../polls/PollsPanel").then((m) => m.default)),
+};
+
+const isAdminSection = (section: string): section is AdminSection =>
+  Object.hasOwn(SECTIONS, section);
 
 export function AdminRouter() {
   const { activeSection, onNavigate } = useAdminNavigation();
-
-  const renderContent = () => {
-    switch (activeSection) {
-      // Platform & Systems
-      case "platform":
-        return <PlatformSettingsPanel />;
-      case "autosave-monitor":
-        return <PlatformSettingsPanel defaultTab="autosave" />;
-      case "countries":
-        return <CountriesAdminPanel />;
-      case "bot":
-        return <BotIntegrationCenter />;
-      case "notifications":
-        return <NotificationsAdmin />;
-      case "stash":
-        return <StashSettingsContent />;
-      case "thinkpages":
-        return <ThinkPagesSettingsContent />;
-      case "blurbs":
-        return <BlurbsPanel />;
-
-      // World & Simulation
-      case "storyteller":
-        return <StorytellerPanel />;
-      case "realms":
-        return <RealmsPanel defaultTab="realms" />;
-      case "maps":
-        return <AtlasPanel />;
-      case "cards":
-        return <CardsPanel />;
-      case "vault":
-        return <VaultPanel />;
-      case "achievements":
-        return <AchievementsPanel />;
-      case "reference-data":
-        return <ReferenceDataPanel />;
-      case "national-issues":
-        return <NationalIssuesPanel />;
-      case "calculations":
-        return (
-          <div className="space-y-6">
-            <PageHeader
-              title="Calculation formula editor"
-              subtitle="Edit world-sim economic equations and projection formulas."
-            />
-            <CalculationEditor />
-          </div>
-        );
-      case "rings-audit":
-        return <RingsAuditPanel />;
-
-      // Users & Security
-      case "users":
-        return <UsersPanel />;
-      case "user-roles":
-        return <UserRolesPanel />;
-      case "membership":
-        return <MembershipPanel />;
-      case "logs":
-        return <LogsPanel />;
-
-      // Simulation Systems (CMS)
-      case "diplomatic-options":
-        return <DiplomaticOptionsPanel />;
-      case "diplomatic-scenarios":
-        return <DiplomaticScenariosPanel />;
-      case "military-equipment":
-        return <MilitaryEquipmentPanel />;
-      case "economic-archetypes":
-        return <EconomicArchetypesPanel />;
-      case "intelligence-templates":
-        return <IntelligenceTemplatesPanel />;
-      case "npc-personalities":
-        return <NPCPersonalitiesPanel />;
-      case "economic-components":
-        return <EconomicComponentsPanel />;
-      case "government-components":
-        return <GovernmentComponentsPanel />;
-
-      // WikiOS
-      case "wikios-settings":
-        return <WikiOSSettingsPanel />;
-      case "iiwiki":
-        return <IiwikiAdminPanel />;
-      case "lorescanner":
-        return <LoreScannerPanel />;
-      case "image-repo":
-        return <ImageRepoPanel />;
-
-      // Labs
-      case "myleague":
-        return <MyLeagueAdminPanel />;
-      case "onoma":
-        return <OnomaAdminPanel />;
-      case "facet-lab":
-        return <FacetLabPanel />;
-      case "polls":
-        return <PollsPanel />;
-
-      case "dashboard":
-      default:
-        return <LiveAdminDashboard onNavigate={onNavigate} />;
-    }
-  };
-
-  return renderContent();
+  if (!isAdminSection(activeSection)) return <LiveAdminDashboard onNavigate={onNavigate} />;
+  const Section = SECTIONS[activeSection];
+  return <Section />;
 }

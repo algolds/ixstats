@@ -129,19 +129,20 @@ export function OnomaAdminPanel() {
   const [testWord, setTestWord] = useState("Imperia");
   const [testCulture, setTestCulture] = useState("latin");
 
-  const [kokoroEnabled, setKokoroEnabled] = useState(true);
-  const [kokoroBaseUrl, setKokoroBaseUrl] = useState("localhost:8888");
-  // Holds only a newly typed key; the saved key never reaches the browser.
-  const [kokoroApiKey, setKokoroApiKey] = useState("");
-  const [clearKokoroApiKey, setClearKokoroApiKey] = useState(false);
-  const [kokoroModel, setKokoroModel] = useState("kokoro");
-  const [kokoroVoice, setKokoroVoice] = useState("af_heart");
-  const [kokoroSpeed, setKokoroSpeed] = useState(1.0);
-  const [voiceMap, setVoiceMap] = useState<Record<string, string>>({});
-  const [kokoroEngine, setKokoroEngine] = useState<"kokoro-fastapi" | "kokoro-web">(
-    "kokoro-fastapi"
-  );
-  const [kokoroFastApiUrl, setKokoroFastApiUrl] = useState("http://localhost:8880");
+  const [draft, setDraft] = useState({
+    enabled: true,
+    baseUrl: "localhost:8888",
+    // Holds only a newly typed key; the saved key never reaches the browser.
+    apiKey: "",
+    clearApiKey: false,
+    model: "kokoro",
+    voice: "af_heart",
+    speed: 1.0,
+    voiceMap: {} as Record<string, string>,
+    engine: "kokoro-fastapi" as "kokoro-fastapi" | "kokoro-web",
+    fastApiUrl: "http://localhost:8880",
+  });
+  const change = (changes: Partial<typeof draft>) => setDraft((prev) => ({ ...prev, ...changes }));
   const [isTestingKokoro, setIsTestingKokoro] = useState(false);
   const [isWaking, setIsWaking] = useState(false);
   const [wakeStatusMessage, setWakeStatusMessage] = useState<string | null>(null);
@@ -149,16 +150,18 @@ export function OnomaAdminPanel() {
   // Sync state with query data
   useEffect(() => {
     if (kokoroData) {
-      setKokoroEnabled(kokoroData.enabled);
-      setKokoroBaseUrl(kokoroData.baseUrl);
-      setKokoroApiKey("");
-      setClearKokoroApiKey(false);
-      setKokoroModel(kokoroData.model);
-      setKokoroVoice(kokoroData.voice);
-      setKokoroSpeed(kokoroData.speed);
-      setVoiceMap(kokoroData.voiceMap);
-      setKokoroEngine(kokoroData.engine);
-      setKokoroFastApiUrl(kokoroData.fastApiUrl);
+      setDraft({
+        enabled: kokoroData.enabled,
+        baseUrl: kokoroData.baseUrl,
+        apiKey: "",
+        clearApiKey: false,
+        model: kokoroData.model,
+        voice: kokoroData.voice,
+        speed: kokoroData.speed,
+        voiceMap: kokoroData.voiceMap,
+        engine: kokoroData.engine,
+        fastApiUrl: kokoroData.fastApiUrl,
+      });
     }
   }, [kokoroData]);
 
@@ -170,7 +173,7 @@ export function OnomaAdminPanel() {
       const data = await res.json().catch(() => ({}));
       await refetchHealth();
 
-      const target = kokoroEngine === "kokoro-fastapi" ? data.fastapi : data.web;
+      const target = draft.engine === "kokoro-fastapi" ? data.fastapi : data.web;
       if (target === "up") {
         setWakeStatusMessage("Server is live and responding.");
         notify.success("Kokoro server is UP and responding.");
@@ -197,14 +200,14 @@ export function OnomaAdminPanel() {
           // kokoro-fastapi synthesizes from IPA; without it the route falls back to kokoro-web.
           ipa: translateToIPA(testWord, testCulture),
           culture: testCulture,
-          engine: kokoroEngine,
-          fastApiUrl: kokoroFastApiUrl,
-          baseUrl: kokoroBaseUrl,
-          voice: kokoroVoice,
-          speed: kokoroSpeed,
-          model: kokoroModel,
+          engine: draft.engine,
+          fastApiUrl: draft.fastApiUrl,
+          baseUrl: draft.baseUrl,
+          voice: draft.voice,
+          speed: draft.speed,
+          model: draft.model,
           // Empty means the route uses the saved key.
-          apiKey: kokoroApiKey,
+          apiKey: draft.apiKey,
         }),
       });
 
@@ -258,8 +261,8 @@ export function OnomaAdminPanel() {
                 </p>
               </div>
               <Switch
-                checked={kokoroEnabled}
-                onCheckedChange={setKokoroEnabled}
+                checked={draft.enabled}
+                onCheckedChange={(enabled) => change({ enabled })}
                 className="scale-90"
               />
             </div>
@@ -270,7 +273,7 @@ export function OnomaAdminPanel() {
                 <div className="flex items-center gap-2">
                   {healthData && (
                     <span className="text-caption flex items-center gap-1">
-                      {kokoroEngine === "kokoro-fastapi" ? (
+                      {draft.engine === "kokoro-fastapi" ? (
                         <span
                           className={
                             healthData.fastapi === "up"
@@ -330,8 +333,8 @@ export function OnomaAdminPanel() {
                 </p>
               )}
               <ValueSelect
-                value={kokoroEngine}
-                onValueChange={(v) => setKokoroEngine(v as "kokoro-fastapi" | "kokoro-web")}
+                value={draft.engine}
+                onValueChange={(engine) => change({ engine })}
                 options={[
                   ["kokoro-fastapi", "Phoneme-native (kokoro-fastapi)"],
                   ["kokoro-web", "Re-spelling (kokoro-web)"],
@@ -340,13 +343,13 @@ export function OnomaAdminPanel() {
               />
             </div>
 
-            {kokoroEngine === "kokoro-fastapi" && (
+            {draft.engine === "kokoro-fastapi" && (
               <div className="space-y-1">
                 <Label className="text-label text-caption">kokoro-fastapi URL</Label>
                 <Input
                   placeholder="http://localhost:8880"
-                  value={kokoroFastApiUrl}
-                  onChange={(e) => setKokoroFastApiUrl(e.target.value)}
+                  value={draft.fastApiUrl}
+                  onChange={(e) => change({ fastApiUrl: e.target.value })}
                   className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
                 />
                 <p className="text-label-secondary text-footnote">
@@ -359,8 +362,8 @@ export function OnomaAdminPanel() {
               <Label className="text-label text-caption">Base URL</Label>
               <Input
                 placeholder="e.g. localhost:8888"
-                value={kokoroBaseUrl}
-                onChange={(e) => setKokoroBaseUrl(e.target.value)}
+                value={draft.baseUrl}
+                onChange={(e) => change({ baseUrl: e.target.value })}
                 className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
               />
               <p className="text-label-secondary text-footnote">
@@ -374,15 +377,18 @@ export function OnomaAdminPanel() {
                 type="password"
                 autoComplete="off"
                 placeholder={
-                  kokoroData?.hasApiKey && !clearKokoroApiKey
+                  kokoroData?.hasApiKey && !draft.clearApiKey
                     ? `Saved (${kokoroData.apiKeyHint}). Leave blank to keep`
                     : "API Key (optional)"
                 }
-                value={kokoroApiKey}
-                onChange={(e) => {
-                  setKokoroApiKey(e.target.value);
-                  if (e.target.value) setClearKokoroApiKey(false);
-                }}
+                value={draft.apiKey}
+                onChange={(e) =>
+                  // Typing a new key cancels removing the saved one.
+                  change({
+                    apiKey: e.target.value,
+                    clearApiKey: draft.clearApiKey && !e.target.value,
+                  })
+                }
                 className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
               />
               {kokoroData?.hasApiKey && (
@@ -390,13 +396,10 @@ export function OnomaAdminPanel() {
                   type="button"
                   variant="link"
                   size="sm"
-                  onClick={() => {
-                    setClearKokoroApiKey((v) => !v);
-                    setKokoroApiKey("");
-                  }}
+                  onClick={() => change({ clearApiKey: !draft.clearApiKey, apiKey: "" })}
                   className="text-label-secondary hover:text-label h-auto px-0"
                 >
-                  {clearKokoroApiKey ? "Keep the saved key" : "Remove the saved key on save"}
+                  {draft.clearApiKey ? "Keep the saved key" : "Remove the saved key on save"}
                 </Button>
               )}
             </div>
@@ -405,8 +408,8 @@ export function OnomaAdminPanel() {
               <div className="space-y-1">
                 <Label className="text-label text-caption">Default voice</Label>
                 <ValueSelect
-                  value={kokoroVoice}
-                  onValueChange={(v) => setKokoroVoice(v)}
+                  value={draft.voice}
+                  onValueChange={(voice) => change({ voice })}
                   options={voiceOptions.map((id) => [id, voiceLabel(id)] as const)}
                   size="sm"
                   className="w-full"
@@ -422,8 +425,8 @@ export function OnomaAdminPanel() {
                 <Label className="text-label text-caption">Model</Label>
                 <Input
                   placeholder="e.g. kokoro"
-                  value={kokoroModel}
-                  onChange={(e) => setKokoroModel(e.target.value)}
+                  value={draft.model}
+                  onChange={(e) => change({ model: e.target.value })}
                   className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
                 />
               </div>
@@ -431,12 +434,12 @@ export function OnomaAdminPanel() {
 
             <LabeledSlider
               label="Speed multiplier"
-              value={kokoroSpeed}
+              value={draft.speed}
               min={0.2}
               max={5.0}
               step={0.1}
               suffix="x"
-              onChange={(v) => setKokoroSpeed(v)}
+              onChange={(speed) => change({ speed })}
             />
 
             <div className="border-separator space-y-2 border-t pt-3">
@@ -447,7 +450,7 @@ export function OnomaAdminPanel() {
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {CULTURES.map((c) => {
-                  const val = voiceMap[c] ?? "";
+                  const val = draft.voiceMap[c] ?? "";
                   const isCustomBlend = val !== "" && !voiceOptions.includes(val);
                   return (
                     <div
@@ -458,8 +461,8 @@ export function OnomaAdminPanel() {
                       <ValueSelect
                         value={(isCustomBlend ? "custom_blend" : val) || "__none__"}
                         onValueChange={(picked) =>
-                          setVoiceMap((prev) => {
-                            const next = { ...prev };
+                          setDraft((prev) => {
+                            const next = { ...prev.voiceMap };
                             const v = picked === "__none__" ? "" : picked;
                             if (v === "custom_blend") {
                               next[c] = "af_heart*0.5+am_adam*0.5";
@@ -468,7 +471,7 @@ export function OnomaAdminPanel() {
                             } else {
                               delete next[c];
                             }
-                            return next;
+                            return { ...prev, voiceMap: next };
                           })
                         }
                         options={[
@@ -482,10 +485,9 @@ export function OnomaAdminPanel() {
                       {isCustomBlend && (
                         <Input
                           value={val}
-                          onChange={(e) => {
-                            const inputVal = e.target.value;
-                            setVoiceMap((prev) => ({ ...prev, [c]: inputVal }));
-                          }}
+                          onChange={(e) =>
+                            change({ voiceMap: { ...draft.voiceMap, [c]: e.target.value } })
+                          }
                           placeholder="voice1*0.5+voice2*0.5"
                           className="rounded-control-sm md:text-footnote h-(--control-height-sm) font-mono"
                         />
@@ -517,7 +519,7 @@ export function OnomaAdminPanel() {
               <span className="text-label-secondary text-footnote self-center font-mono">
                 {translateToIPA(testWord, testCulture)}
               </span>
-              {kokoroEngine === "kokoro-fastapi" &&
+              {draft.engine === "kokoro-fastapi" &&
                 (() => {
                   const result = ipaToKokoroPhonemes(translateToIPA(testWord, testCulture));
                   return (
@@ -537,20 +539,7 @@ export function OnomaAdminPanel() {
 
             <div className="border-separator flex gap-2 border-t pt-3">
               <Button
-                onClick={() =>
-                  saveKokoro.mutate({
-                    enabled: kokoroEnabled,
-                    baseUrl: kokoroBaseUrl,
-                    apiKey: kokoroApiKey || undefined,
-                    clearApiKey: clearKokoroApiKey,
-                    model: kokoroModel,
-                    voice: kokoroVoice,
-                    speed: kokoroSpeed,
-                    voiceMap,
-                    engine: kokoroEngine,
-                    fastApiUrl: kokoroFastApiUrl,
-                  })
-                }
+                onClick={() => saveKokoro.mutate({ ...draft, apiKey: draft.apiKey || undefined })}
                 disabled={saveKokoro.isPending}
                 className="flex-1 gap-2"
               >

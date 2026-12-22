@@ -5,40 +5,14 @@ import { Card } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
+import { ValueSelect } from "~/components/ui/value-select";
 import { JsonViewer } from "~/components/shared/json-viewer";
 import { Plus, EditPencil as Pencil, Trash as Trash2, Check } from "iconoir-react";
-import { type ChoiceFormData, RISK_LEVELS } from "~/lib/admin/diplomatic-scenario-transforms";
+import { RISK_LEVELS } from "~/lib/admin/diplomatic-scenario-transforms";
+import type { DiplomaticScenariosAdmin } from "~/hooks/admin/useDiplomaticScenariosAdmin";
 
-interface DiplomaticChoiceEditorProps {
-  responseOptions: ChoiceFormData[];
-  choiceFormData: ChoiceFormData;
-  setChoiceFormData: React.Dispatch<React.SetStateAction<ChoiceFormData>>;
-  editingChoiceIndex: number | null;
-  onAddChoice: () => void;
-  onEditChoice: (index: number) => void;
-  onSaveChoice: () => void;
-  onDeleteChoice: (index: number) => void;
-  onCancelChoiceEdit: () => void;
-}
-
-export function DiplomaticChoiceEditor({
-  responseOptions,
-  choiceFormData,
-  setChoiceFormData,
-  editingChoiceIndex,
-  onAddChoice,
-  onEditChoice,
-  onSaveChoice,
-  onDeleteChoice,
-  onCancelChoiceEdit,
-}: DiplomaticChoiceEditorProps) {
+export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAdmin }) {
+  const { responseOptions, choiceFormData, setChoiceFormData, editingChoiceIndex } = admin;
   const [effectsJson, setEffectsJson] = useState(JSON.stringify(choiceFormData.effects, null, 2));
   const [outcomesJson, setOutcomesJson] = useState(
     JSON.stringify(choiceFormData.predictedOutcomes, null, 2)
@@ -51,7 +25,7 @@ export function DiplomaticChoiceEditor({
           <label className="text-label text-body font-medium">
             Response Choices ({responseOptions.length})
           </label>
-          <Button variant="destructive" size="sm" type="button" onClick={onAddChoice}>
+          <Button variant="destructive" size="sm" type="button" onClick={admin.handleAddChoice}>
             <Plus className="mr-2 h-4 w-4" />
             Add choice
           </Button>
@@ -132,7 +106,7 @@ export function DiplomaticChoiceEditor({
                       onClick={() => {
                         setEffectsJson(JSON.stringify(choice.effects || {}, null, 2));
                         setOutcomesJson(JSON.stringify(choice.predictedOutcomes || {}, null, 2));
-                        onEditChoice(index);
+                        admin.handleEditChoice(index);
                       }}
                     >
                       <Pencil className="h-3 w-3" />
@@ -141,7 +115,7 @@ export function DiplomaticChoiceEditor({
                       size="sm"
                       variant="ghost"
                       type="button"
-                      onClick={() => onDeleteChoice(index)}
+                      onClick={() => admin.handleDeleteChoice(index)}
                       className="text-destructive"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -211,23 +185,13 @@ export function DiplomaticChoiceEditor({
               </div>
               <div>
                 <label className="text-label text-body mb-2 block font-medium">Risk level</label>
-                <Select
+                <ValueSelect
                   value={choiceFormData.riskLevel}
                   onValueChange={(value) =>
                     setChoiceFormData((prev) => ({ ...prev, riskLevel: value }))
                   }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {RISK_LEVELS.map((level) => (
-                      <SelectItem key={level.value} value={level.value}>
-                        {level.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  options={RISK_LEVELS.map((level) => [level.value, level.label] as const)}
+                />
               </div>
             </div>
 
@@ -272,11 +236,16 @@ export function DiplomaticChoiceEditor({
             </div>
 
             <div className="flex items-center gap-2 pt-2">
-              <Button variant="destructive" size="sm" type="button" onClick={onSaveChoice}>
+              <Button
+                variant="destructive"
+                size="sm"
+                type="button"
+                onClick={admin.handleSaveChoice}
+              >
                 <Check className="mr-2 h-4 w-4" />
                 Save choice
               </Button>
-              <Button size="sm" variant="ghost" type="button" onClick={onCancelChoiceEdit}>
+              <Button size="sm" variant="ghost" type="button" onClick={admin.closeChoiceEditor}>
                 Cancel
               </Button>
             </div>

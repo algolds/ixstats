@@ -11,6 +11,100 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Switch } from "~/components/ui/switch";
 import { SystemRestart as Loader2 } from "iconoir-react";
 
+const DEFAULT_CONFIG = {
+  activeDailyCap: 100,
+  socialDailyCap: 50,
+  xpPerLevel: 1000,
+  premiumMultiplier: 1,
+  isEarningEnabled: true,
+  isTradingEnabled: true,
+  isAuctionsEnabled: true,
+  isStoreEnabled: true,
+  isPacksEnabled: true,
+  isMaintenanceMode: false,
+  exemptStaffFromLimit: true,
+  isExchangeEnabled: true,
+};
+
+/** `className` leaves room for the unit shown inside the input. */
+const NUMBER_FIELDS = [
+  {
+    key: "activeDailyCap",
+    id: "cfg-active-cap",
+    label: "Daily Cap (Active)",
+    limits: { min: 1, max: 10000 },
+    unit: "IxC",
+    className: "pr-10",
+  },
+  {
+    key: "socialDailyCap",
+    id: "cfg-social-cap",
+    label: "Daily Cap (Social)",
+    limits: { min: 1, max: 10000 },
+    unit: "IxC",
+    className: "pr-10",
+  },
+  {
+    key: "xpPerLevel",
+    id: "cfg-xp",
+    label: "XP per Level",
+    limits: { min: 100, max: 100000 },
+    unit: "XP",
+    className: "pr-12",
+  },
+  {
+    key: "premiumMultiplier",
+    id: "cfg-premium",
+    label: "Premium multiplier",
+    limits: { min: 0.1, max: 10, step: 0.1 },
+    unit: "x",
+    className: "pr-8",
+  },
+] as const;
+
+const SWITCH_FIELDS = [
+  {
+    key: "isEarningEnabled",
+    label: "Enable earning",
+    description: "Enables user active & social credits.",
+  },
+  {
+    key: "isStoreEnabled",
+    label: "Enable store",
+    description: "Allows buying dynamic storefront cosmetics.",
+  },
+  {
+    key: "isPacksEnabled",
+    label: "Enable card packs",
+    description: "Enables pack purchases & award mutations.",
+  },
+  {
+    key: "isTradingEnabled",
+    label: "Enable P2P Trading",
+    description: "Allows player card negotiation trades.",
+  },
+  {
+    key: "isAuctionsEnabled",
+    label: "Enable P2P Auctions",
+    description: "Enables card listings and active bidding.",
+  },
+  {
+    key: "isExchangeEnabled",
+    label: "Enable the Exchange",
+    description: "Sovereign conversion, companies and contracts. MyClub spending is not affected.",
+  },
+  {
+    key: "isMaintenanceMode",
+    label: "Maintenance mode",
+    description: "Blocks all write operations globally.",
+  },
+  {
+    key: "exemptStaffFromLimit",
+    label: "Exempt staff",
+    description: "Exempt role levels 20 & lower from capacity limit.",
+  },
+] as const;
+
 export function VaultSystemConfig() {
   const notify = useNotify();
 
@@ -18,38 +112,10 @@ export function VaultSystemConfig() {
   const { data: vaultConfig, isLoading: isConfigLoading } =
     api.vault.adminGetVaultConfig.useQuery();
 
-  const [configForm, setConfigForm] = useState({
-    activeDailyCap: 100,
-    socialDailyCap: 50,
-    xpPerLevel: 1000,
-    premiumMultiplier: 1,
-    isEarningEnabled: true,
-    isTradingEnabled: true,
-    isAuctionsEnabled: true,
-    isStoreEnabled: true,
-    isPacksEnabled: true,
-    isMaintenanceMode: false,
-    exemptStaffFromLimit: true,
-    isExchangeEnabled: true,
-  });
+  const [configForm, setConfigForm] = useState(DEFAULT_CONFIG);
 
   useEffect(() => {
-    if (vaultConfig) {
-      setConfigForm({
-        activeDailyCap: vaultConfig.activeDailyCap,
-        socialDailyCap: vaultConfig.socialDailyCap,
-        xpPerLevel: vaultConfig.xpPerLevel,
-        premiumMultiplier: vaultConfig.premiumMultiplier,
-        isEarningEnabled: vaultConfig.isEarningEnabled ?? true,
-        isTradingEnabled: vaultConfig.isTradingEnabled ?? true,
-        isAuctionsEnabled: vaultConfig.isAuctionsEnabled ?? true,
-        isStoreEnabled: vaultConfig.isStoreEnabled ?? true,
-        isPacksEnabled: vaultConfig.isPacksEnabled ?? true,
-        isMaintenanceMode: vaultConfig.isMaintenanceMode ?? false,
-        exemptStaffFromLimit: vaultConfig.exemptStaffFromLimit ?? true,
-        isExchangeEnabled: vaultConfig.isExchangeEnabled ?? true,
-      });
-    }
+    if (vaultConfig) setConfigForm(vaultConfig);
   }, [vaultConfig]);
 
   const saveConfigMutation = api.vault.adminSaveVaultConfig.useMutation({
@@ -87,210 +153,55 @@ export function VaultSystemConfig() {
           ) : (
             <form onSubmit={handleSaveConfig} className="space-y-4">
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="space-y-2">
-                  <Label htmlFor="cfg-active-cap" className="text-label">
-                    Daily Cap (Active)
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="cfg-active-cap"
-                      type="number"
-                      min={1}
-                      max={10000}
-                      value={configForm.activeDailyCap}
-                      onChange={(e) =>
-                        setConfigForm((f) => ({ ...f, activeDailyCap: Number(e.target.value) }))
-                      }
-                      className="pr-10 font-mono"
-                    />
-                    <span className="text-label-secondary text-footnote absolute top-1/2 right-3 -translate-y-1/2">
-                      IxC
-                    </span>
+                {NUMBER_FIELDS.map((f) => (
+                  <div key={f.key} className="space-y-2">
+                    <Label htmlFor={f.id} className="text-label">
+                      {f.label}
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id={f.id}
+                        type="number"
+                        {...f.limits}
+                        value={configForm[f.key]}
+                        onChange={(e) =>
+                          setConfigForm((form) => ({ ...form, [f.key]: Number(e.target.value) }))
+                        }
+                        className={`${f.className} font-mono`}
+                      />
+                      <span className="text-label-secondary text-footnote absolute top-1/2 right-3 -translate-y-1/2">
+                        {f.unit}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cfg-social-cap" className="text-label">
-                    Daily Cap (Social)
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="cfg-social-cap"
-                      type="number"
-                      min={1}
-                      max={10000}
-                      value={configForm.socialDailyCap}
-                      onChange={(e) =>
-                        setConfigForm((f) => ({ ...f, socialDailyCap: Number(e.target.value) }))
-                      }
-                      className="pr-10 font-mono"
-                    />
-                    <span className="text-label-secondary text-footnote absolute top-1/2 right-3 -translate-y-1/2">
-                      IxC
-                    </span>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cfg-xp" className="text-label">
-                    XP per Level
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="cfg-xp"
-                      type="number"
-                      min={100}
-                      max={100000}
-                      value={configForm.xpPerLevel}
-                      onChange={(e) =>
-                        setConfigForm((f) => ({ ...f, xpPerLevel: Number(e.target.value) }))
-                      }
-                      className="pr-12 font-mono"
-                    />
-                    <span className="text-label-secondary text-footnote absolute top-1/2 right-3 -translate-y-1/2">
-                      XP
-                    </span>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="cfg-premium" className="text-label">
-                    Premium multiplier
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="cfg-premium"
-                      type="number"
-                      min={0.1}
-                      max={10}
-                      step={0.1}
-                      value={configForm.premiumMultiplier}
-                      onChange={(e) =>
-                        setConfigForm((f) => ({ ...f, premiumMultiplier: Number(e.target.value) }))
-                      }
-                      className="pr-8 font-mono"
-                    />
-                    <span className="text-label-secondary text-footnote absolute top-1/2 right-3 -translate-y-1/2">
-                      x
-                    </span>
-                  </div>
-                </div>
+                ))}
               </div>
 
               <div className="border-separator border-t pt-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-label text-caption">Enable earning</span>
-                      <span className="text-label-secondary text-footnote">
-                        Enables user active & social credits.
-                      </span>
+                  {SWITCH_FIELDS.map((f) => (
+                    <div
+                      key={f.key}
+                      className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4"
+                    >
+                      <div
+                        className={`flex flex-col ${f.key === "isExchangeEnabled" ? "gap-1" : "gap-0.5"}`}
+                      >
+                        <span
+                          className={`${f.key === "isMaintenanceMode" ? "text-destructive" : "text-label"} text-caption`}
+                        >
+                          {f.label}
+                        </span>
+                        <span className="text-label-secondary text-footnote">{f.description}</span>
+                      </div>
+                      <Switch
+                        checked={configForm[f.key]}
+                        onCheckedChange={(val) =>
+                          setConfigForm((form) => ({ ...form, [f.key]: val }))
+                        }
+                      />
                     </div>
-                    <Switch
-                      checked={configForm.isEarningEnabled}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, isEarningEnabled: val }))
-                      }
-                    />
-                  </div>
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-label text-caption">Enable store</span>
-                      <span className="text-label-secondary text-footnote">
-                        Allows buying dynamic storefront cosmetics.
-                      </span>
-                    </div>
-                    <Switch
-                      checked={configForm.isStoreEnabled}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, isStoreEnabled: val }))
-                      }
-                    />
-                  </div>
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-label text-caption">Enable card packs</span>
-                      <span className="text-label-secondary text-footnote">
-                        Enables pack purchases & award mutations.
-                      </span>
-                    </div>
-                    <Switch
-                      checked={configForm.isPacksEnabled}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, isPacksEnabled: val }))
-                      }
-                    />
-                  </div>
-                  {/* Enable P2P Trading */}
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-label text-caption">Enable P2P Trading</span>
-                      <span className="text-label-secondary text-footnote">
-                        Allows player card negotiation trades.
-                      </span>
-                    </div>
-                    <Switch
-                      checked={configForm.isTradingEnabled}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, isTradingEnabled: val }))
-                      }
-                    />
-                  </div>
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-label text-caption">Enable P2P Auctions</span>
-                      <span className="text-label-secondary text-footnote">
-                        Enables card listings and active bidding.
-                      </span>
-                    </div>
-                    <Switch
-                      checked={configForm.isAuctionsEnabled}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, isAuctionsEnabled: val }))
-                      }
-                    />
-                  </div>
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-label text-caption">Enable the Exchange</span>
-                      <span className="text-label-secondary text-footnote">
-                        Sovereign conversion, companies and contracts. MyClub spending is not
-                        affected.
-                      </span>
-                    </div>
-                    <Switch
-                      checked={configForm.isExchangeEnabled}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, isExchangeEnabled: val }))
-                      }
-                    />
-                  </div>
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-destructive text-caption">Maintenance mode</span>
-                      <span className="text-label-secondary text-footnote">
-                        Blocks all write operations globally.
-                      </span>
-                    </div>
-                    <Switch
-                      checked={configForm.isMaintenanceMode}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, isMaintenanceMode: val }))
-                      }
-                    />
-                  </div>
-                  {/* Exempt Staff from Card Limits */}
-                  <div className="border-separator bg-fill-4 rounded-control flex items-center justify-between border p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-label text-caption">Exempt staff</span>
-                      <span className="text-label-secondary text-footnote">
-                        Exempt role levels 20 & lower from capacity limit.
-                      </span>
-                    </div>
-                    <Switch
-                      checked={configForm.exemptStaffFromLimit}
-                      onCheckedChange={(val) =>
-                        setConfigForm((f) => ({ ...f, exemptStaffFromLimit: val }))
-                      }
-                    />
-                  </div>
+                  ))}
                 </div>
               </div>
 

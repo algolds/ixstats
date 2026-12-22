@@ -151,7 +151,7 @@ export const adminBotRouter = createTRPCRouter({
 
         return {
           success: true,
-          message: `Process ${input.processName} ${input.action}ed successfully`,
+          message: `Process ${input.processName} ${input.action === "stop" ? "stopped" : `${input.action}ed`} successfully`,
         };
       } catch (error) {
         console.error(`Failed to ${input.action} bot process ${input.processName}:`, error);

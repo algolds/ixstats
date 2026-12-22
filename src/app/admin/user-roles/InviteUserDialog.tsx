@@ -7,13 +7,6 @@ import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -21,6 +14,7 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "~/components/ui/dialog";
+import { ValueSelect } from "~/components/ui/value-select";
 import { useNotify } from "~/hooks/useNotify";
 
 interface InviteUserDialogProps {
@@ -94,21 +88,19 @@ export function InviteUserDialog({ open, onOpenChange }: InviteUserDialogProps) 
           </div>
           <div className="space-y-2">
             <label className="text-label text-caption">Initial role</label>
-            <Select
+            <ValueSelect
               value={inviteForm.role}
               onValueChange={(val: "admin" | "user" | "owner") =>
                 setInviteForm({ ...inviteForm, role: val })
               }
-            >
-              <SelectTrigger size="sm">
-                <SelectValue placeholder="Choose a role..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="user">Standard Player (User)</SelectItem>
-                <SelectItem value="admin">Administrator (Admin)</SelectItem>
-                <SelectItem value="owner">System Owner (Owner)</SelectItem>
-              </SelectContent>
-            </Select>
+              options={[
+                ["user", "Standard Player (User)"],
+                ["admin", "Administrator (Admin)"],
+                ["owner", "System Owner (Owner)"],
+              ]}
+              size="sm"
+              placeholder="Choose a role..."
+            />
           </div>
         </div>
         <DialogFooter>

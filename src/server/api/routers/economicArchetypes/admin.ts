@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import type { EconomicArchetype as PrismaArchetype } from "@prisma/client";
+import { logAdminAction } from "~/server/shared/admin-audit";
 import { parseArchetypeFields } from "./serializer";
 
 /** Row plus its decoded JSON columns. */
@@ -56,6 +57,21 @@ const archetypeInputSchema = z.object({
   historicalContext: z.string(),
 });
 
+/** The audit columns every archetype change shares; the address is the first forwarded hop. */
+const archetypeAudit = (
+  headers: Headers,
+  archetype: Pick<PrismaArchetype, "id" | "name">,
+  adminId: string | null | undefined
+) => ({
+  targetType: "economic_archetype",
+  targetId: archetype.id,
+  targetName: archetype.name,
+  adminId: adminId || "system",
+  adminName: adminId || "system",
+  ipAddress:
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "unknown",
+});
+
 export const economicArchetypesAdminRouter = createTRPCRouter({
   /**
    * Create new archetype (admin only)
@@ -89,25 +105,13 @@ export const economicArchetypesAdminRouter = createTRPCRouter({
       });
 
       // Audit log
-      const ipAddress =
-        ctx.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        ctx.headers.get("x-real-ip") ||
-        "unknown";
-
-      await ctx.db.adminAuditLog.create({
-        data: {
-          action: "ARCHETYPE_CREATED",
-          targetType: "economic_archetype",
-          targetId: archetype.id,
-          targetName: archetype.name,
-          adminId: ctx.user?.id || "system",
-          adminName: ctx.user?.id || "system",
-          ipAddress: ipAddress || "",
-          changes: JSON.stringify({
-            era: archetype.era,
-            region: archetype.region,
-            key: archetype.key,
-          }),
+      await logAdminAction(ctx.db, {
+        ...archetypeAudit(ctx.headers, archetype, ctx.user?.id),
+        action: "ARCHETYPE_CREATED",
+        changes: {
+          era: archetype.era,
+          region: archetype.region,
+          key: archetype.key,
         },
       });
 
@@ -162,25 +166,13 @@ export const economicArchetypesAdminRouter = createTRPCRouter({
         });
 
         // Audit log
-        const ipAddress =
-          ctx.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-          ctx.headers.get("x-real-ip") ||
-          "unknown";
-
-        await ctx.db.adminAuditLog.create({
-          data: {
-            action: "ARCHETYPE_UPDATED",
-            targetType: "economic_archetype",
-            targetId: updated.id,
-            targetName: updated.name,
-            adminId: ctx.auth?.userId || "system",
-            adminName: ctx.auth?.userId || "system",
-            ipAddress: ipAddress || "",
-            changes: JSON.stringify({
-              era: updated.era,
-              region: updated.region,
-              key: updated.key,
-            }),
+        await logAdminAction(ctx.db, {
+          ...archetypeAudit(ctx.headers, updated, ctx.auth?.userId),
+          action: "ARCHETYPE_UPDATED",
+          changes: {
+            era: updated.era,
+            region: updated.region,
+            key: updated.key,
           },
         });
 
@@ -208,22 +200,10 @@ export const economicArchetypesAdminRouter = createTRPCRouter({
         });
 
         // Audit log
-        const ipAddress =
-          ctx.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-          ctx.headers.get("x-real-ip") ||
-          "unknown";
-
-        await ctx.db.adminAuditLog.create({
-          data: {
-            action: "ARCHETYPE_DELETED",
-            targetType: "economic_archetype",
-            targetId: archetype.id,
-            targetName: archetype.name,
-            adminId: ctx.auth?.userId || "system",
-            adminName: ctx.auth?.userId || "system",
-            ipAddress: ipAddress || "",
-            changes: JSON.stringify({ deactivated: true }),
-          },
+        await logAdminAction(ctx.db, {
+          ...archetypeAudit(ctx.headers, archetype, ctx.auth?.userId),
+          action: "ARCHETYPE_DELETED",
+          changes: { deactivated: true },
         });
 
         return { success: true };

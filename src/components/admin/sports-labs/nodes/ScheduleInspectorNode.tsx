@@ -4,13 +4,7 @@ import { Label } from "~/components/ui/label";
 import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "~/components/ui/select";
+import { ValueSelect } from "~/components/ui/value-select";
 import { Calendar } from "iconoir-react";
 import { api } from "~/trpc/react";
 import { generateSchedule, getPreset, type SportPresetKey, type ArchetypeType } from "~/lib/sports";
@@ -72,18 +66,18 @@ export const ScheduleInspectorNode = React.memo(function ScheduleInspectorNode({
           </div>
           <div className="flex-1 space-y-1">
             <Label>Format archetype</Label>
-            <Select value={selectedArchetype} onValueChange={(v) => setSelectedArchetype(v as any)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Default (Preset)" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">Default ({activePreset.archetype})</SelectItem>
-                <SelectItem value="league">Round-Robin (League)</SelectItem>
-                <SelectItem value="bracket">Elimination (Bracket)</SelectItem>
-                <SelectItem value="circuit">Racing (Circuit)</SelectItem>
-                <SelectItem value="division_conference">Division & conference</SelectItem>
-              </SelectContent>
-            </Select>
+            <ValueSelect
+              value={selectedArchetype}
+              onValueChange={(v) => setSelectedArchetype(v as any)}
+              options={[
+                ["default", `Default (${activePreset.archetype})`],
+                ["league", "Round-Robin (League)"],
+                ["bracket", "Elimination (Bracket)"],
+                ["circuit", "Racing (Circuit)"],
+                ["division_conference", "Division & conference"],
+              ]}
+              placeholder="Default (Preset)"
+            />
           </div>
           <Button className="mt-6 gap-2" onClick={handleGenerateSchedule}>
             <Calendar className="h-4 w-4" />

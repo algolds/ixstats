@@ -7,13 +7,6 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Slider } from "~/components/ui/slider";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -25,6 +18,7 @@ import {
   SheetTitle,
 } from "~/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { ValueSelect } from "~/components/ui/value-select";
 import {
   Settings,
   Page as FileText,
@@ -178,84 +172,53 @@ function GeneralTab({
 
       <div>
         <label className="text-label text-body mb-2 block font-medium">Manufacturer *</label>
-        <Select
+        <ValueSelect
           value={formData.manufacturer}
           onValueChange={(value) => setFormData({ ...formData, manufacturer: value })}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="Select manufacturer..." />
-          </SelectTrigger>
-          <SelectContent>
-            {manufacturers.map((mfr) => (
-              <SelectItem key={mfr.id} value={mfr.key || mfr.name}>
-                {mfr.name} ({mfr.country})
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={manufacturers.map(
+            (mfr) => [mfr.key || mfr.name, `${mfr.name} (${mfr.country})`] as const
+          )}
+          placeholder="Select manufacturer..."
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="text-label text-body mb-2 block font-medium">Category *</label>
-          <Select
+          <ValueSelect
             value={formData.category}
             onValueChange={(value) =>
               setFormData({ ...formData, category: value, subcategory: "" })
             }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(CATEGORIES)
-                .filter(([key]) => key !== "all")
-                .map(([key, label]) => (
-                  <SelectItem key={key} value={key}>
-                    {label}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+            options={Object.entries(CATEGORIES)
+              .filter(([key]) => key !== "all")
+              .map(([key, label]) => [key, label] as const)}
+          />
         </div>
 
         <div>
           <label className="text-label text-body mb-2 block font-medium">Subcategory</label>
-          <Select
+          <ValueSelect
             value={formData.subcategory}
             onValueChange={(value) => setFormData({ ...formData, subcategory: value })}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select..." />
-            </SelectTrigger>
-            <SelectContent>
-              {SUBCATEGORIES[formData.category as keyof typeof SUBCATEGORIES]?.map((sub) => (
-                <SelectItem key={sub} value={sub} className="capitalize">
-                  {sub}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            options={
+              SUBCATEGORIES[formData.category as keyof typeof SUBCATEGORIES]?.map(
+                (sub) => [sub, sub] as const
+              ) ?? []
+            }
+            placeholder="Select..."
+            itemClassName="capitalize"
+          />
         </div>
       </div>
 
       <div>
         <label className="text-label text-body mb-2 block font-medium">Era *</label>
-        <Select
+        <ValueSelect
           value={formData.era}
           onValueChange={(value) => setFormData({ ...formData, era: value })}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ERAS.map((era) => (
-              <SelectItem key={era.value} value={era.value}>
-                {era.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={ERAS.map((era) => [era.value, era.label] as const)}
+        />
       </div>
 
       <div className="flex items-center gap-2">

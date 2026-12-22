@@ -4,7 +4,14 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
+import { adminAuditTrail } from "~/server/shared/admin-audit";
 import { assertRealmsMatch } from "~/server/shared/same-realm-guard";
+
+const { auditSuccess, auditedMutation } = adminAuditTrail(
+  "diplomatic_scenario",
+  "DIPLOMATIC_SCENARIOS",
+  "DiplomaticScenarios"
+);
 
 /**
  * Diplomatic Scenarios Router
@@ -220,97 +227,75 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
           .default("active"),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      try {
-        // Verify countries exist
-        const [country1, country2] = await Promise.all([
-          ctx.db.country.findUnique({ where: { id: input.country1Id } }),
-          ctx.db.country.findUnique({ where: { id: input.country2Id } }),
-        ]);
+    .mutation(({ ctx, input }) =>
+      auditedMutation(
+        ctx,
+        {
+          action: "create",
+          label: "create scenario",
+          input,
+          failureMessage: "Failed to create scenario",
+          passThroughTrpc: true,
+        },
+        async () => {
+          // Verify countries exist
+          const [country1, country2] = await Promise.all([
+            ctx.db.country.findUnique({ where: { id: input.country1Id } }),
+            ctx.db.country.findUnique({ where: { id: input.country2Id } }),
+          ]);
 
-        if (!country1 || !country2) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "One or both countries not found",
+          if (!country1 || !country2) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "One or both countries not found",
+            });
+          }
+          assertRealmsMatch(country1.realmId, country2.realmId);
+
+          const scenario = await ctx.db.culturalScenario.create({
+            data: {
+              type: input.type,
+              title: input.title,
+              narrative: input.narrative,
+              country1Id: input.country1Id,
+              country2Id: input.country2Id,
+              country1Name: country1.name,
+              country2Name: country2.name,
+              relationshipState: input.relationshipState,
+              relationshipStrength: input.relationshipStrength,
+              responseOptions: JSON.stringify(input.responseOptions),
+              tags: JSON.stringify(input.tags),
+              culturalImpact: input.culturalImpact,
+              diplomaticRisk: input.diplomaticRisk,
+              economicCost: input.economicCost,
+              status: input.status,
+              expiresAt: input.expiresAt,
+            },
           });
-        }
-        assertRealmsMatch(country1.realmId, country2.realmId);
 
-        const scenario = await ctx.db.culturalScenario.create({
-          data: {
-            type: input.type,
-            title: input.title,
-            narrative: input.narrative,
-            country1Id: input.country1Id,
-            country2Id: input.country2Id,
-            country1Name: country1.name,
-            country2Name: country2.name,
-            relationshipState: input.relationshipState,
-            relationshipStrength: input.relationshipStrength,
-            responseOptions: JSON.stringify(input.responseOptions),
-            tags: JSON.stringify(input.tags),
-            culturalImpact: input.culturalImpact,
-            diplomaticRisk: input.diplomaticRisk,
-            economicCost: input.economicCost,
-            status: input.status,
-            expiresAt: input.expiresAt,
-          },
-        });
-
-        await ctx.db.auditLog.create({
-          data: {
-            userId: ctx.auth!.userId,
-            action: "diplomatic_scenario.create",
-            details: JSON.stringify({
+          await auditSuccess(
+            ctx,
+            "create",
+            {
               scenarioId: scenario.id,
               type: scenario.type,
               title: scenario.title,
               countries: [country1.name, country2.name],
-            }),
-            success: true,
-            timestamp: new Date(),
-          },
-        });
-
-        console.log(
-          `[DIPLOMATIC_SCENARIOS] Admin ${ctx.auth!.userId} created scenario: ${scenario.title} (${scenario.id})`
-        );
-
-        return {
-          success: true,
-          scenario: {
-            ...scenario,
-            responseOptions: input.responseOptions,
-            tags: input.tags,
-          },
-        };
-      } catch (error) {
-        console.error("[DIPLOMATIC_SCENARIOS] Admin failed to create scenario:", error);
-
-        // Audit log failure
-        await ctx.db.auditLog
-          .create({
-            data: {
-              userId: ctx.auth!.userId,
-              action: "diplomatic_scenario.create",
-              details: JSON.stringify({ input }),
-              success: false,
-              error: error instanceof Error ? error.message : "Unknown error",
-              timestamp: new Date(),
             },
-          })
-          .catch((err: unknown) => {
-            console.error("[DiplomaticScenarios] Background op failed:", (err as Error).message);
-          });
+            `created scenario: ${scenario.title} (${scenario.id})`
+          );
 
-        if (error instanceof TRPCError) throw error;
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to create scenario",
-          cause: error,
-        });
-      }
-    }),
+          return {
+            success: true,
+            scenario: {
+              ...scenario,
+              responseOptions: input.responseOptions,
+              tags: input.tags,
+            },
+          };
+        }
+      )
+    ),
 
   /**
    * Admin: Update existing scenario
@@ -333,94 +318,72 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
         status: z.enum(["active", "pending", "completed", "expired", "declined"]).optional(),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      try {
-        const existing = await ctx.db.culturalScenario.findUnique({
-          where: { id: input.id },
-        });
-
-        if (!existing) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Scenario not found",
+    .mutation(({ ctx, input }) =>
+      auditedMutation(
+        ctx,
+        {
+          action: "update",
+          label: "update scenario",
+          input,
+          failureMessage: "Failed to update scenario",
+          passThroughTrpc: true,
+        },
+        async () => {
+          const existing = await ctx.db.culturalScenario.findUnique({
+            where: { id: input.id },
           });
-        }
 
-        const updateData: any = {};
-        if (input.type !== undefined) updateData.type = input.type;
-        if (input.title !== undefined) updateData.title = input.title;
-        if (input.narrative !== undefined) updateData.narrative = input.narrative;
-        if (input.relationshipState !== undefined)
-          updateData.relationshipState = input.relationshipState;
-        if (input.relationshipStrength !== undefined)
-          updateData.relationshipStrength = input.relationshipStrength;
-        if (input.responseOptions !== undefined)
-          updateData.responseOptions = JSON.stringify(input.responseOptions);
-        if (input.tags !== undefined) updateData.tags = JSON.stringify(input.tags);
-        if (input.culturalImpact !== undefined) updateData.culturalImpact = input.culturalImpact;
-        if (input.diplomaticRisk !== undefined) updateData.diplomaticRisk = input.diplomaticRisk;
-        if (input.economicCost !== undefined) updateData.economicCost = input.economicCost;
-        if (input.expiresAt !== undefined) updateData.expiresAt = input.expiresAt;
-        if (input.status !== undefined) updateData.status = input.status;
+          if (!existing) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Scenario not found",
+            });
+          }
 
-        const scenario = await ctx.db.culturalScenario.update({
-          where: { id: input.id },
-          data: updateData,
-        });
+          const updateData: any = {};
+          if (input.type !== undefined) updateData.type = input.type;
+          if (input.title !== undefined) updateData.title = input.title;
+          if (input.narrative !== undefined) updateData.narrative = input.narrative;
+          if (input.relationshipState !== undefined)
+            updateData.relationshipState = input.relationshipState;
+          if (input.relationshipStrength !== undefined)
+            updateData.relationshipStrength = input.relationshipStrength;
+          if (input.responseOptions !== undefined)
+            updateData.responseOptions = JSON.stringify(input.responseOptions);
+          if (input.tags !== undefined) updateData.tags = JSON.stringify(input.tags);
+          if (input.culturalImpact !== undefined) updateData.culturalImpact = input.culturalImpact;
+          if (input.diplomaticRisk !== undefined) updateData.diplomaticRisk = input.diplomaticRisk;
+          if (input.economicCost !== undefined) updateData.economicCost = input.economicCost;
+          if (input.expiresAt !== undefined) updateData.expiresAt = input.expiresAt;
+          if (input.status !== undefined) updateData.status = input.status;
 
-        await ctx.db.auditLog.create({
-          data: {
-            userId: ctx.auth!.userId,
-            action: "diplomatic_scenario.update",
-            details: JSON.stringify({
+          const scenario = await ctx.db.culturalScenario.update({
+            where: { id: input.id },
+            data: updateData,
+          });
+
+          await auditSuccess(
+            ctx,
+            "update",
+            {
               scenarioId: scenario.id,
               title: scenario.title,
               changes: Object.keys(updateData),
-            }),
-            success: true,
-            timestamp: new Date(),
-          },
-        });
-
-        console.log(
-          `[DIPLOMATIC_SCENARIOS] Admin ${ctx.auth!.userId} updated scenario: ${scenario.title} (${scenario.id})`
-        );
-
-        return {
-          success: true,
-          scenario: {
-            ...scenario,
-            responseOptions: scenario.responseOptions ? JSON.parse(scenario.responseOptions) : [],
-            tags: scenario.tags ? JSON.parse(scenario.tags) : [],
-          },
-        };
-      } catch (error) {
-        console.error("[DIPLOMATIC_SCENARIOS] Admin failed to update scenario:", error);
-
-        // Audit log failure
-        await ctx.db.auditLog
-          .create({
-            data: {
-              userId: ctx.auth!.userId,
-              action: "diplomatic_scenario.update",
-              details: JSON.stringify({ input }),
-              success: false,
-              error: error instanceof Error ? error.message : "Unknown error",
-              timestamp: new Date(),
             },
-          })
-          .catch((err: unknown) => {
-            console.error("[DiplomaticScenarios] Background op failed:", (err as Error).message);
-          });
+            `updated scenario: ${scenario.title} (${scenario.id})`
+          );
 
-        if (error instanceof TRPCError) throw error;
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to update scenario",
-          cause: error,
-        });
-      }
-    }),
+          return {
+            success: true,
+            scenario: {
+              ...scenario,
+              responseOptions: scenario.responseOptions ? JSON.parse(scenario.responseOptions) : [],
+              tags: scenario.tags ? JSON.parse(scenario.tags) : [],
+            },
+          };
+        }
+      )
+    ),
 
   /**
    * Admin: Delete scenario (soft delete - sets status to expired)
@@ -431,65 +394,43 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
         id: z.string().cuid(),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      try {
-        const scenario = await ctx.db.culturalScenario.update({
-          where: { id: input.id },
-          data: {
-            status: "expired",
-          },
-          select: {
-            id: true,
-            type: true,
-            title: true,
-          },
-        });
-
-        await ctx.db.auditLog.create({
-          data: {
-            userId: ctx.auth!.userId,
-            action: "diplomatic_scenario.delete",
-            details: JSON.stringify({
-              scenarioId: scenario.id,
-              title: scenario.title,
-            }),
-            success: true,
-            timestamp: new Date(),
-          },
-        });
-
-        console.log(
-          `[DIPLOMATIC_SCENARIOS] Admin ${ctx.auth!.userId} deleted scenario: ${scenario.title} (${scenario.id})`
-        );
-
-        return {
-          success: true,
-          scenario,
-        };
-      } catch (error) {
-        console.error("[DIPLOMATIC_SCENARIOS] Admin failed to delete scenario:", error);
-
-        // Audit log failure
-        await ctx.db.auditLog
-          .create({
+    .mutation(({ ctx, input }) =>
+      auditedMutation(
+        ctx,
+        {
+          action: "delete",
+          label: "delete scenario",
+          input,
+          failureMessage: "Failed to delete scenario",
+        },
+        async () => {
+          const scenario = await ctx.db.culturalScenario.update({
+            where: { id: input.id },
             data: {
-              userId: ctx.auth!.userId,
-              action: "diplomatic_scenario.delete",
-              details: JSON.stringify({ input }),
-              success: false,
-              error: error instanceof Error ? error.message : "Unknown error",
-              timestamp: new Date(),
+              status: "expired",
             },
-          })
-          .catch((err: unknown) => {
-            console.error("[DiplomaticScenarios] Background op failed:", (err as Error).message);
+            select: {
+              id: true,
+              type: true,
+              title: true,
+            },
           });
 
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to delete scenario",
-          cause: error,
-        });
-      }
-    }),
+          await auditSuccess(
+            ctx,
+            "delete",
+            {
+              scenarioId: scenario.id,
+              title: scenario.title,
+            },
+            `deleted scenario: ${scenario.title} (${scenario.id})`
+          );
+
+          return {
+            success: true,
+            scenario,
+          };
+        }
+      )
+    ),
 });

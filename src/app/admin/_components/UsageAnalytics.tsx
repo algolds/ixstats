@@ -31,20 +31,6 @@ export function AnalyticsError({ subject }: { subject: string }) {
   );
 }
 
-/** The row of four headline numbers: `[label, value, value colour class]`. */
-export function StatTiles({ stats }: { stats: ReadonlyArray<[string, ReactNode, string]> }) {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {stats.map(([label, value, tone]) => (
-        <Card key={label} className="p-4">
-          <p className="text-label-secondary text-stat-label">{label}</p>
-          <p className={`text-title-2 mt-1 tabular-nums ${tone}`}>{value}</p>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 function ChartCard({
   icon,
   title,

@@ -4,12 +4,11 @@
 import { useState } from "react";
 import { api } from "~/trpc/react";
 import { Button } from "~/components/ui/button";
+import { SearchField } from "~/components/ui/search-field";
 import { Badge } from "~/components/ui/badge";
 import { Skeleton } from "~/components/ui/skeleton";
-import { Input } from "~/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
-  Search,
   Book as WikiIcon,
   ChatBubble as DiscordIcon,
   RefreshDouble,
@@ -152,7 +151,9 @@ export function UsersPanel() {
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-subhead text-red font-medium">Active admin impersonation session</h3>
+                <h3 className="text-subhead text-red font-medium">
+                  Active admin impersonation session
+                </h3>
                 <Badge variant="destructive">Playing as</Badge>
               </div>
               <p className="text-footnote text-label mt-0.5">
@@ -225,15 +226,13 @@ export function UsersPanel() {
           </TabsList>
 
           <div className="flex items-center gap-2">
-            <div className="relative w-64">
-              <Search className="text-label-secondary absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-              <Input
-                placeholder="Search across all identities..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="rounded-control-sm md:text-footnote h-(--control-height-sm) pl-8"
-              />
-            </div>
+            <SearchField
+              size="sm"
+              placeholder="Search across all identities..."
+              value={searchTerm}
+              onValueChange={setSearchTerm}
+              containerClassName="w-64"
+            />
             <Button
               variant="outline"
               size="sm"

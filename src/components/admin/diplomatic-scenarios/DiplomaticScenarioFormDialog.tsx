@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Sheet,
   SheetContent,
@@ -20,70 +20,40 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { ValueSelect } from "~/components/ui/value-select";
 import { Settings, Page as FileText, List, Archery as Target } from "iconoir-react";
 import {
-  type ScenarioFormData,
-  type ChoiceFormData,
   SCENARIO_TYPES,
   RELATIONSHIP_LEVELS,
   DIFFICULTY_LEVELS,
   TIME_FRAMES,
 } from "~/lib/admin/diplomatic-scenario-transforms";
+import type { DiplomaticScenariosAdmin } from "~/hooks/admin/useDiplomaticScenariosAdmin";
 import { DiplomaticChoiceEditor } from "./DiplomaticChoiceEditor";
 import { assetUrl } from "~/lib/base-path";
 
-interface DiplomaticScenarioFormDialogProps {
-  isOpen: boolean;
-  isEditing: boolean;
-  formData: ScenarioFormData;
-  setFormData: React.Dispatch<React.SetStateAction<ScenarioFormData>>;
-  responseOptions: ChoiceFormData[];
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
-  choiceFormData: ChoiceFormData;
-  setChoiceFormData: React.Dispatch<React.SetStateAction<ChoiceFormData>>;
-  editingChoiceIndex: number | null;
-  countries: any[];
-  onAddChoice: () => void;
-  onEditChoice: (index: number) => void;
-  onSaveChoice: () => void;
-  onDeleteChoice: (index: number) => void;
-  onCancelChoiceEdit: () => void;
-  onClose: () => void;
-  onSave: () => void;
-  isPending: boolean;
-}
+type FormProps = Pick<DiplomaticScenariosAdmin, "formData" | "setFormData">;
 
-export function DiplomaticScenarioFormDialog({
-  isOpen,
-  isEditing,
-  formData,
-  setFormData,
-  responseOptions,
-  activeTab,
-  setActiveTab,
-  choiceFormData,
-  setChoiceFormData,
-  editingChoiceIndex,
-  countries,
-  onAddChoice,
-  onEditChoice,
-  onSaveChoice,
-  onDeleteChoice,
-  onCancelChoiceEdit,
-  onClose,
-  onSave,
-  isPending,
-}: DiplomaticScenarioFormDialogProps) {
-  const tabs = [
-    { id: "general", label: "General", icon: Settings },
-    { id: "narrative", label: "Narrative", icon: FileText },
-    { id: "choices", label: "Choices", icon: List },
-    { id: "metadata", label: "Metadata", icon: Target },
-  ];
+const TABS = [
+  { id: "general", label: "General", icon: Settings },
+  { id: "narrative", label: "Narrative", icon: FileText },
+  { id: "choices", label: "Choices", icon: List },
+  { id: "metadata", label: "Metadata", icon: Target },
+];
+
+const STATUSES = [
+  { value: "active", label: "Active" },
+  { value: "pending", label: "Pending" },
+  { value: "expired", label: "Expired" },
+];
+
+/** The add/edit sheet; the panel mounts it only while it is open. */
+export function DiplomaticScenarioFormDialog({ admin }: { admin: DiplomaticScenariosAdmin }) {
+  const { formData, setFormData, isPending, handleCloseDialog } = admin;
+  const isEditing = !!admin.editingScenario;
 
   return (
-    <Sheet open={isOpen} onOpenChange={onClose}>
+    <Sheet open onOpenChange={handleCloseDialog}>
       <SheetContent size="wide" className="flex flex-col overflow-hidden">
         <SheetHeader>
           <SheetTitle>{isEditing ? "Edit Scenario" : "Add Scenario"}</SheetTitle>
@@ -93,41 +63,32 @@ export function DiplomaticScenarioFormDialog({
         </SheetHeader>
 
         <Tabs
-          value={activeTab}
-          onValueChange={setActiveTab}
+          value={admin.activeTab}
+          onValueChange={admin.setActiveTab}
           className="flex flex-1 flex-col overflow-hidden"
         >
           <TabsList className="border-separator flex shrink-0 gap-2 overflow-x-auto border-b pb-2">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <TabsTrigger key={tab.id} value={tab.id} className="flex items-center gap-2">
-                  <Icon className="h-4 w-4" />
-                  {tab.label}
-                </TabsTrigger>
-              );
-            })}
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <TabsTrigger key={id} value={id} className="flex items-center gap-2">
+                <Icon className="h-4 w-4" />
+                {label}
+              </TabsTrigger>
+            ))}
           </TabsList>
 
           <div className="mt-4 flex-1 overflow-y-auto">
             <TabsContent value="general">
-              <GeneralTab formData={formData} setFormData={setFormData} countries={countries} />
+              <GeneralTab
+                formData={formData}
+                setFormData={setFormData}
+                countries={admin.countries}
+              />
             </TabsContent>
             <TabsContent value="narrative">
               <NarrativeTab formData={formData} setFormData={setFormData} />
             </TabsContent>
             <TabsContent value="choices">
-              <DiplomaticChoiceEditor
-                responseOptions={responseOptions}
-                choiceFormData={choiceFormData}
-                setChoiceFormData={setChoiceFormData}
-                editingChoiceIndex={editingChoiceIndex}
-                onAddChoice={onAddChoice}
-                onEditChoice={onEditChoice}
-                onSaveChoice={onSaveChoice}
-                onDeleteChoice={onDeleteChoice}
-                onCancelChoiceEdit={onCancelChoiceEdit}
-              />
+              <DiplomaticChoiceEditor admin={admin} />
             </TabsContent>
             <TabsContent value="metadata">
               <MetadataTab formData={formData} setFormData={setFormData} />
@@ -136,12 +97,12 @@ export function DiplomaticScenarioFormDialog({
         </Tabs>
 
         <SheetFooter className="border-separator shrink-0 border-t pt-4">
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={handleCloseDialog}>
             Cancel
           </Button>
           <Button
             variant="destructive"
-            onClick={onSave}
+            onClick={admin.handleSave}
             disabled={
               !formData.title ||
               !formData.narrative ||
@@ -158,318 +119,210 @@ export function DiplomaticScenarioFormDialog({
   );
 }
 
-function GeneralTab({
+function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      <label className="text-label text-body mb-2 block font-medium">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function SelectField({
+  label,
+  field,
+  options,
   formData,
   setFormData,
+}: FormProps & {
+  label: string;
+  field: "type" | "relationshipState" | "difficulty" | "timeFrame" | "status";
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <Field label={label}>
+      <ValueSelect
+        value={formData[field]}
+        onValueChange={(value) => setFormData((prev) => ({ ...prev, [field]: value }))}
+        options={options.map((option) => [option.value, option.label] as const)}
+      />
+    </Field>
+  );
+}
+
+/** A 0-100 number, with its value repeated in the label. */
+function ScoreField({
+  label,
+  field,
+  hint,
+  formData,
+  setFormData,
+}: FormProps & {
+  label: string;
+  field: "relationshipStrength" | "culturalImpact" | "diplomaticRisk" | "economicCost";
+  hint?: string;
+}) {
+  return (
+    <Field label={`${label}: ${formData[field]}`}>
+      <Input
+        type="number"
+        value={formData[field]}
+        onChange={(e) =>
+          setFormData((prev) => ({ ...prev, [field]: parseFloat(e.target.value) || 0 }))
+        }
+        min={0}
+        max={100}
+      />
+      {hint && <p className="text-label-secondary text-footnote mt-1">{hint}</p>}
+    </Field>
+  );
+}
+
+interface CountryOption {
+  id: string;
+  name: string;
+  shortName?: string | null;
+  continent?: string | null;
+  economicTier?: string | null;
+  flagUrl?: string | null;
+}
+
+function CountryFlag({ country }: { country: CountryOption }) {
+  if (!country.flagUrl) return null;
+  return (
+    <img
+      src={assetUrl(country.flagUrl) ?? undefined}
+      alt={country.name}
+      className="h-4 w-6 object-cover"
+    />
+  );
+}
+
+/** Country select with a search box over name, short name and continent. */
+function CountryPicker({
+  label,
+  value,
+  onChange,
   countries,
 }: {
-  formData: ScenarioFormData;
-  setFormData: React.Dispatch<React.SetStateAction<ScenarioFormData>>;
-  countries?: any[];
+  label: string;
+  value: string;
+  onChange: (id: string) => void;
+  countries: CountryOption[];
 }) {
-  const [country1Search, setCountry1Search] = useState("");
-  const [country2Search, setCountry2Search] = useState("");
-
-  const filteredCountries1 = useMemo(() => {
-    if (!countries) return [];
-    if (!country1Search) return countries;
-    const search = country1Search.toLowerCase();
-    return countries.filter(
-      (c) =>
-        c.name?.toLowerCase().includes(search) ||
-        c.shortName?.toLowerCase().includes(search) ||
-        c.continent?.toLowerCase().includes(search)
-    );
-  }, [countries, country1Search]);
-
-  const filteredCountries2 = useMemo(() => {
-    if (!countries) return [];
-    if (!country2Search) return countries;
-    const search = country2Search.toLowerCase();
-    return countries.filter(
-      (c) =>
-        c.name?.toLowerCase().includes(search) ||
-        c.shortName?.toLowerCase().includes(search) ||
-        c.continent?.toLowerCase().includes(search)
-    );
-  }, [countries, country2Search]);
-
-  const selectedCountry1 = countries?.find((c) => c.id === formData.country1Id);
-  const selectedCountry2 = countries?.find((c) => c.id === formData.country2Id);
+  const [search, setSearch] = useState("");
+  const term = search.toLowerCase();
+  const matches = countries.filter(
+    (c) => !term || [c.name, c.shortName, c.continent].some((s) => s?.toLowerCase().includes(term))
+  );
+  const selected = countries.find((c) => c.id === value);
 
   return (
-    <div className="space-y-4">
-      <div>
-        <label className="text-label text-body mb-2 block font-medium">Scenario Type *</label>
-        <Select
-          value={formData.type}
-          onValueChange={(value) => setFormData((prev) => ({ ...prev, type: value }))}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {SCENARIO_TYPES.map((type) => (
-              <SelectItem key={type.value} value={type.value}>
-                {type.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <Field label={label}>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger>
+          <SelectValue placeholder="Select country...">
+            {selected && (
+              <div className="flex items-center gap-2">
+                <CountryFlag country={selected} />
+                <span className="truncate">{selected.name}</span>
+              </div>
+            )}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <div className="border-separator border-b p-2">
+            <Input
+              placeholder="Search countries..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+          <div className="max-h-[300px] overflow-y-auto">
+            {matches.length === 0 ? (
+              <div className="text-label-secondary text-body py-6 text-center">
+                No countries found
+              </div>
+            ) : (
+              matches.map((country) => (
+                <SelectItem key={country.id} value={country.id}>
+                  <div className="flex items-center gap-2">
+                    <CountryFlag country={country} />
+                    <span className="flex-1 truncate">{country.name}</span>
+                    <span className="text-label-secondary text-footnote">
+                      {country.economicTier || "N/A"}
+                    </span>
+                  </div>
+                </SelectItem>
+              ))
+            )}
+          </div>
+        </SelectContent>
+      </Select>
+      {selected && (
+        <p className="text-label-secondary text-footnote mt-1">
+          {selected.continent} • {selected.economicTier || "No tier"}
+        </p>
+      )}
+    </Field>
+  );
+}
 
-      <div>
-        <label className="text-label text-body mb-2 block font-medium">Title *</label>
+function GeneralTab({ countries, ...form }: FormProps & { countries: CountryOption[] }) {
+  const { formData, setFormData } = form;
+  return (
+    <div className="space-y-4">
+      <SelectField label="Scenario Type *" field="type" options={SCENARIO_TYPES} {...form} />
+
+      <Field label="Title *">
         <Input
           value={formData.title}
           onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
           placeholder="e.g., Border Patrol Incident Escalates Tensions"
           maxLength={500}
         />
+      </Field>
+
+      <div className="grid grid-cols-2 gap-4">
+        <CountryPicker
+          label="Country 1 *"
+          value={formData.country1Id}
+          onChange={(id) => setFormData((prev) => ({ ...prev, country1Id: id }))}
+          countries={countries}
+        />
+        <CountryPicker
+          label="Country 2 *"
+          value={formData.country2Id}
+          onChange={(id) => setFormData((prev) => ({ ...prev, country2Id: id }))}
+          countries={countries}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">Country 1 *</label>
-          <Select
-            value={formData.country1Id}
-            onValueChange={(value) => setFormData((prev) => ({ ...prev, country1Id: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select country...">
-                {selectedCountry1 && (
-                  <div className="flex items-center gap-2">
-                    {selectedCountry1.flagUrl && (
-                      <img
-                        src={assetUrl(selectedCountry1.flagUrl) ?? undefined}
-                        alt={selectedCountry1.name}
-                        className="h-4 w-6 object-cover"
-                      />
-                    )}
-                    <span className="truncate">{selectedCountry1.name}</span>
-                  </div>
-                )}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <div className="border-separator border-b p-2">
-                <Input
-                  placeholder="Search countries..."
-                  value={country1Search}
-                  onChange={(e) => setCountry1Search(e.target.value)}
-                  className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-              <div className="max-h-[300px] overflow-y-auto">
-                {filteredCountries1.length === 0 ? (
-                  <div className="text-label-secondary text-body py-6 text-center">
-                    No countries found
-                  </div>
-                ) : (
-                  filteredCountries1.map((country) => (
-                    <SelectItem key={country.id} value={country.id}>
-                      <div className="flex items-center gap-2">
-                        {country.flagUrl && (
-                          <img
-                            src={assetUrl(country.flagUrl) ?? undefined}
-                            alt={country.name}
-                            className="h-4 w-6 object-cover"
-                          />
-                        )}
-                        <span className="flex-1 truncate">{country.name}</span>
-                        <span className="text-label-secondary text-footnote">
-                          {country.economicTier || "N/A"}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  ))
-                )}
-              </div>
-            </SelectContent>
-          </Select>
-          {selectedCountry1 && (
-            <p className="text-label-secondary text-footnote mt-1">
-              {selectedCountry1.continent} • {selectedCountry1.economicTier || "No tier"}
-            </p>
-          )}
-        </div>
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">Country 2 *</label>
-          <Select
-            value={formData.country2Id}
-            onValueChange={(value) => setFormData((prev) => ({ ...prev, country2Id: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select country...">
-                {selectedCountry2 && (
-                  <div className="flex items-center gap-2">
-                    {selectedCountry2.flagUrl && (
-                      <img
-                        src={assetUrl(selectedCountry2.flagUrl) ?? undefined}
-                        alt={selectedCountry2.name}
-                        className="h-4 w-6 object-cover"
-                      />
-                    )}
-                    <span className="truncate">{selectedCountry2.name}</span>
-                  </div>
-                )}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <div className="border-separator border-b p-2">
-                <Input
-                  placeholder="Search countries..."
-                  value={country2Search}
-                  onChange={(e) => setCountry2Search(e.target.value)}
-                  className="rounded-control-sm md:text-footnote h-(--control-height-sm)"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-              <div className="max-h-[300px] overflow-y-auto">
-                {filteredCountries2.length === 0 ? (
-                  <div className="text-label-secondary text-body py-6 text-center">
-                    No countries found
-                  </div>
-                ) : (
-                  filteredCountries2.map((country) => (
-                    <SelectItem key={country.id} value={country.id}>
-                      <div className="flex items-center gap-2">
-                        {country.flagUrl && (
-                          <img
-                            src={assetUrl(country.flagUrl) ?? undefined}
-                            alt={country.name}
-                            className="h-4 w-6 object-cover"
-                          />
-                        )}
-                        <span className="flex-1 truncate">{country.name}</span>
-                        <span className="text-label-secondary text-footnote">
-                          {country.economicTier || "N/A"}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  ))
-                )}
-              </div>
-            </SelectContent>
-          </Select>
-          {selectedCountry2 && (
-            <p className="text-label-secondary text-footnote mt-1">
-              {selectedCountry2.continent} • {selectedCountry2.economicTier || "No tier"}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">Relationship level</label>
-          <Select
-            value={formData.relationshipState}
-            onValueChange={(value) =>
-              setFormData((prev) => ({ ...prev, relationshipState: value }))
-            }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {RELATIONSHIP_LEVELS.map((level) => (
-                <SelectItem key={level.value} value={level.value}>
-                  {level.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">
-            Relationship Strength: {formData.relationshipStrength}
-          </label>
-          <Input
-            type="number"
-            value={formData.relationshipStrength}
-            onChange={(e) =>
-              setFormData((prev) => ({
-                ...prev,
-                relationshipStrength: parseFloat(e.target.value) || 0,
-              }))
-            }
-            min={0}
-            max={100}
-          />
-        </div>
+        <SelectField
+          label="Relationship level"
+          field="relationshipState"
+          options={RELATIONSHIP_LEVELS}
+          {...form}
+        />
+        <ScoreField label="Relationship Strength" field="relationshipStrength" {...form} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">Difficulty</label>
-          <Select
-            value={formData.difficulty}
-            onValueChange={(value) => setFormData((prev) => ({ ...prev, difficulty: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DIFFICULTY_LEVELS.map((level) => (
-                <SelectItem key={level.value} value={level.value}>
-                  {level.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">Time frame</label>
-          <Select
-            value={formData.timeFrame}
-            onValueChange={(value) => setFormData((prev) => ({ ...prev, timeFrame: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TIME_FRAMES.map((frame) => (
-                <SelectItem key={frame.value} value={frame.value}>
-                  {frame.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">Status</label>
-          <Select
-            value={formData.status}
-            onValueChange={(value) => setFormData((prev) => ({ ...prev, status: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="expired">Expired</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <SelectField label="Difficulty" field="difficulty" options={DIFFICULTY_LEVELS} {...form} />
+        <SelectField label="Time frame" field="timeFrame" options={TIME_FRAMES} {...form} />
+        <SelectField label="Status" field="status" options={STATUSES} {...form} />
       </div>
     </div>
   );
 }
 
-function NarrativeTab({
-  formData,
-  setFormData,
-}: {
-  formData: ScenarioFormData;
-  setFormData: React.Dispatch<React.SetStateAction<ScenarioFormData>>;
-}) {
+function NarrativeTab({ formData, setFormData }: FormProps) {
   return (
     <div className="space-y-4">
-      <div>
-        <label className="text-label text-body mb-2 block font-medium">Narrative *</label>
+      <Field label="Narrative *">
         <Textarea
           value={formData.narrative}
           onChange={(e) => setFormData((prev) => ({ ...prev, narrative: e.target.value }))}
@@ -479,77 +332,19 @@ function NarrativeTab({
         <p className="text-label-secondary text-footnote mt-1">
           Provide context, situation, implications, and urgency. This will be displayed to players.
         </p>
-      </div>
+      </Field>
     </div>
   );
 }
 
-function MetadataTab({
-  formData,
-  setFormData,
-}: {
-  formData: ScenarioFormData;
-  setFormData: React.Dispatch<React.SetStateAction<ScenarioFormData>>;
-}) {
+function MetadataTab(form: FormProps) {
+  const hint = "0-100 scale";
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">
-            Cultural Impact: {formData.culturalImpact}
-          </label>
-          <Input
-            type="number"
-            value={formData.culturalImpact}
-            onChange={(e) =>
-              setFormData((prev) => ({
-                ...prev,
-                culturalImpact: parseFloat(e.target.value) || 0,
-              }))
-            }
-            min={0}
-            max={100}
-          />
-          <p className="text-label-secondary text-footnote mt-1">0-100 scale</p>
-        </div>
-
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">
-            Diplomatic Risk: {formData.diplomaticRisk}
-          </label>
-          <Input
-            type="number"
-            value={formData.diplomaticRisk}
-            onChange={(e) =>
-              setFormData((prev) => ({
-                ...prev,
-                diplomaticRisk: parseFloat(e.target.value) || 0,
-              }))
-            }
-            min={0}
-            max={100}
-          />
-          <p className="text-label-secondary text-footnote mt-1">0-100 scale</p>
-        </div>
-
-        <div>
-          <label className="text-label text-body mb-2 block font-medium">
-            Economic Cost: {formData.economicCost}
-          </label>
-          <Input
-            type="number"
-            value={formData.economicCost}
-            onChange={(e) =>
-              setFormData((prev) => ({
-                ...prev,
-                economicCost: parseFloat(e.target.value) || 0,
-              }))
-            }
-            min={0}
-            max={100}
-          />
-          <p className="text-label-secondary text-footnote mt-1">0-100 scale</p>
-        </div>
+        <ScoreField label="Cultural Impact" field="culturalImpact" hint={hint} {...form} />
+        <ScoreField label="Diplomatic Risk" field="diplomaticRisk" hint={hint} {...form} />
+        <ScoreField label="Economic Cost" field="economicCost" hint={hint} {...form} />
       </div>
 
       <div className="rounded-control border-blue/20 bg-blue/10 border p-4">

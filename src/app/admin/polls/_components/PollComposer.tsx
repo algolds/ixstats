@@ -8,13 +8,6 @@ import { StepIndicator } from "~/components/ui/step-indicator";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { ValueSelect } from "~/components/ui/value-select";
 import { Switch } from "~/components/ui/switch";
 import { Label } from "~/components/ui/label";
@@ -251,18 +244,12 @@ export function PollComposer({ onSuccess }: PollComposerProps) {
                   {targetScope === "country" && (
                     <div className="space-y-2">
                       <Label className="text-label text-caption">Target Country *</Label>
-                      <Select value={countryId} onValueChange={setCountryId}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select country to restrict voting to" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {countriesData?.map((c: any) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <ValueSelect
+                        value={countryId}
+                        onValueChange={setCountryId}
+                        options={countriesData?.map((c: any) => [c.id, c.name] as const) ?? []}
+                        placeholder="Select country to restrict voting to"
+                      />
                     </div>
                   )}
 

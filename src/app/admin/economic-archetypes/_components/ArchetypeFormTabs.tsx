@@ -3,16 +3,10 @@
 import React from "react";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Slider } from "~/components/ui/slider";
 import { MultiSelect } from "~/components/ui/multi-select";
 import { Button } from "~/components/ui/button";
+import { ValueSelect } from "~/components/ui/value-select";
 import { Plus, Trash as Trash2 } from "iconoir-react";
 import {
   type ArchetypeFormData,
@@ -76,38 +70,26 @@ export function GeneralTab({ formData, setFormData }: TabProps) {
         </div>
         <div>
           <label className="text-label text-caption mb-2 block">Era *</label>
-          <Select
+          <ValueSelect
             value={formData.era}
             onValueChange={(v: ArchetypeEra) => setFormData((prev) => ({ ...prev, era: v }))}
-          >
-            <SelectTrigger size="sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="modern">Modern</SelectItem>
-              <SelectItem value="historical">Historical</SelectItem>
-            </SelectContent>
-          </Select>
+            options={[
+              ["modern", "Modern"],
+              ["historical", "Historical"],
+            ]}
+            size="sm"
+          />
         </div>
       </div>
 
       <div>
         <label className="text-label text-caption mb-2 block">Implementation complexity</label>
-        <Select
+        <ValueSelect
           value={formData.implementationComplexity}
           onValueChange={(v) => setFormData((prev) => ({ ...prev, implementationComplexity: v }))}
-        >
-          <SelectTrigger size="sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {COMPLEXITY_LEVELS.map((level) => (
-              <SelectItem key={level} value={level}>
-                {complexityLabel(level)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={COMPLEXITY_LEVELS.map((level) => [level, complexityLabel(level)] as const)}
+          size="sm"
+        />
       </div>
 
       <div>

@@ -7,7 +7,7 @@
 **Primary Action:** `ADMINISTER` | **Domain Accent:** Crimson Slate (`#E11D48` / `--color-rose-600`)  
 **Route:** `/admin/*` | **Status:** Live, platform 1.5.0 (internal; public 1.0 Stable)  
 
-The Admin CMS provides administrative oversight across 39 sections (plus the live dashboard) rendered by the single-page `AdminRouter` (`src/app/admin/_components/AdminRouter.tsx`), for managing dynamic game catalogs, atomic government/tax parameters, users and roles, logs, and platform health. See [`src/app/admin/README.md`](../../src/app/admin/README.md) for the full route list.
+The Admin CMS provides administrative oversight across 38 sections (plus the live dashboard) rendered by the single-page `AdminRouter` (`src/app/admin/_components/AdminRouter.tsx`), for managing dynamic game catalogs, atomic government/tax parameters, users and roles, logs, and platform health. See [`src/app/admin/README.md`](../../src/app/admin/README.md) for the full route list.
 
 ---
 
@@ -31,7 +31,7 @@ Most reference catalogs live in PostgreSQL and can be changed at runtime without
 - Military equipment, manufacturers & small arms
 - National issue templates
 
-The atomic government components (64) and economic components (27), including their tax impacts, are defined in code (`src/lib/government/data/`, `src/lib/economy/data/`); their admin sections are read-only.
+The atomic government components (66) and economic components (60) are defined in code (`src/lib/government/data/`, `src/lib/economy/data/`); their admin sections are read-only.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -53,11 +53,11 @@ The atomic government components (64) and economic components (27), including th
 
 ### 1. Government Components (`/admin/government-components`)
 - **Router**: `src/server/api/routers/governmentComponents/`
-- **Capabilities**: Read-only browser of the 64 atomic components (category, effectiveness, complexity, synergies) with adoption stats. The components are defined in code (`src/lib/government/data/`), which the builder, editor and calculations read directly; the `GovernmentComponentData` table only holds usage counts.
+- **Capabilities**: Read-only browser of the 66 atomic components (category, effectiveness, complexity, synergies) with adoption stats. The components are defined in code (`src/lib/government/data/`), which the builder, editor and calculations read directly; the `GovernmentComponentData` table only holds usage counts.
 
 ### 2. Economic Components (`/admin/economic-components`)
 - **Router**: `src/server/api/routers/economicComponents/`
-- **Capabilities**: Read-only browser of the 27 economic components and the preset templates, with adoption stats. Defined in code (`src/lib/economy/data/`); the `EconomicComponentData` table only holds usage counts.
+- **Capabilities**: Read-only browser of the 60 economic components and the preset templates, with adoption stats. Defined in code (`src/lib/economy/data/`); the `EconomicComponentData` table only holds usage counts.
 
 ### 3. Tax Components
 - **Router**: `src/server/api/routers/taxSystem/` (`crud.ts`)
@@ -98,7 +98,7 @@ The atomic government components (64) and economic components (27), including th
 
 - **Autosave Monitor (`/admin/autosave-monitor`)**: Opens the Platform panel's autosave tab — autosave queues, failure analysis, and retry buffers (`autosaveMonitoring.ts`).
 - **Cards (`/admin/cards`)**: nine tabs (Overview, Library, Imports with the wiki importer and NationStates, Curation, Packs, Economy, Seasons, Compliance, Designer), served by `cards.admin.*` (`src/server/api/routers/cards/admin/`). The Imports tab (`src/app/admin/cards/imports/`) runs one importer for IxWiki, IIWiki, AltHistory and Wikimedia Commons as server-side import jobs, and NationStates region syncs; every imported card waits in Curation. The `/admin/ns-sync` and `/admin/lore-cards/batch-generator` routes were removed. See [cards.md](cards.md#cards-admin).
-- **Bot (`/admin/bot`)**: the Discord bot integration center (`BotIntegrationCenter`). Its Lorewards section (`LorewardsBotSection`) holds the PM2 process manager and live logs, the Loreward run console, the **Manual winner override tool** (`LorewardOverrideCard`), **Run full sync** (`lorewards.triggerSync`) beside **Pay now** (`lorewards.payNow`, `LorewardPayNowButton`), and the silent blacklist manager, which still reads the bot's state file (`lorewards.getBlacklist`). **Pay now** settles every recorded place (mints the missing trophy cards, gives the waiting ones, pays the unpaid places from 15 October 2026, each once); its toast (`payNowToast`, `src/lib/lorewards/admin-toasts.ts`) says how many places were paid and trophy cards minted and given, and warns "Loreward bonuses are off" when bonuses are switched off (cards are still minted and given). The same button sits under the payout grid in `/admin/cards` → Economy → Loreward payouts. See [ixcredits.md](ixcredits.md) and [cards.md](cards.md#loreward-trophy-cards).
+- **Bot (`/admin/bot`)**: the Discord bot integration center (`BotIntegrationCenter`). Its general section (`BotControlCard`) holds the PM2 process manager, the time controls, the command simulator and the live logs. Its Lorewards section (`LorewardsBotSection`) holds the Loreward run console, the **Manual winner override tool** (`LorewardOverrideCard`), **Run full sync** (`lorewards.triggerSync`) beside **Pay now** (`lorewards.payNow`, `LorewardPayNowButton`), and the silent blacklist manager, which still reads the bot's state file (`lorewards.getBlacklist`). **Pay now** settles every recorded place (mints the missing trophy cards, gives the waiting ones, pays the unpaid places from 15 October 2026, each once); its toast (`payNowToast`, `src/lib/lorewards/admin-toasts.ts`) says how many places were paid and trophy cards minted and given, and warns "Loreward bonuses are off" when bonuses are switched off (cards are still minted and given). The same button sits under the payout grid in `/admin/cards` → Economy → Loreward payouts. See [ixcredits.md](ixcredits.md) and [cards.md](cards.md#loreward-trophy-cards).
 - **Maps Admin (`/admin/maps`, `/admin/maps/realms/<slug>`, `/admin/maps/studio`, `/admin/maps/editor`, `/admin/maps/style-editor`)**: Atlas (realm overview, jobs, edit queue, map style, map import, realm pages) and World Studio, served by the `atlas` router (`src/server/api/routers/atlas/`); province and city imports in `geoAdmin` (`src/server/api/routers/geo/admin/`). See [maps.md](maps.md#atlas-and-world-studio).
 
 ---
