@@ -1,14 +1,9 @@
 "use client";
 
-import React, { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Clock, SidebarCollapse, SidebarExpand } from "iconoir-react";
-import { Button } from "~/components/ui/button";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
-import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { MapSettingsPopover } from "~/components/maps/core/components/MapSettingsPopover";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
-import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
-import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { EditorCanvas } from "./components/EditorCanvas";
 import { MapEditorAuxiliaryOverlays } from "./components/MapEditorAuxiliaryOverlays";
@@ -18,15 +13,13 @@ import type { InspectorFocus } from "./inspector/InspectorPanel";
 import { CursorTerrainProbe } from "./components/CursorTerrainProbe";
 import { EditorConfirmHost, confirmEditorAction } from "./components/EditorConfirmDialog";
 import { useGeoJsonTransfer } from "./components/useGeoJsonTransfer";
-import {
-  useMapEditorOverlayState,
-  type MapEditorOverlayReturnState,
-} from "./hooks/useMapEditorOverlayState";
+import { useMapEditorOverlayState } from "./hooks/useMapEditorOverlayState";
 import { useEditorKeyboardShortcuts } from "./hooks/useEditorKeyboardShortcuts";
 import { useBorderEditorLayers } from "./hooks/useBorderEditorLayers";
 import { EditorLoadingScreen } from "./utils/editor-overlay-helpers";
 import { EditorShell } from "./shell/EditorShell";
-import { EditorTopBar, type SaveStatus } from "./shell/EditorTopBar";
+import { EditorTopBar } from "./shell/EditorTopBar";
+import { OutlineToggles } from "./shell/OutlineToggles";
 import { ToolRail } from "./shell/ToolRail";
 import { EditorDockSlot } from "./shell/EditorDockSlot";
 import { EditorMoreMenu } from "./shell/EditorMoreMenu";
@@ -47,55 +40,14 @@ import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import type { MapContextHere } from "~/components/maps/core/MapContextMenu";
 import { WorldContextItems, type NationAction } from "./WorldContextItems";
-
-interface MapEditorOverlayProps {
-  countryId?: string;
-  mapLayers?: MapLayerData[];
-  onExit: () => void;
-  isWorldMode?: boolean;
-  historicalYear?: number | null;
-  mapInstance?: import("maplibre-gl").Map | null;
-  projectionMode?: ProjectionMode;
-  onProjectionChange?: (mode: ProjectionMode) => void;
-  hasTerrain?: boolean;
-  /** Shared parent map country-click sink registered while the world editor reuses the viewer map. */
-  worldCountryClickRef?: React.RefObject<((country: SelectedCountry | null) => void) | null>;
-  /** The shared map's right-click menu: the editor's items for the place clicked, registered while open. */
-  worldContextItemsRef?: React.RefObject<((here: MapContextHere) => React.ReactNode) | null>;
-  /** Shared parent MapContainer layer visibility (so Outline Layers toggles update the reused map). */
-  sharedVisibleLayers?: Set<MapLayerType>;
-  onToggleSharedLayer?: (layer: MapLayerType) => void;
-  /** Publishes the editor's active nation selection & interaction mode back to the shared MapContainer. */
-  onWorldEditorUiChange?: (next: {
-    selectedCountryId: string | null;
-    interactionMode: "select" | "drawing";
-  }) => void;
-}
-
-function saveStatusOf(
-  editor: MapEditorOverlayReturnState["editor"],
-  lastSavedAt: number | null
-): SaveStatus {
-  if (editor.mutationError) return "error";
-  if (editor.isMutating) return "saving";
-  return lastSavedAt ? "saved" : "idle";
-}
-
-function countryTitle(state: MapEditorOverlayReturnState, countryId: string | undefined) {
-  return (
-    state.countryInfo?.name ||
-    state.editor.countryGeo?.country?.name ||
-    state.editor.countryGeo?.displayName ||
-    (countryId ? featureIdToDisplayName(countryId) : "Map editor")
-  );
-}
-
-const DISCARD_SHAPE = {
-  title: "Discard the unsaved shape changes?",
-  description: "Save them first to keep them.",
-  confirmLabel: "Discard",
-  destructive: true,
-} as const;
+import {
+  countryTitle,
+  DISCARD_SHAPE,
+  overlayHeading,
+  presenceNation,
+  saveStatusOf,
+  type MapEditorOverlayProps,
+} from "./map-editor-overlay-model";
 
 export default function MapEditorOverlay({
   countryId,
@@ -195,19 +147,7 @@ export default function MapEditorOverlay({
     isWorldMode,
     canEdit: !!display?.canEdit,
     map: editorMap,
-    selectedNation: state.mapSelectedCountry
-      ? {
-          featureId: state.mapSelectedCountry.featureId,
-          countryId: state.mapSelectedCountry.countryId ?? state.activeCountryId ?? null,
-          name: state.selectedCountryName || state.mapSelectedCountry.displayName,
-        }
-      : state.activeCountryId
-        ? {
-            featureId: state.activeCountryId,
-            countryId: state.activeCountryId,
-            name: countryTitle(state, countryId),
-          }
-        : null,
+    selectedNation: presenceNation(state, countryId),
     reshaping: activeEditorMode === "border_edit" && !!borderState.featureId,
     onFlyTo: flyTo,
   });
@@ -566,23 +506,18 @@ export default function MapEditorOverlay({
       focusLabel({ kind: "label", id: hit.id });
     }
   };
-  const featureName = editor.selectedFeature?.name;
   const nationName = state.activeCountryId
     ? countryTitle(state, countryId)
     : (state.mapSelectedCountry?.displayName ?? null);
-  const crumbs = [
-    ...(isWorldMode && nationName ? [{ label: realmName, onClick: () => void leaveNation() }] : []),
-    ...(featureName && (nationName || !isWorldMode)
-      ? [
-          {
-            label: nationName ?? countryTitle(state, countryId),
-            onClick: () => state.handleSelectFeature(null),
-          },
-        ]
-      : []),
-  ];
-  const title =
-    featureName ?? (isWorldMode ? (nationName ?? realmName) : countryTitle(state, countryId));
+  const { title, crumbs } = overlayHeading({
+    featureName: editor.selectedFeature?.name,
+    nationName,
+    realmName,
+    countryName: countryTitle(state, countryId),
+    isWorldMode,
+    onLeaveNation: () => void leaveNation(),
+    onLeaveFeature: () => state.handleSelectFeature(null),
+  });
 
   const topBar = (
     <>
@@ -592,32 +527,12 @@ export default function MapEditorOverlay({
         savedAt={lastSavedAt}
         onDone={state.handleRequestExit}
         leadingControls={
-          <>
-            <Button
-              variant={!outline.collapsed && outline.view === "map" ? "secondary" : "ghost"}
-              size="icon-sm"
-              aria-label={outline.collapsed ? "Show outline" : "Hide outline"}
-              aria-pressed={!outline.collapsed}
-              title={outline.collapsed ? "Show outline" : "Hide outline"}
-              onClick={() => toggleOutline(!outline.collapsed)}
-            >
-              {outline.collapsed ? <SidebarExpand aria-hidden /> : <SidebarCollapse aria-hidden />}
-            </Button>
-            <Button
-              variant={!outline.collapsed && outline.view === "history" ? "secondary" : "ghost"}
-              size="icon-sm"
-              aria-label="Open History"
-              aria-pressed={!outline.collapsed && outline.view === "history"}
-              title="History"
-              onClick={() =>
-                !outline.collapsed && outline.view === "history"
-                  ? toggleOutline(true)
-                  : openOutlineView("history")
-              }
-            >
-              <Clock aria-hidden />
-            </Button>
-          </>
+          <OutlineToggles
+            collapsed={outline.collapsed}
+            view={outline.view}
+            onToggle={toggleOutline}
+            onOpenView={openOutlineView}
+          />
         }
         history={{
           canUndo: !!mapUndo.undoLabel,

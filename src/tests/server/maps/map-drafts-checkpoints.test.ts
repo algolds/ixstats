@@ -10,6 +10,11 @@ jest.mock("~/server/modules/maps/map-building", () => ({
   queueTerrainRebuild: (...args: unknown[]) => mockQueueTerrainRebuild(...args),
 }));
 
+const mockSyncMeasuredFacts = jest.fn().mockResolvedValue({ applied: true, facts: null });
+jest.mock("~/server/modules/maps/measured-facts", () => ({
+  syncMeasuredFactsToCountry: (...args: unknown[]) => mockSyncMeasuredFacts(...args),
+}));
+
 import type { PrismaClient } from "@prisma/client";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { canViewMapDraftRealm } from "~/server/modules/realms/realms.context";
@@ -23,6 +28,7 @@ import {
 import {
   createDraft,
   discardDraft,
+  listDrafts,
   previewDraftMerge,
   publishDraft,
   updateDraftPreview,
@@ -32,6 +38,7 @@ import {
   cloneSnapshotToRealm,
   type RealmMapSnapshot,
 } from "~/server/modules/maps/map-snapshot";
+import { LONG_TX, revertMapChange } from "~/server/modules/maps/map-change-log";
 
 const POLY_A = {
   type: "Polygon",
@@ -91,8 +98,10 @@ function makeFakeDb() {
   const namedRivers = new Map<string, Record<string, unknown>>();
   const namedLakes = new Map<string, Record<string, unknown>>();
   const transportRoutes = new Map<string, Record<string, unknown>>();
+  const subdivisions = new Map<string, Record<string, unknown>>();
   const countries = new Map<string, Record<string, unknown>>([
     ["c_1", { id: "c_1", realmId: "r_live", name: "Caphiria" }],
+    ["c_2", { id: "c_2", realmId: "r_live", name: "Urcea" }],
   ]);
 
   const matches = (row: Record<string, unknown>, where: Record<string, unknown> = {}) =>
@@ -103,6 +112,8 @@ function makeFakeDb() {
         if ("in" in cond) return (cond.in as unknown[]).includes(row[k]);
         if ("notIn" in cond) return !(cond.notIn as unknown[]).includes(row[k]);
         if ("gt" in cond) return (row[k] as Date) > (cond.gt as Date);
+        if ("lt" in cond) return (row[k] as Date) < (cond.lt as Date);
+        if (v instanceof Date) return (row[k] as Date | undefined)?.getTime() === v.getTime();
       }
       return row[k] === v;
     });
@@ -155,6 +166,10 @@ function makeFakeDb() {
         const next = { ...cur, ...data };
         mapLayers.set(where.id, next);
         return next;
+      },
+      upsert: async ({ where, update }: { where: { id: string }; update: Record<string, unknown> }) => {
+        mapLayers.set(where.id, { ...update });
+        return update;
       },
       delete: async ({ where }: { where: { id: string } }) => {
         const cur = mapLayers.get(where.id);
@@ -246,7 +261,7 @@ function makeFakeDb() {
         [...mapDrafts.values()].filter((r) => matches(r, where)),
       updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
         const hits = [...mapDrafts.values()].filter((r) => matches(r, where));
-        for (const r of hits) mapDrafts.set(r.id as string, { ...r, ...data, updatedAt: new Date() });
+        for (const r of hits) mapDrafts.set(r.id as string, { ...r, updatedAt: new Date(), ...data });
         return { count: hits.length };
       },
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
@@ -265,6 +280,13 @@ function makeFakeDb() {
       },
       findMany: async ({ where }: { where?: Record<string, unknown> }) =>
         mapChangeLogs.filter((r) => matches(r, where)).reverse(),
+      findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+        mapChangeLogs.find((r) => matches(r, where)) ?? null,
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        const hits = mapChangeLogs.filter((r) => matches(r, where));
+        for (const r of hits) Object.assign(r, data);
+        return { count: hits.length };
+      },
       deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
         let count = 0;
         for (let i = mapChangeLogs.length - 1; i >= 0; i--) {
@@ -276,8 +298,23 @@ function makeFakeDb() {
         return { count };
       },
     },
+    subdivision: {
+      findMany: async ({ where }: { where?: Record<string, unknown> }) =>
+        [...subdivisions.values()].filter((r) => matches(r, where)),
+      findUnique: async ({ where }: { where: { id: string } }) => subdivisions.get(where.id) ?? null,
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const next = { ...subdivisions.get(where.id)!, ...data };
+        subdivisions.set(where.id, next);
+        return next;
+      },
+      upsert: async ({ where, update }: { where: { id: string }; update: Record<string, unknown> }) => {
+        subdivisions.set(where.id, { ...update });
+        return update;
+      },
+    },
     country: {
       findFirst: async () => null,
+      findUnique: async ({ where }: { where: { id: string } }) => countries.get(where.id) ?? null,
       findMany: async ({ where }: { where?: Record<string, unknown> }) =>
         [...countries.values()].filter((r) => matches(r, where)),
     },
@@ -405,6 +442,7 @@ function makeFakeDb() {
     namedLakes,
     transportRoutes,
     countries,
+    subdivisions,
   };
 }
 
@@ -677,4 +715,191 @@ describe("Drafts lifecycle, privacy, preview links, and three-way publish", () =
     expect(layerCreateMany).toHaveBeenCalledTimes(3);
     expect(layerCreateMany.mock.calls.map((c) => c[0]!.data.length)).toEqual([500, 500, 200]);
   });
+});
+
+const rect = (x0: number, x1: number) => ({
+  type: "Polygon",
+  coordinates: [[[x0, 0], [x1, 0], [x1, 1], [x0, 1], [x0, 0]]],
+});
+
+const shapeRow = (id: string, featureId: string, countryId: string | null, geometry: object) => ({
+  id,
+  realmId: "r_live",
+  layerType: "political",
+  featureId,
+  geometry,
+  properties: {},
+  countryId,
+  displayName: featureId,
+  areaSqKm: 100,
+  centroid: null,
+  boundingBox: null,
+  neighbors: null,
+  isActive: true,
+});
+
+describe("nation links made after a checkpoint or draft began", () => {
+  const save = async (fake: ReturnType<typeof makeFakeDb>) =>
+    (await createCheckpoint(fake.db, "r_live", "clerk_founder", "CP")).checkpoint.id;
+
+  it("restores the shape but keeps a nation linked to it since the checkpoint", async () => {
+    const fake = makeFakeDb();
+    fake.mapLayers.set("ml_free", shapeRow("ml_free", "free_land", null, POLY_B));
+    const cp = await save(fake);
+    Object.assign(fake.mapLayers.get("ml_free")!, { countryId: "c_2", geometry: rect(2, 5) });
+
+    await restoreCheckpoint(fake.db, "r_live", cp, "clerk_founder");
+
+    expect(fake.mapLayers.get("ml_free")).toMatchObject({ countryId: "c_2", geometry: POLY_B });
+  });
+
+  it("keeps a shape drawn since for an existing nation, and still removes an unlinked one", async () => {
+    const fake = makeFakeDb();
+    const cp = await save(fake);
+    fake.mapLayers.set("ml_urcea", shapeRow("ml_urcea", "urcea", "c_2", POLY_B));
+    fake.mapLayers.set("ml_stray", shapeRow("ml_stray", "stray", null, rect(5, 6)));
+    fake.mapLayers.set("ml_gone", shapeRow("ml_gone", "gone", "c_deleted", rect(7, 8)));
+
+    await restoreCheckpoint(fake.db, "r_live", cp, "clerk_founder");
+
+    expect(fake.mapLayers.get("ml_urcea")).toMatchObject({ countryId: "c_2", isActive: true });
+    expect(fake.mapLayers.has("ml_stray")).toBe(false);
+    expect(fake.mapLayers.has("ml_gone")).toBe(false);
+  });
+
+  it("does not give a nation its old shape back as well when it moved to another shape since", async () => {
+    const fake = makeFakeDb();
+    const cp = await save(fake);
+    fake.mapLayers.get("ml_1")!.countryId = null;
+    fake.mapLayers.set("ml_new", shapeRow("ml_new", "new_home", "c_1", POLY_B));
+
+    await restoreCheckpoint(fake.db, "r_live", cp, "clerk_founder");
+
+    expect(fake.mapLayers.get("ml_new")).toMatchObject({ countryId: "c_1" });
+    expect(fake.mapLayers.get("ml_1")).toMatchObject({ countryId: null });
+  });
+
+  it("publishes a draft's shape without overwriting a newer live link, but honours the draft's own unlink", async () => {
+    const fake = makeFakeDb();
+    fake.mapLayers.set("ml_free", shapeRow("ml_free", "free_land", null, POLY_B));
+    const draft = await createDraft(fake.db, "r_live", "clerk_founder", "Shapes");
+    const inDraft = (featureId: string) =>
+      [...fake.mapLayers.values()].find((l) => l.realmId === draft.draftRealmId && l.featureId === featureId)!;
+    inDraft("free_land").geometry = rect(2, 5);
+    inDraft("caphiria").countryId = null;
+    fake.mapLayers.get("ml_free")!.countryId = "c_2";
+
+    await publishDraft(fake.db, draft.id, "r_live", "clerk_founder", { "layer:political:free_land": "draft" });
+
+    expect(fake.mapLayers.get("ml_free")).toMatchObject({ countryId: "c_2", geometry: rect(2, 5) });
+    expect(fake.mapLayers.get("ml_1")).toMatchObject({ countryId: null });
+  });
+
+  it("still deletes a shape the draft deleted on purpose", async () => {
+    const fake = makeFakeDb();
+    const draft = await createDraft(fake.db, "r_live", "clerk_founder", "Cleanup");
+    const copy = [...fake.mapLayers.values()].find((l) => l.realmId === draft.draftRealmId)!;
+    fake.mapLayers.delete(copy.id as string);
+
+    await publishDraft(fake.db, draft.id, "r_live", "clerk_founder", {});
+
+    expect(fake.mapLayers.has("ml_1")).toBe(false);
+  });
+});
+
+describe("undoing a restore", () => {
+  it("brings back the regions the restored outline clipped, and measures the nation again", async () => {
+    const fake = makeFakeDb();
+    const { checkpoint } = await createCheckpoint(fake.db, "r_live", "clerk_founder", "Small");
+    // Since the checkpoint the nation grew east and a region was drawn on the new ground
+    fake.mapLayers.get("ml_1")!.geometry = rect(0, 2);
+    const region = { id: "s_east", countryId: "c_1", status: "approved", name: "East", areaSqKm: 9, geometry: rect(0.5, 2) };
+    fake.subdivisions.set("s_east", region);
+
+    const restored = await restoreCheckpoint(fake.db, "r_live", checkpoint.id, "clerk_founder");
+    expect(fake.subdivisions.get("s_east")!.geometry).not.toEqual(region.geometry);
+    expect(fake.mapChangeLogs[0]!.features).toContainEqual({ table: "Subdivision", id: "s_east" });
+
+    mockSyncMeasuredFacts.mockClear();
+    const undone = await revertMapChange(fake.db, restored!.changeId!, {
+      userId: "clerk_founder",
+      isRealmEditor: true,
+      realmId: "r_live",
+    });
+    expect(undone.ok).toBe(true);
+    expect(fake.mapLayers.get("ml_1")!.geometry).toEqual(rect(0, 2));
+    expect(fake.subdivisions.get("s_east")).toEqual(region);
+    expect(mockSyncMeasuredFacts).toHaveBeenCalledWith(fake.db, "c_1");
+  });
+
+  it("stops the restore, writing nothing, when a region it would clip was edited meanwhile", async () => {
+    const fake = makeFakeDb();
+    const { checkpoint } = await createCheckpoint(fake.db, "r_live", "clerk_founder", "Small");
+    fake.mapLayers.get("ml_1")!.geometry = rect(0, 2);
+    fake.subdivisions.set("s_east", { id: "s_east", countryId: "c_1", status: "approved", geometry: rect(0.5, 2) });
+    const inner = fake.db as unknown as { $transaction: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> };
+    const run = inner.$transaction;
+    inner.$transaction = async (fn) => {
+      fake.subdivisions.get("s_east")!.updatedAt = new Date(Date.now() + 1000);
+      return run(fn);
+    };
+
+    await expect(restoreCheckpoint(fake.db, "r_live", checkpoint.id, "clerk_founder")).rejects.toThrow(/live map changed/);
+    expect(fake.mapLayers.get("ml_1")!.geometry).toEqual(rect(0, 2));
+    expect(fake.subdivisions.get("s_east")!.geometry).toEqual(rect(0.5, 2));
+  });
+});
+
+describe("a publish that died half way", () => {
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+  async function stuckDraft(claimedMinutesAgo: number) {
+    const fake = makeFakeDb();
+    const draft = await createDraft(fake.db, "r_live", "clerk_founder", "Stuck");
+    Object.assign(fake.mapDrafts.get(draft.id)!, {
+      status: "publishing",
+      updatedAt: minutesAgo(claimedMinutesAgo),
+    });
+    return { ...fake, draft };
+  }
+
+  it("lists the draft again and lets it be published", async () => {
+    const { db, draft, mapDrafts } = await stuckDraft(20);
+    expect((await listDrafts(db, "r_live")).map((d) => d.id)).toEqual([draft.id]);
+    Object.assign(mapDrafts.get(draft.id)!, { status: "publishing", updatedAt: minutesAgo(20) });
+    expect(await publishDraft(db, draft.id, "r_live", "clerk_founder", {})).toMatchObject({ name: "Stuck" });
+    expect(mapDrafts.get(draft.id)!.status).toBe("published");
+  });
+
+  it("lets it be discarded", async () => {
+    const { db, draft } = await stuckDraft(20);
+    expect(await discardDraft(db, draft.id, "r_live")).toBe(true);
+  });
+
+  it("leaves a publish that is still running alone", async () => {
+    const { db, draft } = await stuckDraft(1);
+    expect(await listDrafts(db, "r_live")).toEqual([]);
+    expect(await publishDraft(db, draft.id, "r_live", "clerk_founder", {})).toBeNull();
+    expect(await discardDraft(db, draft.id, "r_live")).toBe(false);
+  });
+
+  it("does not let the slow first publish finish after its claim was taken over", async () => {
+    const fake = makeFakeDb();
+    const draft = await createDraft(fake.db, "r_live", "clerk_founder", "Raced");
+    const inner = fake.db as unknown as { $transaction: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> };
+    const run = inner.$transaction;
+    inner.$transaction = async (fn) => {
+      inner.$transaction = run;
+      Object.assign(fake.mapDrafts.get(draft.id)!, { updatedAt: minutesAgo(-1) }); // another publish claimed it
+      return run(fn);
+    };
+    await expect(publishDraft(fake.db, draft.id, "r_live", "clerk_founder", {})).rejects.toThrow(/taken over/);
+    expect(fake.mapDrafts.get(draft.id)!.status).toBe("publishing");
+  });
+});
+
+it("gives checkpoint creation the long transaction timeout", async () => {
+  const { db } = makeFakeDb();
+  const spy = jest.spyOn(db, "$transaction");
+  await createCheckpoint(db, "r_live", "clerk_founder", "Big realm");
+  expect(spy).toHaveBeenCalledWith(expect.any(Function), LONG_TX);
 });

@@ -421,6 +421,34 @@ function mergeResolveCollection<T>(
 }
 
 /**
+ * `target` with every nation link the live map gained since `base` kept: a shape linked since keeps its live nation,
+ * and a nation linked elsewhere since is not also given back another shape. Links unchanged since `base` follow `target`.
+ */
+export function keepNewerNationLinks(
+  target: readonly SnapshotLayerRow[],
+  live: readonly SnapshotLayerRow[],
+  base: readonly SnapshotLayerRow[]
+): SnapshotLayerRow[] {
+  const targetKeys = new Set(target.map(layerKey));
+  const baseLinks = new Map(base.map((r) => [layerKey(r), r.countryId]));
+  const newer = new Map(
+    live
+      .filter((r) => r.layerType === "political" && r.countryId && targetKeys.has(layerKey(r)))
+      .filter((r) => baseLinks.get(layerKey(r)) !== r.countryId)
+      .map((r) => [layerKey(r), r.countryId])
+  );
+  const linkedSince = new Set(newer.values());
+  const liveLinks = new Map(live.map((r) => [layerKey(r), r.countryId]));
+  return target.map((row) => {
+    if (row.layerType !== "political") return row;
+    const link = newer.get(layerKey(row));
+    if (link) return { ...row, countryId: link };
+    const movedAway = linkedSince.has(row.countryId) && liveLinks.get(layerKey(row)) !== row.countryId;
+    return movedAway ? { ...row, countryId: null } : row;
+  });
+}
+
+/**
  * Produces the merged `RealmMapSnapshot` by applying all clean draft changes and resolving every conflict using
  * `choices` (`"draft"` or `"live"`). Throws if any conflict lacks an explicit choice.
  */
@@ -479,7 +507,7 @@ export function resolveThreeWayMerge(
   return {
     version: 1,
     capturedAt: new Date().toISOString(),
-    layers: mergedLayers,
+    layers: keepNewerNationLinks(mergedLayers, live.layers, base.layers),
     labels: mergedLabels,
     realmRivers: mergedRivers,
     realmLakes: mergedLakes,

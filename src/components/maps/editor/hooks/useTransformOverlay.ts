@@ -9,13 +9,13 @@ import type {
   MapMouseEvent,
 } from "maplibre-gl";
 import { coalesceToFrame } from "~/lib/frame-coalesce";
+import { computeSelectionPivot } from "~/lib/maps/editor/building-geom";
 import type { Pt, ScreenPt } from "~/lib/maps/editor/drawing/sketch";
 import {
   applyMoveDrag,
   applyRotateDrag,
   applyScaleDrag,
   collectPolygonRings,
-  computeSelectionPivot,
   cursorForTransformHit,
   extractSelectedNations,
   findNationAtPoint,

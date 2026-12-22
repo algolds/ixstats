@@ -362,7 +362,7 @@ function CheckpointsTab({
                         const ok = await confirmEditorAction({
                           title: `Restore checkpoint “${cp.name}”?`,
                           description:
-                            "The live realm map returns to this snapshot. The restore lands as one History entry you can revert.",
+                            "The live realm map returns to this snapshot. Nations linked to a shape since then stay linked. The restore lands as one History entry you can revert.",
                           confirmLabel: "Restore checkpoint",
                         });
                         if (ok) restore.mutate({ realm, checkpointId: cp.id });

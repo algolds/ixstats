@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
 import { COUNTRY_BORDER_SQL } from "~/lib/maps/geo-validation";
 
 type RawDb = Pick<PrismaClient, "$queryRawUnsafe">;
@@ -179,6 +180,54 @@ export async function findSubdivisionAtPoint(
     console.error(`[findSubdivisionAtPoint] Failed:`, err);
   }
   return null;
+}
+
+type LngLatInput = readonly [number, number] | { lng: number; lat: number };
+
+/** [lng, lat] from a stored coordinate: either a tuple or `{ lng, lat }`. */
+export const lngLatOf = (coords: LngLatInput): [number, number] =>
+  "lng" in coords ? [Number(coords.lng), Number(coords.lat)] : [Number(coords[0]), Number(coords[1])];
+
+/** Refuses a region of another nation (or one that is gone): the id comes from the client. */
+export async function assertOwnSubdivision(
+  db: Pick<PrismaClient, "subdivision">,
+  countryId: string,
+  subdivisionId: string | null | undefined
+): Promise<void> {
+  if (!subdivisionId) return;
+  const own = await db.subdivision.findFirst({
+    where: { id: subdivisionId, countryId },
+    select: { id: true },
+  });
+  if (!own) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "That region is not part of this nation." });
+  }
+}
+
+/**
+ * Resolves `data.subdivisionId`: "auto"/unset detects it from the coordinates (or takes `covering`, the answer an
+ * import batch already found: a subdivision id, null for none, undefined when not looked up), "none" clears it, and
+ * a named region must be this country's.
+ */
+export async function resolveSubdivisionId(
+  db: PrismaClient,
+  countryId: string,
+  data: { coordinates?: LngLatInput | null; subdivisionId?: string | null },
+  covering?: string | null
+): Promise<void> {
+  if (data.coordinates && (data.subdivisionId === "auto" || data.subdivisionId == null)) {
+    if (covering !== undefined) {
+      data.subdivisionId = covering;
+      return;
+    }
+    const [lng, lat] = lngLatOf(data.coordinates);
+    const autoSub = await findSubdivisionAtPoint(db, countryId, lng, lat);
+    data.subdivisionId = autoSub ? autoSub.id : null;
+  } else if (data.subdivisionId === "none") {
+    data.subdivisionId = null;
+  } else {
+    await assertOwnSubdivision(db, countryId, data.subdivisionId);
+  }
 }
 
 /**

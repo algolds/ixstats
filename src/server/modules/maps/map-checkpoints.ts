@@ -16,6 +16,7 @@ import {
   type SnapshotRouteRow,
   type SnapshotSummary,
 } from "./map-snapshot";
+import { LONG_TX } from "./map-change-log";
 import { diffSnapshots, type MapDiffResult } from "./map-merge";
 
 export const MAX_CHECKPOINTS_PER_REALM = 10;
@@ -124,7 +125,7 @@ export async function createCheckpoint(
     };
   };
 
-  return typeof db.$transaction === "function" ? db.$transaction((tx) => run(tx)) : run(db);
+  return typeof db.$transaction === "function" ? db.$transaction((tx) => run(tx), LONG_TX) : run(db);
 }
 
 /** Deletes a single checkpoint belonging to `realmId`. Returns true if deleted. */
@@ -137,7 +138,7 @@ export async function deleteCheckpoint(
   return res.count > 0;
 }
 
-/** Restores a checkpoint onto `realmId` as one guarded, revertable History entry. */
+/** Restores a checkpoint onto `realmId` as one guarded, revertable History entry; nations linked since stay linked. */
 export async function restoreCheckpoint(
   db: PrismaClient,
   realmId: string,

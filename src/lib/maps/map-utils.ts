@@ -63,7 +63,7 @@ function clipRing(ring: Position[], side: "left" | "right", meridian = 180): Pos
  * 1. Raw data: coordinates > 180
  * 2. Pre-normalized data: consecutive coords jump from ~180 to ~-180
  */
-function ringCrossesAntimeridian(ring: Position[]): boolean {
+export function ringCrossesAntimeridian(ring: Position[]): boolean {
   for (let i = 0; i < ring.length; i++) {
     if (ring[i][0] > 180) return true;
     const next = ring[(i + 1) % ring.length];

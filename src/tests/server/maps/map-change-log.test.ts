@@ -1,4 +1,4 @@
-import { changedOutside, editedSince, revertBlocker, type ChangeEntry } from "~/server/modules/maps/map-change-log";
+import { changedOutside, editedSince, listMapChanges, revertBlocker, type ChangeEntry } from "~/server/modules/maps/map-change-log";
 
 const entry = (id: string, at: number, features: string[], extra: Partial<ChangeEntry> = {}): ChangeEntry => ({
   id,
@@ -163,5 +163,68 @@ describe("logging never fails a saved edit", () => {
     }));
     expect(out).toEqual({ result: "saved", changeId: null });
     spy.mockRestore();
+  });
+});
+
+describe("listing history", () => {
+  type Row = { id: string; realmId: string; kind: string; countryId: string | null; groupId: string | null; createdAt: Date };
+  const row = (n: number, groupId: string | null = null, countryId: string | null = null): Row => ({
+    id: `e${String(n).padStart(4, "0")}`,
+    realmId: "r1",
+    kind: "shape",
+    countryId,
+    groupId,
+    createdAt: new Date(n),
+  });
+  type Query = {
+    where: { countryId?: string; groupId?: { in: string[] } };
+    take?: number;
+    cursor?: { id: string };
+    skip?: number;
+    distinct?: ["groupId"];
+    orderBy: [{ createdAt: "asc" | "desc" }, { id: "asc" | "desc" }];
+  };
+  function logDb(rows: Row[]) {
+    const newestFirst = [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const findMany = async ({ where, take = 1000, cursor, skip = 0, distinct, orderBy }: Query) => {
+      const ordered = orderBy[0].createdAt === "desc" ? newestFirst : [...newestFirst].reverse();
+      const hits = ordered.filter(
+        (r) =>
+          (!where.countryId || r.countryId === where.countryId) &&
+          (!where.groupId || (r.groupId !== null && where.groupId.in.includes(r.groupId)))
+      );
+      const rows = distinct ? hits.filter((r, i) => hits.findIndex((h) => h.groupId === r.groupId) === i) : hits;
+      const from = cursor ? rows.findIndex((r) => r.id === cursor.id) + skip : 0;
+      return rows.slice(from, from + take); // unbounded reads are cut at 1,000, as in ~/server/db
+    };
+    return { mapChangeLog: { findMany } } as unknown as import("@prisma/client").PrismaClient;
+  }
+  async function everyPage(db: ReturnType<typeof logDb>, filter: { realmId: string; countryId?: string }, limit: number) {
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i++) {
+      const page = await listMapChanges(db, filter, { cursor, limit });
+      seen.push(...page.items.map((r) => r.id));
+      if (!page.nextCursor) return seen;
+      cursor = page.nextCursor;
+    }
+    throw new Error("paging never ended");
+  }
+
+  it("reaches entries older than a group bigger than the page", async () => {
+    const group = Array.from({ length: 30 }, (_, i) => row(100 + i, "g1"));
+    const db = logDb([row(1), row(2), row(3), ...group]);
+    expect(await everyPage(db, { realmId: "r1" }, 2)).toEqual(["e0129", "e0003", "e0002", "e0001"]);
+  });
+
+  it("shows every group once, however large the newest one is", async () => {
+    const large = Array.from({ length: 1_100 }, (_, i) => row(100 + i, "g2"));
+    const db = logDb([row(1), row(2, "g1"), row(3, "g1"), ...large]);
+    expect(await everyPage(db, { realmId: "r1" }, 600)).toEqual(["e1199", "e0003", "e0001"]);
+  });
+
+  it("shows a group under a nation's filter when its newest entry is another nation's", async () => {
+    const db = logDb([row(1, null, "c1"), row(2, "g1", "c1"), row(3, "g1", "c2")]);
+    expect(await everyPage(db, { realmId: "r1", countryId: "c1" }, 10)).toEqual(["e0002", "e0001"]);
   });
 });

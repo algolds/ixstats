@@ -24,6 +24,7 @@ import {
   fetchMapLayersInEnvelope,
   geometryMetrics,
   isPolygonal,
+  lockUnchangedRows,
   queueTerrainRebuild,
   runInChunks,
   toInputJson,
@@ -94,6 +95,7 @@ export async function generateTerrainInArea(
   });
 
   const changeId = await db.$transaction(async (tx) => {
+    await lockUnchangedRows(tx, { MapLayer: [...landRows, ...existingAltitudes] });
     const before = await snapshotRows(tx, existingTouches);
 
     await deleteMapLayersBatched(tx, deletedIds);

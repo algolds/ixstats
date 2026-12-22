@@ -4,14 +4,12 @@
  */
 import { randomBytes } from "crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import type { Feature } from "geojson";
-import { centroid as turfCentroid } from "@turf/centroid";
-import { featureCollection } from "@turf/helpers";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import {
   bboxesOverlap,
   clipPolygonToMask,
+  computeSelectionPivot,
   polygonsOverlapArea,
   splitLineByPolygon,
   subtractArea,
@@ -36,6 +34,7 @@ import {
   isLinear,
   isPolygonal,
   lineMetrics,
+  lockUnchangedRows,
   nationsWithOtherShapes,
   pointInShapes,
   queueTerrainRebuild,
@@ -140,6 +139,7 @@ interface NeighborRow {
   featureId: string;
   displayName: string | null;
   geometry: Prisma.JsonValue;
+  updatedAt: Date;
 }
 
 interface PhysicalRow {
@@ -149,6 +149,7 @@ interface PhysicalRow {
   displayName: string | null;
   properties: Prisma.JsonValue;
   geometry: Prisma.JsonValue;
+  updatedAt: Date;
 }
 
 async function fetchCandidateNeighbors(
@@ -161,7 +162,7 @@ async function fetchCandidateNeighbors(
     const { clause, params } = buildPostGisEnvelopeClause(targetGeoms, 0.5, 3);
     try {
       return await db.$queryRawUnsafe<NeighborRow[]>(
-        `SELECT id, "featureId", "displayName", geometry
+        `SELECT id, "featureId", "displayName", geometry, "updatedAt"
            FROM map_layers
           WHERE "worldId" = $1 AND "layerType" = 'political' AND "isActive" = true
             AND NOT ("featureId" = ANY($2::text[]))
@@ -182,7 +183,7 @@ async function fetchCandidateNeighbors(
       isActive: true,
       featureId: { notIn: [...selectedIds] },
     },
-    select: { id: true, featureId: true, displayName: true, geometry: true },
+    select: { id: true, featureId: true, displayName: true, geometry: true, updatedAt: true },
     take: 5000,
   });
 }
@@ -196,7 +197,7 @@ async function fetchCandidatePhysicalRows(
     const { clause, params } = buildPostGisEnvelopeClause(sourceGeoms, 0.5, 3);
     try {
       return await db.$queryRawUnsafe<PhysicalRow[]>(
-        `SELECT id, "layerType", "featureId", "displayName", properties, geometry
+        `SELECT id, "layerType", "featureId", "displayName", properties, geometry, "updatedAt"
            FROM map_layers
           WHERE "worldId" = $1 AND "layerType" = ANY($2::text[]) AND "isActive" = true
             AND ${clause}
@@ -222,6 +223,7 @@ async function fetchCandidatePhysicalRows(
       displayName: true,
       properties: true,
       geometry: true,
+      updatedAt: true,
     },
     take: 50_000,
   });
@@ -247,7 +249,7 @@ export async function transformSelectedNations(
       isActive: true,
       featureId: { in: input.featureIds },
     },
-    select: { id: true, featureId: true, countryId: true, geometry: true },
+    select: { id: true, featureId: true, countryId: true, geometry: true, updatedAt: true },
   });
 
   const polyNations = political.flatMap((p) =>
@@ -255,7 +257,10 @@ export async function transformSelectedNations(
       ? [{ id: p.id, featureId: p.featureId, kind: "layer" as const, countryId: p.countryId, geometry: p.geometry }]
       : []
   );
-  if (polyNations.length === 0) throw new Error("Select at least one nation shape to transform");
+  const pivot = input.pivot ?? computeSelectionPivot(polyNations);
+  if (polyNations.length === 0 || !pivot) {
+    throw new Error("Select at least one nation shape to transform");
+  }
 
   const inDraft = await isDraftRealm(db, realmId);
   const countryIds = polyNations.flatMap((p) => (p.countryId ? [p.countryId] : []));
@@ -264,7 +269,7 @@ export async function transformSelectedNations(
     !inDraft && countryIds.length > 0
       ? await db.subdivision.findMany({
           where: { countryId: { in: countryIds } },
-          select: { id: true, countryId: true, geometry: true },
+          select: { id: true, countryId: true, geometry: true, updatedAt: true },
         })
       : [];
   const chosenShapes = polyNations.map((n) => n.geometry);
@@ -282,14 +287,6 @@ export async function transformSelectedNations(
   ).flatMap((s) => (isPolygonal(s.geometry) ? [{ id: s.id, kind: "sub" as const, geometry: s.geometry }] : []));
 
   const combined = [...polyNations, ...polySubs];
-  const nationPivot = (() => {
-    const fc = featureCollection(
-      polyNations.map((n): Feature<Polygonal> => ({ type: "Feature", properties: {}, geometry: n.geometry }))
-    );
-    const c = turfCentroid(fc).geometry.coordinates;
-    return [c[0] ?? 0, c[1] ?? 0] as [number, number];
-  })();
-  const pivot = input.pivot ?? nationPivot;
   const transformed = transformAreaPolygons(combined, { ...input, pivot });
   const byId = new Map(transformed.map((t) => [t.id, t.geometry]));
   const movedNationGeoms = polyNations.flatMap((n) => {
@@ -334,31 +331,31 @@ export async function transformSelectedNations(
           db.city?.findMany
             ? db.city.findMany({
                 where: { countryId: { in: countryIds } },
-                select: { id: true, countryId: true, coordinates: true },
+                select: { id: true, countryId: true, coordinates: true, updatedAt: true },
               })
             : Promise.resolve([]),
           db.pointOfInterest?.findMany
             ? db.pointOfInterest.findMany({
                 where: { countryId: { in: countryIds } },
-                select: { id: true, countryId: true, coordinates: true },
+                select: { id: true, countryId: true, coordinates: true, updatedAt: true },
               })
             : Promise.resolve([]),
           db.peak?.findMany
             ? db.peak.findMany({
                 where: { countryId: { in: countryIds } },
-                select: { id: true, countryId: true, coordinates: true },
+                select: { id: true, countryId: true, coordinates: true, updatedAt: true },
               })
             : Promise.resolve([]),
           db.storyPin?.findMany
             ? db.storyPin.findMany({
                 where: { countryId: { in: countryIds } },
-                select: { id: true, countryId: true, coordinates: true },
+                select: { id: true, countryId: true, coordinates: true, updatedAt: true },
               })
             : Promise.resolve([]),
           db.mapLabel?.findMany
             ? db.mapLabel.findMany({
                 where: { countryId: { in: countryIds } },
-                select: { id: true, countryId: true, coordinates: true },
+                select: { id: true, countryId: true, coordinates: true, updatedAt: true },
               })
             : Promise.resolve([]),
         ])
@@ -426,6 +423,15 @@ export async function transformSelectedNations(
   });
 
   const changeId = await db.$transaction(async (tx) => {
+    await lockUnchangedRows(tx, {
+      MapLayer: [...political, ...unselectedNeighbors, ...physicalRows],
+      Subdivision: subs,
+      City: cities,
+      PointOfInterest: pois,
+      Peak: peaks,
+      StoryPin: pins,
+      MapLabel: labels,
+    });
     const before = await snapshotRows(tx, existingTouches);
 
     await runInChunks(polyNations, WRITE_BATCH_SIZE, async (n) => {

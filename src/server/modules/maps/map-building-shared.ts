@@ -2,7 +2,7 @@
  * Shared primitives for world-building modules (Batch 3 + Plan 474).
  */
 import { randomBytes } from "crypto";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Feature } from "geojson";
 import { bbox as turfBBox } from "@turf/bbox";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
@@ -10,7 +10,12 @@ import { centroid as turfCentroid } from "@turf/centroid";
 import { pointOnFeature } from "@turf/point-on-feature";
 import { polygonalAreaSqKm } from "~/lib/maps/planet";
 import { continuousCopy, wrapLng } from "~/lib/maps/border-editor";
-import { cachedBBox, type LinearGeom, type Polygonal } from "~/lib/maps/editor/building-geom";
+import {
+  cachedBBox,
+  splitAtSeam,
+  type LinearGeom,
+  type Polygonal,
+} from "~/lib/maps/editor/building-geom";
 import { MAP_PIPELINE_KIND } from "./realm-map-pipeline.job";
 import { kickMapImports } from "./map-import.jobs";
 
@@ -99,6 +104,46 @@ export async function deleteSubdivisionsBatched(
   });
 }
 
+const LOCKED_TABLES = {
+  MapLayer: "map_layers",
+  Subdivision: "subdivisions",
+  City: "cities",
+  PointOfInterest: "points_of_interest",
+  Peak: "peaks",
+  StoryPin: "story_pins",
+  MapLabel: "map_labels",
+} as const;
+
+/** A row a tool computed from, with its version when it was read. */
+interface ReadRow {
+  id: string;
+  updatedAt: Date;
+}
+
+/**
+ * Locks the rows a tool computed its new shapes from until `tx` ends, and refuses when one was edited or deleted
+ * since it was read: writing then would undo that edit. Call it first in the write transaction.
+ * ponytail: rows added since the read are not seen; a realm-wide map version would catch those too.
+ */
+export async function lockUnchangedRows(
+  tx: Prisma.TransactionClient,
+  read: Partial<Record<keyof typeof LOCKED_TABLES, readonly ReadRow[]>>
+): Promise<void> {
+  for (const table of Object.keys(LOCKED_TABLES) as Array<keyof typeof LOCKED_TABLES>) {
+    const rows = read[table] ?? [];
+    if (rows.length === 0) continue;
+    const ids = rows.map((r) => r.id);
+    // In id order, so two tools locking the same rows wait for each other instead of deadlocking
+    const live = await tx.$queryRaw<
+      ReadRow[]
+    >`SELECT id, "updatedAt" FROM ${Prisma.raw(LOCKED_TABLES[table])} WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
+    const versions = new Map(live.map((r) => [r.id, r.updatedAt.getTime()]));
+    if (rows.some((r) => versions.get(r.id) !== r.updatedAt.getTime())) {
+      throw new Error("The map changed while this was running. Try again.");
+    }
+  }
+}
+
 export type JsonLike = Prisma.JsonValue | object | null | undefined;
 
 export function toInputJson(value: object): Prisma.InputJsonValue {
@@ -167,10 +212,10 @@ export async function refuseDraftWithDependents(
 export const pointInShapes = (raw: Prisma.JsonValue, shapes: readonly Polygonal[]) =>
   Array.isArray(raw) &&
   raw.length >= 2 &&
-  shapes.some((g) => booleanPointInPolygon([Number(raw[0]), Number(raw[1])], g));
+  shapes.some((g) => booleanPointInPolygon([Number(raw[0]), Number(raw[1])], splitAtSeam(g)));
 
 export const regionInShapes = (geometry: Polygonal, shapes: readonly Polygonal[]) =>
-  pointInShapes(pointOnFeature(geometry).geometry.coordinates as [number, number], shapes);
+  pointInShapes(pointOnFeature(splitAtSeam(geometry)).geometry.coordinates as [number, number], shapes);
 
 /** Keeps the rows that belong with the chosen shapes (see nationsWithOtherShapes). */
 export function belongingTo<T extends { countryId: string | null }>(
@@ -271,6 +316,7 @@ export interface EnvelopeLayerRow {
   displayName: string | null;
   countryId: string | null;
   geometry: Prisma.JsonValue;
+  updatedAt: Date;
 }
 
 /**
@@ -290,7 +336,7 @@ export async function fetchMapLayersInEnvelope(
     const { clause, params } = buildPostGisEnvelopeClause(geoms, pad, 3);
     try {
       return await db.$queryRawUnsafe<EnvelopeLayerRow[]>(
-        `SELECT id, "layerType", "featureId", "displayName", "countryId", geometry
+        `SELECT id, "layerType", "featureId", "displayName", "countryId", geometry, "updatedAt"
            FROM map_layers
           WHERE "worldId" = $1 AND "layerType" = ANY($2::text[]) AND "isActive" = true
             AND ${clause}
@@ -312,6 +358,7 @@ export async function fetchMapLayersInEnvelope(
       displayName: true,
       countryId: true,
       geometry: true,
+      updatedAt: true,
     },
     take: limit,
   });

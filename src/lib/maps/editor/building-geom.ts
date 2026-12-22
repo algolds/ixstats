@@ -7,19 +7,21 @@
  */
 import type { Feature, Position } from "geojson";
 import { centroid as turfCentroid } from "@turf/centroid";
-import { difference as turfDifference } from "@turf/difference";
 import { featureCollection } from "@turf/helpers";
 import { intersect as turfIntersect } from "@turf/intersect";
 import { union as turfUnion } from "@turf/union";
 import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
 import { generateContinentPatch } from "~/lib/worldgen/continent-patch";
+import { unwrapNear } from "./drawing/sketch";
 import {
+  asFeature,
   bboxesOverlap,
   cachedBBox,
   clipLineToMask,
   clipPolygonToMask,
   polygonsOverlapArea,
+  splitAtSeam,
   splitLineByPolygon,
   subtractArea,
   subtractLineFromArea,
@@ -34,6 +36,7 @@ export {
   clipLineToMask,
   clipPolygonToMask,
   polygonsOverlapArea,
+  splitAtSeam,
   splitLineByPolygon,
   subtractArea,
   subtractLineFromArea,
@@ -70,12 +73,6 @@ export interface SynthesizedAltitudeBand {
   geometry: Polygonal;
 }
 
-const asFeature = (geometry: Polygonal): Feature<Polygonal> => ({
-  type: "Feature",
-  properties: {},
-  geometry,
-});
-
 function collectVertices(geom: Polygonal, out: Array<[number, number]>): void {
   const rings = geom.type === "Polygon" ? geom.coordinates : geom.coordinates.flat();
   for (const ring of rings) {
@@ -85,15 +82,7 @@ function collectVertices(geom: Polygonal, out: Array<[number, number]>): void {
   }
 }
 
-function mapCoords(geom: Polygonal, fn: (lng: number, lat: number) => [number, number]): Polygonal {
-  const mapRing = (ring: Position[]): Position[] => {
-    const next = ring.map((pt) => fn(pt[0]!, pt[1]!));
-    if (next.length >= 2) {
-      const first = next[0]!;
-      next[next.length - 1] = [first[0], first[1]];
-    }
-    return next;
-  };
+function mapRings(geom: Polygonal, mapRing: (ring: Position[]) => Position[]): Polygonal {
   if (geom.type === "Polygon") {
     return { type: "Polygon", coordinates: geom.coordinates.map(mapRing) };
   }
@@ -101,6 +90,17 @@ function mapCoords(geom: Polygonal, fn: (lng: number, lat: number) => [number, n
     type: "MultiPolygon",
     coordinates: geom.coordinates.map((poly) => poly.map(mapRing)),
   };
+}
+
+function mapCoords(geom: Polygonal, fn: (lng: number, lat: number) => [number, number]): Polygonal {
+  return mapRings(geom, (ring) => {
+    const next = ring.map((pt) => fn(pt[0]!, pt[1]!));
+    if (next.length >= 2) {
+      const first = next[0]!;
+      next[next.length - 1] = [first[0], first[1]];
+    }
+    return next;
+  });
 }
 
 const VERTEX_KEY_OFFSET = 16_384;
@@ -175,8 +175,9 @@ export function transformLineGeometry(
   pivot: [number, number],
   params: AreaTransformParams
 ): LinearGeom {
+  const transform = areaPointTransform(pivot, params);
   const mapLine = (coords: Position[]): Position[] =>
-    coords.map((pt) => transformAreaPoint(pt[0]!, pt[1]!, pivot, params));
+    coords.map((pt) => storedPoint(transform(pt[0]!, pt[1]!)));
   if (line.type === "LineString") {
     return { type: "LineString", coordinates: mapLine(line.coordinates) };
   }
@@ -290,31 +291,15 @@ export function applyCoastlineEdit(
     };
   }
 
-  // "cut" or "remove-island": subtract editPolygon from every intersecting land feature
+  // "cut" or "remove-island": subtract editPolygon from every land feature it overlaps
   for (const f of landFeatures) {
-    if (!bboxesOverlap(f.geometry, editPolygon)) {
-      if (includeLandMask) surviving.push(f.geometry);
-      continue;
-    }
-    let diff: Feature<Polygonal> | null = null;
-    try {
-      diff = turfDifference(featureCollection([asFeature(f.geometry), editFeat])) as Feature<Polygonal> | null;
-    } catch {
-      diff = asFeature(f.geometry);
-    }
-    if (!diff?.geometry) {
+    const rest = subtractArea(f.geometry, editPolygon);
+    if (!rest) {
       removedIds.push(f.id);
       continue;
     }
-    const cleaned = cleanPolygonGeometry(diff.geometry) as Polygonal | null;
-    if (!cleaned) {
-      removedIds.push(f.id);
-      continue;
-    }
-    if (JSON.stringify(cleaned) !== JSON.stringify(f.geometry)) {
-      updated.push({ id: f.id, geometry: cleaned });
-    }
-    if (includeLandMask) surviving.push(cleaned);
+    if (rest !== f.geometry) updated.push({ id: f.id, geometry: rest });
+    if (includeLandMask) surviving.push(rest);
   }
 
   return {
@@ -331,14 +316,65 @@ function wrapLongitude(lng: number): number {
   return Math.round(wrapped * 1e6) / 1e6;
 }
 
-/** Transforms a single `[lng, lat]` point around `pivot` using cos(lat)-scaled tangent-plane math with antimeridian wrap. */
-export function transformAreaPoint(
-  lng: number,
-  lat: number,
-  pivot: [number, number],
+/** Longitude range, circular mean longitude and mean latitude of the shapes' outer rings. */
+function longitudeStats(items: readonly { geometry: Polygonal }[]) {
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let sumSin = 0;
+  let sumCos = 0;
+  let sumLat = 0;
+  let count = 0;
+  for (const { geometry } of items) {
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    for (const [outer = []] of polygons) {
+      const first = outer[0];
+      const last = outer[outer.length - 1];
+      const closed = outer.length > 1 && first![0] === last![0] && first![1] === last![1];
+      for (let i = 0; i < outer.length - (closed ? 1 : 0); i++) {
+        const [lng, lat] = outer[i] as [number, number];
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+        const rad = (lng * Math.PI) / 180;
+        sumSin += Math.sin(rad);
+        sumCos += Math.cos(rad);
+        sumLat += lat;
+        count++;
+      }
+    }
+  }
+  return {
+    span: count > 0 ? maxLng - minLng : 0,
+    circularLng: (Math.atan2(sumSin, sumCos) * 180) / Math.PI,
+    meanLat: count > 0 ? sumLat / count : 0,
+  };
+}
+
+/**
+ * The shared pivot of a group of shapes, for the preview and the server alike: their centroid, or, when they span
+ * more than 180° (a nation across ±180°), the circular mean longitude, which does not land mid-globe. Null for none.
+ */
+export function computeSelectionPivot(
+  items: readonly { geometry: Polygonal }[]
+): [number, number] | null {
+  if (items.length === 0) return null;
+  const stats = longitudeStats(items);
+  if (stats.span > 180) return [stats.circularLng, stats.meanLat];
+  const shapes = items.map(
+    ({ geometry }): Feature<Polygonal> => ({ type: "Feature", properties: {}, geometry })
+  );
+  const c = turfCentroid(featureCollection(shapes)).geometry.coordinates;
+  return [c[0] ?? 0, c[1] ?? 0];
+}
+
+/**
+ * The move/rotate/scale of one point around `pivot`, shared by the preview and the server: cos(lat)-scaled
+ * tangent-plane math on the point's nearest world copy to the pivot. Longitudes come back unwrapped, latitudes
+ * unchecked.
+ */
+export function areaPointTransform(
+  [px, py]: readonly [number, number],
   params: AreaTransformParams
-): [number, number] {
-  const [px, py] = pivot;
+): (lng: number, lat: number) => [number, number] {
   const scale = params.scaleFactor ?? 1;
   const rad = ((params.rotateDeg ?? 0) * Math.PI) / 180;
   const cos = Math.cos(rad);
@@ -347,16 +383,47 @@ export function transformAreaPoint(
   const dy = params.translateLat ?? 0;
   // Scale longitude by cos(pivotLat) during rotation so rotated shapes keep true geodesic aspect ratio.
   const cosLat = Math.max(0.15, Math.cos((py * Math.PI) / 180));
-  const sx = (lng - px) * cosLat * scale;
-  const sy = (lat - py) * scale;
-  const rx = sx * cos - sy * sin;
-  const ry = sx * sin + sy * cos;
-  const nx = wrapLongitude(rx / cosLat + px + dx);
-  const ny = Math.round((ry + py + dy) * 1e6) / 1e6;
+  return (lng, lat) => {
+    const sx = (unwrapNear(lng, px) - px) * cosLat * scale;
+    const sy = (lat - py) * scale;
+    return [(sx * cos - sy * sin) / cosLat + px + dx, sx * sin + sy * cos + py + dy];
+  };
+}
+
+/** Wraps a transformed point into ±180° and rounds it; throws past the map's latitudes. */
+function storedPoint([lng, lat]: [number, number]): [number, number] {
+  const ny = Math.round(lat * 1e6) / 1e6;
   if (ny < -85 || ny > 85) {
     throw new Error("Transform would push borders outside map latitude bounds (-85..85° lat)");
   }
-  return [nx, ny];
+  return [wrapLongitude(lng), ny];
+}
+
+/** Transforms a single `[lng, lat]` point around `pivot` (see areaPointTransform), wrapped into ±180° for storing. */
+export function transformAreaPoint(
+  lng: number,
+  lat: number,
+  pivot: [number, number],
+  params: AreaTransformParams
+): [number, number] {
+  return storedPoint(areaPointTransform(pivot, params)(lng, lat));
+}
+
+/**
+ * The ring with each vertex on the antimeridian written on the side of the vertex after it: 180 and -180 are one
+ * place, and a shape that only touches the seam must not be stored as one that crosses it.
+ */
+function settleSeamVertices(ring: Position[]): Position[] {
+  if (!ring.some(([lng]) => Math.abs(lng!) === 180)) return ring;
+  const out = [...ring];
+  let side = 0;
+  // Twice round, so a run of seam vertices at the end takes its side from the start
+  for (let i = 2 * out.length - 1; i >= 0; i--) {
+    const [lng, lat] = out[i % out.length] as [number, number];
+    if (Math.abs(lng) !== 180) side = Math.sign(lng);
+    else if (side !== 0) out[i % out.length] = [180 * side, lat];
+  }
+  return out;
 }
 
 /**
@@ -367,21 +434,15 @@ export function transformAreaPolygons<T extends { id: string; geometry: Polygona
   items: readonly T[],
   params: AreaTransformParams
 ): Array<{ id: string; geometry: Polygonal }> {
-  if (items.length === 0) return [];
-  const pivot: [number, number] =
-    params.pivot ??
-    (() => {
-      const fc = featureCollection(items.map((item) => asFeature(item.geometry)));
-      const c = turfCentroid(fc).geometry.coordinates;
-      return [c[0] ?? 0, c[1] ?? 0];
-    })();
-
-  const transformPoint = (lng: number, lat: number): [number, number] =>
-    transformAreaPoint(lng, lat, pivot, params);
-
+  const pivot = params.pivot ?? computeSelectionPivot(items);
+  if (!pivot) return [];
+  const transform = areaPointTransform(pivot, params);
   return items.map((item) => ({
     id: item.id,
-    geometry: mapCoords(item.geometry, transformPoint),
+    geometry: mapRings(
+      mapCoords(item.geometry, (lng, lat) => storedPoint(transform(lng, lat))),
+      settleSeamVertices
+    ),
   }));
 }
 

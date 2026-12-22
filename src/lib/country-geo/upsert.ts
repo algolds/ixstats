@@ -6,7 +6,8 @@ import {
 } from "~/lib/maps/wiki-link-fields";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import {
-  findSubdivisionAtPoint,
+  lngLatOf,
+  resolveSubdivisionId,
   updateCitySpatialProfile,
   updateSubdivisionSpatialProfile,
   alignSubdivisionBorders,
@@ -14,12 +15,6 @@ import {
 } from "./spatial";
 import { triggerGeographyPolicy } from "./policy";
 import { recalculateLargestCity, syncGeographicDemographics } from "./sync";
-
-/** [lng, lat] from a stored coordinate: either a tuple or `{ lng, lat }`. */
-const lngLatOf = (coords: any): [number, number] =>
-  Array.isArray(coords)
-    ? [Number(coords[0]), Number(coords[1])]
-    : [Number(coords.lng), Number(coords.lat)];
 
 /** Snaps `data.coordinates` to the country border and validates containment (mutates `data`). */
 async function snapAndValidateCoordinates(
@@ -37,30 +32,6 @@ async function snapAndValidateCoordinates(
   await validatePointContainment(db, countryId, Number(lng), Number(lat), label);
 }
 
-/**
- * Resolves `data.subdivisionId`: "auto"/unset detects it from the coordinates (or takes `covering`, the answer an
- * import batch already found: a subdivision id, null for none, undefined when not looked up), "none" clears it.
- */
-async function resolveSubdivisionId(
-  db: any,
-  countryId: string,
-  data: any,
-  covering?: string | null
-) {
-  if (data.coordinates && (data.subdivisionId === "auto" || data.subdivisionId == null)) {
-    if (covering !== undefined) {
-      data.subdivisionId = covering;
-      return;
-    }
-    const [lng, lat] = lngLatOf(data.coordinates);
-    const autoSub = await findSubdivisionAtPoint(db, countryId, lng, lat);
-    data.subdivisionId = autoSub ? autoSub.id : null;
-  } else if (data.subdivisionId === "none") {
-    data.subdivisionId = null;
-  }
-}
-
-/** Forces the PostGIS triggers to run by rewriting geom_postgis from the stored point. */
 async function syncPointGeometry(db: any, table: string, row: any, label: string) {
   if (!row?.coordinates) return;
   try {

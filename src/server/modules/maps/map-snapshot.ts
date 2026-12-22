@@ -10,11 +10,13 @@ import { type Prisma, type PrismaClient } from "@prisma/client";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { calculateArea } from "~/lib/maps/border-editor";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
+import type { RegionChange } from "~/lib/maps/region-fit";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { isDraftRealm } from "./map-draft-guard";
 import { queueTerrainRebuild } from "./map-building";
 import { runInChunks } from "./map-building-shared";
-import { type RowRef } from "./map-change-log";
+import { LONG_TX, snapshotRows, type RowRef } from "./map-change-log";
+import { keepNewerNationLinks } from "./map-merge";
 import { syncMeasuredFactsToCountry } from "./measured-facts";
 import { planCountryRegions, writeRegionChanges } from "./region-fit";
 import {
@@ -224,8 +226,43 @@ export async function cloneSnapshotToRealm(
   await cloneWaterRoutesToRealm(tx, targetRealmId, snapshot, submittedBy);
 }
 
+/** A layer row reduced to the columns a snapshot holds. */
+const layerSnapshotRow = (row: SnapshotLayerRow): SnapshotLayerRow => ({
+  layerType: row.layerType,
+  featureId: row.featureId,
+  geometry: row.geometry,
+  properties: row.properties,
+  countryId: row.countryId,
+  displayName: row.displayName,
+  areaSqKm: row.areaSqKm,
+  centroid: row.centroid,
+  boundingBox: row.boundingBox,
+  neighbors: row.neighbors,
+  isActive: row.isActive,
+});
+
+/** A checkpoint's layers with the nations linked since it was saved kept: their links, and shapes it never held. */
+async function withNationsLinkedSince(
+  tx: Db,
+  realmId: string,
+  saved: SnapshotLayerRow[],
+  live: readonly SnapshotLayerRow[]
+): Promise<SnapshotLayerRow[]> {
+  const linked = live.filter((l) => l.isActive && l.layerType === "political" && l.countryId);
+  const existing = await resolveExistingCountryIds(tx, realmId, new Set(linked.map((l) => l.countryId!)));
+  const nations = linked.filter((l) => !existing || existing.has(l.countryId!));
+  const savedKeys = new Set(saved.map(layerNaturalKey));
+  const drawnSince = nations.filter((l) => !savedKeys.has(layerNaturalKey(l))).map(layerSnapshotRow);
+  return keepNewerNationLinks([...saved, ...drawnSince], nations, saved);
+}
+
 /** Computes the layer, label, and water/route diff between current `tx` state and `target`. */
-async function buildApplyPlan(tx: Db, realmId: string, target: RealmMapSnapshot) {
+async function buildApplyPlan(
+  tx: Db,
+  realmId: string,
+  target: RealmMapSnapshot,
+  kind: ApplySnapshotMeta["kind"]
+) {
   const [allRealmLayers, liveLabels, waterPlan] = await Promise.all([
     tx.mapLayer.findMany({ where: { realmId }, take: MAX_SNAPSHOT_LAYERS }),
     tx.mapLabel.findMany({
@@ -236,7 +273,12 @@ async function buildApplyPlan(tx: Db, realmId: string, target: RealmMapSnapshot)
   ]);
 
   const liveLayerByKey = new Map(allRealmLayers.map((r) => [layerNaturalKey(r), r]));
-  const targetLayerByKey = new Map(target.layers.map((r) => [layerNaturalKey(r), r]));
+  // A publish already merged the newer live links in; a checkpoint knows nothing of what was linked after it
+  const targetLayers =
+    kind === "checkpoint-restored"
+      ? await withNationsLinkedSince(tx, realmId, target.layers, allRealmLayers)
+      : target.layers;
+  const targetLayerByKey = new Map(targetLayers.map((r) => [layerNaturalKey(r), r]));
   const liveLabelById = new Map(liveLabels.map((r) => [r.id, r]));
   const targetLabelById = new Map(target.labels.map((r) => [r.sourceId, r]));
 
@@ -259,27 +301,14 @@ async function buildApplyPlan(tx: Db, realmId: string, target: RealmMapSnapshot)
       if (next.countryId) touchedCountries.add(next.countryId);
       continue;
     }
-    const curNorm: SnapshotLayerRow = {
-      layerType: cur.layerType,
-      featureId: cur.featureId,
-      geometry: cur.geometry,
-      properties: cur.properties,
-      countryId: cur.countryId,
-      displayName: cur.displayName,
-      areaSqKm: cur.areaSqKm,
-      centroid: cur.centroid,
-      boundingBox: cur.boundingBox,
-      neighbors: cur.neighbors,
-      isActive: cur.isActive,
-    };
-    if (!cur.isActive || rowChanged(curNorm, next)) {
+    if (!cur.isActive || rowChanged(layerSnapshotRow(cur), next)) {
       layersToUpdate.push({ id: cur.id, data: { ...next, isActive: true } });
       markPhysical(next.layerType);
       if (cur.countryId) touchedCountries.add(cur.countryId);
       if (next.countryId) touchedCountries.add(next.countryId);
       if (next.layerType === "political" && next.countryId) {
         const nextArea = asArea(next.geometry);
-        if (nextArea) {
+        if (nextArea && stableJson(cur.geometry) !== stableJson(next.geometry)) {
           politicalOutlineChanges.set(next.countryId, { next: nextArea, prev: asArea(cur.geometry) });
         }
       }
@@ -365,10 +394,60 @@ async function buildApplyPlan(tx: Db, realmId: string, target: RealmMapSnapshot)
   };
 }
 
+type OutlineChanges = Awaited<ReturnType<typeof buildApplyPlan>>["politicalOutlineChanges"];
+
+interface RegionRefits {
+  changes: RegionChange[];
+  outlines: string;
+  plannedAt: Date;
+}
+
+const outlinesKey = (outlines: OutlineChanges) => JSON.stringify([...outlines]);
+
+/**
+ * The region changes the nations' new outlines imply. Planned before the transaction: refitting a whole realm can take
+ * longer than a transaction may. A nation whose regions can't be planned is skipped.
+ */
+async function planRegionRefits(
+  db: PrismaClient,
+  realmId: string,
+  target: RealmMapSnapshot,
+  kind: ApplySnapshotMeta["kind"]
+): Promise<RegionRefits> {
+  const plannedAt = new Date();
+  const { politicalOutlineChanges: outlines } = await buildApplyPlan(db, realmId, target, kind);
+  const nations = await resolveExistingCountryIds(db, realmId, new Set(outlines.keys()));
+  const changes: RegionChange[] = [];
+  for (const [countryId, { next, prev }] of outlines) {
+    if (nations && !nations.has(countryId)) continue;
+    try {
+      changes.push(...(await planCountryRegions(db, countryId, next, prev)));
+    } catch (err) {
+      console.error(`[map-snapshot] region refit failed for ${countryId}:`, err);
+    }
+  }
+  return { changes: changes.filter((c) => c.geometry), outlines: outlinesKey(outlines), plannedAt };
+}
+
+/** The planned regions as they are now; throws when a border or one of them changed after the refit was planned. */
+async function readRefitRegions(
+  tx: Db,
+  refits: RegionRefits,
+  refs: readonly RowRef[],
+  outlines: OutlineChanges
+): Promise<Awaited<ReturnType<typeof snapshotRows>>> {
+  const rows = await snapshotRows(tx, refs);
+  const edited = Object.values(rows).some(
+    (row) => !row || (typeof row.updatedAt === "string" && new Date(row.updatedAt) > refits.plannedAt)
+  );
+  if (edited || refits.outlines !== outlinesKey(outlines)) throw new LiveMapChangedError();
+  return rows;
+}
+
 /**
  * Applies `target` snapshot onto `realmId` in one transaction and records ONE revertable `MapChangeLog` entry
- * covering every created, updated, or deleted `MapLayer`, realm `MapLabel`, and realm river/lake/route.
- * Syncs touched `Country` rows, refits subdivisions, invalidates cache, broadcasts SSE, and queues terrain rebuilds.
+ * covering every created, updated, or deleted `MapLayer`, realm `MapLabel`, realm river/lake/route, and every region the
+ * new outlines refit. Syncs touched `Country` rows, invalidates cache, broadcasts SSE, and queues terrain rebuilds.
  */
 export async function applySnapshotToRealm(
   db: PrismaClient,
@@ -376,6 +455,12 @@ export async function applySnapshotToRealm(
   target: RealmMapSnapshot,
   meta: ApplySnapshotMeta
 ): Promise<ApplySnapshotResult> {
+  const inDraft = await isDraftRealm(db, realmId).catch(() => false);
+  const refits =
+    !inDraft && typeof db.subdivision?.findMany === "function"
+      ? await planRegionRefits(db, realmId, target, meta.kind)
+      : null;
+  const regionRefs = (refits?.changes ?? []).map((c): RowRef => ({ table: "Subdivision", id: c.id }));
   const txOutcome = await db.$transaction(
     async (tx) => {
       if (typeof tx.$executeRaw === "function") {
@@ -386,7 +471,7 @@ export async function applySnapshotToRealm(
         typeof tx.mapLayer?.findMany === "function" && typeof tx.mapLabel?.findMany === "function"
           ? tx
           : db;
-      const plan = await buildApplyPlan(readClient, realmId, target);
+      const plan = await buildApplyPlan(readClient, realmId, target, meta.kind);
       if (meta.liveReadAt) {
         await assertLiveMapUnchanged(
           tx,
@@ -404,7 +489,6 @@ export async function applySnapshotToRealm(
           touchedCount: 0,
           touchedCountries: plan.touchedCountries,
           validCountryIds: null as Set<string> | null,
-          politicalOutlineChanges: plan.politicalOutlineChanges,
           terrainLayersChanged: false,
         };
       }
@@ -417,7 +501,10 @@ export async function applySnapshotToRealm(
       const sanitizeCountry = (cid: string | null) =>
         cid && (!validCountryIds || validCountryIds.has(cid)) ? cid : null;
 
-      const before = await snapshotMapRowsBatched(tx, plan.existingTouches);
+      const before = {
+        ...(await snapshotMapRowsBatched(tx, plan.existingTouches)),
+        ...(refits && (await readRefitRegions(tx, refits, regionRefs, plan.politicalOutlineChanges))),
+      };
       const createdRefs: RowRef[] = [];
 
       if (plan.layersToDelete.length > 0) {
@@ -542,9 +629,15 @@ export async function applySnapshotToRealm(
 
       createdRefs.push(...(await applyWaterRoutesInTx(tx, realmId, meta.userId, plan.waterPlan)));
 
-      const allRefs = [...plan.existingTouches, ...createdRefs];
+      if (refits) await writeRegionChanges(tx, refits.changes, calculateArea);
+
+      const mapRefs = [...plan.existingTouches, ...createdRefs];
+      const allRefs = [...mapRefs, ...regionRefs];
       for (const c of createdRefs) before[`${c.table}:${c.id}`] = null;
-      const after = await snapshotMapRowsBatched(tx, allRefs);
+      const after = {
+        ...(await snapshotMapRowsBatched(tx, mapRefs)),
+        ...(await snapshotRows(tx, regionRefs)),
+      };
 
       const log = await tx.mapChangeLog.create({
         select: { id: true },
@@ -567,11 +660,10 @@ export async function applySnapshotToRealm(
         touchedCount: plan.totalOps,
         touchedCountries: plan.touchedCountries,
         validCountryIds,
-        politicalOutlineChanges: plan.politicalOutlineChanges,
         terrainLayersChanged: plan.terrainLayersChanged,
       };
     },
-    { timeout: 60_000 }
+    LONG_TX
   );
 
   if (txOutcome.touchedCount === 0) {
@@ -581,27 +673,14 @@ export async function applySnapshotToRealm(
   const countryIds = [...txOutcome.touchedCountries].filter(
     (cid) => !txOutcome.validCountryIds || txOutcome.validCountryIds.has(cid)
   );
-  const inDraft = await isDraftRealm(db, realmId).catch(() => false);
   await runInChunks(countryIds, 5, async (cid) => {
     await syncCountryGeometryFromMapLayer(db, cid).catch((err) => {
       console.error(`[map-snapshot] syncCountryGeometryFromMapLayer failed for ${cid}:`, err);
     });
-    if (!inDraft) {
-      const outlineChange = txOutcome.politicalOutlineChanges.get(cid);
-      if (outlineChange && typeof db.subdivision?.findMany === "function") {
-        await planCountryRegions(db, cid, outlineChange.next, outlineChange.prev)
-          .then((changes) =>
-            changes.length > 0 ? writeRegionChanges(db, changes, calculateArea) : 0
-          )
-          .catch((err) => {
-            console.error(`[map-snapshot] region refit failed for ${cid}:`, err);
-          });
-      }
-      if (typeof db.country?.findUnique === "function") {
-        await syncMeasuredFactsToCountry(db, cid).catch((err) => {
-          console.error(`[map-snapshot] syncMeasuredFactsToCountry failed for ${cid}:`, err);
-        });
-      }
+    if (!inDraft && typeof db.country?.findUnique === "function") {
+      await syncMeasuredFactsToCountry(db, cid).catch((err) => {
+        console.error(`[map-snapshot] syncMeasuredFactsToCountry failed for ${cid}:`, err);
+      });
     }
   });
   await invalidateRealmMap(db, realmId);

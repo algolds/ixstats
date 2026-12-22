@@ -5,6 +5,7 @@
 import type { FeatureCollection } from "geojson";
 import {
   clipLineToMask,
+  computeSelectionPivot,
   splitLineByPolygon,
   subtractLineFromArea,
   transformAreaPolygons,
@@ -18,7 +19,6 @@ import {
   applyRotateDrag,
   applyScaleDrag,
   applyValuesToDraft,
-  computeSelectionPivot,
   cursorForTransformHit,
   extractSelectedNations,
   findNationAtPoint,
@@ -174,6 +174,34 @@ describe("ghost geometry parity with server transformAreaPolygons", () => {
       displayName: "Urcea",
     });
     expect(findNationAtPoint(political, [-20, 5])).toBeNull();
+  });
+
+  it("finds a nation stored across the seam only where it really is", () => {
+    const seam: typeof political = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { _id: "seam", _displayName: "Seam" },
+          // Written 175 → -175: ten degrees wide around the antimeridian.
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [175, 0],
+                [-175, 0],
+                [-175, 10],
+                [175, 10],
+                [175, 0],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+    expect(findNationAtPoint(seam, [178, 5])?.displayName).toBe("Seam");
+    expect(findNationAtPoint(seam, [-178, 5])?.displayName).toBe("Seam");
+    expect(findNationAtPoint(seam, [0, 5])).toBeNull();
   });
 });
 

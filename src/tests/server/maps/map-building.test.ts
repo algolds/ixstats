@@ -113,6 +113,14 @@ function makeFakeDb() {
       return row[k] === v;
     });
 
+  // updatedAt as Prisma's @updatedAt keeps it: a version that moves with every write
+  let clock = 0;
+  const stamped = <T extends object>(row: T) => ({ ...row, updatedAt: new Date(++clock) });
+  for (const [id, row] of mapLayers) mapLayers.set(id, stamped(row));
+  for (const [id, row] of subdivisions) subdivisions.set(id, stamped(row));
+  for (const [id, row] of cities) cities.set(id, stamped(row));
+  for (const [id, row] of pois) pois.set(id, stamped(row));
+
   const makeStore = (map: Map<string, Record<string, unknown>>, prefix: string) => ({
     findMany: async ({ where }: { where?: Record<string, unknown> } = {}) =>
       [...map.values()].filter((r) => matches(r, where)),
@@ -123,12 +131,12 @@ function makeFakeDb() {
       [...map.values()].filter((r) => matches(r, where)).length,
     create: async ({ data }: { data: Record<string, unknown> }) => {
       const id = idOf(prefix);
-      const row = { id, ...data };
+      const row = stamped({ id, ...data });
       map.set(id, row);
       return row;
     },
     update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-      const next = { ...map.get(where.id)!, ...data };
+      const next = stamped({ ...map.get(where.id)!, ...data });
       map.set(where.id, next);
       return next;
     },
@@ -136,7 +144,7 @@ function makeFakeDb() {
       let count = 0;
       for (const [id, r] of map) {
         if (matches(r, where)) {
-          map.set(id, { ...r, ...data });
+          map.set(id, stamped({ ...r, ...data }));
           count++;
         }
       }
@@ -159,8 +167,26 @@ function makeFakeDb() {
     },
   });
 
+  /** Runs as a tool's transaction starts: after it read the map, before it writes. */
+  const hooks: { beforeWrite?: () => void } = {};
   const db: Record<string, unknown> = {
-    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      hooks.beforeWrite?.();
+      return fn(db);
+    },
+    // SELECT id, "updatedAt" FROM <table> WHERE id = ANY(<ids>) ... FOR UPDATE
+    $queryRaw: async (_sql: TemplateStringsArray, table: { sql: string }, ids: string[]) => {
+      const tables: Record<string, typeof mapLayers> = {
+        map_layers: mapLayers,
+        subdivisions,
+        cities,
+        points_of_interest: pois,
+      };
+      return ids.flatMap((id) => {
+        const row = tables[table.sql]?.get(id);
+        return row ? [{ id, updatedAt: row.updatedAt }] : [];
+      });
+    },
     realm: { findUnique: async () => ({ id: "r_1", settings: null }) },
     mapLayer: makeStore(mapLayers, "ml"),
     subdivision: makeStore(subdivisions, "sub"),
@@ -189,7 +215,7 @@ function makeFakeDb() {
     },
   };
 
-  return { db: db as unknown as PrismaClient, mapLayers, subdivisions, cities, pois, rivers, lakes, routes, jobs, logs };
+  return { db: db as unknown as PrismaClient, hooks, mapLayers, subdivisions, cities, pois, rivers, lakes, routes, jobs, logs };
 }
 
 describe("Batch 3 server world-building operations", () => {
@@ -319,6 +345,7 @@ describe("Batch 3 server world-building operations", () => {
       geometry: rect(0, 0, 20, 20),
       properties: { zone: "zone_0" },
       isActive: true,
+      updatedAt: new Date(0),
     });
     mapLayers.set("clim_1", {
       id: "clim_1",
@@ -328,6 +355,7 @@ describe("Batch 3 server world-building operations", () => {
       geometry: rect(0, 0, 20, 20),
       properties: { code: "Cf" },
       isActive: true,
+      updatedAt: new Date(0),
     });
     mapLayers.set("riv_1", {
       id: "riv_1",
@@ -337,6 +365,7 @@ describe("Batch 3 server world-building operations", () => {
       geometry: { type: "LineString", coordinates: [[2, 5], [16, 5]] },
       properties: { name: "Main River" },
       isActive: true,
+      updatedAt: new Date(0),
     });
     mapLayers.set("lake_1", {
       id: "lake_1",
@@ -346,6 +375,7 @@ describe("Batch 3 server world-building operations", () => {
       geometry: rect(12, 4, 16, 8),
       properties: { name: "East Lake" },
       isActive: true,
+      updatedAt: new Date(0),
     });
 
     // Add an offshore island -> seeds canonical ELEVATION_ZONES[0] altitude row
@@ -395,6 +425,7 @@ describe("Batch 3 server world-building operations", () => {
       properties: { fill: "#aa4433" },
       country: { name: "Neighbor" },
       isActive: true,
+      updatedAt: new Date(0),
     });
     mapLayers.set("alt_move", {
       id: "alt_move",
@@ -404,6 +435,7 @@ describe("Batch 3 server world-building operations", () => {
       geometry: rect(3, 3, 11, 11),
       properties: { zone: "zone_1" },
       isActive: true,
+      updatedAt: new Date(0),
     });
 
     // Moving Caphiria +5° East collides with unselected Neighbor (x=14..19) -> rejected by default
@@ -513,5 +545,120 @@ describe("Batch 3 server world-building operations", () => {
     });
     expect(res.terrainUpdating).toBe(false);
     expect(draftDb.jobs).toHaveLength(0);
+  });
+});
+
+describe("building tools on shapes across ±180°", () => {
+  /** 170°E to 170°W in one ring that jumps the seam. */
+  const seamNation: Polygon = {
+    type: "Polygon",
+    coordinates: [[[170, 0], [-170, 0], [-170, 10], [170, 10], [170, 0]]],
+  };
+  const seamRegion: Polygon = {
+    type: "Polygon",
+    coordinates: [[[175, 2], [-175, 2], [-175, 8], [175, 8], [175, 2]]],
+  };
+
+  function seamDb() {
+    const fake = makeFakeDb();
+    fake.mapLayers.set("pol_1", { ...fake.mapLayers.get("pol_1")!, geometry: seamNation });
+    fake.mapLayers.set("bg_1", { ...fake.mapLayers.get("bg_1")!, geometry: seamNation });
+    fake.subdivisions.set("sub_1", { ...fake.subdivisions.get("sub_1")!, geometry: seamRegion });
+    fake.mapLayers.set("bg_far", {
+      ...fake.mapLayers.get("bg_1")!,
+      id: "bg_far",
+      featureId: "far_land",
+      geometry: rect(30, 0, 50, 10),
+    });
+    return fake;
+  }
+
+  it("a cut at 40°E leaves a nation across the seam and its regions as they were", async () => {
+    const { db, mapLayers, subdivisions } = seamDb();
+    const res = await editRealmCoastline(db, "r_1", "u_admin", {
+      operation: "cut",
+      geometry: rect(35, 2, 45, 8),
+    });
+    expect(res).toMatchObject({ clippedNations: 0, clippedRegions: 0 });
+    expect(mapLayers.get("pol_1")?.geometry).toBe(seamNation);
+    expect(mapLayers.get("bg_1")?.geometry).toBe(seamNation);
+    expect(subdivisions.get("sub_1")?.geometry).toBe(seamRegion);
+  });
+
+  it("turns a nation about its own middle, without refusing a neighbour on the other side of the world", async () => {
+    const { db, mapLayers } = seamDb();
+    mapLayers.set("pol_far", {
+      ...mapLayers.get("pol_1")!,
+      id: "pol_far",
+      featureId: "far",
+      countryId: "c_2",
+      geometry: rect(35, 2, 45, 8),
+    });
+    await transformSelectedNations(db, "r_1", "u_admin", {
+      featureIds: ["caphiria"],
+      rotateDeg: 20,
+      scaleFactor: 0.9,
+    });
+    const turned = mapLayers.get("pol_1")?.geometry as Polygon;
+    for (const [lng] of turned.coordinates[0]!) expect(Math.abs(lng!)).toBeGreaterThan(165);
+    expect(mapLayers.get("bg_far")?.geometry).toEqual(rect(30, 0, 50, 10));
+  });
+});
+
+describe("building tools refuse a map that changed under them", () => {
+  const CHANGED = "The map changed while this was running. Try again.";
+  type Fake = ReturnType<typeof makeFakeDb>;
+  const seedAltitude = ({ mapLayers }: Fake) =>
+    mapLayers.set("alt_1", {
+      ...mapLayers.get("bg_1")!,
+      id: "alt_1",
+      layerType: "altitudes",
+      featureId: "alt_low",
+    });
+
+  const move = (fake: Fake) =>
+    transformSelectedNations(fake.db, "r_1", "u_admin", { featureIds: ["caphiria"], translateLng: 1 });
+  const cut = (fake: Fake) =>
+    editRealmCoastline(fake.db, "r_1", "u_admin", { operation: "cut", geometry: rect(8, 0, 22, 22) });
+  const terrain = (fake: Fake) =>
+    generateTerrainInArea(fake.db, "r_1", "u_admin", {
+      areaGeometry: rect(1, 1, 7, 7),
+      seed: 77,
+      reliefStrength: 0.7,
+      mountainChains: 2,
+      surroundingElevationM: 150,
+    });
+  const continent = (fake: Fake) =>
+    applyContinentPatch(fake.db, "r_1", "u_admin", {
+      areaGeometry: rect(1, 1, 7, 7),
+      mode: "terrain-only",
+      seed: 42,
+      cellCount: 2500,
+    });
+
+  it.each([
+    { name: "a move, when the nation changed", run: move, table: "mapLayers", id: "pol_1" },
+    { name: "a move, when a region changed", run: move, table: "subdivisions", id: "sub_1" },
+    { name: "a move, when a city was moved", run: move, table: "cities", id: "city_1" },
+    { name: "a coastline cut, when the nation changed", run: cut, table: "mapLayers", id: "pol_1" },
+    { name: "a coastline cut, when a region changed", run: cut, table: "subdivisions", id: "sub_1" },
+    { name: "terrain in an area, when its altitudes changed", run: terrain, table: "mapLayers", id: "alt_1" },
+    { name: "a continent patch, when its altitudes changed", run: continent, table: "mapLayers", id: "alt_1" },
+  ] as const)("$name", async ({ run, table, id }) => {
+    const fake = makeFakeDb();
+    seedAltitude(fake);
+    fake.cities.set("city_1", { ...fake.cities.get("city_1")!, coordinates: [5, 5] });
+    // Another editor saves the row after the tool read it
+    fake.hooks.beforeWrite = () => {
+      fake[table].set(id, {
+        ...fake[table].get(id)!,
+        geometry: rect(3, 3, 9, 9),
+        updatedAt: new Date(1e9),
+      });
+    };
+    await expect(run(fake)).rejects.toThrow(CHANGED);
+    // The other editor's shape stands and nothing was logged
+    expect(fake[table].get(id)?.geometry).toEqual(rect(3, 3, 9, 9));
+    expect(fake.logs).toHaveLength(0);
   });
 });

@@ -9,24 +9,86 @@ import { difference as turfDifference } from "@turf/difference";
 import { featureCollection } from "@turf/helpers";
 import { intersect as turfIntersect } from "@turf/intersect";
 import { union as turfUnion } from "@turf/union";
+import { wrapGeometryLng } from "~/lib/maps/border-editor";
+import { fitToSeam } from "~/lib/maps/import/world-seam";
 import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
+import { ringCrossesAntimeridian, splitCollectionAtAntimeridian } from "~/lib/maps/map-utils";
+import { unwrapRingLng } from "~/lib/maps/planet";
+import { polygonPlanarArea } from "~/lib/maps/ring-assembly";
 
 export type Polygonal = Polygon | MultiPolygon;
 export type LinearGeom = LineString | MultiLineString;
 
-const asFeature = (geometry: Polygonal): Feature<Polygonal> => ({
+const polygonsOf = (g: Polygonal): Position[][][] =>
+  g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+
+/** One polygon's parts either side of ±180°; the polygon itself when it does not cross. */
+function splitPolygonAtSeam(rings: Position[][]): Position[][][] {
+  if (!rings.some(ringCrossesAntimeridian)) return [rings];
+  const { features } = splitCollectionAtAntimeridian({
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: rings } },
+    ],
+  });
+  const parts = features
+    .flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : []))
+    .filter((part) => polygonPlanarArea(part) > 1e-9);
+  // Nothing left: not a crossing but an edge drawn the whole way round (a world-wide band), planar as it is
+  return parts.length > 0 ? parts : [rings];
+}
+
+function splitPolygonalAtSeam(geometry: Polygonal): Polygonal {
+  const inRange = wrapGeometryLng(geometry);
+  if (!polygonsOf(inRange).some((rings) => rings.some(ringCrossesAntimeridian))) return inRange;
+  return { type: "MultiPolygon", coordinates: polygonsOf(inRange).flatMap(splitPolygonAtSeam) };
+}
+
+function splitLinearAtSeam(geometry: LinearGeom): LinearGeom {
+  const lines = geometry.type === "LineString" ? [geometry.coordinates] : geometry.coordinates;
+  const continuous = lines.map(unwrapRingLng);
+  if (continuous.every((line, i) => line === lines[i])) return geometry;
+  const split = fitToSeam({ type: "MultiLineString", coordinates: continuous });
+  return split?.type === "MultiLineString" || split?.type === "LineString" ? split : geometry;
+}
+
+const seamCache = new WeakMap<Polygonal | LinearGeom, Polygonal | LinearGeom>();
+
+function cachedSplit<G extends Polygonal | LinearGeom>(geometry: G, split: (g: G) => G): G {
+  const cached = seamCache.get(geometry) as G | undefined;
+  if (cached) return cached;
+  const next = split(geometry);
+  seamCache.set(geometry, next);
+  return next;
+}
+
+/**
+ * The shape as planar geometry can read it: a ring stored across ±180° (179.9 → -179.9) becomes parts either side of
+ * the seam, the form the map generator and the sketch tools store. The same object when nothing crosses.
+ */
+export const splitAtSeam = (geometry: Polygonal): Polygonal =>
+  cachedSplit(geometry, splitPolygonalAtSeam);
+
+const splitLineAtSeam = (geometry: LinearGeom): LinearGeom =>
+  cachedSplit(geometry, splitLinearAtSeam);
+
+const isLine = (g: Polygonal | LinearGeom): g is LinearGeom =>
+  g.type === "LineString" || g.type === "MultiLineString";
+
+/** A shape as a feature for turf's planar operations, split at ±180° first. */
+export const asFeature = (geometry: Polygonal): Feature<Polygonal> => ({
   type: "Feature",
   properties: {},
-  geometry,
+  geometry: splitAtSeam(geometry),
 });
 
 const bboxCache = new WeakMap<Polygonal | LinearGeom, [number, number, number, number]>();
 
-/** Returns the cached `[minLng, minLat, maxLng, maxLat]` bounding box of a geometry. */
+/** Returns the cached `[minLng, minLat, maxLng, maxLat]` bounding box of a geometry (-180 to 180 when it crosses the seam). */
 export function cachedBBox(geom: Polygonal | LinearGeom): [number, number, number, number] {
   let box = bboxCache.get(geom);
   if (!box) {
-    const raw = turfBBox(geom);
+    const raw = turfBBox(isLine(geom) ? splitLineAtSeam(geom) : splitAtSeam(geom));
     box = [raw[0], raw[1], raw[2], raw[3]];
     bboxCache.set(geom, box);
   }
@@ -174,9 +236,11 @@ function appendSubSegment(runs: Position[][], a: Position, b: Position): void {
 }
 
 function partitionLineByPolygon(
-  geom: LinearGeom,
-  poly: Polygonal
+  rawLine: LinearGeom,
+  rawPoly: Polygonal
 ): { insideRuns: Position[][]; outsideRuns: Position[][]; touchedInside: boolean } {
+  const geom = splitLineAtSeam(rawLine);
+  const poly = splitAtSeam(rawPoly);
   const lines: Position[][] = geom.type === "LineString" ? [geom.coordinates] : geom.coordinates;
   const edges = collectPolygonEdges(poly);
   const insideRuns: Position[][] = [];

@@ -35,6 +35,7 @@ import {
   isLinear,
   isPolygonal,
   lineMetrics,
+  lockUnchangedRows,
   queueTerrainRebuild,
   refuseDraftWithDependents,
   runInChunks,
@@ -142,7 +143,7 @@ export async function editRealmCoastline(
     !inDraft && countryIdsForClip.size > 0
       ? await db.subdivision.findMany({
           where: { countryId: { in: [...countryIdsForClip] } },
-          select: { id: true, geometry: true },
+          select: { id: true, geometry: true, updatedAt: true },
         })
       : [];
   const clippedSubs: Array<{ id: string; geometry: Polygonal | null }> = [];
@@ -251,6 +252,10 @@ export async function editRealmCoastline(
   }
 
   const changeId = await db.$transaction(async (tx) => {
+    await lockUnchangedRows(tx, {
+      MapLayer: [...landRows, ...politicalRows, ...physicalRows],
+      Subdivision: subdivisions,
+    });
     const before = await snapshotRows(tx, existingTouches);
 
     await deleteMapLayersBatched(tx, deletedLayerIds);

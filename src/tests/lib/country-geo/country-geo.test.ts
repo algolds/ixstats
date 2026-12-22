@@ -113,6 +113,27 @@ describe("a nation's outline and metrics from its linked regions", () => {
     });
   });
 
+  it("averages shapes on both sides of +-180 beside the largest, not across the globe", async () => {
+    const db = dbWith(unionOf(square(170, 0)), [
+      region(3000, [176, 0.5], [174, 0, 178, 1]),
+      region(1000, [-176, 2.5], [-177, 2, -175, 3]),
+    ]);
+    await syncCountryGeometryFromMapLayer(db as never, "c1");
+    const { data } = db.country.update.mock.calls[0][0];
+    expect(data.centroid).toEqual([178, 1]);
+    // West of its east edge: a box across the seam (nationFitBounds reads it so)
+    expect(data.boundingBox).toEqual([174, 0, -175, 3]);
+  });
+
+  it("keeps the plain box of a nation wider than half the world", async () => {
+    const db = dbWith(unionOf(square(0, 0)), [
+      region(3000, [0, 0.5], [-100, 0, 100, 1]),
+      region(1000, [150, 0.5], [140, 0, 160, 1]),
+    ]);
+    await syncCountryGeometryFromMapLayer(db as never, "c1");
+    expect(db.country.update.mock.calls[0][0].data.boundingBox).toEqual([-100, 0, 160, 1]);
+  });
+
   it("a realm whose nations state their own facts keeps the stated land area; the outline, centre and box still follow the map", async () => {
     const db = dbWith(unionOf(square(0, 0)), [region(3000, [0.5, 0.5], [0, 0, 1, 1])], "player");
     await syncCountryGeometryFromMapLayer(db as never, "c1");
@@ -431,7 +452,7 @@ describe("upsertCity", () => {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         aggregate: jest.fn().mockResolvedValue({ _sum: { population: 0, gdpContribution: 0 } }),
       },
-      subdivision: { update: jest.fn().mockResolvedValue({}) },
+      subdivision: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       country: {
         findUnique: jest.fn().mockResolvedValue({ realmId: "r_eurth", geoRollupMode: "hybrid" }),
       },
@@ -461,6 +482,42 @@ describe("upsertCity", () => {
       nearLake: false,
       riverDistanceKm: 3.46,
       lakeDistanceKm: 9999,
+    });
+  });
+
+  it("refuses another nation's region for a city or a peak, writing nothing", async () => {
+    const db = {
+      ...cityDb(),
+      subdivision: {
+        findFirst: jest.fn(async ({ where }: { where: { id: string; countryId: string } }) =>
+          where.id === "sub-own" && where.countryId === "k1" ? { id: "sub-own" } : null
+        ),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      peak: { create: jest.fn().mockResolvedValue({ id: "p1" }) },
+    };
+    const refusal = { message: "That region is not part of this nation." };
+    const foreign = { coordinates: [1, 2], subdivisionId: "sub-foreign" };
+    await expect(upsertCity(db, "k1", { name: "Port", ...foreign })).rejects.toMatchObject(refusal);
+    await expect(upsertPeak(db, "k1", { name: "Mount", ...foreign })).rejects.toMatchObject(refusal);
+    expect(db.city.create).not.toHaveBeenCalled();
+    expect(db.peak.create).not.toHaveBeenCalled();
+    expect(db.subdivision.updateMany).not.toHaveBeenCalled();
+
+    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2], subdivisionId: "sub-own" });
+    expect(db.city.create.mock.calls[0][0].data.subdivisionId).toBe("sub-own");
+  });
+
+  it("a region's totals count and write only its own nation's rows", async () => {
+    const db = cityDb();
+    await syncGeographicDemographics(db, "k1", "sub-foreign");
+    expect(db.city.aggregate.mock.calls[0][0].where).toMatchObject({
+      subdivisionId: "sub-foreign",
+      countryId: "k1",
+    });
+    expect(db.subdivision.updateMany.mock.calls[0][0].where).toEqual({
+      id: "sub-foreign",
+      countryId: "k1",
     });
   });
 });

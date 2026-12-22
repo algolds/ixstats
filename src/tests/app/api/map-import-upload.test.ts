@@ -205,6 +205,7 @@ describe("geoAdmin.parseProvinceUpload: SVG markup or a base64 PNG", () => {
   };
   function caller() {
     const db = {
+      country: { findUnique: jest.fn().mockResolvedValue({ realmId: "r1" }) },
       mapLayer: { findFirst: jest.fn().mockResolvedValue(null) },
       svgUpload: { findUnique: jest.fn().mockResolvedValue(null) },
       user: { findUnique: jest.fn().mockResolvedValue(admin) },

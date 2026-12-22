@@ -152,13 +152,14 @@ export async function fillEmptyFromPrefill(
   }
 }
 
-/** Whether the nation already holds a political region of its realm's map (the sync links its border). */
+/** Whether the nation already holds a political region of its own realm's map (the sync links its border), not a draft's copy. */
 export async function hasMapRegion(
-  tx: Pick<Prisma.TransactionClient, "mapLayer">,
+  tx: Pick<Prisma.TransactionClient, "country" | "mapLayer">,
   countryId: string
 ): Promise<boolean> {
+  const country = await tx.country.findUnique({ where: { id: countryId }, select: { realmId: true } });
   return !!(await tx.mapLayer.findFirst({
-    where: { countryId, layerType: "political", isActive: true },
+    where: { countryId, realmId: country?.realmId, layerType: "political", isActive: true },
     select: { id: true },
   }));
 }

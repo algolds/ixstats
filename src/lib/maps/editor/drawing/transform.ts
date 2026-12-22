@@ -6,10 +6,14 @@
  */
 import type { Feature, FeatureCollection, Position } from "geojson";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
-import { centroid as turfCentroid } from "@turf/centroid";
-import { featureCollection } from "@turf/helpers";
-import { polygonsOverlapArea, type Polygonal } from "~/lib/maps/editor/building-geom";
-import { pointInRing, sketchArea, unwrapNear, type Pt, type ScreenPt } from "./sketch";
+import {
+  areaPointTransform,
+  computeSelectionPivot,
+  polygonsOverlapArea,
+  splitAtSeam,
+  type Polygonal,
+} from "~/lib/maps/editor/building-geom";
+import { pointInRing, unwrapNear, type Pt, type ScreenPt } from "./sketch";
 
 export interface TransformValues {
   translateLng: number;
@@ -176,106 +180,10 @@ export function extractSelectedNations(
   return out;
 }
 
-function rawLongitudeSpan(items: readonly { geometry: Polygonal }[]): {
-  span: number;
-  circularLng: number;
-  meanLat: number;
-} {
-  let minLng = Infinity;
-  let maxLng = -Infinity;
-  let sumSin = 0;
-  let sumCos = 0;
-  let sumLat = 0;
-  let count = 0;
-  const visitRing = (ring: readonly Position[]) => {
-    const len =
-      ring.length > 1 &&
-      ring[0]![0] === ring[ring.length - 1]![0] &&
-      ring[0]![1] === ring[ring.length - 1]![1]
-        ? ring.length - 1
-        : ring.length;
-    for (let i = 0; i < len; i++) {
-      const lng = ring[i]![0]!;
-      const lat = ring[i]![1]!;
-      if (lng < minLng) minLng = lng;
-      if (lng > maxLng) maxLng = lng;
-      const rad = (lng * Math.PI) / 180;
-      sumSin += Math.sin(rad);
-      sumCos += Math.cos(rad);
-      sumLat += lat;
-      count++;
-    }
-  };
-  for (const item of items) {
-    if (item.geometry.type === "Polygon") {
-      if (item.geometry.coordinates[0]) visitRing(item.geometry.coordinates[0]);
-    } else {
-      for (const poly of item.geometry.coordinates) {
-        if (poly[0]) visitRing(poly[0]);
-      }
-    }
-  }
-  if (count === 0) return { span: 0, circularLng: 0, meanLat: 0 };
-  return {
-    span: maxLng - minLng,
-    circularLng: (Math.atan2(sumSin, sumCos) * 180) / Math.PI,
-    meanLat: sumLat / count,
-  };
-}
-
 /**
- * Shared centroid pivot matching `transformSelectedNations` on the server; falls back to circular
- * mean longitude when a selection spans >180° (e.g. a seam-split MultiPolygon across ±180°).
- */
-export function computeSelectionPivot(items: readonly { geometry: Polygonal }[]): Pt | null {
-  if (items.length === 0) return null;
-  const stats = rawLongitudeSpan(items);
-  if (stats.span > 180) {
-    return [stats.circularLng, stats.meanLat];
-  }
-  const fc = featureCollection(
-    items.map((item): Feature<Polygonal> => ({
-      type: "Feature",
-      properties: {},
-      geometry: item.geometry,
-    }))
-  );
-  const coords = turfCentroid(fc).geometry.coordinates;
-  return [coords[0] ?? 0, coords[1] ?? 0];
-}
-
-function transformRing(
-  ring: readonly Position[],
-  pivot: Pt,
-  values: TransformValues,
-  cosLat: number,
-  cos: number,
-  sin: number
-): { ring: Position[]; outOfBounds: boolean } {
-  let outOfBounds = false;
-  const [px, py] = pivot;
-  const next: Position[] = ring.map((pt) => {
-    const unwrappedLng = unwrapNear(pt[0]!, px);
-    const sx = (unwrappedLng - px) * cosLat * values.scaleFactor;
-    const sy = (pt[1]! - py) * values.scaleFactor;
-    const rx = sx * cos - sy * sin;
-    const ry = sx * sin + sy * cos;
-    const rawLng = rx / cosLat + px + values.translateLng;
-    const rawLat = ry + py + values.translateLat;
-    if (rawLat < -85 || rawLat > 85) outOfBounds = true;
-    return [Math.round(rawLng * 1e6) / 1e6, Math.round(clamp(rawLat, -85, 85) * 1e6) / 1e6];
-  });
-  if (next.length >= 2) {
-    const first = next[0]!;
-    next[next.length - 1] = [first[0], first[1]];
-  }
-  return { ring: next, outOfBounds };
-}
-
-/**
- * Computes the live transformed ghost geometries around one shared pivot using the exact same
- * cos(pivotLat)-scaled tangent-plane formula as `transformAreaPoint`. Longitudes stay unwrapped
- * for smooth MapLibre rendering across ±180°, while out-of-bounds latitudes (±85°) are flagged.
+ * Computes the live transformed ghost geometries around one shared pivot with the server's own point transform
+ * (`areaPointTransform`). Longitudes stay unwrapped for smooth MapLibre rendering across ±180°, while
+ * out-of-bounds latitudes (±85°) are flagged.
  */
 export function transformGhostItems(
   items: readonly TransformNationItem[],
@@ -285,30 +193,28 @@ export function transformGhostItems(
   const pivot = explicitPivot ?? computeSelectionPivot(items);
   if (!pivot || items.length === 0) return null;
 
-  const rad = (values.rotateDeg * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const cosLat = Math.max(0.15, Math.cos((pivot[1] * Math.PI) / 180));
+  const transform = areaPointTransform(pivot, values);
   let outOfBounds = false;
+  const mapRing = (ring: readonly Position[]): Position[] => {
+    const next = ring.map((pt): Position => {
+      const [lng, lat] = transform(pt[0]!, pt[1]!);
+      if (lat < -85 || lat > 85) outOfBounds = true;
+      return [Math.round(lng * 1e6) / 1e6, Math.round(clamp(lat, -85, 85) * 1e6) / 1e6];
+    });
+    if (next.length >= 2) next[next.length - 1] = [...next[0]!];
+    return next;
+  };
 
-  const transformed: TransformNationItem[] = items.map((item) => {
-    if (item.geometry.type === "Polygon") {
-      const rings = item.geometry.coordinates.map((ring) => {
-        const res = transformRing(ring, pivot, values, cosLat, cos, sin);
-        if (res.outOfBounds) outOfBounds = true;
-        return res.ring;
-      });
-      return { ...item, geometry: { type: "Polygon", coordinates: rings } };
-    }
-    const polys = item.geometry.coordinates.map((poly) =>
-      poly.map((ring) => {
-        const res = transformRing(ring, pivot, values, cosLat, cos, sin);
-        if (res.outOfBounds) outOfBounds = true;
-        return res.ring;
-      })
-    );
-    return { ...item, geometry: { type: "MultiPolygon", coordinates: polys } };
-  });
+  const transformed: TransformNationItem[] = items.map((item) => ({
+    ...item,
+    geometry:
+      item.geometry.type === "Polygon"
+        ? { type: "Polygon", coordinates: item.geometry.coordinates.map(mapRing) }
+        : {
+            type: "MultiPolygon",
+            coordinates: item.geometry.coordinates.map((poly) => poly.map(mapRing)),
+          },
+  }));
 
   const ghostCenter: Pt = [
     pivot[0] + values.translateLng,
@@ -353,31 +259,6 @@ function wrapGeoLng(lng: number): number {
   return w;
 }
 
-function pointInBbox(pt: Pt, geom: Polygonal): boolean {
-  let minLng = Infinity;
-  let maxLng = -Infinity;
-  let minLat = Infinity;
-  let maxLat = -Infinity;
-  const scanRing = (ring: readonly Position[]) => {
-    for (const p of ring) {
-      const lng = p[0]!;
-      const lat = p[1]!;
-      if (lng < minLng) minLng = lng;
-      if (lng > maxLng) maxLng = lng;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-    }
-  };
-  if (geom.type === "Polygon") {
-    if (geom.coordinates[0]) scanRing(geom.coordinates[0]);
-  } else {
-    for (const poly of geom.coordinates) {
-      if (poly[0]) scanRing(poly[0]);
-    }
-  }
-  return pt[0] >= minLng && pt[0] <= maxLng && pt[1] >= minLat && pt[1] <= maxLat;
-}
-
 /** Finds the nation feature containing `pt` in the political GeoJSON layer (fallback for click hit-testing). */
 export function findNationAtPoint(
   political: FeatureCollection | null | undefined,
@@ -388,8 +269,8 @@ export function findNationAtPoint(
   for (const feat of political.features) {
     if (!isPolygonal(feat.geometry)) continue;
     const featureId = propString(feat.properties, "_id");
-    if (!featureId || !pointInBbox(wrapped, feat.geometry)) continue;
-    if (booleanPointInPolygon(wrapped, feat as Feature<Polygonal>)) {
+    if (!featureId) continue;
+    if (booleanPointInPolygon(wrapped, splitAtSeam(feat.geometry))) {
       return {
         featureId,
         displayName: propString(feat.properties, "_displayName") || featureId,
@@ -399,37 +280,9 @@ export function findNationAtPoint(
   return null;
 }
 
-/** Normalizes an unwrapped ghost geometry into ±180° (splitting at the seam if needed) for neighbor overlap checks. */
-function normalizeGhostForOverlap(geom: Polygonal): Polygonal[] {
-  const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
-  const out: Polygonal[] = [];
-  for (const rings of polys) {
-    const outer = rings[0];
-    if (!outer || outer.length < 3) continue;
-    let allInRange = true;
-    for (const p of outer) {
-      if (p[0]! < -180 || p[0]! > 180) {
-        allInRange = false;
-        break;
-      }
-    }
-    if (allInRange) {
-      out.push({ type: "Polygon", coordinates: rings });
-      continue;
-    }
-    const open =
-      outer[0]![0] === outer[outer.length - 1]![0] && outer[0]![1] === outer[outer.length - 1]![1]
-        ? outer.slice(0, -1)
-        : outer;
-    const split = sketchArea(open.map((p): Pt => [p[0]!, p[1]!]));
-    if (split) out.push(split);
-  }
-  return out;
-}
-
 /**
  * Returns the display name of the first unselected neighbor overlapped by the ghost, or null.
- * Uses the same `polygonsOverlapArea` predicate as the server, normalizing unwrapped ghosts into ±180°.
+ * Uses the same `polygonsOverlapArea` predicate as the server, which takes unwrapped ghosts back into ±180°.
  */
 export function findOverlappingNeighbor(
   ghostItems: readonly TransformNationItem[],
@@ -438,14 +291,12 @@ export function findOverlappingNeighbor(
 ): string | null {
   if (!political || ghostItems.length === 0) return null;
   const selectedSet = new Set(selectedIds);
-  const normalizedGhosts = ghostItems.flatMap((g) => normalizeGhostForOverlap(g.geometry));
-  if (normalizedGhosts.length === 0) return null;
   for (const feat of political.features) {
     if (!isPolygonal(feat.geometry)) continue;
     const fid = propString(feat.properties, "_id");
     if (!fid || selectedSet.has(fid)) continue;
-    for (const ghost of normalizedGhosts) {
-      if (polygonsOverlapArea(ghost, feat.geometry)) {
+    for (const ghost of ghostItems) {
+      if (polygonsOverlapArea(ghost.geometry, feat.geometry)) {
         return propString(feat.properties, "_displayName") || fid;
       }
     }

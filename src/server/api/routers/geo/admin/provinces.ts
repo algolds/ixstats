@@ -11,7 +11,20 @@ import { MAX_PNG_BASE64_LENGTH, MAX_PNG_BYTES, PngDecodeError } from "~/lib/maps
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateAllRealmMaps, invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { assertOwnCountry } from "../core/shared";
-import { withMapChange, type RowRef, nationLogContext } from "~/server/modules/maps/map-change-log";
+import { withMapChange, type RowRef, nationLogContext, nationRealmId } from "~/server/modules/maps/map-change-log";
+
+/** The nation's border on its own realm's live map (draft realms hold copies linked to the same nation). */
+async function liveCountryShape(db: PrismaClient, countryId: string) {
+  return db.mapLayer.findFirst({
+    where: {
+      countryId,
+      realmId: await nationRealmId(db, countryId),
+      layerType: "political",
+      isActive: true,
+    },
+    select: { geometry: true, featureId: true },
+  });
+}
 
 /** SVG markup or base64 PNG for the import, from the upload record or the direct input. */
 async function resolveImportContent(
@@ -94,10 +107,7 @@ export const geoAdminProvincesRouter = createTRPCRouter({
       const { svgContent, pngBase64 } = await resolveImportContent(ctx, input);
 
       // Get country border geometry (needed for both SVG and PNG paths)
-      const mapLayer = await ctx.db.mapLayer.findFirst({
-        where: { countryId: input.countryId, layerType: "political" },
-        select: { geometry: true },
-      });
+      const mapLayer = await liveCountryShape(ctx.db, input.countryId);
 
       if (pngBase64) {
         // PNG path: extract provinces directly via boundary-line detection
@@ -374,10 +384,7 @@ export const geoAdminProvincesRouter = createTRPCRouter({
             population: true,
           },
         }),
-        ctx.db.mapLayer.findFirst({
-          where: { countryId: input.countryId, layerType: "political" },
-          select: { geometry: true, featureId: true },
-        }),
+        liveCountryShape(ctx.db, input.countryId),
       ]);
 
       return {

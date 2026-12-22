@@ -10,7 +10,8 @@ import type { MapOfficerPower } from "~/lib/realms/realm-region";
 import { currentMapChangeGroup } from "./map-change-group";
 import { combineUnit, isUndoKind, undoTargets } from "./map-change-undo";
 import { isDraftRealm } from "./map-draft-guard";
-import { queueTerrainRebuild } from "./map-building-shared";
+import { queueTerrainRebuild, runInChunks } from "./map-building-shared";
+import { syncMeasuredFactsToCountry } from "./measured-facts";
 
 const { DbNull } = Prisma;
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
@@ -539,12 +540,12 @@ export function changedOutside(current: Snapshot, after: Snapshot): string[] {
   return Object.keys(after).filter((k) => k in current && content(current[k]) !== content(after[k]));
 }
 
-/** The nations whose shape rows a snapshot holds, so their Country records can be re-synced after a restore. */
-const nationsOf = (...snapshots: Snapshot[]) =>
+/** The nations whose rows of `table` a snapshot holds, so their Country records can be re-synced after a restore. */
+const nationsOf = (table: LoggedTable, ...snapshots: Snapshot[]) =>
   new Set(
     snapshots.flatMap((snap) =>
       Object.entries(snap).flatMap(([k, row]) =>
-        k.startsWith("MapLayer:") && typeof row?.countryId === "string" ? [row.countryId] : []
+        k.startsWith(`${table}:`) && typeof row?.countryId === "string" ? [row.countryId] : []
       )
     )
   );
@@ -686,16 +687,19 @@ export async function revertMapChange(
   if (!outcome.ok) return outcome;
   const inDraft = await isDraftRealm(db, viewer.realmId).catch(() => false);
   if (!inDraft) {
-    const syncCountryIds = [...nationsOf(unit.before, restoredCurrent)];
-    for (let i = 0; i < syncCountryIds.length; i += 5) {
-      await Promise.all(
-        syncCountryIds.slice(i, i + 5).map((countryId) =>
-          syncCountryGeometryFromMapLayer(db, countryId).catch((err) => {
-            console.error(`[map-change-log] syncCountryGeometryFromMapLayer failed for ${countryId}:`, err);
-          })
-        )
-      );
-    }
+    const reshaped = nationsOf("MapLayer", unit.before, restoredCurrent);
+    // Measured facts come from shapes and cities (capital, largest city)
+    const measured = [...new Set([...reshaped, ...nationsOf("City", unit.before, restoredCurrent)])];
+    await runInChunks(measured, 5, async (countryId) => {
+      if (reshaped.has(countryId)) {
+        await syncCountryGeometryFromMapLayer(db, countryId).catch((err) => {
+          console.error(`[map-change-log] syncCountryGeometryFromMapLayer failed for ${countryId}:`, err);
+        });
+      }
+      await syncMeasuredFactsToCountry(db, countryId).catch((err) => {
+        console.error(`[map-change-log] syncMeasuredFactsToCountry failed for ${countryId}:`, err);
+      });
+    });
     if (snapshotHasLayerTypes([unit.before, restoredCurrent], TERRAIN_REBUILD_LAYERS)) {
       await queueTerrainRebuild(db, viewer.realmId, viewer.userId).catch(() => undefined);
     }
@@ -712,40 +716,55 @@ export interface HistoryFilter {
 
 /** A realm's log, newest first, collapsing grouped entries into one row, without revert/redo entries. */
 export async function listMapChanges(db: PrismaClient, filter: HistoryFilter, page: { cursor?: string; limit: number }) {
-  const rows = await db.mapChangeLog.findMany({
-    where: {
-      realmId: filter.realmId,
-      ...(filter.countryId ? { countryId: filter.countryId } : {}),
-      ...(filter.userId ? { userId: filter.userId } : {}),
-      kind: filter.kinds?.length ? { in: filter.kinds } : { notIn: ["revert", "redo"] },
-    },
-    orderBy: { createdAt: "desc" },
-    take: page.limit * 2 + 1,
-    ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
+  const where: Prisma.MapChangeLogWhereInput = {
+    realmId: filter.realmId,
+    ...(filter.countryId ? { countryId: filter.countryId } : {}),
+    ...(filter.userId ? { userId: filter.userId } : {}),
+    kind: filter.kinds?.length ? { in: filter.kinds } : { notIn: ["revert", "redo"] },
+  };
+  const take = page.limit * 2 + 1;
+  const items: Awaited<ReturnType<typeof historyRows>> = [];
+  let cursor = page.cursor;
+  // A long group collapses to one row, so read on until the page is full or the log ends
+  for (;;) {
+    const rows = await historyRows(db, where, take, cursor);
+    const newest = await newestOfGroups(db, where, rows);
+    for (const r of rows) {
+      if (r.groupId && newest.get(r.groupId) !== r.id) continue;
+      if (items.length === page.limit) return { items, nextCursor: items.at(-1)?.id };
+      items.push(r);
+    }
+    if (rows.length < take) return { items, nextCursor: undefined };
+    cursor = rows.at(-1)!.id;
+  }
+}
+
+const historyRows = (db: PrismaClient, where: Prisma.MapChangeLogWhereInput, take: number, cursor?: string) =>
+  db.mapChangeLog.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     select: { id: true, userId: true, countryId: true, kind: true, summary: true, groupId: true, createdAt: true, revertedAt: true },
   });
-  // A group shows once, as its newest entry, on whichever page that entry falls (not again on the next page)
+
+/** Each group's newest entry the filter lets through: the one row the group shows as, on whichever page it falls. */
+async function newestOfGroups(
+  db: PrismaClient,
+  where: Prisma.MapChangeLogWhereInput,
+  rows: readonly { groupId: string | null }[]
+): Promise<Map<string | null, string>> {
   const groupIds = [...new Set(rows.flatMap((r) => (r.groupId ? [r.groupId] : [])))];
-  const members = groupIds.length
-    ? await db.mapChangeLog.findMany({ where: { groupId: { in: groupIds } }, select: { id: true, groupId: true, createdAt: true } })
-    : [];
-  const newestOf = new Map<string, { id: string; at: number }>();
-  for (const m of members) {
-    const cur = newestOf.get(m.groupId!);
-    const at = m.createdAt.getTime();
-    if (!cur || at > cur.at || (at === cur.at && m.id > cur.id)) newestOf.set(m.groupId!, { id: m.id, at });
-  }
-  const collapsed: typeof rows = [];
-  let hasMore = false;
-  for (const r of rows) {
-    if (r.groupId && newestOf.get(r.groupId)?.id !== r.id) continue;
-    if (collapsed.length >= page.limit) {
-      hasMore = true;
-      break;
-    }
-    collapsed.push(r);
-  }
-  return { items: collapsed, nextCursor: hasMore ? collapsed.at(-1)?.id : undefined };
+  if (groupIds.length === 0) return new Map();
+  const members = await db.mapChangeLog.findMany({
+    where: { ...where, groupId: { in: groupIds } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    distinct: ["groupId"],
+    // One row per group, set explicitly: ~/server/db cuts an unbounded read at 1,000 rows
+    take: groupIds.length,
+    select: { id: true, groupId: true },
+  });
+  return new Map(members.map((m) => [m.groupId, m.id]));
 }
 
 /** The viewer's Undo and Redo targets in a realm (ids and summaries), from their newest own entries. */

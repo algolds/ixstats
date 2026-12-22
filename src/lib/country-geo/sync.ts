@@ -1,5 +1,7 @@
 import type { MultiPolygon, Polygon } from "geojson";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { wrapLng } from "~/lib/maps/border-editor";
+import { unwrapNear } from "~/lib/maps/editor/drawing/sketch";
 import { rebaseNationalSize, SIZE_BEFORE_SELECT } from "~/lib/economy/national-size";
 import { realmFactsSource } from "~/lib/maps/realm-map-settings";
 
@@ -100,10 +102,32 @@ const asBox = (v: unknown): [number, number, number, number] | null =>
     ? (v as [number, number, number, number])
     : null;
 
+type Box = [number, number, number, number];
+
+/** The box around the boxes, each on its nearest world copy to `lng`. Across ±180° its west edge is past its east. */
+function boxAround(boxes: Box[], lng: number): Box {
+  const around = (bs: Box[]): Box => [
+    Math.min(...bs.map((b) => b[0])),
+    Math.min(...bs.map((b) => b[1])),
+    Math.max(...bs.map((b) => b[2])),
+    Math.max(...bs.map((b) => b[3])),
+  ];
+  const [west, south, east, north] = around(
+    boxes.map(([w, s, e, n]) => {
+      const mid = (w + e) / 2;
+      const shift = unwrapNear(mid, lng) - mid;
+      return [w + shift, s, e + shift, n];
+    })
+  );
+  // Wider than half the world (or a shape whose own box is): the plain box, as readers tell a wide nation by it
+  return east - west > 180 ? around(boxes) : [wrapLng(west), south, wrapLng(east), north];
+}
+
 /**
  * The nation's cached metrics from all its linked regions: the area-weighted centre of their centroids, the box
- * around their boxes and the sum of their areas (the outline is unionLinkedRegions). A value no region has stays
- * absent.
+ * around their boxes and the sum of their areas (the outline is unionLinkedRegions). Longitudes are taken beside
+ * the largest region's, so a nation on both sides of ±180° is not averaged into mid-globe. A value no region has
+ * stays absent.
  */
 export function combineRegions(regions: LinkedRegion[]) {
   const areas = regions.map((r) => r.areaSqKm).filter((a): a is number => a != null);
@@ -113,12 +137,13 @@ export function combineRegions(regions: LinkedRegion[]) {
     .map((r) => ({ c: asPair(r.centroid), w: r.areaSqKm ?? 0 }))
     .filter((r): r is { c: [number, number]; w: number } => r.c !== null);
   const weight = centred.reduce((sum, r) => sum + r.w, 0);
+  const near = centred.reduce((a, b) => (b.w > a.w ? b : a), centred[0] ?? { c: [0, 0], w: 0 }).c[0];
   const centroid =
     centred.length === 0
       ? null
       : weight > 0
         ? ([
-            centred.reduce((s, r) => s + r.c[0] * r.w, 0) / weight,
+            wrapLng(centred.reduce((s, r) => s + unwrapNear(r.c[0], near) * r.w, 0) / weight),
             centred.reduce((s, r) => s + r.c[1] * r.w, 0) / weight,
           ] as [number, number])
         : centred[0]!.c;
@@ -129,12 +154,7 @@ export function combineRegions(regions: LinkedRegion[]) {
       ? null
       : regions.length === 1
         ? regions[0]!.boundingBox
-        : [
-            Math.min(...boxes.map((b) => b[0])),
-            Math.min(...boxes.map((b) => b[1])),
-            Math.max(...boxes.map((b) => b[2])),
-            Math.max(...boxes.map((b) => b[3])),
-          ];
+        : boxAround(boxes, near);
   return {
     centroid: regions.length === 1 ? regions[0]!.centroid : centroid,
     boundingBox,
@@ -264,13 +284,13 @@ export async function syncGeographicDemographics(
 ) {
   if (subdivisionId) {
     const citiesSum = await db.city.aggregate({
-      where: { subdivisionId, status: "approved" },
+      where: { subdivisionId, countryId, status: "approved" },
       _sum: { population: true, gdpContribution: true },
     });
     const subPop = citiesSum._sum.population ?? 0;
     const subGdp = citiesSum._sum.gdpContribution ?? 0;
-    await db.subdivision.update({
-      where: { id: subdivisionId },
+    await db.subdivision.updateMany({
+      where: { id: subdivisionId, countryId },
       data: {
         population: subPop,
         gdpContribution: subGdp,

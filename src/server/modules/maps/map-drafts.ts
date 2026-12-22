@@ -70,8 +70,20 @@ function makeDraftSlug(sourceSlug: string): string {
   return `draft-${clean}-${randomBytes(4).toString("hex")}`;
 }
 
+/** A publish takes a few minutes at most (planning a whole realm's regions, then LONG_TX); an older claim is dead. */
+const STALE_PUBLISH_MS = 10 * 60_000;
+
+/** Reopens drafts whose publish died half way, so they can be listed, published or discarded again. */
+async function releaseStalePublishes(db: PrismaClient, sourceRealmId: string) {
+  await db.mapDraft.updateMany({
+    where: { sourceRealmId, status: "publishing", updatedAt: { lt: new Date(Date.now() - STALE_PUBLISH_MS) } },
+    data: { status: "open" },
+  });
+}
+
 /** Lists open drafts belonging to `sourceRealmId`, newest first. */
 export async function listDrafts(db: PrismaClient, sourceRealmId: string): Promise<DraftListItem[]> {
+  await releaseStalePublishes(db, sourceRealmId);
   const drafts = await db.mapDraft.findMany({
     where: { sourceRealmId, status: "open" },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -315,20 +327,22 @@ export async function publishDraft(
   resolutions: Record<string, MergeChoice>,
   permissions?: { canEditCoastline?: boolean; canDeleteShape?: boolean }
 ): Promise<{ changeId: string | null; touchedCount: number; name: string } | null> {
+  await releaseStalePublishes(db, sourceRealmId);
   const draft = await db.mapDraft.findFirst({
     where: { id: draftId, sourceRealmId, status: "open" },
     select: { id: true, name: true, draftRealmId: true, baseSnapshot: true },
   });
   if (!draft) return null;
 
-  // Atomically claim the open draft so concurrent publish/discard requests cannot race.
-  if (typeof db.mapDraft.updateMany === "function") {
-    const claimed = await db.mapDraft.updateMany({
-      where: { id: draft.id, sourceRealmId, status: "open" },
-      data: { status: "publishing" },
-    });
-    if (claimed.count === 0) return null;
-  }
+  // Atomically claim the open draft so concurrent publish/discard requests cannot race. The claim's own timestamp
+  // tells it from a later one, should this publish outlive STALE_PUBLISH_MS.
+  const claimedAt = new Date();
+  const ownClaim = { id: draft.id, sourceRealmId, status: "publishing", updatedAt: claimedAt };
+  const claimed = await db.mapDraft.updateMany({
+    where: { id: draft.id, sourceRealmId, status: "open" },
+    data: { status: "publishing", updatedAt: claimedAt },
+  });
+  if (claimed.count === 0) return null;
 
   let applied: Awaited<ReturnType<typeof applySnapshotToRealm>>;
   try {
@@ -383,8 +397,8 @@ export async function publishDraft(
       },
       // Mark the draft published inside the same transaction so a post-commit failure can never wedge it in "publishing".
       onBeforeCommit: async (tx, changeId) => {
-        await tx.mapDraft.update({
-          where: { id: draft.id },
+        const finished = await tx.mapDraft.updateMany({
+          where: ownClaim,
           data: {
             status: "published",
             publishedAt: new Date(),
@@ -395,18 +409,12 @@ export async function publishDraft(
             baseSnapshot: {},
           },
         });
+        if (finished.count === 0) throw new Error("This publish took too long and was taken over. Open the draft again.");
       },
     });
   } catch (err) {
     // Release the claim if merge/apply failed so the editor can retry cleanly.
-    if (typeof db.mapDraft.updateMany === "function") {
-      await db.mapDraft
-        .updateMany({
-          where: { id: draft.id, sourceRealmId, status: "publishing" },
-          data: { status: "open" },
-        })
-        .catch(() => undefined);
-    }
+    await db.mapDraft.updateMany({ where: ownClaim, data: { status: "open" } }).catch(() => undefined);
     throw err;
   }
 
@@ -421,6 +429,7 @@ export async function discardDraft(
   draftId: string,
   sourceRealmId: string
 ): Promise<boolean> {
+  await releaseStalePublishes(db, sourceRealmId);
   const draft = await db.mapDraft.findFirst({
     where: { id: draftId, sourceRealmId, status: "open" },
     select: { id: true, draftRealmId: true },

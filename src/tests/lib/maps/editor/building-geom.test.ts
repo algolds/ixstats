@@ -1,7 +1,13 @@
-import type { LineString, Polygon } from "geojson";
+import type { LineString, MultiPolygon, Polygon } from "geojson";
 import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
+import { polygonalAreaSqKm } from "~/lib/maps/planet";
+import { transformGhostItems } from "~/lib/maps/editor/drawing/transform";
 import {
   applyCoastlineEdit,
+  clipPolygonToMask,
+  polygonsOverlapArea,
+  splitLineByPolygon,
+  unionPolygons,
   subtractArea,
   subtractLineFromArea,
   generateTerrainBandsInArea,
@@ -135,5 +141,84 @@ describe("Batch 3 geometry helpers", () => {
       expect(cutChord.coordinates[0]![1]![0]).toBeCloseTo(2, 5);
       expect(cutChord.coordinates[1]![0]![0]).toBeCloseTo(6, 5);
     }
+  });
+});
+
+describe("shapes stored across ±180°", () => {
+  /** 170°E to 170°W in one ring: the edges jump the seam. */
+  const seam = (south = 0, north = 10): Polygon => ({
+    type: "Polygon",
+    coordinates: [[[170, south], [-170, south], [-170, north], [170, north], [170, south]]],
+  });
+  const area = (g: Polygon | MultiPolygon | null) => polygonalAreaSqKm(g);
+  const wrapped = (lng: number) => ((((lng + 180) % 360) + 360) % 360) - 180;
+
+  it("rotates and scales about the seam, as the preview does", () => {
+    const values = { translateLng: 0, translateLat: 0, rotateDeg: 30, scaleFactor: 0.5 };
+    const [server] = transformAreaPolygons([{ id: "n", geometry: seam() }], values);
+    const ghost = transformGhostItems(
+      [{ featureId: "n", displayName: "N", geometry: seam() }],
+      values
+    )!;
+    const ghostRing = (ghost.items[0]!.geometry as Polygon).coordinates[0]!;
+    const serverRing = (server!.geometry as Polygon).coordinates[0]!;
+    serverRing.forEach((p, i) => {
+      expect(p[0]).toBeCloseTo(wrapped(ghostRing[i]![0]!), 5);
+      expect(p[1]).toBeCloseTo(ghostRing[i]![1]!, 5);
+      expect(Math.abs(p[0]!)).toBeGreaterThan(170);
+    });
+    // The exact quarter of the area only holds near the equator, where the turn does not change the km per degree
+    expect(area(server!.geometry) / area(seam())).toBeCloseTo(0.25, 1);
+  });
+
+  it("keeps the two parts of a shape split at the seam on their own sides", () => {
+    const split: MultiPolygon = {
+      type: "MultiPolygon",
+      coordinates: [rect(170, 0, 180, 10).coordinates, rect(-180, 0, -175, 10).coordinates],
+    };
+    const [moved] = transformAreaPolygons([{ id: "n", geometry: split }], { translateLat: 5 });
+    const [east, west] = (moved!.geometry as MultiPolygon).coordinates;
+    expect(east![0]!.every(([lng]) => lng! > 0)).toBe(true);
+    expect(west![0]!.every(([lng]) => lng! < 0)).toBe(true);
+  });
+
+  it("is untouched by a cut, and not overlapped by a shape, on the other side of the world", () => {
+    const far = rect(35, 2, 45, 8);
+    expect(polygonsOverlapArea(seam(), far)).toBe(false);
+    expect(clipPolygonToMask(far, seam())).toBeNull();
+    const nation = seam();
+    expect(subtractArea(nation, far)).toBe(nation);
+    const river: LineString = { type: "LineString", coordinates: [[36, 5], [44, 5]] };
+    expect(splitLineByPolygon(river, seam())).toEqual({ inside: null, outside: river });
+    const seamRiver: LineString = { type: "LineString", coordinates: [[175, 5], [-175, 5]] };
+    expect(subtractLineFromArea(seamRiver, far)).toBe(seamRiver);
+    const edit = applyCoastlineEdit([{ id: "land", geometry: nation }], far, "cut");
+    expect(edit).toMatchObject({ updated: [], removedIds: [] });
+    expect(applyCoastlineEdit([{ id: "land", geometry: nation }], far, "grow").added).toHaveLength(1);
+  });
+
+  it("is cut, clipped and merged where it is, and stays within ±180°", () => {
+    // 178°E to 178°W is a fifth of the shape; the strip 172-174 lies outside a box drawn round the raw ring
+    const cut: MultiPolygon = {
+      type: "MultiPolygon",
+      coordinates: [rect(178, -1, 180, 11).coordinates, rect(-180, -1, -178, 11).coordinates],
+    };
+    const rest = subtractArea(seam(), cut);
+    expect(area(rest) / area(seam())).toBeCloseTo(0.8, 3);
+    expect(area(clipPolygonToMask(seam(), cut)) / area(seam())).toBeCloseTo(0.2, 3);
+    expect(area(clipPolygonToMask(rect(172, 2, 174, 4), seam()))).toBeCloseTo(area(rect(172, 2, 174, 4)), 0);
+    const merged = unionPolygons([seam(0, 10), seam(10, 20)]);
+    // Within the area helper's mean-latitude approximation
+    expect(area(merged) / (area(seam(0, 10)) + area(seam(10, 20)))).toBeCloseTo(1, 1);
+    for (const g of [rest, merged] as MultiPolygon[]) {
+      expect(g.coordinates.flat(2).every(([lng]) => Math.abs(lng!) <= 180)).toBe(true);
+      expect(g.coordinates.flat().every((r) => r.every((p, i) => i === 0 || Math.abs(p[0]! - r[i - 1]![0]!) <= 180))).toBe(true);
+    }
+  });
+
+  it("leaves a band drawn round the whole world as it is", () => {
+    const world = rect(-180, -20, 180, 20);
+    expect(polygonsOverlapArea(world, rect(35, 2, 45, 8))).toBe(true);
+    expect(area(subtractArea(world, rect(0, -20, 180, 20)))).toBeCloseTo(area(rect(-180, -20, 0, 20)), -2);
   });
 });

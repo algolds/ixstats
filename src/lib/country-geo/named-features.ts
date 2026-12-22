@@ -1,4 +1,4 @@
-import { findSubdivisionAtPoint } from "./spatial";
+import { resolveSubdivisionId } from "./spatial";
 import { polylineLengthKm, geometryAreaSqKm } from "~/lib/maps/geo-math";
 import {
   normalizeFeatureWikiCreate,
@@ -23,20 +23,7 @@ export async function upsertPeak(db: any, countryId: string, data: any): Promise
     await validatePointContainment(db, countryId, Number(lng), Number(lat), "Peak");
   }
 
-  // Auto-detect subdivision containment if requested
-  if (
-    coordinates &&
-    (data.subdivisionId === "auto" ||
-      data.subdivisionId === undefined ||
-      data.subdivisionId === null)
-  ) {
-    const lng = coordinates[0];
-    const lat = coordinates[1];
-    const autoSub = await findSubdivisionAtPoint(db, countryId, Number(lng), Number(lat));
-    data.subdivisionId = autoSub ? autoSub.id : null;
-  } else if (data.subdivisionId === "none") {
-    data.subdivisionId = null;
-  }
+  await resolveSubdivisionId(db, countryId, data);
 
   let peak;
   if (data.id) {

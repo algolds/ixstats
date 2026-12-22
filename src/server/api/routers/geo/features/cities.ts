@@ -10,6 +10,7 @@ import {
   checkNameUniqueness,
 } from "~/lib/maps/geo-validation";
 
+import { assertOwnSubdivision } from "~/lib/country-geo/spatial";
 import { syncGeographicDemographics } from "~/lib/country-geo/sync";
 import {
   normalizeFeatureWikiCreate,
@@ -42,6 +43,7 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       // Verify ownership
       assertOwnCountry(ctx, input.countryId);
+      await assertOwnSubdivision(ctx.db, input.countryId, input.subdivisionId);
 
       // Validate containment + collision + name uniqueness
       await validatePointContainment(

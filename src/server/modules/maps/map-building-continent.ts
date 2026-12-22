@@ -36,6 +36,7 @@ import {
   isLinear,
   isPolygonal,
   lineMetrics,
+  lockUnchangedRows,
   queueTerrainRebuild,
   runInChunks,
   slugifyFeatureId,
@@ -236,6 +237,9 @@ export async function applyContinentPatch(
   collectLayerFeatures("political", patch.layers.political.features);
 
   const changeId = await db.$transaction(async (tx) => {
+    await lockUnchangedRows(tx, {
+      MapLayer: [...landRows, ...politicalRows, ...existingPhysical],
+    });
     const before = await snapshotRows(tx, existingTouches);
 
     await deleteMapLayersBatched(tx, deletedExistingIds);
