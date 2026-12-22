@@ -87,8 +87,8 @@ const LEVELS = [
   },
 ] as const;
 
-/** A blank bound is left out of the saved rule. */
-const parseBound = (text: string) => (text ? parseFloat(text) : undefined);
+/** A blank bound takes that limit off the rule. */
+const parseBound = (text: string) => (text ? parseFloat(text) : null);
 
 export function AlertRulesPanel() {
   const notify = useNotify();

@@ -83,7 +83,7 @@ export function BotControlCard() {
   const resumeBot = api.admin.resumeBot.useMutation(botAction("Resume bot time"));
   const clearOverrides = api.admin.clearBotOverrides.useMutation(botAction("Clear overrides"));
   const syncBot = api.admin.syncBot.useMutation(botAction("Sync from bot"));
-  const syncEpoch = api.admin.syncEpochWithData.useMutation(botAction("Sync epoch"));
+  const pushTime = api.admin.pushTimeToBot.useMutation(botAction("Sync to bot"));
 
   const [activeSubTab, setActiveSubTab] = useState<"processes" | "commands" | "roles" | "logs">(
     "processes"
@@ -571,20 +571,15 @@ export function BotControlCard() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      syncEpoch.mutate({
-                        targetEpoch: Date.now(),
-                        reason: "Manual epoch sync from admin panel",
-                      })
-                    }
-                    disabled={syncEpoch.isPending}
+                    onClick={() => pushTime.mutate()}
+                    disabled={pushTime.isPending || !isAvailable}
                   >
-                    {syncEpoch.isPending ? (
+                    {pushTime.isPending ? (
                       <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                     ) : (
                       <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     )}
-                    Sync Epoch
+                    Sync to Bot
                   </Button>
                 </div>
               </div>

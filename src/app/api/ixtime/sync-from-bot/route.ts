@@ -4,6 +4,7 @@ import type { BotTimeResponse } from "~/types/ixstats";
 import { bearerMatches } from "~/lib/security/safe-equal";
 import { persistSharedClock } from "~/lib/ixtime/shared-clock";
 import { db } from "~/server/db";
+import { isSwitchedOn } from "~/server/shared/config-kv";
 
 const currentIxState = () => ({
   ixTimeTimestamp: IxTime.getCurrentIxTime(),
@@ -37,6 +38,14 @@ export async function POST(request: Request) {
         );
         return NextResponse.json({ error: "Invalid bot authentication" }, { status: 401 });
       }
+    }
+
+    if (!(await isSwitchedOn(db, "botSyncEnabled"))) {
+      return NextResponse.json({
+        success: false,
+        message: "Discord bot sync is switched off in the platform settings",
+        currentState: currentIxState(),
+      });
     }
 
     // Try to parse request body first (for auto-sync)

@@ -4,7 +4,7 @@
 import { RowActions } from "../_components/RowActions";
 import { useState, useMemo } from "react";
 import { usePageTitle } from "~/hooks/usePageTitle";
-import { api } from "~/trpc/react";
+import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 import { Badge } from "~/components/ui/badge";
 import { Input } from "~/components/ui/input";
 import { Button } from "~/components/ui/button";
@@ -41,6 +41,33 @@ import {
 } from "~/components/ui/table";
 import { Card } from "~/components/ui/card";
 
+type Personality = RouterOutputs["npcPersonalities"]["getAllPersonalities"][number];
+type Archetype = RouterInputs["npcPersonalities"]["createPersonality"]["archetype"];
+
+/** What the form does not edit. A new personality starts with this; a copy keeps its original's. */
+const BLANK_PROFILE = {
+  traitDescriptions: {},
+  culturalProfile: {
+    formality: 50,
+    directness: 50,
+    emotionality: 50,
+    flexibility: 50,
+    negotiationStyle: "Balanced",
+  },
+  toneMatrix: {},
+  responsePatterns: [],
+  scenarioResponses: {},
+  eventModifiers: {},
+};
+const profileOf = (p: Personality) => ({
+  traitDescriptions: p.traitDescriptions,
+  culturalProfile: p.culturalProfile ?? BLANK_PROFILE.culturalProfile,
+  toneMatrix: p.toneMatrix,
+  responsePatterns: p.responsePatterns,
+  scenarioResponses: p.scenarioResponses,
+  eventModifiers: p.eventModifiers,
+});
+
 export function NPCPersonalitiesPanel() {
   usePageTitle({ title: "Admin - NPC Personalities" });
 
@@ -50,9 +77,11 @@ export function NPCPersonalitiesPanel() {
   const [searchTerm, setSearchTerm] = useState("");
   const [archetypeFilter, setArchetypeFilter] = useState<string>("all");
   const [showActiveOnly, setShowActiveOnly] = useState(true);
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [editingPersonality, setEditingPersonality] = useState<any | null>(null);
-  const [assigningPersonality, setAssigningPersonality] = useState<any | null>(null);
+  // The open form: editing `source`, or adding a new personality (a copy of `source` when there is one)
+  const [dialog, setDialog] = useState<
+    { mode: "edit"; source: Personality } | { mode: "add"; source: Personality | null } | null
+  >(null);
+  const [assigningPersonality, setAssigningPersonality] = useState<Personality | null>(null);
   const [assignment, setAssignment] = useState({ countryId: "", reason: "" });
   const [formData, setFormData] = useState<PersonalityFormData>(emptyPersonalityForm);
 
@@ -62,7 +91,7 @@ export function NPCPersonalitiesPanel() {
     refetch,
     isLoading,
   } = api.npcPersonalities.getAllPersonalities.useQuery({
-    archetype: archetypeFilter === "all" ? undefined : (archetypeFilter as any),
+    archetype: archetypeFilter === "all" ? undefined : (archetypeFilter as Archetype),
     isActive: showActiveOnly ? true : undefined,
     orderBy: "usageCount",
   });
@@ -71,8 +100,7 @@ export function NPCPersonalitiesPanel() {
     onSuccess: () => {
       notify.success("Success", "Personality created successfully");
       refetch();
-      setIsAddDialogOpen(false);
-      resetForm();
+      setDialog(null);
     },
     onError: (error) => {
       notify.error("Error", error.message || "Failed to create personality");
@@ -83,7 +111,7 @@ export function NPCPersonalitiesPanel() {
     onSuccess: () => {
       notify.success("Success", "Personality updated successfully");
       refetch();
-      setEditingPersonality(null);
+      setDialog(null);
     },
     onError: (error) => {
       notify.error("Error", error.message || "Failed to update personality");
@@ -111,59 +139,35 @@ export function NPCPersonalitiesPanel() {
     },
   });
 
-  const resetForm = () => setFormData(emptyPersonalityForm);
-
-  const handleCreate = () => {
-    if (!formData.name.trim()) {
-      notify.error("Validation Error", "Please enter a name");
-      return;
+  const handleSave = () => {
+    if (!dialog) return;
+    const edited = {
+      ...formData,
+      archetype: formData.archetype as Archetype,
+      traits: traitsToSave(formData.traits),
+    };
+    if (dialog.mode === "edit") {
+      updateMutation.mutate({ id: dialog.source.id, ...edited });
+    } else {
+      createMutation.mutate({
+        ...(dialog.source ? profileOf(dialog.source) : BLANK_PROFILE),
+        ...edited,
+      });
     }
-
-    createMutation.mutate({
-      name: formData.name,
-      archetype: formData.archetype as any,
-      traits: traitsToSave(formData.traits),
-      traitDescriptions: {},
-      culturalProfile: {
-        formality: 50,
-        directness: 50,
-        emotionality: 50,
-        flexibility: 50,
-        negotiationStyle: "Balanced",
-      },
-      toneMatrix: {},
-      responsePatterns: [],
-      scenarioResponses: {},
-      eventModifiers: {},
-      historicalBasis: formData.historicalBasis,
-      historicalContext: formData.historicalContext,
-    });
   };
 
-  const handleUpdate = () => {
-    if (!editingPersonality) return;
-
-    updateMutation.mutate({
-      id: editingPersonality.id,
-      name: formData.name,
-      traits: traitsToSave(formData.traits),
-      historicalBasis: formData.historicalBasis,
-      historicalContext: formData.historicalContext,
-    });
-  };
-
-  const handleEdit = (personality: any) => {
-    setEditingPersonality(personality);
+  const handleEdit = (personality: Personality) => {
+    setDialog({ mode: "edit", source: personality });
     setFormData(personalityToForm(personality));
   };
 
-  const handleClone = (personality: any) => {
+  const handleClone = (personality: Personality) => {
     setFormData({
       ...personalityToForm(personality),
       name: `${personality.name} (Clone)`,
       isActive: true,
     });
-    setIsAddDialogOpen(true);
+    setDialog({ mode: "add", source: personality });
   };
 
   const handleDelete = (id: string, name: string) => {
@@ -201,13 +205,13 @@ export function NPCPersonalitiesPanel() {
         <Card className="p-4">
           <div className="text-label-secondary text-stat-label">Active profiles</div>
           <div className="text-title-2 text-green mt-1 tabular-nums">
-            {personalities?.filter((p: any) => p.isActive).length ?? 0}
+            {personalities?.filter((p) => p.isActive).length ?? 0}
           </div>
         </Card>
         <Card className="p-4">
           <div className="text-label-secondary text-stat-label">Total assignments</div>
           <div className="text-title-2 text-teal mt-1 tabular-nums">
-            {personalities?.reduce((acc: number, p: any) => acc + (p.usageCount || 0), 0) ?? 0}
+            {personalities?.reduce((acc, p) => acc + (p.usageCount || 0), 0) ?? 0}
           </div>
         </Card>
         <Card className="p-4">
@@ -257,8 +261,8 @@ export function NPCPersonalitiesPanel() {
 
         <Button
           onClick={() => {
-            resetForm();
-            setIsAddDialogOpen(true);
+            setFormData(emptyPersonalityForm);
+            setDialog({ mode: "add", source: null });
           }}
         >
           <Plus className="mr-2 h-3.5 w-3.5" />
@@ -290,7 +294,7 @@ export function NPCPersonalitiesPanel() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPersonalities.map((p: any) => (
+              {filteredPersonalities.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell className="px-4">
                     <div className="text-label font-semibold">{p.name}</div>
@@ -308,15 +312,13 @@ export function NPCPersonalitiesPanel() {
                   <TableCell className="px-4">
                     <div className="text-label-secondary text-footnote flex items-center gap-3 font-mono">
                       <span>
-                        Mil: <strong className="text-label">{p.traits?.militarism ?? 50}%</strong>
+                        Mil: <strong className="text-label">{p.militarism}%</strong>
                       </span>
                       <span>
-                        Coop:{" "}
-                        <strong className="text-label">{p.traits?.cooperativeness ?? 50}%</strong>
+                        Coop: <strong className="text-label">{p.cooperativeness}%</strong>
                       </span>
                       <span>
-                        Risk:{" "}
-                        <strong className="text-label">{p.traits?.riskTolerance ?? 50}%</strong>
+                        Risk: <strong className="text-label">{p.riskTolerance}%</strong>
                       </span>
                     </div>
                   </TableCell>
@@ -360,18 +362,14 @@ export function NPCPersonalitiesPanel() {
         </Card>
       )}
 
-      {(isAddDialogOpen || !!editingPersonality) && (
+      {dialog && (
         <NPCPersonalityFormDialog
-          isOpen={isAddDialogOpen || !!editingPersonality}
-          isEditing={!!editingPersonality}
+          isOpen
+          isEditing={dialog.mode === "edit"}
           formData={formData}
           setFormData={setFormData}
-          onClose={() => {
-            setIsAddDialogOpen(false);
-            setEditingPersonality(null);
-            resetForm();
-          }}
-          onSave={editingPersonality ? handleUpdate : handleCreate}
+          onClose={() => setDialog(null)}
+          onSave={handleSave}
           isPending={createMutation.isPending || updateMutation.isPending}
         />
       )}

@@ -22,7 +22,7 @@
   "src/app/admin/myleague/SportsSeederPanel.tsx": 6,
   "src/app/admin/national-issues/NationalIssuesPanel.tsx": 8,
   "src/app/admin/notifications/_components/NotificationBrowser.tsx": 7,
-  "src/app/admin/npc-personalities/NPCPersonalitiesPanel.tsx": 8,
+  "src/app/admin/npc-personalities/NPCPersonalitiesPanel.tsx": 7,
   "src/app/admin/polls/_components/PollComposer.tsx": 9,
   "src/app/admin/realms/_components/source-sync/SourceSettingsForm.tsx": 10,
   "src/app/admin/users/UsersPanel.tsx": 9,

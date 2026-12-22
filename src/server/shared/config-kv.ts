@@ -10,6 +10,14 @@ export async function readConfigKeys(
   return Object.fromEntries(rows.map((row) => [row.key, row.value] as const));
 }
 
+/** An on/off setting of the admin's platform settings; on until someone switches it off. */
+export async function isSwitchedOn(
+  db: Pick<PrismaClient, "systemConfig">,
+  key: "autoUpdate" | "botSyncEnabled"
+): Promise<boolean> {
+  return (await db.systemConfig.findUnique({ where: { key } }))?.value !== "false";
+}
+
 const upsertArgs = (key: string, value: string, description: string | undefined) => ({
   where: { key },
   update: { value },

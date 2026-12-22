@@ -61,6 +61,14 @@ export const adminBotRouter = createTRPCRouter({
     }
   }),
 
+  /** Gives the bot this site's clock, e.g. after the bot lost its own. A natural speed stays natural. */
+  pushTimeToBot: adminProcedure.mutation(() =>
+    IxTime.setBotTimeOverride(
+      IxTime.getCurrentIxTime(),
+      IxTime.isMultiplierNatural() ? undefined : IxTime.getTimeMultiplier()
+    )
+  ),
+
   pauseBot: adminProcedure.mutation(async ({ ctx: _ctx }) => {
     try {
       const result = await IxTime.pauseBotTime();

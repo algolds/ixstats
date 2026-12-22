@@ -29,11 +29,8 @@ import {
   clearUserPerksCache as perksClearUserPerksCache,
   getCardCapacityBoost as perksGetCardCapacityBoost,
   getYieldBoostMultiplier as perksGetYieldBoostMultiplier,
-  getVaultConfig,
-  invalidateVaultConfigCache,
   type PerksDb,
 } from "./vault-perks";
-export { getVaultConfig, invalidateVaultConfigCache };
 export { LedgerError };
 
 interface EarnOnceResult {

@@ -5,14 +5,14 @@
 The authoritative reference catalog for all tRPC routers and endpoints registered across the IxStates platform in [`src/server/api/root.ts`](../../src/server/api/root.ts). Automatically synchronized via `bun run docs:sync`.
 
 <!-- BEGIN_DOCS:API_INVENTORY -->
-### Live tRPC API Inventory (77 Routers, 1180 Endpoints)
+### Live tRPC API Inventory (77 Routers, 1181 Endpoints)
 
 | Router Namespace | Q | M | Sub | Total | Primary Source |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **`api.achievements`** | 6 | 2 | 0 | **8** | `src/server/api/routers/achievements/index.ts` |
 | **`api.actionLinks`** | 7 | 5 | 0 | **12** | `src/server/api/routers/actionLinks.ts` |
 | **`api.activities`** | 5 | 3 | 0 | **8** | `src/server/api/routers/activities/index.ts` |
-| **`api.admin`** | 37 | 47 | 0 | **84** | `src/server/api/routers/admin/index.ts` |
+| **`api.admin`** | 37 | 48 | 0 | **85** | `src/server/api/routers/admin/index.ts` |
 | **`api.atlas`** | 0 | 0 | 0 | **5** | `src/server/api/routers/atlas/index.ts` |
 | **`api.autosaveMonitoring`** | 5 | 0 | 0 | **5** | `src/server/api/routers/autosaveMonitoring.ts` |
 | **`api.blurbs`** | 9 | 6 | 0 | **15** | `src/server/api/routers/blurbs/index.ts` |
@@ -86,7 +86,7 @@ The authoritative reference catalog for all tRPC routers and endpoints registere
 | **`api.vault`** | 17 | 12 | 0 | **29** | `src/server/api/routers/vault/index.ts` |
 | **`api.wikiCache`** | 1 | 0 | 0 | **1** | `src/server/api/routers/wikiCache.ts` |
 | **`api.wikios`** | 75 | 45 | 0 | **122** | `src/server/api/routers/wikios/index.ts` |
-| **TOTALS** | **543** | **623** | **0** | **1180** | **77 registered namespaces** |
+| **TOTALS** | **543** | **624** | **0** | **1181** | **77 registered namespaces** |
 <!-- END_DOCS:API_INVENTORY -->
 
 > **Generator caveat (2026-09-29):** `docs:sync` counts procedures by static analysis and misses routers built by spreading procedure objects or `mergeRouters`. Counting `appRouter._def.procedures` at runtime gives **77 namespaces / 958 procedures** — the table undercounts `countries` (29, shown as 1), `geoCore` (23, shown as 0), `intelligence` (4, shown as 0) and `sports` (63, shown as 61). Fix the generator rather than editing the table by hand. It also does not follow a router nested inside `mergeRouters` (2026-10-17): `cards` shows 23, and its 64 `cards.admin.*` procedures are listed under [cards Router](#cards-router-87-procedures). It does not follow a re-exported router either: `loreCards` shows 0 for its one procedure, `getCardAuthorInfo`.
@@ -255,6 +255,7 @@ api.admin.syncEpochWithData.useMutation() // { targetEpoch, reason? }
 api.admin.forceRecalculation.useMutation()
 api.admin.clearSystemLogs.useMutation()
 api.admin.syncBot.useMutation()
+api.admin.pushTimeToBot.useMutation()
 api.admin.pauseBot.useMutation()
 api.admin.resumeBot.useMutation()
 api.admin.clearBotOverrides.useMutation()

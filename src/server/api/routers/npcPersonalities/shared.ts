@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { NPCPersonality } from "@prisma/client";
 
 export const archetypeEnum = z.enum([
   "aggressive_expansionist",
@@ -12,7 +13,7 @@ export const archetypeEnum = z.enum([
 /**
  * Parse JSON fields from database personality record
  */
-export function parsePersonalityJSON(personality: any) {
+export function parsePersonalityJSON(personality: NPCPersonality) {
   return {
     ...personality,
     traitDescriptions: personality.traitDescriptions

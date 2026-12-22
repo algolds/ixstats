@@ -87,74 +87,51 @@ export function clearUserPerksCache(userId?: string): void {
   }
 }
 
-export async function getVaultConfig(db: {
+interface VaultConfigDb {
   systemConfig: {
     findMany: (args: {
       where: { key: { in: string[] } };
     }) => Promise<Array<{ key: string; value: string }>>;
   };
-}): Promise<VaultConfig> {
+}
+
+/**
+ * The stored settings as they are now, with the default for a key that has no row. A failed read throws: the admin
+ * form uses this, so it can never show (and then save) defaults in place of the live values.
+ */
+export async function readVaultConfig(db: VaultConfigDb): Promise<VaultConfig> {
+  const rows = await db.systemConfig.findMany({
+    where: { key: { in: Object.values(VAULT_CONFIG_KEYS) } },
+  });
+  const stored = new Map(rows.map((row) => [row.key, row.value]));
+  const read = (field: keyof VaultConfig) =>
+    stored.get(VAULT_CONFIG_KEYS[field]) ?? String(VAULT_CONFIG_DEFAULTS[field]);
+  const number = (field: keyof VaultConfig) => parseFloat(read(field));
+  const flag = (field: keyof VaultConfig) => read(field) === "true";
+
+  return {
+    activeDailyCap: number("activeDailyCap"),
+    socialDailyCap: number("socialDailyCap"),
+    xpPerLevel: number("xpPerLevel"),
+    premiumMultiplier: number("premiumMultiplier"),
+    isEarningEnabled: flag("isEarningEnabled"),
+    isTradingEnabled: flag("isTradingEnabled"),
+    isAuctionsEnabled: flag("isAuctionsEnabled"),
+    isStoreEnabled: flag("isStoreEnabled"),
+    isPacksEnabled: flag("isPacksEnabled"),
+    isMaintenanceMode: flag("isMaintenanceMode"),
+    exemptStaffFromLimit: flag("exemptStaffFromLimit"),
+    isExchangeEnabled: flag("isExchangeEnabled"),
+  };
+}
+
+/** The settings gameplay runs on: cached for a minute, and the defaults when they cannot be read. */
+export async function getVaultConfig(db: VaultConfigDb): Promise<VaultConfig> {
   const cached = vaultConfigCache.get(VAULT_CONFIG_CACHE_KEY);
   if (cached !== undefined) return cached;
 
   try {
-    const configs = await db.systemConfig.findMany({
-      where: { key: { in: Object.values(VAULT_CONFIG_KEYS) } },
-    });
-
-    const m = configs.reduce(
-      (acc, c) => {
-        acc[c.key] = c.value;
-        return acc;
-      },
-      {} as Record<string, string>
-    );
-
-    const config: VaultConfig = {
-      activeDailyCap: parseFloat(
-        m.vault_activeDailyCap ?? String(VAULT_CONFIG_DEFAULTS.activeDailyCap)
-      ),
-      socialDailyCap: parseFloat(
-        m.vault_socialDailyCap ?? String(VAULT_CONFIG_DEFAULTS.socialDailyCap)
-      ),
-      xpPerLevel: parseFloat(m.vault_xpPerLevel ?? String(VAULT_CONFIG_DEFAULTS.xpPerLevel)),
-      premiumMultiplier: parseFloat(
-        m.vault_premiumMultiplier ?? String(VAULT_CONFIG_DEFAULTS.premiumMultiplier)
-      ),
-      isEarningEnabled:
-        m.vault_isEarningEnabled !== undefined
-          ? m.vault_isEarningEnabled === "true"
-          : VAULT_CONFIG_DEFAULTS.isEarningEnabled,
-      isTradingEnabled:
-        m.vault_isTradingEnabled !== undefined
-          ? m.vault_isTradingEnabled === "true"
-          : VAULT_CONFIG_DEFAULTS.isTradingEnabled,
-      isAuctionsEnabled:
-        m.vault_isAuctionsEnabled !== undefined
-          ? m.vault_isAuctionsEnabled === "true"
-          : VAULT_CONFIG_DEFAULTS.isAuctionsEnabled,
-      isStoreEnabled:
-        m.vault_isStoreEnabled !== undefined
-          ? m.vault_isStoreEnabled === "true"
-          : VAULT_CONFIG_DEFAULTS.isStoreEnabled,
-      isPacksEnabled:
-        m.vault_isPacksEnabled !== undefined
-          ? m.vault_isPacksEnabled === "true"
-          : VAULT_CONFIG_DEFAULTS.isPacksEnabled,
-      isMaintenanceMode:
-        m.vault_isMaintenanceMode !== undefined
-          ? m.vault_isMaintenanceMode === "true"
-          : VAULT_CONFIG_DEFAULTS.isMaintenanceMode,
-      exemptStaffFromLimit:
-        m.vault_exemptStaffFromLimit !== undefined
-          ? m.vault_exemptStaffFromLimit === "true"
-          : VAULT_CONFIG_DEFAULTS.exemptStaffFromLimit,
-      isExchangeEnabled:
-        m.vault_isExchangeEnabled !== undefined
-          ? m.vault_isExchangeEnabled === "true"
-          : VAULT_CONFIG_DEFAULTS.isExchangeEnabled,
-    };
-
+    const config = await readVaultConfig(db);
     vaultConfigCache.set(VAULT_CONFIG_CACHE_KEY, config);
     return config;
   } catch (error) {

@@ -37,16 +37,8 @@ export interface Manufacturer {
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
-  equipment?: {
-    id: string;
-    name: string;
-    category: string;
-    technologyTier?: number;
-    technologyLevel?: number;
-  }[];
+  equipmentCount: number;
 }
-
-export type ManufacturerWithCount = Manufacturer & { equipmentCount: number };
 
 export interface ManufacturerFormData {
   name: string;
@@ -66,6 +58,16 @@ export const DEFAULT_MANUFACTURER_FORM: ManufacturerFormData = {
   isActive: true,
 };
 
+/** What the form saves; an emptied field clears the stored value. */
+export const manufacturerPayload = (form: ManufacturerFormData) => ({
+  name: form.name,
+  country: form.country,
+  specialty: form.specialty.join(", "),
+  founded: form.founded ?? null,
+  description: form.description || null,
+  isActive: form.isActive,
+});
+
 /**
  * Normalizes raw manufacturer records from the API into the Manufacturer shape,
  * coercing nullable fields to predictable defaults.
@@ -81,7 +83,7 @@ export function normalizeManufacturers(
     specialty: m.specialty ?? "",
     founded: m.founded ?? null,
     description: m.description ?? null,
-    equipment: m.equipment ?? [],
+    equipmentCount: m.equipmentCount ?? 0,
     ...m,
   })) as Manufacturer[];
 }
@@ -96,7 +98,7 @@ export function getUniqueCountries(normalizedManufacturers: Manufacturer[]): str
 }
 
 /**
- * Filters by country + search query, decorates with equipment counts, and sorts.
+ * Filters by country + search query and sorts.
  */
 export function filterAndSortManufacturers(
   normalizedManufacturers: Manufacturer[],
@@ -104,7 +106,7 @@ export function filterAndSortManufacturers(
   manufacturerSearchQuery: string,
   sortField: SortField,
   sortDirection: SortDirection
-): ManufacturerWithCount[] {
+): Manufacturer[] {
   if (normalizedManufacturers.length === 0) return [];
 
   const filtered = normalizedManufacturers.filter((manufacturer) => {
@@ -123,13 +125,7 @@ export function filterAndSortManufacturers(
     return true;
   });
 
-  // Add equipment count for sorting
-  const withCounts: ManufacturerWithCount[] = filtered.map((m) => ({
-    ...m,
-    equipmentCount: m.equipment?.length ?? 0,
-  }));
-
-  withCounts.sort((a, b) => {
+  return filtered.sort((a, b) => {
     let comparison = 0;
 
     switch (sortField) {
@@ -149,8 +145,6 @@ export function filterAndSortManufacturers(
 
     return sortDirection === "asc" ? comparison : -comparison;
   });
-
-  return withCounts;
 }
 
 /**

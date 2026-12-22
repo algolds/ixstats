@@ -12,6 +12,12 @@ const { auditSuccess, auditedMutation } = adminAuditTrail(
   "MilitaryEquipment"
 );
 
+/** Catalog rows name their maker by its key; ones added by hand may carry its name. */
+const madeBy = (maker: { key: string; name: string }) => (item: { manufacturer: string }) =>
+  item.manufacturer === maker.key || item.manufacturer === maker.name;
+
+const foundedYear = z.number().int().min(1000).max(2100).nullish();
+
 /**
  * Military Equipment Catalog Router
  *
@@ -30,20 +36,30 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
     .input(
       z.object({
         specialty: z.string().optional(),
-        isActive: z.boolean().optional().default(true),
+        /** Left out: active and inactive ones. */
+        isActive: z.boolean().optional(),
       })
     )
     .query(async ({ ctx, input }) => {
       try {
-        const where: any = { isActive: input.isActive };
-        if (input.specialty) where.specialty = { contains: input.specialty };
+        const [manufacturers, catalog] = await Promise.all([
+          ctx.db.defenseManufacturer.findMany({
+            where: {
+              isActive: input.isActive,
+              ...(input.specialty ? { specialty: { contains: input.specialty } } : {}),
+            },
+            orderBy: { name: "asc" },
+          }),
+          ctx.db.militaryEquipmentCatalog.findMany({
+            where: { isActive: true },
+            select: { manufacturer: true },
+          }),
+        ]);
 
-        const manufacturers = await ctx.db.defenseManufacturer.findMany({
-          where,
-          orderBy: { name: "asc" },
-        });
-
-        return manufacturers;
+        return manufacturers.map((mfr) => ({
+          ...mfr,
+          equipmentCount: catalog.filter(madeBy(mfr)).length,
+        }));
       } catch (error) {
         console.error("[MILITARY_EQUIPMENT] Failed to get manufacturers:", error);
         throw new TRPCError({
@@ -63,8 +79,8 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
         name: z.string().min(1).max(200),
         country: z.string().min(1).max(100),
         specialty: z.string().optional(),
-        founded: z.number().int().min(1800).max(2100).optional(),
-        description: z.string().optional(),
+        founded: foundedYear,
+        description: z.string().nullish(),
         isActive: z.boolean().optional().default(true),
       })
     )
@@ -84,6 +100,8 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
               name: input.name,
               country: input.country,
               specialty: input.specialty || "",
+              founded: input.founded,
+              description: input.description,
               isActive: input.isActive ?? true,
             },
           });
@@ -117,8 +135,8 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
         name: z.string().min(1).max(200).optional(),
         country: z.string().min(1).max(100).optional(),
         specialty: z.string().optional(),
-        founded: z.number().int().min(1800).max(2100).optional(),
-        description: z.string().optional(),
+        founded: foundedYear,
+        description: z.string().nullish(),
         isActive: z.boolean().optional(),
       })
     )
@@ -197,7 +215,7 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
       });
 
       const stats = manufacturers.map((mfr) => {
-        const mfrEquipment = allEquipment.filter((eq) => eq.manufacturer === mfr.name);
+        const mfrEquipment = allEquipment.filter(madeBy(mfr));
 
         const totalUsage = mfrEquipment.reduce((sum, eq) => sum + eq.usageCount, 0);
         const avgTechLevel =

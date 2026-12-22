@@ -4,7 +4,11 @@
 
 import { api } from "~/trpc/react";
 import { useNotify } from "~/hooks/useNotify";
-import type { Manufacturer, ManufacturerFormData } from "~/lib/military/manufacturer-utils";
+import {
+  manufacturerPayload,
+  type Manufacturer,
+  type ManufacturerFormData,
+} from "~/lib/military/manufacturer-utils";
 
 interface UseManufacturerMutationsArgs {
   manufacturerFormData: ManufacturerFormData;
@@ -43,6 +47,7 @@ export function useManufacturerMutations({
     onSuccess: () => {
       notify.success("Success", "Manufacturer updated successfully");
       refetchManufacturers();
+      setIsManufacturerDialogOpen(false);
       setEditingManufacturerId(null);
       resetManufacturerForm();
     },
@@ -57,17 +62,7 @@ export function useManufacturerMutations({
       return;
     }
 
-    createManufacturerMutation.mutate({
-      name: manufacturerFormData.name,
-      country: manufacturerFormData.country,
-      specialty:
-        manufacturerFormData.specialty.length > 0
-          ? manufacturerFormData.specialty.join(", ")
-          : undefined,
-      founded: manufacturerFormData.founded,
-      description: manufacturerFormData.description || undefined,
-      isActive: manufacturerFormData.isActive,
-    });
+    createManufacturerMutation.mutate(manufacturerPayload(manufacturerFormData));
   };
 
   const handleEditManufacturer = (manufacturer: Manufacturer) => {
@@ -93,15 +88,7 @@ export function useManufacturerMutations({
 
     updateManufacturerMutation.mutate({
       id: editingManufacturerId,
-      name: manufacturerFormData.name,
-      country: manufacturerFormData.country,
-      specialty:
-        manufacturerFormData.specialty.length > 0
-          ? manufacturerFormData.specialty.join(", ")
-          : undefined,
-      founded: manufacturerFormData.founded,
-      description: manufacturerFormData.description || undefined,
-      isActive: manufacturerFormData.isActive,
+      ...manufacturerPayload(manufacturerFormData),
     });
   };
 

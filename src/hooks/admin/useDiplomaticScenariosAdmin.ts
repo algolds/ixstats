@@ -6,12 +6,15 @@ import { ALL_REALMS } from "~/lib/realms/realm-ids";
 import { useNotify } from "~/hooks/useNotify";
 import {
   type ScenarioFormData,
+  type ChoiceDraft,
   type ChoiceFormData,
   defaultScenarioFormData,
   defaultChoiceFormData,
   scenarioToFormData,
   scenarioToCloneFormData,
   scenarioPayload,
+  choiceToDraft,
+  draftToChoice,
   filterDiplomaticScenarios,
 } from "~/lib/admin/diplomatic-scenario-transforms";
 
@@ -33,7 +36,9 @@ export function useDiplomaticScenariosAdmin() {
   const [activeTab, setActiveTab] = useState("general");
 
   const [editingChoiceIndex, setEditingChoiceIndex] = useState<number | null>(null);
-  const [choiceFormData, setChoiceFormData] = useState<ChoiceFormData>(defaultChoiceFormData());
+  const [choiceDraft, setChoiceDraft] = useState<ChoiceDraft>(
+    choiceToDraft(defaultChoiceFormData())
+  );
 
   const [formData, setFormData] = useState<ScenarioFormData>(defaultScenarioFormData());
   const [responseOptions, setResponseOptions] = useState<ChoiceFormData[]>([]);
@@ -67,24 +72,15 @@ export function useDiplomaticScenariosAdmin() {
     onSuccess: () => {
       notify.success("Success", "Scenario created successfully");
       refetch();
-      setIsAddDialogOpen(false);
-      resetForm();
+      handleCloseDialog();
     },
     onError: (error) => {
       notify.error("Error", error.message || "Failed to create scenario");
     },
   });
 
-  const updateMutation = api.diplomaticScenarios.updateScenario.useMutation({
-    onSuccess: () => {
-      notify.success("Success", "Scenario updated successfully");
-      refetch();
-      setEditingScenario(null);
-    },
-    onError: (error) => {
-      notify.error("Error", error.message || "Failed to update scenario");
-    },
-  });
+  // Saves the form and the bulk status changes; each reports its own result
+  const updateMutation = api.diplomaticScenarios.updateScenario.useMutation();
 
   const deleteMutation = api.diplomaticScenarios.deleteScenario.useMutation({
     onSuccess: () => {
@@ -108,8 +104,7 @@ export function useDiplomaticScenariosAdmin() {
   const resetForm = () => {
     setFormData(defaultScenarioFormData());
     setResponseOptions([]);
-    setEditingChoiceIndex(null);
-    setChoiceFormData(defaultChoiceFormData());
+    closeChoiceEditor();
     setActiveTab("general");
   };
 
@@ -119,20 +114,23 @@ export function useDiplomaticScenariosAdmin() {
       return;
     }
 
-    createMutation.mutate({
-      ...scenarioPayload(formData, responseOptions),
-      country1Id: formData.country1Id,
-      country2Id: formData.country2Id,
-    });
+    createMutation.mutate(scenarioPayload(formData, responseOptions));
   };
 
   const handleUpdate = () => {
     if (!editingScenario?.id) return;
 
-    updateMutation.mutate({
-      id: editingScenario.id,
-      ...scenarioPayload(formData, responseOptions),
-    });
+    updateMutation.mutate(
+      { id: editingScenario.id, ...scenarioPayload(formData, responseOptions) },
+      {
+        onSuccess: () => {
+          notify.success("Success", "Scenario updated successfully");
+          refetch();
+          handleCloseDialog();
+        },
+        onError: (error) => notify.error("Error", error.message || "Failed to update scenario"),
+      }
+    );
   };
 
   const handleDelete = (id: string, title: string) => {
@@ -171,11 +169,11 @@ export function useDiplomaticScenariosAdmin() {
       .then(() => {
         notify.success("Success", `${done} ${selectedIds.size} scenarios`);
         setSelectedIds(new Set());
-        refetch();
       })
       .catch(() => {
         notify.error("Error", `Failed to ${verb} some scenarios`);
-      });
+      })
+      .finally(() => refetch());
   };
 
   const handleSelectAll = () => {
@@ -205,40 +203,48 @@ export function useDiplomaticScenariosAdmin() {
   // Choice management
   const closeChoiceEditor = () => {
     setEditingChoiceIndex(null);
-    setChoiceFormData(defaultChoiceFormData());
+    setChoiceDraft(choiceToDraft(defaultChoiceFormData()));
   };
 
   const handleAddChoice = () => {
     setEditingChoiceIndex(responseOptions.length);
-    setChoiceFormData({ ...defaultChoiceFormData(), id: `choice_${Date.now()}` });
+    setChoiceDraft(choiceToDraft({ ...defaultChoiceFormData(), id: `choice_${Date.now()}` }));
   };
 
   const handleEditChoice = (index: number) => {
     const choice = responseOptions[index];
     if (choice) {
-      setChoiceFormData({ ...choice });
+      setChoiceDraft(choiceToDraft(choice));
       setEditingChoiceIndex(index);
     }
   };
 
   const handleSaveChoice = () => {
-    if (!choiceFormData.label || !choiceFormData.description) {
+    if (!choiceDraft.label || !choiceDraft.description) {
       notify.error("Validation Error", "Choice label and description are required");
       return;
     }
     if (editingChoiceIndex === null) return;
+    const saved = draftToChoice(choiceDraft);
+    if (!saved) {
+      notify.error("Validation Error", "Effects and predicted outcomes must be JSON objects");
+      return;
+    }
 
     setResponseOptions(
       editingChoiceIndex < responseOptions.length
-        ? responseOptions.map((choice, i) => (i === editingChoiceIndex ? choiceFormData : choice))
-        : [...responseOptions, choiceFormData]
+        ? responseOptions.map((choice, i) => (i === editingChoiceIndex ? saved : choice))
+        : [...responseOptions, saved]
     );
     closeChoiceEditor();
   };
 
   const handleDeleteChoice = (index: number) => {
     setResponseOptions(responseOptions.filter((_, i) => i !== index));
+    if (editingChoiceIndex === null) return;
     if (editingChoiceIndex === index) closeChoiceEditor();
+    // The choice being edited moved up one place
+    else if (index < editingChoiceIndex) setEditingChoiceIndex(editingChoiceIndex - 1);
   };
 
   return {
@@ -269,15 +275,18 @@ export function useDiplomaticScenariosAdmin() {
     handleBulkDeactivate: () => setSelectedStatus("expired", "deactivate", "Deactivated"),
 
     isAddDialogOpen,
-    setIsAddDialogOpen,
+    handleAdd: () => {
+      resetForm();
+      setIsAddDialogOpen(true);
+    },
     editingScenario,
     activeTab,
     setActiveTab,
     handleCloseDialog,
 
     editingChoiceIndex,
-    choiceFormData,
-    setChoiceFormData,
+    choiceDraft,
+    setChoiceDraft,
     handleAddChoice,
     handleEditChoice,
     handleSaveChoice,

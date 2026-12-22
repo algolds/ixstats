@@ -97,7 +97,7 @@ export function ManufacturerFormDialog({
                 })
               }
               placeholder="e.g., 1995"
-              min="1800"
+              min="1000"
               max="2100"
             />
           </div>

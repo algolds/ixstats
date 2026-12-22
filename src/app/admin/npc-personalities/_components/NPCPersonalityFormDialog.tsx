@@ -184,7 +184,7 @@ export function NPCPersonalityFormDialog({
                     <Slider
                       value={[val]}
                       onValueChange={([newVal]) =>
-                        updateTrait(key as keyof PersonalityFormData["traits"], newVal || 50)
+                        updateTrait(key as keyof PersonalityFormData["traits"], newVal ?? val)
                       }
                       min={0}
                       max={100}

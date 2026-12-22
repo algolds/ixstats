@@ -91,12 +91,12 @@ const SWITCHES = [
   {
     key: "autoUpdate",
     label: "Auto calculations",
-    hint: "Enable automatic economic calculations",
+    hint: "Recalculate every nation on a schedule. Force recalculation works either way.",
   },
   {
     key: "botSyncEnabled",
     label: "Discord bot sync",
-    hint: "Enable time synchronization with Discord bot",
+    hint: "Follow time changes the Discord bot sends. Sync from bot works either way.",
   },
 ] as const;
 

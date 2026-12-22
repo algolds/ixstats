@@ -294,14 +294,20 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
       const { refreshStoredInternalStability } = await import("~/lib/statecraft/stability-store");
       const { db } = await import("~/server/db");
       const { ActivityHooks } = await import("~/lib/activity/hooks");
-      return async () => ({
-        ...(await runStatProgression({
-          db,
-          onEconomicTierChange: ({ countryId, from, to }) =>
-            ActivityHooks.Economic.onEconomicTierChange(countryId, from, to),
-        })),
-        stability: await refreshStoredInternalStability(db),
-      });
+      const { isSwitchedOn } = await import("~/server/shared/config-kv");
+      return async () => {
+        if (!(await isSwitchedOn(db, "autoUpdate"))) {
+          return { skipped: "Auto calculations are switched off in the platform settings" };
+        }
+        return {
+          ...(await runStatProgression({
+            db,
+            onEconomicTierChange: ({ countryId, from, to }) =>
+              ActivityHooks.Economic.onEconomicTierChange(countryId, from, to),
+          })),
+          stability: await refreshStoredInternalStability(db),
+        };
+      };
     },
   },
   {

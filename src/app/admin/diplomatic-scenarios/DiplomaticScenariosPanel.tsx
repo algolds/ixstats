@@ -65,7 +65,7 @@ export function DiplomaticScenariosPanel() {
             setSearchQuery={admin.setSearchQuery}
             showInactive={admin.showInactive}
             setShowInactive={admin.setShowInactive}
-            onOpenAddDialog={() => admin.setIsAddDialogOpen(true)}
+            onOpenAddDialog={admin.handleAdd}
           />
 
           <DiplomaticScenarioBulkActions

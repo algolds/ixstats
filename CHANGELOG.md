@@ -27,6 +27,17 @@ capability integer. Each release entry below lists which components advanced and
 - **Dependencies:** security updates for `ws`, `engine.io`, `dompurify`, `mysql2`, `cross-spawn` and `glob`.
 - **Deploy:** the lore canon tier and physical map version SQL run in the deploy; steps in [release-1.5.9-maps-lore.md](docs/history/operations/release-1.5.9-maps-lore.md).
 
+### Admin controls that did nothing or saved the wrong thing
+
+- **Vault and Onoma settings:** the forms wait for the live values. If those can't be read they say so, instead of offering defaults that a save would store.
+- **NPC personalities:** editing or copying keeps the traits, and the archetype and the active switch are saved.
+- **Diplomatic scenarios:** changing a scenario's countries is saved (both must be in one realm). Deleting a choice while editing another no longer overwrites the wrong one, and invalid JSON stops the save instead of being dropped.
+- **Map style editor:** it opens the live style, **Save to maps** puts colours, opacity, sizes and zoom ranges on every map, and **Restore built-in** undoes them. Only the differences are stored, so later changes to the built-in style still reach the maps. A style saved by the old editor is ignored.
+- **Platform settings:** "Auto calculations" now stops the scheduled recalculation and "Discord bot sync" now stops the bot's own time changes. **Check that both are on before deploying**, because until now an "off" had no effect.
+- **Discord bot:** "Sync Epoch" set game time to today's real date and restarted the growth baseline of every Ixnay nation. It is now **Sync to Bot**, which gives the bot the site's clock and touches no nation.
+- **Manufacturers:** the founding year and description are saved (two new empty columns, added by the deploy itself), equipment counts are right, and "Showing All" includes inactive ones.
+- **Alert rules:** emptying a limit removes it from the rule.
+
 ### Smaller codebase
 
 - Removed code, endpoints, archived scripts, old documents and large files that nothing used. No player feature changes.

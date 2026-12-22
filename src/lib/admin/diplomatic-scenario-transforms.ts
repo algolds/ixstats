@@ -85,6 +85,42 @@ export interface ChoiceFormData {
   predictedOutcomes: Record<string, any>;
 }
 
+/** A choice while it is edited: its two JSON fields are text until they are saved. */
+export type ChoiceDraft = Omit<ChoiceFormData, "effects" | "predictedOutcomes"> & {
+  effectsJson: string;
+  outcomesJson: string;
+};
+
+export function choiceToDraft({
+  effects,
+  predictedOutcomes,
+  ...rest
+}: ChoiceFormData): ChoiceDraft {
+  return {
+    ...rest,
+    effectsJson: JSON.stringify(effects ?? {}, null, 2),
+    outcomesJson: JSON.stringify(predictedOutcomes ?? {}, null, 2),
+  };
+}
+
+function parseJsonObject(text: string): Record<string, any> | null {
+  if (!text.trim()) return {};
+  try {
+    const value = JSON.parse(text);
+    return typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The choice to store, or null when either JSON field does not hold a JSON object. */
+export function draftToChoice(draft: ChoiceDraft): ChoiceFormData | null {
+  const { effectsJson, outcomesJson, ...rest } = draft;
+  const effects = parseJsonObject(effectsJson);
+  const predictedOutcomes = parseJsonObject(outcomesJson);
+  return effects && predictedOutcomes ? { ...rest, effects, predictedOutcomes } : null;
+}
+
 export function defaultScenarioFormData(): ScenarioFormData {
   return {
     type: "diplomatic_incident",
@@ -129,6 +165,8 @@ export function scenarioPayload(formData: ScenarioFormData, responseOptions: Cho
     type: formData.type,
     title: formData.title,
     narrative: formData.narrative,
+    country1Id: formData.country1Id,
+    country2Id: formData.country2Id,
     relationshipState: formData.relationshipState,
     relationshipStrength: formData.relationshipStrength,
     responseOptions,

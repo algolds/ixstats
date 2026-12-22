@@ -36,7 +36,6 @@ import {
 import {
   parseSpecialties,
   type Manufacturer,
-  type ManufacturerWithCount,
   type SortField,
   type SortDirection,
 } from "~/lib/military/manufacturer-utils";
@@ -94,7 +93,7 @@ interface ManufacturersTabProps {
   setShowInactiveManufacturers: (value: boolean) => void;
   countries: string[];
   normalizedManufacturers: Manufacturer[];
-  filteredManufacturers: ManufacturerWithCount[];
+  filteredManufacturers: Manufacturer[];
   manufacturersLoading: boolean;
   onAddManufacturer: () => void;
   handleSort: (field: SortField) => void;
@@ -233,7 +232,6 @@ export function ManufacturersTab({
             <TableBody>
               {filteredManufacturers.map((manufacturer) => {
                 const specialties = parseSpecialties(manufacturer.specialty ?? null);
-                const equipmentCount = manufacturer.equipmentCount ?? 0;
 
                 return (
                   <TableRow key={manufacturer.id}>
@@ -270,7 +268,7 @@ export function ManufacturersTab({
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Package className="text-label-secondary h-3 w-3" />
-                        <span className="text-body font-medium">{equipmentCount}</span>
+                        <span className="text-body font-medium">{manufacturer.equipmentCount}</span>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -329,7 +327,7 @@ export function ManufacturersTab({
         </div>
         <div className="bg-surface border-separator rounded-control border p-4">
           <div className="text-label text-title-1">
-            {normalizedManufacturers.reduce((sum, m) => sum + (m.equipment?.length ?? 0), 0)}
+            {normalizedManufacturers.reduce((sum, m) => sum + m.equipmentCount, 0)}
           </div>
           <div className="text-label-secondary text-body">Total equipment</div>
         </div>

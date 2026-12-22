@@ -168,6 +168,7 @@ The bot pushes its clock to one web process (`/api/ixtime/sync-from-bot`, the ad
 Restricted to `admin`, `owner`, or `staff` roles:
 - `api.admin.bot.getBotStatus`: Returns aggregated bot health, latency, time state, guild count, and uptime.
 - `api.admin.bot.syncBot`: Triggers immediate master clock synchronization.
+- `api.admin.bot.pushTimeToBot`: Gives the bot this site's clock ("Sync to Bot"); touches no nation.
 - `api.admin.bot.pauseBot` / `resumeBot`: Pauses or unpauses time progression on the Discord bot daemon.
 - `api.admin.bot.clearBotOverrides`: Clears temporary manual overrides on the bot.
 - `api.admin.bot.getBotProcesses`: Inspects PM2 process state for `ixwiki-discord-bot` and `ixstats-ixtwitter`.
@@ -184,7 +185,7 @@ Restricted to `admin`, `owner`, or `staff` roles:
 | `/api/ixtime/health` | `GET` | Public | Health probe returning bot connection status. |
 | `/api/ixtime/set-override` | `POST` | Admin | Sets custom `ixTimeMs` and optional speed multiplier. |
 | `/api/ixtime/set-natural` | `POST` | Admin | Resets multiplier to the canonical era default (`2.0x`). |
-| `/api/ixtime/sync-from-bot` | `POST` | Bot (`Bearer IXTIME_BOT_SECRET`) | Bot-to-server sync push; required secret in production. |
+| `/api/ixtime/sync-from-bot` | `POST` | Bot (`Bearer IXTIME_BOT_SECRET`) | Bot-to-server sync push; required secret in production. Ignored while "Discord bot sync" is off in the platform settings. |
 
 ---
 

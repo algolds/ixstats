@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Card } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -12,11 +11,7 @@ import { RISK_LEVELS } from "~/lib/admin/diplomatic-scenario-transforms";
 import type { DiplomaticScenariosAdmin } from "~/hooks/admin/useDiplomaticScenariosAdmin";
 
 export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAdmin }) {
-  const { responseOptions, choiceFormData, setChoiceFormData, editingChoiceIndex } = admin;
-  const [effectsJson, setEffectsJson] = useState(JSON.stringify(choiceFormData.effects, null, 2));
-  const [outcomesJson, setOutcomesJson] = useState(
-    JSON.stringify(choiceFormData.predictedOutcomes, null, 2)
-  );
+  const { responseOptions, choiceDraft, setChoiceDraft, editingChoiceIndex } = admin;
 
   return (
     <div className="space-y-4">
@@ -103,11 +98,7 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
                       size="sm"
                       variant="ghost"
                       type="button"
-                      onClick={() => {
-                        setEffectsJson(JSON.stringify(choice.effects || {}, null, 2));
-                        setOutcomesJson(JSON.stringify(choice.predictedOutcomes || {}, null, 2));
-                        admin.handleEditChoice(index);
-                      }}
+                      onClick={() => admin.handleEditChoice(index)}
                     >
                       <Pencil className="h-3 w-3" />
                     </Button>
@@ -137,8 +128,8 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
             <div>
               <label className="text-label text-body mb-2 block font-medium">Label *</label>
               <Input
-                value={choiceFormData.label}
-                onChange={(e) => setChoiceFormData((prev) => ({ ...prev, label: e.target.value }))}
+                value={choiceDraft.label}
+                onChange={(e) => setChoiceDraft((prev) => ({ ...prev, label: e.target.value }))}
                 placeholder="e.g., Diplomatic Negotiation"
               />
             </div>
@@ -146,9 +137,9 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
             <div>
               <label className="text-label text-body mb-2 block font-medium">Description *</label>
               <Textarea
-                value={choiceFormData.description}
+                value={choiceDraft.description}
                 onChange={(e) =>
-                  setChoiceFormData((prev) => ({ ...prev, description: e.target.value }))
+                  setChoiceDraft((prev) => ({ ...prev, description: e.target.value }))
                 }
                 placeholder="Detailed description of this choice and its approach..."
                 rows={3}
@@ -161,9 +152,9 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
                   Skill required
                 </label>
                 <Input
-                  value={choiceFormData.skillRequired}
+                  value={choiceDraft.skillRequired}
                   onChange={(e) =>
-                    setChoiceFormData((prev) => ({ ...prev, skillRequired: e.target.value }))
+                    setChoiceDraft((prev) => ({ ...prev, skillRequired: e.target.value }))
                   }
                   placeholder="diplomacy"
                 />
@@ -172,9 +163,9 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
                 <label className="text-label text-body mb-2 block font-medium">Skill level</label>
                 <Input
                   type="number"
-                  value={choiceFormData.skillLevel}
+                  value={choiceDraft.skillLevel}
                   onChange={(e) =>
-                    setChoiceFormData((prev) => ({
+                    setChoiceDraft((prev) => ({
                       ...prev,
                       skillLevel: parseInt(e.target.value) || 0,
                     }))
@@ -186,9 +177,9 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
               <div>
                 <label className="text-label text-body mb-2 block font-medium">Risk level</label>
                 <ValueSelect
-                  value={choiceFormData.riskLevel}
+                  value={choiceDraft.riskLevel}
                   onValueChange={(value) =>
-                    setChoiceFormData((prev) => ({ ...prev, riskLevel: value }))
+                    setChoiceDraft((prev) => ({ ...prev, riskLevel: value }))
                   }
                   options={RISK_LEVELS.map((level) => [level.value, level.label] as const)}
                 />
@@ -198,16 +189,10 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
             <div>
               <label className="text-label text-body mb-2 block font-medium">Effects (JSON)</label>
               <Textarea
-                value={effectsJson}
-                onChange={(e) => {
-                  setEffectsJson(e.target.value);
-                  try {
-                    const parsed = JSON.parse(e.target.value);
-                    setChoiceFormData((prev) => ({ ...prev, effects: parsed }));
-                  } catch {
-                    // Invalid JSON, wait for valid input
-                  }
-                }}
+                value={choiceDraft.effectsJson}
+                onChange={(e) =>
+                  setChoiceDraft((prev) => ({ ...prev, effectsJson: e.target.value }))
+                }
                 placeholder='{"relationshipChange": 10, "culturalImpact": 5}'
                 rows={3}
                 className="md:text-footnote font-mono"
@@ -219,16 +204,10 @@ export function DiplomaticChoiceEditor({ admin }: { admin: DiplomaticScenariosAd
                 Predicted Outcomes (JSON)
               </label>
               <Textarea
-                value={outcomesJson}
-                onChange={(e) => {
-                  setOutcomesJson(e.target.value);
-                  try {
-                    const parsed = JSON.parse(e.target.value);
-                    setChoiceFormData((prev) => ({ ...prev, predictedOutcomes: parsed }));
-                  } catch {
-                    // Invalid JSON, wait for valid input
-                  }
-                }}
+                value={choiceDraft.outcomesJson}
+                onChange={(e) =>
+                  setChoiceDraft((prev) => ({ ...prev, outcomesJson: e.target.value }))
+                }
                 placeholder='{"shortTerm": "Improved relations", "longTerm": "Trade agreement signed"}'
                 rows={3}
                 className="md:text-footnote font-mono"

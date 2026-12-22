@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { api } from "~/trpc/react";
+import React, { useState } from "react";
+import { api, type RouterOutputs } from "~/trpc/react";
 import { useNotify } from "~/hooks/useNotify";
 import { Card, CardHeader, CardTitle, CardContent } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
@@ -11,20 +11,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { Switch } from "~/components/ui/switch";
 import { SystemRestart as Loader2 } from "iconoir-react";
 
-const DEFAULT_CONFIG = {
-  activeDailyCap: 100,
-  socialDailyCap: 50,
-  xpPerLevel: 1000,
-  premiumMultiplier: 1,
-  isEarningEnabled: true,
-  isTradingEnabled: true,
-  isAuctionsEnabled: true,
-  isStoreEnabled: true,
-  isPacksEnabled: true,
-  isMaintenanceMode: false,
-  exemptStaffFromLimit: true,
-  isExchangeEnabled: true,
-};
+type VaultConfig = RouterOutputs["vault"]["adminGetVaultConfig"];
 
 /** `className` leaves room for the unit shown inside the input. */
 const NUMBER_FIELDS = [
@@ -105,31 +92,29 @@ const SWITCH_FIELDS = [
   },
 ] as const;
 
+/** The Vault's live settings. No form until they have loaded, so a save can never put a default over them. */
 export function VaultSystemConfig() {
   const notify = useNotify();
-
-  // tRPC Queries & Mutations
-  const { data: vaultConfig, isLoading: isConfigLoading } =
-    api.vault.adminGetVaultConfig.useQuery();
-
-  const [configForm, setConfigForm] = useState(DEFAULT_CONFIG);
-
-  useEffect(() => {
-    if (vaultConfig) setConfigForm(vaultConfig);
-  }, [vaultConfig]);
+  const utils = api.useUtils();
+  const { data: saved, error } = api.vault.adminGetVaultConfig.useQuery();
+  // Only the settings changed here
+  const [draft, setDraft] = useState<Partial<VaultConfig>>({});
+  const configForm = saved && { ...saved, ...draft };
 
   const saveConfigMutation = api.vault.adminSaveVaultConfig.useMutation({
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
+      await utils.vault.adminGetVaultConfig.invalidate();
+      setDraft({});
       notify.success("Success", data.message || "Vault configuration saved");
     },
-    onError: (error) => {
-      notify.error("Error", error.message || "Failed to save vault configuration");
+    onError: (e) => {
+      notify.error("Error", e.message || "Failed to save vault configuration");
     },
   });
 
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();
-    saveConfigMutation.mutate(configForm);
+    if (configForm) saveConfigMutation.mutate(configForm);
   };
 
   return (
@@ -144,7 +129,11 @@ export function VaultSystemConfig() {
           </div>
         </CardHeader>
         <CardContent>
-          {isConfigLoading ? (
+          {error && !configForm ? (
+            <p className="text-label-secondary text-footnote">
+              Vault settings could not be loaded: {error.message}
+            </p>
+          ) : !configForm ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[...Array(4)].map((_, i) => (
                 <Skeleton key={i} className="rounded-control h-20 w-full" />
@@ -165,7 +154,7 @@ export function VaultSystemConfig() {
                         {...f.limits}
                         value={configForm[f.key]}
                         onChange={(e) =>
-                          setConfigForm((form) => ({ ...form, [f.key]: Number(e.target.value) }))
+                          setDraft((prev) => ({ ...prev, [f.key]: Number(e.target.value) }))
                         }
                         className={`${f.className} font-mono`}
                       />
@@ -196,9 +185,7 @@ export function VaultSystemConfig() {
                       </div>
                       <Switch
                         checked={configForm[f.key]}
-                        onCheckedChange={(val) =>
-                          setConfigForm((form) => ({ ...form, [f.key]: val }))
-                        }
+                        onCheckedChange={(val) => setDraft((prev) => ({ ...prev, [f.key]: val }))}
                       />
                     </div>
                   ))}

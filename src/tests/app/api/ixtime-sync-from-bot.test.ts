@@ -15,6 +15,7 @@ import { IXTIME_CLOCK_CONFIG_KEY } from "~/lib/ixtime/shared-clock";
 import { db } from "~/server/db";
 
 const mockUpsert = db.systemConfig.upsert as jest.Mock;
+const mockFindUnique = db.systemConfig.findUnique as jest.Mock;
 
 afterEach(() => {
   IxTime.loadClockState({ timeOverride: null, timeOverrideSetAt: null, multiplierOverride: null });
@@ -39,4 +40,19 @@ it("persists the clock the bot pushed", async () => {
     timeOverride: ixTimeMs,
     multiplierOverride: 0,
   });
+});
+
+it("ignores the bot's clock while Discord bot sync is switched off", async () => {
+  const before = IxTime.getClockState();
+  mockUpsert.mockClear();
+  mockFindUnique.mockResolvedValueOnce({ value: "false" });
+  const res = await POST(
+    new Request("http://localhost/api/ixtime/sync-from-bot", {
+      method: "POST",
+      body: JSON.stringify({ ixTimeMs: Date.UTC(2050, 0, 1), multiplier: 0 }),
+    })
+  );
+  expect(await res.json()).toMatchObject({ success: false });
+  expect(mockUpsert).not.toHaveBeenCalled();
+  expect(IxTime.getClockState()).toEqual(before);
 });

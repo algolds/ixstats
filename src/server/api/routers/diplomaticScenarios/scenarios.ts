@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
 import { adminAuditTrail } from "~/server/shared/admin-audit";
 import { assertRealmsMatch } from "~/server/shared/same-realm-guard";
@@ -12,6 +13,19 @@ const { auditSuccess, auditedMutation } = adminAuditTrail(
   "DIPLOMATIC_SCENARIOS",
   "DiplomaticScenarios"
 );
+
+/** A scenario's two nations: both must exist, in one realm. */
+async function scenarioCountries(db: PrismaClient, country1Id: string, country2Id: string) {
+  const [country1, country2] = await Promise.all([
+    db.country.findUnique({ where: { id: country1Id } }),
+    db.country.findUnique({ where: { id: country2Id } }),
+  ]);
+  if (!country1 || !country2) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "One or both countries not found" });
+  }
+  assertRealmsMatch(country1.realmId, country2.realmId);
+  return [country1, country2] as const;
+}
 
 /**
  * Diplomatic Scenarios Router
@@ -238,19 +252,11 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
           passThroughTrpc: true,
         },
         async () => {
-          // Verify countries exist
-          const [country1, country2] = await Promise.all([
-            ctx.db.country.findUnique({ where: { id: input.country1Id } }),
-            ctx.db.country.findUnique({ where: { id: input.country2Id } }),
-          ]);
-
-          if (!country1 || !country2) {
-            throw new TRPCError({
-              code: "BAD_REQUEST",
-              message: "One or both countries not found",
-            });
-          }
-          assertRealmsMatch(country1.realmId, country2.realmId);
+          const [country1, country2] = await scenarioCountries(
+            ctx.db,
+            input.country1Id,
+            input.country2Id
+          );
 
           const scenario = await ctx.db.culturalScenario.create({
             data: {
@@ -307,6 +313,8 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
         type: z.string().optional(),
         title: z.string().min(1).max(500).optional(),
         narrative: z.string().optional(),
+        country1Id: z.string().cuid().optional(),
+        country2Id: z.string().cuid().optional(),
         relationshipState: z.string().optional(),
         relationshipStrength: z.number().min(0).max(100).optional(),
         responseOptions: z.array(z.any()).optional(),
@@ -340,7 +348,18 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
             });
           }
 
-          const updateData: any = {};
+          const updateData: Prisma.CulturalScenarioUncheckedUpdateInput = {};
+          const country1Id = input.country1Id ?? existing.country1Id;
+          const country2Id = input.country2Id ?? existing.country2Id;
+          if (country1Id !== existing.country1Id || country2Id !== existing.country2Id) {
+            const [country1, country2] = await scenarioCountries(ctx.db, country1Id, country2Id);
+            Object.assign(updateData, {
+              country1Id,
+              country2Id,
+              country1Name: country1.name,
+              country2Name: country2.name,
+            });
+          }
           if (input.type !== undefined) updateData.type = input.type;
           if (input.title !== undefined) updateData.title = input.title;
           if (input.narrative !== undefined) updateData.narrative = input.narrative;

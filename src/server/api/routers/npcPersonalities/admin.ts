@@ -60,6 +60,7 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
         eventModifiers: z.record(z.string(), z.any()),
         historicalBasis: z.string().optional(),
         historicalContext: z.string().optional(),
+        isActive: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -98,6 +99,8 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
       z.object({
         id: z.string(),
         name: z.string().optional(),
+        archetype: archetypeEnum.optional(),
+        isActive: z.boolean().optional(),
         traits: traitSchema.partial().optional(),
         traitDescriptions: z.record(z.string(), z.string()).optional(),
         culturalProfile: z

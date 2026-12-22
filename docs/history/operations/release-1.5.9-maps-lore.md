@@ -21,8 +21,11 @@ There are no new environment variables.
      scenarios; component change log; intelligence items, briefings and recommendations; vitality snapshots). The backup
      the deploy takes first is the only copy, so check that it finished.
 
-   The map history, draft and checkpoint tables and the wild rivers and lakes come from the additive step and the push;
+   The map history, draft and checkpoint tables, the manufacturer `founded` and `description` columns and the wild rivers and lakes come from the additive step and the push;
    the `prisma/manual-migrations/2026-12-*` files are the same changes for developer databases and are not needed.
+
+4. **Two switches.** In `/admin/platform`, check that "Auto calculations" and "Discord bot sync" are on. Until this
+   release they did nothing; from now on, "off" stops the scheduled recalculation and the bot's time changes.
 
 ## After the deploy, in this order
 

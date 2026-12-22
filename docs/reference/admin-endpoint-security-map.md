@@ -15,11 +15,12 @@ Covers the `admin.*` tRPC namespace: `src/server/api/routers/admin/*.ts`, merged
 │              getCalculationLogs, syncEpochWithData,│
 │              forceRecalculation, getSystemLogs,    │
 │              clearSystemLogs                       │
-│  bot.ts:     getBotStatus, syncBot, pauseBot,      │
-│              resumeBot, clearBotOverrides,         │
-│              getBotProcesses, controlBotProcess,   │
-│              getBotProcessLogs, getBotCommands,    │
-│              getBotRoles, simulateBotCommand       │
+│  bot.ts:     getBotStatus, syncBot, pushTimeToBot, │
+│              pauseBot, resumeBot,                  │
+│              clearBotOverrides, getBotProcesses,   │
+│              controlBotProcess, getBotProcessLogs, │
+│              getBotCommands, getBotRoles,          │
+│              simulateBotCommand                    │
 │  users.ts:   listUsersWithCountries,               │
 │              listCountriesWithUsers,               │
 │              assignUserToCountry,                  │

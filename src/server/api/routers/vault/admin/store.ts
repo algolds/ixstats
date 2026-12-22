@@ -3,16 +3,14 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { LORE_TOKEN_ITEM_IDS } from "~/lib/vault/lore-token-refunds";
-import { getVaultConfig, invalidateVaultConfigCache } from "~/lib/vault/vault-service";
+import { invalidateVaultConfigCache, readVaultConfig } from "~/lib/vault/vault-perks";
 
 const WITHDRAWN_ITEM_MESSAGE = "This item was withdrawn and cannot be put back on sale.";
 
 export const vaultAdminStoreRouter = createTRPCRouter({
-  /**
-   * Get list of purchased items for current user (profile customization, upgrades, etc.)
-   */
+  /** The live settings, read fresh; an error when they cannot be read. */
   adminGetVaultConfig: adminProcedure.query(async ({ ctx }) => {
-    return getVaultConfig(ctx.db);
+    return readVaultConfig(ctx.db);
   }),
 
   // Save vault configuration

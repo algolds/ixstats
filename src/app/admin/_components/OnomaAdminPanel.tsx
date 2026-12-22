@@ -101,8 +101,7 @@ export function OnomaAdminPanel() {
   const utils = api.useUtils();
 
   // Kokoro configuration queries/mutations
-  const { data: kokoroData, isLoading: isLoadingKokoro } =
-    api.onoma.getKokoroAdminConfig.useQuery();
+  const { data: kokoroData, error: kokoroError } = api.onoma.getKokoroAdminConfig.useQuery();
   const { data: healthData, refetch: refetchHealth } = api.onoma.getEngineHealth.useQuery(
     undefined,
     {
@@ -237,8 +236,13 @@ export function OnomaAdminPanel() {
         subtitle="Kokoro voice synthesis, phonetic translation rules and per-culture voices."
       />
 
-      {isLoadingKokoro ? (
-        <p className="text-label-secondary text-footnote">Loading configuration…</p>
+      {/* No form until the saved settings have loaded: a save would put these defaults over them */}
+      {!kokoroData ? (
+        <p className="text-label-secondary text-footnote">
+          {kokoroError
+            ? `Voice settings could not be loaded: ${kokoroError.message}`
+            : "Loading configuration…"}
+        </p>
       ) : (
         <Card className="space-y-4 p-5">
           <div className="border-separator border-b pb-3">

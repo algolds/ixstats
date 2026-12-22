@@ -158,14 +158,16 @@ model MilitaryEquipmentCatalog {
 }
 
 model DefenseManufacturer {
-  id        String   @id @default(cuid())
-  key       String   @unique
-  name      String
-  country   String
-  specialty String
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  country     String
+  specialty   String
+  founded     Int?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([country])
   @@index([isActive])
