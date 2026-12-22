@@ -516,12 +516,16 @@ export const MAP_SYMBOL_FONTS =
       };
 
 import { getMapStyle } from "~/lib/map-styles/registry";
+import { applyStyleEdits, currentStyleEdits } from "~/lib/map-styles/style-edits";
 
-/** Build the base MapLibre style */
+/** Build the base MapLibre style: the built-in one with the admin's edits */
 export function buildBaseStyle(
   projectionMode: ProjectionMode = "dynamic"
 ): Record<string, unknown> {
-  const base = getMapStyle(getMapGlyphsUrl(), MAP_SYMBOL_FONTS);
+  const base: Record<string, unknown> = applyStyleEdits(
+    getMapStyle(getMapGlyphsUrl(), MAP_SYMBOL_FONTS),
+    currentStyleEdits()
+  );
   // The style-level projection wins over the constructor option and survives
   // setStyle(), so it must reflect the requested mode — otherwise a forced-flat
   // editor map snaps back to the globe on every style apply.

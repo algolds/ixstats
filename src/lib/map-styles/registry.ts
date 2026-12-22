@@ -1,4 +1,5 @@
 import standardStyleTemplate from "./standard.json";
+import type { EditableStyle } from "./style-edits";
 
 interface FontConfig {
   regular: string[];
@@ -28,8 +29,8 @@ function resolveStylePlaceholders(obj: any, glyphsUrl: string, fonts: FontConfig
   return obj;
 }
 
-/** Resolves the map's MapLibre Style Specification object. */
-export function getMapStyle(glyphsUrl: string, fonts: FontConfig): Record<string, unknown> {
+/** Resolves the built-in map style: a MapLibre Style Specification object. */
+export function getMapStyle(glyphsUrl: string, fonts: FontConfig): EditableStyle {
   // Deep clone and resolve placeholders
   const style = JSON.parse(JSON.stringify(standardStyleTemplate));
   style.glyphs = glyphsUrl;

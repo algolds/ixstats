@@ -17,6 +17,7 @@ import {
 } from "~/lib/maps/map-config";
 import type { TileSource } from "~/lib/maps/decorative-tiles";
 import type { OceanLabelFeature } from "~/lib/maps/ocean-labels";
+import { editedStyle } from "~/lib/map-styles/style-edits";
 import type { MapStyleFont, RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import { applySmoothProjection } from "../utils/projectionTransition";
 import { useDecorativeTiles } from "./useDecorativeTiles";
@@ -139,29 +140,47 @@ export function applyRealmMapStyle(
     map.setPaintProperty(
       "ocean-background",
       "background-color",
-      palette?.ocean ?? STYLE_DEFAULTS.ocean
+      palette?.ocean ??
+        editedStyle("ocean-background", "paint", "background-color", STYLE_DEFAULTS.ocean)
     );
   }
   if (map.getLayer("fill-background")) {
-    map.setPaintProperty("fill-background", "fill-color", palette?.land ?? STYLE_DEFAULTS.land);
+    map.setPaintProperty(
+      "fill-background",
+      "fill-color",
+      palette?.land ?? editedStyle("fill-background", "paint", "fill-color", STYLE_DEFAULTS.land)
+    );
   }
   if (map.getLayer("fill-political")) {
-    applyPoliticalBaseFill(map, [
+    const nationFill = (fallback: string): ExpressionSpecification => [
       "coalesce",
       ["get", "_fillColor"],
-      palette?.defaultNationFill ?? STYLE_DEFAULTS.defaultNationFill,
-    ]);
+      fallback,
+    ];
+    applyPoliticalBaseFill(
+      map,
+      palette?.defaultNationFill
+        ? nationFill(palette.defaultNationFill)
+        : editedStyle(
+            "fill-political",
+            "paint",
+            "fill-color",
+            nationFill(STYLE_DEFAULTS.defaultNationFill)
+          )
+    );
   }
   if (map.getLayer("stroke-political")) {
     map.setPaintProperty(
       "stroke-political",
       "line-color",
-      palette?.border ?? STYLE_DEFAULTS.border
+      palette?.border ??
+        editedStyle("stroke-political", "paint", "line-color", STYLE_DEFAULTS.border)
     );
     map.setPaintProperty(
       "stroke-political",
       "line-width",
-      palette?.borderWidth ?? STYLE_DEFAULTS.borderWidth
+      palette?.borderWidth ??
+        editedStyle("stroke-political", "paint", "line-width", STYLE_DEFAULTS.borderWidth)
     );
   }
   if (map.getLayer("selected-country-fill")) {
@@ -182,7 +201,8 @@ export function applyRealmMapStyle(
     map.setPaintProperty(
       "country-name-labels",
       "text-color",
-      palette?.labelColor ?? STYLE_DEFAULTS.labelColor
+      palette?.labelColor ??
+        editedStyle("country-name-labels", "paint", "text-color", STYLE_DEFAULTS.labelColor)
     );
     map.setLayoutProperty("country-name-labels", "text-font", fontStack);
   }
@@ -190,12 +210,15 @@ export function applyRealmMapStyle(
     map.setPaintProperty(
       "capitals-label",
       "text-color",
-      palette?.labelColor ?? STYLE_DEFAULTS.capitalLabelColor
+      palette?.labelColor ??
+        editedStyle("capitals-label", "paint", "text-color", STYLE_DEFAULTS.capitalLabelColor)
     );
     map.setLayoutProperty("capitals-label", "text-font", fontStack);
   }
   if (map.getLayer("graticule-lines")) {
-    const showGraticule = activeStyle ? activeStyle.showGrid : true;
+    const showGraticule = activeStyle
+      ? activeStyle.showGrid
+      : editedStyle("graticule-lines", "layout", "visibility", "visible") === "visible";
     map.setLayoutProperty("graticule-lines", "visibility", showGraticule ? "visible" : "none");
   }
 }
@@ -378,12 +401,19 @@ function addFillLayers(
   if (layer.type === "political") addSovereigntyLayers(map, layer, sourceId);
 }
 
-/** Hover highlight on the political fill: over `rest` normally, over nothing when the fill gives way (`clear`). */
-export const politicalFillOpacity = (rest: number, clear: boolean): ExpressionSpecification => [
+/** The opacity the admin's map style gives a layer, else the map's own. */
+const editedOpacity = <T>(
+  layerId: string,
+  property: "fill-opacity" | "line-opacity" | "text-opacity",
+  builtIn: T
+) => editedStyle(layerId, "paint", property, builtIn);
+
+/** Hover highlight on the political fill: over its resting opacity, or over nothing when the fill gives way (`clear`). */
+export const politicalFillOpacity = (clear: boolean): ExpressionSpecification => [
   "case",
   ["boolean", ["feature-state", "hover"], false],
   clear ? 0.35 : 0.6,
-  clear ? 0 : rest,
+  clear ? 0 : editedOpacity("fill-political", "fill-opacity", LAYER_CONFIGS.political.fillOpacity),
 ];
 
 /** How the map is styled: the standard IxWorld look, a realm's art base map, or the Terrain base map. */
@@ -405,26 +435,37 @@ const TERRAIN_REPLACES: ReadonlySet<MapLayerType> = new Set([
  * highlight layer.
  */
 function applyPoliticalVisibility(map: MapLibreMap, isVisible: boolean, look: MapLook) {
-  const config = LAYER_CONFIGS.political;
   const setVisibility = (id: string, visible: boolean) =>
     map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
   if (map.getLayer("fill-political")) {
     map.setPaintProperty(
       "fill-political",
       "fill-opacity",
-      isVisible ? politicalFillOpacity(config.fillOpacity, look !== "standard") : 0
+      isVisible ? politicalFillOpacity(look !== "standard") : 0
     );
   }
   for (const id of ["stroke-political", "sovereignty-border"]) {
     if (map.getLayer(id)) setVisibility(id, isVisible && look !== "art");
   }
   if (map.getLayer("stroke-political"))
-    map.setPaintProperty("stroke-political", "line-opacity", 0.8);
+    map.setPaintProperty(
+      "stroke-political",
+      "line-opacity",
+      editedOpacity("stroke-political", "line-opacity", 0.8)
+    );
   if (map.getLayer("sovereignty-border")) {
-    map.setPaintProperty("sovereignty-border", "line-opacity", 0.7);
+    map.setPaintProperty(
+      "sovereignty-border",
+      "line-opacity",
+      editedOpacity("sovereignty-border", "line-opacity", 0.7)
+    );
   }
   if (map.getLayer("sovereignty-labels")) {
-    map.setPaintProperty("sovereignty-labels", "text-opacity", isVisible ? 1 : 0);
+    map.setPaintProperty(
+      "sovereignty-labels",
+      "text-opacity",
+      isVisible ? editedOpacity("sovereignty-labels", "text-opacity", 1) : 0
+    );
   }
   if (map.getLayer("country-name-labels")) {
     map.setPaintProperty(
@@ -461,16 +502,27 @@ function applyLayerVisibility(
 
     if (map.getLayer(fillLayerId)) {
       if (config.type === "line" && type !== "altitudes") {
-        map.setPaintProperty(fillLayerId, "line-opacity", lineOpacity(type));
+        map.setPaintProperty(
+          fillLayerId,
+          "line-opacity",
+          editedOpacity(fillLayerId, "line-opacity", lineOpacity(type))
+        );
       } else {
-        const opacity = type === "altitudes" && !politicalVisible ? 1 : config.fillOpacity;
+        const opacity =
+          type === "altitudes" && !politicalVisible
+            ? 1
+            : editedOpacity(fillLayerId, "fill-opacity", config.fillOpacity);
         map.setPaintProperty(fillLayerId, "fill-opacity", opacity);
       }
       setVisibility(fillLayerId, isVisible);
     }
 
     if (map.getLayer(strokeLayerId)) {
-      map.setPaintProperty(strokeLayerId, "line-opacity", 0.8);
+      map.setPaintProperty(
+        strokeLayerId,
+        "line-opacity",
+        editedOpacity(strokeLayerId, "line-opacity", 0.8)
+      );
       setVisibility(strokeLayerId, isVisible);
     }
   }

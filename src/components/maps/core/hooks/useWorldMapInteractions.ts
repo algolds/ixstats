@@ -2,7 +2,6 @@ import { useEffect, useCallback, useRef } from "react";
 import type { ExpressionSpecification, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { isWorldDraftShown } from "~/lib/maps/world-draft-layers";
-import { LAYER_CONFIGS } from "~/lib/maps/map-config";
 import type { SelectedCountry, SelectedFeature, HoveredCountry, MapLayerData } from "../IxWorldMap";
 import { politicalFillOpacity, type MapLook } from "./useWorldMapLayers";
 import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
@@ -130,9 +129,7 @@ export function applyGeographyFilter(
   map.setPaintProperty(
     "fill-political",
     "fill-opacity",
-    matches
-      ? ["case", matches, 0.6, 0.08]
-      : politicalFillOpacity(LAYER_CONFIGS.political.fillOpacity, look !== "standard")
+    matches ? ["case", matches, 0.6, 0.08] : politicalFillOpacity(look !== "standard")
   );
   if (map.getLayer("country-name-labels")) {
     map.setPaintProperty(
@@ -289,7 +286,12 @@ export function useWorldMapInteractions({
   // Immediately drop any lingering hover highlight / tooltip when entering an active drawing/border tool.
   useEffect(() => {
     if (!map || !isLoaded || editorInteractionMode !== "drawing") return;
-    clearAllHover(map, hoverRef.current, tooltipPopupRef.current, handlersRef.current.onCountryHover);
+    clearAllHover(
+      map,
+      hoverRef.current,
+      tooltipPopupRef.current,
+      handlersRef.current.onCountryHover
+    );
   }, [map, isLoaded, editorInteractionMode, tooltipPopupRef]);
 
   const handleClick = useCallback(
@@ -390,7 +392,16 @@ export function useWorldMapInteractions({
       canvas.removeEventListener("mouseleave", handleMouseLeave);
       detachGuards();
     };
-  }, [map, isLoaded, handleMouseMove, handleClick, isMeasuring, isPinToolActive, editorInteractionMode, tooltipPopupRef]);
+  }, [
+    map,
+    isLoaded,
+    handleMouseMove,
+    handleClick,
+    isMeasuring,
+    isPinToolActive,
+    editorInteractionMode,
+    tooltipPopupRef,
+  ]);
 
   // Every zoom also ends with a `moveend`, so one listener recomputes the label fade once per
   // gesture (listening to `zoomend` as well pushed the label source twice per zoom).

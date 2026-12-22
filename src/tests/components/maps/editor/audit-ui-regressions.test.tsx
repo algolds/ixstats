@@ -88,18 +88,18 @@ describe("World Editor UI & rendering audit regressions", () => {
     for (const look of ["standard", "terrain", "art"] as const) {
       applyGeographyFilter(fake.map, null, look);
       expect(fake.layers.get("fill-political")?.paint["fill-opacity"]).toEqual(
-        politicalFillOpacity(LAYER_CONFIGS.political.fillOpacity, look !== "standard")
+        politicalFillOpacity(look !== "standard")
       );
     }
 
     // Active geography filter overrides opacity, then clearing restores the exact terrain look opacity
     applyGeographyFilter(fake.map, { type: "continent", value: "Aurelia" }, "terrain");
     expect(fake.layers.get("fill-political")?.paint["fill-opacity"]).not.toEqual(
-      politicalFillOpacity(LAYER_CONFIGS.political.fillOpacity, true)
+      politicalFillOpacity(true)
     );
     applyGeographyFilter(fake.map, null, "terrain");
     expect(fake.layers.get("fill-political")?.paint["fill-opacity"]).toEqual(
-      politicalFillOpacity(LAYER_CONFIGS.political.fillOpacity, true)
+      politicalFillOpacity(true)
     );
   });
 
