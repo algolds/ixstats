@@ -11,6 +11,22 @@ capability integer. Each release entry below lists which components advanced and
 
 ## [Unreleased]
 
+### Fixes from the December audit
+
+- **Auctions:** the buy-now closes once a bid reaches it, so no one can take a card for less than the high bid. Bids are whole credits, and ending a sale locks the seller's vault before the card, like every other sale step.
+- **Vault dividend:** a day with a failed payout, or a run that stopped part way, is settled again the next night, and only the players who missed out are paid.
+- **Cities and peaks:** a city or peak can no longer be attached to another nation's region or change that region's totals.
+- **Map restore and undo:** restoring a checkpoint or undoing an edit keeps newer links between nations and the map, and long histories restore in full.
+- **Map drafts:** a draft left half published by a crash opens again after ten minutes, and only the run that claimed a draft can finish it.
+- **Province imports:** an import is checked against the nation's current border.
+- **Map building at ±180°:** rotating, scaling, merging, cutting and clicking work on nations that cross the seam. A building tool that finds a nation changed since it started stops instead of overwriting the newer edit.
+- **Realm clocks:** two changes sent at once both count, and the weekly limits hold.
+- **Market updates:** live broadcasts no longer carry players' internal ids.
+- **WikiOS reader:** collapsed sections open with Show and Hide, and sortable tables sort from their headers, on IxWiki and sister pages and in live embeds.
+- **Why-chains:** a page with more than 1,000 links into it finds its shortest chain.
+- **Dependencies:** security updates for `ws`, `engine.io`, `dompurify`, `mysql2`, `cross-spawn` and `glob`.
+- **Deploy:** the lore canon tier and physical map version SQL run in the deploy; steps in [release-1.5.9-maps-lore.md](docs/history/operations/release-1.5.9-maps-lore.md).
+
 ## [1.5.9] — 2026-12-04 "Lobster Crosby" (public 1.0.10)
 
 ### 🗺️ IxWorld 6: 7-Slot World Editor Toolbar & Dynamic Inspector + Main Map System Overhaul (IxWorld 6, public 4)

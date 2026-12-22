@@ -331,6 +331,11 @@ prisma
     # Exchange integer cents (plan 446): every ₷ amount column becomes bigint cents, ×100. BEFORE the push, which would
     # retype the same columns with a plain cast (every amount 1/100 of its value). Does nothing once converted.
     bunx prisma db execute --file prisma/migrations/20261109120000_exchange_integer_cents/migration.sql || exit 1
+    # Lore groundwork (docs/systems/lore-canon-tiers.md §6): canon tier tables, the prose flag on wiki links, the
+    # lore.steward permission (granting it is a hand step) and the redirect index. Additive and idempotent.
+    bunx prisma db execute --file prisma/migrations/20261120120000_lore_canon_tiers/migration.sql || exit 1
+    # Map tiles: a realm's physical layers get their own version, starting at its map version. Idempotent.
+    bunx prisma db execute --file prisma/migrations/20261204120000_realm_physical_version/migration.sql || exit 1
 
     # MyCountry fixes and realm time (docs/history/operations/deploy-mycountry-2026-10.md, deploy-realm-time-2026-10.md): the data
     # SQL in the runbooks' order. Realm time drops the legacy security tables and retypes military columns, which db push

@@ -203,6 +203,8 @@ below).
    - IxnayID: `20261103120000_ixnayid_claims`, `bun scripts/identity/convert-wiki-name-claims.ts --apply`,
      `20261103120001_ixnayid_drop_legacy`;
    - `20261104120000_country_lore`, `20261105120000_wikios_conflicts`, `20261105120001_wikios_sync_dead_letters`;
+   - `20261106120000_beta_feedback`, `20261107120000_exchange_phase3`, `20261109120000_exchange_integer_cents`,
+     `20261120120000_lore_canon_tiers`, `20261204120000_realm_physical_version`;
    - the MyCountry and realm-time SQL in their runbooks' order (`h`, `a1`, `a2`, `de`, `f-defense`, `r1`, then `t1`,
      `t3`, `t3b`, `d2a`, `d3`, `d1`, `r3`).
 
@@ -323,7 +325,10 @@ Run anything the release lists, **dry run first**, then `--apply` after reading 
 Redis client may hang on exit with `REDIS_ENABLED=true` (1.5's `backfill-foundation.ts` and `merge-weekly-keys.ts`
 did): run such one-offs with `REDIS_ENABLED=false` in front.
 
-**Next release (IIWiki gate, PR #126 and its follow-up): stored IIWiki flag URLs.**
+**Next release (1.5.9):** [release-1.5.9-maps-lore.md](../history/operations/release-1.5.9-maps-lore.md) lists its steps
+before and after the deploy.
+
+**IIWiki gate (PR #126 and its follow-up): stored IIWiki flag URLs.**
 
 - **What it does:** country flags and arms stored as raw `https://iiwiki.com/...` URLs load straight from iiwiki.com, past the IIWiki switch. This script rewrites them to media-proxy paths. It is idempotent.
 - **Dry run:** `REDIS_ENABLED=false bun scripts/realms/backfill-iiwiki-image-paths.ts`. It prints the database it targets and the rows it would change.
