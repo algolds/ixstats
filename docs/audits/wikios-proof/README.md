@@ -12,7 +12,13 @@ launch hardening spec (Workstream D).
 
 **Reports so far:**
 
-- [2026-10-27, local](2026-10-27-local.md) (commit `528f6b69c`, `latest.json`): passed, on the merge of origin's
+- [2026-12-22, local](2026-12-22-local.md) (commit `f0683ea92`, `latest.json`): passed, after the WikiOS dead-code cuts
+  and classic's move to QuickInstantCommons (picture lookups kept in its database for 30 days). The round trip kept
+  12,706 of 12,706 pages byte-identical, in every namespace. Parity compared a sample of 497 pages at the revision WikiOS
+  holds: 98.8% score 98 or more, the mean is 99.87 and none is below 70 (three `sanitized-css` pages were left out). Five
+  of the six lower pages were WikiOS renders from before the move, with pictures classic could not look up then. A run
+  the same day before the move failed at 78.1%, nearly all of it missing pictures.
+- [2026-10-27, local](2026-10-27-local.md) (commit `528f6b69c`): passed, on the merge of origin's
   pre-production audit (sanitizer hooks v9, which strip `fixed` and `sticky` positioning, and next 16.4.3). The round
   trip kept 12,706 of 12,706 pages byte-identical, in every namespace. Parity compared a sample of 497 pages at the
   revision WikiOS holds: 99.8% of the 495 scored pages score 98 or more, the mean is 99.97 and none is below 70 (two

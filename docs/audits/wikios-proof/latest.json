@@ -1,8 +1,8 @@
 {
   "profile": "local",
-  "generatedAt": "2026-10-27T01:09:24.881Z",
-  "commit": "528f6b69cce12ff3fa5125df7969ed4ebae8a5fd",
-  "treeDigest": "b56e2fb24039055a452deeb8f00232bbdec045fb5014e303aa8d17f307565d5e",
+  "generatedAt": "2026-12-22T07:20:21.752Z",
+  "commit": "f0683ea92e9b83fa0ab24ae2ee64cb794478ba30",
+  "treeDigest": "7db53bfe506950f62a7399ee4bc874a49e7dede285da8e1dffc9bac017599de8",
   "dirty": false,
   "corpus": {
     "roundTripPages": 12706,
@@ -63,7 +63,7 @@
       "name": "parity.pages",
       "passed": true,
       "skipped": null,
-      "measured": "495 answered of 497 requested, 3 left out (497 in the report)",
+      "measured": "497 answered of 497 requested, 3 left out (497 in the report)",
       "threshold": ">= 200 answered or left out, every requested page reported"
     },
     {
@@ -98,14 +98,14 @@
       "name": "parity.atLeast98",
       "passed": true,
       "skipped": null,
-      "measured": "99.8%",
+      "measured": "98.8%",
       "threshold": ">= 97.7% of scored pages"
     },
     {
       "name": "parity.meanScore",
       "passed": true,
       "skipped": null,
-      "measured": "99.97",
+      "measured": "99.87",
       "threshold": ">= 98"
     },
     {
@@ -138,23 +138,23 @@
     },
     {
       "name": "bench.p95.data.totalMs",
-      "passed": false,
+      "passed": true,
       "skipped": "dev server: reference only",
-      "measured": "1098 ms",
+      "measured": "87 ms",
       "threshold": "<= 800 ms"
     },
     {
       "name": "bench.p95.search.totalMs",
       "passed": true,
       "skipped": "dev server: reference only",
-      "measured": "42 ms",
+      "measured": "82 ms",
       "threshold": "<= 500 ms"
     },
     {
       "name": "bench.p95.history.totalMs",
       "passed": true,
       "skipped": "dev server: reference only",
-      "measured": "43 ms",
+      "measured": "72 ms",
       "threshold": "<= 800 ms"
     },
     {
@@ -168,14 +168,14 @@
       "name": "bench.ratio.search.totalMs",
       "passed": true,
       "skipped": "dev server: reference only",
-      "measured": "0.31 (n=50)",
+      "measured": "0.70 (n=50)",
       "threshold": "<= 1"
     },
     {
       "name": "bench.ratio.history.totalMs",
       "passed": true,
       "skipped": "dev server: reference only",
-      "measured": "0.25 (n=50)",
+      "measured": "0.74 (n=50)",
       "threshold": "<= 1"
     }
   ],
