@@ -22,6 +22,8 @@ const CARD_SALE_SOURCES = ["card_sale_auction", "card_sale_buyout", "card_sale_l
 const DIVIDEND_SOURCE = "VAULT_DIVIDEND";
 /** SystemConfig key holding the first day the dividend settled (`yyyy-mm-dd`); no earlier day is ever settled. */
 const DIVIDEND_START_KEY = "vault_dividend_started_on";
+/** SystemConfig key holding the days whose settlement is not finished (comma-separated `yyyy-mm-dd`). */
+const DIVIDEND_OPEN_KEY = "vault_dividend_open_days";
 
 function dayRange(day: string): DayRange {
   const gte = new Date(`${day}T00:00:00.000Z`);
@@ -135,13 +137,13 @@ function effectiveStreak(
   return utcDay(vault.lastLoginDate) >= shiftDay(day, -1) ? vault.loginStreak : 0;
 }
 
-/** Pays one user's dividend: `paid` when a new row was written, `skipped` when it already existed or failed. */
+/** Pays one user's dividend: `paid` when a new row was written, `applied` when it already existed. */
 async function payDividend(
   db: PrismaClient,
   userId: string,
   day: string,
   inputs: DividendInputs
-): Promise<"paid" | "skipped"> {
+): Promise<"paid" | "applied" | "failed"> {
   const { total, lines } = computeDividend(inputs);
   const result = await earnCreditsOnce(db, {
     userId,
@@ -151,15 +153,31 @@ async function payDividend(
     metadata: { day, lines, inputs },
     idempotencyKey: dividendKey(userId, day),
   });
-  if (result.success) return result.alreadyApplied ? "skipped" : "paid";
+  if (result.success) return result.alreadyApplied ? "applied" : "paid";
   console.error(`[VaultDividend] ${userId} ${day}: ${result.message ?? "payout failed"}`);
-  return "skipped";
+  return "failed";
+}
+
+async function readOpenDays(db: PrismaClient): Promise<string[]> {
+  const stored = (await readConfigKeys(db, [DIVIDEND_OPEN_KEY]))[DIVIDEND_OPEN_KEY];
+  return stored ? stored.split(",") : [];
+}
+
+/** Marks `day` as being settled, or as finished; days too old to be settled again are dropped. */
+async function setDayOpen(db: PrismaClient, day: string, open: boolean): Promise<void> {
+  const oldest = shiftDay(day, -(DIVIDEND.MISSED_DAYS + 1));
+  const others = (await readOpenDays(db)).filter((d) => d !== day && d >= oldest);
+  await writeConfigKeys(
+    db,
+    [{ key: DIVIDEND_OPEN_KEY, value: (open ? [...others, day] : others).join(",") }],
+    () => "Vault dividend days whose settlement stopped or had a failed payout; the next run retries them"
+  );
 }
 
 /**
  * Settle one UTC day (`yyyy-mm-dd`): every vault with something to pay gets one itemised, idempotent payout.
- * `skipped` counts payouts already applied and payouts that failed (logged; a day that wrote no row is retried
- * by `settleMissedDividends`). Deck value and the streak are read at settle time, a known ceiling for missed days.
+ * `skipped` counts payouts already applied and payouts that failed (logged). The day stays open from before the first
+ * payout until a run ends with none failed, and `settleMissedDividends` settles an open day again. Deck value and the streak are read at settle time, a known ceiling for missed days.
  */
 export async function settleDividendDay(
   db: PrismaClient,
@@ -176,8 +194,8 @@ export async function settleDividendDay(
     db.myVault.findMany({ select: { userId: true, loginStreak: true, lastLoginDate: true } }),
   ]);
 
-  let paid = 0;
-  let skipped = 0;
+  await setDayOpen(db, day, true);
+  const counts = { paid: 0, applied: 0, failed: 0 };
   for (const vault of vaults) {
     const id = vault.userId;
     const figures = {
@@ -196,17 +214,17 @@ export async function settleDividendDay(
         yieldBoost: await getYieldBoostMultiplier(id, db),
       };
       if (computeDividend(inputs).total <= 0) continue;
-      if ((await payDividend(db, id, day, inputs)) === "paid") paid++;
-      else skipped++;
+      counts[await payDividend(db, id, day, inputs)]++;
     } catch (error) {
       console.error(`[VaultDividend] ${id} ${day}:`, error);
-      skipped++;
+      counts.failed++;
     }
   }
-  return { paid, skipped };
+  if (counts.failed === 0) await setDayOpen(db, day, false);
+  return { paid: counts.paid, skipped: counts.applied + counts.failed };
 }
 
-/** A day is settled once any dividend row for it exists. */
+/** A day has been settled once any dividend row for it exists; `openDays` says whether that run finished. */
 async function isDaySettled(db: PrismaClient, day: string): Promise<boolean> {
   const row = await db.vaultTransaction.findFirst({
     where: {
@@ -250,10 +268,11 @@ export async function settleMissedDividends(
   const start = await readDividendStart(db);
   const days: string[] = [];
   if (!start) return { days };
+  const openDays = await readOpenDays(db);
   const yesterday = shiftDay(utcDay(now), -1);
   for (let back = DIVIDEND.MISSED_DAYS; back >= 1; back--) {
     const day = shiftDay(yesterday, -back);
-    if (day < start || (await isDaySettled(db, day))) continue;
+    if (day < start || (!openDays.includes(day) && (await isDaySettled(db, day)))) continue;
     await settleDividendDay(db, day);
     days.push(day);
   }

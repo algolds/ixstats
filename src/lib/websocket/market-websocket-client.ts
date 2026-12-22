@@ -127,7 +127,6 @@ class MarketWebSocketClient {
     auctionId: string,
     callback: SubscriptionCallback<{
       auctionId: string;
-      winnerId: string;
       finalPrice: number;
     }>
   ): () => void {

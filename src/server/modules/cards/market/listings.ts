@@ -142,6 +142,7 @@ export async function endListingTx(
     data: { status: end === "expired" ? "EXPIRED" : "CANCELLED" },
   });
   if (claimed.count !== 1) return null;
+  await lockVaultsTx(tx, [listing.sellerId]);
   if (listing.ownershipId !== null) {
     await tx.cardOwnership.updateMany({
       where: { id: listing.ownershipId, ownerId: listing.sellerId },

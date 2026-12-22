@@ -57,8 +57,10 @@ jest.mock("~/server/db", () => ({
         store.articles.find((a) => a.title === where.title && a.namespace === 0) ?? null,
       findMany: async ({
         where,
+        take = 1000,
       }: {
         where: { title?: { in: string[] } } & Partial<RedirectWhere>;
+        take?: number;
       }) => {
         const wanted = where.title?.in ?? where.redirectTargetSlug?.in ?? [];
         store.widest = Math.max(store.widest, wanted.length);
@@ -68,16 +70,19 @@ jest.mock("~/server/db", () => ({
           );
         }
         const titles = new Set(wanted);
-        return store.articles.filter(
-          (a) =>
-            a.namespace === where.namespace &&
-            a.redirectTargetSlug !== null &&
-            titles.has(a.redirectTargetSlug)
-        );
+        return store.articles
+          .filter(
+            (a) =>
+              a.namespace === where.namespace &&
+              a.redirectTargetSlug !== null &&
+              titles.has(a.redirectTargetSlug)
+          )
+          .slice(0, take);
       },
     },
     wikiLink: {
-      findMany: async ({ where }: { where: LinkWhere }) => {
+      // `take` as ~/server/db applies it: an unbounded read is cut at 1,000 rows
+      findMany: async ({ where, take = 1000 }: { where: LinkWhere; take?: number }) => {
         store.linkQueries += 1;
         store.widest = Math.max(store.widest, where.targetArticleId.in.length);
         const articles = byId();
@@ -95,7 +100,8 @@ jest.mock("~/server/db", () => ({
           .map((link) => ({
             targetArticleId: link.to,
             sourceArticle: { id: link.from, title: articles.get(link.from)!.title },
-          }));
+          }))
+          .slice(0, take);
       },
     },
   },
@@ -156,6 +162,16 @@ describe("whyChain", () => {
     ]);
     expect(result.isHub).toBe(false);
     expect(result.articleId).toBe("Saffron Cake");
+  });
+
+  it("finds the hub among more than 1,000 links into one page", async () => {
+    page("English language");
+    for (let i = 0; i < 1_200; i += 1) {
+      page(`Page ${i}`);
+      link(`Page ${i}`, "English language");
+    }
+    link("Urcea", "English language");
+    expect(titles(await whyChain("English language"))).toEqual(["Urcea", "English language"]);
   });
 
   it("steps through a redirect to its target (Review Focus 4)", async () => {

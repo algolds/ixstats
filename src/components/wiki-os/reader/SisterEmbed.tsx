@@ -12,10 +12,12 @@
  * Its HTML has no ids and no `data-sister-*` (the sanitizer's embed mode), so nothing inside it is mounted on; its
  * images already carry the base path, and `useHtmlMarkup` adds it only to app links.
  */
+import { useRef } from "react";
 import Link from "next/link";
 import { Card } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useHtmlMarkup } from "~/components/wiki-os/shared/useHtmlMarkup";
+import { useArticleControls } from "./useArticleControls";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { publicArticleUrl, WIKI_SOURCES, wikiReaderPath } from "~/lib/wiki-os/config";
 import { SISTER_EMBED_CLASS } from "~/lib/wiki-os/sister-dom";
@@ -68,9 +70,12 @@ function HtmlEmbed({
   truncated: boolean;
 }) {
   const markup = useHtmlMarkup(html);
+  const htmlRef = useRef<HTMLDivElement>(null);
+  useArticleControls(htmlRef, html, null);
   return (
     <Card variant="well" content="prose" className={`${SISTER_EMBED_CLASS} my-4 space-y-3`}>
       <div
+        ref={htmlRef}
         className={`${CONTAINED} max-h-[48rem] overflow-y-auto`}
         dangerouslySetInnerHTML={markup}
       />

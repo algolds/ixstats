@@ -45,11 +45,12 @@ function refuseUpgrade(socket: Duplex, status: 403 | 503): void {
   socket.destroy();
 }
 
-/** What a browser may see of a broadcast: a bid without the bidder's internal user id. */
-function publicMessage(message: MarketBroadcast): MarketBroadcast {
-  if (message.type !== "bid" || typeof message.data !== "object" || message.data === null) return message;
-  const { bidderId: _bidderId, ...bid } = message.data as Record<string, unknown>;
-  return { type: "bid", data: bid };
+const PRIVATE_IDS = new Set(["bidderId", "currentBidderId", "sellerId", "winnerId"]);
+
+/** What a browser may see of a broadcast: everything but the players' internal user ids. */
+function publicMessage({ type, data }: MarketBroadcast): MarketBroadcast {
+  if (typeof data !== "object" || data === null) return { type, data };
+  return { type, data: Object.fromEntries(Object.entries(data).filter(([key]) => !PRIVATE_IDS.has(key))) };
 }
 
 class MarketWebSocketServerInstance {

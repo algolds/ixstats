@@ -19,9 +19,3 @@ const cardSelect = { id: true, title: true, artwork: true, rarity: true } as con
 export const AUCTION_CARD_INCLUDE = {
   CardOwnership: { omit: INSCRIPTION_OMIT, include: { cards: { select: cardSelect } } },
 } as const;
-
-/** Auction card plus the seller's ids. */
-export const AUCTION_WITH_SELLER_INCLUDE = {
-  ...AUCTION_CARD_INCLUDE,
-  User: { select: { id: true, clerkUserId: true } },
-} as const;

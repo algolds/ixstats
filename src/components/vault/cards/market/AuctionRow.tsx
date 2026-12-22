@@ -122,7 +122,7 @@ export function BidForm({ auction, onBid, onBuyout, busy, verb = "Bid" }: BidFor
       <Button type="submit" size="sm" variant="secondary" disabled={busy || !valid}>
         {verb} {amount.toLocaleString()} IxC
       </Button>
-      {auction.buyoutPrice !== null && (
+      {auction.buyoutPrice !== null && current < auction.buyoutPrice && (
         <Button
           type="button"
           size="sm"

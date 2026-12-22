@@ -28,6 +28,7 @@ import { WikiOSHeader } from "./ArticleHeader";
 import { normalizeAuthorInfo } from "./author-info";
 import { QuickHistoryModal, QuickBacklinksModal } from "./ArticleModals";
 import { ArticleWidgetPortals, useWidgetHtml } from "./ArticleWidgets";
+import { useArticleControls } from "./useArticleControls";
 import { useSisterHash } from "./useSisterHash";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useScrollSpy } from "./useScrollSpy";
@@ -278,30 +279,7 @@ export function ArticleRenderer({
   const tocIds = useMemo(() => toc.map((entry) => entry.id), [toc]);
   useScrollSpy(tocIds, setActiveSectionId);
 
-  // Navbox collapse toggle
-  useEffect(() => {
-    const container = contentRef.current;
-    if (!container) return;
-
-    const handleClick = (e: Event) => {
-      const target = e.target as HTMLElement;
-      const navTitle = target.closest(".navbox-title");
-      if (!navTitle) return;
-      if (target.closest("a")) return;
-
-      e.stopPropagation();
-      e.preventDefault();
-
-      const navbox = navTitle.closest("div.navbox, [role='navigation'].navbox");
-      if (navbox) {
-        navbox.classList.toggle("wikios-navbox-expanded");
-      }
-    };
-
-    container.addEventListener("click", handleClick, true);
-    return () => container.removeEventListener("click", handleClick, true);
-    // oxlint-disable-next-line
-  }, [contentHtml]);
+  useArticleControls(contentRef, processedHtml, processedInfoboxHtml);
 
   const lightboxPortal = useImageLightbox(contentRef);
 

@@ -646,6 +646,24 @@ describe("the realm clock", () => {
       expect(clockOf(row).anchorClockMs).toBe(before + 31 * DAY);
     });
 
+    it("counts one of two jumps sent at once, and keeps a rename sent with a jump", async () => {
+      const { db, row } = makeDb();
+      await caller(FOUNDER, db).startClock(START);
+      const before = clockOf(row).anchorClockMs;
+      const jump = () => caller(FOUNDER, db).jumpClock({ slug: "eurth", days: 30 });
+      const results = await Promise.allSettled([
+        jump(),
+        jump(),
+        caller(FOUNDER, db).updateClock({ slug: "eurth", era: "CE" }),
+      ]);
+      expect(results.map((result) => result.status)).toEqual([
+        "fulfilled",
+        "rejected",
+        "fulfilled",
+      ]);
+      expect(clockOf(row)).toMatchObject({ anchorClockMs: before + 30 * DAY, era: "CE" });
+    });
+
     it("refuses a jump past 5 of the realm's years, backwards, or by an officer", async () => {
       const { db, row } = makeDb();
       await caller(FOUNDER, db).startClock(START);

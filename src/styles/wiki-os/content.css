@@ -1921,6 +1921,29 @@
     position: relative;
   }
 
+  .wikios-article-content .wikitable.sortable th.unsortable {
+    cursor: default;
+  }
+
+  .wikios-article-content .wikios-sort-header {
+    cursor: pointer;
+  }
+
+  .wikios-article-content .wikios-sort-header::after {
+    content: " ↕" / "";
+    opacity: 0.5;
+  }
+
+  .wikios-article-content .wikios-sort-header[aria-sort="ascending"]::after {
+    content: " ↑" / "";
+    opacity: 1;
+  }
+
+  .wikios-article-content .wikios-sort-header[aria-sort="descending"]::after {
+    content: " ↓" / "";
+    opacity: 1;
+  }
+
   .wikios-article-content .wikitable.sortable th:hover {
     background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(99, 102, 241, 0.1));
   }
@@ -2107,6 +2130,15 @@
     display: none;
   }
 
+  /* A table without a caption keeps its first row */
+
+  .wikios-article-content
+    table.mw-collapsible.mw-collapsed:not(.navbox *)
+    > tbody
+    > tr:not(:first-child) {
+    display: none;
+  }
+
   .wikios-article-content .mw-collapsible-toggle {
     float: right;
     font-size: 11px;
@@ -2114,6 +2146,30 @@
     color: var(--wikios-accent);
     cursor: pointer;
     padding: 0 4px;
+  }
+
+  /* Drawn here, not written into the article: its text stays the page's own (collapsible.ts) */
+
+  .wikios-article-content .wikios-collapse-toggle {
+    min-height: 24px;
+    padding: 2px 8px;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  .wikios-article-content .wikios-collapse-toggle::before {
+    content: attr(aria-label);
+  }
+
+  .wikios-article-content .wikios-collapse-toggle:hover {
+    text-decoration: underline;
+  }
+
+  .wikios-article-content .wikios-collapse-toggle:focus-visible,
+  .wikios-article-content .wikios-sort-header:focus-visible {
+    outline: 2px solid var(--wikios-accent);
+    outline-offset: -2px;
   }
 
   /* --- Navbox sub-groups --- */

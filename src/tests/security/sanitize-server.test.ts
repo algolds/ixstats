@@ -344,5 +344,6 @@ describe("sanitizeSvg", () => {
   it("returns null when no svg root remains", () => {
     expect(sanitizeSvg("<script>alert(1)</script>")).toBeNull();
     expect(sanitizeSvg("not an svg")).toBeNull();
+    expect(sanitizeSvg("")).toBeNull();
   });
 });

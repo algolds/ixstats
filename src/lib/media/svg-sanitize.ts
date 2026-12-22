@@ -72,7 +72,7 @@ export function sanitizeSvg(svg: string): string | null {
     FORBID_ATTR: ["onload", "onerror", "onclick", "onmouseover", "onfocus", "onbegin", "onend"],
     RETURN_DOM: true,
   });
-  const root = Array.from(body.childNodes).find(isElement);
+  const root = Array.from(body?.childNodes ?? []).find(isElement);
   if (!root || root.localName !== "svg") return null;
   if (!root.hasAttribute("xmlns")) root.setAttribute("xmlns", SVG_NAMESPACE);
   return serialize(root);

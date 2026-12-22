@@ -57,6 +57,8 @@ async function broadcastMarket(message: MarketBroadcastMessage): Promise<void> {
   }
 }
 
+const badRequest = (message: string) => new TRPCError({ code: "BAD_REQUEST", message });
+
 const broadcastComplete = (auctionId: string, winnerId: string | null, finalPrice: number) =>
   broadcastMarket({ type: "auction_complete", data: { auctionId, winnerId, finalPrice } });
 
@@ -522,17 +524,17 @@ export class AuctionService {
     }
 
     if (auction.status !== "ACTIVE") {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Auction is not active",
-      });
+      throw badRequest("Auction is not active");
     }
 
     if (auction.sellerId === params.userId) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Cannot buy your own auction",
-      });
+      throw badRequest("Cannot buy your own auction");
+    }
+
+    // A bid at the buy-now price withdraws it: the card would otherwise go for less than the high bid held. The claim
+    // below matches the bid read here, so a bid landing meanwhile is caught there.
+    if (auction.currentBid >= auction.buyoutPrice) {
+      throw badRequest("The bidding has reached the buy-now price. Place a bid instead.");
     }
 
     assertCopyOnSale(auction);
@@ -681,6 +683,7 @@ export class AuctionService {
         }
 
         // No bids: the copy goes back to the seller (unless it is gone) with their share of the listing fee
+        await lockVaultsTx(tx, [auction.sellerId]);
         if (auction.cardInstanceId !== null) {
           await tx.cardOwnership.updateMany({
             where: { id: auction.cardInstanceId, ownerId: auction.sellerId },
@@ -742,17 +745,11 @@ export class AuctionService {
     }
 
     if (auction.status !== "ACTIVE") {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Auction is not active",
-      });
+      throw badRequest("Auction is not active");
     }
 
     if (auction.AuctionBid.length > 0) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Cannot cancel auction with bids. Let it expire or wait for buyout.",
-      });
+      throw badRequest("Cannot cancel auction with bids. Let it expire or wait for buyout.");
     }
 
     return auctionCall("Failed to cancel auction", async () => {
@@ -770,6 +767,7 @@ export class AuctionService {
         if (claimed.count !== 1) {
           throw new TRPCError({ code: "CONFLICT", message: "Auction can no longer be cancelled" });
         }
+        await lockVaultsTx(tx, [auction.sellerId]);
 
         // Unlock the seller's copy (unless it is gone)
         if (auction.cardInstanceId !== null) {

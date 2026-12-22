@@ -305,7 +305,7 @@ describe("cards-auction-lifecycle (memory)", () => {
     expect(log[sellerVault]).toEqual({ kind: "vaults", userIds: [w.sam.id] });
     expect(sellerVault).toBeLessThan(copyLock);
     // Every vault-taking step locks its parties at once, in user-id order: each listing the seller, each bid the bidder
-    // and the bidder it outbids, the completion the winner, the seller and the royalty's owner, the buyout the buyer,
+    // and the bidder it outbids, the completion the winner, the seller and the royalty's owner (the seller alone when unsold), the buyout the buyer,
     // the seller, the refunded bidder and the royalty's owner
     const ids = (...players: Player[]) => players.map((p) => p.id).sort();
     expect(log.filter((e) => e.kind === "vaults").map((e) => e.userIds)).toEqual([
@@ -314,6 +314,7 @@ describe("cards-auction-lifecycle (memory)", () => {
       ids(w.ann, w.cy),
       ids(w.cy, w.bob),
       ids(w.bob, w.nia, w.sam),
+      [w.sam.id],
       [w.sam.id],
       [w.sam.id],
       [w.ann.id],
@@ -336,6 +337,35 @@ describe("cards-auction-lifecycle (memory)", () => {
       [w.sam.id, "Your auction ended with no bids", "Aurelia is back in your collection."],
     ]);
     expect(await ledgerOf(db as never, w.sam.id)).toEqual([]);
+  });
+
+  it("withdraws the buy-now once a bid reaches it, so no one takes the card for less than the high bid", async () => {
+    const { auction } = await market(callerContext(db as never, w.sam)).createAuction({
+      cardId: w.copies[0],
+      startingPrice: 100,
+      buyoutPrice: 200,
+      duration: "24h",
+    });
+    await market(callerContext(db as never, w.ann)).placeBid({ auctionId: auction.id, amount: 200 });
+    await expect(
+      market(callerContext(db as never, w.cy)).executeBuyout({ auctionId: auction.id })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await creditsOf(db as never, [w.ann.id, w.cy.id])).toEqual({
+      [w.ann.id]: 800,
+      [w.cy.id]: 1000,
+    });
+    expect((await db.cardAuction.findUnique({ where: { id: auction.id } }))?.status).toBe("ACTIVE");
+  });
+
+  it("refuses a bid of part of a credit", async () => {
+    const { auction } = await market(callerContext(db as never, w.sam)).createAuction({
+      cardId: w.copies[0],
+      startingPrice: 100,
+      duration: "24h",
+    });
+    await expect(
+      market(callerContext(db as never, w.ann)).placeBid({ auctionId: auction.id, amount: 105.5 })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
   it("moves no money for a bid that lost the auction it read", async () => {

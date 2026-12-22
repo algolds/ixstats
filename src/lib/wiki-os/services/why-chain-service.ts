@@ -20,6 +20,11 @@ const MAX_DEPTH = 6;
 /** Ids bound in one query: well inside PostgreSQL's bind-parameter limit. */
 const CHUNK = 2_000;
 const MAX_VISITED = 50_000;
+/**
+ * Rows one query may read, set explicitly because `~/server/db` cuts an unbounded findMany at 1,000: the most linked
+ * page has over 16,000 links into it, and a cut read could lose the shortest chain.
+ */
+const MAX_ROWS = 100_000;
 
 export interface WhyChainResult {
   articleId: string | null;
@@ -130,6 +135,7 @@ async function redirectsInto(frontier: ReadonlyMap<string, string>): Promise<Map
         redirectTargetSlug: { in: titles },
       },
       select: { id: true, redirectTargetSlug: true },
+      take: MAX_ROWS,
     });
     for (const row of rows) {
       const frontierId =
@@ -158,6 +164,7 @@ async function edgesInto(frontier: ReadonlyMap<string, string>): Promise<Edge[]>
         },
       },
       select: { targetArticleId: true, sourceArticle: { select: { id: true, title: true } } },
+      take: MAX_ROWS,
     });
     for (const row of rows) {
       const frontierId =

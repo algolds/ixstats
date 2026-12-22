@@ -142,4 +142,21 @@ describe("the market socket", () => {
     });
     expect((await bid).data).toEqual({ id: "b1", auctionId: "a1", bidderName: "Someone", amount: 5 });
   });
+
+  it("broadcasts a new and a finished auction without the players' internal user ids", async () => {
+    const result = await openMarket();
+    if (!("ws" in result)) throw new Error("market socket refused");
+    const created = nextMessage(result.ws, "auction_created");
+    getMarketWebSocketServer()!.broadcast({
+      type: "auction_created",
+      data: { id: "a1", sellerId: "user_seller", currentBidderId: null, currentBid: 100 },
+    });
+    expect((await created).data).toEqual({ id: "a1", currentBid: 100 });
+    const complete = nextMessage(result.ws, "auction_complete");
+    getMarketWebSocketServer()!.broadcast({
+      type: "auction_complete",
+      data: { auctionId: "a1", winnerId: "user_winner", finalPrice: 120 },
+    });
+    expect((await complete).data).toEqual({ auctionId: "a1", finalPrice: 120 });
+  });
 });

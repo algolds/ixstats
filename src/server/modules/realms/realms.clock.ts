@@ -37,21 +37,22 @@ const IXNAY_SPEED = "Ixnay's clock is IxTime: site staff set its speed in Admin"
 /** "2026-11-01 UTC". */
 const utcDay = (ms: number) => `${new Date(ms).toISOString().slice(0, 10)} UTC`;
 
-async function storedSettings(db: ClockDb, realmId: string): Promise<Prisma.JsonValue | null> {
-  const row = await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } });
-  return row?.settings ?? null;
-}
-
+/**
+ * Saves the clock `next` makes of the realm's stored one, read under the row lock: two changes at once both count, and
+ * the second sees the first's weekly limit. `next` throws to refuse, saving nothing.
+ */
 async function saveClock(
   db: ClockDb,
   realmId: string,
-  clock: RealmClock
+  next: (stored: RealmClock | null) => RealmClock
 ): Promise<{ clock: RealmClock }> {
-  await updateRealmSettings(db, realmId, (settings) =>
-    withRealmClock(settings as Prisma.JsonValue, clock)
-  );
+  let saved: RealmClock | null = null;
+  await updateRealmSettings(db, realmId, (settings) => {
+    saved = next(storedRealmClock(settings as Prisma.JsonValue));
+    return withRealmClock(settings as Prisma.JsonValue, saved);
+  });
   invalidateRealmClock(realmId);
-  return { clock };
+  return { clock: saved! };
 }
 
 /** Founder or site staff: give a realm that lost its clock a new one, continuous with Ixnay's time. */
@@ -62,17 +63,17 @@ export async function startRealmClock(
 ): Promise<{ clock: RealmClock }> {
   const realm = await requireRealmStaff(db, actor, input.slug, "founder");
   if (realm.id === DEFAULT_REALM_ID) throw new RealmRegionError("BAD_REQUEST", IXNAY_SPEED);
-  const settings = await storedSettings(db, realm.id);
-  if (storedRealmClock(settings))
-    throw new RealmRegionError("BAD_REQUEST", "This realm's clock is already running");
-  const clock = createRealmClock({
-    globalNowMs: ixnayClock().now(),
-    realNowMs: Date.now(),
-    startDate: input.startDate,
-    era: input.era,
-    multiplier: input.multiplier,
+  return saveClock(db, realm.id, (stored) => {
+    if (stored)
+      throw new RealmRegionError("BAD_REQUEST", "This realm's clock is already running");
+    return createRealmClock({
+      globalNowMs: ixnayClock().now(),
+      realNowMs: Date.now(),
+      startDate: input.startDate,
+      era: input.era,
+      multiplier: input.multiplier,
+    });
   });
-  return saveClock(db, realm.id, clock);
 }
 
 function applySpeed(clock: RealmClock, multiplier: number, staff: boolean, now: number) {
@@ -82,13 +83,10 @@ function applySpeed(clock: RealmClock, multiplier: number, staff: boolean, now: 
   return withSpeed(clock, multiplier, now);
 }
 
-/** The realm's stored clock, or BAD_REQUEST (Ixnay has none here; a realm that lost its clock is repaired first). */
-async function requireClock(db: ClockDb, realmId: string) {
-  if (realmId === DEFAULT_REALM_ID) throw new RealmRegionError("BAD_REQUEST", IXNAY_SPEED);
-  const settings = await storedSettings(db, realmId);
-  const clock = storedRealmClock(settings);
-  if (!clock) throw new RealmRegionError("BAD_REQUEST", "This realm has no clock: set one first");
-  return { clock };
+/** The stored clock, or BAD_REQUEST: a realm that lost its clock is repaired first. */
+function requireClock(stored: RealmClock | null): RealmClock {
+  if (!stored) throw new RealmRegionError("BAD_REQUEST", "This realm has no clock: set one first");
+  return stored;
 }
 
 /**
@@ -101,14 +99,16 @@ export async function updateRealmClock(
   input: { slug: string; multiplier?: number; era?: string; months?: RealmMonth[] | null }
 ): Promise<{ clock: RealmClock }> {
   const realm = await requireRealmStaff(db, actor, input.slug, "founder");
-  const { clock: current } = await requireClock(db, realm.id);
-  const now = Date.now();
-  let clock = current;
-  if (input.multiplier !== undefined && input.multiplier !== current.multiplier)
-    clock = applySpeed(clock, input.multiplier, isSiteAdmin(actor), now);
-  if (input.era !== undefined) clock = { ...clock, era: input.era.trim() };
-  if (input.months !== undefined) clock = withCalendar(clock, input.months, now);
-  return saveClock(db, realm.id, clock);
+  if (realm.id === DEFAULT_REALM_ID) throw new RealmRegionError("BAD_REQUEST", IXNAY_SPEED);
+  return saveClock(db, realm.id, (stored) => {
+    let clock = requireClock(stored);
+    const now = Date.now();
+    if (input.multiplier !== undefined && input.multiplier !== clock.multiplier)
+      clock = applySpeed(clock, input.multiplier, isSiteAdmin(actor), now);
+    if (input.era !== undefined) clock = { ...clock, era: input.era.trim() };
+    if (input.months !== undefined) clock = withCalendar(clock, input.months, now);
+    return clock;
+  });
 }
 
 function checkJumpLength(days: number, max: number) {
@@ -146,13 +146,15 @@ export async function jumpRealmClock(
     if (!staff) throw new RealmRegionError("FORBIDDEN", "Only site staff move Ixnay's clock");
     return jumpIxnay(db, input.days);
   }
-  const { clock } = await requireClock(db, realm.id);
-  const now = Date.now();
-  checkJumpLength(input.days, maxJumpDays(realmCalendarMs(clock, now), clock.months));
-  const next = nextJumpAt(clock);
-  if (!staff && now < next)
-    throw new RealmRegionError("BAD_REQUEST", `The date can jump again on ${utcDay(next)}`);
-  return saveClock(db, realm.id, withJump(clock, input.days, now));
+  return saveClock(db, realm.id, (stored) => {
+    const clock = requireClock(stored);
+    const now = Date.now();
+    checkJumpLength(input.days, maxJumpDays(realmCalendarMs(clock, now), clock.months));
+    const next = nextJumpAt(clock);
+    if (!staff && now < next)
+      throw new RealmRegionError("BAD_REQUEST", `The date can jump again on ${utcDay(next)}`);
+    return withJump(clock, input.days, now);
+  });
 }
 
 /** Where a context's realm is found: by id, by slug, by a country's realm, or the viewer's active nation's. */

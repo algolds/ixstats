@@ -22,7 +22,7 @@ import { notificationAPI } from "~/lib/notifications/api";
 import { globalCache } from "~/lib/cache";
 import { withAuctionFaces } from "~/lib/cards/hub/market-faces";
 import { INSCRIPTION_OMIT } from "~/lib/cards/inscription";
-import { assertAuthUserId, AUCTION_WITH_SELLER_INCLUDE } from "./_shared";
+import { assertAuthUserId, AUCTION_CARD_INCLUDE } from "./_shared";
 
 /**
  * Card Market Router
@@ -37,7 +37,7 @@ export const cardMarketBidsRouter = createTRPCRouter({
     .input(
       z.object({
         auctionId: z.string().min(1, "Auction ID is required"),
-        amount: z.number().min(1, "Bid amount must be at least 1 IxCredit"),
+        amount: z.number().int().min(1, "Bid amount must be at least 1 IxCredit"),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -142,7 +142,7 @@ export const cardMarketBidsRouter = createTRPCRouter({
           status: "ACTIVE",
           endTime: { gt: new Date() },
         },
-        include: AUCTION_WITH_SELLER_INCLUDE,
+        include: AUCTION_CARD_INCLUDE,
         orderBy: { endTime: "asc" },
       });
 
@@ -205,12 +205,6 @@ export const cardMarketBidsRouter = createTRPCRouter({
                       cardType: true,
                     },
                   },
-                },
-              },
-              User: {
-                select: {
-                  id: true,
-                  clerkUserId: true,
                 },
               },
             },

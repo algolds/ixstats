@@ -380,6 +380,11 @@ async function cancelAuctionTx(
   return refundListingFeeTx(tx, auction, "admin_cancel");
 }
 
+/** A lost deadlock or write conflict rolled the cancel back whole: the admin can try again. */
+function rethrowBusy(error: Error): never {
+  throw vaultsBusyError(error) ?? error;
+}
+
 export async function adminCancelAuction(
   db: PrismaClient,
   actor: CardAdminActor,
@@ -413,7 +418,7 @@ export async function adminCancelAuction(
       target: auction.id,
       details: `Cancelled the auction of seller ${auction.sellerId}: ${bid}, refunded ${fee} IxC of the listing fee to the seller. Reason: ${input.reason}`,
     });
-  });
+  }).catch(rethrowBusy);
   const message = `An admin cancelled an auction: ${input.reason}`;
   await refreshAndNotify(db, auction.sellerId, "Your auction was cancelled", message);
   if (auction.currentBidderId) {
@@ -457,7 +462,7 @@ export async function adminCancelListing(
       target: listing.id,
       details: `Cancelled the listing of ${listing.card.title} #${listing.serialNumber} by seller ${listing.sellerId}: refunded ${refund} IxC of the listing fee to the seller. Reason: ${input.reason}`,
     });
-  });
+  }).catch(rethrowBusy);
   await refreshAndNotify(
     db,
     listing.sellerId,

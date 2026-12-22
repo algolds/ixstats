@@ -134,8 +134,16 @@ function buildDb(): PrismaClient {
             .map(([key, value]) => ({ key, value }))
       ),
       upsert: jest.fn(
-        async ({ where, create }: { where: { key: string }; create: { value: string } }) => {
-          config.set(where.key, config.get(where.key) ?? create.value);
+        async ({
+          where,
+          create,
+          update,
+        }: {
+          where: { key: string };
+          create: { value: string };
+          update: { value: string };
+        }) => {
+          config.set(where.key, config.has(where.key) ? update.value : create.value);
         }
       ),
     },
@@ -431,6 +439,51 @@ describe("settleMissedDividends", () => {
       "2026-10-18",
       "2026-10-19",
     ]);
+  });
+
+  it("settles again a day where one player's payout failed, paying only that player", async () => {
+    config.set(START_KEY, "2026-10-19");
+    vault("u1");
+    vault("u2");
+    deck("u1", 2000);
+    deck("u2", 2000);
+    const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    jest.mocked(earnCreditsOnce).mockRejectedValueOnce(new Error("connection lost"));
+    expect(await settleDividendDay(db, "2026-10-19")).toEqual({ paid: 1, skipped: 1 });
+
+    expect((await settleMissedDividends(db, now)).days).toEqual(["2026-10-19"]);
+    expect(rows.map((r) => r.idempotencyKey).sort()).toEqual([
+      dividendKey("u1", "2026-10-19"),
+      dividendKey("u2", "2026-10-19"),
+    ]);
+    // Everyone is paid: the day is closed
+    expect((await settleMissedDividends(db, now)).days).toEqual([]);
+    error.mockRestore();
+  });
+
+  it("settles again a day whose run stopped part way", async () => {
+    config.set(START_KEY, "2026-10-19");
+    vault("u1");
+    vault("u2");
+    deck("u1", 2000);
+    deck("u2", 2000);
+    // The process dies after the first payout: the run never returns.
+    const pay = jest.mocked(earnCreditsOnce).getMockImplementation()!;
+    let reached = () => undefined as void;
+    const stopped = new Promise<void>((resolve) => (reached = resolve));
+    jest
+      .mocked(earnCreditsOnce)
+      .mockImplementationOnce(pay)
+      .mockImplementationOnce(() => {
+        reached();
+        return new Promise(() => undefined);
+      });
+    void settleDividendDay(db, "2026-10-19");
+    await stopped;
+    expect(rows).toHaveLength(1);
+
+    expect((await settleMissedDividends(db, now)).days).toEqual(["2026-10-19"]);
+    expect(rows).toHaveLength(2);
   });
 
   it("never settles a day before the recorded start", async () => {

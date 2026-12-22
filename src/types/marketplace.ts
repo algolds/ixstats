@@ -10,7 +10,8 @@ export type { CardInstance } from "./cards-display";
 export interface AuctionListing {
   id: string;
   cardInstanceId: string;
-  sellerId: string;
+  /** Server-side only: the market socket does not broadcast it. */
+  sellerId?: string;
   sellerName: string;
   startingPrice: number;
   currentBid: number;
@@ -50,7 +51,6 @@ export type MarketWebSocketMessage =
       type: "auction_complete";
       data: {
         auctionId: string;
-        winnerId: string;
         finalPrice: number;
       };
     }
