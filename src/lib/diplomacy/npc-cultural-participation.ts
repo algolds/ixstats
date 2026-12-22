@@ -165,11 +165,11 @@ export class NPCCulturalParticipation {
   // PRIVATE HELPER METHODS
 
   private static getArchetypeModifiers(
-    archetype: string,
+    archetype: NPCPersonality["archetype"],
     exchangeType: string,
     reasoning: string[]
   ): { participationBonus: number } {
-    const modifiers: Record<string, Record<string, number>> = {
+    const modifiers: Record<NPCPersonality["archetype"], Record<string, number>> = {
       cultural_diplomat: {
         festival: 25,
         exhibition: 20,
@@ -180,7 +180,7 @@ export class NPCCulturalParticipation {
         technology: 10,
         diplomacy: 30,
       },
-      "Peaceful Merchant": {
+      peaceful_merchant: {
         exhibition: 15,
         technology: 20,
         education: 15,
@@ -190,7 +190,7 @@ export class NPCCulturalParticipation {
         arts: 10,
         diplomacy: 12,
       },
-      "Aggressive Expansionist": {
+      aggressive_expansionist: {
         diplomacy: 15,
         technology: 10,
         sports: 15,
@@ -210,7 +210,7 @@ export class NPCCulturalParticipation {
         technology: -10,
         diplomacy: -5,
       },
-      "Pragmatic Realist": {
+      pragmatic_realist: {
         education: 15,
         technology: 20,
         diplomacy: 15,
@@ -220,7 +220,7 @@ export class NPCCulturalParticipation {
         cuisine: 8,
         sports: 10,
       },
-      "Ideological Hardliner": {
+      ideological_hardliner: {
         diplomacy: 10,
         arts: -10,
         exhibition: -5,
@@ -232,12 +232,11 @@ export class NPCCulturalParticipation {
       },
     };
 
-    const archetypeModifiers = modifiers[archetype] || {};
-    const bonus = archetypeModifiers[exchangeType] || 0;
+    const bonus = modifiers[archetype][exchangeType] ?? 0;
 
     if (bonus !== 0) {
       reasoning.push(
-        `${archetype} archetype: ${bonus > 0 ? "+" : ""}${bonus} for ${exchangeType} exchanges`
+        `${archetype.replaceAll("_", " ")} archetype: ${bonus > 0 ? "+" : ""}${bonus} for ${exchangeType} exchanges`
       );
     }
 

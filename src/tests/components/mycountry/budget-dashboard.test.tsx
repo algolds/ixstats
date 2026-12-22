@@ -28,7 +28,11 @@ jest.mock("~/trpc/react", () => {
       }),
       government: {
         getFullByCountryId: { useQuery: () => ({ data: mockData.gov, isSuccess: true }) },
-        getPolicyMaintenance: { useQuery: () => ({ data: { 2043: 1_500_000_000 } }) },
+        getPolicyMaintenance: {
+          useQuery: (_input: object, opts: { enabled: boolean }) => ({
+            data: opts.enabled ? { 2043: 1_500_000_000 } : undefined,
+          }),
+        },
         createStructure: { useMutation: mockMutation("createStructure") },
       },
     },
@@ -115,6 +119,17 @@ describe("the National budget tab", () => {
     openView("Analysis");
     expect(screen.queryByText(/utilization rate|efficiency score/i)).toBeNull();
     expect(document.body.textContent).not.toMatch(/Country Editor/);
+  });
+
+  it("shows no maintenance figure, rather than 0, to a viewer who may not read it", () => {
+    const { totalBudget: _hidden, ...visitorView } = government(10e9);
+    mockData.gov = visitorView;
+    renderInNation(
+      <BudgetManagementDashboard countryId="testland" revenue={foundingRevenue(10e9)} />
+    );
+    expect(screen.getByText("Policy maintenance").parentElement).toHaveTextContent(
+      "Policy maintenance–"
+    );
   });
 
   it("shows the saved tax rates on today's GDP as revenue, not the founding revenue rows", () => {

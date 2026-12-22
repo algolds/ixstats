@@ -1,7 +1,7 @@
 /**
  * Economy drill-down telemetry & Corporate ₷ treasury console:
  * - Report, Budget, Taxes and Trade render read-only telemetry with deep-links into `/mycountry/editor`;
- * - Budget passes the single national revenue figure and `isReadOnly` to `BudgetManagementDashboard`;
+ * - Budget passes the single national revenue figure to `BudgetManagementDashboard`;
  * - Legacy `?tab=` ids open the renamed tabs, and Corporations keeps live B2G tender operations.
  */
 import React from "react";
@@ -24,17 +24,10 @@ jest.mock("next/dynamic", () => ({
   default: () =>
     function DynamicStub(props: {
       revenue?: { total: number | null };
-      isReadOnly?: boolean;
       onDeclareDirective?: unknown;
     }) {
       if (props.revenue) {
-        return (
-          <div
-            data-testid="budget-dashboard"
-            data-revenue={String(props.revenue.total)}
-            data-readonly={String(Boolean(props.isReadOnly))}
-          />
-        );
+        return <div data-testid="budget-dashboard" data-revenue={String(props.revenue.total)} />;
       }
       if ("onDeclareDirective" in props) {
         return <div data-testid="infra-card" data-declare={typeof props.onDeclareDirective} />;
@@ -266,7 +259,6 @@ describe("Economy tabs and editor handoff", () => {
     render(<EconomyDrillDown countryId="c1" />);
     const dashboard = screen.getByTestId("budget-dashboard");
     expect(dashboard.dataset.revenue).toBe(String(3.6e9));
-    expect(dashboard.dataset.readonly).toBe("true");
     expect(within(tile("Tax revenue yield")).getByText("$3.6B / yr")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Configure budget/i })).toHaveAttribute(
       "href",

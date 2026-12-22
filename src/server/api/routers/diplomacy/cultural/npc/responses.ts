@@ -201,7 +201,7 @@ export const diplomaticCulturalNpcResponsesRouter = createTRPCRouter({
               responseMessage: `${participant.countryName} is evaluating this cultural exchange opportunity.`,
               responseTimeline: "short_term" as const,
               personality: {
-                archetype: "Pragmatic Realist",
+                archetype: "pragmatic_realist",
                 culturalOpenness: 60,
                 cooperativeness: 60,
                 assertiveness: 50,

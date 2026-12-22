@@ -362,7 +362,7 @@ function FiscalTab({ country, countryId }: { country: Country; countryId: string
         </div>
       </SheetSection>
 
-      <BudgetManagementDashboard countryId={countryId} revenue={revenue} isReadOnly />
+      <BudgetManagementDashboard countryId={countryId} revenue={revenue} />
     </div>
   );
 }

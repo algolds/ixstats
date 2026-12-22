@@ -199,8 +199,8 @@ function NpcResponseCard({ response }: { response: NPCResponse }) {
       />
       <div className="space-y-2">
         <p className="text-label-secondary text-footnote">
-          <span className="text-label">{response.personality.archetype}</span> ·{" "}
-          {response.responseTimeline} response
+          <span className="text-label">{response.personality.archetype.replaceAll("_", " ")}</span>{" "}
+          · {response.responseTimeline} response
         </p>
         <LevelMeter
           label="Enthusiasm"

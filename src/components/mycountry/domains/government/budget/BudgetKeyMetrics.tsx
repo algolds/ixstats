@@ -9,8 +9,8 @@ import { REVENUE_BASIS_NOTE } from "~/lib/economy/national-revenue";
 interface BudgetKeyMetricsProps {
   budgetSummary: BudgetSummary;
   revenueSummary: RevenueSummary;
-  /** Policy maintenance spent in the year shown: spending within the year, not a debit. */
-  maintenanceSpent: number;
+  /** Policy maintenance spent in the year shown (spending within the year, not a debit); unset until known. */
+  maintenanceSpent: number | undefined;
   formatCurrency: (amount: number) => string;
 }
 
@@ -37,8 +37,10 @@ export function BudgetKeyMetrics({
     },
     {
       label: "Policy maintenance",
-      value: formatNumber(maintenanceSpent),
-      sub: `${shareOf(maintenanceSpent, budgetSummary.totalBudget)}% of the year's budget`,
+      value: maintenanceSpent === undefined ? "–" : formatNumber(maintenanceSpent),
+      sub:
+        maintenanceSpent !== undefined &&
+        `${shareOf(maintenanceSpent, budgetSummary.totalBudget)}% of the year's budget`,
     },
     {
       label: "Revenue",

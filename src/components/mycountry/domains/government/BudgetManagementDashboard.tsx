@@ -44,7 +44,6 @@ interface BudgetManagementDashboardProps {
   countryId?: string;
   /** The nation's one revenue figure (`nationalRevenue`), the same the other Economy tabs show. */
   revenue: NationalRevenue;
-  isReadOnly?: boolean;
 }
 
 /** A stored budget year as the nation's calendar labels it. */
@@ -187,7 +186,6 @@ function BudgetManagementBody({
   yearLabel,
   countryId,
   revenue,
-  isReadOnly = false,
 }: BudgetManagementDashboardProps & { currentYear: number; yearLabel: YearLabel }) {
   const { ownerView, governmentStructure, departments, budgetAllocations, revenueSources } =
     useBudgetSources(countryId);
@@ -212,7 +210,7 @@ function BudgetManagementBody({
   const budgetSummary = summarizeBudget(yearAllocations, departments, totalBudget);
   const { data: maintenance } = api.government.getPolicyMaintenance.useQuery(
     { countryId: countryId ?? "" },
-    { enabled: !!countryId && ownerView && !isReadOnly && !!governmentStructure }
+    { enabled: !!countryId && ownerView && !!governmentStructure }
   );
   const revenueSummary = summarizeRevenue(revenue, revenueSources);
 
@@ -269,7 +267,7 @@ function BudgetManagementBody({
       <BudgetKeyMetrics
         budgetSummary={budgetSummary}
         revenueSummary={revenueSummary}
-        maintenanceSpent={maintenance?.[selectedYear] ?? 0}
+        maintenanceSpent={maintenance && (maintenance[selectedYear] ?? 0)}
         formatCurrency={formatCurrency}
       />
 
