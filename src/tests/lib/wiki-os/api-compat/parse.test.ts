@@ -99,7 +99,6 @@ describe("action=parse", () => {
     const down = { renderWikitext: async () => null, ensureRendered: async () => undefined };
     const wiki = await makeWikiDeps(data(), { services: down });
     await loggedIn(wiki.bot);
-    // bot text=
     const text = (await wiki.bot.get({ action: "parse", text: "[[".repeat(1000), prop: "text", formatversion: "2" })) as Body;
     expect(text.error.code).toBe("renderunavailable");
     // anonymous oldid=

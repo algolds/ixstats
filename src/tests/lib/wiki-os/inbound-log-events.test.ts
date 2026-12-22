@@ -617,9 +617,7 @@ describe("the log row and the unique MediaWiki log id", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // The conflict rule: a classic delete, move or restore against what WikiOS changed and MediaWiki has not seen yet
-// ---------------------------------------------------------------------------
 
 const BASE_AT = new Date("2026-09-01T00:00:00Z");
 
@@ -1288,9 +1286,7 @@ describeEachWikiosMode("classic deletes, moves and restores through the conflict
   });
 });
 
-// ---------------------------------------------------------------------------
 // A8: classic is the authority for blocks and groups. Its events apply in either mode, on top of WikiOS's own.
-// ---------------------------------------------------------------------------
 
 describeEachWikiosMode("classic blocks and groups (A8)", () => {
   beforeEach(() => {

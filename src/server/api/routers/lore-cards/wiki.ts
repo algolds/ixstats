@@ -1,7 +1,7 @@
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
 import { z } from "zod";
 import { createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
-import { wikiLoreCardGenerator } from "~/lib/wiki-os/adapters/ixstates/lore-card-generator";
+import { wikiLoreCardGenerator } from "~/lib/cards/lore-card-generator";
 import { cardArticleSourceSchema } from "~/lib/cards/card-sources";
 
 export const loreCardsWikiRouter = createTRPCRouter({

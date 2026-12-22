@@ -422,17 +422,10 @@
      Editor Page
      --------------------------------------------------------------------------- */
 
-  .wikios-editor-page {
-    max-width: 100%;
-    padding: 0;
-  }
-
-  .wikios-content:has(.wikios-editor-page),
   .wikios-content:has(.wikios-ve-container) {
     padding-bottom: 0;
   }
 
-  .wikios-root:has(.wikios-editor-page) .wikios-main-footer,
   .wikios-root:has(.wikios-ve-container) .wikios-main-footer {
     display: none;
   }

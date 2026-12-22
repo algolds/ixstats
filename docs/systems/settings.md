@@ -67,7 +67,7 @@ load). Nothing is saved to the server, so the choices are per browser.
 | Article outline | `localStorage` `wikios:showWikiToc` | Read by `ArticleRenderer` and `ArticlePageClient` |
 | Wiki results in search | `localStorage` `wikios:dynamicSearchWiki` | Read by Halo search (`components/halo/hooks.ts`) |
 | Open links in a new tab | `localStorage` `wikios:openInNewTab` | Read by `useLinkTargetPreference`: ordinary left-clicks on article links open a new tab. In-page anchors, citation and edit-section links and modified clicks are left alone |
-| Image backplate | `MediaThemeContext` | Used by the WikiOS article header and lightbox |
+| Image backplate | `useWikiMediaTheme` | Used by the WikiOS article header and lightbox |
 | MyCountry inline lore | Server, `UserPreferences.wikiAutoScan` via `users.updateWikiPreferences` | **Display-only.** Nothing reads `wikiAutoScan` |
 
 The Halo quick-settings view (`components/halo/views/SettingsView.tsx`) has the same reader switches and keys.

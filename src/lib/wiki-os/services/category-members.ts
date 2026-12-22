@@ -1,9 +1,8 @@
 /**
  * category-members.ts — the pages, subcategories and files of a category, for the category router and for server
- * modules that list a category (a country's lore pieces). The native PostgreSQL category DAG first, then the bridge.
+ * modules that list a category (a country's lore pieces). Read from the PostgreSQL category DAG.
  */
 
-import { getCategoryMembers } from "../adapters/mediawiki/bridge";
 import { CategoryService } from "../core/category-service";
 
 export type CategoryListMember = {
@@ -20,7 +19,6 @@ export async function loadCategoryMembers(input: {
   limit: number;
   type?: "page" | "subcat" | "file";
 }): Promise<{ members: CategoryListMember[]; hasMore: boolean }> {
-  // 1. Fast-path: Native PostgreSQL Category DAG
   const nativeDetails = await CategoryService.getCategoryDetails(input.category);
   if (
     nativeDetails.category &&
@@ -54,17 +52,5 @@ export async function loadCategoryMembers(input: {
     return { members: members.slice(0, input.limit), hasMore: members.length > input.limit };
   }
 
-  // 2. Resilient Bridge Fallback (PostgreSQL for IxWiki / HTTP for the sister wikis)
-  const bridgeResult = await getCategoryMembers(input.category, input.limit, input.type);
-  return {
-    members: bridgeResult.members.map((m) => ({
-      pageid: m.pageId ?? 0,
-      title: m.title,
-      type: (m.type ?? "page") as CategoryListMember["type"],
-      ns: m.ns ?? 0,
-      isSubcategory: m.isSubcategory ?? false,
-      imageUrl: null,
-    })),
-    hasMore: bridgeResult.hasMore ?? false,
-  };
+  return { members: [], hasMore: false };
 }

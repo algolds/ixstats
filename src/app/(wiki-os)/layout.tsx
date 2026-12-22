@@ -6,7 +6,6 @@ import { isStandaloneRequest } from "~/lib/system/standalone-detection";
 import { WikiHalo } from "~/components/halo/plugins/wiki/WikiHalo";
 import { MediaContextProvider } from "~/components/media/MediaContext";
 import { MiniPlayer } from "~/components/media/MiniPlayer";
-import { MediaThemeProvider } from "~/components/wiki-os/shared/MediaThemeContext";
 import { FontPreloads } from "~/components/wiki-os/shared/FontPreloads";
 import { PortalTintSync } from "~/components/providers/PortalTintSync";
 import { WikiChromePrefsProvider } from "~/components/wiki-os/shared/WikiChromePrefs";
@@ -36,10 +35,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Media playback and image-theme state are wiki-only (article narrator, reader images), so they
- * mount here rather than in the root layout. Consumers outside WikiOS (Halo settings, /settings,
- * the map's image lightbox) use useWikiMediaTheme()'s standalone fallback, kept in sync via
- * localStorage + the media-theme event.
+ * Media playback state is wiki-only (the article narrator), so it mounts here rather than in the root
+ * layout.
  */
 export default async function WikiosLayout({ children }: { children: React.ReactNode }) {
   const isStandalone = isStandaloneRequest(await headers());
@@ -52,7 +49,6 @@ export default async function WikiosLayout({ children }: { children: React.React
       <PortalTintSync />
       <FontPreloads />
       <MediaContextProvider>
-        <MediaThemeProvider>
           <WikiChromePrefsProvider prefs={chromePrefs}>
             <div className={`${hostGrotesk.variable} wikios-brand-scope`}>
               <WikiHalo />
@@ -60,7 +56,6 @@ export default async function WikiosLayout({ children }: { children: React.React
               {!isStandalone && <MiniPlayer />}
             </div>
           </WikiChromePrefsProvider>
-        </MediaThemeProvider>
       </MediaContextProvider>
     </div>
   );

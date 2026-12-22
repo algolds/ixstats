@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Star,
@@ -18,8 +18,6 @@ import {
 } from "iconoir-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { cn } from "~/lib/utils";
-import { useHtmlMarkup } from "~/components/wiki-os/shared/useHtmlMarkup";
-import { ARTICLE_STYLE_ROOT_CLASS } from "~/lib/utils/scope-template-styles";
 import { IxWikiLogo } from "~/components/wiki-os/shared/IxWikiLogo";
 import { IxWikiWordmark } from "~/components/wiki-os/shared/IxWikiWordmark";
 import { HeroSpotlightSearch } from "./HeroSpotlightSearch";
@@ -73,15 +71,11 @@ const CANON_CHRONICLE_EVENTS = [
 export function SculptedEmblemHero({
   siteStats,
   activePrompt,
-  featuredArticleHtml,
   featuredArticleData,
   onOpenBlurbs,
 }: WikiHeroProps) {
   const [chronicleIndex, setChronicleIndex] = useState(0);
   const reduceMotion = useReducedMotion();
-
-  // one object per HTML: a new one each render would write the featured article's DOM again (React 19)
-  const featuredMarkup = useHtmlMarkup(featuredArticleHtml ?? "");
 
   // The count is what the database holds; without it the placeholder simply says "articles"
   const articleCount = siteStats?.articles;
@@ -364,7 +358,7 @@ export function SculptedEmblemHero({
         )}
       </motion.div>
 
-      {(featuredArticleData || featuredArticleHtml) && (
+      {featuredArticleData && (
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -430,52 +424,42 @@ export function SculptedEmblemHero({
             </div>
 
             {/* Featured Article Card Body */}
-            {featuredArticleData ? (
-              <div className="relative z-10 flex flex-col items-start gap-4 sm:flex-row sm:gap-5 lg:gap-6">
-                {featuredArticleData.imgSrc && (
-                  <FeaturedThumbnailFrame
-                    imgSrc={featuredArticleData.imgSrc}
-                    title={featuredArticleData.title}
-                    slug={featuredArticleData.slug}
-                  />
-                )}
-                <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5">
-                  <div>
-                    <Link
-                      href={`/wiki/${featuredArticleData.slug}`}
-                      className="group/title rounded-control-sm focus-visible:ring-tint block focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <h3 className="text-label text-title-3 group-hover/title:text-yellow-ink group-focus-visible/title:text-yellow-ink sm:text-title-2 lg:text-title-1 transition-colors">
-                        {featuredArticleData.title}
-                      </h3>
-                    </Link>
-                    <p className="text-label-secondary text-footnote sm:text-callout mt-2 line-clamp-3 leading-relaxed font-normal">
-                      {featuredArticleData.summary}
-                    </p>
-                  </div>
-                  <div className="mt-3 flex items-center gap-3 sm:mt-4">
-                    <Link
-                      href={`/wiki/${featuredArticleData.slug}`}
-                      className="text-label group/cta text-caption hover:text-yellow-ink focus-visible:text-yellow-ink inline-flex items-center gap-2 font-semibold transition-colors"
-                    >
-                      <span>Read full article</span>
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5 transition-transform motion-safe:group-hover/cta:translate-x-1 motion-safe:group-focus-visible/cta:translate-x-1"
-                      />
-                    </Link>
-                  </div>
+            <div className="relative z-10 flex flex-col items-start gap-4 sm:flex-row sm:gap-5 lg:gap-6">
+              {featuredArticleData.imgSrc && (
+                <FeaturedThumbnailFrame
+                  imgSrc={featuredArticleData.imgSrc}
+                  title={featuredArticleData.title}
+                  slug={featuredArticleData.slug}
+                />
+              )}
+              <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5">
+                <div>
+                  <Link
+                    href={`/wiki/${featuredArticleData.slug}`}
+                    className="group/title rounded-control-sm focus-visible:ring-tint block focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <h3 className="text-label text-title-3 group-hover/title:text-yellow-ink group-focus-visible/title:text-yellow-ink sm:text-title-2 lg:text-title-1 transition-colors">
+                      {featuredArticleData.title}
+                    </h3>
+                  </Link>
+                  <p className="text-label-secondary text-footnote sm:text-callout mt-2 line-clamp-3 leading-relaxed font-normal">
+                    {featuredArticleData.summary}
+                  </p>
+                </div>
+                <div className="mt-3 flex items-center gap-3 sm:mt-4">
+                  <Link
+                    href={`/wiki/${featuredArticleData.slug}`}
+                    className="text-label group/cta text-caption hover:text-yellow-ink focus-visible:text-yellow-ink inline-flex items-center gap-2 font-semibold transition-colors"
+                  >
+                    <span>Read full article</span>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform motion-safe:group-hover/cta:translate-x-1 motion-safe:group-focus-visible/cta:translate-x-1"
+                    />
+                  </Link>
                 </div>
               </div>
-            ) : (
-              <div
-                className={cn(
-                  "wikios-main-featured-content wikios-article-content text-body relative z-10 text-left leading-relaxed",
-                  ARTICLE_STYLE_ROOT_CLASS
-                )}
-                dangerouslySetInnerHTML={featuredMarkup}
-              />
-            )}
+            </div>
           </FeaturedArticleCard>
         </motion.div>
       )}

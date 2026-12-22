@@ -6,15 +6,9 @@ import { cn } from "~/lib/utils";
 interface IxWikiWordmarkProps extends React.HTMLAttributes<HTMLSpanElement> {
   className?: string;
   size?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "hero";
-  highlightIx?: boolean;
 }
 
-export function IxWikiWordmark({
-  className,
-  size = "xl",
-  highlightIx = false,
-  ...props
-}: IxWikiWordmarkProps) {
+export function IxWikiWordmark({ className, size = "xl", ...props }: IxWikiWordmarkProps) {
   const sizeClasses = {
     sm: "text-body",
     md: "text-title-3",
@@ -37,14 +31,7 @@ export function IxWikiWordmark({
       }}
       {...props}
     >
-      {highlightIx ? (
-        <>
-          <span className="wikios-brand-ix">Ix</span>
-          <span className="text-label">Wiki</span>
-        </>
-      ) : (
-        "IxWiki"
-      )}
+      IxWiki
     </span>
   );
 }

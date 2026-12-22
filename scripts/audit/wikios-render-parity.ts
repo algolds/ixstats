@@ -195,10 +195,6 @@ function parseConfig(argv: string[]): Config {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Fetching
-// ---------------------------------------------------------------------------
-
 interface RenderedPage {
   html: string;
   templates: string[];
@@ -302,10 +298,6 @@ async function fetchWikiOs(title: string, config: Config): Promise<Fetched<WikiO
   return result.ok ? { ok: true, value: result.data } : result;
 }
 
-// ---------------------------------------------------------------------------
-// Scoring
-// ---------------------------------------------------------------------------
-
 function differences(mediawiki: NormalizedDoc, wikios: NormalizedDoc): Differences {
   return {
     linksMissingInWikios: missingFrom(mediawiki.links, wikios.links, DIFF_LIMIT),
@@ -385,10 +377,6 @@ function aggregate(results: PageResult[]): Aggregate {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Report
-// ---------------------------------------------------------------------------
-
 const fixed = (value: number | null): string => (value === null ? "n/a" : value.toFixed(1));
 
 function listLine(label: string, items: string[]): string | null {
@@ -435,10 +423,6 @@ function renderReport(results: PageResult[], config: Config): string {
   }
   return lines.join("\n");
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 async function main(): Promise<void> {
   let config: Config;

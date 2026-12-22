@@ -9,8 +9,6 @@ import {
   toRevisionId,
   parseRevisionRef,
   toRevisionRef,
-  // oxlint-disable-next-line typescript/no-unused-vars
-  type ArticleId,
   type HistoryPosition,
   type RevisionId,
   type SaveArticleInput,
@@ -101,7 +99,7 @@ const VIEW_SELECT = {
 } as const;
 
 /** `WikiArticleEntity` without the rendered HTML, which `findBySlug` does not read (see `ARTICLE_SELECT`). */
-export type ArticleRecord = Omit<WikiArticleEntity, "contentHtml" | "contentJson">;
+export type ArticleRecord = Omit<WikiArticleEntity, "contentHtml">;
 
 export interface ArticleViewHead {
   id: string;

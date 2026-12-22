@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * api.php, the request pipeline and the session (plan 410): unknown actions, output formats, the error header, the rate
+ * api.php, the request pipeline and the session: unknown actions, output formats, the error header, the rate
  * limits, siteinfo on a bot's startup, the anonymous token, bot-password login, logout and assert, the session secret
  * (no fallback key, forged cookies refused, anonymous reads kept) and the legacy action=tokens.
  */

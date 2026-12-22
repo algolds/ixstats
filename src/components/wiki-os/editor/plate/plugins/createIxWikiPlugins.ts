@@ -28,10 +28,6 @@ export const ELEMENT_CHIP_ENGINE = "chip-engine";
 export const ELEMENT_CHIP_COORD = "chip-coord";
 export const ELEMENT_CHIP_MAP_EMBED = "chip-mapembed";
 export const ELEMENT_MEDIA = "media";
-export const ELEMENT_REF = "ref";
-export const ELEMENT_HR = "hr";
-export const ELEMENT_CHIP_TEMPLATE = "chip-template";
-export const ELEMENT_INLINE_TEMPLATE = "inline-template";
 export const ELEMENT_RAW_WIKITEXT = "raw-wikitext";
 
 /**

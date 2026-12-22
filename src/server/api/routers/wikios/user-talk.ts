@@ -1,11 +1,7 @@
 import { z } from "zod/v4";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { assertTitleVisible } from "~/lib/wiki-os/permissions";
-import {
-  getUserContribs,
-  getUserInfo,
-  getBacklinks,
-} from "~/lib/wiki-os/adapters/mediawiki/bridge";
+import { getUserContribs, getBacklinks } from "~/lib/wiki-os/adapters/mediawiki/bridge";
 
 import { LinkGraphService } from "~/lib/wiki-os/core";
 import { toRevisionRef } from "~/lib/wiki-os/core/domain-types";
@@ -136,13 +132,5 @@ export const wikiosUserTalkRouter = createTRPCRouter({
         contribs: fallbackContribs,
         continueToken: null,
       };
-    }),
-
-  /** Get MediaWiki user info: edit count, registration date, groups. */
-  getUserInfo: publicProcedure
-    .input(z.object({ username: z.string().min(1).max(200) }))
-    .query(async ({ input }) => {
-      // PostgreSQL (revisions and the rights engine), not a MediaWiki call
-      return getUserInfo(input.username);
     }),
 });

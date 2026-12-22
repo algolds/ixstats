@@ -330,9 +330,7 @@ describe("decideAction: the action's own right", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // authorizeAction / requireRight: the database-backed entry points
-// ---------------------------------------------------------------------------
 
 const mockDb = db as unknown as {
   wikiNameClaim: { findMany: jest.Mock; findFirst: jest.Mock };

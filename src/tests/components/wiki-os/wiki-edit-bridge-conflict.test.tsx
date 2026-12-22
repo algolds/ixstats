@@ -8,7 +8,6 @@ type SaveProps = {
   title: string;
   initialWikitext: string;
   registerContentReader?: (read: (() => string | null) | null) => void;
-  restoreLocalDraft?: boolean;
   onSave: (
     content: string,
     summary: string,
@@ -118,25 +117,15 @@ jest.mock("~/hooks/useNotify", () => ({
     error: (...args: unknown[]) => mockNotifyError(...args),
   }),
 }));
-/**
- * The real visual editor starts from a local draft of the page when it finds one (and is not told
- * otherwise); the stub does the same against the REAL draft store, so a draft that survives the
- * bridge's "Load current version" shows up as the editor's text.
- */
 jest.mock("~/components/wiki-os/editor/WikiVisualEditor", () => ({
   WikiVisualEditor: (props: SaveProps) => {
     mockVisual(props);
-    const { getDraft: readDraft } = jest.requireActual("~/lib/wiki-os/editor/draft-store");
-    const draft =
-      props.restoreLocalDraft === false ? null : readDraft("user_alice", props.title, "ixwiki");
     React.useEffect(() => {
-      props.registerContentReader?.(
-        () => mockEditorContent ?? draft?.wikitext ?? props.initialWikitext
-      );
+      props.registerContentReader?.(() => mockEditorContent ?? props.initialWikitext);
       return () => props.registerContentReader?.(null);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [props.registerContentReader]);
-    return <div data-testid="visual">{draft?.wikitext ?? props.initialWikitext}</div>;
+    return <div data-testid="visual">{props.initialWikitext}</div>;
   },
 }));
 jest.mock("~/components/wiki-os/editor/WikiSourceEditor", () => ({

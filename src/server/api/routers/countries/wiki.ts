@@ -163,7 +163,6 @@ export const wikiProcedures = {
           }
           await wikiCacheService.setCustomCache(
             cacheKey,
-            "parsed-infobox",
             result,
             24 * 60 * 60 * 1000
           );
@@ -207,7 +206,6 @@ export const wikiProcedures = {
 
         await wikiCacheService.setCustomCache(
           cacheKey,
-          "parsed-infobox",
           unified,
           24 * 60 * 60 * 1000
         );

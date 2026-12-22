@@ -50,26 +50,6 @@ export function parseMWDateObject(timestamp: string | Date | null | undefined): 
 }
 
 /**
- * Formats a MediaWiki timestamp as a localized date string.
- */
-export function formatMWDate(
-  timestamp: string | Date | null | undefined,
-  options?: Intl.DateTimeFormatOptions
-): string {
-  const d = parseMWDateObject(timestamp);
-  if (!d) return "";
-
-  return d.toLocaleDateString(
-    undefined,
-    options ?? {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    }
-  );
-}
-
-/**
  * Formats a MediaWiki timestamp as relative human-readable time ("5m ago", "2d ago").
  */
 export function formatMWTimeAgo(timestamp: string | Date | null | undefined): string {

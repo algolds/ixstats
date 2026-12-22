@@ -1,5 +1,5 @@
 /**
- * scripts/audit/wikios-title-duplicates.ts — read-only audit of WikiOS title identity (plan 403)
+ * scripts/audit/wikios-title-duplicates.ts — read-only audit of WikiOS title identity
  *
  * Every WikiOS title has one MediaWiki-canonical form (`canonicalizeTitle`). Rows written before
  * that may differ from it. By default this prints, for `wiki_articles`:

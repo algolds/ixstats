@@ -1302,29 +1302,6 @@
     gap: 6px;
   }
 
-  .wikios-rc-range-btn {
-    padding: 3px 10px;
-    border-radius: 5px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    border: 1px solid var(--wikios-border);
-    background: none;
-    color: var(--wikios-text-dim);
-    cursor: pointer;
-    transition: all 0.12s;
-  }
-
-  .wikios-rc-range-btn:hover {
-    color: var(--wikios-text-muted);
-    border-color: var(--color-separator);
-  }
-
-  .wikios-rc-range-btn--active {
-    color: var(--wikios-text);
-    background: var(--color-fill-3);
-    border-color: var(--color-separator);
-  }
-
   /* Grouped list */
 
   .wikios-rc-groups {
@@ -2430,16 +2407,5 @@
 @keyframes wikios-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@keyframes wikios-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }

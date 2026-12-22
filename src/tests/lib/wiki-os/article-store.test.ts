@@ -7,7 +7,6 @@ import {
 } from "~/lib/wiki-os/adapters/mediawiki/article-store";
 
 const mockGetArticleWikitext = jest.fn();
-const mockGetCurrentRevMeta = jest.fn();
 const mockGetRevisionWikitext = jest.fn();
 
 const mockWikiArticleFindFirst = jest.fn();
@@ -42,7 +41,6 @@ jest.mock("~/server/db", () => ({
 
 jest.mock("~/lib/wiki-os/adapters/mediawiki/bridge", () => ({
   getArticleWikitext: (...a: unknown[]) => mockGetArticleWikitext(...a),
-  getCurrentRevMeta: (...a: unknown[]) => mockGetCurrentRevMeta(...a),
   getRevisionWikitext: (...a: unknown[]) => mockGetRevisionWikitext(...a),
 }));
 

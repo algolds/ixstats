@@ -73,8 +73,6 @@ const PROBE_SIZE = 16_000;
 /** What the runner passes its child (the job follows). */
 const CHILD_FLAG = "--child";
 
-// ---- the child -------------------------------------------------------------------------------------
-
 async function runJob(job: Job): Promise<void> {
   // The measured code logs (an image URL it cannot parse is printed whole): none of it is wanted here.
   console.error = console.warn = console.log = console.info = () => {};
@@ -141,8 +139,6 @@ async function runJob(job: Job): Promise<void> {
     post({ type: "done", family: name, ms: full.ms, at: job.size, threw: full.threw });
   }
 }
-
-// ---- the runner ------------------------------------------------------------------------------------
 
 interface Options {
   budgetMs: number;

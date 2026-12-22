@@ -3,7 +3,6 @@ import {
   saveDraft,
   getDraft,
   clearDraft,
-  hasDraft,
   isDraftStale,
   listDrafts
 } from "~/lib/wiki-os/editor/draft-store";
@@ -114,7 +113,6 @@ describe("draft-store", () => {
       for (const nobody of [null, undefined, ""]) {
         expect(saveDraft(nobody, draft)).toBe(false);
         expect(getDraft(nobody, "Shared Page")).toBeNull();
-        expect(hasDraft(nobody, "Shared Page")).toBe(false);
         expect(listDrafts(nobody)).toEqual([]);
       }
       expect(storageMap.size).toBe(0);

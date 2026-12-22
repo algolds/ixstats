@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * Plan 416 item 3 (WK-19): a head change notifies the page's watchers, once each until they visit
+ * Plan 416 item 3: a head change notifies the page's watchers, once each until they visit
  * (MediaWiki's semantics, kept in `WikiWatchlist.notificationTime`), and never the person who made
  * the change.
  */

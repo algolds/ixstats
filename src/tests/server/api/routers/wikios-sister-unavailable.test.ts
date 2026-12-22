@@ -44,11 +44,7 @@ jest.mock("~/server/shared/ixstats-template-provider", () => ({
 }));
 
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
-import {
-  getCategoryMembers,
-  resolveRedirect,
-  searchPages,
-} from "~/lib/wiki-os/adapters/mediawiki/bridge";
+import { resolveRedirect, searchPages } from "~/lib/wiki-os/adapters/mediawiki/bridge";
 import type { WikiSearchResult, WikiSource } from "~/lib/wiki-os/adapters/mediawiki/bridge";
 import { WikiUnavailableError } from "~/lib/wiki-os/upstream-guard";
 import { db } from "~/server/db";
@@ -178,12 +174,6 @@ describe("a sister wiki that cannot be reached is unavailable to the client", ()
       expect(error.message).toMatch(/^(IIWiki|AltHistory Wiki) could not be reached just now\.$/);
     }
   );
-
-  it("sister category members of an unreachable wiki throw, never an empty list", async () => {
-    await expect(getCategoryMembers("Bashan members", 20, undefined, "iiwiki")).rejects.toThrow(
-      WikiUnavailableError
-    );
-  });
 
   it.each([
     ["getSubcategories", { category: "Bashan subcats", wiki: "iiwiki" }],

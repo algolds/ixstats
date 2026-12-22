@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * The PostgreSQL readers that replaced MediaWiki's (plan 418): an account's revisions, created pages and info come
+ * The PostgreSQL readers that replaced MediaWiki's: an account's revisions, created pages and info come
  * from WikiOS's own rows (approved name claims included, a hidden one never, names taken as typed); a parked revision
  * is no recent change and is flagged where it is listed; a deleted page's text and its files never come back; a page's
  * images leave out icons, non-images and files whose page was deleted, with the limit applied first; a sister wiki is
@@ -64,8 +64,6 @@ import {
 import { NativeSearchService } from "~/lib/wiki-os/core/native-search-service";
 import { CategoryService } from "~/lib/wiki-os/core/category-service";
 import { LinkGraphService } from "~/lib/wiki-os/core/link-graph-service";
-import { PageManagementService } from "~/lib/wiki-os/core/page-management-service";
-
 // each folded suite sets what it reads; nothing one leaves on the shared database mock reaches the next
 beforeEach(() => {
   jest.resetAllMocks();
@@ -953,13 +951,6 @@ describe("lists never show a deleted page", () => {
       const queries = listsDb.$queryRaw.mock.calls.map(([strings]) => strings.join("$"));
       expect(queries).toHaveLength(2);
       for (const query of queries) expect(query).toContain(`"status" = 'PUBLISHED'`);
-    });
-  });
-
-  describe("counts and usage", () => {
-    it("media usage lists published pages only", async () => {
-      await PageManagementService.getMediaUsage("Flag.png");
-      expect(listsDb.wikiArticle.findMany.mock.calls[0]?.[0].where).toMatchObject(published);
     });
   });
 });

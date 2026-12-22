@@ -60,7 +60,7 @@ describe("getCountryProfile of a name with no page", () => {
 
   it("forgets the missing page when the name is invalidated", async () => {
     await wikiCacheService.getCountryProfile("New land", "ixwiki");
-    wikiCacheService.clearCountryCache("new_land", "ixwiki");
+    wikiCacheService.invalidate("new_land", "ixwiki");
     read.mockResolvedValueOnce(page("New land", "'''New land''' was founded."));
 
     expect(await wikiCacheService.getCountryProfile("New land", "ixwiki")).toMatchObject({

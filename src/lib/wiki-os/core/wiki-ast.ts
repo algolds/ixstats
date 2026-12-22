@@ -197,7 +197,7 @@ export interface WikiInfoboxBlock extends WikiBlockProvenance {
   children: [{ text: "" }];
 }
 
-export interface TemplateBlock extends WikiBlockProvenance {
+interface TemplateBlock extends WikiBlockProvenance {
   type: "template";
   id?: string;
   templateName: string;
@@ -395,8 +395,6 @@ export type WikiBlockNode =
   | CodeBlock
   | DividerBlock
   | WikiMapEmbedBlock;
-
-export type WikiNode = WikiBlockNode | WikiInlineNode;
 
 export interface WikiDocument {
   title: string;

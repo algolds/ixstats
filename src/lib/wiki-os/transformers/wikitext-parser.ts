@@ -584,10 +584,3 @@ export function cleanWikitextExcerpt(
 
 /** Alias for cleanWikiMarkup / cleanWikitextExcerpt */
 export const cleanExcerpt = cleanWikiMarkup;
-
-/**
- * Calculates raw text byte size
- */
-export function calculateRawTextBytes(text: string | null | undefined): number {
-  return Buffer.byteLength(text || "", "utf8");
-}

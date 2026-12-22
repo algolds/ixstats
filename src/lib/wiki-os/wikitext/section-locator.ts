@@ -176,12 +176,6 @@ export function locateSection(wikitext: string, index: number): SectionRange | n
   return { start: heading.start, end: next?.start ?? wikitext.length };
 }
 
-/** The wikitext of section `index` (see `locateSection`), or null. */
-export function sectionText(wikitext: string, index: number): string | null {
-  const range = locateSection(wikitext, index);
-  return range ? wikitext.slice(range.start, range.end) : null;
-}
-
 /**
  * `wikitext` with section `index` replaced by `newText` the way MediaWiki does: what follows the
  * section is kept after a blank line, and the end of the page is trimmed. An empty `newText` removes

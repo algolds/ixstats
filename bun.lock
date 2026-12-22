@@ -59,6 +59,7 @@
         "@turf/helpers": "^7.4.0",
         "@turf/intersect": "^7.4.0",
         "@turf/kinks": "^7.4.0",
+        "@turf/point-on-feature": "^7.4.0",
         "@turf/simplify": "^7.4.0",
         "@turf/transform-rotate": "^7.4.0",
         "@turf/transform-scale": "^7.4.0",

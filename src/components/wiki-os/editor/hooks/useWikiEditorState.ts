@@ -27,6 +27,21 @@ interface UseWikiEditorStateProps {
   startDirty?: boolean;
 }
 
+/** An editor setting kept in localStorage, on unless it was turned off. */
+function useStoredToggle(key: string): [boolean, (value: boolean) => void] {
+  const [value, setValue] = useState(
+    () => typeof window === "undefined" || localStorage.getItem(key) !== "false"
+  );
+  const toggle = useCallback(
+    (next: boolean) => {
+      setValue(next);
+      localStorage.setItem(key, String(next));
+    },
+    [key]
+  );
+  return [value, toggle];
+}
+
 export function useWikiEditorState({ title, onSave, startDirty = false }: UseWikiEditorStateProps) {
   const notify = useNotify();
   // Drafts are kept per account (draft-store): a signed-out editor has none.
@@ -64,48 +79,11 @@ export function useWikiEditorState({ title, onSave, startDirty = false }: UseWik
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
 
-  // Editor settings with localStorage sync
-  const [enableAutocomplete, setEnableAutocomplete] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("wikios-editor-autocomplete") !== "false";
-    }
-    return true;
-  });
-
-  const handleToggleAutocomplete = useCallback((val: boolean) => {
-    setEnableAutocomplete(val);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("wikios-editor-autocomplete", String(val));
-    }
-  }, []);
-
-  const [showLineNumbers, setShowLineNumbers] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("wikios-editor-line-numbers") !== "false";
-    }
-    return true;
-  });
-
-  const handleToggleLineNumbers = useCallback((val: boolean) => {
-    setShowLineNumbers(val);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("wikios-editor-line-numbers", String(val));
-    }
-  }, []);
-
-  const [enableWordWrap, setEnableWordWrap] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("wikios-editor-word-wrap") !== "false";
-    }
-    return true;
-  });
-
-  const handleToggleWordWrap = useCallback((val: boolean) => {
-    setEnableWordWrap(val);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("wikios-editor-word-wrap", String(val));
-    }
-  }, []);
+  const [enableAutocomplete, handleToggleAutocomplete] = useStoredToggle(
+    "wikios-editor-autocomplete"
+  );
+  const [showLineNumbers, handleToggleLineNumbers] = useStoredToggle("wikios-editor-line-numbers");
+  const [enableWordWrap, handleToggleWordWrap] = useStoredToggle("wikios-editor-word-wrap");
 
   // Lazy Stash queries (Only executed when stashesOpen is active)
   const stashesQuery = api.wikios.getStashes.useQuery(undefined, {
@@ -241,14 +219,10 @@ export function useWikiEditorState({ title, onSave, startDirty = false }: UseWik
       handleToggleWordWrap,
       summary,
       setSummary,
-      minor,
-      setMinor,
       saving,
-      showSavePanel,
       setShowSavePanel,
       saveDropdownOpen,
       setSaveDropdownOpen,
-      saveActionType,
       setSaveActionType,
       stashes,
       activeStashId,
@@ -269,11 +243,8 @@ export function useWikiEditorState({ title, onSave, startDirty = false }: UseWik
       showLineNumbers,
       enableWordWrap,
       summary,
-      minor,
       saving,
-      showSavePanel,
       saveDropdownOpen,
-      saveActionType,
       // oxlint-disable-next-line
       stashes,
       activeStashId,
@@ -284,7 +255,6 @@ export function useWikiEditorState({ title, onSave, startDirty = false }: UseWik
 
   return {
     notify,
-    title,
     isDirty,
     setIsDirty,
     wordCount,
@@ -295,44 +265,13 @@ export function useWikiEditorState({ title, onSave, startDirty = false }: UseWik
     minor,
     setMinor,
     saving,
-    setSaving,
     showSavePanel,
-    setShowSavePanel,
-    saveDropdownOpen,
-    setSaveDropdownOpen,
     saveActionType,
-    setSaveActionType,
     executeSave,
     executeSaveDraft,
     cancelEditing,
-    showImageSearch,
-    setShowImageSearch,
-    showInfoboxModal,
-    setShowInfoboxModal,
-    showCountryStatsModal,
-    setShowCountryStatsModal,
-    showBusinessStatsModal,
-    setShowBusinessStatsModal,
-    showMapCoordsModal,
-    setShowMapCoordsModal,
-    templatesOpen,
-    setTemplatesOpen,
-    stashesOpen,
-    setStashesOpen,
-    settingsOpen,
-    setSettingsOpen,
     enableAutocomplete,
-    handleToggleAutocomplete,
     showLineNumbers,
-    handleToggleLineNumbers,
     enableWordWrap,
-    handleToggleWordWrap,
-    stashes,
-    selectedStashId,
-    setSelectedStashId,
-    activeStashId,
-    imageItems,
-    resolvedImages,
-    imagesMap,
   };
 }

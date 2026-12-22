@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * The rights table (plan 409): who gets which right (groups, the role mapping, a system owner, implicit autoconfirmed,
+ * The rights table: who gets which right (groups, the role mapping, a system owner, implicit autoconfirmed,
  * expiry, imported groups passing only through a claim a system owner decided, blocks following every approved claim),
  * which namespaces and interface pages each group may edit (never Special or Media, user scripts only their owner's,
  * site scripts only interface admins, the own user page being the handle's and every claimed name's), and how a page's
@@ -200,10 +200,6 @@ describe("changeableGroups", () => {
     expect(BUREAUCRAT_CHANGEABLE_GROUPS).not.toContain("rollbacker");
   });
 });
-
-// ---------------------------------------------------------------------------
-// getWikiPermissions: the database side
-// ---------------------------------------------------------------------------
 
 type KeyClause = { userId?: string; wikiUsername?: string };
 interface Row extends KeyClause {

@@ -64,7 +64,6 @@ const BLOCK_PROBES: ReadonlyArray<{ types: readonly string[]; format: (type: str
     { types: ["link", "a"], format: () => "link" },
   ];
 
-const noop = () => {};
 
 const nodeType = (n: unknown) => (n as { type?: string }).type;
 const isTypeIn =
@@ -603,9 +602,6 @@ export function useWikiVisualFormatting({
     activeFormats,
     editingTemplate,
     setEditingTemplate,
-    // Legacy DOM-selection shims: shared toolbar dropdowns still take onBeforeOpen handlers.
-    saveSelection: noop,
-    restoreSelection: noop,
     exec,
     setHeading,
     setParagraph,

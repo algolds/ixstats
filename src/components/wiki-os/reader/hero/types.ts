@@ -31,15 +31,6 @@ export interface WikiHeroProps {
     featured?: boolean;
     _count?: { responses: number };
   } | null;
-  latestChange?: {
-    title: string;
-    user: string;
-    timestamp: string;
-    comment?: string;
-  } | null;
-  featuredArticleHtml?: string | null;
   featuredArticleData?: FeaturedArticleData | null;
-  variant?: WikiHeroVariant;
-  onSelectVariant?: (variant: WikiHeroVariant) => void;
   onOpenBlurbs?: () => void;
 }

@@ -17,7 +17,6 @@ interface VisualInfoboxPreviewCardProps {
   variantId?: string;
   variantLabel?: string;
   params: InfoboxParam[];
-  customValues?: Record<string, string>;
   className?: string;
 }
 
@@ -117,7 +116,6 @@ export function VisualInfoboxPreviewCard({
   variantId,
   variantLabel,
   params = [],
-  customValues = {},
   className,
 }: VisualInfoboxPreviewCardProps) {
   const cleanName = templateName.replace(/^Template:/i, "").trim();
@@ -132,20 +130,8 @@ export function VisualInfoboxPreviewCard({
     [params, variantId]
   );
 
-  const title =
-    customValues.name ||
-    customValues.common_name ||
-    customValues.title ||
-    cleanName.replace(/^Infobox\s+/i, "");
-
-  const subheader =
-    customValues.official_name ||
-    customValues.native_name ||
-    (variantLabel ? `${variantLabel} Factbook` : undefined);
-
-  const motto = customValues.motto || customValues.national_motto;
-  const anthem = customValues.anthem || customValues.national_anthem;
-
+  const title = cleanName.replace(/^Infobox\s+/i, "");
+  const subheader = variantLabel ? `${variantLabel} Factbook` : undefined;
   const isCountryOrPlace = /country|settlement|city/i.test(cleanName);
 
   return (
@@ -183,51 +169,30 @@ export function VisualInfoboxPreviewCard({
               className="infobox-image border-separator bg-fill-4 border-b p-3 text-center"
             >
               {isCountryOrPlace ? (
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    <ImageTile
-                      label="National flag"
-                      labelClass="text-subhead"
-                      value={customValues.image_flag || "Flag.svg"}
-                      className="h-20 p-2"
-                    />
-                    <ImageTile
-                      label="Coat of arms"
-                      labelClass="text-eyebrow"
-                      value={customValues.image_coat || "Crest.svg"}
-                      className="h-20 p-2"
-                    />
-                  </div>
-                  {motto && (
-                    <div className="text-label-secondary text-footnote mt-2 font-serif italic">
-                      &ldquo;{motto}&rdquo;
-                    </div>
-                  )}
-                </>
+                <div className="grid grid-cols-2 gap-2">
+                  <ImageTile
+                    label="National flag"
+                    labelClass="text-subhead"
+                    value="Flag.svg"
+                    className="h-20 p-2"
+                  />
+                  <ImageTile
+                    label="Coat of arms"
+                    labelClass="text-eyebrow"
+                    value="Crest.svg"
+                    className="h-20 p-2"
+                  />
+                </div>
               ) : (
                 <ImageTile
                   label="Primary entity image"
                   labelClass="text-subhead"
-                  value={customValues.image || `${cleanName.replace(/\s+/g, "_")}.jpg`}
+                  value={`${cleanName.replace(/\s+/g, "_")}.jpg`}
                   className="h-24 p-4"
                 />
               )}
             </td>
           </tr>
-
-          {anthem && (
-            <tr>
-              <th
-                scope="row"
-                className="infobox-label text-label-secondary border-separator text-caption w-[38%] border-b px-3 py-2 text-right"
-              >
-                Anthem
-              </th>
-              <td className="infobox-data text-label border-separator text-footnote border-b px-3 py-2 font-normal">
-                {anthem}
-              </td>
-            </tr>
-          )}
 
           {groupedSections.map((sec) => (
             <React.Fragment key={sec.id}>
@@ -249,7 +214,7 @@ export function VisualInfoboxPreviewCard({
                     {p.label || p.name.replace(/_/g, " ")}
                   </th>
                   <td className="infobox-data text-label border-separator text-footnote border-b px-3 py-2 align-top font-normal break-words">
-                    {customValues[p.name] || p.example || p.label || p.name.replace(/_/g, " ")}
+                    {p.example || p.label || p.name.replace(/_/g, " ")}
                   </td>
                 </tr>
               ))}

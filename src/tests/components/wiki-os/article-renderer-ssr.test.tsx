@@ -15,7 +15,6 @@ jest.mock("~/components/wiki-os/reader/useStatValues", () => ({ useStatValues: (
 import { ArticleRenderer } from "~/components/wiki-os/reader/ArticleRenderer";
 import { AuthProvider } from "~/context/auth-context";
 import { MediaContextProvider } from "~/components/media/MediaContext";
-import { MediaThemeProvider } from "~/components/wiki-os/shared/MediaThemeContext";
 
 const CONTENT =
   '<p>Aurelia is a country of Eurth. See <a href="/wiki/Template:Coords:12.5,40.2,6" title="x">the capital</a> and <span class="wikios-stat-placeholder" data-key="MyCountry:gdp"></span>.</p><h2 id="Geography">Geography</h2><p>Coastal.</p>';
@@ -28,19 +27,17 @@ export function serverRender(
   return renderToString(
     <AuthProvider>
       <MediaContextProvider>
-        <MediaThemeProvider>
-          <ArticleRenderer
-            title="Aurelia"
-            contentHtml={CONTENT}
-            infoboxHtml={parts.infoboxHtml ?? null}
-            noticesHtml={parts.noticesHtml ?? null}
-            toc={[{ id: "Geography", text: "Geography", level: 2 }]}
-            categories={["Countries"]}
-            lastModified={lastModified}
-            wikiSource="ixwiki"
-            authorInfo={null}
-          />
-        </MediaThemeProvider>
+        <ArticleRenderer
+          title="Aurelia"
+          contentHtml={CONTENT}
+          infoboxHtml={parts.infoboxHtml ?? null}
+          noticesHtml={parts.noticesHtml ?? null}
+          toc={[{ id: "Geography", text: "Geography", level: 2 }]}
+          categories={["Countries"]}
+          lastModified={lastModified}
+          wikiSource="ixwiki"
+          authorInfo={null}
+        />
       </MediaContextProvider>
     </AuthProvider>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { api } from "~/trpc/react";
 import { SaveCancelled, useHandleGate } from "~/hooks/useHandleGate";
@@ -538,7 +538,6 @@ export function WikiEditBridge({
           onSwitchToSource={(dirty, content) => handleModeSwitch("source", dirty, content)}
           onSerializedWikitext={setLastSerialized}
           registerContentReader={registerContentReader}
-          restoreLocalDraft={false}
           startDirty={startDirty}
         />
       ) : (

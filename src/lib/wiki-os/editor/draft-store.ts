@@ -200,13 +200,6 @@ export function clearDraft(owner: DraftOwner, title: string, source = "ixwiki"):
   }
 }
 
-/**
- * Check if `owner` has an active draft for a page.
- */
-export function hasDraft(owner: DraftOwner, title: string, source = "ixwiki"): boolean {
-  return getDraft(owner, title, source) !== null;
-}
-
 /** The (title, source) of every draft in storage that belongs to nobody. */
 function unownedDrafts(): Array<{ title: string; source: string }> {
   const found: Array<{ title: string; source: string }> = [];

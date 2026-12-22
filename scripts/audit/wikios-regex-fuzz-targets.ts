@@ -12,10 +12,6 @@
  * article-repository, cache-service, the bridge readers) are in SKIPPED with the reason.
  */
 
-// ---------------------------------------------------------------------------------------------------
-// Targets
-// ---------------------------------------------------------------------------------------------------
-
 /** What a target's call returns; the runner only times it. */
 type Result = string | number | boolean | object | null | undefined | void;
 
@@ -105,7 +101,6 @@ function* openersOutsideComments(text: string, opener: string): Generator<number
 }
 
 export const TARGETS: readonly Target[] = [
-  // ---- wikitext/ -------------------------------------------------------------------------------
   wikitext("wikitext/block-lines#logicalLineEnd", async () => {
     const m = await import("~/lib/wiki-os/wikitext/block-lines");
     return (s) => m.logicalLineEnd(s, 0);
@@ -157,14 +152,6 @@ export const TARGETS: readonly Target[] = [
       for (const at of openersOutsideComments(s, "{{")) m.findMatchingClosingBraces(s, at, index);
     };
   }),
-  wikitext(
-    "wikitext/link-parser#parseMediaLink",
-    async () => {
-      const m = await import("~/lib/wiki-os/wikitext/link-parser");
-      return (s) => m.parseMediaLink(`[[File:${s}]]`);
-    },
-    bound(2, "a parameter per `|`")
-  ),
   wikitext(
     "wikitext/link-parser#parseInlineLinksAndFormatting",
     async () => {
@@ -363,7 +350,6 @@ export const TARGETS: readonly Target[] = [
     bound(4, "a template record per `{{`")
   ),
 
-  // ---- transformers/ ---------------------------------------------------------------------------
   wikitext("transformers/clean-markup-passes#stripComments", async () => {
     const m = await import("~/lib/wiki-os/transformers/clean-markup-passes");
     return (s) => m.stripComments(s);
@@ -531,10 +517,6 @@ export const TARGETS: readonly Target[] = [
     const m = await import("~/lib/wiki-os/transformers/media-theme");
     return (s) => m.detectMediaType(s);
   }),
-  wikitext("transformers/media-theme#getImageIdentifier", async () => {
-    const m = await import("~/lib/wiki-os/transformers/media-theme");
-    return (s) => m.getImageIdentifier(s);
-  }),
   wikitext("transformers/safe-decode#safeDecodeURI", async () => {
     const m = await import("~/lib/wiki-os/transformers/safe-decode");
     return (s) => m.safeDecodeURI(s);
@@ -620,22 +602,6 @@ export const TARGETS: readonly Target[] = [
     bound(8, "several records per construct, converted and written back")
   ),
   wikitext(
-    "transformers/wiki-ast-converter#astToHtml@wikitextToAst",
-    async () => {
-      const m = await import("~/lib/wiki-os/transformers/wiki-ast-converter");
-      return (s) => m.astToHtml(m.wikitextToAst(s));
-    },
-    bound(8, "several records per construct, converted to HTML")
-  ),
-  wikitext(
-    "transformers/wiki-ast-converter#plateNodesToAst@astToPlateNodes",
-    async () => {
-      const m = await import("~/lib/wiki-os/transformers/wiki-ast-converter");
-      return (s) => m.plateNodesToAst(m.astToPlateNodes(m.wikitextToAst(s)));
-    },
-    bound(10, "several records per construct, converted to editor nodes and back")
-  ),
-  wikitext(
     "transformers/wikitext-diff#diffWikitext",
     async () => {
       const m = await import("~/lib/wiki-os/transformers/wikitext-diff");
@@ -700,10 +666,6 @@ export const TARGETS: readonly Target[] = [
     const m = await import("~/lib/wiki-os/transformers/wikitext-parser");
     return (s) => m.cleanWikitextExcerpt(s);
   }),
-  wikitext("transformers/wikitext-parser#calculateRawTextBytes", async () => {
-    const m = await import("~/lib/wiki-os/transformers/wikitext-parser");
-    return (s) => m.calculateRawTextBytes(s);
-  }),
 
   wikitext(
     "editor/parse-template-wikitext#parseTemplateWikitext",
@@ -717,7 +679,6 @@ export const TARGETS: readonly Target[] = [
     bound(10, "a parameter record per `|`")
   ),
 
-  // ---- core/ -----------------------------------------------------------------------------------
   wikitext("core/redirect#parseRedirect", async () => {
     const m = await import("~/lib/wiki-os/core/redirect");
     return (s) => [
@@ -739,7 +700,6 @@ export const TARGETS: readonly Target[] = [
     return (s) => m.decodeTitleParam(s);
   }),
 
-  // ---- xml/ ------------------------------------------------------------------------------------
   wikitext("xml/content-model#contentModelFor", async () => {
     const m = await import("~/lib/wiki-os/xml/content-model");
     return (s) => m.contentModelFor(s);
@@ -824,7 +784,6 @@ export const TARGETS: readonly Target[] = [
     };
   }),
 
-  // ---- lib/utils/ ------------------------------------------------------------------------------
   markup(
     "lib/utils/sanitize-html#sanitizeWikiArticleHtml",
     async () => {
@@ -861,7 +820,6 @@ export const TARGETS: readonly Target[] = [
       );
   }),
 
-  // ---- templates/ ------------------------------------------------------------------------------
   html("templates/chip-markers#markTemplateChips", async () => {
     const m = await import("~/lib/wiki-os/templates/chip-markers");
     const { DOM_SIZE_CEILING } = await import("~/lib/wiki-os/transformers/inert-dom");
@@ -927,7 +885,6 @@ export const TARGETS: readonly Target[] = [
     return (s) => m.parseTemplateData("x", s);
   }),
 
-  // ---- core/ (uploads: an SVG is read whole, up to 10 MB), utils/ and the srcset of an image ---------
   svg(
     "core/svg-scan#scanSvg",
     async () => {
@@ -996,7 +953,6 @@ export const TARGETS: readonly Target[] = [
     return (s) => m.filterSrcset(s, (url) => (url.length % 2 === 0 ? url : null));
   }),
 
-  // ---- api-compat/ (the api.php surface reads page text and request strings) -----------------------
   wikitext("api-compat/scan#linkTargets", async () => {
     const m = await import("~/lib/wiki-os/api-compat/scan");
     return (s) => m.linkTargets(s, 5001);
@@ -1060,7 +1016,6 @@ export const TARGETS: readonly Target[] = [
     return (s) => m.checkEditPolicy(s, { rights: new Set(), ownUserNames: [] });
   }),
 
-  // ---- the helpers outside those folders that read page text (excerpt, lead image, category …) ---
   html("article-seo#descriptionFromHtml", async () => {
     const m = await import("~/lib/wiki-os/article-seo");
     return (s) => m.descriptionFromHtml(s);
@@ -1100,9 +1055,7 @@ export const TARGETS: readonly Target[] = [
   }),
 ];
 
-// ---------------------------------------------------------------------------------------------------
 // What is not here, and why
-// ---------------------------------------------------------------------------------------------------
 
 /** Exported functions that take page text and are not run, each with the reason. */
 export const SKIPPED: ReadonlyArray<readonly [name: string, reason: string]> = [
@@ -1113,10 +1066,6 @@ export const SKIPPED: ReadonlyArray<readonly [name: string, reason: string]> = [
   [
     "core/native-search-service#toMarkedSnippet",
     "imports the database client; it is cleanWikiMarkup (a target) and one linear loop",
-  ],
-  [
-    "adapters/ixstates/cache-service#cleanWikitextForDisplay",
-    "imports article-repository (database); a one-line call of cleanWikiMarkup (a target)",
   ],
   [
     "core/article-repository (deriveSaveFields, saves)",
@@ -1174,7 +1123,7 @@ export const SKIPPED: ReadonlyArray<readonly [name: string, reason: string]> = [
     "cache and network I/O",
   ],
   [
-    "adapters/mediawiki/**, adapters/ixstates/(user-sync, ixworld-mapper, lore-card-generator, entity-parser)",
+    "adapters/mediawiki/**, adapters/ixstates/(user-sync, ixworld-mapper)",
     "database, fetch, or country objects rather than page text",
   ],
   [
@@ -1182,10 +1131,6 @@ export const SKIPPED: ReadonlyArray<readonly [name: string, reason: string]> = [
     "database/fetch orchestration; the text work is in the targets above",
   ],
 ];
-
-// ---------------------------------------------------------------------------------------------------
-// Hostile inputs
-// ---------------------------------------------------------------------------------------------------
 
 export interface Family {
   name: string;

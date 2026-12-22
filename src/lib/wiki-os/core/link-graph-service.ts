@@ -197,42 +197,4 @@ export class LinkGraphService {
       return [];
     }
   }
-
-  /**
-   * Query Outbound Links from an article
-   */
-  static async getOutboundLinks(
-    sourceSlug: string,
-    source = "ixwiki"
-  ): Promise<Array<{ targetSlug: string; anchorText: string | null; isBroken: boolean }>> {
-    const normalized = toArticleSlug(sourceSlug);
-
-    try {
-      const article = await db.wikiArticle.findFirst({
-        where: {
-          source,
-          OR: [
-            { title: { equals: sourceSlug.replace(/_/g, " "), mode: "insensitive" } },
-            { title: { equals: normalized, mode: "insensitive" } },
-          ],
-        },
-        select: { id: true },
-      });
-
-      if (!article) return [];
-
-      const links = await db.wikiLink.findMany({
-        where: { sourceArticleId: article.id },
-        select: { targetSlug: true, anchorText: true, targetArticleId: true },
-      });
-
-      return links.map((l) => ({
-        targetSlug: l.targetSlug,
-        anchorText: l.anchorText,
-        isBroken: l.targetArticleId === null,
-      }));
-    } catch {
-      return [];
-    }
-  }
 }

@@ -77,10 +77,6 @@ function localConfig(): ReturnType<typeof resolveRunConfig> {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Profiles and commands
-// ---------------------------------------------------------------------------
-
 describe("profileCommands", () => {
   it("profileCommands for local matches the scripts' flags, with parity every 2000 ms and bench checks skipped", () => {
     const cfg = localConfig();
@@ -281,10 +277,6 @@ describe("benchPageList", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Environment
-// ---------------------------------------------------------------------------
-
 describe("assertProfileEnvironment", () => {
   it("the local profile refuses any database but ixstats_proof, and the tunnel port", () => {
     expect(() => assertProfileEnvironment("local", { DATABASE_URL: PROOF_DB })).not.toThrow();
@@ -357,10 +349,6 @@ describe("assertProfileEnvironment", () => {
     ).toThrow(/DATABASE_URL/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Arguments
-// ---------------------------------------------------------------------------
 
 describe("parseCli", () => {
   it("reads run with its overrides", () => {
@@ -503,10 +491,6 @@ describe("parseCli", () => {
     expect(parsed).toMatchObject({ overrides: { parityIntervalMs: 0 } });
   });
 });
-
-// ---------------------------------------------------------------------------
-// Stamps, git and pruning
-// ---------------------------------------------------------------------------
 
 describe("proofStamp", () => {
   it("is yyyymmdd-HHMM in UTC", () => {
@@ -690,10 +674,6 @@ describe("releasesLease", () => {
     expect(releasesLease(1, { state: "error", message: "down" })).toBe(false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Evaluation around the gate
-// ---------------------------------------------------------------------------
 
 function roundTrip(
   count: number,

@@ -3,7 +3,7 @@
  * StashDropdown.tsx — Reusable Popover dropdown for exploring stashes and inserting Commons images.
  */
 
-import React, { memo } from "react";
+import { memo } from "react";
 import { Bookmark, MediaImage as ImageIcon } from "iconoir-react";
 import { Popover, PopoverTrigger, PopoverContent } from "~/components/ui/popover";
 import {
@@ -19,13 +19,9 @@ import { Button } from "~/components/ui/button";
 
 interface StashDropdownProps {
   onInsertImage: (filename: string) => void;
-  onBeforeOpen?: () => void;
 }
 
-export const StashDropdown = memo(function StashDropdown({
-  onInsertImage,
-  onBeforeOpen,
-}: StashDropdownProps) {
+export const StashDropdown = memo(function StashDropdown({ onInsertImage }: StashDropdownProps) {
   const modal = useEditorModalContext();
 
   return (
@@ -37,7 +33,6 @@ export const StashDropdown = memo(function StashDropdown({
           className="text-label-secondary"
           title="Stashed images"
           aria-label="Stashed images"
-          onClick={onBeforeOpen}
         >
           <Bookmark className="size-3.5" />
         </Button>

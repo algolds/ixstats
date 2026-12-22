@@ -8,5 +8,4 @@ export * from "./policy";
 export * from "./spatial";
 export * from "./sync";
 export * from "./upsert";
-export * from "./compliance";
 export * from "./base-layer-query";

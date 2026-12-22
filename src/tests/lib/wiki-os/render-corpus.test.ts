@@ -6,8 +6,8 @@
  * as: one row per behaviour.
  *
  * Replaces html-transformer-redlinks (plan 415 F16), source-links (ruling E-l), srcset-transform (plan 415 F17: an
- * absolute candidate was prefixed again), lcp-images (plan 413), slim-html (plan 413, plan 415 m3), legacy-profile-links,
- * article-seo (plan 412), chip-markers (plan 404 review), wikitext-html-parser, section-edit-links, image-url-lead-image
+ * absolute candidate was prefixed again), lcp-images, slim-html (plan 413, plan 415 m3), legacy-profile-links,
+ * article-seo, chip-markers (plan 404 review), wikitext-html-parser, section-edit-links, image-url-lead-image
  * (the old version's answers kept on random texts), lead-image-canonical-path (plan 418 D2: one stored form under any
  * base path) and parse-money (GDP figures read as money, never as leading digits).
  */
@@ -52,9 +52,7 @@ function check(out: Record<Part, string>, expectations: Expectation[]) {
 const redLink = (title: string, label = title.replace(/_/g, " ")) =>
   `<a href="/index.php?title=${title}&amp;action=edit&amp;redlink=1" class="new" title="${label} (page does not exist)">${label}</a>`;
 
-// ---------------------------------------------------------------------------------------------------------------
 // MediaWiki's HTML of an IxWiki page, as the reader gets it (transformArticleHtml)
-// ---------------------------------------------------------------------------------------------------------------
 
 /** An IxWiki article as action=parse renders it: a hatnote, an infobox, red links of every spelling, wiki links. */
 const IXWIKI_ARTICLE =
@@ -220,9 +218,7 @@ describe("MediaWiki's HTML of an IxWiki article", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
 // Another wiki's page (rendered by that wiki's parser, read in WikiOS)
-// ---------------------------------------------------------------------------------------------------------------
 
 const SISTER_PAGE =
   '<div class="mw-parser-output">' +
@@ -301,9 +297,7 @@ describe("another wiki's page", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
 // Absolute links to a wiki WikiOS reads (external links and the iiwiki:/althistory: interwiki prefixes)
-// ---------------------------------------------------------------------------------------------------------------
 
 const content = (html: string, source: "ixwiki" | "iiwiki" | "althistory", basePath = "") =>
   transformArticleHtml(`<div class="mw-parser-output"><p>${html}</p></div>`, basePath, source).contentHtml;
@@ -460,9 +454,7 @@ describe("absolute links to a wiki WikiOS reads", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
 // Pictures: srcset, the eager first picture, the lead image and the hero
-// ---------------------------------------------------------------------------------------------------------------
 
 describe("pictures", () => {
   const shout = (url: string) => `<${url}>`;
@@ -604,9 +596,7 @@ describe("pictures", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
 // The view bundle's HTML loses its dead weight, and only that (slimArticleHtml)
-// ---------------------------------------------------------------------------------------------------------------
 
 const STYLE = (css: string) => `<style data-mw-deduplicate="TemplateStyles:r1">${css}</style>`;
 
@@ -729,10 +719,6 @@ describe("slimming", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// Old profile links, and template chips
-// ---------------------------------------------------------------------------------------------------------------
-
 describe("profile links", () => {
   it.each([
     ["/thinkpages/profile/jane", "/dashboard/profile/jane"],
@@ -834,9 +820,7 @@ describe("template chips: stored as inert markers at render time, substituted ex
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
 // The page's facts: its description and lead image for crawlers and link cards
-// ---------------------------------------------------------------------------------------------------------------
 
 describe("page facts", () => {
   const words = Array.from({ length: 80 }, (_, i) => `word${i}`).join(" ");
@@ -880,9 +864,7 @@ describe("page facts", () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------------------
 // The fallback compiler (parseWikitextToHtml): wikitext drawn in-process when MediaWiki cannot render it
-// ---------------------------------------------------------------------------------------------------------------
 
 const HUNTING_TABLE = `{| class="wikitable"
 |-

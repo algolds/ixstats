@@ -39,108 +39,6 @@ export const isRevisionRef = (ref: string): boolean =>
     : /^[A-Za-z0-9_-]{1,64}$/.test(ref);
 
 // ---------------------------------------------------------------------------
-// Structured Block AST
-// ---------------------------------------------------------------------------
-
-type WikiBlock =
-  | ParagraphBlock
-  | HeadingBlock
-  | InfoboxBlock
-  | StatPlaceholderBlock
-  | MapEmbedBlock
-  | CalloutBlock
-  | TableBlock
-  | ImageBlock;
-
-interface ParagraphBlock {
-  type: "paragraph";
-  id: string;
-  children: Array<TextNode | WikilinkInline | ExternalLinkInline>;
-}
-
-interface HeadingBlock {
-  type: "heading";
-  id: string;
-  level: 2 | 3 | 4 | 5 | 6;
-  text: string;
-}
-
-interface InfoboxBlock {
-  type: "infobox";
-  id: string;
-  templateName: string;
-  fields: Record<string, string | number>;
-  mapCoordinates?: { lat: number; lng: number; zoom?: number };
-}
-
-interface StatPlaceholderBlock {
-  type: "stat_placeholder";
-  id: string;
-  key: string; // e.g. "CountryData:Vesper|gdp"
-  fallbackValue?: string;
-}
-
-interface MapEmbedBlock {
-  type: "map_embed";
-  id: string;
-  lat: number;
-  lng: number;
-  zoom: number;
-  title?: string;
-  pinType?: string;
-}
-
-interface CalloutBlock {
-  type: "callout";
-  id: string;
-  tone: "info" | "warning" | "success" | "neutral";
-  text: string;
-  title?: string;
-}
-
-interface TableBlock {
-  type: "table";
-  id: string;
-  headers: string[];
-  rows: string[][];
-  caption?: string;
-}
-
-interface ImageBlock {
-  type: "image";
-  id: string;
-  url: string;
-  caption?: string;
-  altText?: string;
-  width?: number;
-  height?: number;
-}
-
-interface TextNode {
-  type: "text";
-  text: string;
-  bold?: boolean;
-  italic?: boolean;
-  code?: boolean;
-  strikethrough?: boolean;
-  underline?: boolean;
-}
-
-interface WikilinkInline {
-  type: "wikilink";
-  targetSlug: ArticleSlug;
-  displayText: string;
-  sectionAnchor?: string;
-  isBroken?: boolean;
-}
-
-interface ExternalLinkInline {
-  type: "external_link";
-  url: string;
-  displayText: string;
-}
-
-// ---------------------------------------------------------------------------
 // Article Payloads & Entities
 // ---------------------------------------------------------------------------
 
@@ -152,7 +50,6 @@ export interface SaveArticleInput {
   title: string;
   source?: string;
   format?: WikiContentFormat;
-  contentJson?: WikiBlock[];
   contentHtml?: string;
   wikitext?: string;
   /** The edit summary ("fixed typo"): stored on the revision only, never as the article's excerpt. */
@@ -183,7 +80,6 @@ export interface WikiArticleEntity {
   status: WikiArticleStatus;
   format: WikiContentFormat;
   contentHtml: string;
-  contentJson: WikiBlock[] | null;
   wikitext: string;
   summary: string | null;
   namespace: number;

@@ -74,8 +74,6 @@ import { parseInfoboxWithTemplates as legacyParseInfoboxWithTemplates } from "./
 
 const fixtures = fixtureTexts();
 
-// ---- infobox-parser ---------------------------------------------------------------------------------
-
 /** `cleanWikiValue` as it was. */
 function legacyCleanWikiValue(raw: string): string {
   let s = raw;
@@ -234,7 +232,6 @@ describe("clean-markup-passes: piped and simple links are rewritten where the ex
   });
 });
 
-// ---- wikitext-parser: parseWikitextToHtml, the whole compiler ----------------------------------------------
 // The compiler as it was (verbatim from before the sweep, renamed): its regular-expression passes over the text.
 
 /**
@@ -874,8 +871,6 @@ describe("wikitext-parser: parseWikitextToHtml answers what it answered", () => 
   });
 });
 
-// ---- adapters/ixstates/unified-parser ----------------------------------------------------------------------
-
 const FIELD_TOKENS = [
   "<ref>",
   "</ref>",
@@ -973,8 +968,6 @@ describe("unified-parser: infobox values are cleaned by scanning", () => {
     expect(parsed?.conventional_long_name).toContain("{{a|");
   });
 });
-
-// ---- transformers/compile-passes: each pass against its expression ----------------------------------------------
 
 describe("compile-passes: every pass answers what its regular expression answered", () => {
   const TOKENS = [
@@ -1116,8 +1109,6 @@ describe("compile-passes: every pass answers what its regular expression answere
   });
 });
 
-// ---- clean-markup-passes: each pass and cleanWikiMarkup against the expressions and loops they replaced -------------------------------------------------------
-
 const cleanLegacy = {
   comments: (t: string) => t.replace(/<!--[\s\S]*?-->/g, ""),
   refBlocks: (t: string) => t.replace(/<ref\b[^>]*>[\s\S]*?<\/ref>/gi, ""),
@@ -1246,8 +1237,6 @@ function legacyTemplates(input: string): string {
   text = text.replace(/\{\{|\}\}/g, "");
   return text;
 }
-
-// ---- a seeded generator of small texts made of the tokens these passes read -------------------------
 
 const CLEAN_TOKENS = [
   "{{",
@@ -1450,8 +1439,6 @@ describe("an excerpt is prose only", () => {
     expect(cleanWikiMarkup("Join us.\n{|\n| [ixaction=abc123]\n|}")).toContain("[ixaction=abc123]");
   });
 });
-
-// ---- wikitext-parser: unpackInternalLinks in one pass, an excerpt read no further than its ceiling ----------
 
 const legacyUnpack = (text: string): string =>
   text.replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, "$1");

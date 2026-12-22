@@ -2,7 +2,7 @@
 /**
  * The bridge's readers of IIWiki and AltHistory (http-reader.ts): a redirect title reads the page it names (and
  * says where it was redirected from), page images go through the wiki's configured api.php (iiwiki's development
- * relay), and so do category members and authors. A missing page is null and a search with no match is empty, but a
+ * relay), and so do authors. A missing page is null and a search with no match is empty, but a
  * wiki that cannot be reached throws WikiUnavailableError (upstream-guard.ts), and one refusal (a Cloudflare
  * challenge's 403) never takes a host offline.
  */
@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import {
   fetchMediaWikiPageAuthorsAndRevisions,
   fetchPageImagesHttp,
-  httpGetCategoryMembers,
   readSisterWikitext,
   searchSisterWiki,
 } from "~/lib/wiki-os/adapters/mediawiki/bridge/http-reader";
@@ -23,7 +22,6 @@ import { upstreamGuard, WikiUnavailableError } from "~/lib/wiki-os/upstream-guar
 import { getBatchWikitext } from "~/lib/wiki-os/adapters/mediawiki/bridge/batch-reader";
 import {
   getArticleWikitext,
-  getCategoryMembers,
   getPageImages,
   searchPages,
 } from "~/lib/wiki-os/adapters/mediawiki/bridge/dispatchers";
@@ -202,7 +200,6 @@ describe("a missing page and an unreachable wiki", () => {
       for (const read of [
         readSisterWikitext("iiwiki", "Nowhere Land"),
         searchSisterWiki("iiwiki", "Gyl"),
-        httpGetCategoryMembers("Eurth", 10, undefined, "iiwiki"),
       ]) {
         const error = await read.catch((e: Error) => e);
         expect(error).toBeInstanceOf(WikiUnavailableError);
@@ -212,14 +209,11 @@ describe("a missing page and an unreachable wiki", () => {
   );
 
   it.each(["invalidtitle", "invalidcategory"])(
-    "an API error that refuses the request itself (%p) is the page's answer: no such page, no members",
+    "an API error that refuses the request itself (%p) is the page's answer: no such page",
     async (code) => {
       fetchSpy.mockImplementation(async () => Response.json({ error: { code, info: "x" } }));
 
       await expect(readSisterWikitext("iiwiki", "Nowhere Land")).resolves.toBeNull();
-      await expect(
-        httpGetCategoryMembers("Bad|Name", 10, undefined, "iiwiki")
-      ).resolves.toMatchObject({ members: [] });
     }
   );
 
@@ -256,7 +250,7 @@ describe("a missing page and an unreachable wiki", () => {
   });
 });
 
-describe("category members and authors", () => {
+describe("authors", () => {
   const RELAY = "http://localhost:3003/api/mediawiki/iiwiki/api.php";
 
   async function withRelay<T>(work: () => Promise<T>): Promise<T> {
@@ -269,17 +263,6 @@ describe("category members and authors", () => {
       else process.env.IIWIKI_DEV_PROXY_URL = previous;
     }
   }
-
-  const members = () =>
-    Response.json({
-      query: {
-        categorymembers: [
-          { pageid: 1, title: "Gylias", ns: 0 },
-          { pageid: 2, title: "Category:Gylian cities", ns: 14 },
-          { pageid: 3, title: "File:Flag of Gylias.svg", ns: 6 },
-        ],
-      },
-    });
 
   const revisions = () =>
     Response.json({
@@ -305,31 +288,15 @@ describe("category members and authors", () => {
     });
 
   it("go through the wiki's configured api.php (the development relay for iiwiki)", async () => {
-    fetchSpy.mockImplementation(async () => members());
-    const listed = await withRelay(() =>
-      httpGetCategoryMembers("Category:Gylias", 500, "page", "iiwiki")
-    );
-
-    expect(requestedUrl(0).href.startsWith(RELAY)).toBe(true);
-    expect(requestedUrl(0).searchParams.get("list")).toBe("categorymembers");
-    expect(requestedUrl(0).searchParams.get("cmtitle")).toBe("Category:Gylias");
-    expect(requestedUrl(0).searchParams.get("cmlimit")).toBe("100");
-    expect(requestedUrl(0).searchParams.get("cmtype")).toBe("page");
-    expect(listed.members).toEqual([
-      { pageid: 1, title: "Gylias", type: "page" },
-      { pageid: 2, title: "Category:Gylian cities", type: "subcat" },
-      { pageid: 3, title: "File:Flag of Gylias.svg", type: "file" },
-    ]);
-
     fetchSpy.mockImplementation(async () => revisions());
     const authors = await withRelay(() =>
       fetchMediaWikiPageAuthorsAndRevisions("Gylias_(country)", "iiwiki", 900, 2500)
     );
 
-    expect(requestedUrl(1).href.startsWith(RELAY)).toBe(true);
-    expect(requestedUrl(1).searchParams.get("titles")).toBe("Gylias (country)");
-    expect(requestedUrl(1).searchParams.get("rvlimit")).toBe("500");
-    expect(requestedUrl(1).searchParams.get("rvdir")).toBe("older");
+    expect(requestedUrl(0).href.startsWith(RELAY)).toBe(true);
+    expect(requestedUrl(0).searchParams.get("titles")).toBe("Gylias (country)");
+    expect(requestedUrl(0).searchParams.get("rvlimit")).toBe("500");
+    expect(requestedUrl(0).searchParams.get("rvdir")).toBe("older");
     expect(authors).toMatchObject({
       creator: { username: "Ana", timestamp: "2026-01-01T00:00:00Z" },
       lastEditor: { username: "Ana", timestamp: "2026-03-01T00:00:00Z" },
@@ -346,17 +313,6 @@ describe("category members and authors", () => {
       comment: "",
       size: 100,
     });
-  });
-
-  it("ask AltHistory's own api.php, with no member type unless one is asked for", async () => {
-    fetchSpy.mockImplementation(async () => members());
-    await httpGetCategoryMembers("Nations", 20, undefined, "althistory");
-
-    expect(requestedUrl().origin + requestedUrl().pathname).toBe(
-      "https://althistory.fandom.com/api.php"
-    );
-    expect(requestedUrl().searchParams.get("cmtitle")).toBe("Category:Nations");
-    expect(requestedUrl().searchParams.has("cmtype")).toBe(false);
   });
 
   it("a page with no revisions has no authors; a missing page has none either", async () => {
@@ -376,9 +332,6 @@ describe("category members and authors", () => {
   it("an unreachable wiki throws, never an empty list or no authors", async () => {
     fetchSpy.mockImplementation(async () => new Response("down", { status: 502 }));
 
-    await expect(
-      httpGetCategoryMembers("Nations", 20, "page", "althistory")
-    ).rejects.toBeInstanceOf(WikiUnavailableError);
     await expect(
       fetchMediaWikiPageAuthorsAndRevisions("Gylias", "althistory")
     ).rejects.toBeInstanceOf(WikiUnavailableError);
@@ -586,11 +539,9 @@ describe("the dispatchers", () => {
 
     await getArticleWikitext("Dispatched Page", "althistory");
     await searchPages("Dispatched", 5, "althistory");
-    await getCategoryMembers("Dispatched", 5, "page", "althistory");
     await getPageImages("Dispatched Images", { wiki: "althistory" });
 
     expect(fetchSpy.mock.calls.map(([input]) => new URL(String(input)).host)).toEqual([
-      "althistory.fandom.com",
       "althistory.fandom.com",
       "althistory.fandom.com",
       "althistory.fandom.com",

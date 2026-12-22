@@ -16,7 +16,6 @@ import {
 import {
   searchPages,
   getRecentChanges,
-  getSiteStats,
   getRandomPage,
   fullTextSearch,
   type SisterWikiSource,
@@ -27,10 +26,7 @@ import {
   searchShadowArticles,
   NativeSearchService,
 } from "~/lib/wiki-os/core/native-search-service";
-import { assetUrl } from "~/lib/base-path";
-import { MediaAssetService } from "~/lib/wiki-os/core/media-asset-service";
-import { getMediaWikiApiUrl, DEFAULT_USER_AGENT, WIKI_SOURCES } from "~/lib/wiki-os/config";
-import { fetchMediaWikiJson } from "~/lib/wiki-os/upstream-fetch";
+import { WIKI_SOURCES } from "~/lib/wiki-os/config";
 import { unlessUnavailable } from "~/lib/wiki-os/upstream-guard";
 import { wikiSourceSchema } from "./_shared";
 
@@ -197,13 +193,6 @@ export const wikiosSearchRouter = createTRPCRouter({
   }),
 
   /**
-   * Get MediaWiki site statistics.
-   */
-  getSiteStats: publicProcedure.query(async () => {
-    return getSiteStats();
-  }),
-
-  /**
    * Title typeahead for the search boxes: titles that start with, contain or resemble the text
    * (id, title, summary and lead image only; never the wikitext), at most 10.
    */
@@ -294,98 +283,6 @@ export const wikiosSearchRouter = createTRPCRouter({
 
   /** Same search, kept under its older name for existing callers. */
   searchPages: searchWikiTitles,
-
-  /**
-   * Search wiki files/images by name (full text) or category.
-   */
-  searchFiles: sisterWikiProcedure
-    .input(
-      z.object({
-        query: z.string().max(200).optional(),
-        category: z.string().max(200).optional(),
-        limit: z.number().min(1).max(50).default(20),
-        fileTypes: z.array(z.string().max(100)).max(20).optional(),
-        wiki: wikiSourceSchema,
-      })
-    )
-    .query(async ({ input }) => {
-      // IxWiki's files are the assets Postgres holds (a category limits them to the files it lists).
-      if (input.wiki === "ixwiki") {
-        const assets = await MediaAssetService.search(input);
-        return assets.map((a) => ({
-          name: a.filename || a.title,
-          title: `File:${a.title}`,
-          // An upload only WikiOS holds is a path on this site (`/api/wiki/file/<name>`): it needs the base path.
-          url: assetUrl(a.url) ?? a.url,
-          // The small rendition the grids show; null when none was computed (the tile falls back to `url`).
-          thumbUrl: a.thumbnailUrl ? (assetUrl(a.thumbnailUrl) ?? a.thumbnailUrl) : null,
-          size: a.sizeBytes || 0,
-          // 0 when unknown: the picker lays the tile out by aspect ratio only when it has one.
-          width: a.width ?? 0,
-          height: a.height ?? 0,
-          mime: a.mimeType || "image/png",
-          // The placeholder pickers show while the thumbnail loads (WK-17); null when none was computed
-          blurhash: a.blurhash,
-        }));
-      }
-
-      // A sister wiki's files are read from that wiki.
-      const baseUrl = getMediaWikiApiUrl(input.wiki as WikiSource);
-
-      // Full-text and case-insensitive (not a name prefix); each page carries a 500px thumbnail.
-      const imageInfo = "prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500";
-      let url: string;
-      if (input.category) {
-        url = `${baseUrl}?action=query&generator=categorymembers&gcmtitle=Category:${encodeURIComponent(
-          input.category.replace(/ /g, "_")
-        )}&gcmtype=file&gcmlimit=${input.limit}&${imageInfo}&format=json`;
-      } else if (input.query?.trim()) {
-        url = `${baseUrl}?action=query&generator=search&gsrsearch=${encodeURIComponent(
-          input.query.trim()
-        )}&gsrnamespace=6&gsrlimit=${input.limit}&${imageInfo}&format=json`;
-      } else {
-        // Nothing typed: browse the wiki's files (generator=search refuses an empty search).
-        url = `${baseUrl}?action=query&generator=allimages&gailimit=${input.limit}&${imageInfo}&format=json`;
-      }
-
-      const data = await fetchMediaWikiJson<{
-        query?: {
-          pages?: Record<
-            string,
-            {
-              title: string;
-              index?: number;
-              imageinfo?: Array<{
-                url: string;
-                thumburl?: string;
-                size: number;
-                width: number;
-                height: number;
-                mime: string;
-              }>;
-            }
-          >;
-        };
-      }>(url, { userAgent: DEFAULT_USER_AGENT, cacheTtlMs: SISTER_CACHE_TTL_MS });
-
-      // The pages object is keyed by page id; `index` is the generator's own order (search rank).
-      return Object.values(data.query?.pages ?? {})
-        .filter((p) => p.imageinfo && p.imageinfo[0])
-        .sort((a, b) => (a.index ?? Number.MAX_SAFE_INTEGER) - (b.index ?? Number.MAX_SAFE_INTEGER))
-        .map((p) => {
-          const info = p.imageinfo![0]!;
-          return {
-            name: p.title.replace(/^File:/, ""),
-            title: p.title,
-            url: info.url,
-            thumbUrl: info.thumburl ?? null,
-            size: info.size,
-            width: info.width ?? 0,
-            height: info.height ?? 0,
-            mime: info.mime,
-          };
-        });
-    }),
 
   /**
    * Search approved businesses for template modals.

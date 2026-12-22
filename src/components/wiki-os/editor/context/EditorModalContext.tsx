@@ -40,14 +40,10 @@ export interface EditorModalState {
   // Save workflow
   summary: string;
   setSummary: (s: string) => void;
-  minor: boolean;
-  setMinor: (m: boolean) => void;
   saving: boolean;
-  showSavePanel: boolean;
   setShowSavePanel: (show: boolean) => void;
   saveDropdownOpen: boolean;
   setSaveDropdownOpen: (open: boolean) => void;
-  saveActionType: SaveActionType;
   setSaveActionType: (t: SaveActionType) => void;
 
   // Stash data (lazy-loaded)

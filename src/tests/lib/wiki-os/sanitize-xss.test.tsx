@@ -240,7 +240,7 @@ describe("placeholders", () => {
 
   /**
    * The links added to a parsed fragment, as HTML. The reader adds them to its live article instead
-   * (plan 413); the DOM-only way of doing it is what these cases are about.
+   *; the DOM-only way of doing it is what these cases are about.
    */
   function addSectionEditLinks(html: string, slug: string): string {
     const template = document.createElement("template");
@@ -319,7 +319,6 @@ describe("placeholders", () => {
 });
 
 describe("the editor's images", () => {
-
   function mount(html: string): HTMLElement {
     const container = document.createElement("div");
     container.innerHTML = html;

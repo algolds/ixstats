@@ -379,36 +379,6 @@ export class CategoryService {
   }
 
   /**
-   * Get Category Members (Articles and Subcategories) for bridge dispatchers
-   */
-  static async getCategoryMembers(
-    category: string,
-    limit = 50,
-    source = "ixwiki"
-  ): Promise<Array<{ title: string; type: "page" | "subcat" | "file" }>> {
-    const details = await this.getCategoryDetails(category, source);
-    const members: Array<{ title: string; type: "page" | "subcat" | "file" }> = [];
-
-    for (const art of details.articles) {
-      if (members.length >= limit) break;
-      members.push({
-        title: art.title,
-        type: "page",
-      });
-    }
-
-    for (const sub of details.subcategories) {
-      if (members.length >= limit) break;
-      members.push({
-        title: `Category:${sub.name}`,
-        type: "subcat",
-      });
-    }
-
-    return members;
-  }
-
-  /**
    * The member counts of each category in `categories` (names, with or without "Category:"), keyed by the
    * name as given. A category with no published member, or that does not exist, has no members.
    */

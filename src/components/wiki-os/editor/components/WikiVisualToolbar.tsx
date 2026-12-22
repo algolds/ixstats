@@ -51,8 +51,6 @@ interface WikiVisualToolbarProps {
   insertTable: () => void;
   insertRef: () => void;
   clearFormatting: () => void;
-  saveSelection?: () => void;
-  restoreSelection?: () => void;
   handleInsertStashedImage: (filename: string) => void;
   /** Leave out the page title bar (a host that is not editing a page has no title, drafts or save menu). */
   hideHeader?: boolean;
@@ -86,8 +84,6 @@ export function WikiVisualToolbar({
   insertTable,
   insertRef,
   clearFormatting,
-  saveSelection,
-  restoreSelection,
   handleInsertStashedImage,
   hideHeader = false,
   compact = false,
@@ -177,21 +173,11 @@ export function WikiVisualToolbar({
       {
         icon: ImageIcon,
         title: "Insert image",
-        onClick: () => {
-          saveSelection?.();
-          modal.setShowImageSearch(true);
-        },
+        onClick: () => modal.setShowImageSearch(true),
       },
-      <StashDropdown
-        key="stash"
-        onInsertImage={(filename) => {
-          restoreSelection?.();
-          handleInsertStashedImage(filename);
-        }}
-        onBeforeOpen={saveSelection}
-      />,
+      <StashDropdown key="stash" onInsertImage={handleInsertStashedImage} />,
       { icon: Table, title: "Insert table", formats: ["table"], onClick: insertTable },
-      <TemplateDropdown key="templates" onSelect={restoreSelection} onBeforeOpen={saveSelection} />,
+      <TemplateDropdown key="templates" />,
       { icon: Minus, title: "Horizontal rule", onClick: insertHR },
       { icon: "ref", title: "Insert reference", onClick: insertRef },
     ],

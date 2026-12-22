@@ -5,8 +5,6 @@
 import "~/styles/wiki-os/editors.css";
 import "~/styles/wiki-os/mediawiki-editors.css";
 import React, { useEffect, useRef, useCallback } from "react";
-import { getDraft } from "~/lib/wiki-os/editor/draft-store";
-import { useWikiAuth } from "~/lib/wiki-os/use-wiki-auth";
 import { parseTemplateWikitext } from "~/lib/wiki-os/editor/parse-template-wikitext";
 import { Editor, Transforms, type Descendant } from "slate";
 import { useWikiEditorState } from "./hooks/useWikiEditorState";
@@ -20,12 +18,11 @@ import { EditorModalProvider } from "./context/EditorModalContext";
 import { PlateWikiEditor } from "./plate/PlateWikiEditor";
 import type { WikitextSerializeResult } from "./plate/wiki-wikitext";
 import { serializePlateToWikitext } from "./plate/wiki-wikitext";
-import { fixEditorImageUrls } from "~/lib/wiki-os/transformers/fix-editor-images";
 import type { TSlateEditor } from "platejs";
 
 interface WikiVisualEditorProps {
-  initialHtml?: string;
-  initialWikitext?: string;
+  /** The text to start from; the host settles whether that is the page or a local draft. */
+  initialWikitext: string;
   title: string;
   onSave: (
     wikitextOrHtml: string,
@@ -43,11 +40,6 @@ interface WikiVisualEditorProps {
    */
   registerContentReader?: (read: (() => string | null) | null) => void;
   /**
-   * Whether to start from a local draft of this page when one exists. A host that settles the draft
-   * question itself (the edit bridge) passes false and hands the text to start from as `initialWikitext`.
-   */
-  restoreLocalDraft?: boolean;
-  /**
    * Hosted inside another surface (the forum composer): no title bar, save panel or status bar, and no
    * viewport-sized frame; the host owns saving and reads the content through `registerContentReader`.
    */
@@ -63,7 +55,6 @@ interface WikiVisualEditorProps {
 type PlateEditorLike = TSlateEditor;
 
 export function WikiVisualEditor({
-  initialHtml,
   initialWikitext,
   title,
   onSave,
@@ -71,7 +62,6 @@ export function WikiVisualEditor({
   onSwitchToSource,
   onSerializedWikitext,
   registerContentReader,
-  restoreLocalDraft = true,
   bare = false,
   compactToolbar = false,
   onEditorReady,
@@ -79,12 +69,10 @@ export function WikiVisualEditor({
 }: WikiVisualEditorProps) {
   const editorRef = useRef<PlateEditorLike | null>(null);
   const wtRef = useRef<WikitextSerializeResult>({
-    wikitext: initialWikitext || "",
+    wikitext: initialWikitext,
     complete: true,
     notices: [],
   });
-  const { user } = useWikiAuth();
-  const userId = user?.id ?? null;
 
   const state = useWikiEditorState({ title, onSave, startDirty });
   const fmt = useWikiVisualFormatting({
@@ -92,21 +80,6 @@ export function WikiVisualEditor({
     editorRef: editorRef as unknown as React.MutableRefObject<PlateEditorLike | null>,
     setIsDirty: state.setIsDirty,
   });
-
-  // Draft restore prompt
-  const initialContent = React.useMemo(() => {
-    const existingDraft = restoreLocalDraft ? getDraft(userId, title, "ixwiki") : null;
-    if (existingDraft?.wikitext) {
-      return { wikitext: existingDraft.wikitext };
-    }
-    if (existingDraft?.html) {
-      return { html: fixEditorImageUrls(existingDraft.html) };
-    }
-    if (initialWikitext !== undefined) {
-      return { wikitext: initialWikitext };
-    }
-    return { html: fixEditorImageUrls(initialHtml || "") };
-  }, [userId, title, initialHtml, initialWikitext, restoreLocalDraft]);
 
   const { setIsDirty, setWordCount } = state;
   const onSerializedWikitextRef = useRef(onSerializedWikitext);
@@ -118,7 +91,7 @@ export function WikiVisualEditor({
   const openedWikitextRef = useRef<string | null>(null);
 
   const handleValueChange = useCallback(
-    (nodes: Descendant[], _html: string, plainText: string) => {
+    (nodes: Descendant[], plainText: string) => {
       const serialized = serializePlateToWikitext(nodes);
       wtRef.current = serialized;
       onSerializedWikitextRef.current?.(serialized);
@@ -336,8 +309,7 @@ export function WikiVisualEditor({
 
         <div className="wikios-ve-editor-wrapper">
           <PlateWikiEditor
-            initialHtml={initialContent.html}
-            initialWikitext={initialContent.wikitext}
+            initialWikitext={initialWikitext}
             onEditorReady={handleEditorReady}
             onValueChange={handleValueChange}
             onSelectionChange={refreshActiveFormats}

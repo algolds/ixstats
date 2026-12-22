@@ -7,7 +7,6 @@
 
 import { parse } from "~/lib/wiki-os/wikitext/parser";
 import { astToWikitext } from "~/lib/wiki-os/wikitext/serializer";
-import { parseMediaLink } from "~/lib/wiki-os/wikitext/link-parser";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { WikiRawNode } from "~/lib/wiki-os/wikitext/types";
@@ -95,18 +94,6 @@ Urcea is an ancient nation located at [[Coords:40.5,-79.8|40.5 N, 79.8 W]].
       expect(reInfobox.params["name"]).toBe(origInfobox.params["name"]);
       expect(reInfobox.params["capital"]).toBe(origInfobox.params["capital"]);
       expect(reInfobox.params["population"]).toBe(origInfobox.params["population"]);
-    });
-  });
-
-  describe("7. Media Link Bracket Balancing & Nested Links", () => {
-    it("parses media link with nested wikilink caption correctly", () => {
-      const raw = "[[File:Urcea_Arms.svg|thumb|Coat of arms of the [[Kingdom of Urcea|Crown of Urcea]]|250px]]";
-      const media = parseMediaLink(raw);
-      expect(media).not.toBeNull();
-      expect(media?.filename).toBe("Urcea_Arms.svg");
-      expect(media?.align).toBe("thumb");
-      expect(media?.width).toBe(250);
-      expect(media?.caption).toBe("Coat of arms of the [[Kingdom of Urcea|Crown of Urcea]]");
     });
   });
 

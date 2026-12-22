@@ -1,5 +1,4 @@
 import { Cache } from "~/lib/cache";
-import { parseMWTimestamp } from "~/lib/wiki-os/adapters/mediawiki/timestamp";
 import { sameTitle } from "~/lib/wiki-os/core/title";
 
 export type WikiSource = "ixwiki" | "iiwiki" | "althistory";
@@ -64,14 +63,6 @@ export interface PageImage {
   height: number;
 }
 
-export interface WikiCategoryMembers {
-  category: string;
-  pages: Array<{ title: string; ns: number }>;
-  subcategories: string[];
-  files: string[];
-  hasMore: boolean;
-  nextOffset?: string;
-}
 /** Logs a reader's swallowed error in development only. */
 export function warnDev(err: unknown): void {
   if (process.env.NODE_ENV === "development") console.warn("[WikiOS:pg-reader]", err);
@@ -114,13 +105,4 @@ export function evictBridgeCacheForTitle(title: string, wiki: WikiSource): numbe
     }
   }
   return evicted;
-}
-
-/**
- * Format MediaWiki timestamp (YYYYMMDDHHmmss or ISO) to standard ISO string.
- */
-export function formatMWTimestamp(ts: string | number | null | undefined): string {
-  if (!ts) return "";
-  const iso = parseMWTimestamp(typeof ts === "number" ? String(ts) : ts);
-  return iso ?? String(ts);
 }

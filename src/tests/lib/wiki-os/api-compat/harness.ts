@@ -1,5 +1,5 @@
 /**
- * Test harness for the api.php modules (plan 410): in-memory deps, a request builder and a tiny
+ * Test harness for the api.php modules: in-memory deps, a request builder and a tiny
  * "bot" that keeps its cookies between calls, the way Pywikibot does.
  */
 import { diffWikitext } from "~/lib/wiki-os/transformers/wikitext-diff";
@@ -220,10 +220,6 @@ export class Bot {
     });
   }
 }
-
-// ---------------------------------------------------------------------------
-// An in-memory wiki behind ApiStore
-// ---------------------------------------------------------------------------
 
 export interface FakePage {
   pageId: number;
@@ -936,10 +932,6 @@ export function fakeWiki(data: FakeWikiData, extra: Partial<ApiStore> = {}): Api
 function a2(pageA: number, keyA: string, pageB: number, keyB: string): number {
   return pageA - pageB || (keyA < keyB ? -1 : keyA > keyB ? 1 : 0);
 }
-
-// ---------------------------------------------------------------------------
-// Fake services for the writing actions
-// ---------------------------------------------------------------------------
 
 export interface ServiceCall {
   name: string;

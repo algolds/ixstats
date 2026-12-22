@@ -160,40 +160,6 @@ export async function searchSisterWiki(
   return titles.map((title, i) => ({ title, pageId: i, length: 0 }));
 }
 
-type CategoryMemberType = "page" | "subcat" | "file";
-
-/** An `action=query&list=categorymembers` answer. */
-interface CategoryMembersAnswer {
-  query?: { categorymembers?: Array<{ pageid: number; title: string; ns: number }> };
-}
-
-function memberType(ns: number): CategoryMemberType {
-  if (ns === 14) return "subcat";
-  return ns === 6 ? "file" : "page";
-}
-
-/** A sister wiki's category members (at most 100); WikiUnavailableError when it cannot be reached. */
-export async function httpGetCategoryMembers(
-  category: string,
-  limit: number = 50,
-  type: CategoryMemberType | undefined,
-  wiki: SisterWikiSource
-): Promise<{ members: Array<{ pageid: number; title: string; type: CategoryMemberType }> }> {
-  const data = await sisterApiCall<CategoryMembersAnswer>(wiki, {
-    action: "query",
-    list: "categorymembers",
-    cmtitle: `Category:${category.replace(/^Category:/i, "")}`,
-    cmlimit: String(Math.min(limit, 100)),
-    ...(type ? { cmtype: type } : {}),
-  });
-  const members = (data?.query?.categorymembers ?? []).map((m) => ({
-    pageid: m.pageid,
-    title: m.title,
-    type: memberType(m.ns),
-  }));
-  return { members };
-}
-
 /** One revision as an `action=query&prop=revisions` answer lists it (a hidden user or comment is absent). */
 interface RevisionEntry {
   revid?: number;

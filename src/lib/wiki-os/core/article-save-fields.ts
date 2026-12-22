@@ -87,7 +87,6 @@ export function toSavedEntity(
     status: "PUBLISHED",
     format: "STRUCTURED_JSON",
     contentHtml: providedHtml ?? "",
-    contentJson: null,
     wikitext: row.wikitext,
     summary: fields.excerpt,
     namespace: row.namespace,

@@ -68,28 +68,6 @@
     border-color: rgba(245, 158, 11, 0.4) !important;
   }
 
-  .wikios-ve-custom-chip.chip-countrydata {
-    background: rgba(59, 130, 246, 0.1) !important;
-    border: 1px solid rgba(59, 130, 246, 0.25) !important;
-    color: var(--color-info) !important;
-  }
-
-  .wikios-ve-custom-chip.chip-countrydata:hover {
-    background: rgba(59, 130, 246, 0.18) !important;
-    border-color: rgba(59, 130, 246, 0.4) !important;
-  }
-
-  .wikios-ve-custom-chip.chip-businessdata {
-    background: rgba(20, 184, 166, 0.1) !important;
-    border: 1px solid rgba(20, 184, 166, 0.25) !important;
-    color: #14b8a6 !important;
-  }
-
-  .wikios-ve-custom-chip.chip-businessdata:hover {
-    background: rgba(20, 184, 166, 0.18) !important;
-    border-color: rgba(20, 184, 166, 0.4) !important;
-  }
-
   .wikios-ve-custom-chip.chip-coords {
     background: rgba(16, 185, 129, 0.1) !important;
     border: 1px solid rgba(16, 185, 129, 0.25) !important;

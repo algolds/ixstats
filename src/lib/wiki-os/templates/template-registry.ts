@@ -81,164 +81,118 @@ export function isNoiseTemplate(name: string): boolean {
   return false;
 }
 
+/** The category of a template whose name or description contains one of the words; the first match wins. */
+const CATEGORY_WORDS: ReadonlyArray<readonly [category: string, words: readonly string[]]> = [
+  ["engine", ["countrydata", "businessdata", "defensedata", "vitalitydata", "stabilitydata"]],
+  [
+    "sovereign",
+    [
+      "country",
+      "settlement",
+      "city",
+      "subdivision",
+      "province",
+      "state",
+      "territory",
+      "caphirian province",
+      "kirstate",
+      "cartadania",
+      "former country",
+    ],
+  ],
+  [
+    "biography",
+    [
+      "person",
+      "monarch",
+      "imperator",
+      "officeholder",
+      "noble",
+      "royalty",
+      "scientist",
+      "academic",
+      "philosopher",
+      "saint",
+      "religious biography",
+      "bishop",
+      "military person",
+      "military personnel",
+      "biography",
+    ],
+  ],
+  [
+    "defense",
+    [
+      "conflict",
+      "war",
+      "battle",
+      "military unit",
+      "national military",
+      "ship",
+      "naval",
+      "vessel",
+      "submarine",
+      "aircraft",
+      "weapon",
+      "missile",
+      "military installation",
+      "fort",
+      "defense",
+    ],
+  ],
+  [
+    "economy",
+    [
+      "company",
+      "enterprise",
+      "corporation",
+      "central bank",
+      "currency",
+      "bank",
+      "airport",
+      "port",
+      "rail",
+      "power station",
+      "mine",
+      "pipeline",
+      "bridge",
+      "road",
+      "infrastructure",
+    ],
+  ],
+  [
+    "lore",
+    [
+      "spacecraft",
+      "rocket",
+      "invention",
+      "software",
+      "language",
+      "conlang",
+      "religion",
+      "church",
+      "heritage",
+      "historical era",
+      "historical event",
+      "bilateral relations",
+      "book",
+      "film",
+      "sports team",
+    ],
+  ],
+  ["citation", ["citation", "cite", "ref"]],
+  ["navigation", ["navbox", "navigation", "sidebar"]],
+  ["formatting", ["quote", "hatnote", "timeline", "gallery"]],
+  ["geographic", ["map", "coord", "location", "weather", "climate"]],
+  ["icon", ["flag", "coat of arms", "icon", "heraldry"]],
+  ["sovereign", ["infobox"]],
+];
+
 /**
  * Categorize a template into a canonical domain tier based on its name/description.
  */
 export function categorizeTemplate(name: string, description?: string): string {
   const lower = (name + " " + (description ?? "")).toLowerCase();
-
-  // 1. IxStates Native Engine Data Connectors
-  if (
-    lower.includes("countrydata") ||
-    lower.includes("businessdata") ||
-    lower.includes("defensedata") ||
-    lower.includes("vitalitydata") ||
-    lower.includes("stabilitydata")
-  ) {
-    return "engine";
-  }
-
-  // 2. Sovereign, Realms, Nations & Settlements
-  if (
-    lower.includes("country") ||
-    lower.includes("settlement") ||
-    lower.includes("city") ||
-    lower.includes("subdivision") ||
-    lower.includes("province") ||
-    lower.includes("state") ||
-    lower.includes("territory") ||
-    lower.includes("caphirian province") ||
-    lower.includes("kirstate") ||
-    lower.includes("cartadania") ||
-    lower.includes("former country")
-  ) {
-    return "sovereign";
-  }
-
-  // 3. Biography, Leaders, Monarchs, Nobles & Scientists
-  if (
-    lower.includes("person") ||
-    lower.includes("monarch") ||
-    lower.includes("imperator") ||
-    lower.includes("officeholder") ||
-    lower.includes("noble") ||
-    lower.includes("royalty") ||
-    lower.includes("scientist") ||
-    lower.includes("academic") ||
-    lower.includes("philosopher") ||
-    lower.includes("saint") ||
-    lower.includes("religious biography") ||
-    lower.includes("bishop") ||
-    lower.includes("military person") ||
-    lower.includes("military personnel") ||
-    lower.includes("biography")
-  ) {
-    return "biography";
-  }
-
-  // 4. Military, Security, Fleet, Ordnance & War
-  if (
-    lower.includes("conflict") ||
-    lower.includes("war") ||
-    lower.includes("battle") ||
-    lower.includes("military unit") ||
-    lower.includes("national military") ||
-    lower.includes("ship") ||
-    lower.includes("naval") ||
-    lower.includes("vessel") ||
-    lower.includes("submarine") ||
-    lower.includes("aircraft") ||
-    lower.includes("weapon") ||
-    lower.includes("missile") ||
-    lower.includes("military installation") ||
-    lower.includes("fort") ||
-    lower.includes("defense")
-  ) {
-    return "defense";
-  }
-
-  // 5. Economy, Companies, Banks, Infrastructure & Trade
-  if (
-    lower.includes("company") ||
-    lower.includes("enterprise") ||
-    lower.includes("corporation") ||
-    lower.includes("central bank") ||
-    lower.includes("currency") ||
-    lower.includes("bank") ||
-    lower.includes("airport") ||
-    lower.includes("port") ||
-    lower.includes("rail") ||
-    lower.includes("power station") ||
-    lower.includes("mine") ||
-    lower.includes("pipeline") ||
-    lower.includes("bridge") ||
-    lower.includes("road") ||
-    lower.includes("infrastructure")
-  ) {
-    return "economy";
-  }
-
-  // 6. Science, Lore, Conlangs, Faith, Culture & Media
-  if (
-    lower.includes("spacecraft") ||
-    lower.includes("rocket") ||
-    lower.includes("invention") ||
-    lower.includes("software") ||
-    lower.includes("language") ||
-    lower.includes("conlang") ||
-    lower.includes("religion") ||
-    lower.includes("church") ||
-    lower.includes("heritage") ||
-    lower.includes("historical era") ||
-    lower.includes("historical event") ||
-    lower.includes("bilateral relations") ||
-    lower.includes("book") ||
-    lower.includes("film") ||
-    lower.includes("sports team")
-  ) {
-    return "lore";
-  }
-
-  // 7. Citations & Bibliography
-  if (lower.includes("citation") || lower.includes("cite") || lower.includes("ref")) {
-    return "citation";
-  }
-
-  // 8. Navigation & Sidebars
-  if (lower.includes("navbox") || lower.includes("navigation") || lower.includes("sidebar")) {
-    return "navigation";
-  }
-
-  // 9. Editorial Formatting & Quotes
-  if (
-    lower.includes("quote") ||
-    lower.includes("hatnote") ||
-    lower.includes("timeline") ||
-    lower.includes("gallery")
-  ) {
-    return "formatting";
-  }
-
-  // 10. Spatial Coordinates, Maps, Weather & Flags
-  if (
-    lower.includes("map") ||
-    lower.includes("coord") ||
-    lower.includes("location") ||
-    lower.includes("weather") ||
-    lower.includes("climate")
-  ) {
-    return "geographic";
-  }
-
-  if (
-    lower.includes("flag") ||
-    lower.includes("coat of arms") ||
-    lower.includes("icon") ||
-    lower.includes("heraldry")
-  ) {
-    return "icon";
-  }
-
-  if (lower.includes("infobox")) return "sovereign";
-  return "general";
+  const match = CATEGORY_WORDS.find(([, words]) => words.some((word) => lower.includes(word)));
+  return match?.[0] ?? "general";
 }

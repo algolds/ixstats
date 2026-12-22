@@ -46,7 +46,6 @@ import {
 
 const fixtures = fixtureTexts();
 
-// ---- image-url: the lead image of article HTML --------------------------------------------------------------
 // `findLeadImage` as it was (verbatim, renamed): expressions over the whole page.
 
 function legacyFindLeadImage(html: string | null | undefined): { tag: string; url: string } | null {
@@ -196,8 +195,6 @@ describe("image-url: the lead image of article HTML, found by scanning for its t
   });
 });
 
-// ---- html-transformer ------------------------------------------------------------------------------------
-
 const ARTICLE_TOKENS = [
   '<div class="mw-parser-output">',
   "</div>",
@@ -344,8 +341,6 @@ describe("html-transformer: a heading's id on its span.mw-headline", () => {
   });
 });
 
-// ---- main-page/featured-article ---------------------------------------------------------------------------
-
 const CARD_TOKENS = [
   "<h3>",
   '<h3 class="x">',
@@ -405,8 +400,6 @@ describe("featured-article: the card is read by scanning for its tags", () => {
   });
 });
 
-// ---- main-page/lead-paragraph --------------------------------------------------------------------------------
-
 /** `leadParagraph` as it was (it lived in main-page-service.ts): an expression over the page. */
 function legacyLeadParagraph(html: string): string {
   const lead = (html.match(/<p[^>]*>([\s\S]*?)<\/p>/gi) ?? []).find(
@@ -449,8 +442,6 @@ describe("lead-paragraph: the first real paragraph is found by scanning for its 
     ).toEqual([]);
   });
 });
-
-// ---- templates/template-resolver: raw chips found in one scan ---------------------------------------------
 
 describe("rawChipsIn finds what the expression found", () => {
   const CHIP_TOKENS = [
@@ -688,8 +679,6 @@ describe("slimArticleHtml empties the blanks between blocks instead of removing 
   });
 });
 
-// ---- chip-markers: a page's markers are capped -----------------------------------------------------------------
-
 describe("markTemplateChips makes at most 1,000 markers", () => {
   const chipLink = (i: number) => `<a href="/wiki/Template:CountryData:C${i}:population">x</a> `;
   const markersIn = (html: string) => (html.match(/data-wikios-chip/g) ?? []).length;
@@ -744,8 +733,6 @@ describe("markTemplateChips makes at most 1,000 markers", () => {
   });
 });
 
-// ---- sanitize-html: article HTML nested too deep is shown as its source -----------------------------------------------
-
 describe("sanitizeWikiArticleHtml bounds the depth it sanitizes", () => {
   it("sanitizes what it sanitized, at the depth articles have", () => {
     expect(sanitizeWikiArticleHtml('<p onclick="x">a</p><script>y</script>')).toBe("<p>a</p>");
@@ -794,8 +781,6 @@ describe("sanitizeWikiArticleHtml bounds the depth it sanitizes", () => {
     expect(twice).toBe(once);
   });
 });
-
-// ---- srcset: the commas that end a URL are trimmed by a loop ---------------------------------------------------
 
 describe("mapSrcsetUrls answers what it answered", () => {
   /** `mapSrcsetUrls` as the integration branch had it: the commas that end a token cut by `/,+$/`. */
@@ -847,8 +832,6 @@ describe("mapSrcsetUrls answers what it answered", () => {
     ).toEqual([]);
   });
 });
-
-// ---- scope-template-styles: the masked sheet is built from pieces ----------------------------------------------
 
 describe("scopeTemplateStyles answers what it answered", () => {
   const TOKENS = [
@@ -904,8 +887,6 @@ describe("scopeTemplateStyles answers what it answered", () => {
     ).toEqual([]);
   });
 });
-
-// ---- chip-markers: one jsdom window for the process ---------------------------------------------------------
 
 const CHIP_PAGE =
   '<p>Pop <a href="/wiki/Template:CountryData:Aurelia:population">x</a> and {{MyCountry:gdp}} and ' +

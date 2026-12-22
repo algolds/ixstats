@@ -20,8 +20,6 @@ import { PageReports } from "./page-reports";
 import { PageOperationError } from "./page-operation-error";
 import { mwSha1Base36 } from "../xml/sha1";
 
-export type { MediaUsageItem } from "./page-reports";
-
 /** Tell the page's watchers without making the operation wait for them (or fail on them). */
 function notifyWatchersInBackground(change: HeadChange): void {
   void notifyWatchers(change).catch((error) => {
@@ -538,7 +536,6 @@ export class PageManagementService {
   }
 
   // The maintenance reports (page-reports.ts)
-  static getMediaUsage = PageReports.getMediaUsage;
   static getOrphanPages = PageReports.getOrphanPages;
   static getWantedPages = PageReports.getWantedPages;
   static getDeadEndPages = PageReports.getDeadEndPages;

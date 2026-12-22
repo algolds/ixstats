@@ -17,7 +17,6 @@ import {
 import {
   NativeSearchService,
   LinkGraphService,
-  CategoryService,
   MediaAssetService,
 } from "~/lib/wiki-os/core";
 import {
@@ -28,24 +27,19 @@ import {
   ixwikiGetUserCreatedPages,
   ixwikiGetUserInfo,
   ixwikiGetBacklinks,
-  ixwikiGetCategoryMembers,
   ixwikiGetSiteStats,
   ixwikiGetRandomPage,
   ixwikiResolveRedirect,
   ixwikiGetRevisionWikitext,
-  ixwikiGetCurrentRevMeta,
-  ixwikiSearchTemplates,
   ixwikiFullTextSearch,
   ixwikiGetParentCategories,
-  ixwikiGetCategoryInfo,
   ixwikiGetImageMeta,
   ixwikiGetPageImages,
 } from "./pg-reader";
 import {
   readSisterWikitext,
   searchSisterWiki,
-  fetchPageImagesHttp as httpGetPageImages,
-  httpGetCategoryMembers,
+  fetchPageImagesHttp as httpGetPageImages
 } from "./http-reader";
 
 // Re-exported from image-url (shared with client-safe code)
@@ -280,105 +274,6 @@ export async function getBacklinks(title: string, limit?: number, offset?: numbe
   return ixwikiGetBacklinks(title, limit, offset);
 }
 
-export interface CategoryMembersResult {
-  members: Array<{
-    pageid?: number;
-    pageId?: number;
-    title: string;
-    type?: "page" | "subcat" | "file";
-    ns?: number;
-    isSubcategory?: boolean;
-  }>;
-  hasMore?: boolean;
-}
-
-/**
- * Get category members via PostgreSQL for IxWiki or HTTP bridge for sister wikis. A sister wiki that cannot be
- * reached throws WikiUnavailableError, never an empty list.
- */
-export async function getCategoryMembers(
-  category: string,
-  limit?: number,
-  type?: "page" | "subcat" | "file",
-  wiki: WikiSource = "ixwiki"
-): Promise<CategoryMembersResult> {
-  if (wiki === "ixwiki") {
-    try {
-      const native = await CategoryService.getCategoryMembers(category, limit || 50);
-      if (native && native.length > 0) {
-        const filtered = native.filter(
-          (m: { title: string; type: "page" | "subcat" | "file" }) => !type || m.type === type
-        );
-        if (filtered.length > 0) {
-          return {
-            members: filtered.map((m: { title: string; type: "page" | "subcat" | "file" }) => ({
-              title: m.title,
-              type: m.type,
-              pageId: 0,
-              ns: m.type === "subcat" ? 14 : m.type === "file" ? 6 : 0,
-              isSubcategory: m.type === "subcat",
-            })),
-            hasMore: false,
-          };
-        }
-      }
-    } catch {
-      // Fallback
-    }
-
-    const myResult = await ixwikiGetCategoryMembers(category, limit || 50, type);
-    const members: Array<{
-      title: string;
-      type: "page" | "subcat" | "file";
-      pageId: number;
-      ns: number;
-      isSubcategory: boolean;
-    }> = [];
-
-    if (!type || type === "subcat") {
-      for (const sub of myResult.subcategories) {
-        members.push({
-          title: `Category:${sub}`,
-          type: "subcat",
-          pageId: 0,
-          ns: 14,
-          isSubcategory: true,
-        });
-      }
-    }
-
-    if (!type || type === "page") {
-      for (const p of myResult.pages) {
-        members.push({
-          title: p.title,
-          type: "page",
-          pageId: 0,
-          ns: p.ns,
-          isSubcategory: false,
-        });
-      }
-    }
-
-    if (!type || type === "file") {
-      for (const f of myResult.files) {
-        members.push({
-          title: `File:${f}`,
-          type: "file",
-          pageId: 0,
-          ns: 6,
-          isSubcategory: false,
-        });
-      }
-    }
-
-    return {
-      members,
-      hasMore: myResult.hasMore,
-    };
-  }
-  return httpGetCategoryMembers(category, limit, type, wiki);
-}
-
 /**
  * Get site statistics from PostgreSQL.
  */
@@ -408,20 +303,6 @@ export async function getRevisionWikitext(ref: string) {
 }
 
 /**
- * Get current revision metadata (revid + timestamp) from PostgreSQL.
- */
-export async function getCurrentRevMeta(title: string) {
-  return ixwikiGetCurrentRevMeta(title);
-}
-
-/**
- * Search templates by prefix from PostgreSQL.
- */
-export async function searchTemplates(query: string, limit?: number) {
-  return ixwikiSearchTemplates(query, limit);
-}
-
-/**
  * Full-text search of IxWiki's articles (PostgreSQL).
  */
 export async function fullTextSearch(
@@ -438,13 +319,6 @@ export async function fullTextSearch(
  */
 export async function getParentCategories(title: string) {
   return ixwikiGetParentCategories(title);
-}
-
-/**
- * Get category info with subcategories from PostgreSQL.
- */
-export async function getCategoryInfo(category: string) {
-  return ixwikiGetCategoryInfo(category);
 }
 
 /**
@@ -523,18 +397,6 @@ export async function getPageImages(
   }
   const { title: shown } = await ixwikiResolveRedirect(title);
   return ixwikiGetPageImages(shown, opts);
-}
-
-/**
- * Search with fallback: try ixwiki first, then iiwiki (which throws WikiUnavailableError when it cannot be reached).
- */
-export async function searchWithFallback(
-  query: string,
-  limit: number = 10
-): Promise<WikiSearchResult[]> {
-  const results = await searchPages(query, limit, "ixwiki");
-  if (results.length > 0) return results;
-  return searchPages(query, limit, "iiwiki");
 }
 
 // ──────────────────────────────────────────────

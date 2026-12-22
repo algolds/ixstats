@@ -148,47 +148,6 @@ function scanForClosingBraces(text: string, startIndex: number): number {
   return -1;
 }
 
-export function parseMediaLink(raw: string): ParsedMediaLink | null {
-  const trimmed = raw.trim();
-  if (!/^\[\[(File|Image):/i.test(trimmed) || !trimmed.endsWith("]]")) {
-    return null;
-  }
-
-  const content = trimmed.slice(2, -2);
-  const parts = splitBalancedPipes(content).map((p) => p.trim());
-  if (parts.length === 0) return null;
-
-  const colonIdx = parts[0]!.indexOf(":");
-  if (colonIdx === -1) return null;
-  const filename = parts[0]!.slice(colonIdx + 1).trim();
-
-  let caption: string | undefined;
-  let align: ParsedMediaLink["align"] = "thumb";
-  let width: number | undefined;
-  let height: number | undefined;
-
-  for (let i = 1; i < parts.length; i++) {
-    const part = parts[i]!;
-    if (/^(left|right|center|none)$/i.test(part)) {
-      align = part.toLowerCase() as ParsedMediaLink["align"];
-    } else if (/^(thumb|thumbnail|frameless|frame)$/i.test(part)) {
-      align = "thumb";
-    } else if (/^(\d+)px$/i.test(part)) {
-      width = parseInt(part, 10);
-    } else if (/^(\d+)x(\d+)px$/i.test(part)) {
-      const dim = /^(\d+)x(\d+)px$/i.exec(part);
-      if (dim) {
-        width = parseInt(dim[1]!, 10);
-        height = parseInt(dim[2]!, 10);
-      }
-    } else {
-      caption = part;
-    }
-  }
-
-  return { filename, caption, align, width, height, raw };
-}
-
 type InlinePart =
   { kind: "text"; text: string; literal: boolean } | { kind: "node"; node: WikiInlineNode };
 

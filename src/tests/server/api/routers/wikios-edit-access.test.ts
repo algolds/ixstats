@@ -74,7 +74,6 @@ jest.mock("~/lib/wiki-os/adapters/ixstates/cache-service", () => ({
   __esModule: true,
   wikiCacheService: {
     getCountryProfile: jest.fn(),
-    clearCountryCache: jest.fn(),
   },
 }));
 
@@ -442,30 +441,6 @@ describe("the country-profile cache", () => {
       await expect(callerAs(null).getCountryProfile({ countryName: "Caphiria" })).resolves.toEqual({
         name: "Caphiria",
       });
-    });
-
-    it("needs an administrator to refresh a country's cache", async () => {
-      const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
-      await expect(callerAs(null).refreshCountryCache({ countryName: "Caphiria" })).rejects.toThrow(
-        /Authentication required/
-      );
-      await expect(
-        callerAs("u1", { name: "user", level: 100 }).refreshCountryCache({
-          countryName: "Caphiria",
-        })
-      ).rejects.toThrow(/Admin privileges required/);
-      expect(wikiCacheService.clearCountryCache).not.toHaveBeenCalled();
-      warn.mockRestore();
-
-      const admin = { name: "admin", level: 10 };
-      await callerAs("a1", admin).refreshCountryCache({ countryName: "Caphiria" });
-      expect(wikiCacheService.clearCountryCache).toHaveBeenCalledWith("Caphiria", "ixwiki");
-
-      await callerAs("a1", admin).refreshCountryCache({
-        countryName: "Afropa",
-        wikiSource: "iiwiki",
-      });
-      expect(wikiCacheService.clearCountryCache).toHaveBeenCalledWith("Afropa", "iiwiki");
     });
   });
 });

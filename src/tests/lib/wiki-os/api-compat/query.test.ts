@@ -268,7 +268,6 @@ describe("query: page selectors and prop modules", () => {
       expect(stuck.batchcomplete).toBeUndefined();
       expect(stuck.continue.plcontinue).toBeDefined();
     });
-
   });
 });
 
@@ -675,7 +674,6 @@ describe("query: templates, images, categories and render-derived properties", (
       const wiki = data();
       wiki.pages!.find((page) => page.title === "Delta")!.wikitext = hostile;
       const expected = "&lt;img src=x onerror=alert(1)&gt;&lt;script&gt;alert(2)&lt;/script&gt;&lt;b onmouseover=&quot;x&quot;&gt;no</b><i>ok</i> &lt;a href=&quot;javascript:1&quot;&gt;l&lt;/a&gt; &#39;q&#39; &amp; more";
-      // prop=pageprops
       const props = await run("titles=Delta&prop=pageprops", wiki);
       expect(props.query.pages[0].pageprops.displaytitle).toBe(expected);
       // parse: displaytitle and properties of the page, and of a text (a bot's text= has no stored render either)

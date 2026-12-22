@@ -3,8 +3,13 @@
 import React from "react";
 import { useElement, usePath, useReadOnly } from "platejs/react";
 import { usePlateWikiCallbacks } from "./PlateRawHtmlElement";
-import type { ChipEngineEl } from "../wiki-html";
 import { Button } from "~/components/ui/button";
+
+interface ChipEngineEl {
+  id?: string;
+  name: string;
+  label: string;
+}
 
 const chipTone: Record<string, string> = {
   CountryData: "border-yellow/30 bg-yellow/10 text-yellow",

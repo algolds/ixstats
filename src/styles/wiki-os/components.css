@@ -43,8 +43,6 @@
     pointer-events: none;
   }
 
-  /* Main Left/Center Interactive Viewport Pane */
-
   /* Floating Facet Bottom Dock (Apple Photos / Quick Look Style) */
 
   .wikios-lightbox-bottom-dock {
@@ -309,329 +307,6 @@
     text-decoration: underline;
   }
 
-  /* ===========================================================================
-     PHASE 1: Template Inserter, Watchlist, Category Tree, Watch Button
-     =========================================================================== */
-
-  /* ---------------------------------------------------------------------------
-     Article Toolbar (watch button + quick actions row)
-     --------------------------------------------------------------------------- */
-
-  /* ---------------------------------------------------------------------------
-     Lore Stash Button — Glass Physics Animated
-     --------------------------------------------------------------------------- */
-
-  .wikios-stash-wrapper {
-    position: relative;
-  }
-
-  .wikios-stash-glass {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 14px;
-    border-radius: 8px;
-    border: 1px solid var(--color-separator);
-    background: transparent;
-    color: var(--wikios-text-muted);
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition:
-      transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
-      background-color 180ms cubic-bezier(0.4, 0, 0.2, 1),
-      border-color 180ms cubic-bezier(0.4, 0, 0.2, 1),
-      color 180ms cubic-bezier(0.4, 0, 0.2, 1),
-      box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
-    overflow: hidden;
-    isolation: isolate;
-  }
-
-  .wikios-stash-glass-bg {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: linear-gradient(135deg, var(--color-fill-4), var(--color-fill-4));
-    z-index: -2;
-    transition:
-      opacity 200ms ease,
-      background-color 200ms ease;
-  }
-
-  .wikios-stash-glass-shine {
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, var(--color-fill-3), transparent);
-    z-index: -1;
-    transition: left 0.5s ease;
-  }
-
-  .wikios-stash-glass:hover .wikios-stash-glass-shine {
-    left: 100%;
-  }
-
-  .wikios-stash-glass:hover {
-    border-color: color-mix(in srgb, var(--tint) 30%, transparent);
-    color: var(--wikios-accent);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-card);
-  }
-
-  .wikios-stash-glass:hover .wikios-stash-glass-bg {
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--tint) 8%, transparent),
-      color-mix(in srgb, var(--tint) 3%, transparent)
-    );
-  }
-
-  /* Stashed state — tinted with stash color via --stash-color */
-
-  .wikios-stash-glass-active {
-    border-color: color-mix(in srgb, var(--stash-color, #3b82f6) 40%, transparent);
-    color: var(--stash-color, var(--wikios-accent));
-  }
-
-  .wikios-stash-glass-active .wikios-stash-glass-bg {
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--stash-color, #3b82f6) 12%, transparent),
-      color-mix(in srgb, var(--stash-color, #3b82f6) 4%, transparent)
-    );
-  }
-
-  .wikios-stash-glass-active:hover {
-    box-shadow: var(--shadow-card);
-  }
-
-  .wikios-stash-glass:disabled {
-    opacity: 0.5;
-    cursor: default;
-    transform: none;
-  }
-
-  /* Collapsed state — icon only, expands on hover */
-
-  .wikios-stash-collapsed {
-    padding: 5px 7px;
-    gap: 0;
-  }
-
-  .wikios-stash-collapsed .wikios-stash-label-reveal {
-    width: 0;
-    opacity: 0;
-    overflow: hidden;
-    margin: 0;
-    padding: 0;
-  }
-
-  .wikios-stash-collapsed:hover {
-    padding: 5px 14px;
-    gap: 6px;
-  }
-
-  .wikios-stash-collapsed:hover .wikios-stash-label-reveal {
-    width: auto;
-    opacity: 1;
-  }
-
-  .wikios-stash-label-reveal {
-    position: relative;
-    z-index: 1;
-    transition:
-      width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-      opacity 0.2s ease;
-    white-space: nowrap;
-  }
-
-  /* Multi-stash color dots */
-
-  .wikios-stash-dots {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    margin-left: 2px;
-  }
-
-  .wikios-stash-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  /* Pulse on click */
-
-  .wikios-stash-pulse {
-    animation: wikios-stash-pulse-anim 0.3s ease-out;
-  }
-
-  /* Ripple ring on save */
-
-  .wikios-stash-ring {
-    position: absolute;
-    inset: -2px;
-    border-radius: 10px;
-    border: 2px solid;
-    animation: wikios-stash-ring-anim 0.6s ease-out forwards;
-    pointer-events: none;
-  }
-
-  /* Color-shift — glass fills with stash color */
-
-  .wikios-stash-color-shift {
-    animation: wikios-stash-color-shift-anim 0.4s ease-out forwards;
-  }
-
-  /* ---------------------------------------------------------------------------
-     Stash Popover — color circle picker
-     --------------------------------------------------------------------------- */
-
-  .wikios-stash-popover {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    z-index: var(--z-index-popover);
-    padding: 10px 12px;
-    border-radius: var(--radius-row);
-    border: 1px solid var(--color-separator);
-    background: var(--color-surface-elevated);
-    box-shadow: var(--shadow-floating);
-    animation: wikios-modal-slide-in 0.15s ease-out;
-    min-width: 160px;
-  }
-
-  .wikios-stash-popover-colors {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
-  }
-
-  .wikios-stash-color-circle {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 2px solid var(--color-separator);
-    background: var(--circle-color, var(--color-fill-3));
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: 0.2s;
-    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-    padding: 0;
-  }
-
-  .wikios-stash-color-circle:hover {
-    transform: scale(1.15);
-    border-color: var(--color-separator);
-    box-shadow: var(--shadow-card);
-  }
-
-  .wikios-stash-color-circle-active {
-    border-color: var(--color-label);
-    box-shadow: 0 0 0 2px var(--tint);
-  }
-
-  .wikios-stash-check {
-    color: white;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
-  }
-
-  .wikios-stash-see-all {
-    background: var(--color-fill-3);
-    color: var(--wikios-text-dim);
-  }
-
-  .wikios-stash-see-all:hover {
-    background: var(--color-fill-2);
-    color: var(--wikios-text);
-  }
-
-  .wikios-stash-popover-actions {
-    border-top: 1px solid var(--wikios-border);
-    padding-top: 6px;
-    margin-top: 6px;
-  }
-
-  /* Popover empty state */
-
-  .wikios-stash-popover-empty {
-    font-size: 0.75rem;
-    color: var(--wikios-text-dim);
-    padding: 4px 0;
-  }
-
-  /* Circle wrapper with label below */
-
-  .wikios-stash-circle-wrapper {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-  }
-
-  .wikios-stash-circle-label {
-    font-size: 0.75rem;
-    color: var(--wikios-text-dim);
-    max-width: 36px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: center;
-  }
-
-  /* Inline feedback toast */
-
-  .wikios-stash-feedback {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 6px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    white-space: nowrap;
-    z-index: 60;
-    animation: wikios-stash-feedback-in 0.2s ease-out;
-    pointer-events: none;
-  }
-
-  .wikios-stash-feedback-success {
-    background: color-mix(in srgb, var(--color-green) 15%, transparent);
-    color: var(--color-green);
-    border: 1px solid color-mix(in srgb, var(--color-green) 20%, transparent);
-  }
-
-  .wikios-stash-feedback-error {
-    background: color-mix(in srgb, var(--color-red) 15%, transparent);
-    color: var(--color-red);
-    border: 1px solid color-mix(in srgb, var(--color-red) 20%, transparent);
-  }
-
-  /* Error inside forms */
-
-  /* Modal subtitle */
-
-  /* ---------------------------------------------------------------------------
-     Stash Manager Modal — rows
-     --------------------------------------------------------------------------- */
-
-  /* Create stash inline form */
-
-  /* ---------------------------------------------------------------------------
-     Quick Action Modals (History, Backlinks)
-     --------------------------------------------------------------------------- */
-
   /* ---------------------------------------------------------------------------
      Category Breadcrumb
      --------------------------------------------------------------------------- */
@@ -670,10 +345,6 @@
   }
 
   /* ---------------------------------------------------------------------------
-     Watchlist Page
-     --------------------------------------------------------------------------- */
-
-  /* ---------------------------------------------------------------------------
      Template Inserter
      --------------------------------------------------------------------------- */
 
@@ -693,44 +364,6 @@
     max-height: 200px;
     overflow-y: auto;
   }
-
-  /* ---------------------------------------------------------------------------
-     Category Tree Explorer
-     --------------------------------------------------------------------------- */
-
-  /* ---------------------------------------------------------------------------
-     Lore Stashes Page
-     --------------------------------------------------------------------------- */
-
-  /* Main content area */
-
-  /* ---------------------------------------------------------------------------
-     Stashes Page — Improved Layout
-     --------------------------------------------------------------------------- */
-
-  /* Error banner */
-
-  /* Loading */
-
-  /* Empty state */
-
-  /* Create card (top-level form) */
-
-  /* Small button variants for inline edit */
-
-  /* Edit actions row */
-
-  /* Confirm delete inline */
-
-  /* Stash header color swatch */
-
-  /* Empty stash content */
-
-  /* Card link wrapper */
-
-  /* ---------------------------------------------------------------------------
-     Toolbar left group
-     --------------------------------------------------------------------------- */
 
   /* ---------------------------------------------------------------------------
      Annotation Marks (Apple Books Physical Highlighter in-article markup)
@@ -847,10 +480,6 @@
   }
 
   /* ---------------------------------------------------------------------------
-     Annotation Selection Toolbar (floating near selection)
-     --------------------------------------------------------------------------- */
-
-  /* ---------------------------------------------------------------------------
      Annotation Popover (shows on highlight click)
      --------------------------------------------------------------------------- */
 
@@ -865,16 +494,6 @@
     box-shadow: var(--shadow-floating);
     animation: wikios-modal-slide-in 0.15s ease-out;
   }
-
-  /* ---------------------------------------------------------------------------
-     Stashes Page — Improved Item Cards
-     --------------------------------------------------------------------------- */
-
-  /* Item card — improved */
-
-  /* Stashed Image Cards */
-
-  /* Empty state features list */
 
   /* ===================================
      COMMONS EXPLORER
@@ -928,10 +547,6 @@
   .wikios-commons-panels--detail {
     grid-template-columns: 240px 1fr 320px;
   }
-
-  /* Sidebar */
-
-  /* Category rows */
 
   /* Results grid */
 
@@ -1054,8 +669,6 @@
     }
   }
 
-  /* IxWiki fallback */
-
   /* Mobile */
 
   @media (max-width: 1024px) {
@@ -1069,10 +682,6 @@
       border-top: 1px solid var(--wikios-border);
     }
   }
-
-  /* ===================================
-     Segmented Filter Control Styles
-     =================================== */
 
   /* ===================================
      WikiOS Image Search Modal Styles
@@ -1144,29 +753,6 @@
     color: var(--color-red);
     font-size: 0.8125rem;
   }
-
-  .wikios-img-modal-success-text {
-    color: var(--color-green);
-    font-size: 0.8125rem;
-  }
-
-  /* Reduced motion accessibility guard */
-
-  @media (prefers-reduced-motion: reduce) {
-    .wikios-stash-pulse,
-    .wikios-stash-ring,
-    [class*="wikios-stash-"] {
-      animation: none;
-      transform: none;
-      transition: none;
-    }
-  }
-
-  /* Shield brightens on hover */
-
-  /* Golden glow on award-winning items in search/stash */
-
-  /* Reduced motion accessibility guard */
 }
 
 @keyframes wikios-wing-expand-h {
@@ -1191,58 +777,6 @@
   }
 }
 
-@keyframes wikios-stash-pulse-anim {
-  0% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(0.93);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes wikios-stash-ring-anim {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
-  }
-}
-
-@keyframes wikios-stash-color-shift-anim {
-  0% {
-    border-color: var(--color-separator);
-  }
-  100% {
-    border-color: color-mix(in srgb, var(--stash-color, #3b82f6) 40%, transparent);
-  }
-}
-
-@keyframes wikios-stash-feedback-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-@keyframes wikios-modal-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 @keyframes wikios-modal-slide-in {
   from {
     opacity: 0;
@@ -1251,150 +785,6 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-  }
-}
-
-/* ─── Loreward Sheets, Stash Items & Reward Celebrations ────────────────── */
-
-/* ===========================================================================
-   LOREWARDS — Award banners, profiles, leaderboards
-   =========================================================================== */
-
-/* ---------------------------------------------------------------------------
-   Article Award Banner
-   --------------------------------------------------------------------------- */
-
-/* ---------------------------------------------------------------------------
-   User Profile Page
-   --------------------------------------------------------------------------- */
-
-/* Stat cards grid */
-
-/* Award history list */
-
-/* Recent edits */
-
-/* Activity dots */
-
-/* ---------------------------------------------------------------------------
-   Streak Calendar
-   --------------------------------------------------------------------------- */
-
-/* ---------------------------------------------------------------------------
-   Lorewards Page — Full Redesign
-   --------------------------------------------------------------------------- */
-
-/* Override content constraints for full-width lorewards page */
-
-/* Hero */
-
-/* Main Tabs */
-
-/* Period bar */
-
-/* Podium — top 3 */
-
-/* Background sparkline — fills entire card */
-
-/* Table (ranks 4+) */
-
-/* Recent Winners Grid */
-
-/* FAQ / How It Works */
-
-/* Scoring signals grid */
-
-/* Formula block */
-
-/* Penalties list */
-
-/* Medal table */
-
-/* ---------------------------------------------------------------------------
-   Lorewards Hero Animated Icon (page hero only)
-   --------------------------------------------------------------------------- */
-
-/* Nib — dips down to write on hover */
-
-@keyframes lwh-nib-write {
-  0% {
-    transform: translateY(0) rotate(0deg);
-  }
-  20% {
-    transform: translateY(1.5px) rotate(-3deg);
-  }
-  40% {
-    transform: translateY(3px) rotate(0deg);
-  }
-  60% {
-    transform: translateY(2px) rotate(3deg);
-  }
-  80% {
-    transform: translateY(1px) rotate(-1deg);
-  }
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-}
-
-/* Book pages — flutter on hover */
-
-@keyframes lwh-page-l {
-  0% {
-    transform: scaleX(1) skewY(0deg);
-  }
-  35% {
-    transform: scaleX(0.8) skewY(3deg);
-  }
-  70% {
-    transform: scaleX(1.05) skewY(-1deg);
-  }
-  100% {
-    transform: scaleX(1) skewY(0deg);
-  }
-}
-
-@keyframes lwh-page-r {
-  0% {
-    transform: scaleX(1) skewY(0deg);
-  }
-  35% {
-    transform: scaleX(0.8) skewY(-3deg);
-  }
-  70% {
-    transform: scaleX(1.05) skewY(1deg);
-  }
-  100% {
-    transform: scaleX(1) skewY(0deg);
-  }
-}
-
-/* Star — glow pulse on hover */
-
-@keyframes lwh-star-pulse {
-  0% {
-    opacity: 0.7;
-  }
-  40% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.7;
-  }
-}
-
-@keyframes lwh-star-glow {
-  0% {
-    opacity: 0;
-    r: 1.5;
-  }
-  40% {
-    opacity: 0.7;
-    r: 4;
-  }
-  100% {
-    opacity: 0;
-    r: 1.5;
   }
 }
 

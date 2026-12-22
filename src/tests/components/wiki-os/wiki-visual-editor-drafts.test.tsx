@@ -17,7 +17,7 @@ jest.mock("~/lib/wiki-os/use-wiki-auth", () => ({
   }),
 }));
 
-// the editor imports its stylesheet (plan 413); Jest has no CSS transform
+// the editor imports its stylesheet; Jest has no CSS transform
 jest.mock("~/styles/wiki-os/editors.css", () => ({}));
 jest.mock("~/styles/wiki-os/mediawiki-editors.css", () => ({}));
 jest.mock("~/hooks/useNavigationScroll", () => ({
@@ -68,11 +68,11 @@ jest.mock("~/components/wiki-os/editor/plate/PlateWikiEditor", () => ({
   PlateWikiEditor: (props: {
     initialWikitext?: string;
     onEditorReady: (editor: unknown) => void;
-    onValueChange: (nodes: unknown[], html: string, text: string) => void;
+    onValueChange: (nodes: unknown[], text: string) => void;
   }) => {
     React.useEffect(() => {
       props.onEditorReady({});
-      props.onValueChange(mockNodes, "<p>html that must never be saved</p>", "");
+      props.onValueChange(mockNodes, "");
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     return <div data-testid="canvas">{props.initialWikitext}</div>;
@@ -111,22 +111,12 @@ describe("WikiVisualEditor drafts and what a save writes (review fixes 7-8)", ()
     await waitFor(() => expect(getDraft("user_alice", "Vesperia")?.wikitext).toBe("Edited text."));
   });
 
-  it("saves empty wikitext for an emptied document, never the HTML of the editor", async () => {
+  it("saves empty wikitext for an emptied document", async () => {
     mockNodes = [paragraph("")];
     const { onSave } = setup();
     fireEvent.click(screen.getByText("publish"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]![0]).toBe("");
-  });
-  it("does not start from another user's draft (plan 416)", () => {
-    saveDraft("user_bob", {
-      title: "Vesperia",
-      source: "ixwiki",
-      mode: "visual",
-      wikitext: "Bob's draft",
-    });
-    setup();
-    expect(screen.getByTestId("canvas").textContent).toBe("Start");
   });
   it("tells the author when an edit could not be applied or a block was moved, and still saves", async () => {
     mockNodes = [
@@ -169,7 +159,7 @@ describe("WikiVisualEditor drafts and what a save writes (review fixes 7-8)", ()
     it("discarding unsaved changes discards their draft too, so the next open does not bring them back", () => {
       draftOfAlice();
       const onCancel = jest.fn();
-      setup({ onCancel, startDirty: true, restoreLocalDraft: false });
+      setup({ onCancel, startDirty: true });
       fireEvent.click(screen.getByText("cancel"));
       expect(onCancel).toHaveBeenCalledTimes(1);
       expect(getDraft("user_alice", "Vesperia")).toBeNull();
@@ -179,7 +169,7 @@ describe("WikiVisualEditor drafts and what a save writes (review fixes 7-8)", ()
       draftOfAlice();
       mockNodes = [paragraph("Start")];
       const onCancel = jest.fn();
-      setup({ onCancel, restoreLocalDraft: false });
+      setup({ onCancel });
       fireEvent.click(screen.getByText("cancel"));
       expect(onCancel).toHaveBeenCalledTimes(1);
       expect(getDraft("user_alice", "Vesperia")?.wikitext).toBe("Kept");

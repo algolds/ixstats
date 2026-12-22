@@ -45,10 +45,6 @@ const byName = (checks: readonly Check[], name: string): Check => {
 const failing = (checks: readonly Check[]): string[] =>
   checks.filter((c) => !c.passed && c.skipped === null).map((c) => c.name);
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
 type RoundTripPage = RoundTripReport["pages"][number];
 
 function roundTripReport(
@@ -161,10 +157,6 @@ function summary(overrides: Partial<ProofSummary> = {}): ProofSummary {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Thresholds
-// ---------------------------------------------------------------------------
-
 describe("parseThresholds", () => {
   it("reads the committed thresholds file, its floors never below the plan's (a ratchet only raises them)", () => {
     const t = thresholds();
@@ -219,10 +211,6 @@ describe("parseThresholds", () => {
     ).toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Report schemas
-// ---------------------------------------------------------------------------
 
 describe("report schemas", () => {
   it("accept the harness output, with extra fields, and older reports without the new fields", () => {
@@ -310,10 +298,6 @@ describe("report schemas", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Round trip
-// ---------------------------------------------------------------------------
-
 describe("evaluateRoundTrip", () => {
   // The committed floor, so the next ratchet of the thresholds file does not break these tests.
   const floor = thresholds().roundTrip.minPages;
@@ -360,10 +344,6 @@ describe("evaluateRoundTrip", () => {
     ]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Parity
-// ---------------------------------------------------------------------------
 
 describe("evaluateParity", () => {
   it("a full perfect sample passes every check", () => {
@@ -672,10 +652,6 @@ describe("evaluateParity", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Bench
-// ---------------------------------------------------------------------------
-
 describe("evaluateBench", () => {
   it("local profile skips every bench check", () => {
     const checks = evaluateBench(fastBench(5), thresholds(), "local");
@@ -827,10 +803,6 @@ describe("evaluateBench", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Tree digest
-// ---------------------------------------------------------------------------
-
 describe("wikiosTreeKey", () => {
   const listing = (wikiOsBlob: string, testBlob: string): string =>
     [
@@ -895,10 +867,6 @@ describe("isTreeDirty", () => {
     expect(isTreeDirty("?? src/lib/wiki-os/sister-media.ts\n")).toBe(true);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Summary
-// ---------------------------------------------------------------------------
 
 describe("buildSummary", () => {
   it("passes when every check passed or was skipped, and fails on one failed check", () => {
@@ -1030,10 +998,6 @@ describe("renderProofSummary", () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Committed proof
-// ---------------------------------------------------------------------------
 
 describe("checkCommittedProof", () => {
   const refused = (result: ReturnType<typeof checkCommittedProof>): string => {

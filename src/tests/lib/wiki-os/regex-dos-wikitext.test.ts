@@ -140,8 +140,6 @@ describe("match-index: a scan from an odd position of an opener run is answered 
   });
 });
 
-// ---- parameter-parser: one pass, slices instead of a character appended at a time -----------------------
-
 /** `splitBalancedPipes` as it was. */
 function legacySplitBalancedPipes(text: string): string[] {
   const parts: string[] = [];
@@ -310,8 +308,6 @@ describe("parameter-parser: splitBalancedPipes and findBalancedEquals answer wha
     expect(disagreements(texts, findBalancedEquals, legacyFindBalancedEquals)).toEqual([]);
   });
 });
-
-// ---- table-parser ------------------------------------------------------------------------------------
 
 /** `splitBalancedDoubleTokens` as it was. */
 function legacySplitDouble(text: string, delimiter: "||" | "!!"): string[] {
@@ -504,8 +500,6 @@ describe("table-parser: the cell splitters answer what they answered", () => {
     );
   });
 });
-
-// ---- quote-marks -------------------------------------------------------------------------------------
 
 /** `joinMarkedSegments` as it was: the text split into lines. */
 function legacyJoinMarkedSegments(segments: readonly MarkedSegment[]): string {
@@ -803,8 +797,6 @@ describe("template-edit: the same edits, scanned instead of matched", () => {
   });
 });
 
-// ---- line-patterns: the block parser's heading, magic-word and redirect lines -----------------------------
-
 describe("line-patterns: scanned, they answer what the expressions answered", () => {
   const HEADING = /^(={1,6})\s*(.+?)\s*\1$/;
   const MAGIC_WORD_LINE = /^(?:__[A-Za-z0-9_]+__[ \t]*)+$/;
@@ -940,8 +932,6 @@ describe("match-index: an opener the pass did not reach is scanned for, within a
   });
 });
 
-// ---- template-parser: scanTemplates looks for the next `<` once ---------------------------------------------
-
 /** `scanTemplates` as it was: a search for `<` from every position it looked at. */
 function legacyScanTemplates(wikitext: string) {
   const scanner = new ProtectedScanner(wikitext);
@@ -1003,8 +993,6 @@ describe("template-parser: scanTemplates answers what it answered", () => {
   });
 });
 
-// ---- link-parser: the inline parser --------------------------------------------------------------------------
-
 describe("link-parser: parseInlineLinksAndFormatting answers what it answered", () => {
   const INLINE_TOKENS = [
     "[[a]]",
@@ -1048,8 +1036,6 @@ describe("link-parser: parseInlineLinksAndFormatting answers what it answered", 
     expect(disagreements(texts, parseInlineLinksAndFormatting, legacyParseInline)).toEqual([]);
   });
 });
-
-// ---- protected-regions: one memoized `>` and `-->` search per scan ---------------------------------------------
 
 describe("protected-regions: the scanner answers what the integration branch's scanner answered", () => {
   const TOKENS = [
@@ -1134,8 +1120,6 @@ describe("protected-regions: the scanner answers what the integration branch's s
     expect(back.reverse()).toEqual(forward);
   });
 });
-
-// ---- section-locator: findSectionLine's markup stripping and heading match are scans ---------------------------
 
 describe("section-locator: findSectionLine answers what the expressions answered", () => {
   const LEGACY_HEADING = /^(={2,6})\s*(.+?)\s*\1\s*$/u;
@@ -1229,8 +1213,6 @@ describe("section-locator: findSectionLine answers what the expressions answered
   });
 });
 
-// ---- api-compat/scan: linkTargets finds the first stop of a target once ---------------------------------------
-
 describe("api-compat/scan: linkTargets answers what it answered", () => {
   /** `linkTargets` as the integration branch had it: a window of up to 300 characters read from each opener. */
   function legacyLinkTargets(wikitext: string, max: number): string[] {
@@ -1287,8 +1269,6 @@ describe("api-compat/scan: linkTargets answers what it answered", () => {
   });
 });
 
-// ---- parser: a block's closing </blockquote> is looked for once -----------------------------------------------
-
 describe("parser: scanBlockquote answers what it answered", () => {
   const TOKENS = [
     "<blockquote>",
@@ -1328,8 +1308,6 @@ describe("parser: scanBlockquote answers what it answered", () => {
     ).toEqual([]);
   });
 });
-
-// ---- xml/fetch-dump: redirectTargetOf -------------------------------------------------------------------
 
 describe("redirectTargetOf reads the target in one scan", () => {
   const TOKENS = [
@@ -1383,8 +1361,6 @@ describe("redirectTargetOf reads the target in one scan", () => {
   });
 });
 
-// ---- core/title: a page name is bounded -----------------------------------------------------------------
-
 describe("canonicalizeTitle looks at no more than 4,096 characters of a title", () => {
   it("still canonicalizes what it did", () => {
     expect(canonicalizeTitle("foo_bar")?.title).toBe("Foo bar");
@@ -1411,8 +1387,6 @@ describe("canonicalizeTitle looks at no more than 4,096 characters of a title", 
     });
   });
 });
-
-// ---- parser: a tag runs to the next closing tag of its name; the match index is the forward scan -------------
 
 describe("the parser pairs tags and the match index answers as the scan does", () => {
   it("still pairs each opening tag with the next closing tag", () => {

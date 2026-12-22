@@ -10,7 +10,6 @@
 import React, { useEffect, useMemo, useRef, useCallback } from "react";
 import { usePlateEditor, Plate, PlateContent, useValueVersion } from "platejs/react";
 import { Transforms, type Descendant } from "slate";
-import { deserializeParsoidHtml, serializePlateToHtml, valueToPlainText } from "./wiki-html";
 import { wikitextToAst, astToPlateNodes } from "~/lib/wiki-os/transformers/wiki-ast-converter";
 import { createIxWikiPlugins, getIxWikiComponents } from "./plugins/createIxWikiPlugins";
 import { useSlashMenuState } from "./slash-menu/useSlashMenuState";
@@ -29,14 +28,11 @@ import { handleEditorKeyDown } from "./plate-key-handlers";
 import { cn } from "~/lib/utils/cn";
 
 interface PlateWikiEditorProps {
-  initialHtml?: string;
-  initialWikitext?: string;
-  initialValue?: any[];
-  onValueChange: (nodes: Descendant[], html: string, plainText: string) => void;
+  initialWikitext: string;
+  onValueChange: (nodes: Descendant[], plainText: string) => void;
   onEditorReady?: (editor: ReturnType<typeof usePlateEditor>) => void;
   openTemplateEditor: (id: string) => void;
   deleteNode: (id: string) => void;
-  onKeyDownExtra?: (e: React.KeyboardEvent) => void;
   onSelectionChange?: () => void;
   /** Classes merged over the editing surface's own (a host that is not a full page trims its padding). */
   contentClassName?: string;
@@ -264,31 +260,31 @@ function ElementRenderer(props: any) {
   }
 }
 
+/** Plain-text projection used for word counts. */
+function valueToPlainText(nodes: Descendant[]): string {
+  const out: string[] = [];
+  const visit = (n: Descendant) => {
+    const el = n as { text?: string; children?: Descendant[] };
+    if (typeof el.text === "string") out.push(el.text);
+    else el.children?.forEach(visit);
+  };
+  nodes.forEach(visit);
+  return out.join(" ").replace(/\s+/g, " ").trim();
+}
+
 export const PlateWikiEditor = React.memo(function PlateWikiEditor({
-  initialHtml,
   initialWikitext,
-  initialValue,
   onValueChange,
   onEditorReady,
   openTemplateEditor,
   deleteNode,
-  onKeyDownExtra,
   onSelectionChange,
   contentClassName,
 }: PlateWikiEditorProps) {
-  const computedInitialValue = useMemo(() => {
-    if (initialValue && Array.isArray(initialValue) && initialValue.length > 0) {
-      return initialValue;
-    }
-    if (initialWikitext !== undefined) {
-      const ast = wikitextToAst(initialWikitext);
-      return astToPlateNodes(ast);
-    }
-    if (initialHtml) {
-      return deserializeParsoidHtml(initialHtml);
-    }
-    return [{ type: "p", children: [{ text: "" }] }];
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const computedInitialValue = useMemo(
+    () => astToPlateNodes(wikitextToAst(initialWikitext)),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const editorRef = useRef<ReturnType<typeof usePlateEditor> | null>(null);
   const readyFired = useRef(false);
@@ -337,11 +333,7 @@ export const PlateWikiEditor = React.memo(function PlateWikiEditor({
       editorRef.current = editor;
       readyFired.current = true;
       onEditorReady?.(editor);
-      onValueChange(
-        editor.children,
-        serializePlateToHtml(editor.children),
-        valueToPlainText(editor.children)
-      );
+      onValueChange(editor.children, valueToPlainText(editor.children));
     }
   }, [editor, onEditorReady, onValueChange]);
 
@@ -363,11 +355,10 @@ export const PlateWikiEditor = React.memo(function PlateWikiEditor({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      onKeyDownExtra?.(e);
       slash.handleKeyDown(e);
       if (!e.defaultPrevented && editor) handleEditorKeyDown(editor, e);
     },
-    [editor, onKeyDownExtra, slash]
+    [editor, slash]
   );
 
   return (
@@ -404,7 +395,7 @@ function ValueReporter({
   readyRef,
 }: {
   editor: ReturnType<typeof usePlateEditor>;
-  onValueChange: (nodes: Descendant[], html: string, plainText: string) => void;
+  onValueChange: (nodes: Descendant[], plainText: string) => void;
   readyRef: React.MutableRefObject<boolean>;
 }) {
   const version = useValueVersion();
@@ -416,7 +407,6 @@ function ValueReporter({
     if (!editor || !readyRef.current) return;
     reportRef.current(
       editor.children as Descendant[],
-      serializePlateToHtml(editor.children as Descendant[]),
       valueToPlainText(editor.children as Descendant[])
     );
     // oxlint-disable-next-line

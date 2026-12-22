@@ -1,16 +1,8 @@
-// The WikiOS maintenance reports (split out of page-management-service.ts): what uses a file, orphaned and
+// The WikiOS maintenance reports (split out of page-management-service.ts): orphaned and
 // dead-end pages, broken redirects. PageManagementService exposes them under the same names.
 
 import { db } from "~/server/db";
 import { canonicalizeTitle } from "./title";
-
-export interface MediaUsageItem {
-  articleId: string;
-  articleSlug: string;
-  articleTitle: string;
-  status: string;
-  snippet?: string;
-}
 
 /** A stored slug read as a title, for links kept before their title was: underscores as spaces, first letter capital. */
 function titleFromSlug(slug: string): string {
@@ -19,39 +11,6 @@ function titleFromSlug(slug: string): string {
 }
 
 export const PageReports = {
-  /**
-   * Reverse Media Asset Usage Lookups
-   */
-  async getMediaUsage(assetFilenameOrSlug: string, limit = 50): Promise<MediaUsageItem[]> {
-    const clean = assetFilenameOrSlug.replace(/^File:/i, "").trim();
-
-    const articles = await db.wikiArticle.findMany({
-      where: {
-        status: "PUBLISHED",
-        OR: [
-          { wikitext: { contains: clean, mode: "insensitive" } },
-          { contentHtml: { contains: clean, mode: "insensitive" } },
-          { leadImageUrl: { contains: clean, mode: "insensitive" } },
-        ],
-      },
-      take: limit,
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        status: true,
-        wikitext: true,
-      },
-    });
-
-    return articles.map((a) => ({
-      articleId: a.id,
-      articleSlug: a.slug,
-      articleTitle: a.title,
-      status: a.status,
-      snippet: a.wikitext?.substring(0, 160),
-    }));
-  },
   /**
    * Maintenance Diagnostic: Orphan Pages (0 Incoming Links)
    */

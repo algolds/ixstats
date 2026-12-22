@@ -7,7 +7,7 @@
  * wikios author profile (IxnayID); template previews are signed-in, bounded, sanitised and SHA-256 keyed, and
  * template wikitext cannot be broken out of; write procedures carry limits and every title and query input is capped.
  * The editing router saves and previews only sanitised HTML, keeps to the namespace allowlist and canonical titles,
- * and needs the right the page's protection asks for (plan 409). Identity is the internal User id, so blurbs and
+ * and needs the right the page's protection asks for. Identity is the internal User id, so blurbs and
  * stashes find the caller's own rows.
  *
  * Folds wikios-save-sanitize and wikios-user-identity, each in its own block.
@@ -568,14 +568,11 @@ describe("S7: unbounded title and query inputs are capped", () => {
     ).toBeUndefined();
   });
 
-  it("caps search queries at 256 characters and fileTypes at 20 entries", async () => {
+  it("caps search queries at 256 characters", async () => {
     const caller = createCallerFactory(wikiosSearchRouter)(ctx());
     await expect(caller.advancedSearch({ query: "q".repeat(257) })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
-    await expect(
-      caller.searchFiles({ fileTypes: Array.from({ length: 21 }, () => "png") })
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(caller.searchBusinesses({ query: "q".repeat(257) })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });

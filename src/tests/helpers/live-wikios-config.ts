@@ -1,5 +1,5 @@
 /**
- * `wikiosConfig` for tests that change the MediaWiki environment variables while they run (plan 415).
+ * `wikiosConfig` for tests that change the MediaWiki environment variables while they run.
  *
  * The real `wikiosConfig` is built once, when `config.ts` loads: a test that sets `process.env.WIKIOS_MEDIAWIKI_API`
  * or `WIKIOS_MEDIAWIKI_BOT_USER` in a `beforeEach` would never be seen by it. This returns the module's exports with

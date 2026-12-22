@@ -10,7 +10,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { serializePlateToWikitext } from "~/components/wiki-os/editor/plate/wiki-wikitext";
-import { astToPlateNodes, astToWikitext, plateNodesToAst, wikitextToAst } from "~/lib/wiki-os/transformers/wiki-ast-converter";
+import { astToPlateNodes, astToWikitext, wikitextToAst } from "~/lib/wiki-os/transformers/wiki-ast-converter";
 import { createEditor, type Descendant, Editor, type Point, Transforms } from "slate";
 import { INLINE_ELEMENTS, VOID_BLOCK_ELEMENTS, VOID_INLINE_ELEMENTS } from "~/components/wiki-os/editor/plate/element-kinds";
 import { plateFingerprint } from "~/lib/wiki-os/transformers/plate-fingerprint";
@@ -20,7 +20,6 @@ import { escapeParamValue, rewriteTemplateParams } from "~/lib/wiki-os/wikitext/
 import { removeEmptyLink } from "~/components/wiki-os/editor/plate/link-normalizer";
 import { parseInlineLinksAndFormatting } from "~/lib/wiki-os/wikitext/link-parser";
 import type { WikiInlineNode } from "~/lib/wiki-os/wikitext/types";
-import { deserializeParsoidHtml } from "~/components/wiki-os/editor/plate/wiki-html";
 
 describe("round trip without edits", () => {
   const FIXTURE_DIR = join(__dirname, "../../fixtures/wikitext");
@@ -735,12 +734,7 @@ describe("the AST converter", () => {
       expect(linkChild).toBeDefined();
       expect(linkChild.target).toBe("Urcea");
 
-      // Convert Plate table back to AST
-      const reconstructedAst = plateNodesToAst(plateNodes);
-      expect(reconstructedAst.nodes).toHaveLength(1);
-      expect(reconstructedAst.nodes[0].type).toBe("table");
-
-      const roundtrip = astToWikitext(reconstructedAst);
+      const roundtrip = serializePlateToWikitext(plateNodes).wikitext;
       expect(roundtrip).toContain("Urcea");
       expect(roundtrip).toContain("Urceopolis");
       expect(roundtrip).toContain("54,000,000");
@@ -776,9 +770,7 @@ describe("the AST converter", () => {
       expect(cellText).toContain("Multiline details");
       expect(cellText).toContain("continued on second line.");
 
-      // Roundtrip back to AST
-      const reconstructed = plateNodesToAst(plateNodes);
-      const roundtrip = astToWikitext(reconstructed);
+      const roundtrip = serializePlateToWikitext(plateNodes).wikitext;
       expect(roundtrip).toContain("Merged summary header");
       expect(roundtrip).toContain("Multiline details");
       expect(roundtrip).toContain("continued on second line.");
@@ -798,8 +790,7 @@ describe("the AST converter", () => {
       const li1 = plateNodes[0].children[0];
       expect(li1.children.some((c: any) => c.type === "link" && c.target === "Urcea")).toBe(true);
 
-      const reconstructed = plateNodesToAst(plateNodes);
-      const roundtrip = astToWikitext(reconstructed);
+      const roundtrip = serializePlateToWikitext(plateNodes).wikitext;
       expect(roundtrip).toContain("[[Urcea]]");
       expect(roundtrip).toContain("'''bold item'''");
       expect(roundtrip).toContain("[https://example.com Link]");
@@ -807,15 +798,12 @@ describe("the AST converter", () => {
   });
 });
 
-describe("the HTML serialiser", () => {
-  /** Build nodes via the real deserializer so structure matches production. */
-  function fromHtml(html: string): Descendant[] {
-    return deserializeParsoidHtml(`<body>${html}</body>`);
-  }
+describe("generated blocks", () => {
+  const text = (value: string) => [{ text: value }];
 
   describe("serializePlateToWikitext", () => {
     it("reports incomplete when an atomic node lacks wikitext", () => {
-      const value = fromHtml("<p>x</p>");
+      const value: Descendant[] = [{ type: "p", children: text("x") } as never];
       value.push({
         type: "raw-html",
         id: "t2",
@@ -827,7 +815,15 @@ describe("the HTML serialiser", () => {
       expect(complete).toBe(false);
     });
     it("keeps list items on consecutive lines (a blank line would split the list in MediaWiki)", () => {
-      const { wikitext } = serializePlateToWikitext(fromHtml("<ul><li>a</li><li>b</li></ul>"));
+      const { wikitext } = serializePlateToWikitext([
+        {
+          type: "ul",
+          children: [
+            { type: "li", children: text("a") },
+            { type: "li", children: text("b") },
+          ],
+        } as never,
+      ]);
       expect(wikitext).toBe("* a\n* b");
     });
   });

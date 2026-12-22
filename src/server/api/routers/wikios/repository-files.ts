@@ -1,7 +1,6 @@
 /**
  * repository-files.ts — the image repository's file browser: one paged list over the wikis' files (IxWiki, iiwiki),
- * the forum's imported images and the signed-in user's own uploads. `searchFiles` (search.ts) stays the unpaged
- * array result the editor's picker uses.
+ * the forum's imported images and the signed-in user's own uploads.
  */
 
 import { z } from "zod/v4";

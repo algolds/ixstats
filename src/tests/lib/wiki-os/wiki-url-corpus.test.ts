@@ -9,7 +9,7 @@
  */
 
 import { getArticleRoute, isNonArticlePath } from "~/lib/wiki-os/article-route";
-import { pageEditHref, pageTalkPair } from "~/lib/wiki-os/page-tools";
+import { pageEditHref } from "~/lib/wiki-os/page-tools";
 import { isSamePage, pageRefPath, recentArticlesSchema } from "~/lib/wiki-os/page-ref";
 import { articleHtmlInput, mediaWikiOrigin, parseWikiSource, wikiReaderPath } from "~/lib/wiki-os/config";
 import { diffNeedsHistory, resolveDiffRefs } from "~/lib/wiki-os/diff-refs";
@@ -61,16 +61,6 @@ describe("tool links", () => {
     ["a[b", "a%5Bb", undefined, "/wiki/a%5Bb?action=edit"],
   ])("pageEditHref(%j, %j, %j) is %s", (title, slug, params, expected) => {
     expect(pageEditHref(title, slug, params as never)).toBe(expected);
-  });
-
-  it.each([
-    ["Foo bar", { page: { title: "Talk:Foo bar" }, isTalk: false }],
-    ["Talk:Foo bar", { page: { title: "Foo bar" }, isTalk: true }],
-    ["Special:Random", null],
-    ["a[b", null],
-  ])("pageTalkPair(%s)", (title, expected) => {
-    if (expected === null) expect(pageTalkPair(title)).toBeNull();
-    else expect(pageTalkPair(title)).toMatchObject(expected);
   });
 
   it.each([

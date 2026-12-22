@@ -1050,7 +1050,7 @@ describe.each(WIKIOS_MODES)("the queue's health [%s]", (mode) => {
     expect(config.has(SATURATION_ALERT_KEY)).toBe(false);
   });
 
-  // Restored from f5bf69fa9^ (plan 407): the dead-job warning names only the jobs that died since the last one.
+  // Restored from f5bf69fa9^: the dead-job warning names only the jobs that died since the last one.
   it("holds the next warning back for 30 minutes, and then names the jobs that died meanwhile, only those", async () => {
     const first = addJob({ title: "First", attempts: 7 });
     revisionJob.mockRejectedValue(new Error("MediaWiki down"));
@@ -1076,7 +1076,7 @@ describe.each(WIKIOS_MODES)("the queue's health [%s]", (mode) => {
     expect(warn).toHaveBeenCalledTimes(2); // nothing new
   });
 
-  // Restored from f5bf69fa9^ (plan 407).
+  // Restored from f5bf69fa9^.
   it("forgets the jobs that finished long ago, discarded ones too", async () => {
     const month = 31 * 24 * 60 * 60_000;
     addJob({ state: "done" }).updatedAt = new Date(Date.now() - month);

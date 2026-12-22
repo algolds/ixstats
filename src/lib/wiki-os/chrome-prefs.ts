@@ -7,7 +7,6 @@
 
 export const SIDEBAR_COLLAPSED_COOKIE = "wikios_sidebar_collapsed";
 export const COMPANION_COLLAPSED_COOKIE = "wikios_companion_collapsed";
-const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
 export interface WikiChromePrefs {
   /** The rail is collapsed to icons; null: never chosen (the rail's default applies). */
@@ -54,10 +53,4 @@ export function parseChromePrefs(cookies: readonly CookieEntry[]): WikiChromePre
     companionCollapsed: flagOf(value(COMPANION_COLLAPSED_COOKIE)),
     mayBeSignedIn: hasClerkSessionCookie(cookies),
   };
-}
-
-/** Remember a collapsed state for the server's next render of the wiki chrome (browser only). */
-export function writeCollapsedCookie(name: string, collapsed: boolean): void {
-  if (typeof document === "undefined") return;
-  document.cookie = `${name}=${collapsed ? "1" : "0"}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
 }

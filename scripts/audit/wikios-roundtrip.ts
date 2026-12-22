@@ -170,10 +170,6 @@ function parseConfig(argv: string[]): Config {
   return { ...common, source, mwApi, pages: values.pages ?? null, namespaces: null };
 }
 
-// ---------------------------------------------------------------------------
-// Sources
-// ---------------------------------------------------------------------------
-
 const sameTitle = (title: string): string => title.replace(/_/g, " ").trim();
 
 /** Reads wikitext from the local database only. Never writes. */
@@ -284,10 +280,6 @@ async function loadFromMw(config: MwConfig): Promise<Loaded> {
   return loaded;
 }
 
-// ---------------------------------------------------------------------------
-// Round trip
-// ---------------------------------------------------------------------------
-
 function formatDiffLine(change: DiffLine): string {
   return `${change.kind} ${String(change.lineNo).padStart(5)}: ${change.line.slice(0, DIFF_LINE_WIDTH)}`;
 }
@@ -358,10 +350,6 @@ function reportPage(page: PageInput): PageReport {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Report
-// ---------------------------------------------------------------------------
-
 const percent = (part: number, whole: number): string =>
   whole === 0 ? "n/a" : `${((part / whole) * 100).toFixed(1)}%`;
 
@@ -423,10 +411,6 @@ function renderAggregate(reports: PageReport[], skipped: Skipped[]): string {
   }
   return lines.join("\n");
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 async function main(): Promise<void> {
   let config: Config;

@@ -2,7 +2,14 @@
 
 import React from "react";
 import { useElement } from "platejs/react";
-import type { ChipCoordEl, ChipMapEmbedEl } from "../wiki-html";
+
+interface ChipMapEmbedEl {
+  title: string;
+  href: string;
+}
+interface ChipCoordEl extends ChipMapEmbedEl {
+  label: string;
+}
 
 /** Interactive 📍 coordinate badge with title-tooltip preview. */
 export function PlateCoordChipElement({

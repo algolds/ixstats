@@ -244,36 +244,4 @@ export class BlurHashService {
     );
     return `data:image/svg+xml;utf8,${encoded}`;
   }
-
-  /**
-   * The placeholder of an asset: its BlurHash drawn (`placeholderDataUri`) when it has one, else a flat box of its
-   * shape (`createPlaceholderSvg`, the size only).
-   */
-  static placeholderFor(asset: {
-    blurhash?: string | null;
-    width?: number | null;
-    height?: number | null;
-  }): string {
-    return (
-      this.placeholderDataUri(asset.blurhash, asset.width, asset.height) ??
-      this.createPlaceholderSvg(asset.width || 800, asset.height || 600)
-    );
-  }
-
-  /**
-   * Generates an inline SVG data URI from an asset's dimensions and a flat colour: the placeholder of an asset with no
-   * BlurHash.
-   */
-  static createPlaceholderSvg(width = 800, height = 600, accentColor = "#1e293b"): string {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">
-      <rect width="${width}" height="${height}" fill="${accentColor}" />
-      <filter id="b" color-interpolation-filters="sRGB">
-        <feGaussianBlur stdDeviation="20" />
-        <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 2 0" />
-      </filter>
-      <rect width="${width}" height="${height}" fill="${accentColor}" opacity="0.8" filter="url(#b)" />
-    </svg>`;
-
-    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-  }
 }

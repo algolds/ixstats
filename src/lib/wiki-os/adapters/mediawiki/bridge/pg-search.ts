@@ -1,10 +1,3 @@
-/**
- * pg-search.ts — ixwiki title, full-text and template search.
- *
- * Split out of pg-reader.ts (which re-exports it); ixwiki reads from PostgreSQL.
- */
-
-import { db } from "~/server/db";
 import { NativeSearchService } from "~/lib/wiki-os/core";
 import type { WikiSearchResult } from "./types";
 
@@ -56,32 +49,5 @@ export async function ixwikiFullTextSearch(
     };
   } catch {
     return { results: [], totalHits: 0 };
-  }
-}
-
-export async function ixwikiSearchTemplates(query: string, limit: number = 10): Promise<string[]> {
-  try {
-    const templates = await (db as any).wikiTemplate.findMany({
-      where: {
-        name: { contains: query, mode: "insensitive" },
-      },
-      take: limit,
-      select: { name: true },
-    });
-    if (templates.length > 0) return templates.map((t: any) => t.name);
-
-    const articles = await (db as any).wikiArticle.findMany({
-      where: {
-        source: "ixwiki",
-        status: "PUBLISHED",
-        namespace: 10,
-        title: { contains: query, mode: "insensitive" },
-      },
-      take: limit,
-      select: { title: true },
-    });
-    return articles.map((a: any) => a.title.replace(/^Template:/i, ""));
-  } catch {
-    return [];
   }
 }

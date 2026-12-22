@@ -16,8 +16,8 @@ versioned with Achievements. The exported constants (`WIKIOS_VERSION` and the re
 **Routes:** `/wiki/*` (one catch-all route: the reader, `?action=edit`, `?action=history`, `Talk:` pages, `?source=` foreign-wiki pages), `/util/*` (utility pages, including
 `/util/repository` and `/util/lorewards`), `/stashes`  
 **Related:** [style guide](style-guide.md) · [Margin spec](wikios-margin-spec.md) ·
-[Stage 3 config plan](../../history/systems/wikios/wikios-stage3-config-plan.md) (superseded) · [Stash](../stash.md) · [Lore lifecycle](../lore-lifecycle.md) ·
-[gold proof reports](../../audits/wikios-proof/README.md) · [launch hardening spec](../../history/specs/2026-10-24-wikios-launch-hardening-design.md)
+Stage 3 config plan (superseded) · [Stash](../stash.md) · [Lore lifecycle](../lore-lifecycle.md) ·
+[gold proof reports](../../audits/wikios-proof/README.md) · launch hardening spec
 
 WikiOS is the knowledge engine and structured worldbuilding platform for IxStates. PostgreSQL is the primary database for article content (23,518 pages imported from classic at launch), append-only revisions, directed link graphs (48,200+ edges), taxonomies, and 7,555+ media assets (`wiki_assets`). Saves commit to PostgreSQL first (target under 10ms); rendering still goes through MediaWiki (see below).
 
@@ -25,7 +25,7 @@ WikiOS is the knowledge engine and structured worldbuilding platform for IxState
 
 ## Launch shape and modes
 
-The owner chose the launch shape on 2026-10-24 ([launch hardening spec](../../history/specs/2026-10-24-wikios-launch-hardening-design.md));
+The owner chose the launch shape on 2026-10-24 (launch hardening spec);
 it went live with release 1.5 (2026-10-26/27, [launch runbook](../../history/operations/wikios-v1-cutover.md)).
 IxStates is served at https://beta.ixwiki.com with no base path, and WikiOS is its wiki, with `WIKIOS_V1_ENABLED=true`
 (the "v1 on" mode below). 23,518 pages were imported from classic MediaWiki. ixwiki.com/wiki stays classic MediaWiki,
@@ -390,7 +390,7 @@ WikiOS Margin is an inspector docked to the reader, on top of MediaWiki-style ta
 `getHistory`, `getDiff`, `getRevisionContent`
 
 **Search** (`search.ts`):
-`search`, `searchArticles`, `searchPages`, `searchFiles`, `searchBusinesses`, `advancedSearch`, `getRecentChanges`, `getRandomPage`, `getSiteStats`
+`search`, `searchArticles`, `searchPages`, `searchBusinesses`, `advancedSearch`, `getRecentChanges`, `getRandomPage`
 
 **Categories** (`categories.ts`):
 `getCategories`, `getCategoryMembers`, `getCategoryTotalCounts`, `getParentCategories`, `getSubcategories`, `searchCategories`, `autocompleteCategories`
@@ -408,7 +408,7 @@ WikiOS Margin is an inspector docked to the reader, on top of MediaWiki-style ta
 `getWatchlist`, `getWatchlistFeed`, `isPageWatched`, `watchPage`, `unwatchPage`, `markAllWatchedVisited`, `addAnnotation`, `deleteAnnotation`, `getAnnotations`
 
 **Users** (`user-talk.ts`):
-`getUserInfo`, `getUserContribs`, `getBacklinks`
+`getUserContribs`, `getBacklinks`
 
 **Discussions** (`discussions.ts`):
 `getArticleMarginData`, `createThread`, `postComment`, `resolveThread`, `deleteThread`
@@ -423,4 +423,4 @@ WikiOS Margin is an inspector docked to the reader, on top of MediaWiki-style ta
 
 `getCountryProfile` reads a country's wiki profile through the database-native cache (`services/cache-service.ts`). It
 is public on the rate-limited bucket, the name is capped at 255 characters, and a page the wiki says it does not have is
-remembered for two minutes in a cache of its own. `refreshCountryCache` drops a cache entry and is admin-only.
+remembered for two minutes in a cache of its own.

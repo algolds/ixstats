@@ -14,298 +14,126 @@ import { sanitizeWikiArticleHtml } from "~/lib/utils/sanitize-html";
 import { templatePreviewInput } from "./_shared";
 import { db } from "~/server/db";
 
-/**
- * Master Polymorphic Canonical Templates Registry.
- * Condenses legacy fragmented templates into unified masters with dynamic variant toggles.
- */
+/** The canonical templates of the registry: name, category, description. */
 const CANONICAL_BUILTIN_TEMPLATES = [
-  // 1. Sovereign & Geopolitical
-  {
-    name: "Infobox country",
-    description:
-      "Master nation-state, realm, former empire, or territory factbook with dynamic variant toggles.",
-    category: "sovereign",
-    paramCount: 24,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-    variants: ["sovereign", "former", "subdivision"],
-  },
-  {
-    name: "Infobox settlement",
-    description:
-      "Cities, provinces, municipalities, and geographic landmarks with skyline and spatial coordinates.",
-    category: "sovereign",
-    paramCount: 20,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-    variants: ["city", "province", "landmark"],
-  },
-
-  // 2. Biographies & Leadership
-  {
-    name: "Infobox person",
-    description:
-      "Universal biography for leaders, monarchs, commanders, scientists, aristocrats, and historical figures.",
-    category: "biography",
-    paramCount: 22,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-    variants: ["officeholder", "monarch", "military", "scholar", "noble", "cleric"],
-  },
-
-  // 3. Defense, Military & Fleet
-  {
-    name: "Infobox military conflict",
-    description:
-      "Historical wars, tactical campaigns, naval battles, sieges, and strategic outcomes.",
-    category: "defense",
-    paramCount: 16,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-    variants: ["war", "battle", "operation"],
-  },
-  {
-    name: "Infobox military unit",
-    description: "Armored divisions, air wings, infantry brigades, and national defense commands.",
-    category: "defense",
-    paramCount: 14,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox ship",
-    description: "Warships, carriers, submarines, destroyers, and flagship vessels.",
-    category: "defense",
-    paramCount: 18,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-    variants: ["warship", "submarine", "civilian"],
-  },
-  {
-    name: "Infobox aircraft",
-    description: "Fighter jets, bombers, transports, helicopters, and aerospace assets.",
-    category: "defense",
-    paramCount: 16,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox weapon",
-    description: "Small arms, main battle tanks, artillery, missiles, and ordnance systems.",
-    category: "defense",
-    paramCount: 14,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox military installation",
-    description: "Fortresses, naval bases, radar stations, and military airfields.",
-    category: "defense",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-
-  // 4. Governance & Law
-  {
-    name: "Infobox government",
-    description: "National executive cabinets, ministries, and state administrations.",
-    category: "sovereign",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox government agency",
-    description: "Ministries, intelligence bureaus, state commissions, and central banks.",
-    category: "sovereign",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox political party",
-    description: "Political parties, parliamentary coalitions, and electoral movements.",
-    category: "sovereign",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox legislature",
-    description: "Parliaments, senates, congresses, and diet assemblies.",
-    category: "sovereign",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox treaty",
-    description: "International accords, peace pacts, alliances, and conventions.",
-    category: "sovereign",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-
-  // 5. Economy & Infrastructure
-  {
-    name: "Infobox company",
-    description: "Corporations, conglomerates, banks, and state-owned enterprises.",
-    category: "economy",
-    paramCount: 14,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox currency",
-    description: "Sovereign legal tender, central bank currencies, and monetary units.",
-    category: "economy",
-    paramCount: 10,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox infrastructure",
-    description: "Canals, ports, international airports, rail lines, and power stations.",
-    category: "economy",
-    paramCount: 14,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-    variants: ["airport", "port", "rail", "energy"],
-  },
-
-  // 6. Science, Lore & Culture
-  {
-    name: "Infobox language",
-    description: "National tongues, indigenous conlangs, writing systems, and phonologies.",
-    category: "lore",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox religion",
-    description: "Faiths, monastic orders, sacred temples, and theological movements.",
-    category: "lore",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox spacecraft",
-    description: "Space stations, satellites, planetary probes, and launch vehicles.",
-    category: "lore",
-    paramCount: 14,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox invention",
-    description: "Scientific breakthroughs, technological patents, and engineering milestones.",
-    category: "lore",
-    paramCount: 10,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Infobox historical era",
-    description: "Epochs, ages, dynasties, and historical milestones.",
-    category: "lore",
-    paramCount: 10,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-
-  // 7. IxStates Engine Data Connectors
-  {
-    name: "CountryData",
-    description: "Live real-time economic, vitality, and demographic simulation metrics connector.",
-    category: "engine",
-    paramCount: 6,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "BusinessData",
-    description: "Live corporate valuation, balance sheet, and revenue indicators.",
-    category: "engine",
-    paramCount: 6,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Coord",
-    description: "Geographic coordinate badge with Voronoi spatial mesh projection.",
-    category: "geographic",
-    paramCount: 4,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-
-  // 8. Editorial Layout & Citations
-  {
-    name: "Navbox",
-    description: "Thematic series footer navigation matrix with grouped topic links.",
-    category: "navigation",
-    paramCount: 12,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Quote box",
-    description: "Styled pull-quote capsule with author attribution, source, and alignment.",
-    category: "formatting",
-    paramCount: 4,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Hatnote",
-    description: "Article disambiguation notice, main topic pointer, or redirect banner.",
-    category: "formatting",
-    paramCount: 2,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-  {
-    name: "Cite web",
-    description: "Standardized scholarly and treaty citation format.",
-    category: "citation",
-    paramCount: 8,
-    isCanonical: true,
-    canonicalTarget: null,
-    hasTemplateData: true,
-  },
-];
+  [
+    "Infobox country",
+    "sovereign",
+    "Master nation-state, realm, former empire, or territory factbook with dynamic variant toggles.",
+  ],
+  [
+    "Infobox settlement",
+    "sovereign",
+    "Cities, provinces, municipalities, and geographic landmarks with skyline and spatial coordinates.",
+  ],
+  [
+    "Infobox person",
+    "biography",
+    "Universal biography for leaders, monarchs, commanders, scientists, aristocrats, and historical figures.",
+  ],
+  [
+    "Infobox military conflict",
+    "defense",
+    "Historical wars, tactical campaigns, naval battles, sieges, and strategic outcomes.",
+  ],
+  [
+    "Infobox military unit",
+    "defense",
+    "Armored divisions, air wings, infantry brigades, and national defense commands.",
+  ],
+  ["Infobox ship", "defense", "Warships, carriers, submarines, destroyers, and flagship vessels."],
+  [
+    "Infobox aircraft",
+    "defense",
+    "Fighter jets, bombers, transports, helicopters, and aerospace assets.",
+  ],
+  [
+    "Infobox weapon",
+    "defense",
+    "Small arms, main battle tanks, artillery, missiles, and ordnance systems.",
+  ],
+  [
+    "Infobox military installation",
+    "defense",
+    "Fortresses, naval bases, radar stations, and military airfields.",
+  ],
+  [
+    "Infobox government",
+    "sovereign",
+    "National executive cabinets, ministries, and state administrations.",
+  ],
+  [
+    "Infobox government agency",
+    "sovereign",
+    "Ministries, intelligence bureaus, state commissions, and central banks.",
+  ],
+  [
+    "Infobox political party",
+    "sovereign",
+    "Political parties, parliamentary coalitions, and electoral movements.",
+  ],
+  ["Infobox legislature", "sovereign", "Parliaments, senates, congresses, and diet assemblies."],
+  [
+    "Infobox treaty",
+    "sovereign",
+    "International accords, peace pacts, alliances, and conventions.",
+  ],
+  [
+    "Infobox company",
+    "economy",
+    "Corporations, conglomerates, banks, and state-owned enterprises.",
+  ],
+  [
+    "Infobox currency",
+    "economy",
+    "Sovereign legal tender, central bank currencies, and monetary units.",
+  ],
+  [
+    "Infobox infrastructure",
+    "economy",
+    "Canals, ports, international airports, rail lines, and power stations.",
+  ],
+  [
+    "Infobox language",
+    "lore",
+    "National tongues, indigenous conlangs, writing systems, and phonologies.",
+  ],
+  [
+    "Infobox religion",
+    "lore",
+    "Faiths, monastic orders, sacred temples, and theological movements.",
+  ],
+  [
+    "Infobox spacecraft",
+    "lore",
+    "Space stations, satellites, planetary probes, and launch vehicles.",
+  ],
+  [
+    "Infobox invention",
+    "lore",
+    "Scientific breakthroughs, technological patents, and engineering milestones.",
+  ],
+  ["Infobox historical era", "lore", "Epochs, ages, dynasties, and historical milestones."],
+  [
+    "CountryData",
+    "engine",
+    "Live real-time economic, vitality, and demographic simulation metrics connector.",
+  ],
+  ["BusinessData", "engine", "Live corporate valuation, balance sheet, and revenue indicators."],
+  ["Coord", "geographic", "Geographic coordinate badge with Voronoi spatial mesh projection."],
+  ["Navbox", "navigation", "Thematic series footer navigation matrix with grouped topic links."],
+  [
+    "Quote box",
+    "formatting",
+    "Styled pull-quote capsule with author attribution, source, and alignment.",
+  ],
+  [
+    "Hatnote",
+    "formatting",
+    "Article disambiguation notice, main topic pointer, or redirect banner.",
+  ],
+  ["Cite web", "citation", "Standardized scholarly and treaty citation format."],
+] as const;
 
 /**
  * Polymorphic alias map resolving legacy templates to Master canonicals.
@@ -1051,25 +879,14 @@ const BUILTIN_TEMPLATE_SCHEMAS: Record<
 
 type TemplateSearchMap = Map<
   string,
-  {
-    name: string;
-    description: string | null;
-    category: string;
-    paramCount: number;
-    isCanonical: boolean;
-    canonicalTarget: string | null;
-    hasTemplateData: boolean;
-    variants?: string[];
-  }
+  { name: string; description: string | null; isCanonical: boolean }
 >;
 
-function localTemplateFilter(input: { query: string; category?: string; canonicalOnly: boolean }) {
+function localTemplateFilter(input: { query: string; category?: string }) {
   const where: {
-    isCanonical?: boolean;
     category?: string;
     OR?: Array<{ name: { contains: string; mode: "insensitive" } }>;
   } = {};
-  if (input.canonicalOnly) where.isCanonical = true;
   if (input.category && input.category !== "all") where.category = input.category;
   if (input.query) where.OR = [{ name: { contains: input.query, mode: "insensitive" } }];
   return where;
@@ -1087,7 +904,6 @@ export const wikiosTemplatesRouter = createTRPCRouter({
       z.object({
         query: z.string().max(200).default(""),
         category: z.string().optional(),
-        canonicalOnly: z.boolean().default(false),
         limit: z.number().min(1).max(100).default(35),
       })
     )
@@ -1096,14 +912,12 @@ export const wikiosTemplatesRouter = createTRPCRouter({
       const queryLower = input.query.trim().toLowerCase();
 
       // 1. Primary: Seed and prioritize Canonical Master Templates
-      for (const canonical of CANONICAL_BUILTIN_TEMPLATES) {
-        const key = canonical.name.toLowerCase();
+      for (const [name, category, description] of CANONICAL_BUILTIN_TEMPLATES) {
+        const key = name.toLowerCase();
         const matchesQuery =
-          !queryLower ||
-          key.includes(queryLower) ||
-          canonical.description.toLowerCase().includes(queryLower);
-        if (matchesQuery && matchesCategoryFilter(input.category, canonical.category)) {
-          templateMap.set(key, canonical);
+          !queryLower || key.includes(queryLower) || description.toLowerCase().includes(queryLower);
+        if (matchesQuery && matchesCategoryFilter(input.category, category)) {
+          templateMap.set(key, { name, description, isCanonical: true });
         }
       }
 
@@ -1120,16 +934,12 @@ export const wikiosTemplatesRouter = createTRPCRouter({
         templateMap.set(key, {
           name: t.name,
           description: t.description,
-          category: t.category ?? "general",
-          paramCount: t.paramCount,
           isCanonical: t.isCanonical,
-          canonicalTarget: t.canonicalTarget,
-          hasTemplateData: !!t.templateData,
         });
       }
 
       // 3. Check PostgreSQL WikiArticle table for namespace 10 with strict noise filtering
-      if (!input.canonicalOnly && templateMap.size < input.limit) {
+      if (templateMap.size < input.limit) {
         const articleTemplates = await db.wikiArticle.findMany({
           where: {
             status: "PUBLISHED",
@@ -1154,11 +964,7 @@ export const wikiosTemplatesRouter = createTRPCRouter({
             name: cleanName,
             description:
               art.summary || (alias ? `Variant of ${alias.target}` : "Registered Template"),
-            category: cat,
-            paramCount: 0,
             isCanonical: false,
-            canonicalTarget: alias?.target ?? null,
-            hasTemplateData: false,
           });
         }
       }

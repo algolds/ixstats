@@ -146,7 +146,7 @@ function BlurbPromptModal({
 }
 
 export function WikiOSMainPage() {
-  const [variant, handleSelectVariant] = useHeroVariant();
+  const variant = useHeroVariant();
   const [blurbModalOpen, setBlurbModalOpen] = useState(false);
 
   // One answer for the whole page (featured article, almanac, recent changes, counts, topic tiles,
@@ -228,18 +228,6 @@ export function WikiOSMainPage() {
     };
   }, [featured, featuredAuthorInfo]);
 
-  // Extract latest live dispatch change
-  const latestChange = useMemo(() => {
-    const first = recentChanges?.[0];
-    if (!first) return null;
-    return {
-      title: first.title,
-      user: first.user,
-      timestamp: first.timestamp,
-      comment: first.comment,
-    };
-  }, [recentChanges]);
-
   // The almanac card: the server picked the day's article and read its lead and picture
   const almanacSpotlightData = useMemo(() => {
     const almanac = main?.almanac;
@@ -261,12 +249,9 @@ export function WikiOSMainPage() {
         <header className="wikios-main-hero relative w-full">
           <div className="wikios-main-hero-inner w-full">
             <WikiHeroMaster
-              variant={variant}
-              onSelectVariant={handleSelectVariant}
               siteStats={main?.stats}
               activePrompt={activePrompt}
               featuredArticleData={featuredArticleData}
-              latestChange={latestChange}
               onOpenBlurbs={() => setBlurbModalOpen(true)}
             />
           </div>

@@ -121,9 +121,7 @@ const notify = jest.mocked(notificationAPI.create);
 const applyEvent = jest.mocked(applyLogEvent);
 const settle = jest.mocked(settleConflicts);
 
-// ---------------------------------------------------------------------------
 // A fake MediaWiki: revisions by id, the newest revision of each title, a recent-changes queue
-// ---------------------------------------------------------------------------
 
 interface FakeRevision {
   pageId?: number;
@@ -239,9 +237,7 @@ const highWaterWritten = (key: string): string | undefined =>
 
 const storedHighWater = (): string | undefined => highWaterWritten(HWM_KEY);
 
-// ---------------------------------------------------------------------------
 // A tiny Postgres: the article row and the head revision the sync reads
-// ---------------------------------------------------------------------------
 
 interface StoredArticle {
   id: string;
@@ -356,10 +352,6 @@ afterAll(() => {
   globalThis.fetch = realFetch;
 });
 
-// ---------------------------------------------------------------------------
-// The cycle: high-water mark, pagination, failures (plan 339)
-// ---------------------------------------------------------------------------
-
 describe("the cycle", () => {
   it("first run without HWM requests the latest changes (all namespaces) and stores the newest timestamp", async () => {
     // MediaWiki's default order is newest first.
@@ -404,9 +396,7 @@ describe("the cycle", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Log events (plan 406 B): their own high-water mark, one chronological order with the edits
-// ---------------------------------------------------------------------------
 
 describe("log events in the cycle", () => {
   const logEvent = (
@@ -624,10 +614,6 @@ describe("log events in the cycle", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Fast-forward and echo (plan 406 A)
-// ---------------------------------------------------------------------------
-
 describe("fast-forward", () => {
   it("imports when the head was never stamped but the edit's parent has exactly WikiOS's text", async () => {
     article = storedArticle();
@@ -681,7 +667,7 @@ describe("echo", () => {
       where: { id: "art-1" },
       data: expect.objectContaining({ mwLatestRevId: 91 }),
     });
-    // the echo is a live revision: it is given the live revision before it as its parent (F5)
+    // the echo is a live revision: it is given the live revision before it as its parent
     expect(syncStatements()).toHaveLength(1);
     const [strings, articleId] = syncStatements()[0]!;
     expect((strings as TemplateStringsArray).join("?")).toContain('SET "parentRevisionId"');
@@ -784,10 +770,6 @@ describe("identity of a synced page (plan 402, 403)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// The webhook and the reader: the newest revision of one page
-// ---------------------------------------------------------------------------
-
 describe("syncSinglePage", () => {
   it("answers true without writing when the revision is already stored", async () => {
     mwRevisions = new Map([[100, { title: "Foo", revid: 100 }]]);
@@ -816,9 +798,7 @@ describe("syncSinglePage", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // One sync at a time, failures counted, status for the telemetry (plan 406 F)
-// ---------------------------------------------------------------------------
 
 describe("the advisory lock", () => {
   it("a cycle takes the lease named wikios-inbound-sync, and every request of the cycle runs while it is held", async () => {
@@ -1071,9 +1051,7 @@ describe("the sync status the telemetry reads", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // A step that keeps failing is quarantined, and the mark moves past it (A5)
-// ---------------------------------------------------------------------------
 
 describeEachWikiosMode("a step that keeps failing", () => {
   /** SystemConfig as a table: the marks and the status a cycle writes are what the next one reads. */

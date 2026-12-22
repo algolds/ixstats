@@ -23,7 +23,7 @@
  *   no IxWiki revision.
  * - wikios-edit-conflict.test.ts, wikios-get-wikitext.test.ts: a save under a lower-case spelling lands on the canonical
  *   title; the editor gets the head's every reference with the text, and the text alone when the head cannot be read.
- * - wikios-revert.test.ts (plan 402): a revert refuses a revision whose text was never imported, another page's, a parked
+ * - wikios-revert.test.ts: a revert refuses a revision whose text was never imported, another page's, a parked
  *   one (an administrator too), and blanking (whitespace included) unless the caller is an administrator; a rollback
  *   restores the last other editor's text and is refused when every revision is the same editor's.
  * - title-cache-eviction.test.ts: the edit evicts the page from the bridge under every spelling a reader asked for, and

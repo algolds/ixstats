@@ -22,7 +22,6 @@ interface CreateStashPopoverProps {
   isCreating?: boolean;
   existingNames?: string[];
   triggerClassName?: string;
-  triggerLabel?: string;
   /** Button style of the default trigger. @default "default" */
   triggerVariant?: React.ComponentProps<typeof Button>["variant"];
   children?: React.ReactNode;
@@ -33,7 +32,6 @@ export function CreateStashPopover({
   isCreating = false,
   existingNames = [],
   triggerClassName,
-  triggerLabel = "New collection",
   triggerVariant,
   children,
 }: CreateStashPopoverProps) {
@@ -85,7 +83,7 @@ export function CreateStashPopover({
             title="Create a new collection"
           >
             <Plus aria-hidden="true" />
-            <span>{triggerLabel}</span>
+            <span>New collection</span>
           </Button>
         )}
       </PopoverTrigger>

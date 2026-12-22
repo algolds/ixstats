@@ -31,17 +31,6 @@ const CUSTOM_CURRENCIES: Record<string, CustomCurrency> = {
 };
 
 const DYNAMIC_CUSTOM_CURRENCIES: Record<string, CustomCurrency> = {};
-
-export function registerCustomCurrency(
-  code: string,
-  symbol: string,
-  name: string = code,
-  decimalPlaces: number = 2
-): void {
-  if (!code) return;
-  DYNAMIC_CUSTOM_CURRENCIES[code] = { code, symbol, name, decimalPlaces };
-}
-
 const SCALES = [
   [1e12, "T"],
   [1e9, "B"],
@@ -181,15 +170,6 @@ export function getScaledValue(num: number): { value: number; suffix: string } {
   return scale ? { value: num / scale[0], suffix: scale[1] } : { value: num, suffix: "" };
 }
 
-/** All available currency codes (ISO + custom) */
-export function getAvailableCurrencies(): string[] {
-  return [
-    ...ISO_CURRENCY_CODES,
-    ...Object.keys(CUSTOM_CURRENCIES),
-    ...Object.keys(DYNAMIC_CUSTOM_CURRENCIES),
-  ];
-}
-
 const ISO_CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
   EUR: "€",
@@ -271,25 +251,6 @@ export function safeFormatCurrency(
       return `${currency} ${localeNumber(amount, forceDecimals ? 2 : 0)}`;
     }
   }
-}
-
-const SUFFIX_MULTIPLIERS: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
-
-/**
- * Parse user input into a number, handling various formats
- * ("1.5M", "50k", "1,000,000", "$25.5k"); NaN when invalid.
- */
-export function parseNumberInput(input: string | number): number {
-  if (typeof input === "number") return input;
-
-  // Strip currency symbols (including custom ones) and spaces
-  const cleaned = input.replace(/[^-\d.KMBTkmbt]/g, "").toUpperCase();
-  const match = cleaned.match(/^(-?[\d.]+)([KMBT])?$/);
-  if (!match) return parseFloat(cleaned);
-
-  const [, numStr, suffix] = match;
-  const baseNum = parseFloat(numStr!);
-  return suffix ? baseNum * (SUFFIX_MULTIPLIERS[suffix] || 1) : baseNum;
 }
 
 /**

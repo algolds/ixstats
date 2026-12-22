@@ -93,26 +93,6 @@ export async function ixwikiGetRevisionWikitext(ref: string): Promise<RevisionCo
   return null;
 }
 
-export async function ixwikiGetCurrentRevMeta(
-  title: string
-): Promise<{ revid: number; timestamp: string } | null> {
-  try {
-    const art: any = await (db as any).wikiArticle.findFirst({
-      where: { source: "ixwiki", title },
-      select: { mwLatestRevId: true, syncedAt: true, updatedAt: true },
-    });
-    if (art) {
-      return {
-        revid: Number(art.mwLatestRevId || 0),
-        timestamp: (art.syncedAt || art.updatedAt || new Date()).toISOString(),
-      };
-    }
-  } catch (err) {
-    if (process.env.NODE_ENV === "development") console.warn("[WikiOS:pg-reader]", err);
-  }
-  return null;
-}
-
 export interface ResolvedRedirect {
   /** The page to show: the input itself when it is not a redirect, else the redirect's target. */
   title: string;

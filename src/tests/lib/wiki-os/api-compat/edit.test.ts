@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * api.php, the write family (plan 410): action=edit (tokens, md5, append/prepend, create, sections, the edit-conflict
+ * api.php, the write family: action=edit (tokens, md5, append/prepend, create, sections, the edit-conflict
  * checks and the races after them), delete, undelete, move, protect and rollback through the shared services,
  * action=purge, the section locator section edits rely on, and how the services' refusals reach a bot.
  */
@@ -14,7 +14,6 @@ import { call, type FakeWikiData, loggedIn, makeWikiDeps } from "./harness";
 import {
   replaceSection,
   sectionHeadings,
-  sectionText,
 } from "~/lib/wiki-os/wikitext/section-locator";
 import { PageBusyError } from "~/lib/wiki-os/core/page-busy-error";
 import { PageOperationError } from "~/lib/wiki-os/core/page-management-service";
@@ -953,14 +952,6 @@ describe("section edits find the section MediaWiki would", () => {
     });
   });
 
-  describe("locateSection and sectionText", () => {
-    it("a section runs to the next heading of the same or higher rank, subsections included", () => {
-      expect(sectionText(PAGE, 1)).toBe("== One ==\none body\n\n=== One A ===\na body\n\n");
-      expect(sectionText(PAGE, 2)).toBe("=== One A ===\na body\n\n");
-      expect(sectionText(PAGE, 3)).toBe("== Two ==\ntwo body");
-    });
-  });
-
   describe("replaceSection", () => {
     it("replaces a section, keeping what follows after a blank line", () => {
       expect(replaceSection(PAGE, 1, "== One ==\nnew body")).toBe(
@@ -988,7 +979,6 @@ describe("section edits find the section MediaWiki would", () => {
     it("holds for astral characters inside <nowiki> and <pre> too", () => {
       const page = "<nowiki>\u{1F600}\n== not a heading ==\n\u{1F600}</nowiki>\n== Real ==\ntext";
       expect(sectionHeadings(page).map((h) => h.text)).toEqual(["Real"]);
-      expect(sectionText(page, 1)).toBe("== Real ==\ntext");
     });
   });
 

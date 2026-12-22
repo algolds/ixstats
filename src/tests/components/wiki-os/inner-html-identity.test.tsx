@@ -1,4 +1,4 @@
-// Plan 415 (F19): React 19 writes a `dangerouslySetInnerHTML` element's HTML again whenever the prop is a new
+// Plan 415: React 19 writes a `dangerouslySetInnerHTML` element's HTML again whenever the prop is a new
 // object, even for the same string. A component that builds `{ __html }` in its render therefore replaces its DOM
 // (images reload, scroll and selection reset, added links vanish) on every render of its parent. One object per
 // HTML string leaves the nodes alone until the HTML itself changes.

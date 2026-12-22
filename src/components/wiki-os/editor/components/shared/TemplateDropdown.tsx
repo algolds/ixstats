@@ -11,10 +11,6 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 interface TemplateDropdownProps {
-  /** Invoked after the popover closes, before the target modal opens (e.g. restoreSelection in visual mode). */
-  onSelect?: () => void;
-  /** Invoked on trigger click before the popover opens (e.g. saveSelection in visual mode). */
-  onBeforeOpen?: () => void;
   /** Extra trigger content (source mode renders an icon + "Templates" label + chevron). */
   triggerContent?: React.ReactNode;
   triggerClassName?: string;
@@ -25,8 +21,6 @@ interface TemplateDropdownProps {
 const itemClass = "text-label w-full justify-start";
 
 export const TemplateDropdown = memo(function TemplateDropdown({
-  onSelect,
-  onBeforeOpen,
   triggerContent,
   triggerClassName,
   align = "end",
@@ -35,7 +29,6 @@ export const TemplateDropdown = memo(function TemplateDropdown({
 
   const handleSelect = (openModal: (open: boolean) => void) => {
     modal.setTemplatesOpen(false);
-    onSelect?.();
     openModal(true);
   };
 
@@ -48,7 +41,6 @@ export const TemplateDropdown = memo(function TemplateDropdown({
           className={cn("text-label-secondary", triggerClassName)}
           title="Insert template"
           aria-label={triggerContent ? undefined : "Insert Template"}
-          onClick={onBeforeOpen}
         >
           {triggerContent ?? <Puzzle className="size-3.5" />}
         </Button>

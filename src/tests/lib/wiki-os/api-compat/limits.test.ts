@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * api.php input bounds (plan 410): page and summary sizes, NUL, blank pages, history paging, value lists, search
+ * api.php input bounds: page and summary sizes, NUL, blank pages, history paging, value lists, search
  * limits, the response budget, continuations that cannot be forged, the login throttle key, and hostile text through
  * parse, compare and section edits (no scan keyed on a text's content, the diff table bounded and escaped).
  */

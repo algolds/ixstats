@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * Staged upload files (plan 411): the advisory lock that keeps a finishing job and a new upload of the same bytes from
+ * Staged upload files: the advisory lock that keeps a finishing job and a new upload of the same bytes from
  * deleting each other's file, names that can only be a hash (no path), bytes written once, and the sweep that deletes
  * only what no asset, no unfinished job and no write in progress needs.
  */
