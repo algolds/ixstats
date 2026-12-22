@@ -6,7 +6,7 @@ IxStats ships as a Next.js app. On the production VPS the web app runs as plain 
 
 Vercel is not a deployment target. The repository is connected to a Vercel project, but `vercel.json` sets `git.deploymentEnabled: false` so pushes and pull requests no longer trigger Vercel builds (they had all failed). Remove that setting, or disconnect the project in Vercel, to change this.
 
-To release, follow the [release guide](release-guide.md) (it also covers [rollback](release-guide.md#rollback)); 1.5's one-off steps are in [release-1.5-lobster-crosby.md](../history/operations/release-1.5-lobster-crosby.md). There is no staging environment.
+To release, follow the [release guide](release-guide.md) (it also covers [rollback](release-guide.md#rollback)); 1.5's one-off steps are in release-1.5-lobster-crosby.md. There is no staging environment.
 
 ## Build Pipeline
 1. Install dependencies: `bun install`
@@ -135,7 +135,7 @@ Document any hosting-specific steps (containerisation, CI/CD pipelines) in an ap
 
 ## Environment Configuration
 
-`.env.example` lists every key `src/env.ts` declares (`src/tests/config/env-example.test.ts` keeps them in step);
+`.env.example` lists every key `src/env.ts` declares;
 copy it to `.env.local` for development.
 
 ### Minimum Development Setup

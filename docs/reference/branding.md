@@ -216,7 +216,7 @@ First-class systems within the IxStates platform.
 | **Shine**      | `["#f59e0b", "#eab308", "#fbbf24"]`                                                                            |
 | **Glow**       | `text-amber-400`                                                                                               |
 | **Glass var**  | `--glass-mycountry: #ca8a04` (yellow-600)                                                                      |
-| **Logo**       | Globe (amber bg) + Crown overlay + "MyCountry" text in amber gradient (`src/components/mycountry/shared/primitives/mycountry-logo.tsx`) |
+| **Logo**       | Globe (amber bg) + Crown overlay (`src/components/mycountry/shared/primitives/mycountry-logo.tsx`) |
 | **Route**      | `src/app/mycountry/` — single-page router pattern, 10+ sub-pages                                               |
 
 #### Military & Security
@@ -306,7 +306,7 @@ First-class systems within the IxStates platform.
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | **ThinkShare** | Unified messaging backbone — diplomatic DMs, personal messaging. Prisma: `ThinkshareConversation`, `ThinkshareMessage`. tRPC: `messages/`. |
 | **ThinkTanks** | Collaborative group workspace & research engine (`/thinktanks`). Planned 4-pillar model (Feed, Chat, Docs, Members); only Feed and Members are live. Prisma: `ThinktankGroup`, `ThinktankMember`, `CollaborativeDoc`. tRPC: `thinkpages/thinktanks/`. |
-| **IxTwitter**  | Discord auto-poster for ThinkPages content. Sync code is `src/lib/discord/ixtwitter-sync.ts`; the backfill is an archived script (`scripts/archive/migrations/backfill-ixtwitter.ts`), not tRPC.                                                     |
+| **IxTwitter**  | Discord auto-poster for ThinkPages content. Sync code is `src/lib/discord/ixtwitter-sync.ts`; the backfill script is retired, not tRPC.                                                     |
 
 ---
 

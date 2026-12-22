@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/MentionMenuPortal.tsx
 // Floating portal menu for account and entity @mentions in PlateJS editors.
 
 import { createPortal } from "react-dom";

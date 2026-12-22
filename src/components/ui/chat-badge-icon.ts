@@ -1,4 +1,3 @@
-// src/components/ui/chat-badge-icon.ts
 // The icon of a user's chat badge, by the Iconoir name an admin typed into the store item. A fixed
 // set, imported by name, instead of `import * as Iconoir`: indexing the whole namespace by a runtime
 // string made every one of its ~1,500 icons part of every page that shows a badge.

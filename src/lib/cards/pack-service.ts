@@ -30,20 +30,6 @@ export class PackError extends Error {
   }
 }
 
-/**
- * Optional `CardPack.themeFilter` shape. Each listed key narrows the pool (keys combine with
- * AND, values within a key with OR); unknown keys are ignored.
- *   { "realmIds": ["iiwiki"], "categories": ["MILITARY"], "subcategories": [...],
- *     "cardTypes": ["LORE"], "countryIds": [...] }
- */
-export interface PackThemeFilter {
-  realmIds?: string[];
-  categories?: string[];
-  subcategories?: string[];
-  cardTypes?: string[];
-  countryIds?: string[];
-}
-
 function stringList(value: Prisma.JsonValue | undefined): string[] {
   if (typeof value === "string") return value ? [value] : [];
   return Array.isArray(value)
@@ -178,7 +164,6 @@ export async function purchasePack(db: PrismaClient, userId: string, packId: str
       throw new PackError("BAD_REQUEST", "Pack has expired");
     }
 
-    // Check purchase limit
     if (pack.purchaseLimit) {
       const userPurchaseCount = await tx.userPack.count({
         where: {
@@ -195,7 +180,6 @@ export async function purchasePack(db: PrismaClient, userId: string, packId: str
       }
     }
 
-    // Check limited quantity
     if (pack.limitedQuantity !== null && pack.limitedQuantity !== undefined) {
       const soldCount = await tx.userPack.count({
         where: { packId },

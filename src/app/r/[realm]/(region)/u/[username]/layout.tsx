@@ -9,7 +9,7 @@ interface RealmPassportLayoutProps {
 }
 
 /**
- * The realm passport carries the passport's indexing rule (SL-4): `noindex, nofollow` when the holder
+ * The realm passport carries the passport's indexing rule: `noindex, nofollow` when the holder
  * turned "Search engine indexing" off. `/r/{realm}/@handle` rewrites to this route. It also carries
  * the passport's own title, og tags and canonical `/@handle`, replacing the realm's from the
  * `(region)` layout, so a realm passport link unfurls as the person.

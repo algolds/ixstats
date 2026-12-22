@@ -1,5 +1,5 @@
 /**
- * Messaging Domain Service (Plan 163)
+ * Messaging Domain Service
  *
  * Single domain service orchestrator delegating to specialized
  * query, message, and conversation sub-services.

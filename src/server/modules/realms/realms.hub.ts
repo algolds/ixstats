@@ -2,7 +2,7 @@
  * The public realm page (/r/[realm]): its nations, the nation pages of its lore index that no country has taken
  * yet (claimable — decision 8), and the size and wiki of that index (ruling E-a). Nations the signed-in viewer
  * owns are marked `mine` so the page can offer "Play as" (ruling F-1). A draft or generating realm is shown only
- * to its moderators; an archived realm stays readable but `claimsOpen` is false (AT-7). A system realm has no hub.
+ * to its moderators; an archived realm stays readable but `claimsOpen` is false. A system realm has no hub.
  */
 import type { PrismaClient } from "@prisma/client";
 import {

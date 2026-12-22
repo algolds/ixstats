@@ -43,7 +43,7 @@ const settingsInput = z.object({
 });
 
 /**
- * Public passport (plan 188). A passport is public by design: every read procedure is readable
+ * Public passport. A passport is public by design: every read procedure is readable
  * signed-out, and the viewer id only decides ownership (owner-only drafts, the edit control).
  * Sections the owner hides in their passport settings are stripped server-side from every read.
  */

@@ -22,7 +22,6 @@ function featureChange(
 }
 
 export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
-  // ─── Peak CRUD ───
   createPeak: standardMutationMapFeatureOwnerProcedure
     .input(
       z.object({
@@ -156,7 +155,6 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       return { id: input.peakId, deleted: true };
     }),
 
-  // ─── NamedRiver CRUD ───
   createNamedRiver: standardMutationMapFeatureOwnerProcedure
     .input(
       z.object({
@@ -280,7 +278,6 @@ export const geoFeaturesNamedFeaturesRouter = createTRPCRouter({
       return { id: input.riverId, deleted: true };
     }),
 
-  // ─── NamedLake CRUD ───
   createNamedLake: standardMutationMapFeatureOwnerProcedure
     .input(
       z.object({

@@ -143,7 +143,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Batch resolve images
     console.log(`[API] Batch resolving ${body.ids.length} equipment images...`);
     const results = await batchResolveImages([...new Set(body.ids)]);
 

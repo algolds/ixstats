@@ -1,4 +1,3 @@
-// src/lib/cards/face/reveal.ts
 import { rarityRank } from "./labels";
 import type { CardRarity } from "./types";
 

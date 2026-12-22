@@ -66,7 +66,7 @@ export async function canViewMapDraftRealm(
 
 /**
  * The realm a slug names, for `viewer`: null for an unknown slug, and for a draft or generating realm's slug
- * unless the viewer is its staff (AT-6). A system realm's slug resolves to nothing: it is never a place to view.
+ * unless the viewer is its staff. A system realm's slug resolves to nothing: it is never a place to view.
  * Ixnay's slugs name Ixnay even when it has no realm row.
  */
 export async function findRealmIdBySlug(
@@ -91,7 +91,7 @@ export async function findRealmIdBySlug(
 
 /**
  * The realm a viewer is looking at: ?realm=<slug>, else their active nation's realm, else Ixnay (decision 4).
- * A draft or generating realm's slug resolves only for its staff (AT-6); anyone else gets Ixnay, as for an
+ * A draft or generating realm's slug resolves only for its staff; anyone else gets Ixnay, as for an
  * unknown slug.
  */
 export async function resolveViewerRealmId(

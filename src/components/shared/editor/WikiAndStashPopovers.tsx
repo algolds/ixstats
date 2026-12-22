@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/WikiAndStashPopovers.tsx
 // Search and insertion popovers for MediaWiki articles and Lore Stash assets.
 
 import { Bookmark, SystemRestart as Loader2, Plus } from "iconoir-react";
@@ -89,7 +88,6 @@ export function WikiAndStashPopovers({
 }: WikiAndStashPopoversProps) {
   return (
     <div className="flex items-center gap-1">
-      {/* Wiki Popover */}
       <Popover open={isWikiOpen} onOpenChange={setIsWikiOpen}>
         <PopoverTrigger asChild>
           <Button

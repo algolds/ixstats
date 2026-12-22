@@ -1,4 +1,3 @@
-// src/lib/onoma/lexicon/clean.ts
 // Onoma lexicon cleaning (Phase 2 of plans/051). Pure logic — no IO — so it's
 // fully jest-testable. Turns raw wiki page titles into trainable names.
 

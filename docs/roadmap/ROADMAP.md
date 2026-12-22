@@ -3,7 +3,7 @@
 **Updated:** 2026-10-27 · **Baseline:** `master` after PR #119 (1.0.0 "Lobster Crosby" Stable, public; internal 1.5.0)
 **Backlog:** [backlog.md](backlog.md), the single list of open items with their evidence. It keeps the code audit's
 IDs (`MC-`, `AT-`, `WK-`, `VT-`, `SL-`, `PL-`), cites the old doc-based backlog's sections as `PF§1`–`PF§7` and the
-post-release ops items as `OPS-`. The source audits are in [docs/history/roadmap/](../history/roadmap/) ·
+post-release ops items as `OPS-`. The source audits are in [git history](../history/README.md#reading-a-retired-document) ·
 [System Status](../systems/SYSTEM_STATUS.md) (what is live)
 
 This is the plan: what to do, in what order, and why. Items refer to the backlog, which keeps the evidence (file
@@ -51,7 +51,7 @@ P1 this milestone · P2 when capacity allows.
 Release 1.5.0 "Lobster Crosby" (internal) went to production on 2026-10-26/27 as **public 1.0.0 "Lobster Crosby"
 Stable**, served at https://beta.ixwiki.com (no base path); maps.ixwiki.com is the app's `/maps` page and the
 separate IxWorld build is retired. The detailed per-item evidence for M0–M2 is in
-[ACTION_PLAN_2026-10-05.md](../history/roadmap/ACTION_PLAN_2026-10-05.md) and the git history of this file.
+ACTION_PLAN_2026-10-05.md and the git history of this file.
 
 | Milestone (old key) | Shipped | What it delivered |
 |---|---|---|

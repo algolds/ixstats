@@ -113,7 +113,6 @@ model Embassy {
   guestCountry        Country                 @relation("GuestCountryEmbassies", fields: [guestCountryId], references: [id], onDelete: Cascade)
   hostCountry         Country                 @relation("HostCountryEmbassies", fields: [hostCountryId], references: [id], onDelete: Cascade)
   missions            EmbassyMission[]
-  upgrades            EmbassyUpgrade[]
 
   @@unique([hostCountryId, guestCountryId])
   @@index([hostCountryId])
@@ -121,37 +120,6 @@ model Embassy {
   @@index([status])
   @@index([level])
   @@index([specialization])
-}
-
-model DiplomaticChannel {
-  id             String                         @id @default(cuid())
-  name           String
-  type           String
-  classification String                         @default("PUBLIC")
-  encrypted      Boolean                        @default(false)
-  lastActivity   DateTime                       @default(now())
-  createdAt      DateTime                       @default(now())
-  updatedAt      DateTime                       @updatedAt
-  participants   DiplomaticChannelParticipant[]
-
-  @@index([type])
-  @@index([classification])
-  @@index([lastActivity])
-}
-
-model DiplomaticChannelParticipant {
-  id          String            @id @default(cuid())
-  channelId   String
-  countryId   String
-  countryName String
-  flagUrl     String?
-  role        String            @default("MEMBER")
-  joinedAt    DateTime          @default(now())
-  channel     DiplomaticChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
-
-  @@unique([channelId, countryId])
-  @@index([channelId])
-  @@index([countryId])
 }
 
 model CulturalExchange {
@@ -355,30 +323,6 @@ model EmbassyMission {
   @@index([status])
   @@index([completesAt])
   @@index([culturalExchangeId])
-}
-
-model EmbassyUpgrade {
-  id            String    @id @default(cuid())
-  embassyId     String
-  upgradeType   String
-  name          String
-  description   String
-  level         Int       @default(1)
-  cost          Float
-  duration      Int
-  requiredLevel Int       @default(1)
-  status        String    @default("available")
-  startedAt     DateTime?
-  completesAt   DateTime?
-  progress      Float     @default(0)
-  effects       String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  embassy       Embassy   @relation(fields: [embassyId], references: [id], onDelete: Cascade)
-
-  @@index([embassyId])
-  @@index([upgradeType])
-  @@index([status])
 }
 
 model DiplomaticOption {

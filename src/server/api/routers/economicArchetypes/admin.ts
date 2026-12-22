@@ -57,10 +57,6 @@ const archetypeInputSchema = z.object({
 });
 
 export const economicArchetypesAdminRouter = createTRPCRouter({
-  // ============================================================================
-  // ADMIN ENDPOINTS
-  // ============================================================================
-
   /**
    * Create new archetype (admin only)
    */
@@ -239,64 +235,4 @@ export const economicArchetypesAdminRouter = createTRPCRouter({
         });
       }
     }),
-
-  /**
-   * Get archetype usage statistics (admin only)
-   * Returns analytics data for admin dashboard
-   */
-  getArchetypeUsageStats: adminProcedure.query(async ({ ctx }) => {
-    try {
-      const archetypes = await ctx.db.economicArchetype.findMany({
-        orderBy: { usageCount: "desc" },
-      });
-
-      const totalArchetypes = archetypes.length;
-      const activeArchetypes = archetypes.filter((a) => a.isActive).length;
-      const totalUsage = archetypes.reduce((sum, a) => sum + a.usageCount, 0);
-
-      const topArchetypes = archetypes.slice(0, 10);
-      const leastUsed = archetypes.filter((a) => a.usageCount === 0);
-
-      const eraStats = {
-        modern: archetypes.filter((a) => a.era === "modern").length,
-        historical: archetypes.filter((a) => a.era === "historical").length,
-      };
-
-      const regionStats = archetypes.reduce(
-        (acc, a) => {
-          acc[a.region] = (acc[a.region] || 0) + 1;
-          return acc;
-        },
-        {} as Record<string, number>
-      );
-
-      const complexityStats = archetypes.reduce(
-        (acc, a) => {
-          acc[a.implementationComplexity] = (acc[a.implementationComplexity] || 0) + 1;
-          return acc;
-        },
-        {} as Record<string, number>
-      );
-
-      return {
-        summary: {
-          totalArchetypes,
-          activeArchetypes,
-          totalUsage,
-          averageUsage: totalArchetypes > 0 ? (totalUsage / totalArchetypes).toFixed(2) : "0.00",
-        },
-        topArchetypes: topArchetypes.map(parseArchetypeJSON),
-        leastUsed: leastUsed.map(parseArchetypeJSON),
-        eraStats,
-        regionStats,
-        complexityStats,
-      };
-    } catch (error) {
-      console.error("Error fetching archetype usage stats:", error);
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to fetch usage statistics",
-      });
-    }
-  }),
 });

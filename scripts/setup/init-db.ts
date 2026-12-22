@@ -33,7 +33,6 @@ async function initializeDatabase() {
       return;
     }
 
-    // Seed card packs for development
     console.log("🌱 Seeding card packs for development...");
     await seedCardPacks();
 

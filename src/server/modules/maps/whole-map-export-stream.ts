@@ -1,5 +1,5 @@
 /**
- * Streaming whole-realm GeoJSON export in 500-row keyset-paginated DB chunks (Plan 473).
+ * Streaming whole-realm GeoJSON export in 500-row keyset-paginated DB chunks.
  * Streams directly to HTTP clients via a pull-driven Web `ReadableStream`, so the full GeoJSON is never buffered in RAM.
  */
 import type { PrismaClient } from "@prisma/client";

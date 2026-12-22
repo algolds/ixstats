@@ -14,9 +14,7 @@ import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { memoryConfig } from "~/lib/system/dev-memory-config";
 
 export const smallArmsEquipmentQueryRouter = createTRPCRouter({
-  // ===========================
   // PUBLIC ENDPOINTS - READ ONLY
-  // ===========================
 
   /**
    * Get all equipment items with optional filtering
@@ -80,21 +78,18 @@ export const smallArmsEquipmentQueryRouter = createTRPCRouter({
         // Total count
         ctx.db.smallArmsEquipment.count(),
 
-        // By equipment type
         ctx.db.smallArmsEquipment.groupBy({
           by: ["equipmentType"],
           _count: true,
           where: { isActive: true },
         }),
 
-        // By era
         ctx.db.smallArmsEquipment.groupBy({
           by: ["eraKey"],
           _count: true,
           where: { isActive: true },
         }),
 
-        // Manufacturer count
         ctx.db.smallArmsManufacturer.count({ where: { isActive: true } }),
 
         // Most used equipment

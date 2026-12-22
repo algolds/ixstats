@@ -13,7 +13,7 @@ import type { WorldGenResult } from "~/lib/worldgen/worker/world-messages";
 import { isSentDraft, resumedFlow, worldApplyView, type Flow, type Sent } from "./world-apply-flow";
 import { useLatest } from "./useLatest";
 
-export type { WorldApplied, WorldApplyView, WorldDryRun } from "./world-apply-flow";
+export type { WorldApplied, WorldDryRun } from "./world-apply-flow";
 
 interface UseWorldApplyArgs {
   realmId: string;

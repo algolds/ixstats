@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * A hostile foreign-policy action ends (WP-DE: P1-23 F16, F14). Its initiator lifts it, or it expires when its effect
+ * A hostile foreign-policy action ends. Its initiator lifts it, or it expires when its effect
  * window closes: either way its GDP level effects unwind from now on and it stops blocking a new one. Rows written
  * before effects were keyed by the action are found by nation and description. An approved alliance collective
  * sanction has every voting member sanction the target through the same enactment path (effects included); a trade

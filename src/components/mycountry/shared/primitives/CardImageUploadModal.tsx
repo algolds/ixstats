@@ -165,7 +165,6 @@ export function CardImageUploadModal({
     },
   });
 
-  // Mutation to delete the image
   const deleteMutation = api.cardImages.delete.useMutation({
     onSuccess: () => {
       notify.success("Image reset to default");
@@ -185,7 +184,6 @@ export function CardImageUploadModal({
     setSelectedImage(imageUrl);
   };
 
-  // Save the selected image
   const handleSave = async () => {
     if (!selectedImage) {
       notify.error("Please select an image");
@@ -277,7 +275,6 @@ export function CardImageUploadModal({
                 Select a curated image for your {preset.label.toLowerCase()} card
               </p>
 
-              {/* Preset Images Grid */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {presetImages.map((imageUrl, idx) => (
                   <div
@@ -385,7 +382,6 @@ export function CardImageUploadModal({
         </DialogContent>
       </Dialog>
 
-      {/* Media Search Modal */}
       <MediaSearchModal
         isOpen={isMediaModalOpen}
         onClose={() => setIsMediaModalOpen(false)}

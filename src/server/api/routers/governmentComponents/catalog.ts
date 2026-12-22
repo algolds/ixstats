@@ -7,38 +7,9 @@
  * table only records how often each component is picked.
  */
 
-import { z } from "zod";
-import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
-import { globalCache } from "~/lib/cache";
-import { ComponentType } from "@prisma/client";
-
+import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { getAllComponentsSchema, listCatalogComponents } from "~/server/shared/component-catalog";
 import { getLibraryComponents } from "./serializer";
-
-// ============================================================================
-// Input Validation Schemas
-// ============================================================================
-
-const componentTypeSchema = z.nativeEnum(ComponentType);
-
-const incrementUsageSchema = z.object({
-  componentType: componentTypeSchema,
-});
-
-/**
- * Whether `userId` already counted the government component `id` today. A pick counts once a day per player, so nobody can inflate the
- * popularity counters by calling the mutation over and over.
- */
-async function countedToday(userId: string, id: string): Promise<boolean> {
-  const key = `usage:government-component:${userId}:${id}:${new Date().toISOString().slice(0, 10)}`;
-  if (await globalCache.get(key)) return true;
-  await globalCache.set(key, true, { ttl: 86_400 });
-  return false;
-}
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
 
 /**
  * Ensure the usage-count table has a row per component
@@ -79,10 +50,6 @@ async function ensureSeeded(db: any) {
   }
 }
 
-// ============================================================================
-// Public Endpoints
-// ============================================================================
-
 export const governmentComponentsCatalogRouter = createTRPCRouter({
   /**
    * Get all government components with optional filtering
@@ -101,59 +68,4 @@ export const governmentComponentsCatalogRouter = createTRPCRouter({
       },
     })
   ),
-
-  /**
-   * Increment component usage count
-   * This tracks how often components are used across all countries: signed in, once a day per player and component
-   */
-  incrementComponentUsage: rateLimitedMutationProcedure
-    .input(incrementUsageSchema)
-    .mutation(async ({ ctx, input }) => {
-      try {
-        await ensureSeeded(ctx.db);
-
-        const existing = await ctx.db.governmentComponentData.findUnique({
-          where: { componentType: input.componentType },
-        });
-
-        if (!existing) {
-          return {
-            success: true,
-            componentType: input.componentType,
-            newUsageCount: 0,
-            message: "Component not found in database",
-          };
-        }
-        if (await countedToday(ctx.user.id, input.componentType)) {
-          return {
-            success: true,
-            componentType: input.componentType,
-            newUsageCount: existing.usageCount,
-          };
-        }
-
-        const updated = await ctx.db.governmentComponentData.update({
-          where: { componentType: input.componentType },
-          data: {
-            usageCount: {
-              increment: 1,
-            },
-          },
-        });
-
-        return {
-          success: true,
-          componentType: input.componentType,
-          newUsageCount: updated.usageCount,
-        };
-      } catch (error) {
-        console.error("Error incrementing component usage:", error);
-        return {
-          success: true,
-          componentType: input.componentType,
-          newUsageCount: 0,
-          message: "Failed to track usage",
-        };
-      }
-    }),
 });

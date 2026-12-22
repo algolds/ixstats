@@ -1,4 +1,3 @@
-// src/hooks/narrator/narrator-dom-parser.ts
 // Parsing and chunking utilities for WikiOS Kokoro TTS article narration
 
 import type { PlaybackBlock } from "./narrator-types";

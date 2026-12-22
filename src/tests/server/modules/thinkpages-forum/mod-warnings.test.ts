@@ -2,14 +2,8 @@
 import { DAY_MS } from "~/lib/thinkpages-forum/moderation-policy";
 import { issueWarning, listWarnings, revokeWarning } from "~/server/modules/thinkpages-forum";
 import { banNotice } from "~/lib/thinkpages-forum/moderation-policy";
-import {
-  activeBansFor,
-  assertNotBanned,
-  issueBan,
-  liftBan,
-  listBans,
-  postingBan,
-} from "~/server/modules/thinkpages-forum";
+import { issueBan, liftBan, listBans } from "~/server/modules/thinkpages-forum";
+import { activeBansFor, assertNotBanned, postingBan } from "~/server/modules/thinkpages-forum/mod-bans";
 import {
   banRow as ban,
   matchesActiveBan as matches,

@@ -221,141 +221,11 @@ model GovernmentOfficial {
   updatedAt             DateTime              @updatedAt
   department            GovernmentDepartment? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   governmentStructure   GovernmentStructure?  @relation(fields: [governmentStructureId], references: [id], onDelete: Cascade)
-  meetingAttendances    MeetingAttendance[]
 
   @@index([governmentStructureId])
   @@index([departmentId])
   @@index([isActive])
   @@index([role])
-}
-
-model CabinetMeeting {
-  id              String              @id @default(cuid())
-  countryId       String
-  targetCountryId String?             // ID of the invited country
-  userId          String
-  title           String
-  description     String?
-  scheduledDate   DateTime
-  scheduledIxTime Float?
-  duration        Int                 @default(60)
-  status          String              @default("scheduled")
-  notes           String?
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
-  completedAt     DateTime?
-  actionItems     MeetingActionItem[]
-  agendaItems     MeetingAgendaItem[]
-  attendances     MeetingAttendance[]
-  decisions       MeetingDecision[]
-  intentId        String?
-  intent          Intent?             @relation(fields: [intentId], references: [id], onDelete: SetNull)
-
-  @@index([countryId])
-  @@index([targetCountryId])
-  @@index([userId])
-  @@index([scheduledDate])
-  @@index([scheduledIxTime])
-  @@index([status])
-  @@index([intentId])
-}
-
-model MeetingAttendance {
-  id               String              @id @default(cuid())
-  meetingId        String
-  officialId       String?
-  attendeeName     String
-  attendeeRole     String?
-  attendanceStatus String              @default("invited")
-  notes            String?
-  createdAt        DateTime            @default(now())
-  meeting          CabinetMeeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  official         GovernmentOfficial? @relation(fields: [officialId], references: [id])
-
-  @@index([meetingId])
-  @@index([officialId])
-  @@index([attendanceStatus])
-}
-
-model MeetingAgendaItem {
-  id             String         @id @default(cuid())
-  meetingId      String
-  title          String
-  description    String?
-  order          Int            @default(0)
-  duration       Int?
-  category       String?
-  tags           String?
-  relatedMetrics String?
-  presenter      String?
-  status         String         @default("pending")
-  outcome        String?
-  linkedIssueId  String?        // ID of the linked national issue
-  linkedPolicyId String?        // ID of the linked policy strategy
-  linkedIntentId String?        // ID of the linked intent
-  linkedIntent   Intent?        @relation(fields: [linkedIntentId], references: [id], onDelete: SetNull)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  meeting        CabinetMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-
-  @@index([meetingId])
-  @@index([category])
-  @@index([status])
-  @@index([linkedIssueId])
-  @@index([linkedPolicyId])
-  @@index([linkedIntentId])
-}
-
-model MeetingDecision {
-  id                   String         @id @default(cuid())
-  meetingId            String
-  agendaItemId         String?
-  title                String
-  description          String
-  decisionType         String
-  impact               String?
-  votingResult         String?
-  implementationStatus String         @default("pending")
-  relatedPolicyId      String?
-  relatedMetrics       String?
-  estimatedEffect      String?
-  decisionMakers       String?
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
-  meeting              CabinetMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-
-  @@index([meetingId])
-  @@index([agendaItemId])
-  @@index([decisionType])
-  @@index([implementationStatus])
-}
-
-model MeetingActionItem {
-  id              String         @id @default(cuid())
-  meetingId       String
-  agendaItemId    String?
-  decisionId      String?
-  title           String
-  description     String?
-  assignedTo      String?
-  dueDate         DateTime?
-  dueIxTime       Float?
-  priority        String         @default("normal")
-  status          String         @default("pending")
-  category        String?
-  tags            String?
-  completionNotes String?
-  completedAt     DateTime?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  meeting         CabinetMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-
-  @@index([meetingId])
-  @@index([agendaItemId])
-  @@index([decisionId])
-  @@index([status])
-  @@index([priority])
-  @@index([dueDate])
 }
 
 model Policy {
@@ -429,36 +299,6 @@ model PolicyEffectLog {
   @@index([policyId])
   @@index([appliedIxTime])
   @@index([effectType])
-}
-
-model ActivitySchedule {
-  id               String   @id @default(cuid())
-  countryId        String
-  userId           String
-  activityType     String
-  title            String
-  description      String?
-  scheduledDate    DateTime
-  scheduledIxTime  Float?
-  duration         Int?
-  status           String   @default("scheduled")
-  priority         String   @default("normal")
-  category         String?
-  tags             String?
-  relatedIds       String?
-  recurrence       String?
-  reminderSettings String?
-  completionNotes  String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  @@index([countryId])
-  @@index([userId])
-  @@index([scheduledDate])
-  @@index([scheduledIxTime])
-  @@index([activityType])
-  @@index([status])
-  @@index([priority])
 }
 
 model QuickActionTemplate {
@@ -889,12 +729,9 @@ model Intent {
   country       Country  @relation("CountryIntents", fields: [countryId], references: [id], onDelete: Cascade)
   parent        Intent?  @relation("IntentTree", fields: [parentId], references: [id], onDelete: SetNull)
   children      Intent[] @relation("IntentTree")
-  meetings      CabinetMeeting[]
-  agendaItems   MeetingAgendaItem[]
 
   @@index([countryId])
   @@index([status])
   @@index([parentId])
   @@map("intents")
 }
-

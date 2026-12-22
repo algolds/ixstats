@@ -1,5 +1,4 @@
 "use client";
-// src/app/labs/onoma/components/shared/OnomaHelpModal.tsx
 // ⟨ONOMA⟩ Linguistic Engine — Contextual Help & Interactive Brand Walkthrough
 // Philosophy: Clean Typography × Apple Interactive Inspector × Focused Walkthrough
 

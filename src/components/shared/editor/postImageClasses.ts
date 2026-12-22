@@ -1,4 +1,3 @@
-// src/components/shared/editor/postImageClasses.ts
 // One display size for images inside posts, shared by the editor and the post bodies so the
 // editor previews what gets posted. Arbitrary-variant classes only: stored HTML is never rewritten.
 export const POST_IMAGE_CLASSES =

@@ -1,4 +1,3 @@
-// scripts/defense/reset-starter-forces.ts
 /**
  * Realm time D2a: reset every nation's forces to a starter force under the defense model (owner decision). A starter
  * force is the equilibrium of the nation's current defense budget (the Defense department lines, else the builder's

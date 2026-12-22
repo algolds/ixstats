@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/national-issues/NationalIssuesPanel.tsx
 // National Issues Admin Panel with Facet styling and single-page routing
 
 import { useState, useEffect } from "react";
@@ -75,7 +74,6 @@ function NationalIssuesPanel() {
   const [maxIssuesPerSession, setMaxIssuesPerSession] = useState(3);
   const [maxIssuesPerWeek, setMaxIssuesPerWeek] = useState(7);
 
-  // Queries
   const { data: countries } = api.countries.getSelectList.useQuery({
     limit: 100,
     realm: ALL_REALMS,
@@ -112,7 +110,6 @@ function NationalIssuesPanel() {
     }
   }, [engineConfig]);
 
-  // Mutations
   const toggleTemplate = api.nationalIssues.toggleTemplateActive.useMutation({
     onSuccess: () => void refetchTemplates(),
   });

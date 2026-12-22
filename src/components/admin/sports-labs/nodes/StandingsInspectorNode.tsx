@@ -29,7 +29,6 @@ export const StandingsInspectorNode = React.memo(function StandingsInspectorNode
   selectedSeasonId,
   setSelectedSeasonId,
 }: StandingsInspectorNodeProps) {
-  // DB queries
   const { data: dbLeague } = api.sports.getLeague.useQuery(
     { id: selectedLeagueId },
     { enabled: !!selectedLeagueId }

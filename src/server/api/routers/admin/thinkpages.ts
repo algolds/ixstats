@@ -1,7 +1,6 @@
-// src/server/api/routers/admin/thinkpages.ts
 import { z } from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
-import { readConfigKeys, writeConfigKeys } from "./_config-kv";
+import { readConfigKeys, writeConfigKeys } from "~/server/shared/config-kv";
 
 export const adminThinkpagesRouter = createTRPCRouter({
   // Get ThinkPages statistics (real DB values)

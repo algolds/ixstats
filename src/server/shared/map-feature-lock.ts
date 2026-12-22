@@ -1,5 +1,5 @@
 /**
- * `editableByOwner` on subdivisions, cities, peaks, named rivers and named lakes (PL-21): when an admin sets it to
+ * `editableByOwner` on subdivisions, cities, peaks, named rivers and named lakes: when an admin sets it to
  * false, the country's owner can no longer change or delete that feature. Admins always can — the country-owner
  * middleware gives privileged writers `ctx.country === null`, so a set `ctx.country` means a player acting as owner.
  */

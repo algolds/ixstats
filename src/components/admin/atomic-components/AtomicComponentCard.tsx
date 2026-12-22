@@ -1,5 +1,4 @@
 "use client";
-// src/components/admin/atomic-components/AtomicComponentCard.tsx
 // Universal Card renderer for Atomic Simulation Components (Economic & Government)
 
 import { Industry as Factory, City as Building2, Network } from "iconoir-react";

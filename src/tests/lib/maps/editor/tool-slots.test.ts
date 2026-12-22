@@ -162,8 +162,8 @@ describe("tool slots", () => {
     expect(slotEnabled("build", worldEditor)).toBe(true);
     expect(slotEnabled("shape", worldEditor)).toBe(true);
     expect(slotEnabled("water", worldEditor)).toBe(true);
-    expect(variantsFor("shape", null, false, false, true, true).map((v) => v.id)).toEqual(["transform"]);
-    expect(variantsFor("shape", "nation", true, false, true, true).map((v) => v.id)).toContain("transform");
+    expect(variantsFor("shape", null, false, false, true).map((v) => v.id)).toEqual(["transform"]);
+    expect(variantsFor("shape", "nation", true, false, true).map((v) => v.id)).toContain("transform");
     expect(variantDisabledReason("nation", worldEditor)).toBeUndefined();
     expect(variantDisabledReason("continent", worldEditor)).toMatch(/Coastline & Terrain/);
     expect(variantDisabledReason("coastline", worldEditor)).toMatch(/Coastline & Terrain/);

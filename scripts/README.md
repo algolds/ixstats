@@ -1,6 +1,6 @@
 # IxStates Scripts & Tooling Catalog
 
-Authoritative index for all active build, deployment, database, audit, diagnostic, and linguistic scripts in `scripts/`. Historical one-off migrations and GIS dataset pipelines are preserved in [`scripts/archive/`](archive/) for reference and reuse.
+Authoritative index for all active build, deployment, database, audit, diagnostic, and linguistic scripts in `scripts/`. Finished one-off scripts are deleted; git keeps them (`git show 9503c02d1:scripts/archive/<path>`).
 
 ---
 
@@ -26,11 +26,7 @@ scripts/
 ├── cards/                        # Cards refresh one-offs (dry run by default, --apply writes)
 ├── migrations/                   # One-off data migrations (dry run by default, --apply writes)
 ├── reports/                      # Generated report outputs
-├── *.sh / *.js / *.ts            # Core root runners (with-base-path.sh, deploy-production.sh, wiki sync, etc.)
-└── archive/                      # Historical migrations, one-off backfills, and GIS tools
-    ├── migrations/               # Completed database backfills, user role seeds, title fixes
-    ├── gis_tools/                # Historical SVG-to-GeoJSON scripts, metrics calculators
-    └── geojson_dumps/            # Static GeoJSON pipeline dumps (git-ignored; local only)
+└── *.sh / *.js / *.ts            # Core root runners (with-base-path.sh, deploy-production.sh, wiki sync, etc.)
 ```
 
 ---
@@ -84,7 +80,7 @@ scripts/
 | Script | Purpose & Command |
 | :--- | :--- |
 | [`scripts/perf/terrain-bench.ts`](perf/terrain-bench.ts) | **Terrain synthesis bench**: `synthesizeTerrain` at 2048/8192 on bands made from a generated Eurth-preset world (seed 7; no rivers or lakes), printing stage timings, band match, pits, conflicts, basins and peak RSS; exit code 1 below 99.5% band match, with any pit outside outlets, or over 10 minutes. No database. `flock /tmp/claude-1000/ixstats-heavy.lock bun scripts/perf/terrain-bench.ts`. |
-| [`scripts/perf/atlas-bench.ts`](perf/atlas-bench.ts) | **Atlas acceptance: Release 0 and the Release A world generator** (`bun run perf:atlas`): measures the targets of the [Release 0 spec](../docs/history/specs/2026-10-11-atlas-release-0-performance-design.md#acceptance) against the local database and prints one `PASS`/`FAIL` line per target with the measured value and the limit (`INFO` lines print numbers with no target, such as the slowest drag frame and the deferred overlap check); exit code 1 if any fails. In process, no dev server: the layer and tile route handlers (cold build, cache hit and its event-loop time, `If-None-Match` 304, DB statements on a disk hit), `getCountryGeoProfile` for Caphiria with the tRPC cache bypassed, `ST_CoverageSimplify` on Ixnay's political layer, the border drag frame (gated on the 95th percentile after 5 warm-up frames) and the 50-drag autosave payload on the pure editor functions, and the region-reshape hook in jsdom (overlap checks while dragging, the overlap work in the mouse-up frame, and the check when idle). The generator (`atlas-bench-worldgen.ts`, two fresh child processes, no database): `generateWorld` for the Eurth preset at the default size (66,626 cells) gated on the [Release A](../docs/history/specs/2026-10-11-atlas-release-a-world-creation-design.md#generator-performance-in-this-release) targets (first generation in a cold process 1.0 s, slider change on the cached mesh 0.6 s and reroll 0.9 s, the last two the median of five), plus `INFO` lines for the worker's runner (`createWorldRunner`) end to end per message with its phase split. It cannot see a browser: a second `/maps` load is checked as the immutable URL and the 304 the layer route sends, not as a download that does not happen, and the reshape release frame is the overlap work in the mouse-up handler over a fake map, not a painted frame. Reads only: a final line fails the run if it issued any write statement. Tiles render into a temporary folder that is removed afterwards, never `MAP_TILE_DIR`. Reads `DATABASE_URL` as Bun loads `.env`; refuses a database that is not on this machine, or is named `ixstats` unless `--production` is passed. `bun run perf:atlas`. Parts: `atlas-bench-report.ts` (the table; its verdict rules are unit-tested in `src/tests/scripts/verification-gates.test.ts`), `-server.ts`, `-editor.ts`, `-reshape.ts`, `-worldgen.ts` (its measurements run in child processes of `atlas-bench.ts --worldgen-run direct|runner`), `-client.ts` (the Prisma client that counts statements; imported first). |
+| [`scripts/perf/atlas-bench.ts`](perf/atlas-bench.ts) | **Atlas acceptance: Release 0 and the Release A world generator** (`bun run perf:atlas`): measures the targets of the Release 0 spec against the local database and prints one `PASS`/`FAIL` line per target with the measured value and the limit (`INFO` lines print numbers with no target, such as the slowest drag frame and the deferred overlap check); exit code 1 if any fails. In process, no dev server: the layer and tile route handlers (cold build, cache hit and its event-loop time, `If-None-Match` 304, DB statements on a disk hit), `getCountryGeoProfile` for Caphiria with the tRPC cache bypassed, `ST_CoverageSimplify` on Ixnay's political layer, the border drag frame (gated on the 95th percentile after 5 warm-up frames) and the 50-drag autosave payload on the pure editor functions, and the region-reshape hook in jsdom (overlap checks while dragging, the overlap work in the mouse-up frame, and the check when idle). The generator (`atlas-bench-worldgen.ts`, two fresh child processes, no database): `generateWorld` for the Eurth preset at the default size (66,626 cells) gated on the Release A targets (first generation in a cold process 1.0 s, slider change on the cached mesh 0.6 s and reroll 0.9 s, the last two the median of five), plus `INFO` lines for the worker's runner (`createWorldRunner`) end to end per message with its phase split. It cannot see a browser: a second `/maps` load is checked as the immutable URL and the 304 the layer route sends, not as a download that does not happen, and the reshape release frame is the overlap work in the mouse-up handler over a fake map, not a painted frame. Reads only: a final line fails the run if it issued any write statement. Tiles render into a temporary folder that is removed afterwards, never `MAP_TILE_DIR`. Reads `DATABASE_URL` as Bun loads `.env`; refuses a database that is not on this machine, or is named `ixstats` unless `--production` is passed. `bun run perf:atlas`. Parts: `atlas-bench-report.ts` (the table; its verdict rules are unit-tested in `src/tests/scripts/verification-gates.test.ts`), `-server.ts`, `-editor.ts`, `-reshape.ts`, `-worldgen.ts` (its measurements run in child processes of `atlas-bench.ts --worldgen-run direct|runner`), `-client.ts` (the Prisma client that counts statements; imported first). |
 
 ---
 
@@ -109,7 +105,7 @@ scripts/
 
 ## 🃏 Cards (`scripts/cards/`)
 
-Cards refresh one-offs. Each is a dry run that prints its plan and writes nothing unless given `--apply`, and each is idempotent (a second run plans nothing). Production order: the [Phase 2 deploy runbook](../docs/history/operations/cards-refresh-runbooks-1.5.md#phase-2-deploy-runbook-owner) (Phase 1's is in its plan). Phases 3 and 4 have no one-off script: Phase 4's SQL marks imported copies for the import share from the import ledger ([Phase 4 deploy runbook](../docs/history/operations/cards-refresh-runbooks-1.5.md#phase-4-deploy-runbook-owner)). The card categories phase has two, in the order of its [deploy runbook](../docs/history/operations/cards-refresh-runbooks-1.5.md#card-categories-deploy-runbook-owner).
+Cards refresh one-offs. Each is a dry run that prints its plan and writes nothing unless given `--apply`, and each is idempotent (a second run plans nothing). Production order: the Phase 2 deploy runbook (Phase 1's is in its plan). Phases 3 and 4 have no one-off script: Phase 4's SQL marks imported copies for the import share from the import ledger (Phase 4 deploy runbook). The card categories phase has two, in the order of its deploy runbook.
 
 | Script | Purpose & Command |
 | :--- | :--- |
@@ -133,16 +129,15 @@ Cards refresh one-offs. Each is a dry run that prints its plan and writes nothin
 | Script | Purpose & Command |
 | :--- | :--- |
 | [`scripts/migrations/mark-match-revenue-collected.ts`](migrations/mark-match-revenue-collected.ts) | `bun run db:mark-match-revenue-collected [-- --apply]` — one-off SL-14 fix: marks matches completed before per-match revenue tracking as collected, so the first `collectMatchRevenue` after the deploy doesn't pay a club's whole history. Dry run by default; run once after the schema push. |
-| [`scripts/cron/dry-run-stat-progression.ts`](cron/dry-run-stat-progression.ts) | `DATABASE_URL=<copy> bun scripts/cron/dry-run-stat-progression.ts` — read-only: what the first `stat-progression` run would write (rows, tier changes, largest GDP moves). Run on a production copy before enabling the job ([deploy-mycountry-2026-10.md](../docs/history/operations/deploy-mycountry-2026-10.md) step 7). |
-| [`scripts/migrations/2026-10-mycountry/`](migrations/2026-10-mycountry/) | Idempotent SQL for the MyCountry fix plan, run in the order of [deploy-mycountry-2026-10.md](../docs/history/operations/deploy-mycountry-2026-10.md). |
+| [`scripts/cron/dry-run-stat-progression.ts`](cron/dry-run-stat-progression.ts) | `DATABASE_URL=<copy> bun scripts/cron/dry-run-stat-progression.ts` — read-only: what the first `stat-progression` run would write (rows, tier changes, largest GDP moves). Run on a production copy before enabling the job (deploy-mycountry-2026-10.md step 7). |
+| [`scripts/migrations/2026-10-mycountry/`](migrations/2026-10-mycountry/) | Idempotent SQL for the MyCountry fix plan, run in the order of deploy-mycountry-2026-10.md. |
 
 **Retired 2026-10-21** (deleted, not archived; recover one from git with
 `git log --diff-filter=D --oneline -- <path>` and `git checkout <commit>^ -- <path>`):
 - XenForo forum export and import: `forum:export-xenforo` (`scripts/migrations/export-xenforo-forum.ts`),
   `db:import-xenforo-forum` (`scripts/migrations/import-xenforo-forum.ts`), their helpers, `scripts/lib/snapshot-fs.ts`,
   `scripts/lib/load-runner-env.ts`, `src/lib/thinkpages-forum/import/` and
-  `src/server/modules/thinkpages-forum/import-*.ts`. The go-live runbook is in
-  [docs/history/operations/forum-xenforo-import-runbook.md](../docs/history/operations/forum-xenforo-import-runbook.md).
+  `src/server/modules/thinkpages-forum/import-*.ts`.
 - Realm board migrations: `db:archive-realm-boards` (`scripts/migrations/archive-realm-boards.ts`),
   `db:migrate-board-bans` (`migrate-board-bans.ts`), `forum:import-board-history` (`import-realm-board-history.ts`)
   and their planners.
@@ -191,28 +186,3 @@ Cards refresh one-offs. Each is a dry run that prints its plan and writes nothin
 | [`scripts/onoma/kokoro-vocab-oracle.ts`](onoma/kokoro-vocab-oracle.ts) | Tests vocabulary coverage against Kokoro TTS phoneme tables. |
 | [`scripts/onoma/audition-voice.ts`](onoma/audition-voice.ts) | Command-line CLI tool for testing Kokoro audio generation. |
 
----
-
-## 🗃️ Historical Archive (`scripts/archive/`) — Preserved for Future Reuse
-
-The [`scripts/archive/`](archive/) directory preserves one-off migration scripts, data backfill algorithms, and GIS conversion tools from earlier milestones. If similar bulk data transformations or GIS ingest tasks are needed in the future, reference these implementations:
-
-### 1. Database Migrations & One-Off Backfills (`scripts/archive/migrations/`)
-- **`migrate-messages-to-thinkshare.ts`**: ETL migration script that transformed legacy direct message rows into ThinkShare conversations (`ThinkshareConversation` / `ThinkshareMessage`).
-- **`backfill-vault-effects.ts` / `backfill-government-branches.ts` / `backfill-geo-links.ts` / `backfill-ixtwitter.ts`**: Backfill algorithms linking atomic components, government branches, and social activity to Prisma models.
-- **`fix-baseline-dates.ts` / `restore-baselines.ts`**: Time-series timestamp correction utilities.
-- **`sync-wiki-flags.ts` / `regenerate-flag-metadata.ts`**: MediaWiki SVG flag scrapers and metadata parsers.
-- **`setup-system-owner-access.ts` / `setup-dual-user-access.ts` / `link-dev-user-to-country.ts`**: Development tenant and user-linking helpers.
-- **`maintenance/`**: Title update scripts (`fix-page-titles.ts`, `add-client-titles.ts`) and military DB generators (`generate-military-db.js`).
-- **`migrations/`**: Slug generators (`generate-country-slugs.ts`), altitude metadata enhancers, and PostGIS trigger setup (`setup-map-triggers.ts`).
-
-### 2. GIS Conversion Tools & Spatial Math (`scripts/archive/gis_tools/`)
-- **`country-geo-report.ts`**: Spatial analyzer computing land area, coastline lengths, bounding boxes, and neighboring borders from PostGIS polygons.
-- **`align-political-to-terrain.ts` / `split-geo.ts` / `diagnostic-borders.ts`**: Polygon alignment and boundary clipping tools.
-- **`calculate-scale-factor.ts` / `calculate-ixearth-metrics.ts`**: Affine coordinate transformation calculators for pixel-to-WGS84 projection mapping.
-- **`rebuild-adjacency.ts`**: Computes spatial border adjacency graphs from PostGIS geometry intersections.
-- **`export-world-template.ts` / `import-world-template.ts` / `import-political-update.ts`**: JSON template import/export tools for realm geography.
-- **`reprocess-icecaps.ts`**: Glacial polygon simplification and antimeridian splitting utility.
-
-### 3. Static GIS Pipeline Dumps (`scripts/archive/geojson_dumps/`)
-- Intermediate GeoJSON outputs (`altitudes.geojson`, `climate.geojson`, `rivers.geojson`, `political.geojson`, `lakes.geojson`) from legacy GIS conversion passes. This directory is git-ignored and exists only on machines that produced it.

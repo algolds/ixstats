@@ -1,4 +1,3 @@
-// src/lib/military/equipment-extended.ts
 import rawEquipment from "./equipment-extended.json";
 
 export const ATTACK_AIRCRAFT = rawEquipment.ATTACK_AIRCRAFT as Record<string, any>;

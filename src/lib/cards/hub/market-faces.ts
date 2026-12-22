@@ -1,4 +1,3 @@
-// src/lib/cards/hub/market-faces.ts
 import type { CardFaceData } from "~/lib/cards/face/types";
 import { cardsCollectedBy, type CollectionDb } from "./art-visibility";
 import { CARD_FACE_SELECT, COPY_FACE_SELECT, toCardFace } from "./faces";

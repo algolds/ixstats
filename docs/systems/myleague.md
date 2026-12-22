@@ -62,7 +62,7 @@ Split into domain sub-routers:
 ## Lore fidelity
 
 The sports lore on IxWiki, checked against the engine (from the former lore integration audit, now in
-[history](../history/systems/myleague-lore-integration.md)):
+history):
 
 - **Shipped:** the soccer loop (intervals, goals, cards, injuries, tactic shifts), Formula 1 (pace, weather, DNF, driver
   points), the dedicated three-period hockey resolver (`resolvers/hockey.ts`: line shifts, power plays, fight majors,
@@ -79,6 +79,6 @@ The sports lore on IxWiki, checked against the engine (from the former lore inte
 
 ## Related Documentation
 
-- [MyLeague lore integration audit (history)](../history/systems/myleague-lore-integration.md)
+- MyLeague lore integration audit (history)
 - [IxCredits Virtual Currency Engine](./ixcredits.md)
 - [API Reference: Sports Router](../reference/api-complete.md)

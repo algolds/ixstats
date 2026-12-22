@@ -1,4 +1,3 @@
-// src/lib/onoma/branding-utils.ts
 // Onoma Lab — Branding & Typographical utilities
 
 const GOOGLE_FONTS = [

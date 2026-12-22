@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/sections/writing/GlyphForgeCanvas.tsx
 // Onoma Lab — Tactile Glyph Designer & Vector Canvas
 // Philosophy: Apple SF Symbols × Emil Design Engineering × Pro Audio/Vector Studio
 

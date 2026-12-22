@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/syntax/SyntaxSentenceBuilder.tsx
 // Sentence generator and live translation preview engine
 
 import React from "react";

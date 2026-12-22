@@ -21,12 +21,10 @@ import {
   RULER_LAYERS,
   interactionSources,
 } from "../utils/editor-layer-specs";
-import type { MapTheme } from "~/lib/map-styles/registry";
 
 interface UseMapOverlayLayersProps {
   map: MapLibreMap | null;
   isLoaded: boolean;
-  theme?: MapTheme;
   pendingCoordinates: [number, number] | null;
   routeWaypoints?: [number, number][];
   gapFeatures?: FeatureCollection | null;
@@ -48,7 +46,6 @@ const segmentLabels = (
 export function useMapOverlayLayers({
   map,
   isLoaded,
-  theme,
   pendingCoordinates,
   routeWaypoints,
   gapFeatures,
@@ -63,7 +60,7 @@ export function useMapOverlayLayers({
     const data = pendingCoordinates ? collection([pointFeature(pendingCoordinates)]) : EMPTY_FC;
     upsertGeoJSONLayers(map, "editor-pending-point", data, PENDING_POINT_LAYERS);
     // oxlint-disable-next-line
-  }, [map, isLoaded, pendingCoordinates, theme]);
+  }, [map, isLoaded, pendingCoordinates]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -87,7 +84,7 @@ export function useMapOverlayLayers({
       ROUTE_MIDPOINT_LAYERS
     );
     // oxlint-disable-next-line
-  }, [map, isLoaded, routeWaypoints, theme]);
+  }, [map, isLoaded, routeWaypoints]);
 
   // Empty sources for drawing, vertex editing and route editing; the edit hooks fill them.
   useEffect(() => {
@@ -96,7 +93,7 @@ export function useMapOverlayLayers({
       if (!map.getSource(sourceId)) upsertGeoJSONLayers(map, sourceId, EMPTY_FC, layers);
     }
     // oxlint-disable-next-line
-  }, [map, isLoaded, theme]);
+  }, [map, isLoaded]);
 
   const gaps = gapFeatures && showGaps ? gapFeatures : EMPTY_FC;
   useEffect(() => {

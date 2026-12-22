@@ -19,7 +19,6 @@ export async function GET() {
     healthy = false;
   }
 
-  // Memory check
   const mem = process.memoryUsage();
   const heapUsedMB = Math.round(mem.heapUsed / 1024 / 1024);
   const heapTotalMB = Math.round(mem.heapTotal / 1024 / 1024);
@@ -52,7 +51,6 @@ export async function GET() {
     checks.redis = getSharedRedis()?.status === "ready" ? "ok" : "not ready";
   }
 
-  // Uptime
   checks.uptime = Math.round(process.uptime());
 
   return NextResponse.json(

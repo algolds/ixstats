@@ -1,10 +1,7 @@
-// src/lib/onoma/types.ts
 // Onoma Lab — Shared TypeScript Types
 
 import { z } from "zod";
 
-export type Brand<T, B extends string> = T & { readonly __brand: B };
-export type IPAString = Brand<string, "IPAString">;
 // Strict Conlang Marketplace & Syntax Schemas
 const LexiconDefinitionSchema = z.object({
   partOfSpeech: z.string().default("Noun"),
@@ -35,16 +32,6 @@ export interface LinguisticProfile {
   category: "culture" | "template" | "custom";
   description: string;
   rules: [string, string][];
-  stressRule: "initial" | "penultimate" | "ultimate" | "vowel-weight" | "none";
-  bcp47VoiceTag: string;
-  kokoroVoicePersona?: string;
-}
-
-export interface ResolvedNamePhonetics {
-  ipa: IPAString;
-  bcp47VoiceTag: string;
-  kokoroVoicePersona?: string;
-  source: "override" | "dictionary" | "template" | "culture" | "default";
 }
 
 /**

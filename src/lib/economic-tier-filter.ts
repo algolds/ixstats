@@ -20,10 +20,6 @@ export const TIER_FILTER_OPTIONS: readonly { value: TierFilter; label: string }[
   ...ECONOMIC_TIERS.map((tier) => ({ value: tier, label: tier })),
 ];
 
-export function isTierFilter(value: unknown): value is TierFilter {
-  return value === "all" || ECONOMIC_TIERS.includes(value as EconomicTier);
-}
-
 export function matchesTierFilter(economicTier: string | null | undefined, filter: TierFilter) {
   return filter === "all" || economicTier === filter;
 }

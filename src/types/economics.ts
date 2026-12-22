@@ -1,4 +1,3 @@
-// src/types/economics.ts
 // SINGLE SOURCE OF TRUTH — All economy schemas and types.
 // ❌ No duplicate interface definitions.
 // ✅ Zod schemas + z.infer derived types.
@@ -255,73 +254,6 @@ const GovernmentSpendingSchema = z.object({
       description: z.string().optional(),
     })
   ),
-
-  // policy flags
-  performanceBasedBudgeting: z.boolean(),
-  universalBasicServices: z.boolean(),
-  greenInvestmentPriority: z.boolean(),
-  digitalGovernmentInitiative: z.boolean(),
-  zeroBasedBudgeting: z.boolean(),
-  publicPrivatePartnerships: z.boolean(),
-  participatoryBudgeting: z.boolean(),
-  emergencyReserveFund: z.boolean(),
-  socialImpactBonds: z.boolean(),
-  childWelfareFirstPolicy: z.boolean(),
-  preventiveCareEmphasis: z.boolean(),
-  infrastructureBankFund: z.boolean(),
-  universalBasicIncome: z.boolean(),
-  progressiveTaxation: z.boolean(),
-  carbonTax: z.boolean(),
-  wealthTax: z.boolean(),
-  financialTransactionTax: z.boolean(),
-  universalHealthcare: z.boolean(),
-  freeEducation: z.boolean(),
-  affordableHousing: z.boolean(),
-  elderlyCare: z.boolean(),
-  disabilitySupport: z.boolean(),
-  mentalHealthServices: z.boolean(),
-  stemEducationFocus: z.boolean(),
-  vocationalTraining: z.boolean(),
-  adultEducation: z.boolean(),
-  earlyChildhoodEducation: z.boolean(),
-  smartCityInitiative: z.boolean(),
-  publicTransportExpansion: z.boolean(),
-  renewableEnergyTransition: z.boolean(),
-  highSpeedInternet: z.boolean(),
-  waterInfrastructure: z.boolean(),
-  researchDevelopmentFund: z.boolean(),
-  startupIncubators: z.boolean(),
-  patentReform: z.boolean(),
-  openDataInitiative: z.boolean(),
-  cybersecurityInitiative: z.boolean(),
-  borderSecurity: z.boolean(),
-  disasterPreparedness: z.boolean(),
-  crimePrevention: z.boolean(),
-  carbonNeutrality: z.boolean(),
-  biodiversityProtection: z.boolean(),
-  wasteReduction: z.boolean(),
-  greenBuildingStandards: z.boolean(),
-  sustainableAgriculture: z.boolean(),
-  criminalJusticeReform: z.boolean(),
-  legalAidExpansion: z.boolean(),
-  restorativeJustice: z.boolean(),
-  courtSystemModernization: z.boolean(),
-  artsCultureFunding: z.boolean(),
-  heritagePreservation: z.boolean(),
-  multiculturalPrograms: z.boolean(),
-  languagePreservation: z.boolean(),
-  ruralDevelopment: z.boolean(),
-  ruralHealthcare: z.boolean(),
-  ruralBroadband: z.boolean(),
-  agriculturalSupport: z.boolean(),
-  foreignAidProgram: z.boolean(),
-  refugeeSupport: z.boolean(),
-  diplomaticEngagement: z.boolean(),
-  tradePromotion: z.boolean(),
-  transparencyInitiative: z.boolean(),
-  citizenEngagement: z.boolean(),
-  antiCorruption: z.boolean(),
-  publicServiceReform: z.boolean(),
 });
 
 // Extended spending with nullable DB-sourced fields
@@ -429,7 +361,6 @@ export const EconomyDataSchema = z.object({
 // Extended types (for UI / mapper — imported by consumers)
 export type EconomyData = z.infer<typeof EconomyDataSchema>;
 export type FiscalSystemData = z.infer<typeof FiscalSystemDataSchema>;
-export type GovernmentSpendingData = z.infer<typeof GovernmentSpendingDataSchema>;
 export type DemographicsData = z.infer<typeof DemographicsDataSchema>;
 
 // Sub-object types (for component props)

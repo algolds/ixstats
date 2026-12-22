@@ -65,6 +65,3 @@ export const tweenExit = {
 
 /** Reduce Motion: springs become 150ms cross-fades. */
 export const REDUCED_MOTION_FADE = tweenFast;
-
-/** Entrance start / press compression values. */
-export const ENTER_SCALE = 0.96;

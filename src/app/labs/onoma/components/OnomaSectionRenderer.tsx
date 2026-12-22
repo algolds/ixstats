@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/OnomaSectionRenderer.tsx
 // Dynamic loader and view dispatcher for active Onoma workspace sections (Product Model: CREATE · STUDIO · EXPLORE)
 
 import { Skeleton } from "~/components/ui/skeleton";

@@ -2,7 +2,7 @@
 
 **Last updated:** September 2026
 
-The admin console at `/admin` is the operator surface for IxStats. It exposes **37 top-level route directories** with a `page.tsx` under `src/app/admin/` (42 `page.tsx` files including the root and the nested `diplomatic-options/analytics`, `diplomatic-scenarios/analytics`, `maps/editor` and `maps/style-editor`). Every route except the two map editors renders the shared `AdminRouter`, which picks the active section from the pathname (39 sections + the dashboard). Navigation between areas is the sidebar's Admin area list: plain Next `Link`s, so each move is a normal route transition. The console renders no navigation of its own.
+The admin console at `/admin` is the operator surface for IxStats. It exposes **37 top-level route directories** with a `page.tsx` under `src/app/admin/` (40 `page.tsx` files including the root and the nested `maps/editor` and `maps/style-editor`). Every route except the two map editors renders the shared `AdminRouter`, which picks the active section from the pathname (39 sections + the dashboard). Navigation between areas is the sidebar's Admin area list: plain Next `Link`s, so each move is a normal route transition. The console renders no navigation of its own.
 
 ## Scope
 - Review system status, calculation logs, live dashboard metrics, and health
@@ -49,8 +49,8 @@ All routes below render `AdminRouter`; the section panel is chosen by `AdminRout
 | `achievements/` | Achievements and article awards (`AwardsManagerSection`) |
 | `thinkpages/` | ThinkPages content settings |
 | `membership/` | Membership tier management |
-| `users/` | User list / management (`UserManagement mode="users"`) |
-| `user-roles/` | Role assignment (`UserManagement mode="roles"`) |
+| `users/` | User list / management (`UsersPanel`) |
+| `user-roles/` | Role assignment (`UserRolesPanel`) |
 | `wikios-settings/` | WikiOS utilities deck, wiki link status, manual link editor, system tuning (incl. Loreward weights) |
 | `lorescanner/` | WikiOS bulk wiki-link scanner |
 | `image-repo/` | WikiOS Commons repository / flag cache |
@@ -86,7 +86,7 @@ The admin tRPC router was split by domain on 2026-06-13 and recombined with `mer
 | `thinkpages.ts` | ThinkPages content settings |
 | `thinkpagesDiscordFeed.ts` | Thinkpages → Discord feed configuration |
 
-`_config-kv.ts` is a shared helper, not a router. `api.admin.*` exposes ~78 procedures across these files. Map admin is served separately by `geoAdmin` (`geo/admin` province and city imports) and the `atlas` router (`routers/atlas/`: `studio`, `presets`, `jobs`, `realms`, `health`). Supplemental user analytics/assignment endpoints live in `api.users.*` and `api.countries.*`.
+`api.admin.*` exposes ~78 procedures across these files. Map admin is served separately by `geoAdmin` (`geo/admin` province and city imports) and the `atlas` router (`routers/atlas/`: `studio`, `presets`, `jobs`, `realms`, `health`). Supplemental user analytics/assignment endpoints live in `api.users.*` and `api.countries.*`.
 
 ## Maintenance
 

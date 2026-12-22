@@ -32,7 +32,7 @@ export function BuilderPane() {
     <LensCard app="mycountry" padding="md">
       <div className="flex min-w-0 items-center gap-3">
         <span className="facet-recess rounded-control flex size-12 shrink-0 items-center justify-center">
-          <MyCountryLogo size="sm" variant="icon-only" animated={false} />
+          <MyCountryLogo size="sm" animated={false} />
         </span>
         <div className="min-w-0">
           <h2 className="text-title-3 text-label inline-flex items-center gap-1.5">

@@ -97,10 +97,6 @@ export function TickerTile({
   );
 }
 
-export function ExchangeWordmark({ className }: { className?: string }) {
-  return <span className={cn("text-title-2 text-tint", className)}>Exchange</span>;
-}
-
 type Tone = "gain" | "loss" | "flat";
 const TONE_CLASS: Record<Tone, string> = {
   gain: "text-success",

@@ -147,7 +147,6 @@ const drawCultural: ShapeDrawer = (ctx, cx, cy, r) => {
   ctx.ellipse(cx, cy, s * 0.7, s * 0.85, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  // Eyes
   const eyeY = cy - s * 0.15;
   for (const dx of [-s * 0.25, s * 0.25]) {
     ctx.beginPath();

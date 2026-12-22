@@ -27,7 +27,7 @@ This directory holds the React view for `/vault/achievements` and `?tab=loreward
 - `api.achievements.getMySummary`: invalidated after the sync (the Vault dashboard shows it)
 - `api.achievements.getPlayerLeaderboard({ limit })`: ranked players (ties share a rank; names are the passport handle, else the forum name)
 - `api.achievements.syncMyCollectorAchievements`: evaluates the player's achievements on load
-- `api.achievements.getLeaderboard` and `getCountryLeaderboard`: nation boards on `/leaderboards` only
+- `api.achievements.getCountryLeaderboard`: nation boards on `/leaderboards` only
 
 ## Deep links
 

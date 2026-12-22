@@ -1,5 +1,5 @@
 /**
- * PostgreSQL backup and restore (PL-11). Server-only; shells out to pg_dump / pg_restore.
+ * PostgreSQL backup and restore. Server-only; shells out to pg_dump / pg_restore.
  *
  * Dumps are custom-format (`pg_dump -Fc`) files named `ixstats-<UTC stamp>.dump` in `backups/`.
  * When the Docker container `ixstats-postgres` is running (production and WSL local dev) the

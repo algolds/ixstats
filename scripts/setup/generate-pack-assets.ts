@@ -27,8 +27,6 @@ interface PackData {
   pdsConfig: PDSConfig;
 }
 
-// ─── Colors and Gradients Configurations ─────────────────────────
-
 const THEME_BG_COLORS: Record<string, { start: string; mid: string; end: string }> = {
   REGIONAL: { start: "#0f172a", mid: "#1e293b", end: "#020617" }, // Slate
   ECONOMIC: { start: "#064e3b", mid: "#065f46", end: "#022c22" }, // Emerald
@@ -46,8 +44,6 @@ const SEASON_COLORS: Record<number, string> = {
   5: "#1e293b", // Season V: Obsidian Black
   6: "#34d399", // Season VI: Emerald
 };
-
-// ─── SVG Primitive Drawing Helpers ───────────────────────────────
 
 function drawCrimpPattern() {
   // Top/bottom seam packaging crimps
@@ -219,8 +215,6 @@ function drawThemeAccents(theme: string, accentColor: string) {
   }
 }
 
-// ─── Main SVG File Generators ────────────────────────────────────
-
 function generateBaseSvg(pack: PackData): string {
   const pds = pack.pdsConfig;
   const bg = THEME_BG_COLORS[pds.theme] ?? THEME_BG_COLORS.REGIONAL;
@@ -387,8 +381,6 @@ function generateGlowSvg(pack: PackData): string {
   <rect x="-50" y="-50" width="440" height="610" fill="url(#auraglow)" />
 </svg>`;
 }
-
-// ─── Main Generation Script Runner ────────────────────────────────
 
 export async function generatePackAssets() {
   console.log("🛠️  Starting PDS Asset Generator...");

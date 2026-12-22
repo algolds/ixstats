@@ -1,5 +1,5 @@
 /**
- * Every country-scoped mutation (Plan 332), run by seven callers: a signed-out visitor, a member writing another
+ * Every country-scoped mutation, run by seven callers: a signed-out visitor, a member writing another
  * country's row, the owner, the owner of a nation that is not their active one, an admin on a foreign country, and an
  * admin playing as the member, on a foreign country and on the member's own. Each row is one mutation: its router, its
  * call for an own, second or foreign target, and the write it guards. A new country mutation is one row.
@@ -17,9 +17,6 @@ jest.mock("~/server/shared/projected-population", () => ({
 jest.mock("~/lib/vault/vault-service", () => ({
   __esModule: true,
   vaultService: { earnCredits: jest.fn().mockResolvedValue({ success: true }) },
-}));
-jest.mock("~/lib/diplomacy/choice-tracker", () => ({
-  DiplomaticChoiceTracker: { recordChoice: jest.fn().mockResolvedValue(undefined) },
 }));
 jest.mock("~/server/db", () => ({
   __esModule: true,
@@ -961,7 +958,7 @@ export const fixtureRouter = createTRPCRouter({
     }),
   rowById: protectedProcedure
     .input(z.object({ id: z.string() }))
-    .mutation(async ({ ctx, input }) => ctx.db.cabinetMeeting.delete({ where: { id: input.id } })),
+    .mutation(async ({ ctx, input }) => ctx.db.policy.delete({ where: { id: input.id } })),
   unrelatedRow: protectedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => ctx.db.forumPost.delete({ where: { id: input.id } })),

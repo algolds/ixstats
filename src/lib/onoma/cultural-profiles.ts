@@ -1,4 +1,3 @@
-// src/lib/onoma/cultural-profiles.ts
 // Onoma Lab — Cultural & Linguistic Seed Data
 
 import type { CulturalProfile, NameCategory } from "./types";

@@ -60,7 +60,6 @@ export function useCountryMapEmbed(countryId: string | null | undefined) {
         : undefined);
 
     return {
-      // Geometry
       geometry: (bundle?.geometry as GeoJSON.Geometry) ?? null,
       centroid: bundle?.centroid ?? null,
       bbox,
@@ -75,7 +74,6 @@ export function useCountryMapEmbed(countryId: string | null | undefined) {
       pois: bundle?.pois ?? [],
       subdivisions: (bundle?.subdivisions ?? []) as EmbedSubdivision[],
 
-      // Neighbors
       neighbors: bundle?.neighbors ?? [],
 
       // World political layer for greyed-out neighbor rendering

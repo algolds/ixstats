@@ -1,5 +1,4 @@
 "use client";
-// src/components/halo/plugins/wiki/views/WikiView.tsx
 // Wiki mode for the Dynamic Island / Halo — search, collapsible TOC, narrator player, quick actions.
 
 import { useState, useEffect, useMemo } from "react";
@@ -97,7 +96,6 @@ export function WikiView({ onClose, onSwitchMode }: WikiViewProps) {
 
   const slug = articleTitle ? encodeURIComponent(articleTitle.replace(/ /g, "_")) : null;
 
-  // Stash state
   const { data: stashStatus, refetch: refetchStash } = api.wikios.isStashed.useQuery(
     { pageTitle: articleTitle ?? "" },
     { enabled: !!articleTitle && !!isSignedIn }
@@ -122,7 +120,6 @@ export function WikiView({ onClose, onSwitchMode }: WikiViewProps) {
     }
   };
 
-  // Section scroll offsets
   const [sectionOffsets, setSectionOffsets] = useState<Record<string, number>>({});
   const [scrollPercent, setScrollPercent] = useState(0);
 

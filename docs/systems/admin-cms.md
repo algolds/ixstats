@@ -60,7 +60,7 @@ The atomic government components (64) and economic components (27), including th
 - **Capabilities**: Read-only browser of the 27 economic components and the preset templates, with adoption stats. Defined in code (`src/lib/economy/data/`); the `EconomicComponentData` table only holds usage counts.
 
 ### 3. Tax Components
-- **Router**: `src/server/api/routers/taxSystem/` (`crud.ts`, `analysis.ts`)
+- **Router**: `src/server/api/routers/taxSystem/` (`crud.ts`)
 - **Status**: No admin editor. The standalone `/admin/tax-components` route was removed, and each economic component's tax impact is part of the code-defined component library (see above).
 
 ### 4. Economic Archetypes (`/admin/economic-archetypes`)

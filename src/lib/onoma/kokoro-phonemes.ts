@@ -1,4 +1,3 @@
-// src/lib/onoma/kokoro-phonemes.ts
 // Pure IPA -> Kokoro-vocab phoneme normalizer.
 //
 // kokoro-fastapi's /dev/generate_from_phonemes speaks IPA directly (with stress

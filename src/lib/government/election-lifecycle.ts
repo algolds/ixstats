@@ -1,5 +1,5 @@
 /**
- * Election lifecycle (MC-2) — the glue that makes politics reachable for a real nation.
+ * Election lifecycle — the glue that makes politics reachable for a real nation.
  *
  *   setup (legislature + parties) → ensureUpcomingElection → [the realm's clock passes]
  *   → resolveElection (claim → candidates from parties → simulateElectionCore → follow-up)

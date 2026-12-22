@@ -43,15 +43,11 @@ export const FloatingImportPanel = memo(function FloatingImportPanel({
     height: Math.min(DEFAULT_HEIGHT, mapContainerRect().height - 32),
   }));
 
-  // Drag state
   const [dragging, setDragging] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
 
-  // Resize state
   const [resizing, setResizing] = useState(false);
   const resizeStart = useRef({ x: 0, y: 0, w: 0, h: 0 });
-
-  // ── Drag handlers ──
 
   const onDragStart = useCallback(
     (e: React.PointerEvent) => {
@@ -82,8 +78,6 @@ export const FloatingImportPanel = memo(function FloatingImportPanel({
   const onDragEnd = useCallback(() => {
     setDragging(false);
   }, []);
-
-  // ── Resize handlers ──
 
   const onResizeStart = useCallback(
     (e: React.PointerEvent) => {

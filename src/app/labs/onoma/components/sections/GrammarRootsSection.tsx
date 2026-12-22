@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/GrammarRootsSection.tsx
 // Onoma Lab — Unified Grammar & Roots (Root Word Derivations & Syntactic Sentence Builder)
 
 import React, { useState } from "react";

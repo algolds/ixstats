@@ -334,7 +334,6 @@ export function LeagueCreator({
         Configure the details for your {selectedPreset?.icon} {selectedPreset?.name} league.
       </DialogDescription>
 
-      {/* League name */}
       <div className="space-y-2">
         <Label htmlFor="league-name">League name</Label>
         <Input
@@ -347,7 +346,6 @@ export function LeagueCreator({
         <p className="text-label-secondary text-footnote">{leagueName.length}/100 characters</p>
       </div>
 
-      {/* Team Count */}
       <div className="space-y-2">
         <Label htmlFor="team-count">
           Number of Teams ({selectedPreset?.minTeamCount}–{selectedPreset?.maxTeamCount})

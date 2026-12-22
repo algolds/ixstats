@@ -371,7 +371,6 @@ function MatchFocusContent({ matchId }: { matchId: string }) {
             <span className="text-footnote text-label-secondary">Focus Club →</span>
           </Button>
 
-          {/* Score */}
           <div className="text-title-2 text-label rounded-row bg-fill-3 border-separator border px-3 py-1">
             {isCompleted ? `${match.homeScore ?? 0} - ${match.awayScore ?? 0}` : "VS"}
           </div>

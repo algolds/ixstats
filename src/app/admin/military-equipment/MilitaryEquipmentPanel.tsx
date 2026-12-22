@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/military-equipment/MilitaryEquipmentPanel.tsx
 // Unified tabbed Military Equipment Catalog Admin Panel
 
 import { useState } from "react";
@@ -29,13 +28,10 @@ import { ManufacturerFormDialog } from "~/components/admin/equipment/Manufacture
 export function MilitaryEquipmentPanel() {
   usePageTitle({ title: "Admin - Military Equipment" });
 
-  // Main tab state
   const [activeMainTab, setActiveMainTab] = useState("catalog");
 
-  // Equipment catalog
   const catalog = useEquipmentCatalog();
 
-  // Manufacturer management
   const manufacturers = useManufacturerManagement(activeMainTab);
 
   // Analytics + small arms queries

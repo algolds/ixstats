@@ -1,5 +1,4 @@
 "use client";
-// src/components/mycountry/domains/defense/command/BudgetManagementCard.tsx
 
 import React, { useState } from "react";
 import {

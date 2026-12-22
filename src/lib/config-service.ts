@@ -1,4 +1,3 @@
-// src/lib/config-service.ts
 // Configuration service with DB-backed config reading and proper growth factor handling
 
 import { Cache } from "~/lib/cache";

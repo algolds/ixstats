@@ -9,10 +9,6 @@
 import { performance } from "perf_hooks";
 import { Redis } from "ioredis";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 interface CacheTestResult {
   name: string;
   hitRate: number;
@@ -32,20 +28,12 @@ interface RedisStats {
   uptime?: number;
 }
 
-// ============================================================================
-// Configuration
-// ============================================================================
-
 const TARGETS = {
   hitRate: { target: 70, warning: 50, critical: 30 },
   latency: { target: 5, warning: 20, critical: 50 }, // ms
 };
 
 const TEST_ITERATIONS = 50;
-
-// ============================================================================
-// Utilities
-// ============================================================================
 
 const colors = {
   reset: "\x1b[0m",
@@ -60,10 +48,6 @@ const colors = {
 function log(message: string, color: keyof typeof colors = "reset") {
   console.log(`${colors[color]}${message}${colors.reset}`);
 }
-
-// ============================================================================
-// In-Memory Cache Simulation
-// ============================================================================
 
 class TestCache {
   private cache = new Map<string, { value: any; expires: number; hits: number }>();
@@ -111,10 +95,6 @@ class TestCache {
     this.stats = { hits: 0, misses: 0, sets: 0 };
   }
 }
-
-// ============================================================================
-// Redis Tests
-// ============================================================================
 
 async function testRedisConnection(): Promise<RedisStats> {
   const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
@@ -221,10 +201,6 @@ async function benchmarkRedisOperations(): Promise<{
   }
 }
 
-// ============================================================================
-// In-Memory Cache Tests
-// ============================================================================
-
 function testInMemoryCache(): CacheTestResult {
   const cache = new TestCache();
   const errors = 0;
@@ -294,10 +270,6 @@ function testCacheEviction(): { evictedCount: number; finalSize: number } {
   };
 }
 
-// ============================================================================
-// HTTP Cache Tests (via API)
-// ============================================================================
-
 async function testApiCaching(baseUrl: string): Promise<{
   firstRequest: number;
   cachedRequest: number;
@@ -327,10 +299,6 @@ async function testApiCaching(baseUrl: string): Promise<{
   }
 }
 
-// ============================================================================
-// Main Test Suite
-// ============================================================================
-
 async function runCacheTests() {
   log("\n═══════════════════════════════════════════════════════════════", "blue");
   log("  IxStats Cache Performance Tests", "blue");
@@ -338,9 +306,6 @@ async function runCacheTests() {
 
   const baseUrl = process.env.BENCHMARK_URL || "http://localhost:3000";
 
-  // -------------------------------------------------------------------------
-  // Redis Connection Test
-  // -------------------------------------------------------------------------
   log("▸ Testing Redis Connection...", "blue");
   const redisStats = await testRedisConnection();
 
@@ -359,9 +324,6 @@ async function runCacheTests() {
     log(`  ⚠ Redis not available (using in-memory fallback)`, "yellow");
   }
 
-  // -------------------------------------------------------------------------
-  // Redis Latency Benchmark
-  // -------------------------------------------------------------------------
   if (redisStats.connected) {
     log("\n▸ Benchmarking Redis Operations...", "blue");
     const redisBenchmark = await benchmarkRedisOperations();
@@ -386,9 +348,6 @@ async function runCacheTests() {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // In-Memory Cache Test
-  // -------------------------------------------------------------------------
   log("\n▸ Testing In-Memory Cache...", "blue");
   const memCacheResult = testInMemoryCache();
 
@@ -404,9 +363,6 @@ async function runCacheTests() {
   log(`  Total Requests: ${memCacheResult.totalRequests}`, "dim");
   log(`  Hits: ${memCacheResult.hits} | Misses: ${memCacheResult.misses}`, "dim");
 
-  // -------------------------------------------------------------------------
-  // Cache Eviction Test
-  // -------------------------------------------------------------------------
   log("\n▸ Testing Cache Eviction...", "blue");
   const evictionResult = testCacheEviction();
 
@@ -414,9 +370,6 @@ async function runCacheTests() {
   log(`  Final Size: ${evictionResult.finalSize} entries`, "reset");
   log(`  ✓ LRU eviction working correctly`, "green");
 
-  // -------------------------------------------------------------------------
-  // API Cache Test
-  // -------------------------------------------------------------------------
   log("\n▸ Testing API Cache Effectiveness...", "blue");
   const apiCacheResult = await testApiCaching(baseUrl);
 
@@ -431,9 +384,6 @@ async function runCacheTests() {
     log(`  ⚠ Could not test API caching (server not running?)`, "yellow");
   }
 
-  // -------------------------------------------------------------------------
-  // Summary
-  // -------------------------------------------------------------------------
   log("\n═══════════════════════════════════════════════════════════════", "blue");
   log("  Summary & Recommendations", "blue");
   log("═══════════════════════════════════════════════════════════════\n", "blue");
@@ -474,7 +424,6 @@ async function runCacheTests() {
     }
   }
 
-  // Performance targets
   log("\n  Performance Targets:", "cyan");
   log(
     `    Cache Hit Rate: ≥${TARGETS.hitRate.target}% (warning: <${TARGETS.hitRate.warning}%)`,
@@ -486,10 +435,6 @@ async function runCacheTests() {
   );
   log("");
 }
-
-// ============================================================================
-// CLI
-// ============================================================================
 
 const args = process.argv.slice(2);
 

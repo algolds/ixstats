@@ -3,7 +3,7 @@
 //
 // The reads behind a country's public profile. The header names the owner by their passport handle, then their forum
 // name, and never selects or sends an old wiki name (identity, plan A). The small profile ten screens ask for never
-// selects the geometry blob (plan 404). The intro reads the country's own wiki page and never looks its name up on other wikis when that
+// selects the geometry blob. The intro reads the country's own wiki page and never looks its name up on other wikis when that
 // page is missing, with the name and country caches apart. Crisis statistics count only the crises that list the
 // country, in either stored form. The vitality scores and the World Census never fabricate a missing figure and rank
 // within the country's realm, lower-is-better where it should be. (Who sees the statecraft record is in

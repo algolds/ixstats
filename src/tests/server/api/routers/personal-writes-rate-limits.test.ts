@@ -3,8 +3,7 @@
  * The writes and reads the pre-production audit found on unthrottled builders (real in-memory RateLimiter, Redis
  * off): WikiOS's annotation, watchlist and stash writes are each limited per procedure (60 a minute per user) and a
  * caller past it is refused before anything is read or written; `wikiCache.getCountryProfile` is on the public
- * bucket. The popularity counters (`incrementComponentUsage` of both component catalogs and
- * `incrementArchetypeUsage`) take only signed-in callers and count one pick a day per player and item.
+ * bucket.
  */
 jest.mock("~/env", () => ({
   env: { ...jest.requireActual("~/env").env, RATE_LIMIT_ENABLED: "true", REDIS_ENABLED: "false" },
@@ -21,9 +20,6 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { wikiCacheRouter } from "~/server/api/routers/wikiCache";
 import { wikiosStashRouter } from "~/server/api/routers/wikios/stash";
 import { wikiosWatchlistAnnotationsRouter } from "~/server/api/routers/wikios/watchlist-annotations";
-import { governmentComponentsCatalogRouter } from "~/server/api/routers/governmentComponents/catalog";
-import { economicComponentsCatalogRouter } from "~/server/api/routers/economicComponents/catalog";
-import { economicArchetypesPublicRouter } from "~/server/api/routers/economicArchetypes/public";
 import { createMockCallerContext } from "~/tests/helpers/router-context";
 import { createMockPrisma } from "~/tests/helpers/mock-db";
 
@@ -97,58 +93,5 @@ describe("wikiCache", () => {
       createCallerFactory(wikiCacheRouter)(ctx).getCountryProfile({ countryName: "Nowhere" })
     ).rejects.toThrow(/Too many requests/);
     expect(wikiCacheService.getCountryProfile).not.toHaveBeenCalled();
-  });
-});
-
-describe("popularity counters", () => {
-  const anonymous = () =>
-    createMockCallerContext({ auth: null, user: null, rateLimitIdentifier: "ip:x" }) as never;
-
-  it("refuse an anonymous caller", async () => {
-    await expect(
-      createCallerFactory(governmentComponentsCatalogRouter)(anonymous()).incrementComponentUsage({
-        componentType: "PROFESSIONAL_BUREAUCRACY" as never,
-      })
-    ).rejects.toThrow(/Authentication required/);
-    await expect(
-      createCallerFactory(economicArchetypesPublicRouter)(anonymous()).incrementArchetypeUsage({
-        archetypeId: "a1",
-      })
-    ).rejects.toThrow(/Authentication required/);
-  });
-
-  it.each([
-    ["governmentComponents", "governmentComponentData", governmentComponentsCatalogRouter],
-    ["economicComponents", "economicComponentData", economicComponentsCatalogRouter],
-  ] as const)("%s counts one pick a day per player and component", async (_name, model, router) => {
-    const db = createMockPrisma();
-    const table = (db as unknown as Record<string, Record<string, jest.Mock>>)[model]!;
-    table.count!.mockResolvedValue(1);
-    table.findUnique!.mockResolvedValue({ usageCount: 4 });
-    table.update!.mockResolvedValue({ usageCount: 5 });
-    const componentType = (
-      model === "governmentComponentData" ? "PROFESSIONAL_BUREAUCRACY" : "FREE_MARKET_SYSTEM"
-    ) as never;
-
-    // the two catalogs' routers differ only in what else they hold
-    const callerOf = createCallerFactory(router as typeof governmentComponentsCatalogRouter);
-    const ana = callerOf(member(db).ctx);
-    await ana.incrementComponentUsage({ componentType });
-    await ana.incrementComponentUsage({ componentType });
-    expect(table.update).toHaveBeenCalledTimes(1);
-
-    await callerOf(member(db).ctx).incrementComponentUsage({ componentType });
-    expect(table.update).toHaveBeenCalledTimes(2);
-  });
-
-  it("incrementArchetypeUsage counts one pick a day per player and archetype", async () => {
-    const db = createMockPrisma();
-    db.economicArchetype.updateMany.mockResolvedValue({ count: 1 });
-
-    const ana = createCallerFactory(economicArchetypesPublicRouter)(member(db).ctx);
-    expect(await ana.incrementArchetypeUsage({ archetypeId: "a1" })).toEqual({ count: 1 });
-    expect(await ana.incrementArchetypeUsage({ archetypeId: "a1" })).toEqual({ count: 0 });
-    await ana.incrementArchetypeUsage({ archetypeId: "a2" });
-    expect(db.economicArchetype.updateMany).toHaveBeenCalledTimes(2);
   });
 });

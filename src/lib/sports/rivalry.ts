@@ -1,5 +1,5 @@
 /**
- * Sports rivalries from match results (SL-16).
+ * Sports rivalries from match results.
  *
  * After every completed league match, the two clubs' last `lookback` completed meetings (league
  * matches in either direction, this one included) decide whether they are rivals:

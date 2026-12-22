@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/BotIntegrationCenter.tsx
 
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { PageHeader } from "~/components/shell/PageHeader";

@@ -266,7 +266,6 @@ export function BaseMetricDetailsModal({
             )}
           </div>
 
-          {/* Tab Content */}
           {tabs.map((tab) => (
             <TabsContent key={tab.id} value={tab.id} className="mt-0">
               {children(tab.id, timeRange, chartType)}

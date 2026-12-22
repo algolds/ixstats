@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/user-roles/UserRolesPanel.tsx
 // Role Definitions, Permissions Configuration & User Role Assignment
 
 import { useState } from "react";
@@ -84,7 +83,6 @@ export function UserRolesPanel() {
     refetch: refetchUsers,
   } = api.admin.listUsersWithCountries.useQuery();
 
-  // Mutations
   const assignUserRoleMutation = api.roles.assignUserRole.useMutation({
     onSuccess: () => {
       notify.success("Role Assigned", "User role assignment has been updated.");
@@ -136,7 +134,6 @@ export function UserRolesPanel() {
   });
 
   const filteredUsers = usersWithCountries?.filter((user) => {
-    // Role filter
     if (userRoleFilter !== "all") {
       if (userRoleFilter === "unassigned") {
         if (user.role) return false;
@@ -559,7 +556,6 @@ export function UserRolesPanel() {
         </TabsContent>
       </Tabs>
 
-      {/* Role Editor Dialog */}
       <RoleEditorDialog
         open={dialog.open === "editor"}
         onOpenChange={(open) => {

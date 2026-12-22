@@ -19,7 +19,7 @@
  *  - Every acquire gets a unique id; stale acquires are guarded out (StrictMode-safe).
  *  - The editor starts clean: on re-acquire its style is reset (diff:false). The world surface
  *    refreshes its sources in place, so it keeps the warm map (sources, layers, tiles) and the
- *    style is reset only when the theme changed or the map last showed another realm
+ *    style is reset only when the map last showed another realm
  *    (`warmKey`); `onReady` says so. The first acquire of a freshly-created instance never resets.
  */
 
@@ -27,7 +27,6 @@ import { buildBaseStyle, type ProjectionMode } from "./map-config";
 import { applyFlatMode } from "./flat-map-adapter";
 import { loadMaplibre } from "~/lib/maps/load-maplibre";
 import type { Map as MapLibreMap, Popup as MapLibrePopup, StyleSpecification } from "maplibre-gl";
-import type { MapTheme } from "~/lib/map-styles/registry";
 
 type MapLibreModule = typeof import("maplibre-gl");
 
@@ -47,7 +46,6 @@ interface AcquireOpts {
   initialZoom?: number;
   minZoom?: number;
   maxZoom?: number;
-  theme?: MapTheme;
   projectionMode?: ProjectionMode;
   interactive?: boolean;
   /**
@@ -77,7 +75,6 @@ interface RoleState {
   container: HTMLDivElement;
   base: Promise<EngineMap> | null; // resolves once, on first 'load'
   activeId: number | null;
-  theme: MapTheme | null; // the base style currently in place
   projectionMode: ProjectionMode | null;
   warmKey: string | null; // what the map last showed (world role); null: never named
   dirty: boolean; // instance currently holds a surface's custom layers
@@ -90,7 +87,6 @@ let liveContexts = 0;
 let acquireCounter = 0;
 
 interface StyleRequest {
-  theme: MapTheme;
   projectionMode: ProjectionMode;
   /** The realm the surface will show; null: not known yet. */
   warmKey: string | null;
@@ -98,15 +94,15 @@ interface StyleRequest {
 
 /**
  * Whether borrowing the role's map again must put the base style back. The world surface keeps its map warm: its
- * hooks refresh sources in place and it applies its projection on every mount, so only a theme change, or a map
- * that last showed another realm, resets it. Any other role starts from a clean style whenever its last surface
+ * hooks refresh sources in place and it applies its projection on every mount, so only a map
+ * that last showed another realm is reset. Any other role starts from a clean style whenever its last surface
  * left layers or the style differs.
  */
 function needsStyleReset(role: MapRole, st: RoleState, want: StyleRequest): boolean {
   if (role === "world") {
-    return st.theme !== want.theme || (st.warmKey !== null && st.warmKey !== want.warmKey);
+    return st.warmKey !== null && st.warmKey !== want.warmKey;
   }
-  return st.dirty || st.theme !== want.theme || st.projectionMode !== want.projectionMode;
+  return st.dirty || st.projectionMode !== want.projectionMode;
 }
 
 function makeHolder(): HTMLDivElement {
@@ -132,7 +128,6 @@ function ensureRole(role: MapRole, opts: AcquireOpts): RoleState {
     container,
     base: null,
     activeId: null,
-    theme: null,
     projectionMode: null,
     warmKey: null,
     dirty: false,
@@ -140,7 +135,6 @@ function ensureRole(role: MapRole, opts: AcquireOpts): RoleState {
   };
   roles.set(role, st);
 
-  const theme = opts.theme ?? "standard";
   const proj = opts.projectionMode ?? "dynamic";
   const t0 = typeof performance !== "undefined" ? performance.now() : 0;
 
@@ -151,7 +145,7 @@ function ensureRole(role: MapRole, opts: AcquireOpts): RoleState {
 
     const map = new maplibregl.Map({
       container,
-      style: buildBaseStyle(theme, proj) as StyleSpecification,
+      style: buildBaseStyle(proj) as StyleSpecification,
       center: opts.initialCenter ?? [0, 0],
       zoom: opts.initialZoom ?? 1,
       minZoom: opts.minZoom,
@@ -162,7 +156,6 @@ function ensureRole(role: MapRole, opts: AcquireOpts): RoleState {
     // Installed now (off) so every source is tracked before the world surface may switch to flat
     applyFlatMode(map, false, maplibregl);
     st!.map = map;
-    st!.theme = theme;
     st!.projectionMode = proj;
     liveContexts++;
 
@@ -223,7 +216,6 @@ export function acquireSurface(role: MapRole, opts: AcquireOpts): SurfaceHandle 
   st.activeId = id;
 
   const want: StyleRequest = {
-    theme: opts.theme ?? "standard",
     projectionMode: opts.projectionMode ?? "dynamic",
     warmKey: opts.warmKey ?? null,
   };
@@ -236,14 +228,13 @@ export function acquireSurface(role: MapRole, opts: AcquireOpts): SurfaceHandle 
     opts.container.appendChild(st.container);
 
     // Reset to a clean base style when the previous surface left layers the next one must not
-    // inherit, or the theme changed. A fresh instance already has the requested style.
+    // inherit. A fresh instance already has the requested style.
     const styleReset = needsStyleReset(role, st, want);
     if (styleReset) {
       await new Promise<void>((res) => {
-        map.setStyle(buildBaseStyle(want.theme, want.projectionMode) as StyleSpecification, {
+        map.setStyle(buildBaseStyle(want.projectionMode) as StyleSpecification, {
           diff: false,
         });
-        st.theme = want.theme;
         st.projectionMode = want.projectionMode;
         st.warmKey = null;
         if (map.isStyleLoaded()) res();

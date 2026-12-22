@@ -1,6 +1,5 @@
 "use client";
 
-// src/components/admin/equipment/EquipmentCard.tsx
 // Single equipment catalog card with selection, edit, clone, delete actions.
 
 import { Card } from "~/components/ui/card";

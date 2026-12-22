@@ -60,7 +60,6 @@ export class IxTimeSyncManager {
   // Drift tolerance settings
   private static readonly DRIFT_WARNING_THRESHOLD = 1000; // 1 second
   private static readonly DRIFT_CRITICAL_THRESHOLD = 5000; // 5 seconds
-  // Default sync targets
   private static readonly DEFAULT_TARGETS: Omit<
     SyncTarget,
     "lastSync" | "isHealthy" | "lastError"

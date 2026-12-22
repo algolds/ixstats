@@ -1,5 +1,5 @@
 /**
- * Social identity loop: persona follows (SL-9) and the personal persona ("post as yourself", N13).
+ * Social identity loop: persona follows and the personal persona ("post as yourself", N13).
  *
  * - followPersona / unfollowPersona write a ThinkpagesFollow row and move followerCount /
  *   followingCount in the same transaction, and notify the followed persona's owner by Clerk id.

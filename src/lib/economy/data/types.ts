@@ -161,16 +161,6 @@ export interface AtomicEconomicComponent {
 }
 
 /**
- * Economic Category Definition
- */
-export interface EconomicCategoryDefinition {
-  name: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }>;
-  components: EconomicComponentType[];
-}
-
-/**
  * Template Preset for Common Economic Configurations
  */
 export interface EconomicTemplate {

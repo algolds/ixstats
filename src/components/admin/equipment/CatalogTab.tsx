@@ -1,6 +1,5 @@
 "use client";
 
-// src/components/admin/equipment/CatalogTab.tsx
 // Equipment Catalog tab: category tabs, filters, bulk actions, stats, equipment grid.
 
 import { Button } from "~/components/ui/button";

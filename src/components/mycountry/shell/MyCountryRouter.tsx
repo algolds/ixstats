@@ -9,7 +9,6 @@ import {
   CountryDataProvider,
   useCountryData,
 } from "~/components/mycountry/shared/primitives";
-import { MobileOptimized } from "./MobileOptimizations";
 import {
   getSectionFromPathname,
   type MyCountrySection,
@@ -183,12 +182,12 @@ export function MyCountryRouter() {
   const { user } = useUser();
 
   return (
-    <MobileOptimized enableTouchGestures={true} className="min-h-screen">
+    <div className="mobile-optimized min-h-screen">
       <AuthenticationGuard>
         <CountryDataProvider userId={user?.id || "placeholder-disabled"}>
           <MyCountryRouterInner />
         </CountryDataProvider>
       </AuthenticationGuard>
-    </MobileOptimized>
+    </div>
   );
 }

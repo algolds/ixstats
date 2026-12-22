@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/realms/_components/RealmsTab.tsx
 // Realms Management Tab with Facet Glass & Apple Tactile Physics
 
 import { useState } from "react";

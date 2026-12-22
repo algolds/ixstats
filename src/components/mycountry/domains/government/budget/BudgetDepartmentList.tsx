@@ -5,12 +5,6 @@ import type { GovernmentDepartment, BudgetAllocation } from "~/types/government"
 import { Card } from "~/components/ui/card";
 import { FACET_CHART_COLORS } from "~/components/ui/chart";
 import { EmptyState } from "~/components/ui/empty-state";
-import type { BudgetEditing } from "~/hooks/useBudgetEditing";
-import {
-  AddDepartmentForm,
-  AllocationEditor,
-  RemoveDepartmentButton,
-} from "./BudgetDepartmentEditor";
 
 interface BudgetDepartmentItem {
   department: GovernmentDepartment;
@@ -21,8 +15,6 @@ interface BudgetDepartmentListProps {
   departments: BudgetDepartmentItem[];
   year: number;
   formatNumber: (num: number) => string;
-  /** The owner's edits; read-only without it. */
-  editing?: BudgetEditing;
 }
 
 function DepartmentHeader({
@@ -57,16 +49,11 @@ export function BudgetDepartmentList({
   departments,
   year,
   formatNumber,
-  editing,
 }: BudgetDepartmentListProps) {
   if (departments.length === 0) {
     return (
       <Card>
-        <EmptyState
-          compact
-          title="No departments yet."
-          action={editing ? <AddDepartmentForm editing={editing} /> : undefined}
-        />
+        <EmptyState compact title="No departments yet." />
       </Card>
     );
   }
@@ -90,35 +77,16 @@ export function BudgetDepartmentList({
                       </p>
                     </div>
                   )}
-                  {editing && (
-                    <RemoveDepartmentButton
-                      departmentId={department.id}
-                      departmentName={department.name}
-                      editing={editing}
-                    />
-                  )}
                 </div>
               </div>
 
-              {editing ? (
-                <AllocationEditor
-                  key={`${department.id}-${allocation?.allocatedPercent ?? 0}`}
-                  departmentId={department.id}
-                  departmentName={department.name}
-                  percent={allocation?.allocatedPercent ?? 0}
-                  editing={editing}
-                  formatNumber={formatNumber}
-                />
-              ) : (
-                !allocation && (
-                  <p className="text-label-secondary text-footnote">No allocation for {year}.</p>
-                )
+              {!allocation && (
+                <p className="text-label-secondary text-footnote">No allocation for {year}.</p>
               )}
             </div>
           ))}
         </div>
       </Card>
-      {editing && <AddDepartmentForm editing={editing} />}
     </div>
   );
 }

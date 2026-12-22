@@ -31,10 +31,6 @@ import {
   type SubScores,
 } from "./model";
 
-// ---------------------------------------------------------------------------------------------------------------
-// Budget split
-// ---------------------------------------------------------------------------------------------------------------
-
 export type ShareKey = (typeof SHARE_KEYS)[number];
 /** The five budget lines as whole percents adding up to 100. */
 export type SharePercents = Record<ShareKey, number>;
@@ -113,10 +109,6 @@ export function matchingPreset(percents: SharePercents): SharePreset | null {
 export const sameSplit = (a: SharePercents, b: SharePercents) =>
   SHARE_KEYS.every((key) => a[key] === b[key]);
 
-// ---------------------------------------------------------------------------------------------------------------
-// Readiness
-// ---------------------------------------------------------------------------------------------------------------
-
 export const SUB_SCORE_KEYS = ["personnel", "equipment", "condition", "training"] as const;
 export type SubScoreKey = (typeof SUB_SCORE_KEYS)[number];
 
@@ -142,10 +134,6 @@ export function nationalSubScores(
     training: mean("training"),
   };
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Manpower and mobilisation
-// ---------------------------------------------------------------------------------------------------------------
 
 export type ManpowerModel = "volunteer" | "mixed" | "conscription";
 
@@ -180,10 +168,6 @@ export function mobilisationCost(input: {
   return Math.max(0, input.reservists) * memberPay(input.volunteerShare, input.gdpPerCapita);
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Alert
-// ---------------------------------------------------------------------------------------------------------------
-
 const alertRank = (level: AlertLevel) => ALERT_LEVELS.indexOf(level);
 
 /** What ordering `next` from the level in effect does: a raise waits its bite days, a lowering is instant. */
@@ -202,10 +186,6 @@ export function pendingAlert(policy: {
     ? { level: policy.alertLevel, effectiveAtClockMs: policy.alertEffectiveAtClockMs }
     : null;
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Procurement
-// ---------------------------------------------------------------------------------------------------------------
 
 export const designYearOf = (era: string | null | undefined) =>
   ERA_DESIGN_YEAR[era ?? ""] ?? DEFAULT_DESIGN_YEAR;
@@ -328,10 +308,6 @@ export function orderSlipMonths(order: {
 
 export const orderPaidShare = (order: { paidSoFar: number; totalCost: number }) =>
   order.totalCost > 0 ? Math.min(1, order.paidSoFar / order.totalCost) : 0;
-
-// ---------------------------------------------------------------------------------------------------------------
-// Funding preview
-// ---------------------------------------------------------------------------------------------------------------
 
 /** What the owner overview carries that the model's funding reads. */
 export interface PreviewSource {

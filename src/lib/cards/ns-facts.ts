@@ -1,4 +1,3 @@
-// src/lib/cards/ns-facts.ts
 /**
  * NationStates card facts (cards refresh §2.1). An NS card keeps facts only, in `Card.metadata.nsData`: the nation
  * (NS card id and name), the NS season, region, category (NationStates' `<TYPE>`: the nation's pretitle, such as

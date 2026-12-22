@@ -23,7 +23,6 @@ import { economicArchetypesRouter } from "./routers/economicArchetypes";
 import { formulasRouter } from "./routers/formulas";
 import { taxSystemRouter } from "./routers/taxSystem";
 import { governmentRouter } from "./routers/government";
-import { atomicGovernmentRouter } from "./routers/atomicGovernment";
 import { governmentComponentsRouter } from "./routers/governmentComponents";
 import { policiesRouter } from "./routers/policies";
 import { legislationRouter } from "./routers/legislation";
@@ -104,7 +103,6 @@ export const appRouter = createTRPCRouter({
   formulas: formulasRouter,
   taxSystem: taxSystemRouter,
   government: governmentRouter,
-  atomicGovernment: atomicGovernmentRouter,
   governmentComponents: governmentComponentsRouter,
   policies: policiesRouter,
   legislation: legislationRouter,

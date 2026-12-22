@@ -1,4 +1,3 @@
-// src/components/shared/editor/index.ts
 // Barrel export for shared PlateJS glass composer primitives.
 
 export * from "./GlassPlateEditor";

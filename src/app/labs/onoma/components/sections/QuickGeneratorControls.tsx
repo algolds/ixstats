@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/QuickGeneratorControls.tsx
 // Onoma Lab — Quick Generator Controls Bar with Expanded Seed Editor & Custom Lexicon Management
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -483,12 +482,7 @@ export function QuickGeneratorControls({
       </div>
 
       {/* 3. Pattern Depth (Apple Stepped Pill Group with Spring Feel) */}
-      <PatternDepthControl
-        value={order}
-        onChange={setOrder}
-        variant="segmented"
-        showDescription={false}
-      />
+      <PatternDepthControl value={order} onChange={setOrder} />
 
       {/* 4. Batch Size Stepper */}
       {/* 4. Unified Generate Action & Quantity Pill */}

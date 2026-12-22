@@ -7,11 +7,7 @@
  */
 
 import type { DepartmentCategory } from "~/types/government";
-import {
-  DEFAULT_GOVERNMENT_FORM_ID,
-  GOVERNMENT_FORM_IDS,
-  getGovernmentForm,
-} from "~/lib/government/forms";
+import { DEFAULT_GOVERNMENT_FORM_ID, getGovernmentForm } from "~/lib/government/forms";
 
 export interface FormDepartment {
   name: string;
@@ -316,9 +312,6 @@ const FORM_DEPARTMENTS: Record<string, Row[]> = {
   "merchant-oligarchy": MERCHANT_OLIGARCHY,
   confederation: CONFEDERATION,
 };
-
-export const KNOWN_FORM_IDS: readonly string[] = GOVERNMENT_FORM_IDS;
-
 export const DEFAULT_FORM_ID = DEFAULT_GOVERNMENT_FORM_ID;
 
 /** The default departments for a government form, highest share first; shares sum to 1. */

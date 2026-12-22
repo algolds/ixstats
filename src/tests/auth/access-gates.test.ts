@@ -76,7 +76,7 @@ describe("defineAbilityFor", () => {
   ])("gives the %s tier the premium sections: %s", (tier, premium) => {
     const ability = defineAbilityFor("user", [], tier, []);
     expect(ability.can("access", "MyCountryFeature", "overview")).toBe(true);
-    // Intelligence renders the Defense section, which the "defense" lock covers (F34).
+    // Intelligence renders the Defense section, which the "defense" lock covers.
     expect(ability.can("access", "MyCountryFeature", "intelligence")).toBe(true);
     // The map editor is free for every owner (decision 3).
     expect(ability.can("access", "MyCountryFeature", "map-editor")).toBe(true);

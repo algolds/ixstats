@@ -3,7 +3,7 @@
  * Unread-notification badge hook (page title "(N)" prefix).
  *
  * The full `useLiveNotifications()` hook that used to live here had no consumer and was
- * removed on 2026-09-25 (plan 342). Only `useNotificationBadge` remains.
+ * removed on 2026-09-25. Only `useNotificationBadge` remains.
  */
 
 import { useEffect, useId } from "react";

@@ -549,4 +549,4 @@ Governments do not "do diplomacy"—foreign ministries execute foreign policy.
 ### Core Architecture:
 1.  **Embassies as Departments:** Embassies are no longer passive buildings. They are treated as local departments consuming budget/executive bandwidth to execute specific `ForeignMission` objectives (e.g., trade generation, visa processing, strategic intelligence).
 2.  **Treaties as Living Programs:** Treaties are commitment nodes in the Intent Graph. They reserve budget/executive bandwidth and require periodic Review Meetings to maintain alignment. 
-3.  **Summits are Meetings:** International summits, G7-style talks, trade pact negotiations, and war councils use the same `CabinetMeeting` engine.
+3.  **Summits are Meetings:** International summits, G7-style talks, trade pact negotiations, and war councils are one foreign-policy action (`ForeignPolicyAction` "summit").

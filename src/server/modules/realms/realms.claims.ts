@@ -87,7 +87,7 @@ interface ClaimsDeps {
   fetchPageCreator: (source: ProofSource, title: string) => Promise<string | null>;
   /** Side effects linkCountry used to run: notification, one-time new-player bonus, profile cache. Runs after commit. */
   onNationAssigned: (event: NationAssignedEvent) => Promise<void>;
-  /** Tell a claimant their claim was rejected (AT-5). Runs after commit; failures never undo the decision. */
+  /** Tell a claimant their claim was rejected. Runs after commit; failures never undo the decision. */
   onClaimRejected?: (event: ClaimRejectedEvent) => Promise<void>;
   /**
    * AT-3: what a nation page's infobox gives the country its approval creates (baseline and identity). Read
@@ -301,7 +301,7 @@ export async function freeNationSlug(
 
 /**
  * Ruling E-f: the claimed nation's Country with baseline data, prefilled from the page's infobox when it gave
- * anything (AT-3), at the first free slug (`freeNationSlug`).
+ * anything, at the first free slug (`freeNationSlug`).
  */
 async function createNationCountry(
   tx: ClaimsTx,
@@ -821,7 +821,7 @@ export function createClaimsService(db: ClaimsDb, deps: ClaimsDeps) {
     );
   }
 
-  /** Reject a pending claim with a reason, then tell its claimant (AT-5). */
+  /** Reject a pending claim with a reason, then tell its claimant. */
   async function reject(
     claimId: string,
     reviewer: string,
@@ -962,7 +962,7 @@ export function createClaimsService(db: ClaimsDb, deps: ClaimsDeps) {
 
   /**
    * The player's own claims, newest first, with their status and (once rejected) the reason — optionally in one
-   * realm (AT-5). Only the claimant's own rows; reviewer ids stay internal.
+   * realm. Only the claimant's own rows; reviewer ids stay internal.
    */
   async function myClaims(actor: RealmActor, realmSlug?: string) {
     return db.realmClaim.findMany({

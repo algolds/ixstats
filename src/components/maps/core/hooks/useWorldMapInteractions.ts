@@ -44,7 +44,6 @@ interface UseWorldMapInteractionsProps {
   editorInteractionMode?: "select" | "drawing";
   isMeasuring?: boolean;
   isPinToolActive?: boolean;
-  styleEpoch?: number;
   onCountryClick?: (country: SelectedCountry | null) => void;
   onCountryHover?: (country: HoveredCountry | null) => void;
   onMapClick?: (lng: number, lat: number) => void;
@@ -198,7 +197,6 @@ export function useWorldMapInteractions({
   editorInteractionMode,
   isMeasuring = false,
   isPinToolActive = false,
-  styleEpoch = 0,
   onCountryClick,
   onCountryHover,
   onMapClick,
@@ -412,17 +410,12 @@ export function useWorldMapInteractions({
     if (!map || !isLoaded || !map.getLayer("fill-political")) return;
     if (layers.find((l) => l.type === "political")?.visible === false) return;
     applyGeographyFilter(map, geographyFilter, look);
-  }, [map, isLoaded, geographyFilter, layers, look, styleEpoch]);
+  }, [map, isLoaded, geographyFilter, layers, look]);
 
-  const prevStyleEpochRef = useRef(styleEpoch);
   useEffect(() => {
     if (!map || !isLoaded) return;
-    if (prevStyleEpochRef.current !== styleEpoch) {
-      prevStyleEpochRef.current = styleEpoch;
-      selectedIdxRef.current = { data: null, idx: -1 };
-    }
     syncSelectedCountry(map, layers, selectedCountryId, selectedIdxRef);
-  }, [map, selectedCountryId, isLoaded, layers, styleEpoch]);
+  }, [map, selectedCountryId, isLoaded, layers]);
 
   return { updateDistanceFade };
 }

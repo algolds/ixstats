@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/storyteller/_components/EventWizard.tsx
 // 5-step wizard for creating world events
 
 import { useState } from "react";

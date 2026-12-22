@@ -1,4 +1,3 @@
-// scripts/cards/convert-lore-requests.ts
 /**
  * One-off: old paid lore requests become free suggestions. No refund is paid.
  *

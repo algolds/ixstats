@@ -1,6 +1,6 @@
 /**
  * Realm sections (phase 2). Reading follows realm visibility: a draft or generating realm is hidden from everyone
- * but its founder and site admins (AT-6). Posting (D5, D13) takes a nation in the realm, or realm moderation (the
+ * but its founder and site admins. Posting (D5, D13) takes a nation in the realm, or realm moderation (the
  * founder, officers with the `board` power, site admins); an archived realm is read-only except to site admins.
  * Forum bans (phase 3, M5, M7) block posting everywhere they apply, for moderators too; only site admins are never
  * banned. Every write and every posting flag goes through `postingAccessFor`, so a ban binds them all (T0-9).

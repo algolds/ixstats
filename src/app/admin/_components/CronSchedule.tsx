@@ -176,15 +176,12 @@ interface CronScheduleProps extends Omit<React.ComponentProps<"div">, "children"
   title?: string;
   /** Number of upcoming run times to show. Defaults to 0 (hidden). */
   showNextRuns?: number;
-  /** Base date for computing next runs. Defaults to now. */
-  referenceDate?: Date;
 }
 
 function CronSchedule({
   expression,
   title,
   showNextRuns = 0,
-  referenceDate,
   className,
   ...props
 }: CronScheduleProps) {
@@ -206,8 +203,7 @@ function CronSchedule({
   }
 
   const summary = humanReadable(fields);
-  const nextRuns =
-    showNextRuns > 0 ? getNextRuns(fields, showNextRuns, referenceDate ?? new Date()) : [];
+  const nextRuns = showNextRuns > 0 ? getNextRuns(fields, showNextRuns, new Date()) : [];
 
   return (
     <div

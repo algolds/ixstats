@@ -5,7 +5,7 @@
  * Real infobox government strings map to forms. One synergy table feeds the picker, the per-component arrays
  * and the server save, so they can never disagree. The picker's rules: a template sets its
  * whole component set, only defined components count toward the cap, a preset asks before replacing the player's own
- * choices. Component effects are dated in the nation's clock milliseconds (plan 329).
+ * choices. Component effects are dated in the nation's clock milliseconds.
  *
  * Folds forms, synergy-table, templates, validate-selection, policy-presets and component-effects-timestamp.
  */

@@ -81,7 +81,7 @@ function frameAncestorsFor(req: NextRequest): FrameAncestors {
 }
 
 /**
- * Continue to the app with the security headers set (PL-2).
+ * Continue to the app with the security headers set.
  *
  * The per-request CSP nonce goes on the forwarded *request* headers as well as the response:
  * Next.js reads the nonce from the request's `Content-Security-Policy` to put it on its own
@@ -154,7 +154,7 @@ function handleStandaloneRouting(req: NextRequest): NextResponse | null {
 }
 
 /**
- * WikiOS standalone route guard (plan 417). Only active in the WikiOS standalone build: `/` goes to
+ * WikiOS standalone route guard. Only active in the WikiOS standalone build: `/` goes to
  * the Main Page and any path WikiOS does not own goes to IxStates. Relative `Location` values are
  * valid and keep the public scheme/host that nginx terminates. A build without
  * NEXT_PUBLIC_IXSTATES_URL cannot redirect: it answers 500 and logs why, instead of guessing a URL.

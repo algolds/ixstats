@@ -1,6 +1,5 @@
 "use client";
 
-// src/components/admin/equipment/EquipmentFormDialog.tsx
 // Equipment editor dialog with tabbed form (General, Specifications, Capabilities,
 // Costs & Requirements, Media & Documentation).
 
@@ -140,7 +139,6 @@ export function EquipmentFormDialog({
   );
 }
 
-// Tab Components
 function GeneralTab({
   formData,
   setFormData,

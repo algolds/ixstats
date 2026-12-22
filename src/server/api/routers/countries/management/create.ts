@@ -243,8 +243,6 @@ export const previewFoundingInput = z.object({
   foundationCountry: z.string().nullish(),
   ...foundingFields,
 });
-export type PreviewFoundingInput = z.infer<typeof previewFoundingInput>;
-
 type FoundingInput = Omit<CreateCountryInput, "realmId" | "foundationCountry"> & {
   foundationCountry?: string | null;
 };

@@ -5,8 +5,7 @@
 // when the table can't be read.
 
 import { z } from "zod";
-import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
-import { globalCache } from "~/lib/cache";
+import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import type { EconomicArchetype as PrismaArchetype, PrismaClient } from "@prisma/client";
 import type { EconomicArchetype } from "~/lib/economy/archetypes/types";
 import { parseArchetypeFields } from "./serializer";
@@ -16,18 +15,6 @@ import {
   builtinArchetypes,
   type ArchetypeEra,
 } from "~/lib/economy/archetypes/seed";
-
-/**
- * Whether `userId` already counted the archetype `id` today. A pick counts once a day per player, so nobody can inflate the
- * popularity counters by calling the mutation over and over.
- */
-async function countedToday(userId: string, id: string): Promise<boolean> {
-  const key = `usage:economic-archetype:${userId}:${id}:${new Date().toISOString().slice(0, 10)}`;
-  if (await globalCache.get(key)) return true;
-  await globalCache.set(key, true, { ttl: 86_400 });
-  return false;
-}
-
 /** An archetype as the API serves it: `id` is the row id, `key` the stable archetype id. */
 type CatalogArchetype = EconomicArchetype & {
   key: string;
@@ -89,10 +76,6 @@ async function ensureSeeded(db: PrismaClient) {
 }
 
 export const economicArchetypesPublicRouter = createTRPCRouter({
-  // ============================================================================
-  // PUBLIC ENDPOINTS
-  // ============================================================================
-
   /**
    * Get all archetypes with optional filters
    * Seeds an empty table from the built-in archetypes; falls back to them if the table
@@ -155,28 +138,6 @@ export const economicArchetypesPublicRouter = createTRPCRouter({
             hasMore: fallback.length > input.limit,
           },
         };
-      }
-    }),
-
-  /**
-   * Increment archetype usage count
-   * Called when user selects an archetype; accepts the row id or the archetype key. Signed in, once a day per
-   * player and archetype.
-   */
-  incrementArchetypeUsage: rateLimitedMutationProcedure
-    .input(z.object({ archetypeId: z.string().min(1).max(200) }))
-    .mutation(async ({ ctx, input }) => {
-      try {
-        if (await countedToday(ctx.user.id, input.archetypeId)) return { count: 0 };
-        const { count } = await ctx.db.economicArchetype.updateMany({
-          where: { OR: [{ id: input.archetypeId }, { key: input.archetypeId }] },
-          data: { usageCount: { increment: 1 } },
-        });
-        return { count };
-      } catch (error) {
-        console.error("Error incrementing archetype usage:", error);
-        // Don't throw error for usage tracking failures
-        return null;
       }
     }),
 });

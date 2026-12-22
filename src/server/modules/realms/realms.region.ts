@@ -1,5 +1,5 @@
 /**
- * Realm region pages (docs/history/specs/2026-10-05-realm-regions-design.md): what /r/[realm] shows — banner, key
+ * Realm region pages: what /r/[realm] shows — banner, key
  * stats and in-world date, factbook, rules, community links, officers, embassies, the realm poll, the latest
  * forum threads and happenings — and the staff checks every Manage action goes through.
  */
@@ -87,7 +87,7 @@ export async function requireRealmStaff(
   return realm;
 }
 
-/** A partner realm shown to everyone: not a draft or generating realm, which only its own staff see (AT-6). */
+/** A partner realm shown to everyone: not a draft or generating realm, which only its own staff see. */
 const PUBLISHED_PARTNER = { status: { notIn: [...UNPUBLISHED_REALM_STATUSES] } };
 
 type OverviewDb = Pick<
@@ -214,7 +214,7 @@ export async function getRealmOverview(db: OverviewDb, slug: string, viewer: Rea
   const partnerLooks =
     partnerIds.length > 0
       ? await db.realm.findMany({
-          // A partner that went back to draft is hidden from everyone but its own staff (AT-6).
+          // A partner that went back to draft is hidden from everyone but its own staff.
           where: { id: { in: partnerIds }, ...PUBLISHED_PARTNER },
           orderBy: { name: "asc" },
           select: { slug: true, name: true, bannerUrl: true, thumbnail: true },
@@ -356,7 +356,7 @@ export async function getRealmHappenings(
           where: {
             status: "active",
             openedAt: older ?? { not: null },
-            // As in the overview's embassies panel, a partner back in draft is hidden (AT-6).
+            // As in the overview's embassies panel, a partner back in draft is hidden.
             OR: [
               { fromRealmId: realm.id, toRealm: PUBLISHED_PARTNER },
               { toRealmId: realm.id, fromRealm: PUBLISHED_PARTNER },

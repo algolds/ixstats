@@ -3,13 +3,6 @@
 import React from "react";
 import { NavArrowLeft as ChevronLeft, NavArrowRight as ChevronRight } from "iconoir-react";
 import { Button } from "~/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { cn } from "~/lib/utils/cn";
 
 interface FacetTablePaginationProps {
@@ -17,9 +10,7 @@ interface FacetTablePaginationProps {
   totalPages: number;
   totalItems: number;
   pageSize: number;
-  pageSizeOptions?: number[];
   onPageChange: (page: number) => void;
-  onPageSizeChange?: (pageSize: number) => void;
   className?: string;
 }
 
@@ -28,13 +19,10 @@ export function FacetTablePagination({
   totalPages,
   totalItems,
   pageSize,
-  pageSizeOptions,
   onPageChange,
-  onPageSizeChange,
   className,
 }: FacetTablePaginationProps) {
-  const pageSizeLabelId = React.useId();
-  if (totalPages <= 1 && !pageSizeOptions) {
+  if (totalPages <= 1) {
     return null;
   }
 
@@ -66,7 +54,7 @@ export function FacetTablePagination({
         className
       )}
     >
-      {/* Results summary & Page size selector */}
+      {/* Results summary */}
       <div className="text-label-secondary flex flex-wrap items-center gap-3">
         <span className="tabular-nums">
           Showing <strong className="text-label font-semibold">{startItem}</strong> to{" "}
@@ -74,88 +62,64 @@ export function FacetTablePagination({
           <strong className="text-label font-semibold">{totalItems.toLocaleString()}</strong>{" "}
           results
         </span>
-
-        {pageSizeOptions && onPageSizeChange && (
-          <div className="border-separator flex items-center gap-2 border-l pl-2">
-            <span id={pageSizeLabelId}>Per page:</span>
-            <Select value={String(pageSize)} onValueChange={(val) => onPageSizeChange(Number(val))}>
-              <SelectTrigger
-                size="sm"
-                aria-labelledby={pageSizeLabelId}
-                className="w-16 tabular-nums"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {pageSizeOptions.map((opt) => (
-                  <SelectItem key={opt} value={String(opt)} className="tabular-nums">
-                    {opt}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
       </div>
 
       {/* Navigation Buttons */}
-      {totalPages > 1 && (
-        <div className="flex items-center gap-1 self-end sm:self-auto">
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-sm"
-            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-            disabled={currentPage === 1}
-            aria-label="Previous Page"
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
+      <div className="flex items-center gap-1 self-end sm:self-auto">
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-sm"
+          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+          disabled={currentPage === 1}
+          aria-label="Previous Page"
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
 
-          <div className="flex items-center gap-1">
-            {pages.map((p, idx) => {
-              const isCurrent = currentPage === p;
-              const prevPage = pages[idx - 1];
-              const showEllipsis = prevPage && p - prevPage > 1;
+        <div className="flex items-center gap-1">
+          {pages.map((p, idx) => {
+            const isCurrent = currentPage === p;
+            const prevPage = pages[idx - 1];
+            const showEllipsis = prevPage && p - prevPage > 1;
 
-              return (
-                <React.Fragment key={p}>
-                  {showEllipsis && (
-                    <span aria-hidden="true" className="text-label-tertiary px-1 select-none">
-                      …
-                    </span>
+            return (
+              <React.Fragment key={p}>
+                {showEllipsis && (
+                  <span aria-hidden="true" className="text-label-tertiary px-1 select-none">
+                    …
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant={isCurrent ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-current={isCurrent ? "page" : undefined}
+                  aria-label={`Page ${p}`}
+                  onClick={() => onPageChange(p)}
+                  className={cn(
+                    "min-w-(--control-height-sm) px-2 tabular-nums",
+                    !isCurrent && "text-label"
                   )}
-                  <Button
-                    type="button"
-                    variant={isCurrent ? "secondary" : "ghost"}
-                    size="sm"
-                    aria-current={isCurrent ? "page" : undefined}
-                    aria-label={`Page ${p}`}
-                    onClick={() => onPageChange(p)}
-                    className={cn(
-                      "min-w-(--control-height-sm) px-2 tabular-nums",
-                      !isCurrent && "text-label"
-                    )}
-                  >
-                    {p}
-                  </Button>
-                </React.Fragment>
-              );
-            })}
-          </div>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-sm"
-            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-            disabled={currentPage === totalPages}
-            aria-label="Next Page"
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
+                >
+                  {p}
+                </Button>
+              </React.Fragment>
+            );
+          })}
         </div>
-      )}
+
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-sm"
+          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+          disabled={currentPage === totalPages}
+          aria-label="Next Page"
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
+      </div>
     </nav>
   );
 }

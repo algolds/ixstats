@@ -5,14 +5,11 @@ export { getTerrainUpdateStatus, queueTerrainRebuild } from "./map-building-shar
 export {
   createNationShape,
   deleteNationShape,
-  inspectNationShapeDeletion,
-  type CreateNationShapeInput,
-  type NationDeletionPreview,
+  inspectNationShapeDeletion
 } from "./map-building-shapes";
 export { editRealmCoastline } from "./map-building-coastline";
-export { transformSelectedNations, type TransformAreaInput } from "./map-building-transform";
+export { transformSelectedNations } from "./map-building-transform";
 export { generateTerrainInArea } from "./map-building-terrain";
 export {
-  applyContinentPatch,
-  type ApplyContinentPatchInput,
+  applyContinentPatch
 } from "./map-building-continent";

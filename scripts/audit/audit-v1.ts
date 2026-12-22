@@ -1,18 +1,3 @@
-#!/usr/bin/env tsx
-/**
- * IxStats V1 Production Audit Script
- *
- * Comprehensive validation of:
- * - Database schema integrity
- * - API endpoint security
- * - Authentication flows
- * - User interactions
- * - Economic calculations
- * - External integrations
- * - Performance metrics
- */
-
-import { PrismaClient } from "@prisma/client";
 import { db } from "../../src/server/db";
 
 interface AuditResult {
@@ -49,10 +34,6 @@ function log(result: AuditResult) {
   if (result.status === "FAIL") failedTests++;
   if (result.status === "WARN") warnings++;
 }
-
-// ====================
-// DATABASE VALIDATION
-// ====================
 
 async function auditDatabase() {
   console.log("\n📊 DATABASE VALIDATION\n");
@@ -201,10 +182,6 @@ async function auditDatabase() {
   }
 }
 
-// ====================
-// API SECURITY AUDIT
-// ====================
-
 async function auditAPISecurity() {
   console.log("\n🔒 API SECURITY VALIDATION\n");
 
@@ -276,10 +253,6 @@ async function auditAPISecurity() {
     });
   }
 }
-
-// ====================
-// AUTHENTICATION FLOWS
-// ====================
 
 async function auditAuthentication() {
   console.log("\n🔑 AUTHENTICATION VALIDATION\n");
@@ -354,10 +327,6 @@ async function auditAuthentication() {
     message: "Clerk handles session management with JWT tokens",
   });
 }
-
-// ====================
-// ECONOMIC CALCULATIONS
-// ====================
 
 async function auditEconomicCalculations() {
   console.log("\n💰 ECONOMIC CALCULATION VALIDATION\n");
@@ -440,10 +409,6 @@ async function auditEconomicCalculations() {
   }
 }
 
-// ====================
-// EXTERNAL INTEGRATIONS
-// ====================
-
 async function auditExternalIntegrations() {
   console.log("\n🌐 EXTERNAL INTEGRATION VALIDATION\n");
 
@@ -465,7 +430,6 @@ async function auditExternalIntegrations() {
     message: discordWebhookUrl ? "Discord webhook configured" : "Discord webhook not configured",
   });
 
-  // Flag Service
   const flagServiceUrl = process.env.FLAG_SERVICE_URL;
   log({
     category: "External Integrations",
@@ -500,10 +464,6 @@ async function auditExternalIntegrations() {
     });
   }
 }
-
-// ====================
-// UI COMPONENT VALIDATION
-// ====================
 
 async function auditUIComponents() {
   console.log("\n🎨 UI COMPONENT VALIDATION\n");
@@ -551,10 +511,6 @@ async function auditUIComponents() {
     message: "100+ UI components available",
   });
 }
-
-// ====================
-// PERFORMANCE METRICS
-// ====================
 
 async function auditPerformance() {
   console.log("\n⚡ PERFORMANCE VALIDATION\n");
@@ -607,10 +563,6 @@ async function auditPerformance() {
   });
 }
 
-// ====================
-// MAIN EXECUTION
-// ====================
-
 async function runAudit() {
   console.log("╔════════════════════════════════════════╗");
   console.log("║  IxStats V1 Production Audit Script   ║");
@@ -649,7 +601,6 @@ async function runAudit() {
       );
     }
 
-    // Category breakdown
     const categories = [...new Set(results.map((r) => r.category))];
     console.log("Category Breakdown:");
     for (const category of categories) {

@@ -1,5 +1,5 @@
 /**
- * Email sender for notification delivery (SL-5): one POST to an HTTP email API in Resend's JSON
+ * Email sender for notification delivery: one POST to an HTTP email API in Resend's JSON
  * shape (`{ from, to, subject, text, html }` with a bearer key). No SDK dependency.
  */
 import type { EmailConfig } from "./config";

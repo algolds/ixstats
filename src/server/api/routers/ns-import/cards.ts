@@ -114,8 +114,6 @@ export const nsImportCardsRouter = createTRPCRouter({
       };
     }),
 
-  // ─── Self-serve flag-owner opt-out (user settings) ────────────────
-
   /**
    * User: List the NationStates-imported cards this user owns, grouped for
    * the self-serve takedown UI. Also returns the nations the user has

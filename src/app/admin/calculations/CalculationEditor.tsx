@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/calculations/CalculationEditor.tsx
 // Formula & Macro Simulation Engine Editor
 
 import { useState, useEffect } from "react";
@@ -35,7 +34,6 @@ export function CalculationEditor() {
   const [sandboxResult, setSandboxResult] = useState<CalculationResult | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
 
-  // Queries
   const { data: formulasData } = api.formulas.getAll.useQuery();
   const testFormulaMutation = api.formulas.testFormula.useMutation();
   const updateFormulaMutation = api.formulas.update.useMutation();

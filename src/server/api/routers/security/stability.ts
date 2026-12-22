@@ -8,25 +8,13 @@ import { TRPCError } from "@trpc/server";
 import { computeInternalStability } from "~/lib/statecraft/stability-store";
 import { hasCountryWriteAccess } from "~/server/shared/country-authorization";
 
-// ===========================
-// Input Validation Schemas
-// ===========================
-
-// ===========================
-// Security Router
-// ===========================
-
 export const securityStabilityRouter = createTRPCRouter({
-  // ===========================
-  // Internal Stability Endpoints
-  // ===========================
-
   // Crime and stability metrics are the owner's only: others get `metrics: null`.
   getInternalStability: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
       // The formula plus the stored row's event (issue/directive) deltas, computed without
-      // writing (MC-13); the stat-progression job and the issue path persist it.
+      // writing; the stat-progression job and the issue path persist it.
       const metrics = await computeInternalStability(ctx.db, input.countryId);
 
       if (!metrics) {

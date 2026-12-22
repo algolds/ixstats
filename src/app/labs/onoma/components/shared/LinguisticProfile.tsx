@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/LinguisticProfile.tsx
 // Onoma Custom Studio Workshop — Linguistic Profile Details Component
 
 import { Card } from "~/components/ui/card";

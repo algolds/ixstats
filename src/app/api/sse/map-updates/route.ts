@@ -68,7 +68,6 @@ export async function GET(request: Request) {
         safeEnqueue(`: keepalive\n\n`);
       }, KEEPALIVE_INTERVAL);
 
-      // Cleanup on close
       cleanup = () => {
         if (closed) return;
         closed = true;

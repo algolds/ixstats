@@ -38,7 +38,6 @@ interface DiplomaticScenarioFormDialogProps {
   formData: ScenarioFormData;
   setFormData: React.Dispatch<React.SetStateAction<ScenarioFormData>>;
   responseOptions: ChoiceFormData[];
-  setResponseOptions: (options: ChoiceFormData[]) => void;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   choiceFormData: ChoiceFormData;

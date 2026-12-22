@@ -59,7 +59,6 @@ export async function linkDiscordAccount(
   userId: string,
   clerkUserId: string
 ): Promise<{ success: boolean; discordUserId?: string; discordUsername?: string; error?: string }> {
-  // Extract Discord info from Clerk
   const discordInfo = await extractDiscordFromClerk(clerkUserId);
   if (!discordInfo) {
     return {

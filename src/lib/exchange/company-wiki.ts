@@ -18,12 +18,10 @@ import { wikiSourceLabel } from "~/lib/wiki-os/wiki-source-availability";
 import { companyView, type SectorKey } from "./companies";
 import {
   cleanWikiTextValue,
-  type CountryMatchCandidate,
   extractLogoFilename,
   matchHqCountry,
   matchSectorAndSubIndustry,
   parseCompanyWikiPage,
-  type ParsedCompanyWikiArticle,
   toCompanyWikiSlug,
 } from "./company-wiki-parser";
 import { assertExchangeOpen, type Db } from "./guards";
@@ -31,12 +29,10 @@ import type { SubIndustryKey } from "./taxonomy";
 
 export {
   cleanWikiTextValue,
-  type CountryMatchCandidate,
   extractLogoFilename,
   matchHqCountry,
   matchSectorAndSubIndustry,
   parseCompanyWikiPage,
-  type ParsedCompanyWikiArticle,
   toCompanyWikiSlug,
 };
 

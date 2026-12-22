@@ -17,7 +17,7 @@ interface DeliveryPreferences {
 }
 
 /**
- * Email and push delivery (SL-5). Each switch appears only when the server has that channel
+ * Email and push delivery. Each switch appears only when the server has that channel
  * configured (`notifications.getDeliveryChannels`). Email is opt-in and sends high and critical
  * notifications, or one daily digest; push goes to the browsers where it was turned on.
  */

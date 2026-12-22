@@ -378,10 +378,6 @@ export async function openForeignPolicyAction(db: PrismaClient, input: OpenForei
 }
 
 export const diplomaticPoliciesForeignPolicyRouter = createTRPCRouter({
-  // ============================================================
-  // Foreign Policy Actions (Phase 2)
-  // ============================================================
-
   // Get active foreign policies for a country (as initiator or target)
   getActiveForeignPolicies: publicProcedure
     .input(

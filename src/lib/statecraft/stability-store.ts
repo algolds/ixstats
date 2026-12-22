@@ -7,7 +7,7 @@
  * carried onto every new formula value. A legacy row without a snapshot keeps its stored values
  * once, then tracks the formula from there.
  *
- * Reads never write (MC-13): `security.getInternalStability` computes the current values on the
+ * Reads never write: `security.getInternalStability` computes the current values on the
  * fly (`computeInternalStability`). Rows are persisted when an event first moves one
  * (`ensureInternalStabilityMetrics`, which the event spine calls before a delta is applied) and
  * refreshed, or created for owned countries, by the stat-progression job

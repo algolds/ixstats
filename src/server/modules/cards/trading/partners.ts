@@ -174,7 +174,7 @@ function searchWhere(viewer: Party, text: string): Prisma.UserWhereInput {
   };
 }
 
-/** Whether a row matched on a name its owner shows: a hidden Discord tag (SL-4) matches nothing. */
+/** Whether a row matched on a name its owner shows: a hidden Discord tag matches nothing. */
 function matchesShown(row: SearchRow, needle: string, hidden: { discord: Set<string> }): boolean {
   const has = (value: string | null | undefined) => !!value?.toLowerCase().includes(needle);
   return (

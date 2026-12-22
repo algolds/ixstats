@@ -17,12 +17,12 @@ jest.mock("~/lib/cache", () => ({
   rateLimiter: { isEnabled: () => true, check: (...args: unknown[]) => mockCheck(...args) },
 }));
 jest.mock("~/server/db", () => ({ db: {}, isDatabaseReadOnly: false }));
-jest.mock("~/lib/wiki-os/adapters/ixstates/lore-card-generator", () => ({
+jest.mock("~/lib/cards/lore-card-generator", () => ({
   __esModule: true,
   wikiLoreCardGenerator: { fetchArticleAuthorInfoBatch: jest.fn() },
 }));
 
-import { wikiLoreCardGenerator } from "~/lib/wiki-os/adapters/ixstates/lore-card-generator";
+import { wikiLoreCardGenerator } from "~/lib/cards/lore-card-generator";
 import { appRouter } from "~/server/api/root";
 import { createCallerFactory } from "~/server/api/trpc";
 import { createMockPrisma, type MockPrismaProxy } from "~/tests/helpers/mock-db";

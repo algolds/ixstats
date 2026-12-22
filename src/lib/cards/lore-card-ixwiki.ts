@@ -1,5 +1,5 @@
 /**
- * lore-card-ixwiki.ts — IxWiki as the lore-card generator's source of article data (plan 418).
+ * lore-card-ixwiki.ts — IxWiki as the lore-card generator's source of article data.
  *
  * Every read is Postgres's: the page text and revision ledger (`wiki_articles`, `wiki_revisions`), the
  * render-derived links, categories and images (`wiki_links`, `wiki_category_members`,
@@ -46,10 +46,6 @@ const CARD_EXTRACT_CHARS = 2_000;
 const IMAGE_POOL_FACTOR = 3;
 const MAX_IMAGE_POOL = 50;
 
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
-
 /**
  * The public URL of each file (names as the wiki spells them, no "File:"): the one WikiOS holds for
  * the asset, else the one its name gives (the wiki's files are stored under their MD5 shard).
@@ -79,10 +75,6 @@ function firstIllustration(fileNames: readonly string[]): string | undefined {
     );
   });
 }
-
-// ---------------------------------------------------------------------------
-// Authors
-// ---------------------------------------------------------------------------
 
 interface AuthorFacts {
   earliest: EarlyRevision[];
@@ -190,10 +182,6 @@ function canonicalTitles(titles: readonly string[]): Map<string, string[]> {
   return byCanonical;
 }
 
-// ---------------------------------------------------------------------------
-// One article, in full
-// ---------------------------------------------------------------------------
-
 /** What a full card is made from, as Postgres holds it. */
 export interface IxwikiArticle {
   title: string;
@@ -271,10 +259,6 @@ export async function loadIxwikiArticle(title: string): Promise<IxwikiArticle | 
     authorInfo: buildCardAuthorInfo(entry.earliest, entry.contributors),
   };
 }
-
-// ---------------------------------------------------------------------------
-// Previews of many articles
-// ---------------------------------------------------------------------------
 
 /** The cheap facts of a page a discovery preview is scored on. */
 export interface IxwikiPreviewPage {
@@ -356,10 +340,6 @@ export async function loadIxwikiPreviews(titles: readonly string[]): Promise<Ixw
       };
     });
 }
-
-// ---------------------------------------------------------------------------
-// Lists of titles
-// ---------------------------------------------------------------------------
 
 /** The titles of a category's published articles (main namespace), in category order. */
 export function ixwikiCategoryTitles(category: string, limit: number): Promise<string[]> {

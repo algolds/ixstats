@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wiki/components/WikiLinkStatusSection.tsx
 // Wiki Link Status table & filtering overview.
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { useState, useMemo } from "react";

@@ -204,7 +204,7 @@ export async function withViewerPollVotes<T extends { poll?: { id: string } | nu
   );
 }
 
-/** Leaves out feed items whose title or text contains one of the viewer's muted words (SL-4). */
+/** Leaves out feed items whose title or text contains one of the viewer's muted words. */
 export function dropMutedItems<T extends { content?: { title?: string; description?: string } }>(
   items: T[],
   mutedWords: string[]

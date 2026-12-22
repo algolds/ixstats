@@ -1,5 +1,5 @@
 /**
- * Identity service (plan 188): the four focused passport queries, plus ribbons and the owner's
+ * Identity service: the four focused passport queries, plus ribbons and the owner's
  * passport settings. Each query resolves the handle itself so a passport tab loads only its own
  * data, and each honours the owner's privacy settings (identity.privacy.ts).
  */

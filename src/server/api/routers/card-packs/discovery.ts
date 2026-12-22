@@ -10,10 +10,6 @@ import { getAvailablePacks } from "~/lib/cards/pack-service";
  * Handles pack creation, purchasing, and opening mechanics
  */
 export const cardPacksDiscoveryRouter = createTRPCRouter({
-  // ============================================================
-  // PUBLIC ENDPOINTS
-  // ============================================================
-
   /**
    * Get all available packs for purchase
    * Admin-only endpoint

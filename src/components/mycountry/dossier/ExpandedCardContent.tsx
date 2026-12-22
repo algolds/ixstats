@@ -125,7 +125,6 @@ export const ExpandedCardContent = React.memo<ExpandedCardContentProps>(
           {/* Other Country Actions */}
           {!isOwnCountry && (
             <div className="space-y-4">
-              {/* Social */}
               <div className="space-y-2">
                 <p className="text-footnote text-label-secondary px-1 font-medium">Social</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -161,7 +160,6 @@ export const ExpandedCardContent = React.memo<ExpandedCardContentProps>(
                 </div>
               </div>
 
-              {/* Diplomacy */}
               <div className="space-y-2">
                 <p className="text-footnote text-label-secondary px-1 font-medium">Diplomacy</p>
                 <div className="flex flex-col gap-2">
@@ -266,7 +264,6 @@ export const ExpandedCardContent = React.memo<ExpandedCardContentProps>(
                 </div>
               </div>
 
-              {/* Quick Links */}
               <div className="space-y-2">
                 <p className="text-footnote text-label-secondary px-1 font-medium">Quick links</p>
                 <Button asChild variant="outline" size="lg" className={actionClass}>

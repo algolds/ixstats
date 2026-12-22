@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/sections/writing/types.ts
 // Onoma Lab — Writing System & Orthography Studio Type Definitions
 
 export interface Glyph {

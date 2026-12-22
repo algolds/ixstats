@@ -27,7 +27,7 @@ import { cn } from "~/lib/utils/cn";
 import { PageHeader, type PageHeaderProps } from "./PageHeader";
 
 /** Attribute that marks a page's own title as the one a `ShellPageHeader` replaces. */
-export const SHELL_PAGE_TITLE_ATTRIBUTE = "data-shell-page-title";
+const SHELL_PAGE_TITLE_ATTRIBUTE = "data-shell-page-title";
 
 /** Spread onto a page's own title element to hide it where the `ShellPageHeader` shows. */
 export const shellPageTitleProps = { [SHELL_PAGE_TITLE_ATTRIBUTE]: "" } as const;

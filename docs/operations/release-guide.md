@@ -3,11 +3,9 @@
 **For:** whoever releases IxStats to production (`ssh ixwiki`, root). **Last updated:** 2026-10-27.
 
 This is the one place to start a release. Part A is the procedure for **every** release. The one-off steps of
-**1.5 "Lobster Crosby"** (internal 1.5.0, public 1.0.0 Stable), which ran on production 2026-10-26/27, used to be
-Part B here; they now live in [release-1.5-lobster-crosby.md](../history/operations/release-1.5-lobster-crosby.md),
-with the deviations its production-copy rehearsal found. A release with its own one-off steps writes them the same way,
-as a runbook under `docs/history/operations/` that links to the owning runbooks. Part A absorbed the useful checks of the old deployment
-checklist (now [retired](../history/operations/deployment-checklist.md)); the production reference is
+**1.5 "Lobster Crosby"** (internal 1.5.0, public 1.0.0 Stable), which ran on production 2026-10-26/27, are
+in git (`git show 9503c02d1:docs/history/operations/release-1.5-lobster-crosby.md`). A release with its own one-off steps writes them the same way,
+as a runbook under `docs/history/operations/` that links to the owning runbooks. The production reference is
 [deployment.md](deployment.md).
 
 Branches: `rose-garden` (nightly) → `development` (stable-experimental) → `master` (production); see
@@ -31,8 +29,7 @@ Branches: `rose-garden` (nightly) → `development` (stable-experimental) → `m
 - [ ] **Schema changes:** list them with `git diff origin/master origin/development -- prisma/schema`. The deploy
       applies the additive part first (the additive step, A4 step 5), then the release's hand-written SQL, then
       `prisma db push`, which **stops** on anything that would drop data. Anything that drops a table or column, or adds
-      a unique constraint over existing data, needs a SQL file in the deploy script or a hand step in the release's own runbook (1.5's:
-      [release-1.5-lobster-crosby.md](../history/operations/release-1.5-lobster-crosby.md)).
+      a unique constraint over existing data, needs a SQL file in the deploy script or a hand step in the release's own runbook.
 - [ ] **See production's real schema state** before the window. Production may be well behind `master`. On the server,
       with the release checked out (A3) and the production env loaded
       (`set -a; source .env.production; source .env.production.local; set +a`):
@@ -44,8 +41,8 @@ Branches: `rose-garden` (nightly) → `development` (stable-experimental) → `m
       The dry run prints a `+` line for each change the deploy will apply before its SQL, and a `-` line, with the
       reason, for each change it leaves to the SQL and the push. Both commands only read.
 - [ ] **Rehearse the release on a restored copy of the production dump** when it carries hand SQL or data steps (1.5
-      did). Use the `ixstats_dryrun` recipe in
-      [deploy-mycountry-2026-10.md](../history/operations/deploy-mycountry-2026-10.md#7-stat-progression-dry-run-on-a-production-copy) to make
+      did). Use the `ixstats_dryrun` recipe
+      (`git show 9503c02d1:docs/history/operations/deploy-mycountry-2026-10.md`) to make
       the copy, then run the deploy's schema steps and the release's hand steps against it, in order, with
       `DATABASE_URL` pointing at `ixstats_dryrun` in that shell:
       1. `bun scripts/deployment/apply-additive-schema.ts --apply`;
@@ -138,7 +135,7 @@ tmux new -s deploy            # the deploy runs for many minutes, and without ix
       block the deploy ends by running `start-production.sh` in the foreground.
 - [ ] **Tracked config:** `next.config.js` and `postcss.config.js` are tracked, so A3's checkout and the deploy's
       `reset --hard` put the release's copies in place. A production-only edit to either is lost; check for one
-      before the checkout (the diff in [1.5's B2](../history/operations/release-1.5-lobster-crosby.md#b2-pre-window-checks-read-only-the-old-build-still-serving)).
+      before the checkout (the diff in 1.5's B2).
 - [ ] **Hand database steps** the release needs before the deploy (its own runbook) are done.
 
 ### A3. Promote to `master`
@@ -255,7 +252,7 @@ restarted at step 11; in the foreground it is stopped at step 12.
   changed (the additive step, some SQL files): fix the cause and run the deploy again; every step is idempotent. The
   backup of step 4 is the way back. The old server only keeps working if the SQL that ran changed nothing it reads; a
   release whose SQL converts such data stops the app before the deploy (as
-  [1.5 did](../history/operations/release-1.5-lobster-crosby.md#b3-the-window-the-app-stopped)).
+  1.5 did).
 - **Build or PM2 reload (steps 9–11), or `Ctrl+C`:** an exit trap moves `.next.prev` back to `.next`. A
   server still running keeps serving what it has loaded, but a module it loads for the first time comes from the
   release's `node_modules` (step 3). Never start a stopped server on this checkout: the old build would run on the
@@ -317,8 +314,6 @@ In a browser (console open):
 - [ ] The Vault store loads; a purchase shows the right price.
 - [ ] Whatever this release changed (see the promotion PRs).
 
-The September runbook's [smoke checks](../history/operations/deploy-rose-garden-2026-09.md#6-smoke-checks-browser) are a fuller list.
-
 ### A6. One-off scripts
 
 Run anything the release lists, **dry run first**, then `--apply` after reading the output. Scripts that open a
@@ -343,8 +338,7 @@ exits on any unknown name. Add new jobs one per cycle, edit `ecosystem.config.cj
 ecosystem file,
 `( cd /ixwiki/public/projects/ixstats && pm2 restart ecosystem.config.cjs --only ixstats-cron --update-env ) && pm2 save` (a restart by name keeps the environment PM2 stored, so the runner would not read the new list), read back the list it got,
 `pm2 jlist | jq -r '.[] | select(.name == "ixstats-cron") | .pm2_env.CRON_ENABLED_JOBS'`, and read its log. The job table is `src/server/cron/jobs.ts` (listed in
-[events.md](../reference/events.md#scheduled--batch-jobs)); the order to enable them is in the
-[September runbook, step 7](../history/operations/deploy-rose-garden-2026-09.md#7-turn-cron-jobs-on-one-per-cycle), ending with
+[events.md](../reference/events.md#scheduled--batch-jobs)); enable the read-only and cleanup jobs first, ending with
 `thinkpages-trending` → `achievements-evaluate` → `stat-progression`. Production runs
 `db-backup,log-retention,wiki-recentchanges,wiki-mirror,wiki-render-stale,forum-render-stale` (2026-10-27). After each change, check the job's last run in
 `/api/health` (`cron.<job>.lastStatus`) or `pm2 logs ixstats-cron`; a failed run also posts to the Discord webhook.
@@ -385,8 +379,7 @@ against the release's newer additive columns and tables, which it ignores; with 
 the old schema (the dump was taken before the release's SQL and push).
 
 **Code only, or restore?** Code only works when the release only added to the schema. A release that dropped, converted
-or rewrote data needs `--restore` (1.5 does: its SQL dropped and converted data, see
-[release-1.5-lobster-crosby.md](../history/operations/release-1.5-lobster-crosby.md)). Pick the dump from `backups/deploy-history.log`: each line is
+or rewrote data needs `--restore` (1.5 does: its SQL dropped and converted data). Pick the dump from `backups/deploy-history.log`: each line is
 the time, the commit that went live and the dump taken just before. A restore loses everything written since that dump.
 
 After a restore, spot-check it:
@@ -443,9 +436,7 @@ a nonce is present, so this only affects very old browsers).
 
 ## Part B — moved
 
-1.5's one-off steps are history now:
-[release-1.5-lobster-crosby.md](../history/operations/release-1.5-lobster-crosby.md). The anchors below keep old
-links working.
+1.5's one-off steps are in git history. The anchors below keep old links working.
 
 <a id="part-b--this-release-15-lobster-crosby-the-rose-garden-rc"></a>
 <a id="b1-before-deploy-day"></a>
@@ -454,9 +445,4 @@ links working.
 <a id="b4-right-after-the-deploy-in-order"></a>
 <a id="b5-ops-prerequisites-still-open"></a>
 
-- [B1. Before deploy day](../history/operations/release-1.5-lobster-crosby.md#b1-before-deploy-day)
-- [B2. Pre-window checks](../history/operations/release-1.5-lobster-crosby.md#b2-pre-window-checks-read-only-the-old-build-still-serving)
-- [B3. The window](../history/operations/release-1.5-lobster-crosby.md#b3-the-window-the-app-stopped)
-- [B4. Right after the deploy](../history/operations/release-1.5-lobster-crosby.md#b4-right-after-the-deploy-in-order)
-- [B5. Ops prerequisites](../history/operations/release-1.5-lobster-crosby.md#b5-ops-prerequisites-still-open) (the open ones are [above](#open-operations-items))
-- [B6. CSP](../history/operations/release-1.5-lobster-crosby.md#b6-csp-remove-the-nginx-override) (living: [above](#b6-csp-remove-the-nginx-override))
+Still open: [operations items](#open-operations-items) and [the CSP override](#b6-csp-remove-the-nginx-override).

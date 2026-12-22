@@ -1,4 +1,3 @@
-// scripts/cards/refund-lore-tokens.ts
 /**
  * One-off (cards refresh spec §2.2): refund every unused lore request token a player bought, at what they paid, and
  * withdraw the lore token items from the store. Tokens granted free get nothing, and old paid requests get no refund

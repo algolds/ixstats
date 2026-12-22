@@ -217,7 +217,6 @@ export function CanvasComposer({
           compactToolbar
           title="ThinkPages post"
           initialWikitext={seed}
-          restoreLocalDraft={false}
           onSave={NOOP}
           onCancel={NOOP}
           onSwitchToSource={NOOP}

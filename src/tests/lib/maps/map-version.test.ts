@@ -4,7 +4,7 @@
  * 32-bit integer, nothing a lenient number parse would let through); tile URLs name the realm (encoded), the map
  * version and the tile format, so a changed map or renderer is a new URL, and a source is re-pointed in place when the
  * URL moves; after a bump only the realm's stale-version queries are dropped; and the shared map surface resets its
- * style rather than carry one realm's or theme's layers into the next borrower.
+ * style rather than carry one realm's layers into the next borrower.
  * Folds: src/tests/lib/maps/decorative-tiles.test.ts, src/tests/lib/maps/stale-map-queries.test.ts,
  * src/tests/lib/maps/map-engine.test.ts
  */
@@ -173,7 +173,7 @@ describe("after a map version bump", () => {
 
 describe("the shared map surface", () => {
   type Engine = typeof import("~/lib/maps/map-engine");
-  type Borrow = { theme: "standard" | "dark"; warmKey?: string };
+  type Borrow = { warmKey?: string };
   let engine: Engine;
   let instances: FakeMapInstance[];
 
@@ -200,17 +200,8 @@ describe("the shared map surface", () => {
   }
 
   it.each<[string, Borrow, Borrow]>([
-    ["the theme changed", { theme: "standard" }, { theme: "dark" }],
-    [
-      "the map last showed another realm",
-      { theme: "standard", warmKey: "default" },
-      { theme: "standard", warmKey: "r_eurth" },
-    ],
-    [
-      "the map last showed a realm and the next one is not known yet",
-      { theme: "standard", warmKey: "default" },
-      { theme: "standard" },
-    ],
+    ["the map last showed another realm", { warmKey: "default" }, { warmKey: "r_eurth" }],
+    ["the map last showed a realm and the next one is not known yet", { warmKey: "default" }, {}],
   ])("puts the base style back when %s, and says so", async (_name, first, second) => {
     await borrow(first);
     const onReady = await borrow(second);

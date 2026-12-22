@@ -102,23 +102,6 @@ export function listRealmPresence(
   return roster.filter((e) => e.userId !== excludedKey && e.userId !== options.excludeUserId);
 }
 
-/** Finds editors other than `excludeUserId` who hold an active soft-lock (reshaping) on a nation or realm. */
-export function findReshapeLocks(
-  realmId: string,
-  options: { featureId?: string | null; countryId?: string | null; excludeUserId?: string; now?: number } = {}
-): EditorPresenceEntry[] {
-  const active = listRealmPresence(realmId, {
-    excludeUserId: options.excludeUserId,
-    now: options.now,
-  });
-  return active.filter((e) => {
-    if (!e.reshaping) return false;
-    if (options.featureId && e.featureId === options.featureId) return true;
-    if (options.countryId && e.countryId === options.countryId) return true;
-    return !options.featureId && !options.countryId;
-  });
-}
-
 /** Clears the in-memory presence store (for unit tests). */
 export function clearAllPresenceForTests(): void {
   byRealm.clear();

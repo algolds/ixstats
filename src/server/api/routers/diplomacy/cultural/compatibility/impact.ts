@@ -3,7 +3,6 @@ import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trp
 import { TRPCError } from "@trpc/server";
 import { clockForCountry } from "~/server/shared/realm-time";
 import { assertSameRealm } from "~/server/shared/same-realm-guard";
-import { DiplomaticChoiceTracker } from "~/lib/diplomacy/choice-tracker";
 import { assertCountryWriteAccess } from "~/server/shared/country-authorization";
 import { exchangeMetrics } from "~/lib/diplomacy/cultural-exchange-lifecycle";
 import { toMarkovState } from "~/lib/diplomacy/npc-observable-data";
@@ -22,7 +21,6 @@ export const diplomaticCulturalCompatibilityImpactRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      // Get exchange
       const exchange = await ctx.db.culturalExchange.findUnique({
         where: { id: input.exchangeId },
         include: {
@@ -143,35 +141,6 @@ export const diplomaticCulturalCompatibilityImpactRouter = createTRPCRouter({
           peopleTopeopleBonds: impact.longTermEffects.peopleTopeopleBonds,
           impactReasoning: JSON.stringify(impact.reasoning),
         },
-      });
-
-      // Track cultural exchange outcome (success or failure)
-      // Success: positive cultural impact, high satisfaction, positive diplomatic change
-      // Failure: negative impact or low satisfaction
-      const isSuccess =
-        outcome.culturalImpactChange > 0 &&
-        input.participantSatisfaction >= 60 &&
-        outcome.diplomaticChange >= 0;
-
-      await DiplomaticChoiceTracker.recordChoice({
-        countryId: exchange.hostCountryId,
-        type: isSuccess ? "cultural_exchange_success" : "cultural_exchange_failure",
-        targetCountry: mainParticipant.countryName,
-        targetCountryId: mainParticipant.countryId,
-        details: {
-          exchangeId: exchange.id,
-          exchangeType: exchange.type,
-          exchangeTitle: exchange.title,
-          responseChoice: input.responseChoice,
-          culturalImpactChange: outcome.culturalImpactChange,
-          diplomaticChange: outcome.diplomaticChange,
-          participantSatisfaction: input.participantSatisfaction,
-          publicPerception: input.publicPerception,
-          relationshipStateBefore: impact.currentState,
-          relationshipStateAfter: impact.newState,
-          stateChanged: impact.stateChanged,
-        },
-        ixTimeTimestamp: hostNow,
       });
 
       return {

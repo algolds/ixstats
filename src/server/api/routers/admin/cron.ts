@@ -1,8 +1,7 @@
-// src/server/api/routers/admin/cron.ts
 import { z } from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { invalidateConfigCache } from "~/lib/config-service";
-import { readConfigKeys, writeConfigKeys } from "./_config-kv";
+import { readConfigKeys, writeConfigKeys } from "~/server/shared/config-kv";
 
 const CRON_SCHEDULE_DEFAULTS: Record<string, string> = {
   cronSchedule_lorewardsScoring: "0 6 * * *",

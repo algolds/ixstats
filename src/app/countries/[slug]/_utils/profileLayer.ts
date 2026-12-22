@@ -39,8 +39,6 @@ function unpackInlineTemplates(text: string): string {
 export {
   toPublicDirectives,
   toPublicIssueOutcomes,
-  type IntentLike,
-  type IssueLike,
   type PublicDirective,
   type PublicIssueOutcome,
 } from "~/lib/country/public-record";

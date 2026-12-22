@@ -1,4 +1,3 @@
-// src/lib/cache/byte-bounded-cache.ts
 // In-memory LRU cache bounded by the total size of what it holds, not by the number of entries.
 // `Cache` (./cache.ts) counts entries: fine for small values, wrong for article views, whose size
 // ranges from 2 KB to a few MB.

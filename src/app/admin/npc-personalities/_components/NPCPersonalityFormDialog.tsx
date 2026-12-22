@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/npc-personalities/_components/NPCPersonalityFormDialog.tsx
 
 import {
   Dialog,

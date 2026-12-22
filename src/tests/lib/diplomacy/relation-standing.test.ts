@@ -1,5 +1,5 @@
 /**
- * Relationship standing (WP-DE: P1-20, P1-27): one band function on one 0-100 scale, which drift and every writer
+ * Relationship standing: one band function on one 0-100 scale, which drift and every writer
  * store in lower case; drift actually applies its half-point steps (plain rounding swallowed them above 50), a goal
  * only one side declared drifts at half rate, and "last contact" moves only when the strength does.
  */

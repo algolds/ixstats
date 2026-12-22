@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wiki/components/ManualLinkEditorSection.tsx
 // Manual wiki article link editor with live test preview.
 
 import { SegmentedControl } from "~/components/ui/segmented-control";

@@ -60,30 +60,11 @@ function CalcNode({ data, selected }: NodeProps) {
     diplomatic: "rgba(99, 102, 241, 0.03)",
   };
 
-  const glowColors: Record<string, string> = {
-    baseline: "",
-    settings: "",
-    storyteller: "",
-    popGrowth: "",
-    gdpGrowth: "",
-    rawGdpGrowth: "",
-    diminishingReturns: "",
-    tierCap: "",
-    progression: "",
-    directModifiers: "",
-    output: "",
-    vitality: "",
-    wellbeing: "",
-    efficiency: "",
-    diplomatic: "",
-  };
-
   return (
     <div
       className={cn(
         "bg-surface rounded-row duration-fast relative min-w-[210px] border p-4 text-left transition-[color,background-color,border-color,box-shadow,opacity,scale,translate]",
         borderColors[category] || "border-separator",
-        glowColors[category],
         selected ? "border-tint ring-tint/30 scale-105 ring-1" : ""
       )}
       style={{

@@ -103,12 +103,8 @@ export function useToolRail(
   const inDraft = !!draft;
   const selectedKind = selectionKindOf(state);
   const selectionKind = inDraft && selectedKind === "region" ? null : selectedKind;
-  // World Mode mounts InteriorMapBridge directly on the shared world map, so interior tools
-  // (regions, cities/POIs/peaks, rivers/lakes/routes, measure, lasso) work in both editors.
-  const hasInteriorCanvas = true;
   const hasNation =
     !inDraft &&
-    hasInteriorCanvas &&
     !state.toolsDisabled &&
     (!state.isWorldMode || Boolean(state.activeCountryId));
   const canBuild = Boolean(state.isWorldMode && worldBuilding?.canBuild);
@@ -120,7 +116,6 @@ export function useToolRail(
     canLabel: labels.canLabel,
     isPhone,
     isCountryEditor: !state.isWorldMode,
-    hasInteriorCanvas,
     canBuild,
     canEditCoastline,
     canRealmWater,
@@ -165,7 +160,6 @@ export function useToolRail(
       selectionKind,
       hasNation,
       !state.isWorldMode,
-      hasInteriorCanvas,
       canBuild
     );
     if (chosen && allowed.length > 0 && !allowed.some((v) => v.id === chosen)) return;
@@ -236,12 +230,6 @@ export function useToolRail(
     disabledHint: (slot: ToolSlotId) => {
       if (isPhone && slot !== "select" && slot !== "place") return "Use a larger screen to edit shapes";
       if (slot === "build") return "Requires map editor access";
-      if (!hasInteriorCanvas && (slot === "region" || slot === "water" || slot === "measure")) {
-        return "Open the nation editor to edit regions, water, and measurements";
-      }
-      if (!hasInteriorCanvas && slot === "place" && !labels.canLabel) {
-        return "Open the nation editor to place cities and points of interest";
-      }
       if (inDraft && (slot === "region" || slot === "place")) {
         return "Regions and places are edited on the live map, not in a draft";
       }
@@ -261,7 +249,6 @@ export function useToolRail(
         selectionKind,
         hasNation,
         !state.isWorldMode,
-        hasInteriorCanvas,
         canBuild
       );
       if (allowed.some((v) => v.id === lastVariant[slot])) return lastVariant[slot];
@@ -273,7 +260,6 @@ export function useToolRail(
         selectionKind,
         hasNation,
         !state.isWorldMode,
-        hasInteriorCanvas,
         canBuild
       ),
   };

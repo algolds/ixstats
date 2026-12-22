@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/glyphs/OnomaGlyph.tsx
 // Core React component for rendering Onoma Linguistic Glyphs & Composed Notations
 // Philosophy: Apple SF Symbols × IPA × Linguistic Notation × Scientific Precision
 

@@ -1,5 +1,4 @@
 "use client";
-// src/app/stashes/page.tsx
 // Stash manager — browse, organize, search, and annotate saved wiki pages, quotes, images, and forum threads.
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
@@ -477,7 +476,6 @@ export default function StashesPage() {
                         />
                       </div>
 
-                      {/* Loading State */}
                       {itemsQuery.isLoading && (
                         <div className="text-label-secondary flex flex-col items-center justify-center gap-2 py-16">
                           <Loader2 className="text-red h-6 w-6 animate-spin opacity-40" />

@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/SynthesisResultsGrid.tsx
 // Onoma Lab — Modular Synthesis Results Surface (Adaptive Card Grid & Pro Data Table with 50-Word Cutoff)
 
 import React, { useState, useMemo, useEffect, useRef } from "react";

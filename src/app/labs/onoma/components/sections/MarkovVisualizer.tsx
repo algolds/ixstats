@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/MarkovVisualizer.tsx
 // Onoma Lab — Interactive Markov Chain Probability visualizer using React Flow
 
 import React, { useEffect, useMemo, useCallback } from "react";

@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wikios-settings/EditingSection.tsx
 // The WikiOS editing switch: whether WikiOS takes edits (each copied on to classic MediaWiki) or stays read-only.
 
 import { useState } from "react";

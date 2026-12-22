@@ -88,7 +88,6 @@ function parseDailyEntries(wikitext: string, year: number): ParsedOOLEntry[] {
     // Use the month from the entry itself (more reliable than section header)
     const dateStr = `${year}-${String(monthIdx + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-    // Check for "None awarded"
     if (/Winner:\s*None\s*awarded/i.test(line)) {
       entries.push({
         date: dateStr,

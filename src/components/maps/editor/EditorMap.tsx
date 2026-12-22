@@ -7,7 +7,6 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Polygon, MultiPolygon, FeatureCollection } from "geojson";
 import type { EditorMode, EditorFeature } from "~/hooks/useMapEditor";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
-import type { MapTheme } from "~/lib/map-styles/registry";
 
 import { useMapLayers } from "./hooks/useMapLayers";
 import { useRegionDraw } from "./hooks/useRegionDraw";
@@ -42,7 +41,6 @@ interface EditorMapProps {
   countryGeometry: Polygon | MultiPolygon | null;
   countryCentroid: { lng: number; lat: number } | null;
   countryBbox: { minLng: number; minLat: number; maxLng: number; maxLat: number } | null;
-  countryColor?: string;
   features: EditorFeature[];
   mode: EditorMode;
   pendingCoordinates: [number, number] | null;
@@ -61,7 +59,6 @@ interface EditorMapProps {
   worldMapLayers?: MapLayerData[];
   editorVisibleLayers?: Set<string>;
   showGrid?: boolean;
-  onZoomChange?: (zoom: number) => void;
   routeWaypoints?: [number, number][];
   /** Updates the in-progress polyline (route waypoints, river path, or split line) from the drawing engine. */
   onPolylineChange?: (points: [number, number][]) => void;
@@ -73,12 +70,10 @@ interface EditorMapProps {
   layerVisibility?: Record<string, boolean>;
   /** Layer opacity state — controls opacity of lines, labels, etc. */
   layerOpacity?: Record<string, number>;
-  editingRouteId?: string | null;
   editingRouteVertices?: [number, number][];
   onRouteVerticesUpdate?: (vertices: [number, number][]) => void;
   onRouteEditCommit?: () => void;
   onRouteEditCancel?: () => void;
-  theme?: MapTheme;
   updatePointCoordinates?: (
     featureId: string,
     featureType: "city" | "poi" | "storyPin" | "mapLabel" | "peak",
@@ -111,7 +106,6 @@ interface EditorMapProps {
   setGuides?: React.Dispatch<
     React.SetStateAction<{ id: string; type: "h" | "v"; value: number }[]>
   >;
-  showGuides?: boolean;
   snapEnabled?: boolean;
   snapTolerance?: number;
   onMapReady?: (map: MapLibreMap | null) => void;
@@ -124,7 +118,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     countryGeometry,
     countryCentroid,
     countryBbox,
-    countryColor,
     features,
     mode,
     pendingCoordinates,
@@ -137,7 +130,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     worldMapLayers,
     editorVisibleLayers,
     showGrid,
-    onZoomChange,
     routeWaypoints,
     onPolylineChange,
     onPolylineApply,
@@ -148,7 +140,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     onRouteVerticesUpdate,
     onRouteEditCommit,
     onRouteEditCancel,
-    theme = "standard",
     updatePointCoordinates,
     isPickingLocation = false,
     onFeatureContextMenu,
@@ -168,7 +159,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     lassoTool = "freehand",
     guides = [],
     setGuides,
-    showGuides = true,
     snapEnabled = true,
     snapTolerance = 10,
     onMapReady,
@@ -200,14 +190,13 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     getMap: () => mapRef.current,
   }));
 
-  const gridZoomBucket = useZoomBucket(mapRef, isLoaded, onZoomChange);
+  const gridZoomBucket = useZoomBucket(mapRef, isLoaded);
 
   useMapLayers({
     map,
     isLoaded,
     countryGeometry,
     countryBbox,
-    countryColor,
     features,
     layerVisibility,
     layerOpacity,
@@ -216,7 +205,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     showGrid,
     gridZoomBucket,
     routeWaypoints: isInteriorLineMode(mode) ? undefined : routeWaypoints,
-    theme,
     gapFeatures,
     showGaps,
     emptyRegionsFeatures,
@@ -296,7 +284,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
     mapRef,
     isLoaded,
     setIsLoaded,
-    theme,
     countryBbox,
     countryCentroid,
     setPluginMap: setMap,
@@ -351,7 +338,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
         containerRef={viewportRef ?? containerRef}
         guides={guides}
         setGuides={setGuides}
-        showGuides={showGuides}
       />
 
       {isLoaded && <EditorZoomControls map={map} className="absolute top-8 right-3 z-20" />}

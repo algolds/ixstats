@@ -1,4 +1,3 @@
-// src/server/api/routers/admin/system.ts
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
@@ -14,7 +13,7 @@ import { withJobLock } from "~/lib/system/job-lock";
 import { runStatProgression, type StatProgressionResult } from "~/server/cron/stat-progression";
 import { ActivityHooks } from "~/lib/activity/hooks";
 import type { SystemStatus } from "~/types/ixstats";
-import { readConfigKeys, writeConfigKeys } from "./_config-kv";
+import { readConfigKeys, writeConfigKeys } from "~/server/shared/config-kv";
 
 export const adminSystemRouter = createTRPCRouter({
   // Get global platform statistics
@@ -46,7 +45,6 @@ export const adminSystemRouter = createTRPCRouter({
     }
   }),
 
-  // Get system status
   getSystemStatus: adminProcedure.query(async ({ ctx }) => {
     try {
       const [countryCount, activeStorytellerEffects, lastCalculation] = await Promise.all([
@@ -274,7 +272,6 @@ export const adminSystemRouter = createTRPCRouter({
       }
     }),
 
-  // Get calculation logs
   getCalculationLogs: adminProcedure
     .input(
       z
@@ -324,10 +321,8 @@ export const adminSystemRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const currentEpoch = IxTime.getInGameEpoch();
-      const _currentIxTime = IxTime.getCurrentIxTime();
 
       // Calculate the time difference
-      const _timeDifference = input.targetEpoch - currentEpoch;
       const yearsDifference = IxTime.getYearsElapsed(currentEpoch, input.targetEpoch);
 
       // Move Ixnay's nations' baseline dates to the new epoch: the bot clock is Ixnay's, and every other realm's
@@ -340,7 +335,6 @@ export const adminSystemRouter = createTRPCRouter({
         },
       });
 
-      // Set the bot time override to the new epoch
       const botResult = await IxTime.setBotTimeOverride(input.targetEpoch);
 
       // Log the epoch sync

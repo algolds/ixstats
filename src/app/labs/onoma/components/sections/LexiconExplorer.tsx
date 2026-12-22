@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/LexiconExplorer.tsx
 // Onoma Lab — Lexicon Analytics & Health Dashboard
 
 import React, { useMemo } from "react";

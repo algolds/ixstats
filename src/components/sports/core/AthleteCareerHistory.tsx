@@ -13,7 +13,7 @@ import { Trophy } from "iconoir-react";
 import { api } from "~/trpc/react";
 import { Skeleton } from "~/components/ui/skeleton";
 
-/** Compact season-by-season career log shown in the athlete focus view (plan 321 Step 3). */
+/** Compact season-by-season career log shown in the athlete focus view. */
 export function AthleteCareerHistory({ athleteId }: { athleteId: string }) {
   const { data, isLoading } = api.sports.getAthleteCareerHistory.useQuery({ athleteId });
 

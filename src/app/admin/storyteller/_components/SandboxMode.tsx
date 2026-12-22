@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/storyteller/_components/SandboxMode.tsx
 // Simulate world events without applying them to the database
 
 import { useState } from "react";

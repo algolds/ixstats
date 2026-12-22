@@ -25,7 +25,6 @@ interface AuditIssue {
 const BASE_PATH = process.env.BASE_PATH || process.env.NEXT_PUBLIC_BASE_PATH || "";
 const issues: AuditIssue[] = [];
 
-// Patterns to check
 const patterns = {
   // BAD: Hardcoded window.location.href without createAbsoluteUrl
   windowLocationHardcoded: /window\.location\.href\s*=\s*[`"']\/(?!http|\/)/g,
@@ -49,14 +48,11 @@ const patterns = {
   flagPublicUrl: /\/flags\//g,
   publicFlagsPath: /public\/flags\//g,
 
-  // Asset paths
   publicAssetPath: /[`"']\/(?:images|fonts|icons|videos)\//g,
 
-  // API routes
   apiRoutePath: /[`"']\/api\//g,
 };
 
-// Files to check
 const filesToCheck = [
   "src/**/*.ts",
   "src/**/*.tsx",
@@ -130,7 +126,6 @@ async function auditFile(filePath: string): Promise<void> {
       }
     }
 
-    // Check public asset paths
     if (patterns.publicAssetPath.test(line) && !line.includes("createAssetUrl")) {
       if (line.includes("src=") || line.includes("href=")) {
         issues.push({

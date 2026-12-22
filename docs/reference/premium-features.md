@@ -449,7 +449,6 @@ IxStats follows a **generous freemium model**:
 - [Intelligence System Documentation](../systems/defense.md#intelligence)
 - [API Catalog](./api-complete.md)
 - [Rate Limiting Guide](../operations/rate-limiting.md)
-- [User Profile Utils](../history/reference/user-profile-utils.md)
 
 ---
 

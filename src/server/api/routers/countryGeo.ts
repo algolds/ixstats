@@ -10,7 +10,6 @@ import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import {
   getTerrainAtPoint,
   getCountryGeoBundle,
-  upsertCity,
   upsertSubdivision,
   updateGeoRollupMode,
   rebaseNationalFromGeography,
@@ -19,8 +18,6 @@ import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
 import { nationLogContext, withMapChange } from "~/server/modules/maps/map-change-log";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
-import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
-
 const GEO_CACHE_KEYS = [
   "geoCore.getCountryFeatures",
   "geoCore.getMapBundleMarkers",
@@ -78,80 +75,6 @@ export const countryGeoRouter = createTRPCRouter({
       const { elevationMin, elevationMax, zoneId, zoneName, color } = result.elevationZone;
       const midpoint = Math.round((elevationMin + elevationMax) / 2);
       return { zoneId, zoneName, elevationMin, elevationMax, color, midpoint };
-    }),
-
-  /**
-   * Create or update a City.
-   */
-  upsertCity: standardMutationCountryOwnerProcedure
-    .input(
-      z.object({
-        countryId: z.string(),
-        id: z.string().optional(),
-        name: z.string().min(1).max(100),
-        type: z.string().default("city"),
-        coordinates: z.tuple([z.number(), z.number()]).optional(),
-        population: z.number().int().min(0).nullish(),
-        isNationalCapital: z.boolean().nullish(),
-        isSubdivisionCapital: z.boolean().nullish(),
-        subdivisionId: z.string().nullish(),
-        wikiPageTitle: z.string().max(200).nullish(),
-        wikiSource: wikiSourceSchema.nullish(),
-        elevation: z.number().int().min(-500).max(9000).nullish(),
-        foundedYear: z.number().int().nullish(),
-        gdpContribution: z.number().min(0).nullish(),
-        economyOutput: z.number().min(0).nullish(),
-        specialization: z.string().max(100).nullish(),
-        infrastructureLevel: z.number().int().min(0).max(10).nullish(),
-        mayorName: z.string().max(100).nullish(),
-        isPort: z.boolean().nullish(),
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      assertOwnCountry(ctx, input.countryId);
-      if (input.id) {
-        const existing = await ctx.db.city.findFirst({
-          where: { id: input.id, countryId: input.countryId },
-          select: { id: true, editableByOwner: true },
-        });
-        if (ctx.country) {
-          assertOwnerMayEdit(ctx, existing, "city");
-        } else if (!existing) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "City not found for this country" });
-        }
-      }
-      const userId = submitterId(ctx);
-      const { realmId } = await nationLogContext(ctx.db, input.countryId);
-      const { result: city } = await withMapChange(
-        ctx.db,
-        {
-          realmId,
-          userId,
-          countryId: input.countryId,
-          kind: "city",
-          summary: input.id ? `Edited city ${input.name}` : `Added city ${input.name}`,
-        },
-        input.id ? [{ table: "City", id: input.id }] : [],
-        async () => {
-          const saved = await upsertCity(ctx.db, input.countryId, {
-            ...input,
-            submittedBy: userId,
-          });
-          return {
-            result: saved,
-            created: input.id ? [] : [{ table: "City", id: saved.id }],
-          };
-        }
-      );
-
-      await syncMeasuredFactsToCountry(ctx.db, input.countryId).catch(() => undefined);
-      await invalidateCache(GEO_CACHE_KEYS);
-      if (input.isNationalCapital || city.isNationalCapital) {
-        await invalidateCache(["geoCore.getCapitalCities"]);
-      }
-      broadcastMapUpdate("city", input.countryId);
-
-      return city;
     }),
 
   /**

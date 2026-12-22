@@ -208,10 +208,6 @@ describe("admin consoles", () => {
         }),
     ],
     [
-      "a world issues list above its cap",
-      () => engine(ctxAs(db, null)).getRecentWorldIssues({ limit: 37 }),
-    ],
-    [
       "a personality trait outside 0 to 100",
       () =>
         personalities(ctxAs(db, "admin")).createPersonality({

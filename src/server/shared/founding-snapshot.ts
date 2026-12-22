@@ -72,7 +72,6 @@ export const FOUNDING_MAX_GDP_GROWTH = 0.15;
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-// ---------------------------------------------------------------------------------------------
 // Input and output
 
 /** The foundation (Ixnay benchmark nation) columns a founding reads. */
@@ -140,7 +139,6 @@ export interface FoundingSnapshot {
   summary: FoundingSummary;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Archetype parsing
 
 export interface TaxProfile {
@@ -199,7 +197,6 @@ function archetypeRecord<T extends object>(raw: string | null | undefined): Part
     : {};
 }
 
-// ---------------------------------------------------------------------------------------------
 // Tax revenue model
 
 /**
@@ -289,7 +286,6 @@ function buildTaxSystem(name: string, profile: TaxProfile, taxAuthority: string)
   };
 }
 
-// ---------------------------------------------------------------------------------------------
 // Wealth-band defaults
 
 interface WealthDefaults {
@@ -454,7 +450,6 @@ export function economyBuilderTier(
 /** Average annual income for a GDP per capita (the rule `createCountry` has always used). */
 export const averageIncomeFor = (gdpPerCapita: number) => gdpPerCapita * 0.8;
 
-// ---------------------------------------------------------------------------------------------
 // Country numbers
 
 type Getter = (e: EconInputs, taxRate: number | undefined) => number | undefined;
@@ -607,7 +602,6 @@ function buildCountryNumbers(
   ]) as Record<NumberKey, number>;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Distributions
 
 /** Scales values to sum to 100, rounded to 2 decimals; the rounding remainder goes to the largest. */
@@ -628,7 +622,6 @@ function normaliseRecord<K extends string>(record: Record<K, number>): Record<K,
   return Object.fromEntries(keys.map((k, i) => [k, values[i]])) as Record<K, number>;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Sectors
 
 type SectorCategory = "Primary" | "Secondary" | "Tertiary";
@@ -892,7 +885,6 @@ function laborSectorDistribution(sectors: GeneratedSector[]): Record<LaborSector
   return normaliseRecord(weights);
 }
 
-// ---------------------------------------------------------------------------------------------
 // Government
 
 /** A plausible government form for a component set, for foundings that name no form. */
@@ -1009,7 +1001,6 @@ function buildGovernmentStructure(
   };
 }
 
-// ---------------------------------------------------------------------------------------------
 // Economy builder state
 
 function buildEconomyBuilderState(args: {
@@ -1127,7 +1118,6 @@ function reconcileEconomyBuilderState(
   return next;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Summary figures
 
 /** Plain label for a budget balance in percent of GDP. */
@@ -1274,7 +1264,6 @@ export function foundingExpectedGrowth(
   return round2((stats.currentTotalGdp / start - 1) * 100);
 }
 
-// ---------------------------------------------------------------------------------------------
 // Snapshot
 
 /** Population and GDP per capita: exact figure, then band, then foundation, then default. */

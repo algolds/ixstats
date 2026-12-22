@@ -4,7 +4,7 @@
  * In production the Socket.IO server runs in ws-backend.mjs, so the Next.js process has no
  * local server. When no local server exists, routers publish each event to Redis; the process
  * hosting Socket.IO subscribes and re-emits it through broadcastMessage, which only targets
- * conversation/group rooms (plan 333). Realm board events (`board:*`, see lib/thinkpages-forum/board-live) travel the
+ * conversation/group rooms. Realm board events (`board:*`, see lib/thinkpages-forum/board-live) travel the
  * same channel and re-emit through broadcastBoard, and room evictions (`room:evict`: a user left, declined or was
  * removed) through evictFromRoom.
  */

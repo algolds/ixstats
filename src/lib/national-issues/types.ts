@@ -72,12 +72,10 @@ export interface CountrySnapshot {
   civilServiceCapacity: number;
   consumedStaff: number;
 
-  // IxTime
   currentIxTime: number;
   currentIxYear: number;
   currentIxMonth: number;
 
-  // Active policies & settings
   activePoliciesList: string[];
   policySettings: Record<string, Record<string, number>>;
   activeIntents: string[];

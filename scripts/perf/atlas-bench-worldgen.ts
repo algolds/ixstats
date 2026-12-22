@@ -39,7 +39,7 @@ import {
 /** Flag of the child-process mode (`atlas-bench.ts --worldgen-run direct|runner`). */
 export const WORLDGEN_RUN_FLAG = "--worldgen-run";
 
-/** Spec targets at 66,626 cells (docs/history/specs/2026-10-11-atlas-release-a-world-creation-design.md). */
+/** Spec targets at 66,626 cells. */
 const FIRST_LIMIT_MS = 1000;
 const REROLL_LIMIT_MS = 900;
 /** The restart targets by the stage a change reaches (the spec's, with the output raised from 150 ms by ruling). */
@@ -127,8 +127,6 @@ function timed<T>(work: () => T): { result: T; ms: number } {
   const result = work();
   return { result, ms: performance.now() - startedAt };
 }
-
-// --- Measuring (child processes) -----------------------------------------------------------------------------
 
 /**
  * `generateWorldStaged` through one stage cache and mesh cache, as the worker holds them, warm: each stage's five
@@ -267,8 +265,6 @@ export function printWorldgenRun(mode: string): void {
   if (run === null) throw new Error(`unknown world generator run: ${mode}`);
   process.stdout.write(`${RESULT_MARKER}${JSON.stringify(run)}\n`);
 }
-
-// --- The table ------------------------------------------------------------------------------------------------
 
 /** The two gated full-run lines; a missing run (the child failed) fails both. */
 export function directTargets(run: DirectRun | null): TargetResult[] {

@@ -22,13 +22,11 @@ The help center at `/help` renders Markdown articles from `src/content/help/<fol
 | Article route | `[category]/[slug]/page.tsx`                                          | Title metadata from frontmatter, `DocumentPage`                                     |
 | Layout        | `src/components/documents/DocumentPage.tsx` + `DocumentLayout.tsx`    | Markdown rendering and page chrome                                                  |
 | Conventions   | `src/lib/markdown-document.ts`                                        | Frontmatter, heading ids, callouts                                                  |
-| Tests         | `src/tests/content/help-center.test.ts`, `markdown-documents.test.ts` | Registry, links, anchors, rendering                                                 |
 
 ## Adding or changing an article
 
 1. Write `src/content/help/<folder>/<slug>.md` with frontmatter `title`, `description`, `badge` (the section title) and optional `prevHref`/`prevLabel`/`nextHref`/`nextLabel`. Don't quote frontmatter values.
 2. Add it to `helpSections` in `_lib/help-sections.ts` with the same title.
-3. Link only to real routes and articles; the tests check every link.
-4. Run `bunx jest src/tests/content`.
+3. Link only to real routes and articles. No test checks the links, so follow them in the app.
 
 To retire an article: delete it, remove its registry entry, and fix links.

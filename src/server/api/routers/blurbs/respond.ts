@@ -23,10 +23,6 @@ import {
 } from "./_shared";
 
 export const blurbsRespondRouter = createTRPCRouter({
-  // ---------------------------------------------------------------------------
-  // Protected endpoints (authenticated users)
-  // ---------------------------------------------------------------------------
-
   /** All of the current user's blurb responses. */
   getMyBlurbs: protectedProcedure
     .input(
@@ -109,7 +105,6 @@ export const blurbsRespondRouter = createTRPCRouter({
       if (!prompt || prompt.status !== "ACTIVE")
         throw new TRPCError({ code: "BAD_REQUEST", message: "Prompt is not active" });
 
-      // Check for existing response
       const existing = await db.blurbResponse.findUnique({
         where: {
           promptId_userId: {
@@ -186,10 +181,6 @@ export const blurbsRespondRouter = createTRPCRouter({
       });
     }),
 });
-
-// ---------------------------------------------------------------------------
-// ThinkPages cross-posting helper
-// ---------------------------------------------------------------------------
 
 async function crossPostToThinkPages(
   authId: string,

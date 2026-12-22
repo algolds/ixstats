@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/CategoryDomainSection.tsx
 // Unified declarative domain section powered by domain-taxonomies.ts and horizontal Synthesis Surface
 
 import React, { useState, useEffect } from "react";

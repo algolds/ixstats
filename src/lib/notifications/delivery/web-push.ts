@@ -1,5 +1,5 @@
 /**
- * Web Push sender (SL-5) built on node:crypto, with no dependency:
+ * Web Push sender built on node:crypto, with no dependency:
  *
  * - VAPID authentication (RFC 8292): an ES256 JWT for the push service's origin, sent as
  *   `Authorization: vapid t=<jwt>, k=<public key>`.

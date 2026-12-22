@@ -1,4 +1,3 @@
-// src/lib/onoma/perplexity.ts
 // Onoma Lab — Phonotactic Perplexity Scorer (Phase 5).
 // A character n-gram language model that scores how "natural"/pronounceable a
 // name is relative to a training set. Pure TS, no ML dependency — it reuses the

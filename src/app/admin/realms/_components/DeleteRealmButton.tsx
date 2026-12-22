@@ -18,7 +18,7 @@ import {
 } from "~/components/ui/alert-dialog";
 
 /**
- * Delete a realm created by mistake (AT-8). Only an empty realm can go: one with nations is archived instead,
+ * Delete a realm created by mistake. Only an empty realm can go: one with nations is archived instead,
  * since deleting never releases or moves a nation. Confirmed by typing the realm's slug.
  */
 export function DeleteRealmButton({

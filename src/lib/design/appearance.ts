@@ -121,8 +121,6 @@ function initAppearanceFromStorage(
   });
 }
 
-/* ─── Navigation shell ───────────────────────────────────────────────────────────────────────── */
-
 /** Storage key for the AppSidebar's collapsed state; `use-sidebar-collapsed.ts` reads and writes it. */
 export const NAV_STORAGE_KEYS = {
   /** "true" when the AppSidebar is collapsed to icons. */
@@ -156,8 +154,6 @@ export function readNavPreferences(keys: NavStorageKeys): NavPreferences {
   }
   return { sidebarCollapsed: stored === "true" };
 }
-
-/* ─── WikiOS media mode ─────────────────────────────────────────────────────────────────────── */
 
 /**
  * The localStorage key of the reader's WikiOS media mode ("auto" | "plinth"), owned by

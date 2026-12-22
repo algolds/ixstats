@@ -238,10 +238,8 @@ export class MarkovDiplomacyEngine {
     // Normalize trade volume to 0-1 scale (assuming $10M is high trade)
     const tradeIntensity = Math.min(1, economic.tradeVolume / 10000000);
 
-    // Trade growth impact
     const growthImpact = Math.max(-0.5, Math.min(0.5, economic.tradeGrowth / 20));
 
-    // Treaty bonus
     const treatyBonus = economic.hasTradeTreaty ? 0.3 : 0;
 
     // Economic tier similarity (similar economies cooperate better)
@@ -271,7 +269,6 @@ export class MarkovDiplomacyEngine {
     const { cultural } = context;
     const stateChange = STATE_RANK[toState] - STATE_RANK[fromState];
 
-    // Exchange level impact
     const exchangeLevelValues = { none: 0, low: 0.2, medium: 0.5, high: 0.8 };
     const exchangeImpact = exchangeLevelValues[cultural.culturalExchangeLevel];
 
@@ -306,7 +303,6 @@ export class MarkovDiplomacyEngine {
     const { geographic } = context;
     const stateChange = STATE_RANK[toState] - STATE_RANK[fromState];
 
-    // Proximity scoring
     let proximityScore = 0;
     if (geographic.adjacency) proximityScore += 0.8;
     else if (geographic.sameRegion) proximityScore += 0.5;

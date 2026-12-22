@@ -2,7 +2,7 @@
 // `jest` is deliberately NOT imported from "@jest/globals" for the mocks: the hoisted jest.mock() factories rely on the
 // ambient global.
 /**
- * The principal a router acts for is `ctx.auth.userId`, never an id in the input. Messaging (Plan 148): reads,
+ * The principal a router acts for is `ctx.auth.userId`, never an id in the input. Messaging: reads,
  * sends, edits, deletes, reactions and read receipts are the caller's own, and a non-participant is refused. Vault
  * and notification reads take the caller from the context (an anonymous caller's spoofed userId reads nothing).
  * `achievements.unlock` is admin-only, for anyone including oneself. `users.getUserWithRole` returns a role level

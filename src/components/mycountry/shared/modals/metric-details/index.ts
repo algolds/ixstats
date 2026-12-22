@@ -1,4 +1,3 @@
-// Types
 export * from "./types";
 
 // Base modal

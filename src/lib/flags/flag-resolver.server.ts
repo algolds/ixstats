@@ -108,7 +108,6 @@ export class ServerFlagResolver implements FlagResolver {
       };
     }
 
-    // Execute resolution and cache
     const resolutionPromise = this.executeResolution(countryName, normalized, policy);
     this.inFlight.set(cacheKey, resolutionPromise);
 

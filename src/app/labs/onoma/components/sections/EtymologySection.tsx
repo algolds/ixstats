@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/EtymologySection.tsx
 // Onoma Lab — Etymology Web Section
 
 import { useState, useMemo } from "react";
@@ -40,7 +39,6 @@ export default function EtymologySection() {
   const notify = useNotify();
   const utils = api.useUtils();
 
-  // Selected root state
   const [selectedRootId, setSelectedRootId] = useState<string | null>(null);
 
   // Form states: New Root
@@ -58,7 +56,6 @@ export default function EtymologySection() {
   const [newDerivMorpheme, setNewDerivMorpheme] = useState("");
   const [newDerivNotes, setNewDerivNotes] = useState("");
 
-  // Queries
   const { data: roots, isLoading: rootsLoading } = api.onoma.listRoots.useQuery();
   const { data: derivData, isLoading: derivLoading } = api.onoma.getDerivations.useQuery(
     { rootId: selectedRootId || "" },

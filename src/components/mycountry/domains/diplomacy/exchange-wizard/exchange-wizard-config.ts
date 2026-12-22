@@ -128,7 +128,6 @@ export const WIZARD_EXCHANGE_TYPES = {
 
 export type WizardExchangeType = keyof typeof WIZARD_EXCHANGE_TYPES;
 
-// Common objectives
 export const COMMON_OBJECTIVES = [
   "Strengthen cultural understanding",
   "Promote artistic collaboration",

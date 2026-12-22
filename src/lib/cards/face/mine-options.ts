@@ -1,4 +1,3 @@
-// src/lib/cards/face/mine-options.ts
 /** Mine's sorts (spec §2.3 Mine), shared by the server query and the sort menu. */
 export const MINE_SORTS = ["acquired", "rarity", "value", "title", "level"] as const;
 export type MineSort = (typeof MINE_SORTS)[number];

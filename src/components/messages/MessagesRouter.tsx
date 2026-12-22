@@ -104,7 +104,7 @@ function MessagesRouterInner() {
   );
 
   // "conversations" shows the server's total unread (inbox); "requests" the pending message
-  // requests (SL-4), which count nowhere else.
+  // requests, which count nowhere else.
   const unreadCounts: Record<MessageFolder, number> = {
     conversations: folderCounts?.inbox ?? 0,
     requests: folderCounts?.requests ?? 0,

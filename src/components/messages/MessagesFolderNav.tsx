@@ -1,6 +1,4 @@
 "use client";
-
-import React from "react";
 import { Settings, SoundHigh, ChatBubble, User, Mail, Archive } from "iconoir-react";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -13,7 +11,6 @@ import {
   PopoverDescription,
 } from "~/components/ui/popover";
 import { Switch } from "~/components/ui/switch";
-import { folderFromPath } from "~/lib/messages/deep-links";
 import type { MessageFolder, MessageFolderConfig } from "~/types/messages";
 
 export interface MessagesSettings {
@@ -45,10 +42,6 @@ export const MESSAGE_FOLDERS: MessageFolderConfig[] = [
       "Messages from people outside your direct-message audience wait here until you accept them.",
   },
 ];
-
-export function getFolderFromPathname(pathname?: string): MessageFolder {
-  return folderFromPath(pathname);
-}
 
 interface MessagesFolderNavProps {
   activeFolder?: MessageFolder;

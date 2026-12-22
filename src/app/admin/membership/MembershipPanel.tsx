@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/membership/MembershipPanel.tsx
 // Membership Tier Management Panel with Facet design tokens
 
 import { useState } from "react";

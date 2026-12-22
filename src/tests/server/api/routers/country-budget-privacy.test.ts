@@ -364,8 +364,6 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// ─── Government structure ───────────────────────────────────────────────────
-
 describe.each([
   [
     "government.getByCountryId",
@@ -461,8 +459,6 @@ describe.each(OWNER_ONLY)("%s", (_name, call, guarded) => {
   });
 });
 
-// ─── Dashboard and economic record ──────────────────────────────────────────
-
 describe("mycountry.getCountryDashboard", () => {
   const read = (ctx: never) => mycountry(ctx).getCountryDashboard({ countryId: COUNTRY });
 
@@ -512,8 +508,6 @@ describe("redactEconomicBudget (countries.getByIdWithEconomicData for visitors)"
   });
 });
 
-// ─── Canon feed ─────────────────────────────────────────────────────────────
-
 describe("mycountry.getCanonFeed", () => {
   const feed = async (ctx: never) =>
     ((await mycountry(ctx).getCanonFeed({ countryId: COUNTRY })) as Array<{ id: string }>)
@@ -552,8 +546,6 @@ describe("isBudgetLedgerRow", () => {
     expect(isBudgetLedgerRow(row)).toBe(expected);
   });
 });
-
-// ─── Military and embassies ─────────────────────────────────────────────────
 
 describe("security.getMilitaryBranches", () => {
   const read = (ctx: never) => military(ctx).getMilitaryBranches({ countryId: COUNTRY });
@@ -635,13 +627,11 @@ describe("diplomaticEmbassies.getEmbassies", () => {
   });
 });
 
-// ─── Transport ──────────────────────────────────────────────────────────────
-
 describe("transport.getNationalMobilityProfile", () => {
   // Cached per viewer: one read per caller, all in one test so no cache entry leaks across.
   it("shows everyone the network condition and only the owner its maintenance budget", async () => {
     const db = makeDb();
-    // The budget is the transport department's live allocation (WP-B2), not GovernmentBudget categories.
+    // The budget is the transport department's live allocation, not GovernmentBudget categories.
     db.budgetAllocation.findMany.mockImplementation(async () => [
       {
         budgetYear: 2040,

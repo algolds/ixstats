@@ -1,6 +1,6 @@
 /**
  * Capture, clone, diff, and transaction-apply helpers for realm-owned rivers, lakes, and routes
- * (`countryId: null`) inside `RealmMapSnapshot` (Plan 473).
+ * (`countryId: null`) inside `RealmMapSnapshot`.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { RowRef } from "./map-change-log";
@@ -346,7 +346,6 @@ export async function applyWaterRoutesInTx(
 ): Promise<RowRef[]> {
   const createdRefs: RowRef[] = [];
 
-  // Rivers
   if (plan.riversToDelete.length > 0 && typeof tx.namedRiver?.deleteMany === "function") {
     for (const batch of chunkArray(plan.riversToDelete, SNAPSHOT_CHUNK_SIZE)) {
       await tx.namedRiver.deleteMany({ where: { id: { in: batch }, realmId } });
@@ -402,7 +401,6 @@ export async function applyWaterRoutesInTx(
     }
   }
 
-  // Lakes
   if (plan.lakesToDelete.length > 0 && typeof tx.namedLake?.deleteMany === "function") {
     for (const batch of chunkArray(plan.lakesToDelete, SNAPSHOT_CHUNK_SIZE)) {
       await tx.namedLake.deleteMany({ where: { id: { in: batch }, realmId } });
@@ -460,7 +458,6 @@ export async function applyWaterRoutesInTx(
     }
   }
 
-  // Routes
   if (plan.routesToDelete.length > 0 && typeof tx.transportRoute?.deleteMany === "function") {
     for (const batch of chunkArray(plan.routesToDelete, SNAPSHOT_CHUNK_SIZE)) {
       await tx.transportRoute.deleteMany({ where: { id: { in: batch }, realmId } });

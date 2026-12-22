@@ -1,5 +1,5 @@
 /**
- * scripts/wikios-fetch-export.ts — build a MediaWiki XML dump from a live wiki's Action API (plan 408)
+ * scripts/wikios-fetch-export.ts — build a MediaWiki XML dump from a live wiki's Action API
  *
  * Usage:
  *   bun scripts/wikios-fetch-export.ts --api https://ixwiki.com/api.php --out dump.xml \

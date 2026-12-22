@@ -1,5 +1,5 @@
 /**
- * Stat progression (MC-7): persist the economic projection into the stored `current*` columns.
+ * Stat progression: persist the economic projection into the stored `current*` columns.
  *
  * MyCountry shows `getByIdWithEconomicData`, which projects population and GDP from each
  * country's baseline with its active StorytellerEffects. Rankings, vitality, executive bandwidth, foreign-policy
@@ -220,7 +220,7 @@ interface StatProgressionOptions {
   note?: string;
   /**
    * Called (never awaited, errors ignored) for each country whose stored economic tier changes,
-   * so the caller can post the economic milestone to the activity feed (SL-7).
+   * so the caller can post the economic milestone to the activity feed.
    */
   onEconomicTierChange?: (change: EconomicTierChange) => unknown;
 }

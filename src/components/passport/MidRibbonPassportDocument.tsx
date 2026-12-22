@@ -66,7 +66,7 @@ export function MidRibbonPassportDocument({
   const [playOpenEntrance] = useState(() => activeTab === DEFAULT_PASSPORT_TAB);
 
   const highResAvatarUrl = getHighResolutionAvatar(avatarUrl, 800);
-  // The holder's equipped cosmetics, the same for every visitor (VT-12).
+  // The holder's equipped cosmetics, the same for every visitor.
   const cosmetics = useUserCosmetics(data.account.userId);
 
   // The face that goes inert drops focus; on flip-back it returns to Edit (never on first mount).
@@ -122,7 +122,6 @@ export function MidRibbonPassportDocument({
               onOpenLorewards={handleOpenLorewards}
             />
 
-            {/* Tab ribbon */}
             <PassportTabRibbon
               activeTab={activeTab}
               onSelectTab={onSelectTab}
@@ -164,7 +163,6 @@ export function MidRibbonPassportDocument({
         />
       </div>
 
-      {/* Lorewards modal */}
       <PassportLorewardsModal
         open={isLorewardsModalOpen}
         onOpenChange={setIsLorewardsModalOpen}

@@ -19,8 +19,6 @@ import { usersWithSwitchOff } from "./privacy-permissions";
 
 /** How long after the last heartbeat a user still counts as online. */
 export const ONLINE_WINDOW_MS = 2 * 60_000;
-/** The client's heartbeat interval. */
-export const HEARTBEAT_INTERVAL_MS = 60_000;
 const PRESENCE_TTL_SECONDS = 10 * 60;
 const KEY_PREFIX = "presence:";
 

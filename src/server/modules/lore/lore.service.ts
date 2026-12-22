@@ -144,8 +144,6 @@ function canonicalTitleOf(raw: string): string {
   return title;
 }
 
-// ── Listing ──────────────────────────────────────────────────────────────────
-
 interface Curation {
   title: string;
   type: string;
@@ -257,8 +255,6 @@ export async function listLorePieces(ctx: LoreCtx, countryId: string): Promise<L
     .sort(byPinThenTitle);
 }
 
-// ── Curation ─────────────────────────────────────────────────────────────────
-
 /**
  * Record a piece the caller (owner or lore team) just wrote, with its type, under the title it leads to. The page must
  * carry the country's lore category: adding any other page is the owner's `addExistingPiece`. Recording a piece that
@@ -342,8 +338,6 @@ export async function addExistingPiece(
   });
   return { title };
 }
-
-// ── Lore team ────────────────────────────────────────────────────────────────
 
 /** The owner's view of the lore team, earliest added first. */
 export async function listLoreTeam(

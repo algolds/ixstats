@@ -29,7 +29,6 @@ export function useLeagueCoverImage({
   const [coverImage, setCoverImage] = useState<string | null>(null);
   const [autoSelectedForPreset, setAutoSelectedForPreset] = useState<string | null>(null);
 
-  // Commons category query
   const activeCategory = selectedPresetKey ? SPORT_COMMONS_CATEGORIES[selectedPresetKey] : null;
   const { data: commonsData, isLoading: commonsLoading } = api.commons.getCategoryFiles.useQuery(
     {

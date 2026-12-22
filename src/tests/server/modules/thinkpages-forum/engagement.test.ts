@@ -12,7 +12,7 @@ import {
   unstashThread,
   type StashDb,
   type StashOwner,
-} from "~/server/modules/thinkpages-forum";
+} from "~/server/modules/thinkpages-forum/stash";
 import { readableThreadTitles } from "~/server/modules/thinkpages-forum/stash";
 
 const DAY = 86_400_000;

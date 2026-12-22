@@ -10,8 +10,6 @@ import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { getSeasonStandings } from "~/server/modules/sports/standings";
 
-// ─── Router ───────────────────────────────────────────────────────────────────
-
 export const sportsStandingsRouter = createTRPCRouter({
   // ═══ Season & Simulation ════════════════════════════════════════════════════
 

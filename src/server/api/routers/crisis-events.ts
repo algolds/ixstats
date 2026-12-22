@@ -96,13 +96,11 @@ export const crisisEventsRouter = createTRPCRouter({
       const totalCasualties = events.reduce((sum, e) => sum + (e.casualties || 0), 0);
       const totalEconomicImpact = events.reduce((sum, e) => sum + (e.economicImpact || 0), 0);
 
-      // Events by type
       const eventsByType: Record<string, number> = {};
       events.forEach((e) => {
         eventsByType[e.type] = (eventsByType[e.type] || 0) + 1;
       });
 
-      // Events by category
       const eventsByCategory: Record<string, number> = {};
       events.forEach((e) => {
         eventsByCategory[e.category] = (eventsByCategory[e.category] || 0) + 1;

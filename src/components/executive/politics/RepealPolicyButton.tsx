@@ -21,7 +21,7 @@ interface RepealPolicyButtonProps {
   onRepealed?: () => void;
 }
 
-/** Repeal an enacted policy (MC-5), behind a confirmation. Releases its executive bandwidth. */
+/** Repeal an enacted policy, behind a confirmation. Releases its executive bandwidth. */
 export function RepealPolicyButton({ policyId, policyName, onRepealed }: RepealPolicyButtonProps) {
   const notify = useNotify();
   const utils = api.useUtils();

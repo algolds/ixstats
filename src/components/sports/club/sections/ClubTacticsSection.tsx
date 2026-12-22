@@ -238,7 +238,6 @@ export function ClubTacticsSection({
               description="Concede probability coefficient"
             />
 
-            {/* Custom Sliders */}
             <div className="border-separator my-4 space-y-4 border-t pt-4">
               <h5 className="text-subhead text-label-secondary">Custom sliders</h5>
 
@@ -300,7 +299,6 @@ export function ClubTacticsSection({
         </Card>
       </div>
 
-      {/* Lineup Builder */}
       <div className="lg:col-span-3">
         <LineupBuilder
           teamId={team.id}

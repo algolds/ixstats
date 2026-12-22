@@ -1,4 +1,3 @@
-// src/lib/cards/hub/art-visibility.ts
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { ValueDb } from "~/lib/cards/copy-value";
 import type { CardFaceData } from "~/lib/cards/face/types";

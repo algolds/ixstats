@@ -272,7 +272,6 @@ export function MediaContextProvider({ children }: { children: React.ReactNode }
     engine.addEventListener("durationchange", handleDurationChange);
     engine.addEventListener("ended", handleEnded);
 
-    // Load settings
     let loadedSpeed = 1.0;
     const savedSettings = localStorage.getItem("ixmedia:settings");
     if (savedSettings) {

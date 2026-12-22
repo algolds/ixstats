@@ -48,20 +48,15 @@ The in-app help center at `/help` holds plain, task-oriented player guides. Arti
    - Style: a one-paragraph intro (what it's for, where to find it, linking the real route), then "How to…" steps, key facts, and tips or FAQ. Use the UI's real labels in bold. No marketing copy, no invented numbers.
    - Describe screens that are still being reworked at a stable level (purpose, where, what you can do) rather than pixel by pixel.
 3. **Register it** in `helpSections` (`src/app/help/_lib/help-sections.ts`), with the same title as the frontmatter.
-4. **Run the tests** (`bunx jest src/tests/content`).
+4. **Check it in the app**: open the article from `/help` and follow its links. No test covers the registry or the links.
 
 To retire an article, delete the file, remove its registry entry, and fix any links to it.
-
-### Tests
-
-- `src/tests/content/help-center.test.ts` – every file is registered exactly once and every registry entry has a file; registry titles match frontmatter; every in-article link and prev/next link resolves to an app route or an existing article (and heading anchor); search/filter behaviour.
-- `src/tests/content/markdown-documents.test.ts` – every help and legal document renders with the expected heading ids, has a title/description/badge, and renders callouts correctly.
 
 ---
 
 ## Known gaps
 
-- Articles are not versioned against the code; the tests catch broken links and missing files, not stale facts.
+- Articles are not versioned against the code, and nothing checks their links or facts automatically.
 - A few articles document known product gaps so players aren't misled (crisis counts empty). Remove those notes when the gaps close. The trade tab's tariffs now save (a recorded sector's tariff is saved when its slider is released, `TradeCommerceConsole.tsx`).
 - `vault/crafting` ("Dust, fusion and crafting") covers the live card workshop: break down for dust, fuse duplicates, craft missing cards. The older junking flow is retired.
 - `/util/lorewards` is a real page now (today's race, standings, recent winners); the player's own trophies are the Lorewards tab of `/vault/achievements`, and the Lorewards article describes both.

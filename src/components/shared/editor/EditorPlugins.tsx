@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/EditorPlugins.tsx
 // Core PlateJS plugin definitions for shared text editors.
 
 import React from "react";

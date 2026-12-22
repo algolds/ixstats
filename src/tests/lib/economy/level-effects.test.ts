@@ -2,7 +2,7 @@
 /**
  * The economy corpus. gdp_level_adjustment / population_level_adjustment (national-issue and directive
  * consequences): the level shift phases in over `duration` IxTime years from the effect's start and is kept
- * afterwards. Stacked negative population effects never produce NaN or a zero population (plan 339). The country
+ * afterwards. Stacked negative population effects never produce NaN or a zero population. The country
  * event spine clamps a stat to its bounds and never treats a missing stat as 0. A Fiscal Policy rate save keeps the
  * builder's excise list and the other excise keys. Refusing a non-finite stat is in national-issue-response.
  *

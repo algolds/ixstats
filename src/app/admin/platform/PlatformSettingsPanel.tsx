@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/platform/PlatformSettingsPanel.tsx
 // Unified General Settings & Platform Control Panel
 
 import { useEffect, useState } from "react";

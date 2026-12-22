@@ -2,7 +2,7 @@
  * Shared intelligence alert threshold evaluation module.
  *
  * Moved below the router layer to enable server-side invocation without
- * cross-router dependencies (Plan 153).
+ * cross-router dependencies.
  */
 import type { PrismaClient } from "@prisma/client";
 import { notificationAPI } from "~/lib/notifications/api";
@@ -121,23 +121,18 @@ const THREAT_PICTURE_METRICS = new Set(["militaryStrength", "threatLevel"]);
 
 /** Threshold metric name -> its current value (null when not recorded). */
 const METRIC_VALUES: Record<string, (m: MetricSources) => number | null> = {
-  // GDP
   gdpGrowthRate: (m) => (m.effectiveGdpGrowth === null ? null : m.effectiveGdpGrowth * 100),
   gdpPerCapita: (m) => m.country.currentGdpPerCapita,
   totalGDP: (m) => m.country.currentTotalGdp,
-  // Population
   populationGrowthRate: (m) => m.country.populationGrowthRate * 100,
   totalPopulation: (m) => m.country.currentPopulation,
   populationWellbeing: (m) => m.country.populationWellbeing,
-  // Security
   securityScore: (m) => m.realTime.security,
   militaryStrength: (m) => m.threatPicture?.militaryStrength ?? null,
   threatLevel: (m) => m.threatPicture?.activeThreatCount ?? null,
-  // Diplomatic
   diplomaticStanding: (m) => m.country.diplomaticStanding,
   activeRelationships: (m) => m.activeRelationships,
   embassyCount: (m) => m.embassyCount,
-  // Economic
   economicVitality: (m) => m.country.economicVitality,
   tradeBalance: (m) => m.country.tradeBalance,
   unemploymentRate: (m) => m.country.unemploymentRate ?? null,

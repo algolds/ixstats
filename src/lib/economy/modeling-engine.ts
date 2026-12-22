@@ -403,7 +403,6 @@ export function generateYearlyProjectionData(
   const baseGdp =
     baseData.sectoralOutputs.find((s) => s.year === params.baseYear)?.totalGDP ?? baseData.gdp;
 
-  // Calculate projections
   return calculateGdpProjections(params, baseGdp, baseData.population, policies);
 }
 

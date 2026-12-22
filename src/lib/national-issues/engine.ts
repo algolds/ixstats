@@ -113,7 +113,6 @@ export class NationalIssuesEngine {
     };
 
     try {
-      // Build snapshot
       const snapshot = await this.buildCountrySnapshot(countryId, db, options?.now);
       if (!snapshot) {
         result.errors.push(`Country ${countryId} not found`);
@@ -201,7 +200,6 @@ export class NationalIssuesEngine {
         );
       }
 
-      // Log the evaluation
       result.executionTimeMs = Date.now() - startTime;
       await logEvaluation(countryId, db, snapshot, result);
     } catch (err) {

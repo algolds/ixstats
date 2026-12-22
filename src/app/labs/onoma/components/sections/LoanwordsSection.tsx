@@ -47,7 +47,6 @@ export default function LoanwordsSection() {
   const shouldReduceMotion = useReducedMotion();
   const donorSelectRef = useRef<HTMLButtonElement | null>(null);
 
-  // Selected contact state
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [showHelpGuide, setShowHelpGuide] = useState(false);
 
@@ -79,7 +78,6 @@ export default function LoanwordsSection() {
   // Feedback states
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
-  // Queries
   const { data: contacts, isLoading: contactsLoading } = api.onoma.listContacts.useQuery();
   const { data: packsData } = api.onoma.list.useQuery();
 
@@ -774,7 +772,6 @@ export default function LoanwordsSection() {
               )}
             </div>
 
-            {/* Add Custom Word to Simulator Form */}
             <form onSubmit={handleAddTestWord} className="border-separator space-y-2 border-t pt-4">
               <h4 className="text-label-secondary text-subhead">Add custom word to simulator</h4>
               <div className="flex gap-2">

@@ -59,7 +59,6 @@ export function SportsCommandPalette({
       <CommandList className="max-h-80 overflow-y-auto p-2">
         <CommandEmpty>No matching commands or clubs found.</CommandEmpty>
 
-        {/* Quick Actions */}
         <CommandGroup heading="Quick actions">
           {onSimulateNext && (
             <CommandItem

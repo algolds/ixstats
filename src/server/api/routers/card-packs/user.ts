@@ -29,10 +29,6 @@ import { facesAfterCommit } from "~/lib/cards/hub/committed-faces";
  * Handles pack creation, purchasing, and opening mechanics
  */
 export const cardPacksUserRouter = createTRPCRouter({
-  // ============================================================
-  // PROTECTED ENDPOINTS (Authenticated Users)
-  // ============================================================
-
   /**
    * Get user's packs (unopened by default)
    * Admin-only endpoint

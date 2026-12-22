@@ -1,4 +1,3 @@
-// src/hooks/narrator/narrator-types.ts
 // Shared types for WikiOS Kokoro TTS article narration
 
 export interface PlaybackBlock {

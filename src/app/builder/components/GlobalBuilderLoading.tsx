@@ -1,6 +1,4 @@
 "use client";
-
-import React from "react";
 import { SystemRestart } from "iconoir-react";
 import { cn } from "~/lib/utils";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -82,44 +80,6 @@ export function GlobalBuilderLoading({
         </div>
         <LoadingLabel message={message} size="md" />
       </Card>
-    </div>
-  );
-}
-
-/**
- * BuilderStepLoading - loading state inside a builder step (Suspense fallback).
- */
-export function BuilderStepLoading({
-  message = "Loading step...",
-  className,
-}: {
-  message?: string;
-  className?: string;
-}) {
-  return (
-    <div role="status" className={cn("space-y-4 p-4 sm:p-6", className)}>
-      <Skeleton className="h-6 w-48" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Skeleton className="rounded-row h-28" />
-        <Skeleton className="rounded-row h-28" />
-      </div>
-      <LoadingLabel message={message} />
-    </div>
-  );
-}
-
-/**
- * TabLoadingFallback - loading state for a builder tab panel.
- */
-export function TabLoadingFallback() {
-  return (
-    <div role="status" aria-label="Loading tab" className="space-y-4">
-      <Skeleton className="h-8 w-1/3" />
-      <Skeleton className="h-4 w-2/3" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Skeleton className="rounded-row h-32" />
-        <Skeleton className="rounded-row h-32" />
-      </div>
     </div>
   );
 }

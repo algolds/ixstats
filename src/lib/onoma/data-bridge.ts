@@ -1,11 +1,26 @@
-// src/lib/onoma/data-bridge.ts
 // Onoma Lab — Universal Linguistic Data Bridge & Dynamic Phonetic Analysis
 // Cross-System Data Interoperability across CREATE · STUDIO · EXPLORE · STASH
 
 import { translateToIPA } from "./phonology";
-import { getAllProfileSeeds } from "./comparator";
+import { CULTURAL_PROFILES } from "./cultural-profiles";
 import { IPA_VOWEL_SET } from "./phonetics-shared";
 import type { CulturalProfile } from "./types";
+
+/**
+ * Get all seed words grouped across all categories for a cultural profile.
+ */
+function getAllProfileSeeds(profile: CulturalProfile): string[] {
+  const seeds: string[] = [];
+  const categories = Object.keys(CULTURAL_PROFILES[profile] ?? {}) as Array<
+    keyof (typeof CULTURAL_PROFILES)[CulturalProfile]
+  >;
+
+  for (const cat of categories) {
+    seeds.push(...(CULTURAL_PROFILES[profile]?.[cat] || []));
+  }
+
+  return seeds;
+}
 
 interface DynamicPhoneticInventory {
   phonemes: string[];

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * scripts/ops/verify-wikios-takeover.ts (plan 417)
+ * scripts/ops/verify-wikios-takeover.ts
  *
  * Verifies the ixwiki.com/wiki/* takeover end to end: WikiOS answers /wiki/*, classic MediaWiki is
  * reachable under /classic/, index.php page views redirect to WikiOS while edit/history stay on PHP,

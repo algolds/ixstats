@@ -85,7 +85,6 @@ function parsePrismaSchema(): PrismaModel[] {
     lines.forEach((line, index) => {
       const trimmed = line.trim();
 
-      // Start of model
       if (trimmed.startsWith("model ")) {
         const modelName = trimmed.split(/\s+/)[1];
         currentModel = {
@@ -571,7 +570,6 @@ function displayResults(results: AuditResults) {
     console.log("");
   });
 
-  // Router breakdown
   console.log("═══════════════════════════════════════════════════════════════");
   console.log("🔌 ROUTER BREAKDOWN");
   console.log("═══════════════════════════════════════════════════════════════\n");

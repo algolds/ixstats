@@ -1,5 +1,5 @@
 "use client";
-// Unified Flag Hooks - Consolidates all flag loading approaches (Plan 164)
+// Unified Flag Hooks - Consolidates all flag loading approaches
 // Replaces the old useFlag / bulk flag cache hooks.
 
 import { useMemo, useCallback } from "react";

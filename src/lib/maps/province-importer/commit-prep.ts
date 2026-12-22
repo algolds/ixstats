@@ -73,7 +73,6 @@ export function conformProvincesToBorder(
   // Final simplification pass (safety valve)
   source = simplifyProvinces(source, simplifyTolerance);
 
-  // Clip to country border
   const clipped = clipProvincesToBorder(source, countryBorder);
   return clipped.provinces;
 }

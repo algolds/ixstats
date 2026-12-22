@@ -1,4 +1,3 @@
-// src/lib/cards/face/sheet-link.ts
 /**
  * Where a sheet was opened from, when that place shows the card: it opens a card outside the catalogue, and a signed-out
  * visitor's sheet.

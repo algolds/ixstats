@@ -38,7 +38,6 @@ export const ScheduleInspectorNode = React.memo(function ScheduleInspectorNode({
 
   const activePreset = getPreset(selectedSport);
 
-  // DB queries
   const { data: dbLeague } = api.sports.getLeague.useQuery(
     { id: selectedLeagueId },
     { enabled: !!selectedLeagueId }

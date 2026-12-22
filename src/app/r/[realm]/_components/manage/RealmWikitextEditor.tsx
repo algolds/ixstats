@@ -63,7 +63,6 @@ export function RealmWikitextEditor({
           compactToolbar
           initialWikitext={live.current}
           title={editorTitle}
-          restoreLocalDraft={false}
           onSave={NOOP}
           onCancel={NOOP}
           onSwitchToSource={NOOP}

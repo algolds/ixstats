@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/OverviewSection.tsx
 // Onoma Lab — Overview & Quick Generator Section (Product Model: CREATE Synthesis Surface)
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
@@ -24,7 +23,6 @@ function OverviewSection() {
   const logActivityMutation = api.onoma.logGeneration.useMutation();
   const logHistoryMutation = api.onoma.logEvent.useMutation();
 
-  // Public dictionaries
   const publicDicts = useMemo(() => bank.publicDictionaries || [], [bank.publicDictionaries]);
 
   // Custom dictionaries from localStorage
@@ -71,7 +69,6 @@ function OverviewSection() {
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [copiedBatch, setCopiedBatch] = useState<boolean>(false);
 
-  // Dictionary saving states
   const [dictionaryTitle, setDictionaryTitle] = useState<string>("");
   const [isSavingDict, setIsSavingDict] = useState<boolean>(false);
   const [showSaveDictForm, setShowSaveDictForm] = useState<boolean>(false);

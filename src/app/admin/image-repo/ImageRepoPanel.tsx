@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/image-repo/ImageRepoPanel.tsx
 // WikiOS Commons Repository Cache Admin Panel
 
 import { usePageTitle } from "~/hooks/usePageTitle";

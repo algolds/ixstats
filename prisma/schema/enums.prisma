@@ -28,12 +28,6 @@ enum Category {
   crisis
 }
 
-enum Trend {
-  up
-  down
-  stable
-}
-
 enum ComponentType {
   CENTRALIZED_POWER
   FEDERAL_SYSTEM
@@ -237,47 +231,6 @@ enum TaxComponentType {
   TAX_SIMPLIFICATION
 }
 
-enum BudgetCategoryType {
-  MANDATORY
-  DISCRETIONARY
-  EMERGENCY
-}
-
-enum BudgetPriorityLevel {
-  critical
-  high
-  medium
-  low
-}
-
-enum BriefingType {
-  HOT_ISSUE
-  OPPORTUNITY
-  RISK_MITIGATION
-  STRATEGIC_INITIATIVE
-}
-
-enum Urgency {
-  IMMEDIATE
-  THIS_WEEK
-  THIS_MONTH
-  THIS_QUARTER
-}
-
-enum Magnitude {
-  LOW
-  MEDIUM
-  HIGH
-  CRITICAL
-}
-
-enum Difficulty {
-  MINOR
-  MODERATE
-  MAJOR
-  TRANSFORMATIONAL
-}
-
 enum AssetType {
   aircraft
   ship
@@ -476,4 +429,3 @@ enum CardListingStatus {
   CANCELLED
   EXPIRED
 }
-

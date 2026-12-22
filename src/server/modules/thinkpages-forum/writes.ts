@@ -34,7 +34,6 @@ import {
   writeTemplates,
   type Formatting,
   type PostInput,
-  type PreparedBody,
 } from "./writes-body";
 import {
   inLockedChain,
@@ -44,7 +43,7 @@ import {
   validateLinks,
 } from "./writes-links";
 
-export { MAX_POST_HTML, prepareBody, type PostInput, type PreparedBody };
+export { MAX_POST_HTML, prepareBody, type PostInput };
 export { inLockedChain, syncEditLinks, syncLinks, validateEditLinks, validateLinks };
 export const TITLE_MIN = 3;
 export const TITLE_MAX = 200;

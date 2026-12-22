@@ -19,10 +19,6 @@ import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
  * Total: 22 endpoints
  */
 export const diplomaticScenariosAnalyticsRouter = createTRPCRouter({
-  // ==========================================
-  // ANALYTICS ENDPOINTS (4)
-  // ==========================================
-
   /**
    * Get scenario usage statistics
    */
@@ -37,7 +33,6 @@ export const diplomaticScenariosAnalyticsRouter = createTRPCRouter({
       // Total generations (active + completed)
       const totalGenerations = statusCounts.reduce((sum, stat) => sum + stat._count.id, 0);
 
-      // Completion rate
       const completed = statusCounts.find((s) => s.status === "completed")?._count.id || 0;
       const completionRate = totalGenerations > 0 ? (completed / totalGenerations) * 100 : 0;
 

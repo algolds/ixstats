@@ -157,7 +157,6 @@ export function formatThinkpagesContentForDisplay(content: string): string {
   return decorateSpoilers(formatContentEnhanced(t));
 }
 
-// Extract hashtags from text
 export function extractHashtags(text: string): string[] {
   if (!text) return [];
   const hashtagRegex = /#([a-zA-Z0-9_]+)/g;
@@ -165,7 +164,6 @@ export function extractHashtags(text: string): string[] {
   return matches ? matches.map((tag) => tag.slice(1)) : [];
 }
 
-// Extract mentions from text
 export function extractMentions(text: string): string[] {
   if (!text) return [];
   const mentionRegex = /@([a-zA-Z0-9_]+)/g;

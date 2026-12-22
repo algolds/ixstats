@@ -18,12 +18,7 @@ import { POSTS_PER_PAGE, THREADS_PER_PAGE } from "~/lib/thinkpages-forum/paging"
 import { threadOrderBy, type ThreadSort } from "~/lib/thinkpages-forum/thread-sort";
 
 export { POSTS_PER_PAGE, THREADS_PER_PAGE };
-export {
-  authorsOf,
-  type AuthorsDb,
-  type ForumPersonaAuthor,
-  type ForumUserAuthor,
-} from "./authors";
+export { authorsOf, type AuthorsDb, type ForumUserAuthor } from "./authors";
 
 export type ReadsDb = Pick<PrismaClient, "forumCategory" | "forumThread" | "forumPost" | "realm">;
 

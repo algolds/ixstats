@@ -1,5 +1,5 @@
 "use client";
-// The invitee side of ThinkTank invites (SL-13): pending invites with accept/decline, and joining
+// The invitee side of ThinkTank invites: pending invites with accept/decline, and joining
 // a group with an invite code a manager shared.
 
 import React, { useState } from "react";

@@ -300,8 +300,3 @@ export function getEconomicComponentDisplay(
     ? ECONOMIC_COMPONENT_DISPLAY[componentType as EconomicComponentType]
     : undefined;
 }
-
-/** The one-line plain effect for an economic component type, or an empty string if unknown. */
-export function getEconomicComponentEffect(componentType: string): string {
-  return getEconomicComponentDisplay(componentType)?.effect ?? "";
-}

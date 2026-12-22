@@ -4,7 +4,7 @@
 
 **Database Engine**: PostgreSQL with PostGIS Extension  
 **ORM**: Prisma 6.19.3 (Multi-file Schema Architecture, `prisma.config.ts` → `prisma/schema`)  
-**Location**: `prisma/schema/*.prisma` (<!-- BEGIN_DOCS:COUNT:schemaFiles -->24<!-- END_DOCS:COUNT:schemaFiles --> schema files, <!-- BEGIN_DOCS:COUNT:models -->351<!-- END_DOCS:COUNT:models --> models, <!-- BEGIN_DOCS:COUNT:enums -->47<!-- END_DOCS:COUNT:enums --> enums) · `src/server/db.ts`
+**Location**: `prisma/schema/*.prisma` (<!-- BEGIN_DOCS:COUNT:schemaFiles -->24<!-- END_DOCS:COUNT:schemaFiles --> schema files, <!-- BEGIN_DOCS:COUNT:models -->335<!-- END_DOCS:COUNT:models --> models, <!-- BEGIN_DOCS:COUNT:enums -->40<!-- END_DOCS:COUNT:enums --> enums) · `src/server/db.ts`
 
 ---
 
@@ -38,7 +38,7 @@ prisma/schema/
 ├── government.prisma     # GovernmentStructure, GovernmentDepartment, Policy, Legislature, Intent, NationalIssue, CountryChangeLog
 ├── economy.prisma        # EconomicProfile, TaxSystem, FiscalSystem, EconomicComponent, EconomicArchetype
 ├── diplomacy.prisma      # DiplomaticRelation, Embassy, Treaty, DiplomaticEvent, Alliance, CrisisEvent
-├── intelligence.prisma   # IntelligenceItem, IntelligenceBriefing, IntelligenceAlert, VitalitySnapshot
+├── intelligence.prisma   # IntelligenceAlert, IntelligenceAlertThreshold, IntelligenceTemplate
 ├── maps.prisma           # Subdivision, City, PointOfInterest, Transport*, Realm, RealmClaim, RealmPage (PostGIS)
 ├── cards.prisma          # Card, CardOwnership, CardPack, MyVault, VaultTransaction, TradeOffer, CardListing
 ├── exchange.prisma       # ExchangeWallet, Company, Shareholding, SectorIndex, Contract

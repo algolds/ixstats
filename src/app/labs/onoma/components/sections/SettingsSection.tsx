@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/SettingsSection.tsx
 // Onoma Lab — User Voice Settings, Interactive Sandbox, & Local Browser Data Manager
 
 import React, { useState, useEffect } from "react";
@@ -45,12 +44,10 @@ function SettingsSection() {
   const [personalVoiceMap, setPersonalVoiceMap] = useState<Record<string, string>>({});
   const [personalProsody, setPersonalProsody] = useState("neutral");
 
-  // Blending
   const [voiceBlendActive, setVoiceBlendActive] = useState(false);
   const [voiceBlendPrimary, setVoiceBlendPrimary] = useState("af_heart");
   const [voiceBlendSecondary, setVoiceBlendSecondary] = useState("am_michael");
 
-  // Preset
   const [selectedPreset, setSelectedPreset] = useState("custom");
 
   // Load local state on mount
@@ -78,7 +75,6 @@ function SettingsSection() {
       setPersonalModel(localStorage.getItem("onoma-personal-model") || "");
       setPersonalProsody(localStorage.getItem("onoma-personal-prosody") || "neutral");
 
-      // Blending
       setVoiceBlendActive(localStorage.getItem("onoma-personal-voice-blend-active") === "true");
       setVoiceBlendPrimary(
         localStorage.getItem("onoma-personal-voice-blend-primary") || "af_heart"
@@ -95,7 +91,6 @@ function SettingsSection() {
         setPersonalVoiceMap({});
       }
 
-      // Selected Preset
       setSelectedPreset(localStorage.getItem("onoma-personal-preset") || "custom");
     }
   }, []);

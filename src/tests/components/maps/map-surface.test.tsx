@@ -150,7 +150,7 @@ describe("the deck.gl transport overlay and the projection", () => {
 });
 
 describe("live /maps saved style palette, font, and graticule grid", () => {
-  it("applies custom palette, label font, and graticule visibility and reverts to theme defaults when cleared", () => {
+  it("applies custom palette, label font, and graticule visibility and reverts to the defaults when cleared", () => {
     const knownLayers = new Set([
       "ocean-background",
       "fill-background",
@@ -192,7 +192,7 @@ describe("live /maps saved style palette, font, and graticule grid", () => {
       showGrid: true,
     };
 
-    applyRealmMapStyle(fakeMap, customStyle, "standard");
+    applyRealmMapStyle(fakeMap, customStyle);
     expect(paint.get("ocean-background:background-color")).toBe("#102a43");
     expect(paint.get("fill-background:fill-color")).toBe("#f0e6d2");
     expect(paint.get("fill-political:fill-color")).toEqual([
@@ -208,14 +208,14 @@ describe("live /maps saved style palette, font, and graticule grid", () => {
     expect(layout.get("graticule-lines:visibility")).toBe("visible");
 
     // Switching showGrid off hides graticule lines
-    applyRealmMapStyle(fakeMap, { ...customStyle, showGrid: false }, "standard");
+    applyRealmMapStyle(fakeMap, { ...customStyle, showGrid: false });
     expect(layout.get("graticule-lines:visibility")).toBe("none");
 
-    // Clearing activeStyle reverts cleanly to theme defaults
-    applyRealmMapStyle(fakeMap, null, "dark");
-    expect(paint.get("ocean-background:background-color")).toBe("#0f172a");
-    expect(paint.get("fill-background:fill-color")).toBe("#1e293b");
-    expect(paint.get("country-name-labels:text-color")).toBe("#e2e8f0");
+    // Clearing activeStyle reverts cleanly to the defaults
+    applyRealmMapStyle(fakeMap, null);
+    expect(paint.get("ocean-background:background-color")).toBe("#b3cde0");
+    expect(paint.get("fill-background:fill-color")).toBe("#e8e5da");
+    expect(paint.get("country-name-labels:text-color")).toBe("#2c2c2c");
     expect(layout.get("graticule-lines:visibility")).toBe("visible");
   });
 });

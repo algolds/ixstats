@@ -1,4 +1,3 @@
-// scripts/cards/backfill-cards-refresh-types.ts
 /**
  * The cards refresh backfill's shapes (docs/specs/2026-10-15-cards-refresh-design.md §5.5 step 3): the snapshot of the
  * pre-refresh tables, the plan of writes, the dry-run report, and the writer and IO that backfill-cards-refresh.ts

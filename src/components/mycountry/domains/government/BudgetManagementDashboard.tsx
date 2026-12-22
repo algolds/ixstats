@@ -12,17 +12,9 @@ import {
 import { formatNumber, safeFormatCurrency, toTitleCase } from "~/lib/utils";
 import { currentBudgetYear, latestBudgetYearUpTo } from "~/lib/government/budget-year";
 import { formatBudgetYear } from "~/lib/realms/realm-year";
-import { Button } from "~/components/ui/button";
-import { useNotify } from "~/hooks/useNotify";
-import { useBudgetEditing } from "~/hooks/useBudgetEditing";
 import { useNationClock } from "~/hooks/useNationClock";
 import { Skeleton } from "~/components/ui/skeleton";
-import type {
-  GovernmentStructure,
-  GovernmentDepartment,
-  BudgetAllocation,
-  RevenueSource,
-} from "~/types/government";
+import type { GovernmentDepartment, BudgetAllocation, RevenueSource } from "~/types/government";
 import { api } from "~/trpc/react";
 import {
   REVENUE_CHART_COLORS,
@@ -38,7 +30,6 @@ import {
   summarizeRevenue,
 } from "./budget";
 import { SegmentedControl } from "~/components/ui/segmented-control";
-import { CreateGovernmentStructureButton } from "./CreateGovernmentStructureButton";
 import type { NationalRevenue } from "~/lib/economy/national-revenue";
 
 const VIEW_OPTIONS = [
@@ -53,11 +44,6 @@ interface BudgetManagementDashboardProps {
   countryId?: string;
   /** The nation's one revenue figure (`nationalRevenue`), the same the other Economy tabs show. */
   revenue: NationalRevenue;
-  governmentStructure?: GovernmentStructure;
-  departments?: GovernmentDepartment[];
-  budgetAllocations?: BudgetAllocation[];
-  revenueSources?: RevenueSource[];
-  onUpdateBudget?: (departmentId: string, allocation: Partial<BudgetAllocation>) => void;
   isReadOnly?: boolean;
 }
 
@@ -100,34 +86,15 @@ function YearSelect({
   );
 }
 
-/** `startFrom` is the country id when the viewer may start the new year's budget, else undefined. */
 function NewYearBanner({
   currentYear,
   effectiveYear,
-  startFrom,
-  onStarted,
   yearLabel,
 }: {
   currentYear: number;
   effectiveYear: number;
-  startFrom?: string;
-  onStarted: (year: number) => void;
   yearLabel: YearLabel;
 }) {
-  const notify = useNotify();
-  const utils = api.useUtils();
-  const startBudgetYear = api.government.startBudgetYear.useMutation({
-    onSuccess: async (result) => {
-      notify.success(
-        result.fromYear === null
-          ? `FY ${yearLabel(result.toYear)} budget started`
-          : `FY ${yearLabel(result.toYear)} budget started from FY ${yearLabel(result.fromYear)}`
-      );
-      onStarted(result.toYear);
-      await utils.government.getFullByCountryId.invalidate({ countryId: startFrom ?? "" });
-    },
-    onError: (error) => notify.error(error.message),
-  });
   return (
     <div
       role="status"
@@ -137,33 +104,12 @@ function NewYearBanner({
         A new fiscal year has begun. Your FY {yearLabel(effectiveYear)} budget stays in effect until
         you set the FY {yearLabel(currentYear)} budget.
       </p>
-      {startFrom && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => startBudgetYear.mutate({ countryId: startFrom })}
-          disabled={startBudgetYear.isPending}
-        >
-          {startBudgetYear.isPending
-            ? "Starting…"
-            : `Start FY ${yearLabel(currentYear)} budget from FY ${yearLabel(effectiveYear)}`}
-        </Button>
-      )}
     </div>
   );
 }
 
-/**
- * For a nation with no departments: the action that creates its form's government. For departments
- * that never had a budget (older builders): the action that budgets them.
- */
-function NoGovernmentBanner({
-  createFor,
-  budgetOnly,
-}: {
-  createFor?: string;
-  budgetOnly: boolean;
-}) {
+/** For a nation with no departments, or departments that never had a budget (older builders). */
+function NoGovernmentBanner({ budgetOnly }: { budgetOnly: boolean }) {
   return (
     <div
       role="status"
@@ -174,47 +120,26 @@ function NoGovernmentBanner({
           ? "This government's departments have no budget yet. Create one to fund them."
           : "This government has no departments yet. Create its structure to set a budget and appoint a cabinet."}
       </p>
-      {createFor && (
-        <CreateGovernmentStructureButton
-          countryId={createFor}
-          label={budgetOnly ? "Create budget" : undefined}
-        />
-      )}
     </div>
   );
 }
 
 /**
- * Props win; otherwise fall back to the country's fetched government. `ownerView` is true when the
- * fetched budget is the owner's (a visitor's read leaves `totalBudget` out), or when the fetch
- * found no structure for a country the viewer opened in their console.
+ * The country's fetched government. `ownerView` is true when the fetched budget is the owner's (a
+ * visitor's read leaves `totalBudget` out), or when the fetch found no structure for a country the
+ * viewer opened in their console.
  */
-function useBudgetSources({
-  countryId,
-  propStructure,
-  propDepts,
-  propAllocations,
-  propRevenue,
-}: {
-  countryId?: string;
-  propStructure?: GovernmentStructure;
-  propDepts?: GovernmentDepartment[];
-  propAllocations?: BudgetAllocation[];
-  propRevenue?: RevenueSource[];
-}) {
+function useBudgetSources(countryId?: string) {
   const { data: fetchedGov, isSuccess } = api.government.getFullByCountryId.useQuery(
     { countryId: countryId ?? "" },
-    { enabled: !!countryId && !propStructure }
+    { enabled: !!countryId }
   );
   return {
-    ownerView:
-      !propStructure && isSuccess && (fetchedGov === null || "totalBudget" in (fetchedGov ?? {})),
-    governmentStructure: propStructure ?? fetchedGov,
-    departments: propDepts ?? (fetchedGov?.departments as GovernmentDepartment[] | undefined) ?? [],
-    budgetAllocations:
-      propAllocations ?? (fetchedGov?.budgetAllocations as BudgetAllocation[] | undefined) ?? [],
-    revenueSources:
-      propRevenue ?? (fetchedGov?.revenueSources as RevenueSource[] | undefined) ?? [],
+    ownerView: isSuccess && (fetchedGov === null || "totalBudget" in (fetchedGov ?? {})),
+    governmentStructure: fetchedGov,
+    departments: (fetchedGov?.departments as GovernmentDepartment[] | undefined) ?? [],
+    budgetAllocations: (fetchedGov?.budgetAllocations as BudgetAllocation[] | undefined) ?? [],
+    revenueSources: (fetchedGov?.revenueSources as RevenueSource[] | undefined) ?? [],
   };
 }
 
@@ -262,21 +187,10 @@ function BudgetManagementBody({
   yearLabel,
   countryId,
   revenue,
-  governmentStructure: propStructure,
-  departments: propDepts,
-  budgetAllocations: propAllocations,
-  revenueSources: propRevenue,
-  onUpdateBudget,
   isReadOnly = false,
 }: BudgetManagementDashboardProps & { currentYear: number; yearLabel: YearLabel }) {
   const { ownerView, governmentStructure, departments, budgetAllocations, revenueSources } =
-    useBudgetSources({
-      countryId,
-      propStructure,
-      propDepts,
-      propAllocations,
-      propRevenue,
-    });
+    useBudgetSources(countryId);
 
   const [selectedView, setSelectedView] = useState<BudgetView>("overview");
   // The budget in effect is the latest year at or before the nation's current budget year: after
@@ -296,19 +210,9 @@ function BudgetManagementBody({
   const totalBudget = governmentStructure?.totalBudget ?? 0;
   const budgetless = totalBudget <= 0 && budgetAllocations.length === 0;
   const budgetSummary = summarizeBudget(yearAllocations, departments, totalBudget);
-  // Owner edits go to the budget in effect, so they are offered only while it is shown.
-  const editableCountry =
-    countryId && ownerView && !isReadOnly && !propAllocations ? countryId : undefined;
-  const editing = useBudgetEditing(
-    editableCountry && governmentStructure && selectedYear === effectiveYear
-      ? editableCountry
-      : undefined,
-    totalBudget,
-    onUpdateBudget
-  );
   const { data: maintenance } = api.government.getPolicyMaintenance.useQuery(
-    { countryId: editableCountry ?? "" },
-    { enabled: !!editableCountry && !!governmentStructure }
+    { countryId: countryId ?? "" },
+    { enabled: !!countryId && ownerView && !isReadOnly && !!governmentStructure }
   );
   const revenueSummary = summarizeRevenue(revenue, revenueSources);
 
@@ -351,15 +255,13 @@ function BudgetManagementBody({
       </div>
 
       {ownerView && (departments.length === 0 || budgetless) && (
-        <NoGovernmentBanner createFor={editableCountry} budgetOnly={departments.length > 0} />
+        <NoGovernmentBanner budgetOnly={departments.length > 0} />
       )}
 
       {needsNewYearBudget && (
         <NewYearBanner
           currentYear={currentYear}
           effectiveYear={effectiveYear}
-          startFrom={countryId && !isReadOnly && !propAllocations ? countryId : undefined}
-          onStarted={setSelectedYear}
           yearLabel={yearLabel}
         />
       )}
@@ -398,7 +300,6 @@ function BudgetManagementBody({
                 departments={budgetSummary.departmentAllocations}
                 year={selectedYear}
                 formatNumber={formatNumber}
-                editing={editing}
               />
             ),
             revenue: (

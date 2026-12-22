@@ -16,7 +16,7 @@ interface VaultEffectItem {
   [key: string]: unknown;
 }
 
-/** Vault-wide constants and switches. Store prices live on each VaultStoreItem (VT-10). */
+/** Vault-wide constants and switches. Store prices live on each VaultStoreItem. */
 export interface VaultConfig {
   activeDailyCap: number;
   socialDailyCap: number;

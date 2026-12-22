@@ -151,14 +151,6 @@ describe("geoEditor router security & granular power gates", () => {
     ).rejects.toThrow("Not a map editor");
 
     await expect(
-      createCallerFactory(geoEditorBuildingRouter)(makeCtx(db)).recolorNationShape({
-        realm: "eurth",
-        featureId: "f1",
-        fillColor: "#112233",
-      })
-    ).rejects.toThrow("Not a map editor");
-
-    await expect(
       createCallerFactory(geoEditorOutputRouter)(makeCtx(db)).deleteMapStyle({
         realm: "eurth",
         styleId: "political",

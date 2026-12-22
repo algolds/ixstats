@@ -1,4 +1,3 @@
-// src/lib/cards/face/back-motif.ts
 import type { LoreCategory } from "@prisma/client";
 import { IIWIKI_LOGO_URL, NATIONSTATES_LOGO_URL } from "~/lib/cards/realm-logos";
 import { proxyCardArtwork } from "~/lib/cards/ns-image-proxy";

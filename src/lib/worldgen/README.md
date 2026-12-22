@@ -34,7 +34,7 @@ import { WORLD_PRESETS } from "~/lib/worldgen/v2/config";
 const ixnayLike = generateWorld({ ...WORLD_PRESETS.ixnay, seed: 7 });
 ```
 
-`src/tests/lib/worldgen/v2/presets.test.ts` holds the presets to those targets. The Studio's Calibration tab measures with [`measure-world.ts`](measure-world.ts) instead, on painted land only (see [Measuring a world](#measuring-a-world)), so its climate figures are not comparable with this table: on the local clone Ixnay reads A 25, B 19, C 31, D 21, E 2, F 0.2, H 1. Known gap: Eurth packs more continental (D) land into 40–60°N than the generator reliably does, so generated Eurth-likes run ~10 points low on D and high on A/B depending on seed.
+The Studio's Calibration tab measures with [`measure-world.ts`](measure-world.ts) instead, on painted land only (see [Measuring a world](#measuring-a-world)), so its climate figures are not comparable with this table: on the local clone Ixnay reads A 25, B 19, C 31, D 21, E 2, F 0.2, H 1. Known gap: Eurth packs more continental (D) land into 40–60°N than the generator reliably does, so generated Eurth-likes run ~10 points low on D and high on A/B depending on seed.
 
 ---
 

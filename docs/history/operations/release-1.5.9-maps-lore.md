@@ -12,10 +12,14 @@ There are no new environment variables.
    and commit it ([wikios-proof](../../audits/wikios-proof/README.md)); it takes about two hours.
 2. **Disk.** `df -h /`. The terrain step below writes about 100 MB per realm while it builds.
 3. **Deploy from the new script.** Check out the release first (A3), then start `scripts/deploy-production.sh` (A4). The
-   script on disk is then the one that runs these two files before the push:
+   script on disk is then the one that runs these three files before the push:
    - `20261120120000_lore_canon_tiers`: canon tier tables, the prose flag on wiki links, the `lore.steward` permission and
      the redirect index. The index takes a short write lock on `wiki_articles`.
    - `20261204120000_realm_physical_version`: each realm's physical layers start at its map version.
+   - `20261221120000_drop_unused_tables`: **drops sixteen tables no code uses, with their rows** (cabinet meetings and their
+     agenda, attendance, decisions and action items; activity schedule; diplomatic channels; embassy upgrades; budget
+     scenarios; component change log; intelligence items, briefings and recommendations; vitality snapshots). The backup
+     the deploy takes first is the only copy, so check that it finished.
 
    The map history, draft and checkpoint tables and the wild rivers and lakes come from the additive step and the push;
    the `prisma/manual-migrations/2026-12-*` files are the same changes for developer databases and are not needed.

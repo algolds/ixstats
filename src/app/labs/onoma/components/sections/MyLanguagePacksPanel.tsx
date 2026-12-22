@@ -1,7 +1,6 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/MyLanguagePacksPanel.tsx
-// Onoma Lab: the signed-in user's own language packs (SL-18). Start a draft pack from name bank
+// Onoma Lab: the signed-in user's own language packs. Start a draft pack from name bank
 // dictionaries, then publish it to the marketplace (or unlisted) or take it back to draft.
 
 import { Skeleton } from "~/components/ui/skeleton";

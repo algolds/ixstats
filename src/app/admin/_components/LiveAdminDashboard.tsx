@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/LiveAdminDashboard.tsx
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
@@ -48,7 +47,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Time, economy & general parameters",
         href: "/admin/platform",
         section: "platform",
-        color: "blue",
       },
       {
         icon: Gamepad2,
@@ -56,7 +54,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "World events & narrative tools",
         href: "/admin/storyteller",
         section: "storyteller",
-        color: "purple",
       },
       {
         icon: Users,
@@ -64,7 +61,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "User list & country binders",
         href: "/admin/users",
         section: "users",
-        color: "emerald",
       },
       {
         icon: Users,
@@ -72,7 +68,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Role assignments & permissions",
         href: "/admin/user-roles",
         section: "user-roles",
-        color: "amber",
       },
       {
         icon: Package,
@@ -80,7 +75,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Library, imports, curation and economy",
         href: "/admin/cards",
         section: "cards",
-        color: "amber",
       },
       {
         icon: Layers,
@@ -88,7 +82,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Material configurator & sandbox",
         href: "/admin/facet-lab",
         section: "facet-lab",
-        color: "teal",
       },
       {
         icon: Coins,
@@ -96,7 +89,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Balances, streaks & store",
         href: "/admin/vault",
         section: "vault",
-        color: "amber",
       },
       {
         icon: BookOpen,
@@ -104,7 +96,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Wiki page link configurations",
         href: "/admin/wikios-settings",
         section: "wikios-settings",
-        color: "indigo",
       },
       {
         icon: Database,
@@ -112,7 +103,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Unified database manager",
         href: "/admin/reference-data",
         section: "reference-data",
-        color: "rose",
       },
       {
         icon: Activity,
@@ -120,7 +110,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Audit trail & terminal outputs",
         href: "/admin/logs",
         section: "logs",
-        color: "indigo",
       },
       {
         icon: Vote,
@@ -128,7 +117,6 @@ export function LiveAdminDashboard({ onNavigate }: LiveAdminDashboardProps) {
         description: "Create and manage active polls",
         href: "/admin/polls",
         section: "polls",
-        color: "purple",
       },
     ],
     []

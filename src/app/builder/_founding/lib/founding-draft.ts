@@ -25,7 +25,6 @@ import {
 import { isRealmImageUrl } from "~/lib/realms/realm-region";
 import { getArchetypeOption, suggestArchetype } from "./founding-archetypes";
 
-// ---------------------------------------------------------------------------------------------
 // Steps
 
 export const FOUNDING_STEP_IDS = [
@@ -56,7 +55,6 @@ export function visibleSteps(chooseRealm: boolean): FoundingStepId[] {
   return FOUNDING_STEP_IDS.filter((step) => chooseRealm || step !== "realm");
 }
 
-// ---------------------------------------------------------------------------------------------
 // Draft shape
 
 export const MAX_GOVERNMENT_COMPONENTS = 15;
@@ -183,7 +181,6 @@ export function emptyFoundingDraft(): FoundingDraft {
   };
 }
 
-// ---------------------------------------------------------------------------------------------
 // Reading a stored draft
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -275,7 +272,6 @@ export function pickNewerDraft(
   return local.updatedAt > server.updatedAt ? local : server;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Validation
 
 export type FieldErrors<K extends string> = Partial<Record<K, string>>;
@@ -317,7 +313,6 @@ export function validateEconomy(economy: FoundingDraft["economy"]): FieldErrors<
 
 const hasErrors = (errors: object) => Object.keys(errors).length > 0;
 
-// ---------------------------------------------------------------------------------------------
 // Government
 
 /** The components in play: the player's own set, else the form's. */
@@ -400,7 +395,6 @@ export function isGovernmentCustomised(government: FoundingDraft["government"]):
   return government.components !== null || Object.keys(government.institutions).length > 0;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Size and wealth
 
 /** The bands shown: the player's, else the archetype's typical ones, else the defaults'. */
@@ -424,7 +418,6 @@ export function effectiveBands(draft: FoundingDraft): {
   };
 }
 
-// ---------------------------------------------------------------------------------------------
 // Start
 
 /** Applying this start over an earlier one would replace size, wealth and government. */
@@ -468,7 +461,6 @@ export function applyStart(draft: FoundingDraft, key: string | null): FoundingDr
   };
 }
 
-// ---------------------------------------------------------------------------------------------
 // Wiki import
 
 export const IMPORT_FIELD_IDS = [
@@ -556,7 +548,6 @@ export function applyImport(
   };
 }
 
-// ---------------------------------------------------------------------------------------------
 // Gating
 
 export interface StepContext {

@@ -1,6 +1,6 @@
 "use client";
 /**
- * Web Push subscription for this browser (SL-5). Turning push on asks for notification
+ * Web Push subscription for this browser. Turning push on asks for notification
  * permission, registers `/push-sw.js` (scope `/push/`, so it never controls pages), subscribes
  * with the server's VAPID public key and saves the subscription; turning it off unsubscribes and
  * forgets it on the server.

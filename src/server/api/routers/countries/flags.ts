@@ -16,7 +16,7 @@ export const flagsProcedures = createTRPCRouter({
       const result: Record<string, string | null> = {};
       const missingNames: string[] = [];
 
-      // 1. Check database for known country flags. Names are unique per realm only (AT-18).
+      // 1. Check database for known country flags. Names are unique per realm only.
       if (input.countryNames.length > 0) {
         const dbCountries = await ctx.db.country.findMany({
           where: {

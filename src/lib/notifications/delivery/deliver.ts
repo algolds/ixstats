@@ -1,5 +1,5 @@
 /**
- * Email and Web Push delivery of single-user notifications (SL-5).
+ * Email and Web Push delivery of single-user notifications.
  *
  * `notificationAPI.create` / `createMany` call `deliverNotification` after writing a row the
  * recipient accepted (`recipientAccepts`: category switches and minimum urgency). Country-wide and

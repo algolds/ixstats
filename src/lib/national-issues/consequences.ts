@@ -96,7 +96,6 @@ export class NationalIssuesConsequences {
         return result;
       }
 
-      // Find the chosen option
       const chosenOption = responseOptions.find((o) => o.id === optionId);
       if (!chosenOption) {
         result.error = `Option ${optionId} not found`;
@@ -209,7 +208,6 @@ export class NationalIssuesConsequences {
         }
       }
 
-      // Build consequence log
       result.consequenceLog = this.buildConsequenceLog(
         chosenOption,
         result.consequences,
@@ -217,7 +215,6 @@ export class NationalIssuesConsequences {
         failedGamble
       );
 
-      // Update the issue
       await db.nationalIssue.update({
         where: { id: issueId },
         data: {

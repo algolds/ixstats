@@ -220,7 +220,6 @@ async function testAuthentication(): Promise<TestResult> {
     };
   }
 
-  // Check for test keys in production
   if (nodeEnv === "production") {
     if (clerkPublicKey.startsWith("pk_test_") || clerkSecretKey.startsWith("sk_test_")) {
       return {
@@ -788,7 +787,6 @@ async function main() {
     tests,
   };
 
-  // Print summary
   printHeader("Validation Summary");
 
   print(`Total Tests: ${report.totalTests}`, "blue");
@@ -813,7 +811,6 @@ async function main() {
     print(`⚠️  Failed to save report: ${error}`, "yellow");
   }
 
-  // Send Discord notification
   await sendDiscordNotification(report);
 
   // Final result

@@ -1,5 +1,4 @@
 import {
-  CARRIER_POLE_LAT,
   clampFlatCenterLat,
   flatTileBounds,
   flatWorldCoverZoom,
@@ -35,8 +34,8 @@ describe("flat-projection", () => {
   });
 
   it("puts the poles inside Mercator's cut", () => {
-    expect(CARRIER_POLE_LAT).toBeCloseTo(66.513, 3);
-    expect(CARRIER_POLE_LAT).toBeLessThan(85.0511);
+    expect(toCarrierLat(90)).toBeCloseTo(66.513, 3);
+    expect(toCarrierLat(90)).toBeLessThan(85.0511);
   });
 
   it("converts every coordinate of a feature collection and drops bounding boxes", () => {
@@ -71,7 +70,7 @@ describe("flat-projection", () => {
     });
     expect(out.bbox).toBeUndefined();
     const cap = out.features[0]!.geometry as { coordinates: number[][][][] };
-    expect(cap.coordinates[0]![0]![2]).toEqual([180, expect.closeTo(CARRIER_POLE_LAT, 9)]);
+    expect(cap.coordinates[0]![0]![2]).toEqual([180, expect.closeTo(toCarrierLat(90), 9)]);
     expect(out.features[0]!.properties).toEqual({ name: "cap" });
     expect((out.features[1]!.geometry as { coordinates: number[] }).coordinates).toEqual([
       5,

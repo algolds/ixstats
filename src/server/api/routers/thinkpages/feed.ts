@@ -105,11 +105,10 @@ export const thinkpagesFeedRouter = createTRPCRouter({
     }
   }),
 
-  // Get feed
   getFeed: rateLimitedPublicProcedure.input(GetFeedSchema).query(async ({ ctx, input }) => {
     try {
       // Posts by accounts the viewer blocked or muted, and posts containing one of the viewer's
-      // muted words (SL-4), are left out (and cached per viewer).
+      // muted words, are left out (and cached per viewer).
       const [hiddenAccountIds, mutedWords] = await Promise.all([
         hiddenThinkpagesAccountIds(ctx.db, ctx.auth?.userId),
         mutedKeywords(ctx.db, ctx.auth?.userId),
@@ -199,8 +198,6 @@ export const thinkpagesFeedRouter = createTRPCRouter({
       });
     }
   }),
-
-  // ===== THINKSHARE (MESSAGING) ENDPOINTS =====
 
   // Get Discord server emojis
   getDiscordEmojis: publicProcedure

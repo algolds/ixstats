@@ -403,7 +403,6 @@ class NSApiClient {
 
       const xml = await response.text();
 
-      // Check if nation ceased to exist
       if (xml.includes("Unknown nation")) {
         console.log(`[NS API] Nation ${nationName} has ceased to exist`);
         return null;

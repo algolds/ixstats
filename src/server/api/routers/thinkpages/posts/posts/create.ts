@@ -146,7 +146,7 @@ const mediaAttachmentData = (postId: string, urls: string[]) =>
  * Record @mentions and notify the owning user of each mentioned persona once, never the author.
  * Only names that appear in the content count, at most MENTION_MAX_PER_POST (the forum's cap), so
  * a post can't fan out to personas it never names.
- * Users who blocked the author, or whose mention setting excludes them (SL-4), are not notified;
+ * Users who blocked the author, or whose mention setting excludes them, are not notified;
  * the mention is still recorded.
  */
 async function recordMentions(

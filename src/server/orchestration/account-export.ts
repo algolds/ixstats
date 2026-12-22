@@ -691,5 +691,3 @@ export async function buildAccountExport(
     preferences,
   };
 }
-
-export type AccountExport = Awaited<ReturnType<typeof buildAccountExport>>;

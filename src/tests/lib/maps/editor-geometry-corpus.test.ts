@@ -3,15 +3,14 @@
  * snapshot in force then, smoothing and naturalising keep a valid closed ring (the same seed gives the same coast), a
  * neighbour's vertex on a shared edge is inserted so borders stay seamless, tracing follows the river between the
  * clicks, generated provinces cover their country, a brush stroke moves territory without creating or losing any, a
- * city SVG from Illustrator names its dots, a province match aligns the cities, a route's difficulty is its climb, a
+ * city SVG from Illustrator names its dots, a route's difficulty is its climb, a
  * region edit snaps only to the other regions, and an editor shortcut never fires while the user types.
  *
  * Folds border-history-asof, border-shaping, border-snapping, border-trace, province-generator, territory-brush,
- * city-importer/svg-points, city-importer/align-cities, route-terrain and drag-utils. The topology engine's cascade is
+ * city-importer/svg-points, route-terrain and drag-utils. The topology engine's cascade is
  * held by use-border-editor (it lands on the same outlines as the engine).
  */
 import type { Polygon, Position } from "geojson";
-import { deriveCityAffine } from "~/lib/city-importer/align-cities";
 import { parseCitySvg } from "~/lib/city-importer/svg-points";
 import { isKeyboardInputTarget } from "~/components/maps/editor/hooks/drag-utils";
 import { buildNeighborGeometries } from "~/components/maps/editor/hooks/vertex-edit-geometry";
@@ -27,7 +26,7 @@ import {
 } from "~/lib/maps/border-editor";
 import { traceAlongLayer, type TraceFeature } from "~/lib/maps/border-trace";
 import { normalizeTerrainDifficulty } from "~/lib/maps/geo-math";
-import { generateProvinces, totalProvinceArea } from "~/lib/maps/province-generator";
+import { generateProvinces } from "~/lib/maps/province-generator";
 import { applyBrushStroke } from "~/lib/maps/territory-brush";
 
 const ring = (...points: Position[]): Polygon => ({
@@ -48,8 +47,8 @@ const L_SHAPE = ring([0, 0], [10, 0], [10, 5], [5, 5], [5, 10], [0, 10]);
 /** How much of the country the provinces cover, to two decimals. */
 const coverage = (country: Polygon, count: number) =>
   Math.round(
-    (totalProvinceArea(generateProvinces(country, count, { seed: 1 })) /
-      totalProvinceArea([country])) *
+    (generateProvinces(country, count, { seed: 1 }).reduce((sum, p) => sum + calculateArea(p), 0) /
+      calculateArea(country)) *
       100
   ) / 100;
 
@@ -98,22 +97,6 @@ const cityNames = () =>
   parseCitySvg(ILLUSTRATOR_SVG)
     .points.sort((a, b) => a.svgX - b.svgX)
     .map((p) => p.name);
-
-/** x' = 2x + 100, y' = -2y + 50, matched by province name. */
-const affine = (names: string[]) => {
-  const svg = [
-    { name: "Alpha", svgX: 10, svgY: 20 },
-    { name: "Beta", svgX: 30, svgY: 40 },
-    { name: "Gamma", svgX: 50, svgY: 10 },
-  ].filter((p) => names.includes(p.name));
-  const db = [
-    { name: "Alpha", centroid: [120, 10] as [number, number] },
-    { name: "Beta", centroid: [160, -30] as [number, number] },
-    { name: "Gamma", centroid: [200, 30] as [number, number] },
-  ];
-  const { matrix } = deriveCityAffine(svg, db);
-  return matrix && [matrix.a, matrix.d, matrix.tx, matrix.ty].map((v) => Math.round(v * 1e6) / 1e6);
-};
 
 const REGIONS: EditorFeature[] = [
   {
@@ -193,11 +176,6 @@ it.each([
     "an Illustrator SVG names its dots, kerning fragments joined and a line break one space",
     cityNames,
     ["CHRYSONUM", "LUX NORBA", "SAO PAULO"],
-  ],
-  [
-    "three matched provinces recover the map's transform",
-    () => affine(["Alpha", "Beta", "Gamma"]),
-    [2, -2, 100, 50],
   ],
   [
     "a route's difficulty is its climb: 5,000 m of ascent is 1",

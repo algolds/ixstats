@@ -62,22 +62,15 @@ export interface CountryCardData {
 interface CountryFocusCardProps {
   country: CountryCardData;
   index: number;
-  hovered?: number | null;
-  setHovered?:
-    React.Dispatch<React.SetStateAction<number | null>> | ((index: number | null) => void);
-  expanded?: number | null;
-  setExpanded?:
-    React.Dispatch<React.SetStateAction<number | null>> | ((index: number | null) => void);
   // Selective boolean state props for React.memo optimization
-  isHovered?: boolean;
-  isExpanded?: boolean;
-  isOtherHovered?: boolean;
-  isOtherExpanded?: boolean;
+  isHovered: boolean;
+  isExpanded: boolean;
+  isOtherHovered: boolean;
+  isOtherExpanded: boolean;
   onHoverToggle?: (index: number | null) => void;
   onExpandToggle?: (index: number | null) => void;
   onCountryClick?: (countryId: string, countryName: string) => void;
   viewerCountryId?: string;
-  size?: "default" | "small";
   /** The card's top corner while it is collapsed (a realm's claim badge and actions); clicks there never toggle the card. */
   corner?: React.ReactNode;
 }
@@ -249,31 +242,20 @@ export const CountryFocusCard = React.memo<CountryFocusCardProps>(
   ({
     country,
     index,
-    hovered,
-    setHovered,
-    expanded,
-    setExpanded,
-    isHovered: propIsHovered,
-    isExpanded: propIsExpanded,
-    isOtherHovered: propIsOtherHovered,
-    isOtherExpanded: propIsOtherExpanded,
+    isHovered,
+    isExpanded,
+    isOtherHovered,
+    isOtherExpanded,
     onHoverToggle,
     onExpandToggle,
     onCountryClick,
     viewerCountryId,
     corner,
   }) => {
-    const isHovered = propIsHovered ?? hovered === index;
-    const isExpanded = propIsExpanded ?? expanded === index;
-    const dimmed = dimOpacity(
-      propIsOtherExpanded ?? (expanded !== null && expanded !== index),
-      propIsOtherHovered ?? (hovered !== null && hovered !== index)
-    );
+    const dimmed = dimOpacity(isOtherExpanded, isOtherHovered);
     const isOwnCountry = !!viewerCountryId && viewerCountryId === country.id;
 
-    const setHover = onHoverToggle ?? setHovered;
-    const toggleExpanded = onExpandToggle ?? setExpanded;
-    const handleCardClick = () => toggleExpanded?.(isExpanded ? null : index);
+    const handleCardClick = () => onExpandToggle?.(isExpanded ? null : index);
 
     const handleCountryVisit = (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -286,8 +268,8 @@ export const CountryFocusCard = React.memo<CountryFocusCardProps>(
           "country-focus-card relative cursor-pointer",
           isHovered ? "z-20" : isExpanded ? "z-30" : "z-10"
         )}
-        onMouseEnter={() => setHover?.(index)}
-        onMouseLeave={() => setHover?.(null)}
+        onMouseEnter={() => onHoverToggle?.(index)}
+        onMouseLeave={() => onHoverToggle?.(null)}
         onClick={handleCardClick}
         animate={{ opacity: dimmed }}
         transition={{ duration: 0.2, ease: "easeOut" }}

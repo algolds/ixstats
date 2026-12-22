@@ -5,7 +5,6 @@ import type { PrismaClient } from "@prisma/client";
 import { mapUpdateBus, type MapNotesEvent, type MapPresenceEvent } from "~/lib/maps/map-update-bus";
 import {
   clearAllPresenceForTests,
-  findReshapeLocks,
   heartbeatEditorPresence,
   leaveEditorPresence,
   listRealmPresence,
@@ -20,7 +19,7 @@ import {
 import { noteAttention } from "~/lib/maps/editor/attention";
 import { notifyMapRequestReviewed } from "~/server/modules/maps/request-notifications";
 
-describe("Batch 6 live editor presence & reshape soft-locks", () => {
+describe("Batch 6 live editor presence", () => {
   beforeEach(() => {
     clearAllPresenceForTests();
   });
@@ -53,15 +52,6 @@ describe("Batch 6 live editor presence & reshape soft-locks", () => {
 
     expect(events.some((e) => e.type === "editor_presence" && e.realmId === "r1")).toBe(true);
     expect(listRealmPresence("r1", { excludeUserId: "u-ben", now: t0 + 2000 })).toHaveLength(1);
-
-    // Soft-lock check for Ben trying to touch Solaria
-    const locks = findReshapeLocks("r1", {
-      featureId: "nat-solaria",
-      excludeUserId: "u-ben",
-      now: t0 + 2000,
-    });
-    expect(locks).toHaveLength(1);
-    expect(locks[0]?.displayName).toBe("Ana");
 
     // Stale entry expires past PRESENCE_TTL_MS
     expect(listRealmPresence("r1", { now: t0 + PRESENCE_TTL_MS + 5000 })).toHaveLength(0);

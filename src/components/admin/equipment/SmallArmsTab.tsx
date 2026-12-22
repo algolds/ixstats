@@ -1,6 +1,5 @@
 "use client";
 
-// src/components/admin/equipment/SmallArmsTab.tsx
 // Small Arms tab: statistics cards and equipment availability summary.
 
 import { Card } from "~/components/ui/card";

@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/LanguagePacksSection.tsx
 // Onoma Lab — Community Language Packs (Linguistic Models, Phonology Sets, & Dictionaries)
 // Layout: Tactile 3D Vault-Style Pack Cards · Apple Spring Physics · Emil Kowalski Craft Polish
 
@@ -56,7 +55,6 @@ export function LanguagePacksSection({
   const notify = useNotify();
   const utils = api.useUtils();
 
-  // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
   const [familyFilter, setFamilyFilter] = useState("any");
 

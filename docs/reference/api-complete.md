@@ -5,16 +5,15 @@
 The authoritative reference catalog for all tRPC routers and endpoints registered across the IxStates platform in [`src/server/api/root.ts`](../../src/server/api/root.ts). Automatically synchronized via `bun run docs:sync`.
 
 <!-- BEGIN_DOCS:API_INVENTORY -->
-### Live tRPC API Inventory (78 Routers, 1205 Endpoints)
+### Live tRPC API Inventory (77 Routers, 1180 Endpoints)
 
 | Router Namespace | Q | M | Sub | Total | Primary Source |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`api.achievements`** | 8 | 2 | 0 | **10** | `src/server/api/routers/achievements/index.ts` |
+| **`api.achievements`** | 6 | 2 | 0 | **8** | `src/server/api/routers/achievements/index.ts` |
 | **`api.actionLinks`** | 7 | 5 | 0 | **12** | `src/server/api/routers/actionLinks.ts` |
 | **`api.activities`** | 5 | 3 | 0 | **8** | `src/server/api/routers/activities/index.ts` |
-| **`api.admin`** | 38 | 49 | 0 | **87** | `src/server/api/routers/admin/index.ts` |
+| **`api.admin`** | 37 | 47 | 0 | **84** | `src/server/api/routers/admin/index.ts` |
 | **`api.atlas`** | 0 | 0 | 0 | **5** | `src/server/api/routers/atlas/index.ts` |
-| **`api.atomicGovernment`** | 1 | 0 | 0 | **1** | `src/server/api/routers/atomicGovernment.ts` |
 | **`api.autosaveMonitoring`** | 5 | 0 | 0 | **5** | `src/server/api/routers/autosaveMonitoring.ts` |
 | **`api.blurbs`** | 9 | 6 | 0 | **15** | `src/server/api/routers/blurbs/index.ts` |
 | **`api.builderDraft`** | 1 | 2 | 0 | **3** | `src/server/api/routers/builderDraft.ts` |
@@ -25,31 +24,31 @@ The authoritative reference catalog for all tRPC routers and endpoints registere
 | **`api.cards`** | 13 | 12 | 0 | **25** | `src/server/api/routers/cards/index.ts` |
 | **`api.commons`** | 6 | 0 | 0 | **6** | `src/server/api/routers/commons.ts` |
 | **`api.countries`** | 0 | 0 | 0 | **1** | `src/server/api/routers/countries/index.ts` |
-| **`api.countryGeo`** | 2 | 4 | 0 | **6** | `src/server/api/routers/countryGeo.ts` |
+| **`api.countryGeo`** | 2 | 3 | 0 | **5** | `src/server/api/routers/countryGeo.ts` |
 | **`api.countryLore`** | 3 | 5 | 0 | **8** | `src/server/api/routers/countryLore.ts` |
 | **`api.crafting`** | 2 | 3 | 0 | **5** | `src/server/api/routers/crafting/index.ts` |
 | **`api.crisisEvents`** | 2 | 0 | 0 | **2** | `src/server/api/routers/crisis-events.ts` |
 | **`api.demoMode`** | 1 | 0 | 0 | **1** | `src/server/api/routers/demo-mode.ts` |
-| **`api.diplomaticCore`** | 4 | 3 | 0 | **7** | `src/server/api/routers/diplomacy/core/index.ts` |
+| **`api.diplomaticCore`** | 3 | 3 | 0 | **6** | `src/server/api/routers/diplomacy/core/index.ts` |
 | **`api.diplomaticCultural`** | 2 | 8 | 0 | **10** | `src/server/api/routers/diplomacy/cultural/index.ts` |
-| **`api.diplomaticEmbassies`** | 2 | 5 | 0 | **7** | `src/server/api/routers/diplomacy/embassies/index.ts` |
+| **`api.diplomaticEmbassies`** | 2 | 4 | 0 | **6** | `src/server/api/routers/diplomacy/embassies/index.ts` |
 | **`api.diplomaticPolicies`** | 6 | 10 | 0 | **16** | `src/server/api/routers/diplomacy/policies/index.ts` |
 | **`api.diplomaticScenarios`** | 4 | 4 | 0 | **8** | `src/server/api/routers/diplomaticScenarios/index.ts` |
-| **`api.economicArchetypes`** | 2 | 4 | 0 | **6** | `src/server/api/routers/economicArchetypes/index.ts` |
-| **`api.economicComponents`** | 3 | 1 | 0 | **4** | `src/server/api/routers/economicComponents/index.ts` |
+| **`api.economicArchetypes`** | 1 | 3 | 0 | **4** | `src/server/api/routers/economicArchetypes/index.ts` |
+| **`api.economicComponents`** | 3 | 0 | 0 | **3** | `src/server/api/routers/economicComponents/index.ts` |
 | **`api.economics`** | 0 | 2 | 0 | **2** | `src/server/api/routers/economics/index.ts` |
 | **`api.elections`** | 6 | 5 | 0 | **11** | `src/server/api/routers/elections/index.ts` |
-| **`api.exchange`** | 24 | 49 | 0 | **73** | `src/server/api/routers/exchange/index.ts` |
+| **`api.exchange`** | 22 | 48 | 0 | **70** | `src/server/api/routers/exchange/index.ts` |
 | **`api.formulas`** | 1 | 2 | 0 | **3** | `src/server/api/routers/formulas.ts` |
 | **`api.frontPage`** | 1 | 0 | 0 | **1** | `src/server/api/routers/frontPage.ts` |
 | **`api.geoAdmin`** | 0 | 2 | 0 | **2** | `src/server/api/routers/geo/admin/cities.ts` |
 | **`api.geoCore`** | 0 | 0 | 0 | **0** | `src/server/api/routers/geo/core/index.ts` |
-| **`api.geoEditor`** | 25 | 45 | 0 | **70** | `src/server/api/routers/geo/editor/index.ts` |
+| **`api.geoEditor`** | 25 | 44 | 0 | **69** | `src/server/api/routers/geo/editor/index.ts` |
 | **`api.geoFeatures`** | 6 | 40 | 0 | **46** | `src/server/api/routers/geo/features/index.ts` |
 | **`api.geoSovereignty`** | 2 | 3 | 0 | **5** | `src/server/api/routers/geo/sovereignty.ts` |
 | **`api.geoWiki`** | 4 | 0 | 0 | **4** | `src/server/api/routers/geo/wiki.ts` |
 | **`api.government`** | 4 | 8 | 0 | **12** | `src/server/api/routers/government/index.ts` |
-| **`api.governmentComponents`** | 2 | 1 | 0 | **3** | `src/server/api/routers/governmentComponents/index.ts` |
+| **`api.governmentComponents`** | 2 | 0 | 0 | **2** | `src/server/api/routers/governmentComponents/index.ts` |
 | **`api.heraldry`** | 6 | 6 | 0 | **12** | `src/server/api/routers/heraldry/index.ts` |
 | **`api.historical`** | 1 | 0 | 0 | **1** | `src/server/api/routers/historical/index.ts` |
 | **`api.intelligence`** | 2 | 6 | 0 | **8** | `src/server/api/routers/intelligence/index.ts` |
@@ -61,7 +60,7 @@ The authoritative reference catalog for all tRPC routers and endpoints registere
 | **`api.messages`** | 8 | 15 | 0 | **23** | `src/server/api/routers/messages/index.ts` |
 | **`api.militaryEquipment`** | 5 | 6 | 0 | **11** | `src/server/api/routers/militaryEquipment/index.ts` |
 | **`api.mycountry`** | 6 | 1 | 0 | **7** | `src/server/api/routers/mycountry/index.ts` |
-| **`api.nationalIssues`** | 11 | 10 | 0 | **21** | `src/server/api/routers/national-issues/index.ts` |
+| **`api.nationalIssues`** | 10 | 9 | 0 | **19** | `src/server/api/routers/national-issues/index.ts` |
 | **`api.notifications`** | 7 | 14 | 0 | **21** | `src/server/api/routers/notifications/index.ts` |
 | **`api.npcPersonalities`** | 1 | 4 | 0 | **5** | `src/server/api/routers/npcPersonalities/index.ts` |
 | **`api.nsImport`** | 2 | 5 | 0 | **7** | `src/server/api/routers/ns-import/index.ts` |
@@ -70,13 +69,13 @@ The authoritative reference catalog for all tRPC routers and endpoints registere
 | **`api.polls`** | 2 | 5 | 0 | **7** | `src/server/api/routers/polls/index.ts` |
 | **`api.realms`** | 13 | 5 | 0 | **24** | `src/server/api/routers/realms/index.ts` |
 | **`api.resources`** | 1 | 0 | 0 | **1** | `src/server/api/routers/resources.ts` |
-| **`api.roles`** | 3 | 4 | 0 | **7** | `src/server/api/routers/roles/index.ts` |
+| **`api.roles`** | 2 | 4 | 0 | **6** | `src/server/api/routers/roles/index.ts` |
 | **`api.security`** | 15 | 28 | 0 | **43** | `src/server/api/routers/security/index.ts` |
 | **`api.smallArmsEquipment`** | 2 | 0 | 0 | **2** | `src/server/api/routers/smallArmsEquipment/index.ts` |
 | **`api.sports`** | 31 | 35 | 0 | **66** | `src/server/api/routers/sports/index.ts` |
 | **`api.system`** | 1 | 0 | 0 | **1** | `src/server/api/routers/system.ts` |
 | **`api.systemValidation`** | 6 | 0 | 0 | **6** | `src/server/api/routers/system-validation.ts` |
-| **`api.taxSystem`** | 1 | 4 | 0 | **5** | `src/server/api/routers/taxSystem/index.ts` |
+| **`api.taxSystem`** | 1 | 3 | 0 | **4** | `src/server/api/routers/taxSystem/index.ts` |
 | **`api.thinkpages`** | 20 | 29 | 0 | **49** | `src/server/api/routers/thinkpages/index.ts` |
 | **`api.thinkpagesForum`** | 21 | 21 | 0 | **42** | `src/server/api/routers/thinkpagesForum/index.ts` |
 | **`api.thinkpagesForumMod`** | 8 | 11 | 0 | **19** | `src/server/api/routers/thinkpagesForum/mod.ts` |
@@ -85,9 +84,9 @@ The authoritative reference catalog for all tRPC routers and endpoints registere
 | **`api.userLogging`** | 0 | 1 | 0 | **1** | `src/server/api/routers/user-logging.ts` |
 | **`api.users`** | 12 | 14 | 0 | **26** | `src/server/api/routers/users/index.ts` |
 | **`api.vault`** | 17 | 12 | 0 | **29** | `src/server/api/routers/vault/index.ts` |
-| **`api.wikiCache`** | 1 | 1 | 0 | **2** | `src/server/api/routers/wikiCache.ts` |
-| **`api.wikios`** | 78 | 45 | 0 | **125** | `src/server/api/routers/wikios/index.ts` |
-| **TOTALS** | **556** | **635** | **0** | **1205** | **78 registered namespaces** |
+| **`api.wikiCache`** | 1 | 0 | 0 | **1** | `src/server/api/routers/wikiCache.ts` |
+| **`api.wikios`** | 75 | 45 | 0 | **122** | `src/server/api/routers/wikios/index.ts` |
+| **TOTALS** | **543** | **623** | **0** | **1180** | **77 registered namespaces** |
 <!-- END_DOCS:API_INVENTORY -->
 
 > **Generator caveat (2026-09-29):** `docs:sync` counts procedures by static analysis and misses routers built by spreading procedure objects or `mergeRouters`. Counting `appRouter._def.procedures` at runtime gives **77 namespaces / 958 procedures** — the table undercounts `countries` (29, shown as 1), `geoCore` (23, shown as 0), `intelligence` (4, shown as 0) and `sports` (63, shown as 61). Fix the generator rather than editing the table by hand. It also does not follow a router nested inside `mergeRouters` (2026-10-17): `cards` shows 23, and its 64 `cards.admin.*` procedures are listed under [cards Router](#cards-router-87-procedures). It does not follow a re-exported router either: `loreCards` shows 0 for its one procedure, `getCardAuthorInfo`.
@@ -245,7 +244,6 @@ api.admin.searchMediaWikiTemplates.useQuery({ query })
 api.admin.searchWikiUsers.useQuery({ query, limit? })
 api.admin.getThinkpagesDiscordFeedConfig.useQuery()
 api.admin.getStashStats.useQuery()
-api.admin.getStashConfig.useQuery()
 api.admin.getThinkPagesStats.useQuery()
 api.admin.getThinkPagesConfig.useQuery()
 api.admin.getCronSchedules.useQuery()
@@ -271,7 +269,6 @@ api.admin.rejectNameClaim.useMutation() // { claimId, note? }
 api.admin.revokeNameClaim.useMutation() // { claimId, note? }; takes back the claim's revision tags
 api.admin.linkLegacyWikiName.useMutation() // { userId, name, note?, mwUserId? }; approves the name for the account directly
 api.admin.linkUserDiscord.useMutation() // { userId, discordUserId, discordUsername }
-api.admin.unlinkUserDiscord.useMutation() // { userId }
 api.admin.linkUserForum.useMutation() // { userId, xenforoUserId, forumUsername? } (old forum account; attributes its imported posts)
 api.admin.unlinkUserForum.useMutation() // { userId }
 api.admin.applyDiscordAutoAssignments.useMutation() // { assignments }
@@ -294,7 +291,6 @@ api.admin.createWikiArticleAwardBatch.useMutation() // { pageTitles, category, n
 api.admin.evaluateWikiMilestones.useMutation() // { pageTitles? }
 api.admin.syncWikiTemplateByName.useMutation() // { name }
 api.admin.syncWikiTemplatesByCategory.useMutation() // { category }
-api.admin.saveStashConfig.useMutation() // { maxStashCount, offlineCacheEnabled, autoCategorization, highlightTracking, welcomeVersion? }
 api.admin.saveThinkPagesConfig.useMutation() // { maxAccountsPerUser, maxCharLength, autoNewsElections, autoNewsPolicies, commentAttachments, feedLimit }
 api.admin.saveCronSchedules.useMutation() // { cronSchedule_lorewardsScoring, cronSchedule_vaultDividend, cronSchedule_cardValue }
 ```
@@ -302,13 +298,6 @@ api.admin.saveCronSchedules.useMutation() // { cronSchedule_lorewardsScoring, cr
 ---
 
 ## Government & Economics
-
-### atomicGovernment Router (1 procedure)
-
-```typescript
-// Queries (1)
-api.atomicGovernment.getComponents.useQuery({ countryId });
-```
 
 ### economics Router (2 procedures)
 
@@ -328,7 +317,6 @@ api.taxSystem.getByCountryId.useQuery({ countryId });
 api.taxSystem.create.useMutation(); // { countryId, data, skipConflictCheck? }
 api.taxSystem.update.useMutation(); // { countryId, data, skipConflictCheck? }
 api.taxSystem.delete.useMutation(); // { countryId }
-api.taxSystem.checkConflicts.useMutation(); // { countryId, data }
 ```
 
 ### government Router (8 procedures)
@@ -373,7 +361,6 @@ The former monolithic `diplomatic` router is split into `diplomaticCore`, `diplo
 // Queries (4)
 api.diplomaticCore.getRelationships.useQuery({ countryId });
 api.diplomaticCore.getFollowStatus.useQuery({ viewerCountryId, targetCountryId });
-api.diplomaticCore.getAllDiplomaticOptions.useQuery();
 api.diplomaticCore.getOptionUsageStats.useQuery();
 
 // Mutations (3)
@@ -394,7 +381,6 @@ api.diplomaticEmbassies.establishEmbassy.useMutation(); // { hostCountryId, gues
 api.diplomaticEmbassies.closeEmbassy.useMutation(); // { embassyId, reason? }
 api.diplomaticEmbassies.reopenEmbassy.useMutation(); // { embassyId }
 api.diplomaticEmbassies.deleteEmbassy.useMutation(); // { embassyId }
-api.diplomaticEmbassies.updateEmbassyProfile.useMutation(); // { embassyId, description?, strategicPriorities?, partnershipGoals?, keyAchievements? }
 ```
 
 ### diplomaticCultural Router (10 procedures)
@@ -616,7 +602,6 @@ api.geoCore.getCrisisRiskMap.useQuery({ riskType?, realm? })
 api.geoCore.getGeopoliticalOverlay.useQuery({ realm? })
 
 // Mutations (2)
-api.geoCore.recalculateArea.useMutation() // { featureId, realm? }
 api.geoCore.recalculateGeoProfiles.useMutation() // { countryId? }
 ```
 
@@ -1090,7 +1075,6 @@ const { data: profile } = api.users.getProfile.useQuery();
 
 ```typescript
 const { data } = api.achievements.getAllByCountry.useQuery({ countryId: "clx..." });
-// Recent unlocks: api.achievements.getRecentByCountry.useQuery({ countryId, limit? })
 ```
 
 ### achievements and lorewards: Vault hub procedures

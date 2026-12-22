@@ -1,4 +1,3 @@
-// src/lib/onoma/browser-speech.ts
 // Onoma Lab — Browser Native Web Speech API wrapper
 
 import { ipaToSpeechSpelling } from "./branding-utils";

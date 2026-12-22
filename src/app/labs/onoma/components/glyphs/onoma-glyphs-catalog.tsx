@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/glyphs/onoma-glyphs-catalog.tsx
 // Pure SVG path definitions and vector geometry for the ⟨ONOMA⟩ Glyph System v0.1
 // Philosophy: Apple SF Symbols × IPA × Linguistic Notation × Scientific Precision
 

@@ -158,7 +158,7 @@ async function activityRowItems(db: PrismaClient, input: FeedInput, mergeCap: nu
   ]);
   const userMap = new Map(users.map((u) => [u.clerkUserId, u]));
   const countryMap = new Map(countries.map((c) => [c.id, c]));
-  // Linked names the author hid (SL-4) are skipped.
+  // Linked names the author hid are skipped.
   const hidden = await hiddenLinkedNames(db, userIds);
 
   return entries.map((activity) => {
@@ -322,7 +322,6 @@ async function buildCombinedActivities(db: PrismaClient, input: FeedInput) {
 }
 
 export const activitiesFeedGlobalRouter = createTRPCRouter({
-  // Get global activity feed
   getGlobalFeed: publicProcedure.input(activityFilterSchema).query(async ({ ctx, input }) => {
     try {
       const cacheKey = `global_activity_feed:${input.filter}:${input.category}:${input.userId || "all"}:${input.limit}`;

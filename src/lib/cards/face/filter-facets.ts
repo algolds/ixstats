@@ -1,4 +1,3 @@
-// src/lib/cards/face/filter-facets.ts
 /**
  * The hub's filter choices: only the types and categories that have cards (card categories design, decision 4), and
  * Uncategorised when a lore card has no category. NationStates cards carry no category, so they never offer it.

@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/AdminNavigationContext.tsx
 
 import React, { createContext, useContext, useCallback, useMemo } from "react";
 import { usePathname } from "next/navigation";

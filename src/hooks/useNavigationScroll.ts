@@ -1,5 +1,4 @@
 "use client";
-// src/hooks/useNavigationScroll.ts
 // Tracks scroll position with RAF-smoothed updates, directional hysteresis,
 // universal dynamic repulsion progress, and Apple-grade fluid navigation visibility & auto-hide.
 

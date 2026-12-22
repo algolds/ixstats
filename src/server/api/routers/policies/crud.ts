@@ -56,8 +56,6 @@ function getCustomPolicyAttributes(priority: string) {
 }
 
 export const policiesCrudRouter = createTRPCRouter({
-  // ==================== POLICY CRUD ====================
-
   createPolicy: rateLimitedMutationProcedure
     .input(
       z.object({
@@ -218,8 +216,6 @@ export const policiesCrudRouter = createTRPCRouter({
         orderBy: [{ priority: "asc" }, { effectiveDate: "desc" }],
       });
     }),
-
-  // ==================== ENHANCED POLICY INTEGRATION ====================
 
   /** The nation's executive bandwidth state (capacity, usage, breakdown). Owner / privileged roles only. */
   getPolicyReconContext: protectedProcedure

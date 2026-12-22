@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/npc-personalities/NPCPersonalitiesPanel.tsx
 // Unified NPC Personality Archetypes Admin Panel with standard iconoir icons
 
 import { RowActions } from "../_components/RowActions";
@@ -53,7 +52,6 @@ export function NPCPersonalitiesPanel() {
   const [assignCountryId, setAssignCountryId] = useState("");
   const [assignReason, setAssignReason] = useState("");
 
-  // Form State
   const [formData, setFormData] = useState<PersonalityFormData>({
     name: "",
     archetype: "pragmatic_realist",

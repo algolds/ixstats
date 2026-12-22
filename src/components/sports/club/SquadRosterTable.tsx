@@ -86,7 +86,6 @@ export function SquadRosterTable({
   return (
     <>
       <Table containerClassName={className}>
-        {/* Table Header */}
         <TableHeader>
           <TableRow>
             <SortableTh
@@ -162,7 +161,6 @@ export function SquadRosterTable({
           </TableRow>
         </TableHeader>
 
-        {/* Table Body */}
         <TableBody>
           {sortedPlayers.map((player) => {
             const ratings = (player.ratings as Record<string, number> | null) ?? {};
@@ -174,7 +172,6 @@ export function SquadRosterTable({
                 onClick={() => focusAthlete(player.id)}
                 className="group hover:bg-fill-4 cursor-pointer transition-colors"
               >
-                {/* Number */}
                 <TableCell className="text-label-secondary text-center">
                   {player.number ?? "–"}
                 </TableCell>
@@ -200,12 +197,10 @@ export function SquadRosterTable({
                   </div>
                 </TableCell>
 
-                {/* Position */}
                 <TableCell className="text-center">
                   <Badge variant="default">{player.position}</Badge>
                 </TableCell>
 
-                {/* Age */}
                 <TableCell className="text-label-secondary text-center">{player.age}</TableCell>
 
                 {/* Overall Rating */}

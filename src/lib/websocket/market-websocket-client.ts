@@ -116,7 +116,6 @@ class MarketWebSocketClient {
 
     console.log(`[MarketWS] Subscribed to bids for auction ${auctionId}`);
 
-    // Return unsubscribe function
     return () => this.unsubscribe(subscriptionId);
   }
 
@@ -229,7 +228,6 @@ class MarketWebSocketClient {
     this.reconnect.reset();
     this.lastPongTime = Date.now();
 
-    // Start heartbeat
     this.startHeartbeat();
 
     // Re-establish subscriptions if any

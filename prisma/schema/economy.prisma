@@ -301,59 +301,6 @@ model TaxComponent {
   @@index([countryId, componentType, isActive]) // Compound index for active components by type (matching GovernmentComponent/EconomicComponent)
 }
 
-model ComponentChangeLog {
-  id            String   @id @default(cuid())
-  countryId     String
-  componentType String
-  componentId   String
-  changeType    String
-  previousValue String?
-  newValue      String?
-  triggeredBy   String?
-  timestamp     DateTime @default(now())
-  description   String?
-  country       Country  @relation("CountryComponentChanges", fields: [countryId], references: [id], onDelete: Cascade)
-
-  @@index([countryId])
-  @@index([componentType])
-  @@index([changeType])
-  @@index([timestamp])
-}
-
-model BudgetScenario {
-  id          String                   @id @default(cuid())
-  countryId   String
-  name        String
-  description String?
-  totalBudget Float
-  assumptions String?
-  riskLevel   String
-  feasibility Float                    @default(50)
-  isActive    Boolean                  @default(true)
-  createdAt   DateTime                 @default(now())
-  updatedAt   DateTime                 @updatedAt
-  country     Country                  @relation("CountryBudgetScenarios", fields: [countryId], references: [id], onDelete: Cascade)
-  categories  BudgetScenarioCategory[]
-
-  @@index([countryId])
-  @@index([isActive])
-}
-
-model BudgetScenarioCategory {
-  id               String              @id @default(cuid())
-  scenarioId       String
-  categoryName     String
-  allocatedAmount  Float
-  allocatedPercent Float
-  priority         BudgetPriorityLevel @default(medium)
-  efficiency       Float               @default(50)
-  performance      Float               @default(50)
-  createdAt        DateTime            @default(now())
-  scenario         BudgetScenario      @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-
-  @@index([scenarioId])
-}
-
 model AtomicEffectiveness {
   id                  String   @id @default(cuid())
   countryId           String   @unique

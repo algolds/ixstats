@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/ComparatorSection.tsx
 // Onoma Lab — Side-by-Side Language Profile Comparator
 
 import { useState, useMemo } from "react";

@@ -16,4 +16,4 @@ export const SOURCE_FORMATS = SOURCE_ADAPTERS.map((adapter) => ({
   label: adapter.label,
 }));
 
-export type { SourceAdapter, SourceFeature, SourceNation, SourceOrganization, SourceSnapshot } from "./types";
+export type { SourceAdapter, SourceNation, SourceSnapshot } from "./types";

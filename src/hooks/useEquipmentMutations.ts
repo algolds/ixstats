@@ -1,6 +1,5 @@
 "use client";
 
-// src/hooks/useEquipmentMutations.ts
 // Equipment catalog mutations (create/update/delete/bulkToggle) + their action handlers.
 
 import { api } from "~/trpc/react";
@@ -38,7 +37,6 @@ export function useEquipmentMutations({
 }: UseEquipmentMutationsArgs) {
   const notify = useNotify();
 
-  // Mutations - Equipment Catalog
   const createMutation = api.militaryEquipment.createCatalogEquipment.useMutation({
     onSuccess: () => {
       notify.success("Success", "Equipment created successfully");

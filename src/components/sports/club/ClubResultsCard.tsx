@@ -167,7 +167,6 @@ export function ClubResultsCard({ teamId }: { teamId: string }) {
         </div>
       )}
 
-      {/* Last 5 Results */}
       <div className="space-y-2">
         <h3 className="text-headline text-label">Last 5 Results</h3>
         <div className="divide-separator divide-y">

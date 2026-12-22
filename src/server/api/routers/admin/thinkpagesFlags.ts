@@ -1,5 +1,5 @@
 /**
- * ThinkPages flag moderation queue (SL-10): flags users raise with `thinkpages.flagPost`, grouped
+ * ThinkPages flag moderation queue: flags users raise with `thinkpages.flagPost`, grouped
  * by post. An admin dismisses the flags (the post stays) or removes the post; either way every
  * open flag on that post is resolved.
  */

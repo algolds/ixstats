@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * Database restore script for IxStats (PL-11)
+ * Database restore script for IxStats
  * Restores a pg_dump custom-format dump with pg_restore --clean --if-exists --no-owner.
  *
  *   bun run db:restore                     # list backups in backups/

@@ -61,7 +61,6 @@ export const INTERNAL_VERSIONS = {
     onoma: 4, // name generation + linguistics studio; v4: codebase modularization, custom studio advanced conlang & phonotactics constraints
   },
 
-  // Design system.
   design: {
     facet: 6, // v6: global OS pass across every first-party app, editor, modal, and sheet, facet-chrome-subtle editor chrome, Facet style ratchets; v5: the Lens layer (refractive liquid glass with dispersion, FacetMaterial layer="lens"), scroll-linked hero depth; v4: five layers (canvas, pane, well, chrome, overlay), content types, tinted canvas, one layers.css (docs/reference/facet-design-system.md)
   },

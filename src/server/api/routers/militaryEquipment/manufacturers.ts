@@ -73,7 +73,6 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
           },
         });
 
-        // Audit log
         await ctx.db.auditLog.create({
           data: {
             userId: ctx.auth!.userId,
@@ -165,7 +164,6 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
           data: updateData,
         });
 
-        // Audit log
         await ctx.db.auditLog.create({
           data: {
             userId: ctx.auth!.userId,
@@ -221,12 +219,10 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
    */
   getManufacturerStats: publicProcedure.query(async ({ ctx }) => {
     try {
-      // Get all manufacturers
       const manufacturers = await ctx.db.defenseManufacturer.findMany({
         where: { isActive: true },
       });
 
-      // Get all equipment
       const allEquipment = await ctx.db.militaryEquipmentCatalog.findMany({
         where: { isActive: true },
         select: {
@@ -238,7 +234,6 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
       });
 
       const stats = manufacturers.map((mfr) => {
-        // Filter equipment for this manufacturer
         const mfrEquipment = allEquipment.filter((eq) => eq.manufacturer === mfr.name);
 
         const totalUsage = mfrEquipment.reduce((sum, eq) => sum + eq.usageCount, 0);
@@ -247,7 +242,6 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
             ? mfrEquipment.reduce((sum, eq) => sum + eq.technologyLevel, 0) / mfrEquipment.length
             : 0;
 
-        // Category distribution
         const categoryDistribution = mfrEquipment.reduce(
           (acc, eq) => {
             acc[eq.category] = (acc[eq.category] || 0) + 1;
@@ -276,7 +270,6 @@ export const militaryEquipmentManufacturersRouter = createTRPCRouter({
           totalMarketUsage > 0 ? Math.round((s.totalUsage / totalMarketUsage) * 1000) / 10 : 0;
       });
 
-      // Sort by total usage
       stats.sort((a, b) => b.totalUsage - a.totalUsage);
 
       return {

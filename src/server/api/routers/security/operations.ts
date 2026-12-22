@@ -260,7 +260,6 @@ export const securityOperationsRouter = createTRPCRouter({
             })
           : {};
 
-      // Create the operation
       const operation = await ctx.db.militaryOperation.create({
         data: {
           id: operationId,
@@ -284,7 +283,6 @@ export const securityOperationsRouter = createTRPCRouter({
         },
       });
 
-      // Create deployments for units
       if (unitIds.length > 0) {
         await ctx.db.deployment.createMany({
           data: unitIds.map((unitId) => ({
@@ -293,10 +291,8 @@ export const securityOperationsRouter = createTRPCRouter({
             status: "deployed",
           })),
         });
-
       }
 
-      // Create deployments for assets
       if (assetIds.length > 0) {
         await ctx.db.deployment.createMany({
           data: assetIds.map((assetId) => ({

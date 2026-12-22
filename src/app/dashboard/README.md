@@ -88,7 +88,7 @@ Key files (all under `src/components/dashboard/`):
 | `sections/CountriesToExploreCard.tsx`                                                                                                               | Suggested countries                                                      |
 | `sections/BlurbSection.tsx`                                                                                                                         | Daily blurb prompt                                                       |
 
-Hooks: `useUser` (auth), `usePremium`, `useActiveCosmetics` (avatar glow / chat
+Hooks: `useUser` (auth), `useActiveCosmetics` (avatar glow / chat
 badge / neon frame), `useNotify`, `usePageTitle`.
 
 ## Data sources

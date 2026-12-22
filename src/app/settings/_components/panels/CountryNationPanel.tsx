@@ -68,13 +68,11 @@ export function CountryNationPanel({
     userProfileCountryId: country.id,
   });
 
-  // Geo Bundle query
   const { data: geoBundle, refetch: refetchGeo } = api.countryGeo.getCountryGeoBundle.useQuery(
     { countryId: country.id },
     { enabled: Boolean(country.id), refetchOnWindowFocus: false }
   );
 
-  // Mutations
   const updateModeMutation = api.countryGeo.updateGeoRollupMode.useMutation({
     onSuccess: () => {
       notify.success("Map sync mode updated");
@@ -126,7 +124,6 @@ export function CountryNationPanel({
         description="Country name, flag and how map data feeds national statistics."
       />
 
-      {/* Flag */}
       <SettingsGroup title="National symbols" description="The flag shown across IxStates.">
         <SettingsRow
           label="National flag"
@@ -228,7 +225,6 @@ export function CountryNationPanel({
         )}
       </SettingsGroup>
 
-      {/* Country identity */}
       <SettingsGroup title="Country identity" description="Your country name and its page.">
         <SettingsRow
           label="Country name"

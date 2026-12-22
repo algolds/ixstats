@@ -193,7 +193,6 @@ export function filterDiplomaticScenarios(
   if (!scenarios) return [];
 
   return scenarios.filter((scenario) => {
-    // Relationship filter
     if (relationshipFilter.length > 0 && !relationshipFilter.includes(scenario.relationshipState)) {
       return false;
     }

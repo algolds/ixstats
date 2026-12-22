@@ -13,8 +13,6 @@ import {
 } from "~/server/shared/country-resource-owner";
 
 export const governmentOfficialsRouter = createTRPCRouter({
-  // ==================== GOVERNMENT OFFICIALS ====================
-
   appointOfficial: rateLimitedMutationProcedure
     .input(
       z.object({

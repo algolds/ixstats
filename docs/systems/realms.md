@@ -7,7 +7,7 @@
 (`realms.region.ts`, `realms.region-actions.ts`, `realms.transfer.ts`, `realms.source-sync.ts`, `realms.source-apply.ts`, `realms.wiki.ts`, `realms.map.ts`, `realms.map-access.ts`), `src/lib/realms/sources/`, `src/lib/realms/realm-wiki-settings.ts`, `src/app/realms/`, `src/app/r/[realm]/(region)/`, `src/lib/realms/realm-region.ts`,
 `src/server/api/routers/thinkpages/thinktanks/realm-board.ts`, `src/server/api/routers/thinkpages/realm-feed.ts`
 **Product model and decisions:** [Realms framework spec](../architecture/realms-framework-spec.md) ·
-[region page design](../history/specs/2026-10-05-realm-regions-design.md)
+region page design
 
 A realm is a world that nations live in (`Country.realmId`; Ixnay is `id: "default"`, slug `ixnay`; `ixworld` and `default` resolve to it as legacy aliases via `isIxnaySlug`). The ownership,
 claims, lore index and admin parts are described in the framework spec. This page covers realms as
@@ -148,8 +148,7 @@ realm's forum board (§3). The `/dashboard` feed (`activities.getGlobalFeed`) is
 the realm's forum categories (Hub, Character Threads, Current Events) beside it. The board is a forum board: its
 messages are the posts of the realm's one board thread, read newest first through `thinkpagesForum.getBoard` and
 pushed live to the realm's socket room. Code: `src/server/modules/thinkpages-forum/` (`board.ts`, `board-access.ts`,
-`board-writes.ts`) and `src/server/api/routers/thinkpagesForum/board.ts`. Design:
-`docs/history/specs/2026-10-10-thinkpages-realm-board-design.md`. The rest of the forum: [forum.md](./forum.md).
+`board-writes.ts`) and `src/server/api/routers/thinkpagesForum/board.ts`. The rest of the forum: [forum.md](./forum.md).
 
 | Who                                                         | Can                                                                                                                |
 | :---------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
@@ -234,7 +233,7 @@ it: `realms.claimNationPage` and `realms.claimCountry` take `acceptedRules` and 
 
 **Realm clock and in-world date:** every realm has its own clock (`Realm.settings.clock`; math in
 `src/lib/realms/realm-clock.ts`, actions in `src/server/modules/realms/realms.clock.ts`, server reads in
-`src/server/shared/realm-time.ts`; designs: [2026-10-14-realm-clocks-design.md](../history/specs/2026-10-14-realm-clocks-design.md)
+`src/server/shared/realm-time.ts`; designs: 2026-10-14-realm-clocks-design.md
 (phase 1) and [2026-10-25-realm-time-design.md](../specs/2026-10-25-realm-time-design.md), which wins where they differ).
 A realm is founded with one (start date, era, speed; `realms.create-from-world.ts`), and older realms got one at the
 realm time migration, continuous with IxTime. Ixnay's clock is the bot-synced IxTime. In Manage → Time the founder (or

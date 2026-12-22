@@ -79,41 +79,13 @@ const USER_FACING_MODELS = [
   "EconomicComponent",
   "TaxComponent",
   "GovernmentComponent",
-  "ActivitySchedule",
   "QuickActionTemplate",
-  "IntelligenceItem",
   "TrendingTopic",
   "Role",
 ];
 
 // System models that may only need read operations
-const SYSTEM_MODELS = [
-  "DmInputs",
-  "EconomicModel",
-  "CrisisEvent",
-  "ActivityFeed",
-  "TaxSystem",
-  "TaxCategory",
-  "TaxBracket",
-  "TaxExemption",
-  "TaxDeduction",
-  "ComponentSynergy",
-  "BudgetScenario",
-  "EconomicEffect",
-  "ThinkshareConversation",
-  "ThinkshareParticipant",
-  "ThinkshareMessage",
-  "CollaborativeDoc",
-  "PostReaction",
-  "PostMention",
-  "PostHashtag",
-  "Achievement",
-  "UserAchievement",
-  "WikiCache",
-  "WikiImportLog",
-];
 
-// Parse Prisma schema to get all models
 function parsePrismaModels(): string[] {
   const schemaPath = join(process.cwd(), "prisma", "schema.prisma");
   const schemaContent = readFileSync(schemaPath, "utf-8");
@@ -186,10 +158,8 @@ function parseRouterOperations(): Map<string, { operations: string[]; models: st
         { pattern: /economicComponent/g, model: "EconomicComponent" },
         { pattern: /taxComponent/g, model: "TaxComponent" },
         { pattern: /governmentComponent/g, model: "GovernmentComponent" },
-        { pattern: /intelligenceItem/g, model: "IntelligenceItem" },
         { pattern: /trendingTopic/g, model: "TrendingTopic" },
         { pattern: /thinktankGroup/g, model: "ThinktankGroup" },
-        { pattern: /activitySchedule/g, model: "ActivitySchedule" },
         { pattern: /quickActionTemplate/g, model: "QuickActionTemplate" },
       ];
 
@@ -270,7 +240,6 @@ function analyzeModelCoverage(
   }
 }
 
-// Analyze router coverage
 function analyzeRouterCoverage(
   routerOps: Map<string, { operations: string[]; models: string[] }>
 ): void {
@@ -287,7 +256,6 @@ function analyzeRouterCoverage(
   }
 }
 
-// Generate recommendations
 function generateRecommendations(): void {
   const criticalModels = report.modelCoverage.filter(
     (m) => m.priority === "critical" && m.userFacing
@@ -344,7 +312,6 @@ function calculateStatistics(): void {
   report.overallCoverage = totalCoverage / report.modelCoverage.length;
 }
 
-// Print results
 function printResults(): void {
   console.log("📊 Schema Coverage Audit Results\n");
 
@@ -387,7 +354,6 @@ function printResults(): void {
     console.log("");
   }
 
-  // Router coverage
   console.log("📁 Router Coverage:");
   report.routerCoverage
     .sort((a, b) => b.operations - a.operations)
@@ -398,7 +364,6 @@ function printResults(): void {
     });
   console.log("");
 
-  // Recommendations
   if (report.recommendations.length > 0) {
     console.log("💡 Recommendations:");
     report.recommendations.forEach((rec) => console.log(`  ${rec}`));

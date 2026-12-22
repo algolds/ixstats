@@ -5,7 +5,7 @@
 (`ssh ixwiki`), run step by step with the owner (the no-touch exception of 2026-10-24): read-only checks and dry runs
 first, and stop at anything unexpected. Plan 417 (September 30, 2026) wrote it as the takeover runbook, and the owner's
 launch shape of 2026-10-24 made it this one. It replaces the superseded
-[Stage 3 config plan](../systems/wikios/wikios-stage3-config-plan.md).
+Stage 3 config plan.
 
 **What changes.**
 

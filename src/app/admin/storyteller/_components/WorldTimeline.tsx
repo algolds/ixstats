@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/storyteller/_components/WorldTimeline.tsx
 // Visual timeline of all world events
 
 import { api } from "~/trpc/react";

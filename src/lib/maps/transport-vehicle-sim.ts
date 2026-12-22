@@ -96,27 +96,6 @@ export function calculateEconomicTrafficCoefficient(context?: RouteEconomicConte
 }
 
 /**
- * Calculates the mean economic coefficient across a collection of segments.
- */
-export function calculateNetworkAverageEconomicCoefficient(
-  segments: TransportSegmentInput[]
-): number {
-  if (segments.length === 0) return 1.0;
-  const total = segments.reduce(
-    (sum, s) =>
-      sum +
-      calculateEconomicTrafficCoefficient({
-        totalGdp: s.totalGdp,
-        gdpPerCapita: s.gdpPerCapita,
-        economicTier: s.economicTier,
-        isInternational: s.isInternational,
-      }),
-    0
-  );
-  return Math.round((total / segments.length) * 100) / 100;
-}
-
-/**
  * Generate simulated vehicle trips along operational transport segments with real-economy dynamic scaling.
  *
  * @param segments Network segments with line geometries and optional economic context
@@ -194,34 +173,6 @@ export function generateVehicleTrips(
   }
 
   return trips;
-}
-
-/**
- * Interpolates vehicle position [lng, lat] along a trip at a given timestamp.
- */
-export function getVehiclePositionAtTime(
-  trip: VehicleTrip,
-  currentTimeSec: number
-): [number, number] | null {
-  const { path, timestamps } = trip;
-  if (path.length < 2 || timestamps.length !== path.length) return null;
-
-  const t = ((currentTimeSec % 120) + 120) % 120;
-
-  // Find surrounding segment
-  for (let i = 0; i < timestamps.length - 1; i++) {
-    const t0 = timestamps[i]!;
-    const t1 = timestamps[i + 1]!;
-
-    if (t0 <= t1 && t >= t0 && t <= t1) {
-      const alpha = (t - t0) / (t1 - t0 || 1);
-      const lng = path[i]![0] + alpha * (path[i + 1]![0] - path[i]![0]);
-      const lat = path[i]![1] + alpha * (path[i + 1]![1] - path[i]![1]);
-      return [lng, lat];
-    }
-  }
-
-  return path[0] ?? null;
 }
 
 interface GeoJSONFeatureLike {

@@ -1,4 +1,3 @@
-// src/lib/cards/legacy-mapping.ts
 /**
  * The cards refresh's legacy mapping (docs/specs/2026-10-15-cards-refresh-design.md §5.3): how every pre-refresh
  * card, pack and copy maps onto the new model. Pure; scripts/cards/backfill-cards-refresh.ts runs it, and new cards

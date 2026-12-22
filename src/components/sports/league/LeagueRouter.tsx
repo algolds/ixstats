@@ -567,7 +567,6 @@ export function LeagueRouter({ leagueId }: LeagueRouterProps) {
         />
       )}
 
-      {/* League Settings Modal */}
       <LeagueSettingsModal
         league={league}
         open={settingsTab !== null}

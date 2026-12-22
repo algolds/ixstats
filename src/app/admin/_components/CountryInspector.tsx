@@ -61,7 +61,6 @@ export function CountryInspector() {
   const [newEffectType, setNewEffectType] = useState<string>("gdp_adjustment");
   const [newEffectValue, setNewEffectValue] = useState<string>("5"); // in %
   const [newEffectDesc, setNewEffectDesc] = useState<string>("");
-  const [newEffectDuration, _setNewEffectDuration] = useState<number>(5);
 
   // Selected node tracking
   const [selectedNodeId, setSelectedNodeId] = useState<string>("baseline");
@@ -477,7 +476,7 @@ export function CountryInspector() {
       type: newEffectType,
       value: parsedVal,
       description: newEffectDesc || `Mock ${newEffectType.replace("_", " ")} (${newEffectValue}%)`,
-      duration: newEffectDuration,
+      duration: 5,
     };
 
     setMockEffects((prev) => [...prev, mock]);

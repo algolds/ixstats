@@ -6,7 +6,6 @@ export interface CommandPaletteProps {
   searchApps?: readonly AppDefinition[];
 }
 
-// Search Result interface
 export interface SearchResult {
   id: string;
   type: "country" | "realm" | "command" | "wiki";

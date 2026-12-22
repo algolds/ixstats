@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wikios-settings/WikiOSSettingsPanel.tsx
 // WikiOS Base Settings Admin Panel
 
 import { usePageTitle } from "~/hooks/usePageTitle";

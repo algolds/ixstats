@@ -31,7 +31,6 @@ export function CulturalExchangeWizard({
   const form = useExchangeWizardForm(hostCountry);
   const { currentStep, data } = form;
 
-  // Step content
   const renderStepContent = () => {
     switch (currentStep) {
       case 1:

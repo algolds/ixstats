@@ -144,7 +144,6 @@ export function optimizeDeliveryMethod(
     return { method: "dynamic-island", shouldDefer: false };
   }
 
-  // Check quiet hours
   if (context.timeOfDay !== undefined) {
     // Simple quiet hours check (11pm-7am)
     const isQuietHours = context.timeOfDay >= 23 || context.timeOfDay < 7;
@@ -168,7 +167,6 @@ export function optimizeDeliveryMethod(
     return { method: "dynamic-island", shouldDefer: false };
   }
 
-  // Medium priority
   if (notification.priority === "medium") {
     return { method: "toast", shouldDefer: false };
   }

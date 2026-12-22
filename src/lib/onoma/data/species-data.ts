@@ -1,4 +1,3 @@
-// src/lib/onoma/data/species-data.ts
 import rawSpecies from "./species-data.json";
 
 interface SpeciesSyllables {

@@ -1,5 +1,5 @@
 /**
- * Storylines (AT-14): ordered chains of a country's story pins. A pin in a storyline gets the
+ * Storylines: ordered chains of a country's story pins. A pin in a storyline gets the
  * timeline and previous/next navigation in the map's story pin modal (`StorylineTimeline`).
  *
  * Writes follow the other geo feature routers: `standardMutationCountryOwnerProcedure` binds the

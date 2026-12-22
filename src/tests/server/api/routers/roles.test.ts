@@ -34,7 +34,6 @@ const staff = () => asCaller("staff_1", { name: "staff", level: 20 });
 beforeEach(async () => {
   db = createMemoryPrisma();
 
-  // Create permissions
   await db.permission.create({
     data: {
       id: "perm_system_config",
@@ -114,7 +113,6 @@ beforeEach(async () => {
     },
   });
 
-  // Create users
   await db.user.create({
     data: {
       id: "db_user_owner",
@@ -368,19 +366,6 @@ describe("roles router", () => {
           roleId: "role_user",
         })
       ).rejects.toThrow(/cannot modify roles for system owners/i);
-    });
-  });
-
-  describe("getUsersWithRoles", () => {
-    it("lists users with their role and claimed country", async () => {
-      const caller = admin();
-      const result = await caller.getUsersWithRoles({
-        search: "player",
-      });
-
-      expect(result.users).toHaveLength(1);
-      expect(result.users[0].clerkUserId).toBe("player_1");
-      expect(result.users[0].role?.name).toBe("user");
     });
   });
 

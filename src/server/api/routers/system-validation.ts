@@ -72,7 +72,6 @@ export const systemValidationRouter = createTRPCRouter({
       details: `Authenticated as ${ctx.auth?.userId?.substring(0, 12)}...`,
     });
 
-    // Check role
     const hasRole = !!(ctx.user as any)?.role;
     checks.push({
       name: "Role System",
@@ -125,7 +124,6 @@ export const systemValidationRouter = createTRPCRouter({
         details: `Year ${gameYear}`,
       });
 
-      // Check bot health
       try {
         const botHealth = await IxTime.checkBotHealth();
         checks.push({
@@ -187,7 +185,6 @@ export const systemValidationRouter = createTRPCRouter({
           : `${invalidCountries} countries with invalid/missing data`,
     });
 
-    // Check storyteller effects
     const activeEffects = await ctx.db.storytellerEffect.count({ where: { isActive: true } });
     checks.push({
       name: "Storyteller Effects",
@@ -219,7 +216,6 @@ export const systemValidationRouter = createTRPCRouter({
       details: `${postCount} posts, ${accountCount} accounts`,
     });
 
-    // Check for orphaned replies
     const orphanedReplies = await ctx.db.thinkpagesPost.count({
       where: { postType: "reply", parentPostId: null },
     });
@@ -250,7 +246,6 @@ export const systemValidationRouter = createTRPCRouter({
       count: embassyCount,
     });
 
-    // Government components
     const govComponents = await ctx.db.governmentComponent.count();
     checks.push({
       name: "Government Components",
@@ -268,7 +263,6 @@ export const systemValidationRouter = createTRPCRouter({
       count: npcCount,
     });
 
-    // Crisis Events
     const [crisisCount, unresolvedCrises] = await Promise.all([
       ctx.db.crisisEvent.count(),
       ctx.db.crisisEvent.count({ where: { responseStatus: { not: "resolved" } } }),
@@ -303,7 +297,6 @@ export const systemValidationRouter = createTRPCRouter({
       "economicArchetypes",
       "activities",
       "government",
-      "atomicGovernment",
       "formulas",
       "quickActions",
       "taxSystem",

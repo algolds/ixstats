@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/vault/VaultPanel.tsx
 // Vault Store & Economy Command Suite
 
 import { useState } from "react";

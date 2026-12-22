@@ -77,7 +77,6 @@ export const Autocomplete = React.memo(function Autocomplete({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open, handleOpenChange]);
 
-  // Normalized default suggestions
   const normalizedDefaults = useMemo<AutocompleteSuggestion[]>(() => {
     if (!defaultSuggestions || defaultSuggestions.length === 0) return [];
     return defaultSuggestions.map((item) =>

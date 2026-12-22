@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_hooks/useAdminHandlers.ts
 // Handler functions for admin panel actions
 
 import { useCallback } from "react";
@@ -14,16 +13,6 @@ interface UseAdminHandlersParams {
   setActionState?: React.Dispatch<React.SetStateAction<ActionState>>;
   setConfig?: React.Dispatch<React.SetStateAction<AdminConfig>>;
   setImportState?: React.Dispatch<React.SetStateAction<ImportState>>;
-  saveConfigMutation?: ReturnType<typeof api.admin.saveConfig.useMutation>;
-  forceCalculationMutation?: ReturnType<typeof api.admin.forceRecalculation.useMutation>;
-  setCustomTimeMutation?: ReturnType<typeof api.admin.setCustomTime.useMutation>;
-  analyzeImportMutation?: ReturnType<typeof api.admin.analyzeImport.useMutation>;
-  importDataMutation?: ReturnType<typeof api.admin.importRosterData.useMutation>;
-  syncEpochMutation?: ReturnType<typeof api.admin.syncEpochWithData.useMutation>;
-  syncBotMutation?: ReturnType<typeof api.admin.syncBot.useMutation>;
-  pauseBotMutation?: ReturnType<typeof api.admin.pauseBot.useMutation>;
-  resumeBotMutation?: ReturnType<typeof api.admin.resumeBot.useMutation>;
-  clearBotOverridesMutation?: ReturnType<typeof api.admin.clearBotOverrides.useMutation>;
   refetchConfig?: () => Promise<unknown>;
   refetchStatus?: () => Promise<unknown>;
   refetchBotStatus?: () => Promise<unknown>;
@@ -39,47 +28,32 @@ export function useAdminHandlers(params: UseAdminHandlersParams = {}) {
     setImportState = () => {},
   } = params;
 
-  const defaultSaveConfig = api.admin.saveConfig.useMutation();
-  const defaultForceCalculation = api.admin.forceRecalculation.useMutation();
-  const defaultSetCustomTime = api.admin.setCustomTime.useMutation();
-  const defaultAnalyzeImport = api.admin.analyzeImport.useMutation();
-  const defaultImportData = api.admin.importRosterData.useMutation();
-  const defaultSyncEpoch = api.admin.syncEpochWithData.useMutation();
-  const defaultSyncBot = api.admin.syncBot.useMutation();
-  const defaultPauseBot = api.admin.pauseBot.useMutation();
-  const defaultResumeBot = api.admin.resumeBot.useMutation();
-  const defaultClearBotOverrides = api.admin.clearBotOverrides.useMutation();
+  const saveConfigMutation = api.admin.saveConfig.useMutation();
+  const forceCalculationMutation = api.admin.forceRecalculation.useMutation();
+  const setCustomTimeMutation = api.admin.setCustomTime.useMutation();
+  const analyzeImportMutation = api.admin.analyzeImport.useMutation();
+  const importDataMutation = api.admin.importRosterData.useMutation();
+  const syncEpochMutation = api.admin.syncEpochWithData.useMutation();
+  const syncBotMutation = api.admin.syncBot.useMutation();
+  const pauseBotMutation = api.admin.pauseBot.useMutation();
+  const resumeBotMutation = api.admin.resumeBot.useMutation();
+  const clearBotOverridesMutation = api.admin.clearBotOverrides.useMutation();
 
   const utils = api.useUtils();
   const refetchConfig = params.refetchConfig ?? (() => utils.admin.getConfig.refetch());
   const refetchStatus = params.refetchStatus ?? (() => utils.admin.getSystemStatus.refetch());
   const refetchBotStatus = params.refetchBotStatus ?? (() => utils.admin.getBotStatus.refetch());
 
-  const saveConfigMutation = params.saveConfigMutation ?? defaultSaveConfig;
-  const forceCalculationMutation = params.forceCalculationMutation ?? defaultForceCalculation;
-  const setCustomTimeMutation = params.setCustomTimeMutation ?? defaultSetCustomTime;
-  const analyzeImportMutation = params.analyzeImportMutation ?? defaultAnalyzeImport;
-  const importDataMutation = params.importDataMutation ?? defaultImportData;
-  const syncEpochMutation = params.syncEpochMutation ?? defaultSyncEpoch;
-  const syncBotMutation = params.syncBotMutation ?? defaultSyncBot;
-  const pauseBotMutation = params.pauseBotMutation ?? defaultPauseBot;
-  const resumeBotMutation = params.resumeBotMutation ?? defaultResumeBot;
-  const clearBotOverridesMutation = params.clearBotOverridesMutation ?? defaultClearBotOverrides;
-
   const handleSaveConfig = useCallback(async () => {
     if (!config) return;
-    setActionState((prev) => ({ ...prev, savePending: true }));
     try {
       await saveConfigMutation.mutateAsync(config);
-      setActionState((prev) => ({ ...prev, lastUpdate: new Date() }));
       await refetchConfig();
     } catch (error) {
       console.error("Failed to save config:", error);
-    } finally {
-      setActionState((prev) => ({ ...prev, savePending: false }));
     }
     // oxlint-disable-next-line
-  }, [config, saveConfigMutation, refetchConfig, setActionState]);
+  }, [config, saveConfigMutation, refetchConfig]);
 
   const handleForceCalculation = useCallback(async () => {
     setActionState((prev) => ({ ...prev, calculationPending: true }));
@@ -210,20 +184,6 @@ export function useAdminHandlers(params: UseAdminHandlersParams = {}) {
     // oxlint-disable-next-line
     [syncEpochMutation, refetchStatus, refetchBotStatus, setActionState]
   );
-
-  const handleSyncBot = useCallback(async () => {
-    setActionState((prev) => ({ ...prev, syncPending: true }));
-    try {
-      await syncBotMutation.mutateAsync();
-      await refetchBotStatus();
-      await refetchStatus();
-    } catch (error) {
-      console.error("Failed to sync bot:", error);
-    } finally {
-      setActionState((prev) => ({ ...prev, syncPending: false }));
-    }
-    // oxlint-disable-next-line
-  }, [syncBotMutation, refetchBotStatus, refetchStatus, setActionState]);
 
   const handleSyncFromBot = useCallback(async () => {
     setActionState((prev) => ({ ...prev, autoSyncPending: true }));
@@ -379,11 +339,6 @@ export function useAdminHandlers(params: UseAdminHandlersParams = {}) {
     }));
   }, [setImportState]);
 
-  const handleRefreshStatus = useCallback(async () => {
-    await Promise.all([refetchStatus(), refetchBotStatus(), refetchConfig()]);
-    // oxlint-disable-next-line
-  }, [refetchStatus, refetchBotStatus, refetchConfig]);
-
   return {
     handleSaveConfig,
     handleForceCalculation,
@@ -391,7 +346,6 @@ export function useAdminHandlers(params: UseAdminHandlersParams = {}) {
     handleResetToRealTime,
     handleTimeMultiplierChange,
     handleSyncEpoch,
-    handleSyncBot,
     handleSyncFromBot,
     handlePauseBot,
     handleResumeBot,
@@ -399,6 +353,5 @@ export function useAdminHandlers(params: UseAdminHandlersParams = {}) {
     handleFileSelect,
     handleImportConfirm,
     handleImportClose,
-    handleRefreshStatus,
   };
 }

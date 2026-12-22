@@ -1,5 +1,5 @@
 /**
- * Batch Account Resolver for Messaging (Plan 163)
+ * Batch Account Resolver for Messaging
  *
  * Efficiently batch-resolves clerkUserIds, countryIds, forum keys, and wiki talk-page authors
  * in a single round-trip without N+1 queries.

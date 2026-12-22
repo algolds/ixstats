@@ -1,5 +1,5 @@
 /**
- * Country IDOR audit (Plan 332).
+ * Country IDOR audit.
  *
  * Every tRPC mutation that writes country-owned data must check that the caller
  * may write to that country (`assertCountryWriteAccess` /
@@ -30,13 +30,7 @@ export const COUNTRY_OWNED_MODELS = [
   "governmentComponent",
   "governmentDepartment",
   "governmentOfficial",
-  "cabinetMeeting",
-  "meetingAgendaItem",
-  "meetingDecision",
-  "meetingActionItem",
-  "meetingAttendance",
   "policy",
-  "activitySchedule",
   "storytellerEffect",
   "country",
 ] as const;

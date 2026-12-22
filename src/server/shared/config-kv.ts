@@ -1,4 +1,3 @@
-// src/server/api/routers/admin/_config-kv.ts
 // Shared SystemConfig key/value read + write used by the admin config procedures.
 import type { Prisma, PrismaClient } from "@prisma/client";
 

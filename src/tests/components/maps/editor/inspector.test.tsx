@@ -39,7 +39,6 @@ jest.mock("~/trpc/react", () => ({
       syncNationIdentity: {
         useMutation: () => ({ mutate: mockSyncIdentity, mutateAsync: mockSyncIdentity, isPending: false }),
       },
-      recolorNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
       inspectDeleteNationShape: { useQuery: () => ({ data: undefined, isLoading: false }) },
       deleteNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
       realmEditQueue: { useQuery: () => mockQueue },

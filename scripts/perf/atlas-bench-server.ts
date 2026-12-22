@@ -43,8 +43,6 @@ const LAYER_HITS_PER_BUCKET = 20;
 const log = (line: string) => process.stderr.write(`${line}\n`);
 const ms = (values: readonly number[]) => values.map((value) => value.toFixed(0)).join(" / ");
 
-// --- Layer route -------------------------------------------------------------------------------------------------
-
 /** Asked by realm id, as the client does: only an ID-addressed URL is immutable (a slug can be renamed). */
 function layerRequest(version: number, bucket: ZoomBucket, headers: Record<string, string> = {}) {
   const url = `http://localhost/api/map-layers/${DEFAULT_REALM_ID}/${version}/political?bucket=${bucket}&format=${LAYER_FORMAT_VERSION}`;
@@ -111,8 +109,6 @@ export async function layerTargets(version: number): Promise<TargetResult[]> {
     ),
   ];
 }
-
-// --- Tile route --------------------------------------------------------------------------------------------------
 
 interface Tile {
   layer: TiledLayer;
@@ -242,8 +238,6 @@ export async function tileTargets(version: number, entry: string): Promise<Targe
   ];
 }
 
-// --- Geo profile -------------------------------------------------------------------------------------------------
-
 const GEO_PROFILE_RUNS = 5;
 
 /** `getCountryGeoProfile` for Caphiria, its tRPC cache emptied before each call: the median of warm calls. */
@@ -279,8 +273,6 @@ export async function geoProfileTargets(): Promise<TargetResult[]> {
     ),
   ];
 }
-
-// --- Coverage simplification -------------------------------------------------------------------------------------
 
 /** Points in a polygon or multipolygon (the political layer holds nothing else). */
 function countPoints(geometry: Geometry | null | undefined): number {

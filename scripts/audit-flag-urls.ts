@@ -50,7 +50,6 @@ async function checkFlagDirectory(): Promise<void> {
 
   console.log(`✅ Flags directory exists: ${FLAGS_DIR}`);
 
-  // Check metadata.json
   const metadataPath = path.join(FLAGS_DIR, "metadata.json");
   if (!fs.existsSync(metadataPath)) {
     issues.push({
@@ -93,7 +92,6 @@ async function checkFlagDirectory(): Promise<void> {
     }
   }
 
-  // Check for flag files
   const flagFiles = fs
     .readdirSync(FLAGS_DIR)
     .filter(
@@ -111,7 +109,6 @@ async function checkFlagDirectory(): Promise<void> {
     });
   }
 
-  // Check placeholder flag
   const placeholderPath = path.join(PUBLIC_DIR, "placeholder-flag.svg");
   if (!fs.existsSync(placeholderPath)) {
     issues.push({
@@ -177,7 +174,6 @@ async function checkFlagServiceCode(): Promise<void> {
     console.log(`✅ Flag service URLs initialized with basePath`);
   }
 
-  // Check for API endpoint paths with basePath
   const apiEndpointPatterns = [
     /`\${basePath}\/api\/flags\/save-metadata`/,
     /`\${basePath}\/api\/flags\/download`/,
@@ -206,7 +202,6 @@ async function checkFlagServiceCode(): Promise<void> {
     console.log(`✅ Flag service has metadata loading`);
   }
 
-  // Check for metadata path with basePath
   if (
     !serviceContent.includes("${basePath}/flags/metadata.json") &&
     !serviceContent.includes("`${basePath}/flags/metadata.json`")

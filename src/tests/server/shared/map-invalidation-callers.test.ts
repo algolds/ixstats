@@ -58,7 +58,6 @@ import { geoAdminCitiesRouter } from "~/server/api/routers/geo/admin/cities";
 import { geoAdminProvincesRouter } from "~/server/api/routers/geo/admin/provinces";
 import { geoSovereigntyRouter } from "~/server/api/routers/geo/sovereignty";
 import { realmMapRouter } from "~/server/api/routers/realms/map";
-import { adminOpsProcedures } from "~/server/api/routers/geo/core/admin-ops";
 import { managementLifecycleProcedures } from "~/server/api/routers/countries/management/lifecycle";
 import { adminCountriesImportRouter } from "~/server/api/routers/admin/countries/import";
 import { parseRosterFile } from "~/lib/admin/roster-parser";
@@ -323,17 +322,6 @@ const WRITE_PATHS: WritePath[] = [
     announces: true,
     realm: EURTH,
     run: (db) => createCallerFactory(realmMapRouter)(ctxAs(db)).recomputeAreas({ realm: "eurth" }),
-  },
-  {
-    name: "recalculate one region's area",
-    realm: EURTH,
-    run: (db) => {
-      withFeature(db);
-      db.$queryRawUnsafe!.mockResolvedValue([{ area_sqkm: 12 }]);
-      return createCallerFactory(
-        createTRPCRouter({ recalculateArea: adminOpsProcedures.recalculateArea })
-      )(ctxAs(db)).recalculateArea({ featureId: "F", realm: "eurth" });
-    },
   },
   {
     name: "import apply, rollback, pipeline import and repair (refreshRealmMap)",

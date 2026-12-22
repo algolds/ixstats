@@ -1,4 +1,3 @@
-// src/lib/onoma/orthography.ts
 // Onoma Lab — Orthography Script Transcriber
 
 /**

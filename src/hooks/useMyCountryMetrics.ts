@@ -16,7 +16,6 @@ export interface MyCountryMetricView {
   population: "total" | "density";
   area: "km" | "mi";
 
-  // Economy
   economyGdp: "total" | "perCapita";
   fiscal: "revenue" | "balance";
   trade: "exports" | "imports";
@@ -26,7 +25,6 @@ export interface MyCountryMetricView {
   employment: "unemployed" | "employed";
   compensation: "average" | "minimum";
 
-  // Government
   structure: "state" | "government";
   budget: "spending" | "percentage";
   debt: "total" | "ratio";
@@ -63,7 +61,6 @@ export function useMyCountryMetrics(activeTab: string) {
     population: "total" as "total" | "density",
     area: "km" as "km" | "mi",
 
-    // Economy
     economyGdp: "total" as "total" | "perCapita",
     fiscal: "revenue" as "revenue" | "balance",
     trade: "exports" as "exports" | "imports",
@@ -73,7 +70,6 @@ export function useMyCountryMetrics(activeTab: string) {
     employment: "unemployed" as "unemployed" | "employed",
     compensation: "average" as "average" | "minimum",
 
-    // Government
     structure: "state" as "state" | "government",
     budget: "spending" as "spending" | "percentage",
     debt: "total" as "total" | "ratio",

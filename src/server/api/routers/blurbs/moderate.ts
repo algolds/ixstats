@@ -9,10 +9,6 @@ import { requireWikiUserId } from "~/lib/wiki-os/auth";
 import { db } from "~/server/db";
 
 export const blurbsModerateRouter = createTRPCRouter({
-  // ---------------------------------------------------------------------------
-  // Public endpoints
-  // ---------------------------------------------------------------------------
-
   /** Get all prompts (admin view includes drafts, closed, archived). */
   getAllPrompts: adminProcedure
     .input(
@@ -31,10 +27,6 @@ export const blurbsModerateRouter = createTRPCRouter({
         },
       });
     }),
-
-  // ---------------------------------------------------------------------------
-  // Admin endpoints
-  // ---------------------------------------------------------------------------
 
   /**
    * Create a new prompt. Prompts open and close by status only: nothing acts on the

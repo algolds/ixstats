@@ -1,4 +1,3 @@
-// src/lib/notifications/notify-store.ts
 // The one toast/notification dispatcher. `useNotify()` is a thin hook over this; call it
 // directly from service files, utilities, and background callbacks.
 

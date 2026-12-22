@@ -75,7 +75,6 @@ interface SpeedPreset {
  * Standard baseline speeds (km/h) by route type.
  */
 const DEFAULT_ROUTE_SPEEDS: Record<string, number> = {
-  // Rail
   high_speed_rail: 300,
   rail: 120,
   freight_rail: 80,
@@ -100,7 +99,6 @@ const DEFAULT_ROUTE_SPEEDS: Record<string, number> = {
   power_grid: 0, // instantaneous / light speed
   fiber: 0, // instantaneous / light speed
 
-  // Military
   military_supply: 70,
   military_naval: 35,
 };

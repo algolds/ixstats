@@ -1,7 +1,7 @@
 /** @jest-environment node */
 /**
  * The market fee and the royalty out of it, in whole IxC and cents, never above the stated rate; the listing refund's
- * share; and (VT-9) the fee the game reads from the stored rake and threshold. Folds general-settings.
+ * share; and the fee the game reads from the stored rake and threshold. Folds general-settings.
  */
 import type { PrismaClient } from "@prisma/client";
 import { clearEconomyConfigCache } from "~/lib/cards/economy-config";

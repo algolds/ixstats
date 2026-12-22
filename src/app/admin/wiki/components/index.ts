@@ -1,4 +1,3 @@
-// src/app/admin/wiki/components/index.ts
 // Unified barrel export for Admin Wiki components.
 
 export * from "./types";

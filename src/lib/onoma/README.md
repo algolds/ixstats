@@ -24,7 +24,7 @@ Generation runs in the browser. The server is only touched to save names and dic
 | **Plan 129** | Apple Motion & Facet Aesthetics | Implemented spring-physics layout expansion (`bounce: 0, duration: 0.35`) for `NameResultCard.tsx` linguistic details. Added tactile active press compression (`active:scale-[0.92]`), optical typography tracking (`tracking-[-0.015em]`), and OS accessibility support (`useReducedMotion`). |
 | **Plan 130** | Historical Sound Shift Evolution Engine | Built rule parser and execution engine (`src/lib/onoma/sound-shifts.ts`) for environmental phonological shifts (`V_V`, `_[ei]`, `_#`, `#_`, `(?![ʰh])`). Integrated multi-epoch chronological evolution studio (`StudioSoundShifts.tsx`) with side-by-side Proto-Word vs Daughter Word comparisons. |
 | **Plan 131** | Acoustic Formants & FFT Spectrogram | Built $F_1/F_2$ vowel formant coordinates and inverted trapezoid chart space (`src/lib/onoma/vowel-formants.ts`). Integrated real-time 2D IPA Vowel Quadrilateral and FFT audio frequency spectrum canvas into IPA Studio (`AcousticFormantVisualizer.tsx`). |
-| **Plan 132** | Customized IRL & Template Phonetics Engine | Upgraded all 13 IRL culture phonetic tables with authentic diacritics and regional stress. Built 18+ dedicated linguistic profiles (`template-phonetics.ts`) for fantasy species, organizations, and noble lineages. Implemented 5-tier hierarchical resolver (`resolveNamePhonetics`) and canonical "Hello World" benchmark suite (`template-phonetics.test.ts`). |
+| **Plan 132** | Customized IRL & Template Phonetics Engine | Upgraded all 13 IRL culture phonetic tables with authentic diacritics and regional stress. Built 18+ dedicated linguistic profiles (`template-phonetics.ts`) for fantasy species, organizations, and noble lineages. |
 
 ---
 
@@ -34,8 +34,8 @@ Generation runs in the browser. The server is only touched to save names and dic
 src/lib/onoma/
   markov-chain.ts              Markov engine (multi-order backoff, char+syllable modes, cluster limits, vowel harmony)
   name-generator.ts            Markov wrapper + preset dispatcher (generatePresetName) + CSV/JSON export
-  phonology.ts                 Grapheme→IPA parser per culture/template + 5-tier hierarchical phonetic resolver
-  template-phonetics.ts        18+ dedicated linguistic profiles, BCP-47 speech tags, and Kokoro voice personas
+  phonology.ts                 Grapheme→IPA parser per culture/template
+  template-phonetics.ts        18+ dedicated linguistic profiles
   sound-shifts.ts              Historical sound change rule interpreter (Grimm's Law, Romance Lenition, Slavic Palatalization)
   vowel-formants.ts            Acoustic vowel formant frequencies (F1/F2), coordinate projections, center of gravity
   morphology.ts                Grammatical gender detection & 5-case noun declension tables
@@ -45,12 +45,11 @@ src/lib/onoma/
   branding-utils.ts            Linguistic flanking styles, Google Fonts registry, and IPA-to-Speech-Spelling converter
   kokoro-phonemes.ts           IPA to Kokoro phoneme converter and token normalizer
   lexicon-analytics.ts         Shannon entropy, letter/bigram/trigram frequencies, 0–100 health audit
-  types.ts                     Nominal branded types (IPAString, LanguagePackId) and strict Zod validation schemas
+  types.ts                     Strict Zod validation schemas
   cultural-profiles.ts         13 culture word lists (preset training + classifier training; loads cultural-profiles.json)
   species-generator.ts / group-generator.ts   Rule-based fantasy assemblers
   markov-naming.ts             MarkovNameGenerator used by language-families.ts and the worldgen (src/lib/worldgen/v2/politics.ts)
   language-families.ts         10 curated language families (seed lists → compiled Markov families)
-  comparator.ts                Phoneme-inventory Jaccard/cosine profile comparison
   name-sets.ts                 Curated seed name datasets (Studio → Name Sets)
   loanwords-presets.ts         Loanword contact presets
   custom-dictionaries.ts / lexicon-loader.ts / data-bridge.ts   Custom dictionary storage, lexicon loading, universal data bridge
@@ -141,12 +140,6 @@ Idle Hugging Face spaces and GPU containers sleep when inactive. The `wakeKokoro
 Tests live under `src/tests/`. Run the full Onoma test suite with `bun`:
 
 ```bash
-# Run all Onoma engine, linguistics, and TTS proxy tests (16 test suites, 172 tests as of Sept 2026)
+# Run all Onoma engine, linguistics, and TTS proxy tests 
 bun run test -- src/tests/lib/onoma src/tests/app/api/onoma
-
-# Run sound shift engine tests
-bun run test -- src/tests/lib/onoma/sound-shifts.test.ts
-
-# Run vowel formant acoustic tests
-bun run test -- src/tests/lib/onoma/vowel-formants.test.ts
 ```

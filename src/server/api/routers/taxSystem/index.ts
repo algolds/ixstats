@@ -6,10 +6,8 @@
  *
  * Domains:
  *  - crud:         tax-system persistence (create, update, delete, getByCountryId, autosave)
- *  - analysis:     effectiveness scoring, conflict detection, and economic-data parsing
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { taxSystemCrudRouter } from "./crud";
-import { taxSystemAnalysisRouter } from "./analysis";
 
-export const taxSystemRouter = mergeRouters(taxSystemCrudRouter, taxSystemAnalysisRouter);
+export const taxSystemRouter = mergeRouters(taxSystemCrudRouter);

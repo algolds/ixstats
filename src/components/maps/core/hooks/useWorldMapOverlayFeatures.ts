@@ -9,7 +9,6 @@ interface UseWorldMapOverlayFeaturesProps {
   isLoaded: boolean;
   capitals?: CapitalsGeoJson;
   overlayFeatures?: MapOverlayFeatures;
-  styleEpoch?: number;
   selectedCountryId?: string | null;
 }
 
@@ -21,7 +20,6 @@ export function useWorldMapOverlayFeatures({
   isLoaded,
   capitals,
   overlayFeatures,
-  styleEpoch = 0,
   selectedCountryId,
 }: UseWorldMapOverlayFeaturesProps) {
   useEffect(() => {
@@ -42,17 +40,15 @@ export function useWorldMapOverlayFeatures({
     } catch (err) {
       console.warn("[useWorldMapOverlayFeatures] capitals layer error:", err);
     }
-  }, [map, isLoaded, capitals, styleEpoch]);
+  }, [map, isLoaded, capitals]);
 
   // 2. Render subdivisions, cities, and POIs with dynamic zoom/focus filtering.
   // Subdivisions are pushed once per data change; cities/POIs are re-filtered only when a
   // zoom threshold or focus actually changes (avoiding per-frame filtering and unnecessary re-tiling).
   const lastCitiesRef = useRef<Feature[] | null>(null);
   const lastPoisRef = useRef<Feature[] | null>(null);
-  const citiesStyleRef = useRef(styleEpoch);
-  const poisStyleRef = useRef(styleEpoch);
 
-  // Push subdivision polygons only when subdivision data or styleEpoch changes (never on country click).
+  // Push subdivision polygons only when subdivision data changes (never on country click).
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures?.subdivisions) return;
     try {
@@ -65,15 +61,11 @@ export function useWorldMapOverlayFeatures({
     } catch (err) {
       console.warn("[useWorldMapOverlayFeatures] overlay subdivisions error:", err);
     }
-  }, [map, isLoaded, overlayFeatures?.subdivisions, styleEpoch]);
+  }, [map, isLoaded, overlayFeatures?.subdivisions]);
 
-  // Cities depend only on zoom threshold, city data, and style — never on country selection.
+  // Cities depend only on zoom threshold and city data — never on country selection.
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures) return;
-    if (citiesStyleRef.current !== styleEpoch) {
-      citiesStyleRef.current = styleEpoch;
-      lastCitiesRef.current = null;
-    }
 
     const rawCities = (overlayFeatures.cities?.features || []).filter(
       (f) => !f.properties?.isCapital
@@ -110,16 +102,12 @@ export function useWorldMapOverlayFeatures({
     return () => {
       map.off("zoom", updateCities);
     };
-  }, [map, isLoaded, overlayFeatures?.cities, styleEpoch]);
+  }, [map, isLoaded, overlayFeatures?.cities]);
 
   // POIs depend on zoom >= 4 or focused country when zoomed out; do not reset lastPoisRef on click
   // so clicking a country at zoom >= 4 (where all POIs are already shown) is a pure no-op.
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures) return;
-    if (poisStyleRef.current !== styleEpoch) {
-      poisStyleRef.current = styleEpoch;
-      lastPoisRef.current = null;
-    }
 
     const focusKey = selectedCountryId ?? null;
     const rawPois = overlayFeatures.pois?.features || [];
@@ -153,5 +141,5 @@ export function useWorldMapOverlayFeatures({
     return () => {
       map.off("zoom", updatePois);
     };
-  }, [map, isLoaded, overlayFeatures?.pois, selectedCountryId, styleEpoch]);
+  }, [map, isLoaded, overlayFeatures?.pois, selectedCountryId]);
 }

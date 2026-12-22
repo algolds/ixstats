@@ -99,7 +99,7 @@ function safeJsonStringify(obj: unknown): string {
 /**
  * The realm part of a cached read's key. The viewer's active realm, unless it is Ixnay (ruling E-q). When the
  * input names a realm, a signed-in caller gets their own entry: a draft realm's slug resolves for its staff but
- * falls back to Ixnay for everyone else (AT-6), so one shared entry would serve one the other's answer.
+ * falls back to Ixnay for everyone else, so one shared entry would serve one the other's answer.
  */
 export function cacheRealmKey(opts: {
   activeRealmId?: string;
@@ -243,7 +243,6 @@ export function createCacheMiddlewareFactory(options: TrpcCacheOptions) {
     const userId = userAware ? (ctx.auth?.userId ?? undefined) : undefined;
     const cacheKey = generateCacheKey(path, input, userId, namespace, realmKey);
 
-    // Check cache
     const cached = await getCachedValue<CachedData | null>(cacheKey);
     if (cached !== null) {
       if (process.env.NODE_ENV === "development") {

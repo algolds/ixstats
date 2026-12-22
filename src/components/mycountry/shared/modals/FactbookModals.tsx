@@ -57,7 +57,6 @@ export function FactbookModals() {
 
   return (
     <>
-      {/* Card Image Upload Modal */}
       {!isPublicReadOnly && (
         <CardImageUploadModal
           isOpen={imageUploadModal.isOpen}

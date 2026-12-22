@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/stash/SavedDictionaryCard.tsx
 // Onoma Custom Studio Workshop — Saved Dictionary Card Component
 
 import { useState } from "react";
@@ -73,7 +72,6 @@ export function SavedDictionaryCard({
   const [isStashingThis, setIsStashingThis] = useState(false);
   const [stashFeedback, setStashFeedback] = useState<string | null>(null);
 
-  // Stash queries
   const stashesQuery = api.wikios.getStashes.useQuery();
 
   const handleMoveFolder = async (stashId: string, stashName: string) => {

@@ -16,10 +16,6 @@ import {
   monthlyRate,
 } from "~/lib/military/model/constants";
 
-// ---------------------------------------------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------------------------------------------
-
 /** Burden m = D / Y above which spending crowds out growth [S21]. */
 export const BASELINE_BURDEN = 0.02;
 /** Long-run elasticity of the GDP level to ln(m / m_base) [S21]. */
@@ -64,10 +60,6 @@ export const collapseKey = (monthIndex: number) => `defense:collapse:${monthInde
 
 const YEAR_DAYS = 365.25;
 const quantise = (value: number) => Math.round(value / LEVEL_STEP) * LEVEL_STEP;
-
-// ---------------------------------------------------------------------------------------------------------------
-// Monthly levels
-// ---------------------------------------------------------------------------------------------------------------
 
 /** Long-run crowd-out level: e^(−0.15 ln(max(m, 2%) / 2%)) − 1 (4% → −9.9%, 10% → −21.4%); no bonus below 2%. */
 export function crowdOutLevel(burden: number): number {
@@ -155,10 +147,6 @@ export function defenseFeedbackTargets(input: FeedbackInput): LevelTarget[] {
     ),
   ];
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// War
-// ---------------------------------------------------------------------------------------------------------------
 
 /** War intensity in [0, 1]: personnel engaged on both sides against 0.5% of the defender's population. */
 export function warIntensity(engaged: number, defenderPopulation: number): number {

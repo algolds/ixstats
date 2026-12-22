@@ -94,7 +94,6 @@ export function useDynamicIslandState(options?: { searchApps?: readonly AppDefin
     { staleTime: 30 * 60 * 1000, enabled: realmsEnabled }
   );
 
-  // Wiki search query
   const wikiEnabled =
     debouncedSearchQuery.trim().length >= 2 && (searchFilter === "all" || searchFilter === "wiki");
   const { data: wikiSearchData, isFetching: wikiFetching } = api.wikios.advancedSearch.useQuery(

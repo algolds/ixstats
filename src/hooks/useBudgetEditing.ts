@@ -23,8 +23,7 @@ export interface BudgetEditing {
 
 export function useBudgetEditing(
   countryId: string | undefined,
-  totalBudget: number,
-  onUpdateBudget?: BudgetEditing["onUpdateBudget"]
+  totalBudget: number
 ): BudgetEditing | undefined {
   const notify = useNotify();
   const utils = api.useUtils();
@@ -47,10 +46,8 @@ export function useBudgetEditing(
   return {
     totalBudget,
     pending: setAllocation.isPending || addDepartment.isPending || removeDepartment.isPending,
-    onUpdateBudget:
-      onUpdateBudget ??
-      ((departmentId, { allocatedPercent }) =>
-        setAllocation.mutate({ countryId, departmentId, allocatedPercent })),
+    onUpdateBudget: (departmentId, { allocatedPercent }) =>
+      setAllocation.mutate({ countryId, departmentId, allocatedPercent }),
     onRemoveDepartment: (departmentId) => removeDepartment.mutate({ countryId, departmentId }),
     onAddDepartment: (department) => addDepartment.mutate({ countryId, ...department }),
   };

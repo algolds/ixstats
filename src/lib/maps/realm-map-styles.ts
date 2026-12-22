@@ -23,9 +23,6 @@ export const RealmMapStylePaletteSchema = z.object({
   highlightColor: z.string().regex(HEX_COLOR).default("#2563eb"),
   defaultNationFill: z.string().regex(HEX_COLOR).default("#93c5fd"),
 });
-
-export type RealmMapStylePalette = z.infer<typeof RealmMapStylePaletteSchema>;
-
 export const RealmMapStyleSchema = z.object({
   id: z.string().regex(STYLE_ID),
   name: z.string().trim().min(1).max(60),

@@ -56,7 +56,6 @@ export function ThinktankDirectory({
     }));
   }, [groups, activeTab, currentUserId]);
 
-  // Filtering
   const filteredGroups = useMemo(() => {
     return groups.filter((g) => {
       if (isGroupMember(g, currentUserId) !== (activeTab === "my")) return false;

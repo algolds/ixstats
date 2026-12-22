@@ -1,4 +1,3 @@
-// src/lib/cards/face/labels.ts
 /**
  * What player surfaces call each rarity, finish and type, in the schema's order, and the cards admin's rarity names.
  * The orders come from the client-safe enum mirrors in `~/lib/cards/enums`, so a new enum value lists here as soon as

@@ -324,7 +324,6 @@ describe("overlays from stored data", () => {
 
     const result = await overlays(db).getRegionalChoropleth({
       metric: "tradeBalance",
-      groupBy: "country",
     });
 
     const byId = new Map(result.rows.map((row) => [row.countryId, row]));

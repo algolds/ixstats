@@ -1,6 +1,6 @@
 /**
- * audit:arch, the CI architecture guard: the god-file size ratchet (Plan 154), the cross-router import boundary
- * (Plan 153, AST-backed) and the router split residue check (Plan 157).
+ * audit:arch, the CI architecture guard: the god-file size ratchet, the cross-router import boundary
+ * (Plan 153, AST-backed) and the router split residue check.
  *
  * Folds audit-arch-imports and router-residue.
  */

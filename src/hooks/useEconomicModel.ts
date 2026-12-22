@@ -136,7 +136,6 @@ export function useEconomicModel(
   const [isLoading, setIsLoading] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
 
-  // Model Parameters State
   const [parameters, setParameters] = useState<ModelParameters>({
     baseYear: country.economicModel?.baseYear ?? DEFAULT_YEAR,
     projectionYears: country.economicModel?.projectionYears ?? 5,

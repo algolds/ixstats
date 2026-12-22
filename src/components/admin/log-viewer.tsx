@@ -1,22 +1,6 @@
 "use client";
 
-/**
- * jalco-ui
- * LogViewer
- * by Justin Levine
- * ui.justinlevine.me
- *
- * Scrollable log output component for displaying streaming logs or CLI-style
- * output in web apps. Supports colored log levels, timestamps, line numbers,
- * auto-scrolling, and search.
- *
- * Exports:
- * - LogViewerTerminal — full CLI-style interface with toolbar, line numbers, and timestamps
- * - LogViewerMinimal — simple scrolling log lines for compact contexts
- * - LogViewerFilterable — includes level filtering (info/warn/error/debug)
- *
- * Dependencies: iconoir-react
- */
+/** Scrollable log output with level filters, search, copy and download. From jalco-ui (ui.justinlevine.me). */
 
 import * as React from "react";
 import {
@@ -37,7 +21,7 @@ import { ActionPill, type ActionPillTone } from "~/components/ui/action-pill";
 
 // Types
 
-export type LogLevel = "info" | "warn" | "error" | "debug" | "verbose";
+export type LogLevel = "info" | "warn" | "error" | "debug";
 
 export interface LogEntry {
   /** Log level. */
@@ -48,56 +32,21 @@ export interface LogEntry {
   timestamp?: string;
 }
 
-/** Per-level color classes. Each key is optional — omitted levels use defaults. */
-type LevelColors = {
-  /** CSS class for the level label text (e.g. "text-red"). */
-  text: string;
-  /** CSS class for the colored dot (e.g. "bg-red"). */
-  dot: string;
-  /** CSS class for the filter badge when active (e.g. "bg-red/15 text-red"). */
-  badge: string;
+const LEVELS: readonly LogLevel[] = ["error", "warn", "info", "debug"];
+
+const LEVEL_TEXT: Record<LogLevel, string> = {
+  error: "text-red",
+  warn: "text-yellow",
+  info: "text-blue",
+  debug: "text-purple",
 };
 
-/** Partial map of log levels to custom color classes. */
-type LevelColorScale = Partial<Record<LogLevel, Partial<LevelColors>>>;
-
-// Default colors
-
-const DEFAULT_LEVEL_COLORS: Record<LogLevel, LevelColors> = {
-  error: {
-    text: "text-red",
-    dot: "bg-red",
-    badge: "bg-red/15 text-red",
-  },
-  warn: {
-    text: "text-yellow",
-    dot: "bg-yellow",
-    badge: "bg-yellow/15 text-yellow",
-  },
-  info: {
-    text: "text-blue",
-    dot: "bg-blue",
-    badge: "bg-blue/15 text-blue",
-  },
-  debug: {
-    text: "text-purple",
-    dot: "bg-purple",
-    badge: "bg-purple/15 text-purple",
-  },
-  verbose: {
-    text: "text-label-secondary",
-    dot: "bg-fill",
-    badge: "bg-fill-3 text-label-secondary",
-  },
-};
-
-/** Pressed-filter tone per level (the system colour behind each default `badge`). */
+/** Pressed-filter tone per level. */
 const LEVEL_TONES: Record<LogLevel, ActionPillTone> = {
   error: "destructive",
   warn: "warning",
   info: "info",
   debug: "secondary",
-  verbose: "secondary",
 };
 
 const LEVEL_LABELS: Record<LogLevel, string> = {
@@ -105,19 +54,7 @@ const LEVEL_LABELS: Record<LogLevel, string> = {
   warn: "WRN",
   info: "INF",
   debug: "DBG",
-  verbose: "VRB",
 };
-
-function resolveLevelColors(level: LogLevel, colorScale?: LevelColorScale): LevelColors {
-  const defaults = DEFAULT_LEVEL_COLORS[level];
-  const overrides = colorScale?.[level];
-  if (!overrides) return defaults;
-  return {
-    text: overrides.text ?? defaults.text,
-    dot: overrides.dot ?? defaults.dot,
-    badge: overrides.badge ?? defaults.badge,
-  };
-}
 
 // Utilities
 
@@ -158,18 +95,18 @@ function useCopy() {
   return { copied, copy };
 }
 
-function useAutoScroll(entries: LogEntry[], enabled: boolean) {
+function useAutoScroll(entries: LogEntry[]) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [isAtBottom, setIsAtBottom] = React.useState(true);
 
   React.useEffect(() => {
-    if (!enabled || !isAtBottom) return;
+    if (!isAtBottom) return;
     const el = scrollRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
     // oxlint-disable-next-line
-  }, [entries.length, enabled, isAtBottom]);
+  }, [entries.length, isAtBottom]);
 
   const handleScroll = React.useCallback(() => {
     const el = scrollRef.current;
@@ -259,14 +196,6 @@ interface LogViewerFilterableProps extends Omit<React.ComponentProps<"div">, "ch
   title?: string;
   /** Maximum visible height in pixels. @default 400 */
   maxHeight?: number;
-  /** Show timestamps. @default true */
-  timestamps?: boolean;
-  /** Enable auto-scroll to bottom on new entries. @default true */
-  autoScroll?: boolean;
-  /** Levels shown in the filter bar. @default ["error", "warn", "info", "debug"] */
-  levels?: LogLevel[];
-  /** Custom colors per log level. Merges with defaults — only override what you need. */
-  colorScale?: LevelColorScale;
   /** Called when the user clicks "Clear". When provided, a clear button appears. */
   onClear?: () => void;
 }
@@ -275,21 +204,14 @@ function LogViewerFilterable({
   entries,
   title = "Logs",
   maxHeight = 400,
-  timestamps = true,
-  autoScroll = true,
-  levels = ["error", "warn", "info", "debug"],
-  colorScale,
   onClear,
   className,
   ...props
 }: LogViewerFilterableProps) {
-  const [activeLevels, setActiveLevels] = React.useState<Set<LogLevel>>(() => new Set(levels));
+  const [activeLevels, setActiveLevels] = React.useState<Set<LogLevel>>(() => new Set(LEVELS));
   const [searchQuery, setSearchQuery] = React.useState("");
   const { copied, copy } = useCopy();
-  const { scrollRef, isAtBottom, handleScroll, scrollToBottom } = useAutoScroll(
-    entries,
-    autoScroll
-  );
+  const { scrollRef, isAtBottom, handleScroll, scrollToBottom } = useAutoScroll(entries);
 
   function toggleLevel(level: LogLevel) {
     setActiveLevels((prev) => {
@@ -363,11 +285,10 @@ function LogViewerFilterable({
 
       <div className="border-separator bg-fill-4 flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <div role="group" aria-label="Log levels" className="flex items-center gap-1">
-          {levels.map((level) => {
-            const customBadge = colorScale?.[level]?.badge;
+          {LEVELS.map((level) => {
             const isActive = activeLevels.has(level);
             const count = levelCounts[level] ?? 0;
-            // Pressed pills take the level's system colour (or a caller's `colorScale` badge).
+            // Pressed pills take the level's system colour.
             return (
               <ActionPill
                 key={level}
@@ -378,9 +299,7 @@ function LogViewerFilterable({
                 title={`${isActive ? "Hide" : "Show"} ${level} logs`}
                 icon={<Circle className="size-1.5 fill-current" />}
                 count={count > 0 ? count : null}
-                className={cn(
-                  isActive ? customBadge : "bg-fill-3 text-label-tertiary line-through"
-                )}
+                className={cn(!isActive && "bg-fill-3 text-label-tertiary line-through")}
               >
                 {LEVEL_LABELS[level]}
               </ActionPill>
@@ -424,14 +343,14 @@ function LogViewerFilterable({
         {filteredEntries.length === 0 ? (
           <div className="text-label-secondary text-body flex flex-col items-center justify-center gap-1 py-10">
             <span>No matching log entries.</span>
-            {(searchQuery || activeLevels.size < levels.length) && (
+            {(searchQuery || activeLevels.size < LEVELS.length) && (
               <Button
                 type="button"
                 variant="link"
                 size="sm"
                 onClick={() => {
                   setSearchQuery("");
-                  setActiveLevels(new Set(levels));
+                  setActiveLevels(new Set(LEVELS));
                 }}
                 className="text-label-secondary hover:text-label h-auto px-0"
               >
@@ -441,22 +360,20 @@ function LogViewerFilterable({
           </div>
         ) : (
           filteredEntries.map((entry, i) => {
-            const colors = resolveLevelColors(entry.level, colorScale);
+            const color = LEVEL_TEXT[entry.level];
             return (
               <div
                 key={i}
                 className="border-separator hover:bg-fill-4 flex items-start gap-3 border-b px-3 py-2 transition-colors"
               >
                 <Circle
-                  className={cn("mt-[5px] size-2 shrink-0 fill-current", colors.text)}
+                  className={cn("mt-[5px] size-2 shrink-0 fill-current", color)}
                   aria-hidden="true"
                 />
-                {timestamps && (
-                  <span className="text-label-secondary shrink-0">
+                <span className="text-label-secondary shrink-0">
                     {formatTimestamp(entry.timestamp)}
                   </span>
-                )}
-                <span className={cn("w-[3ch] shrink-0 text-right font-semibold", colors.text)}>
+                <span className={cn("w-[3ch] shrink-0 text-right font-semibold", color)}>
                   {LEVEL_LABELS[entry.level]}
                 </span>
                 <span className="text-label min-w-0 flex-1 break-all whitespace-pre-wrap">

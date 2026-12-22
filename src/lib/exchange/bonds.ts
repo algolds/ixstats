@@ -51,7 +51,6 @@ const PRICE_FLOOR_SHARE = 0.1;
 const PRICE_CEILING_SHARE = 2;
 const LISTING_PRICE_CEILING_SHARE = 10;
 
-// ---------------------------------------------------------------------------------------------------------------
 // Pure rules
 
 const COVERAGE_LADDER: ReadonlyArray<readonly [number, CreditRating]> = [
@@ -133,7 +132,6 @@ export function weekOwedCents(
   return coupon + (final ? units * faceCents : 0);
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Shared steps
 
 export async function lockBond(tx: Db, bondId: string): Promise<void> {
@@ -234,7 +232,6 @@ function assertInt(value: number, min: number, max: number, what: string): void 
   }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Issue
 
 export interface IssueBondInput {
@@ -324,7 +321,6 @@ export async function issueBond(
   }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Primary purchase
 
 export interface BondTradeResult {
@@ -380,7 +376,6 @@ export async function buyBondPrimary(
   });
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Listings
 
 /** A holder offers units at a price; the units leave their holding until sold or cancelled. */
@@ -519,7 +514,6 @@ export async function cancelBondListing(
   });
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Payments (the market tick)
 
 type WeekOutcome = "paid" | "defaulted" | "skipped";

@@ -256,7 +256,6 @@ export const thinkpagesPostsReactionsMutationsRouter = createTRPCRouter({
       }
     }),
 
-  // Remove reaction
   removeReaction: rateLimitedMutationProcedure
     .input(
       z.object({

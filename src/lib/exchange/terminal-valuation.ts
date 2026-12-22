@@ -33,7 +33,6 @@ export function companyPrice(
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Bonds
 
 interface BondView {
@@ -106,7 +105,6 @@ export async function bondViews(db: Db, bonds: readonly NationBond[], nowMs: num
   });
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Portfolio
 
 function valueShareHoldings(
@@ -322,7 +320,6 @@ export async function getPortfolio(
 }
 export type Portfolio = Awaited<ReturnType<typeof getPortfolio>>;
 
-// ---------------------------------------------------------------------------------------------------------------
 // Leaderboards
 
 // ponytail: computed live over the realm's holders; add a snapshot table when investor count makes this slow.

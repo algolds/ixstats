@@ -1,5 +1,4 @@
 "use client";
-// src/components/ui/ToastBanner.tsx
 // Facet Design System Floating Toast Banner Component
 
 import React from "react";

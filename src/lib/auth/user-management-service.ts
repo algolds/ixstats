@@ -110,7 +110,6 @@ export class UserManagementService {
           return raceCheckUser as UserWithRole;
         }
 
-        // Ensure roles exist
         await this.ensureRolesExist(tx);
 
         // Determine role assignment
@@ -125,7 +124,6 @@ export class UserManagementService {
           throw new Error(`Role '${roleName}' not found after ensuring roles exist`);
         }
 
-        // Create the user
         const newUser = await tx.user.create({
           data: {
             clerkUserId,

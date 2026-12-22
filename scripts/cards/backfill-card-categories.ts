@@ -1,4 +1,3 @@
-// scripts/cards/backfill-card-categories.ts
 /**
  * Card categories phase: classify every Lore card from its wiki's infoboxes and categories, and its title and
  * excerpt. Each wiki is read through its api.php (`prop=categories|templates`, 50 titles a request, one request a

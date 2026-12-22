@@ -3,10 +3,6 @@
  * sources carry a source tag; values marked "designer" are tunable game defaults, not evidence. Pure and client-safe.
  */
 
-// ---------------------------------------------------------------------------------------------------------------
-// Time
-// ---------------------------------------------------------------------------------------------------------------
-
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** One in-game month on a realm clock (a Gregorian year / 12; custom calendars only change how dates read). */
 export const MONTH_MS = (365.25 / 12) * DAY_MS;
@@ -17,10 +13,6 @@ export const CLOSED_FORM_SEGMENT_MONTHS = 6;
 
 /** Monthly rate from an annual one: r_month = 1 − (1 − r_year)^(1/12) (research conventions). */
 export const monthlyRate = (annual: number) => 1 - Math.pow(1 - annual, 1 / 12);
-
-// ---------------------------------------------------------------------------------------------------------------
-// Domains (owner decision: fixed domains, custom names)
-// ---------------------------------------------------------------------------------------------------------------
 
 export const BRANCH_DOMAINS = ["land", "sea", "air", "marines", "space", "strategic_missile"] as const;
 export type BranchDomain = (typeof BRANCH_DOMAINS)[number];
@@ -106,10 +98,6 @@ export const DOMAIN_LABELS: Record<BranchDomain, string> = {
   strategic_missile: "Strategic missile",
 };
 
-// ---------------------------------------------------------------------------------------------------------------
-// Layer (a): budget split (research §7.1)
-// ---------------------------------------------------------------------------------------------------------------
-
 export interface BudgetShares {
   personnel: number;
   om: number;
@@ -152,9 +140,7 @@ export const MIN_PLAUSIBLE_SPENDING_GDP_SHARE = 0.05;
 /** A defense figure above this share of GDP is bad data and skipped (old starter rule). */
 export const MAX_PLAUSIBLE_BURDEN = 0.5;
 
-// ---------------------------------------------------------------------------------------------------------------
 // Layer (b): personnel, reserves, mobilisation (research §7.2)
-// ---------------------------------------------------------------------------------------------------------------
 
 /** Annual pay of a volunteer as a multiple of GDP per capita (κ_vol, range 1.5–3.6) [S1]. */
 export const PAY_VOLUNTEER_GDPPC = 2.2;
@@ -194,10 +180,6 @@ export const MOBILISATION_TAU_DAYS: Record<Doctrine, number> = {
   balanced: 10,
   expeditionary: 14,
 };
-
-// ---------------------------------------------------------------------------------------------------------------
-// Capital (PIM), procurement and industry (research §7.2)
-// ---------------------------------------------------------------------------------------------------------------
 
 /** Annual depreciation of the R&D stock and the infrastructure stock (BEA) [S19]. */
 export const RD_DELTA = 0.18;
@@ -269,10 +251,6 @@ export const ERA_DESIGN_YEAR: Record<string, number> = {
 };
 export const DEFAULT_DESIGN_YEAR = 2001;
 
-// ---------------------------------------------------------------------------------------------------------------
-// Layer (c): readiness (research §7.3)
-// ---------------------------------------------------------------------------------------------------------------
-
 /** Maintenance O&M per year of capital value (from the O&S share) [S39]. */
 export const MAINTENANCE_OM_SHARE = 0.06;
 export const RC_RATE_UP = 0.06;
@@ -336,10 +314,6 @@ export const OPERATION_WEAR: Record<string, number> = {
   intervention: 3,
 };
 
-// ---------------------------------------------------------------------------------------------------------------
-// Layer (d): combat power (research §7.4)
-// ---------------------------------------------------------------------------------------------------------------
-
 /** Quality lost per year of a design's age against the frontier, g_obs (designer, from 1–4%/yr) [S13][S14]. */
 export const QUALITY_DECAY_PER_YEAR = 0.03;
 /** Quality of uncatalogued capital at the country's frontier (research: 0.8). */
@@ -368,9 +342,7 @@ export const DOCTRINE_CEV: Record<Doctrine, number> = {
   expeditionary: 1,
 };
 
-// ---------------------------------------------------------------------------------------------------------------
 // Operations' direct readiness writes (replacing the old ±10 / +20 / +5 unit readiness; designer)
-// ---------------------------------------------------------------------------------------------------------------
 
 /** Equipment condition a branch loses when its units deploy. */
 export const DEPLOY_CONDITION_COST = 0.05;

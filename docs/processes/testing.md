@@ -17,7 +17,7 @@ bun run test
 bun run test:ci
 
 # Run a single test file or pattern
-bun run test -- src/tests/lib/onoma/markov-chain.test.ts
+bun run test -- src/tests/lib/onoma/onoma-corpus.test.ts
 
 # Run Jest in watch mode during development
 bun run test:watch
@@ -86,7 +86,7 @@ src/tests/
 Always use `~/` path aliases rather than relative `../` traversal:
 
 ```typescript
-// src/tests/lib/onoma/markov-chain.test.ts
+// src/tests/lib/onoma/markov-chain.test.ts (illustrative)
 import { MarkovChain } from "~/lib/onoma/markov-chain";
 
 describe("MarkovChain", () => {
@@ -100,7 +100,5 @@ describe("MarkovChain", () => {
 
 ## 5. Test Suite Invariants & Audit
 
-For the August 2026 audit of the test suite (122 files at the time), value stack rankings (Tiers 0–4), test runner environment notes, and candidates for pruning, see:
-- [**Test Suite Audit & Justification (August 2026)**](../history/audits/test-suite-audit-and-justification.md)
 
 

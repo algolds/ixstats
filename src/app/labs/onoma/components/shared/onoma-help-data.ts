@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/shared/onoma-help-data.ts
 // Static documentation and guide metadata for the Onoma Help & Brand Walkthrough Modal
 
 import React from "react";

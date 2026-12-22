@@ -462,7 +462,6 @@ async function main() {
   const configDir = join(projectRoot, "monitoring-config");
   const logsDir = join(projectRoot, "logs");
 
-  // Create directories
   printHeader("Creating Directories");
 
   if (!existsSync(configDir)) {
@@ -479,7 +478,6 @@ async function main() {
     print(`✓ Directory exists: ${logsDir}`, "blue");
   }
 
-  // Create configuration files
   printHeader("Creating Configuration Files");
 
   const configs = [
@@ -656,7 +654,6 @@ All logs are stored in: \`${logsDir}\`
   writeFileSync(join(configDir, "README.md"), readme);
   print("✅ Created: README.md", "green");
 
-  // Summary
   printHeader("Setup Summary");
 
   print("✅ Monitoring configuration created successfully", "green");

@@ -55,10 +55,10 @@ Work flows up through three long-lived branches, always by merge pull request (n
 - Link every new doc from the [documentation hub](../README.md)
 
 ## Archiving Documentation
-- Retired docs (finished audits, superseded specs, docs for deleted code) move to the tracked
-  [`docs/history/`](../history/README.md) folder with `git mv`, under the same sub-path they had in `docs/`
-- Add a one-line "Retired" note under the title, fix every link to the old path, and list the doc in
-  [docs/history/README.md](../history/README.md)
+- Delete retired docs (finished audits, superseded specs, docs for deleted code) and fix every link to them; git keeps
+  the text
+- Move one to [`docs/history/`](../history/README.md) and list it there only while code, a test or open work still
+  needs it
 - `docs/archive/` and `plans/` are local-only maintainer folders (git-ignored): don't move tracked docs there and
   don't link them from tracked docs
 
@@ -76,6 +76,6 @@ Work flows up through three long-lived branches, always by merge pull request (n
 ## Release Guidance
 - Record releases in the root `CHANGELOG.md`; version numbers come from `src/lib/buildVersion.ts`
 - Release by [Part A of the release guide](../operations/release-guide.md#part-a--every-release)
-- Retire docs for removed features to `docs/history/` (see [Archiving Documentation](#archiving-documentation))
+- Delete docs for removed features (see [Archiving Documentation](#archiving-documentation))
 
 Maintainers should revise this guide when workflow expectations change or new tooling is adopted.

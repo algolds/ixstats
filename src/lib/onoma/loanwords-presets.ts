@@ -1,4 +1,3 @@
-// src/lib/onoma/loanwords-presets.ts
 // Thematic vocabulary presets and historical phonetic sound shift laws for loanwords
 
 export interface SoundShift {

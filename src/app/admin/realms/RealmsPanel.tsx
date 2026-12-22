@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/realms/RealmsPanel.tsx
 // Realms Management Admin Panel
 
 import { usePageTitle } from "~/hooks/usePageTitle";

@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/OnomaAdminPanel.tsx
 // Onoma Voice & Phonology Admin Panel
 
 import { useEffect, useId, useState } from "react";
@@ -127,11 +126,9 @@ export function OnomaAdminPanel() {
   });
   const voiceOptions = voicesData?.voices ?? Object.keys(VOICE_LABELS);
 
-  // Test word state
   const [testWord, setTestWord] = useState("Imperia");
   const [testCulture, setTestCulture] = useState("latin");
 
-  // Kokoro State
   const [kokoroEnabled, setKokoroEnabled] = useState(true);
   const [kokoroBaseUrl, setKokoroBaseUrl] = useState("localhost:8888");
   // Holds only a newly typed key; the saved key never reaches the browser.

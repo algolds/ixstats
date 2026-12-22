@@ -1,4 +1,3 @@
-// src/types/ixstats.ts
 // FIXED: Updated tier classifications and comprehensive type system
 
 // FIXED: Economic Tier Enums per user specifications
@@ -24,7 +23,6 @@ export enum PopulationTier {
   TIER_X = "X", // 500,000,000+
 }
 
-// Storyteller Effect Types
 export enum StorytellerEffectType {
   POPULATION_ADJUSTMENT = "population_adjustment",
   GDP_ADJUSTMENT = "gdp_adjustment",
@@ -123,7 +121,6 @@ export interface CountryStats extends BaseCountryData {
   historicalData?: HistoricalDataPoint[];
 }
 
-// Historical data point
 export interface HistoricalDataPoint {
   id?: string;
   countryId?: string;
@@ -339,8 +336,6 @@ export {
   ECONOMIC_TIER_INFO,
   getEconomicTierFromGdpPerCapita,
   getPopulationTierFromPopulation,
-  decimalToPercentage,
-  percentageToDecimal,
 } from "~/lib/tier-utils";
 
 // Define explicit types for complex fields
@@ -551,7 +546,6 @@ export interface CountryWithEconomicData {
   incomeInequalityGini?: number;
   socialMobilityIndex?: number;
 
-  // Government spending
   totalGovernmentSpending?: number;
   spendingGDPPercent?: number;
   spendingPerCapita?: number;
@@ -572,7 +566,6 @@ export interface CountryWithEconomicData {
   // National identity relation (if included by API)
   nationalIdentity?: NationalIdentity | null;
 
-  // Analytics
   analytics: {
     growthTrends: {
       avgPopGrowth: number;

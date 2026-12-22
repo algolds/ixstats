@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/studio/LexiconDefinitionForm.tsx
 // Onoma Custom Studio Workshop — Lexicon Definition Form Component
 
 import { ValueSelect } from "~/components/ui/value-select";

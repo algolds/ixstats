@@ -1,6 +1,6 @@
 # Realm maps: bring any realm's map into IxWorld
 
-**Last updated:** 2026-10-12 · Spec: `docs/history/specs/2026-10-07-eurth-map-port.md` (Phase 5) · Worked example: Eurth
+**Last updated:** 2026-10-12 · Worked example: Eurth
 ([realms-eurth-onboarding.md](../operations/realms-eurth-onboarding.md) §4.7–4.9)
 
 A realm's map in IxWorld is built from its **map pipeline**: one config per realm, kept with the realm

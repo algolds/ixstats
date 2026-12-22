@@ -1,5 +1,5 @@
 /**
- * Messaging Message Operations (Plan 163)
+ * Messaging Message Operations
  *
  * Encapsulates message creation, editing, soft deletion,
  * read-state tracking, reactions, and automated quota pruning.
@@ -213,7 +213,7 @@ export class MessagingMessageOperations {
   /**
    * A direct conversation goes quiet once the other person blocks the sender or declines the
    * conversation as a message request. When their direct-message audience excludes the sender
-   * (SL-4) the message is refused, unless they filter message requests: then the conversation
+   * the message is refused, unless they filter message requests: then the conversation
    * moves to their Requests folder. A recipient who accepted the request is not re-checked.
    * Returns the recipients whose conversation just became a request.
    */

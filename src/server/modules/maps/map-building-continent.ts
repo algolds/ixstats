@@ -1,5 +1,5 @@
 /**
- * Region-scoped Continent Creator server mutation (Plan 474):
+ * Region-scoped Continent Creator server mutation:
  * Expands an active realm (including realms with existing player claims) or a map draft with a new
  * UPG v2 fractal continent or regenerates canonical physical terrain strictly inside a drawn area.
  * Protects all existing claimed nations and lands as ONE revertable MapChangeLog entry.

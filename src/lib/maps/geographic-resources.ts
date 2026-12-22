@@ -1,5 +1,5 @@
 /**
- * Geographic resources derived from a country's map data (AT-9).
+ * Geographic resources derived from a country's map data.
  *
  * The only writer of `GeographicResource`. It reads what PostGIS already holds for the country
  * (its border, the realm's river, lake and climate layers, neighbouring political borders and the

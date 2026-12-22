@@ -124,7 +124,6 @@ export function generateBlazon(comp: HeraldryComposition): string {
   const fieldText = blazonField(comp.shield.field);
   let result = fieldText;
 
-  // Ordinaries
   const ordinaries: string[] = [];
   if (comp.shield.ordinaries && comp.shield.ordinaries.length > 0) {
     comp.shield.ordinaries.forEach((ord) => {
@@ -136,7 +135,6 @@ export function generateBlazon(comp: HeraldryComposition): string {
     result += ", " + ordinaries.join(", ");
   }
 
-  // Charges
   const charges: string[] = [];
   if (comp.shield.charges && comp.shield.charges.length > 0) {
     comp.shield.charges.forEach((charge) => {
@@ -148,7 +146,6 @@ export function generateBlazon(comp: HeraldryComposition): string {
     result += "; " + charges.join("; ");
   }
 
-  // Externals
   if (comp.externals) {
     const extText = blazonExternals(comp.externals);
     if (extText) {

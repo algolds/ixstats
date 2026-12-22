@@ -225,7 +225,6 @@ export function useWikiScanner(params: {
               }
             }
 
-            // Check coordinates
             if (feature.coordinates) {
               const latField = fields.find(
                 (f: { key: string }) => f.key === "latd" || f.key === "latitude"
@@ -251,7 +250,6 @@ export function useWikiScanner(params: {
               }
             }
 
-            // Check area for subdivisions
             if (feature.type === "subdivision" && feature.properties.areaSqKm) {
               const areaField = fields.find(
                 (f: { key: string }) => f.key === "area_km2" || f.key === "area"

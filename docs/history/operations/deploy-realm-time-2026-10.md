@@ -25,7 +25,7 @@ run_sql() { docker exec -i ixstats-postgres psql -U postgres -d ixstats -v ON_ER
 
 ## 1. Prerequisites
 
-1. **The MyCountry runbook first** ([deploy-mycountry-2026-10.md](deploy-mycountry-2026-10.md)). Realm time is cut
+1. **The MyCountry runbook first** (deploy-mycountry-2026-10.md). Realm time is cut
    from `audit/mycountry`: its schema step, the `a1`/`a2` data fixes and `f-defense.sql` (which clamps
    `MilitaryUnit.readiness`, a column D2a drops) must be in place first. If both ship in one deploy: MyCountry steps 1
    to 3, then steps 2 to 4 here, then MyCountry step 4 (the deploy script) as step 5 here, then MyCountry steps 5 and

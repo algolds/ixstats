@@ -97,8 +97,6 @@ model Country {
   updatedAt                   DateTime                  @updatedAt
   geom_postgis                Unsupported("geometry")?
   atomicEffectiveness         AtomicEffectiveness?
-  budgetScenarios             BudgetScenario[]          @relation("CountryBudgetScenarios")
-  componentChanges            ComponentChangeLog[]      @relation("CountryComponentChanges")
   changeLogs                  CountryChangeLog[]        @relation("CountryChangeLogs")
   intents                     Intent[]                  @relation("CountryIntents")
   componentSynergies          ComponentSynergy[]        @relation("CountrySynergies")

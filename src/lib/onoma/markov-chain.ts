@@ -1,4 +1,3 @@
-// src/lib/onoma/markov-chain.ts
 // Onoma Lab — Markov Chain Engine
 // Ported from original markovChainGenerator.js, rewritten in TypeScript.
 

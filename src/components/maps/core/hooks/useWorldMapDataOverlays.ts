@@ -11,7 +11,6 @@ interface UseWorldMapDataOverlaysProps {
   overlayFeatures?: MapOverlayFeatures;
   overlayVisibility?: OverlayVisibility;
   labelsVisible?: boolean;
-  styleEpoch?: number;
   worldEditorActive?: boolean;
   selectedCountryId?: string | null;
 }
@@ -61,7 +60,6 @@ export function useWorldMapDataOverlays({
   overlayFeatures,
   overlayVisibility,
   labelsVisible,
-  styleEpoch = 0,
   worldEditorActive = false,
   selectedCountryId,
 }: UseWorldMapDataOverlaysProps) {
@@ -69,16 +67,10 @@ export function useWorldMapDataOverlays({
   // filtered list changes, not on every animation frame of a zoom.
   const lastStoryPinsRef = useRef<Feature[] | null>(null);
   const lastMapLabelsRef = useRef<Feature[] | null>(null);
-  const pinsStyleRef = useRef(styleEpoch);
-  const labelsStyleRef = useRef(styleEpoch);
 
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures?.storyPins) return;
 
-    if (pinsStyleRef.current !== styleEpoch) {
-      pinsStyleRef.current = styleEpoch;
-      lastStoryPinsRef.current = null;
-    }
     const rawFeatures = overlayFeatures.storyPins.features || [];
     const focusKey = selectedCountryId || null;
     const focused = focusKey ? rawFeatures.filter((f) => matchesCountry(f, focusKey)) : [];
@@ -109,15 +101,11 @@ export function useWorldMapDataOverlays({
     return () => {
       map.off("zoom", updateStoryPins);
     };
-  }, [map, isLoaded, overlayFeatures?.storyPins, selectedCountryId, styleEpoch]);
+  }, [map, isLoaded, overlayFeatures?.storyPins, selectedCountryId]);
 
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures?.mapLabels) return;
 
-    if (labelsStyleRef.current !== styleEpoch) {
-      labelsStyleRef.current = styleEpoch;
-      lastMapLabelsRef.current = null;
-    }
     // A realm's own labels (oceans, seas, regions, continents) draw in the ocean-label layer
     const rawFeatures: Feature[] = (overlayFeatures.mapLabels.features || []).filter(
       (f) => f.properties?.realmLabel !== true
@@ -155,7 +143,7 @@ export function useWorldMapDataOverlays({
     return () => {
       map.off("zoom", updateFilteredLabels);
     };
-  }, [map, isLoaded, overlayFeatures?.mapLabels, selectedCountryId, styleEpoch]);
+  }, [map, isLoaded, overlayFeatures?.mapLabels, selectedCountryId]);
 
   // Unified visibility pass combining overlay toggles with the global Labels toggle so neither clobbers the other.
   // Yields while the World Editor owns shared layer visibility via `useSharedWorldLayerSync`.
@@ -172,5 +160,5 @@ export function useWorldMapDataOverlays({
     for (const [key, layerIds] of Object.entries(OVERLAY_LABEL_LAYERS)) {
       setLayersVisible(map, [...layerIds], Boolean(overlayVisibility[key]) && showLabels);
     }
-  }, [map, isLoaded, overlayVisibility, labelsVisible, styleEpoch, worldEditorActive]);
+  }, [map, isLoaded, overlayVisibility, labelsVisible, worldEditorActive]);
 }

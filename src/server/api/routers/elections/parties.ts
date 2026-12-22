@@ -17,13 +17,7 @@ async function scheduleElectionIfReady(
   }
 }
 
-// ============================================================
-// Election System Router - Extension of Government Sub-System
-// ============================================================
-
 export const electionsPartiesRouter = createTRPCRouter({
-  // ─── Political Parties ─────────────────────────────────
-
   getParties: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {

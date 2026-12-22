@@ -1,4 +1,3 @@
-// src/hooks/useOnomaHistory.ts
 // Onoma — Generation History & Favorites Hook
 
 import { useState, useCallback, useMemo } from "react";
@@ -59,7 +58,6 @@ export function useOnomaHistory(initialOptions?: {
     setCulturalProfile,
     favoritesOnly,
     setFavoritesOnly,
-    // Refetch
     refetch: () => {
       void utils.onoma.getHistory.invalidate();
       void utils.onoma.getStats.invalidate();

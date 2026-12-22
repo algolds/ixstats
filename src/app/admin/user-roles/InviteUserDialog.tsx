@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/user-roles/InviteUserDialog.tsx
 // Waitlist bypass invitation: trigger button, form and send mutation
 
 import { useState } from "react";

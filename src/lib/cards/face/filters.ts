@@ -1,4 +1,3 @@
-// src/lib/cards/face/filters.ts
 import type { CategoryFilterValue } from "~/lib/cards/category-enums";
 import type { ExploreQuery } from "~/lib/cards/hub/explore";
 import type { MineQuery } from "~/lib/cards/hub/mine";

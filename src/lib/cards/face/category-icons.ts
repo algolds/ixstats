@@ -1,4 +1,3 @@
-// src/lib/cards/face/category-icons.ts
 /**
  * The lore categories' marks, which a card back repeats in its lattice. Game-icons.net paths (Lorc, Delapouite and
  * contributors, CC BY 3.0, credited in the help's lore cards page), each in a 512 by 512 view box, filled with

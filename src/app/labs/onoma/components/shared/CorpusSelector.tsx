@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/CorpusSelector.tsx
 // Onoma Lab — Universal Corpus & Language Profile Selector (Apple SF & Facet Design)
 // Bridges Natural Profiles, Fantasy Templates, Custom Stash Dictionaries, and Active Studio Lexicon
 

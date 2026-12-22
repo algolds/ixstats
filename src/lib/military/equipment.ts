@@ -81,7 +81,6 @@ export const DEFENSE_MANUFACTURERS = {
   },
   HAL: { name: "Hindustan Aeronautics", country: "India", specialty: ["aircraft", "helicopters"] },
 
-  // Israel
   IAI: {
     name: "Israel Aerospace Industries",
     country: "Israel",
@@ -289,7 +288,6 @@ export const MILITARY_AIRCRAFT = {
 
 // Ships Database
 export const MILITARY_SHIPS = {
-  // Aircraft Carriers
   NIMITZ_CLASS: {
     name: "Nimitz-class Aircraft Carrier",
     manufacturer: "NORTHROP_GRUMMAN",
@@ -321,7 +319,6 @@ export const MILITARY_SHIPS = {
       "https://upload.wikimedia.org/wikipedia/commons/9/90/USS_Gerald_R._Ford_%28CVN-78%29_underway_on_8_April_2017.JPG",
   },
 
-  // Destroyers
   ARLEIGH_BURKE: {
     name: "Arleigh Burke-class Destroyer",
     manufacturer: "GENERAL_DYNAMICS",
@@ -351,7 +348,6 @@ export const MILITARY_SHIPS = {
       "https://upload.wikimedia.org/wikipedia/commons/d/d5/USS_Zumwalt_is_underway_for_the_first_time_conducting_at-sea_tests_and_trials_in_the_Atlantic_Ocean_Dec._7%2C_2015.jpg",
   },
 
-  // Submarines
   VIRGINIA_CLASS: {
     name: "Virginia-class Submarine",
     manufacturer: "GENERAL_DYNAMICS",
@@ -380,7 +376,6 @@ export const MILITARY_SHIPS = {
     imageUrl: "https://upload.wikimedia.org/wikipedia/commons/9/97/Ohio_class_submarine.jpg",
   },
 
-  // Frigates
   CONSTELLATION_CLASS: {
     name: "Constellation-class Frigate",
     manufacturer: "GENERAL_DYNAMICS",
@@ -505,7 +500,6 @@ export const MILITARY_VEHICLES = {
   },
 } as const;
 
-// Weapon Systems
 export const WEAPON_SYSTEMS = {
   // Air Defense
   PATRIOT: {

@@ -71,7 +71,6 @@ export function VaultStatusPanel() {
         }
       />
 
-      {/* Balance and daily reward */}
       <SettingsGroup title="Balance and rewards" description="Your credits and daily streak.">
         <SettingsRow
           label="Available IxCredits"

@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wikios-settings/InboundQuarantineSection.tsx
 // The inbound sync's quarantined steps (classic MediaWiki -> WikiOS): a recent change or log event that failed in five
 // cycles, which the sync moved past so it would not stall. An administrator retries one (it runs through the same
 // conflict rule as a cycle; a log event a later classic change overtook cannot be retried), resyncs an edit's page from

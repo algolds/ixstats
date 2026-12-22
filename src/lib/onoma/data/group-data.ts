@@ -1,4 +1,3 @@
-// src/lib/onoma/data/group-data.ts
 // Generated from original Onoma groupNamesGenerator.js templates.
 
 export const MYSTIC_ORDER_DATA = {

@@ -22,11 +22,4 @@ describe("sidebar labels", () => {
     expect(match?.[1]).toContain("whitespace-nowrap");
     expect(match?.[1]).not.toContain("truncate");
   });
-
-  it("DailyRewardStatus shows neither the streak pill nor a truncating label", () => {
-    const source = read("components/vault/DailyRewardProvider.tsx");
-    const body = source.slice(source.indexOf("export function DailyRewardStatus"));
-    expect(body).not.toContain("StreakPill");
-    expect(body).not.toContain("truncate");
-  });
 });

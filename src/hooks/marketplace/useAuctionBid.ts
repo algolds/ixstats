@@ -1,5 +1,4 @@
 "use client";
-// src/hooks/marketplace/useAuctionBid.ts
 // Hook for placing bids and buyouts on auctions via tRPC
 
 import { api } from "~/trpc/react";

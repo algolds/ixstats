@@ -139,7 +139,6 @@ export function SocialPersonaPanel({ userId: _userId }: SocialPersonaPanelProps)
         </SettingsRow>
       </SettingsGroup>
 
-      {/* Rules */}
       {primaryAccount && (
         <SettingsGroup title="Posting rules" description="How posts are generated on your behalf.">
           <SettingsSelectRow

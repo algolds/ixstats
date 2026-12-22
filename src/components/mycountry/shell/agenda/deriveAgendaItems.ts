@@ -78,8 +78,6 @@ export interface AgendaSources {
   multiplier: number;
 }
 
-export type AgendaInput = AgendaSources;
-
 type AgendaClock = Pick<AgendaSources, "nowIxTime" | "multiplier" | "calendar">;
 
 /** `target` (realm-clock ms, still ahead) is within `realMs` of real time at the realm's speed. */

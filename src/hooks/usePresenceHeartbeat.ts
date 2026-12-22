@@ -1,6 +1,6 @@
 "use client";
 /**
- * Online status heartbeat (SL-4). While a signed-in tab is visible it calls `users.heartbeat`
+ * Online status heartbeat. While a signed-in tab is visible it calls `users.heartbeat`
  * once a minute (and when the tab becomes visible again); the server keeps the last time in
  * Redis or memory (src/server/shared/presence.ts). Whether anyone sees it is the user's
  * "Online status" privacy setting, applied on the server.

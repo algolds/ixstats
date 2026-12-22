@@ -1,6 +1,6 @@
 # Founding and editing a nation
 
-**Last updated:** 2026-10-15 · **Spec:** [`docs/history/specs/2026-10-15-country-builder-editor-redesign-design.md`](../../../docs/history/specs/2026-10-15-country-builder-editor-redesign-design.md)
+**Last updated:** 2026-10-15
 
 `/builder` founds a nation in a few plain choices. Changing a nation afterwards happens in the country editor at
 `/mycountry/editor`, one section at a time. Budget, departments, taxes, sectors and jobs are never asked for: founding
@@ -86,6 +86,5 @@ The page loads with `countries.getEditorState`. `LeaveGuard` asks before a link 
   `src/content/help/gameplay/country-building.md` in step.
 - Anything founding writes goes through `computeFoundingSnapshot`; never compute a figure for the nation card that the
   write path does not use.
-- One h1 per page (the `PageHeader`); steps and sections start at h2 (pinned by
-  `src/tests/architecture/facet-hig-leftovers.test.ts`).
+- One h1 per page (the `PageHeader`); steps and sections start at h2.
 - Copy is written from what ships: no tax setup, no promises of features that are not built.

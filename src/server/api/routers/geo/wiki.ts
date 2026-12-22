@@ -27,7 +27,7 @@ import {
 const IXNAY_WIKIS: readonly WikiSource[] = ["ixwiki", "iiwiki"];
 
 /**
- * The wikis a realm's map looks pages up in (AT-12): the wiki its lore index was imported from, else
+ * The wikis a realm's map looks pages up in: the wiki its lore index was imported from, else
  * Ixnay's order. A realm's wiki is recorded on its RealmPage rows; Realm has no wiki setting of its own.
  */
 async function realmWikis(

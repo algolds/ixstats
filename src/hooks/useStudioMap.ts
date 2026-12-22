@@ -15,9 +15,7 @@ const MODES: Record<StudioProjection, ProjectionMode> = { globe: "dynamic", flat
  * World Studio's own MapLibre map: the base style in the element `containerRef` is put on, in `projection`. The globe
  * shows land near the poles at its true shape; flat is Plate Carrée drawn through Mercator (flat-map-adapter.ts), the
  * whole world with the poles as its top and bottom edges. The relief and diagnostic images are Mercator images on
- * the globe and equirectangular ones on the flat map (world-draft-layers.ts). The style is the "standard" theme: the editor takes its
- * theme as a prop that nothing in the app sets (there is no map theme preference to follow), so the Studio has
- * nothing to follow either; if one appears, restyle on change as `useEditorMapSurface` does. `map` is null until the
+ * the globe and equirectangular ones on the flat map (world-draft-layers.ts). `map` is null until the
  * style has loaded, and again once the map is removed on unmount. It is not the realm editor's map: the Studio has
  * no realm layers, only the draft.
  */
@@ -39,7 +37,7 @@ export function useStudioMap(projection: StudioProjection) {
       if (cancelled || !container) return;
       const instance = new maplibregl.Map({
         container,
-        style: buildBaseStyle("standard", MODES[first.current]) as StyleSpecification,
+        style: buildBaseStyle(MODES[first.current]) as StyleSpecification,
         center: [0, 20],
         zoom: 1.4,
         attributionControl: false,

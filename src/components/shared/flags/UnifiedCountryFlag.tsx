@@ -112,7 +112,6 @@ export function UnifiedCountryFlag({
     className
   );
 
-  // Loading state
   if (isLoading) {
     return (
       <div className={cn("relative", fitContainer && "h-full w-full")}>

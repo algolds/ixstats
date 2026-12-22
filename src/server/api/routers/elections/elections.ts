@@ -14,15 +14,11 @@ import { collapseResultsByParty } from "~/lib/government/party-election-results"
 import { clockForCountry } from "~/server/shared/realm-time";
 import { assertCountryWriteAccess } from "~/server/shared/country-authorization";
 
-// ============================================================
 // Election System Router - Extension of Government Sub-System
 // Seat-allocation + simulation logic lives in ~/lib/election-simulation
 // (shared with the scheduled-elections cron).
-// ============================================================
 
 export const electionsElectionsRouter = createTRPCRouter({
-  // ─── Elections ─────────────────────────────────────────
-
   getElections: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -36,7 +32,6 @@ export const electionsElectionsRouter = createTRPCRouter({
       });
     }),
 
-  // ─── Election status (MC-2: what the politics surface shows) ───
   // Where the country stands in the lifecycle: setup missing → first election scheduled →
   // polls closed (due) → results + seat composition. Every figure is read, none invented.
 
@@ -174,8 +169,6 @@ export const electionsElectionsRouter = createTRPCRouter({
       }
       return { resolved: true as const, electionId: due.id };
     }),
-
-  // ─── Current Parliament (for hemicycle visualization) ───
 
   getCurrentParliament: publicProcedure
     .input(z.object({ countryId: z.string() }))

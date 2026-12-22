@@ -1,9 +1,8 @@
-// src/server/api/routers/admin/users.ts
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { invalidateCache, globalCache } from "~/lib/cache";
-import { readConfigKeys, writeConfigKeys } from "./_config-kv";
+import { readConfigKeys, writeConfigKeys } from "~/server/shared/config-kv";
 import {
   adminAssignNation,
   dropOfficerPostWithoutNation,
@@ -255,8 +254,6 @@ export const adminUsersRouter = createTRPCRouter({
       };
     }),
 
-  // --- IDENTITY & CROSS-PLATFORM LINKING PROCEDURES ---
-
   // Get full identity matrix across all registered platform users; the wiki names are the approved claims, hidden
   // ones too (an administrator sees every name an account holds)
   listUserIdentities: adminProcedure.query(async ({ ctx }) => {
@@ -347,22 +344,6 @@ export const adminUsersRouter = createTRPCRouter({
       );
       await globalCache.delete(`user_profile:${input.userId}`);
       return result;
-    }),
-
-  // Unlink a user's Discord account
-  unlinkUserDiscord: adminProcedure
-    .input(z.object({ userId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      await ctx.db.user.update({
-        where: { id: input.userId },
-        data: {
-          discordUserId: null,
-          discordUsername: null,
-          lastDiscordSync: null,
-        },
-      });
-      await globalCache.delete(`user_profile:${input.userId}`);
-      return { success: true };
     }),
 
   // Query Discord Guild members via bot token and suggest identity linkages

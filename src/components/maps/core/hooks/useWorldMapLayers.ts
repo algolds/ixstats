@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { setFlatMode } from "~/lib/maps/flat-map-adapter";
 import type {
   DataDrivenPropertyValueSpecification,
@@ -17,7 +17,6 @@ import {
 } from "~/lib/maps/map-config";
 import type { TileSource } from "~/lib/maps/decorative-tiles";
 import type { OceanLabelFeature } from "~/lib/maps/ocean-labels";
-import type { MapTheme } from "~/lib/map-styles/registry";
 import type { MapStyleFont, RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import { applySmoothProjection } from "../utils/projectionTransition";
 import { useDecorativeTiles } from "./useDecorativeTiles";
@@ -106,49 +105,15 @@ function addCountryLabelLayer(map: MapLibreMap) {
   });
 }
 
-const THEME_STYLE_DEFAULTS: Record<
-  MapTheme,
-  {
-    ocean: string;
-    land: string;
-    border: string;
-    borderWidth: number;
-    labelColor: string;
-    capitalLabelColor: string;
-    highlightColor: string;
-    defaultNationFill: string;
-  }
-> = {
-  standard: {
-    ocean: "#b3cde0",
-    land: "#e8e5da",
-    border: "#888888",
-    borderWidth: 0.8,
-    labelColor: "#2c2c2c",
-    capitalLabelColor: "#333333",
-    highlightColor: "#f59e0b",
-    defaultNationFill: "#e8e5da",
-  },
-  dark: {
-    ocean: "#0f172a",
-    land: "#1e293b",
-    border: "#475569",
-    borderWidth: 0.8,
-    labelColor: "#e2e8f0",
-    capitalLabelColor: "#e2e8f0",
-    highlightColor: "#f59e0b",
-    defaultNationFill: "#1e293b",
-  },
-  paper: {
-    ocean: "#f2ecda",
-    land: "#eadabe",
-    border: "#8c6b4f",
-    borderWidth: 1,
-    labelColor: "#4a3728",
-    capitalLabelColor: "#5e4c3c",
-    highlightColor: "#f59e0b",
-    defaultNationFill: "#eadabe",
-  },
+const STYLE_DEFAULTS = {
+  ocean: "#b3cde0",
+  land: "#e8e5da",
+  border: "#888888",
+  borderWidth: 0.8,
+  labelColor: "#2c2c2c",
+  capitalLabelColor: "#333333",
+  highlightColor: "#f59e0b",
+  defaultNationFill: "#e8e5da",
 };
 
 /** Maps a saved map style's `labelFont` to the self-hosted/CDN MapLibre glyph stack in `MAP_SYMBOL_FONTS`. */
@@ -159,57 +124,55 @@ export function resolveMapStyleFont(font: MapStyleFont | undefined): [string] {
 
 /**
  * Applies a realm's saved map style (palette colors, border width, label font, and graticule visibility) to live
- * MapLibre paint/layout properties, cleanly reverting to the active `theme` defaults when `activeStyle` is unset.
+ * MapLibre paint/layout properties, cleanly reverting to the base style's defaults when `activeStyle` is unset.
  */
 export function applyRealmMapStyle(
   map: MapLibreMap,
-  activeStyle: RealmMapStyle | null | undefined,
-  theme: MapTheme = "standard"
+  activeStyle: RealmMapStyle | null | undefined
 ): void {
-  const base = THEME_STYLE_DEFAULTS[theme] ?? THEME_STYLE_DEFAULTS.standard;
   const palette = activeStyle?.palette;
   const fontStack = activeStyle ? resolveMapStyleFont(activeStyle.labelFont) : [...MAP_SYMBOL_FONTS.regular];
 
   if (map.getLayer("ocean-background")) {
-    map.setPaintProperty("ocean-background", "background-color", palette?.ocean ?? base.ocean);
+    map.setPaintProperty("ocean-background", "background-color", palette?.ocean ?? STYLE_DEFAULTS.ocean);
   }
   if (map.getLayer("fill-background")) {
-    map.setPaintProperty("fill-background", "fill-color", palette?.land ?? base.land);
+    map.setPaintProperty("fill-background", "fill-color", palette?.land ?? STYLE_DEFAULTS.land);
   }
   if (map.getLayer("fill-political")) {
     applyPoliticalBaseFill(map, [
       "coalesce",
       ["get", "_fillColor"],
-      palette?.defaultNationFill ?? base.defaultNationFill,
+      palette?.defaultNationFill ?? STYLE_DEFAULTS.defaultNationFill,
     ]);
   }
   if (map.getLayer("stroke-political")) {
-    map.setPaintProperty("stroke-political", "line-color", palette?.border ?? base.border);
+    map.setPaintProperty("stroke-political", "line-color", palette?.border ?? STYLE_DEFAULTS.border);
     map.setPaintProperty(
       "stroke-political",
       "line-width",
-      palette?.borderWidth ?? base.borderWidth
+      palette?.borderWidth ?? STYLE_DEFAULTS.borderWidth
     );
   }
   if (map.getLayer("selected-country-fill")) {
     map.setPaintProperty(
       "selected-country-fill",
       "fill-color",
-      palette?.highlightColor ?? base.highlightColor
+      palette?.highlightColor ?? STYLE_DEFAULTS.highlightColor
     );
   }
   if (map.getLayer("selected-country-outline")) {
     map.setPaintProperty(
       "selected-country-outline",
       "line-color",
-      palette?.highlightColor ?? base.highlightColor
+      palette?.highlightColor ?? STYLE_DEFAULTS.highlightColor
     );
   }
   if (map.getLayer("country-name-labels")) {
     map.setPaintProperty(
       "country-name-labels",
       "text-color",
-      palette?.labelColor ?? base.labelColor
+      palette?.labelColor ?? STYLE_DEFAULTS.labelColor
     );
     map.setLayoutProperty("country-name-labels", "text-font", fontStack);
   }
@@ -217,7 +180,7 @@ export function applyRealmMapStyle(
     map.setPaintProperty(
       "capitals-label",
       "text-color",
-      palette?.labelColor ?? base.capitalLabelColor
+      palette?.labelColor ?? STYLE_DEFAULTS.capitalLabelColor
     );
     map.setLayoutProperty("capitals-label", "text-font", fontStack);
   }
@@ -552,8 +515,7 @@ interface UseWorldMapLayersProps {
   projectionMode: ProjectionMode;
   updateDistanceFade: () => void;
   labelFeaturesRef: React.MutableRefObject<FeatureCollection | null>;
-  theme?: MapTheme;
-  /** The ocean-label layer's names: Ixnay's water names on Ixnay (AT-2), and the realm's own labels. */
+  /** The ocean-label layer's names: Ixnay's water names on Ixnay, and the realm's own labels. */
   oceanLabels?: OceanLabelFeature[];
   /** Ixnay's prime meridian line; off unless the map shows Ixnay. */
   showPrimeMeridian?: boolean;
@@ -564,12 +526,10 @@ interface UseWorldMapLayersProps {
   /** "art": a realm's art base map is shown (political fills and borders give way to the art's); "terrain": the
    * Terrain base map (country fills and the land, elevation and climate fills give way, borders stay). */
   look?: MapLook;
-  /** Optional realm saved style whose palette, label font, and graticule setting override theme defaults. */
+  /** Optional realm saved style whose palette, label font, and graticule setting override the defaults. */
   activeStyle?: RealmMapStyle | null;
   /** True while the World Editor owns shared layer visibility/opacity via `useSharedWorldLayerSync`. */
   worldEditorActive?: boolean;
-  /** Incremented after a theme `setStyle` completes `style.load`. */
-  styleEpoch?: number;
 }
 
 export function useWorldMapLayers({
@@ -579,7 +539,6 @@ export function useWorldMapLayers({
   projectionMode,
   updateDistanceFade,
   labelFeaturesRef,
-  theme,
   oceanLabels = NO_OCEAN_LABELS,
   showPrimeMeridian = false,
   labelsVisible = true,
@@ -587,7 +546,6 @@ export function useWorldMapLayers({
   look = "standard",
   activeStyle = null,
   worldEditorActive = false,
-  styleEpoch = 0,
 }: UseWorldMapLayersProps) {
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -604,17 +562,10 @@ export function useWorldMapLayers({
     } catch (err) {
       console.error("[useWorldMapLayers] Failed to add base components", err);
     }
-  }, [map, isLoaded, styleEpoch, oceanLabels, showPrimeMeridian, activeStyle?.showGrid]);
-
-  const lastStyleEpochRef = useRef(styleEpoch);
+  }, [map, isLoaded, oceanLabels, showPrimeMeridian, activeStyle?.showGrid]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
-    // A theme change re-applies the base style, whose sources are empty: push everything again once style.load settles
-    if (lastStyleEpochRef.current !== styleEpoch) {
-      lastStyleEpochRef.current = styleEpoch;
-      forgetLoadedLayers(map);
-    }
     const loaded = loadedDataOf(map);
 
     const sortedLayers = [...layers].sort(
@@ -640,7 +591,6 @@ export function useWorldMapLayers({
     layers,
     updateDistanceFade,
     labelFeaturesRef,
-    styleEpoch,
     labelsVisible,
     look,
     worldEditorActive,
@@ -648,8 +598,8 @@ export function useWorldMapLayers({
 
   useEffect(() => {
     if (!map || !isLoaded) return;
-    applyRealmMapStyle(map, activeStyle, theme);
-  }, [map, isLoaded, activeStyle, theme, styleEpoch, layers]);
+    applyRealmMapStyle(map, activeStyle);
+  }, [map, isLoaded, activeStyle, layers]);
 
   useDecorativeTiles(map, isLoaded, tileSource, projectionMode === "mercator");
 }

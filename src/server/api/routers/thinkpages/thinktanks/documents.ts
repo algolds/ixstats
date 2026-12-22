@@ -7,9 +7,7 @@ import { resolveDisplayName } from "~/server/shared/display-names";
 import { getGroupAccess, requireGroupMember, requireGroupReader } from "./access";
 
 export const thinkpagesThinktanksDocumentsRouter = createTRPCRouter({
-  // ===== THINKTANKS (GROUPS) ENDPOINTS =====
-
-  // Get collaborative documents for a ThinkTank. Non-public groups: members only (SL-2).
+  // Get collaborative documents for a ThinkTank. Non-public groups: members only.
   getThinktankDocuments: publicProcedure
     .input(z.object({ groupId: z.string() }))
     .query(async ({ ctx, input }) => {

@@ -32,7 +32,6 @@ const testStats = testFiles
 console.log("\n=== ALL FILES IN src/tests ===");
 testStats.forEach((f) => console.log(`${f.lines.toString().padStart(4)} lines | ${f.rel}`));
 
-// Tests outside src/tests
 const outsideTests = allTestFiles.filter((f) => !f.startsWith("src/tests/"));
 console.log(`\n=== TESTS OUTSIDE src/tests (${outsideTests.length}) ===`);
 outsideTests.forEach((f) => console.log(`- ${f}`));

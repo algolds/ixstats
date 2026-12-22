@@ -19,7 +19,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Set natural multiplier
     const result = IxTime.setNaturalMultiplier(multiplier);
     await persistSharedClock(db);
 

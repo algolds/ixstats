@@ -243,8 +243,6 @@ async function fetchDiscordReactions(
 }
 
 export const thinkpagesPostsReactionsQueriesRouter = createTRPCRouter({
-  // ===== THINKSHARE (MESSAGING) ENDPOINTS =====
-
   // Get post reactions with account details. Public and rate limited; the newest
   // LOCAL_REACTIONS_LIMIT local reactors plus a bounded, cached Discord list.
   getPostReactions: rateLimitedPublicProcedure

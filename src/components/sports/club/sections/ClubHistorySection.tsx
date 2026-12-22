@@ -8,7 +8,7 @@ import { Badge } from "~/components/ui/badge";
 import { Stat } from "~/components/ui/stat";
 import { Skeleton } from "~/components/ui/skeleton";
 
-/** Club legacy: titles, all-time record and season-by-season finishes (plan 321 Step 4). */
+/** Club legacy: titles, all-time record and season-by-season finishes. */
 export function ClubHistorySection({ teamId }: { teamId: string }) {
   const { data: history, isLoading } = api.sports.getTeamHistory.useQuery({ teamId });
 

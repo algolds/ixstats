@@ -2,10 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { Trophy } from "iconoir-react";
 import { api } from "~/trpc/react";
-import { Button, focusRing } from "~/components/ui/button";
-import { Skeleton } from "~/components/ui/skeleton";
+import { focusRing } from "~/components/ui/button";
 import { cn } from "~/lib/utils/cn";
 import { DailyRewardDialog } from "./daily-reward/DailyRewardDialog";
 
@@ -53,52 +51,6 @@ export function DailyRewardProvider({
         />
       )}
     </DailyRewardContext.Provider>
-  );
-}
-
-/** The claimable button, or the "Daily claimed" row once today's reward is taken. */
-export function DailyRewardStatus({
-  hideWhenClaimed = false,
-}: {
-  hideWhenClaimed?: boolean;
-} = {}) {
-  const { userId } = useAuth();
-  const { open, isOpen } = useDailyRewardContext();
-  const { data: balanceData, isLoading } = api.vault.getBalance.useQuery(undefined, {
-    enabled: !!userId,
-  });
-
-  if (!userId) return null;
-  if (isLoading) return hideWhenClaimed ? null : <Skeleton className="h-8 w-full" />;
-
-  const canClaim = balanceData?.canClaimDailyBonus ?? false;
-
-  if (!canClaim && !isOpen) {
-    if (hideWhenClaimed) return null;
-    return (
-      <div
-        data-slot="daily-reward-claimed"
-        className="bg-fill-4 text-label-secondary text-footnote rounded-control flex min-h-(--control-height-sm) w-full items-center gap-2 px-3 select-none"
-      >
-        <Trophy aria-hidden className="size-3.5 shrink-0" />
-        <span className="flex-1 whitespace-nowrap">Daily claimed</span>
-      </div>
-    );
-  }
-
-  return (
-    <div data-app="vault">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={open}
-        className="bg-tint-fill text-tint-ink hover:bg-tint-fill hover:text-tint active:bg-tint-fill text-subhead w-full justify-start gap-2 px-3"
-      >
-        <Trophy aria-hidden className="size-3.5 shrink-0" />
-        <span className="flex-1 text-left whitespace-nowrap">Daily reward</span>
-      </Button>
-    </div>
   );
 }
 

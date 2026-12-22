@@ -1,5 +1,4 @@
 "use client";
-// src/components/halo/plugins/wiki/components/WikiNarratorPlayer.tsx
 // Unified narrator audio player built with audio-ui.xyz components (ghost variant, Transport, Fader).
 // Theme compliant with WikiOS accents, ambient animated background waveform, and inline Apple Design controls.
 
@@ -452,8 +451,6 @@ export function WikiNarratorPlayer({
             {narratorEngineLabel(engine, currentVoiceId ? currentVoiceLabel : undefined)}
           </p>
         )}
-
-        {/* ── 4. INLINE EXPANDABLE TRAYS (Guaranteed 0% clipping behind Halo) ── */}
 
         {/* 4A. Inline Voice Picker Tray */}
         {activeTray === "voice" && engine !== "browser" && (

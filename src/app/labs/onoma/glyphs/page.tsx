@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/glyphs/page.tsx
 // ⟨ONOMA⟩ Glyph Catalog — Interactive Developer & Design Engineering Gallery
 // Philosophy: Apple SF Symbols × IPA × Linguistic Notation × Scientific Diagrams
 

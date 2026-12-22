@@ -1,4 +1,3 @@
-// src/lib/cards/face/trail.ts
 import type { MintSource } from "~/lib/cards/mint";
 
 /**

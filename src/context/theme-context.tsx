@@ -1,5 +1,4 @@
 "use client";
-// src/context/theme-context.tsx
 
 import React, { createContext, useContext, useEffect, useReducer } from "react";
 import { APPEARANCE_STORAGE_KEYS, applyAppearance, clampTextScale } from "~/lib/design/appearance";

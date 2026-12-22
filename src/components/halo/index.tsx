@@ -124,7 +124,6 @@ function CommandPaletteContent({
     }
   };
 
-  // Initialize notification store
   const initialize = useNotificationStore((state) => state.initialize);
 
   useEffect(() => {

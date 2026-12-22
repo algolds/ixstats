@@ -1,4 +1,3 @@
-// src/lib/onoma/lexicon-loader.ts
 // Centralized lexicon chunk loaders, category mappers, and phonotactic family presets for Onoma
 
 import type { NameCategory, GenerateOptions } from "./types";

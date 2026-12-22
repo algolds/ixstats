@@ -11,7 +11,7 @@ const ADMIN_ROLE_LEVEL = 10;
 const LABS_PERMISSION = "labs.access";
 
 /**
- * The server-side Labs gate (SL-27): the signed-in user's access to `/labs/*`, decided by the
+ * The server-side Labs gate: the signed-in user's access to `/labs/*`, decided by the
  * same rule the navigation shell uses (`labsAccessDecision`). A failed lookup denies access.
  */
 export async function getLabsAccess(): Promise<LabsAccess> {

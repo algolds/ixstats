@@ -71,7 +71,6 @@ export function IxTimeVisualizer() {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Converter state
   const [converterMode, setConverterMode] = useState<"irl-to-ix" | "ix-to-irl">("irl-to-ix");
   const [converterInput, setConverterInput] = useState("");
   const [converterResult, setConverterResult] = useState<string | null>(null);
@@ -97,7 +96,6 @@ export function IxTimeVisualizer() {
       // Daily rate
       const ixDaysPerRealDay = IxTime.getIxDaysPerRealDay(multiplier);
 
-      // Predicted IxTime in 24 real hours
       const predicted = IxTime.predictIxTimeAfterRealHours(24, multiplier);
       const predictedIxTime24h = IxTime.formatIxTime(predicted);
 
@@ -134,7 +132,6 @@ export function IxTimeVisualizer() {
     }
   }, [syncManager]);
 
-  // Auto-refresh
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
@@ -170,7 +167,6 @@ export function IxTimeVisualizer() {
         const ixTime = IxTime.convertToIxTime(inputDate.getTime());
         setConverterResult(IxTime.formatIxTime(ixTime));
       } else {
-        // IxTime date → Real date
         const realTime = IxTime.convertFromIxTime(inputDate.getTime());
         setConverterResult(
           new Date(realTime).toLocaleDateString("en-US", {

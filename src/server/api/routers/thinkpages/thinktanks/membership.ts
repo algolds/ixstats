@@ -14,7 +14,7 @@ interface JoinContext {
 
 /**
  * Join a ThinkTank group as `userId`. Private and invite-only groups need an open invite: one
- * addressed to the user or, with `inviteCode`, an unused invite code for the group (SL-13).
+ * addressed to the user or, with `inviteCode`, an unused invite code for the group.
  */
 export async function joinGroup(
   ctx: JoinContext,
@@ -188,8 +188,6 @@ export async function joinGroup(
 }
 
 export const thinkpagesThinktanksMembershipRouter = createTRPCRouter({
-  // ===== THINKTANKS (GROUPS) ENDPOINTS =====
-
   // Join a ThinkTank group as the caller. Private and invite-only groups need an open invite.
   joinThinktank: rateLimitedMutationProcedure
     .input(z.object({ groupId: z.string() }))

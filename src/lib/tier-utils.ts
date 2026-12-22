@@ -90,11 +90,3 @@ export function getPopulationTierFromPopulation(population: number): PopulationT
   }
   return "X" as PopulationTier;
 }
-
-export function decimalToPercentage(decimal: number): number {
-  return decimal * 100;
-}
-
-export function percentageToDecimal(percentage: number): number {
-  return percentage / 100;
-}

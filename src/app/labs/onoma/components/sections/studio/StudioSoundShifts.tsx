@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/studio/StudioSoundShifts.tsx
 // Onoma Lab — Historical Sound Change & Language Evolution Studio
 
 import { Card } from "~/components/ui/card";
@@ -61,10 +60,8 @@ export function StudioSoundShifts({ studioWords = [] }: StudioSoundShiftsProps =
     return bank.nameBank?.filter((d) => d.type === "dictionary" && d.values?.length > 0) || [];
   }, [bank.nameBank]);
 
-  // Selected Preset
   const [selectedPresetId, setSelectedPresetId] = useState<string>("grimms-law");
 
-  // Epochs State
   const [epochs, setEpochs] = useState<SoundShiftEpoch[]>(() => {
     const preset = SOUND_SHIFT_PRESETS.find((p) => p.id === "grimms-law")!;
     return structuredClone(preset.epochs);
@@ -123,7 +120,6 @@ export function StudioSoundShifts({ studioWords = [] }: StudioSoundShiftsProps =
     setEpochs(epochs.filter((_, i) => i !== epochIdx));
   };
 
-  // Add Rule to Epoch
   const handleAddRule = (epochIdx: number) => {
     const updated = [...epochs];
     const epoch = updated[epochIdx];
@@ -140,7 +136,6 @@ export function StudioSoundShifts({ studioWords = [] }: StudioSoundShiftsProps =
     setEpochs(updated);
   };
 
-  // Update Rule in Epoch
   const handleUpdateRule = <K extends keyof SoundShiftRule>(
     epochIdx: number,
     ruleIdx: number,
@@ -169,7 +164,6 @@ export function StudioSoundShifts({ studioWords = [] }: StudioSoundShiftsProps =
     setEpochs(updated);
   };
 
-  // Remove Rule from Epoch
   const handleRemoveRule = (epochIdx: number, ruleIdx: number) => {
     const updated = [...epochs];
     const epoch = updated[epochIdx];
@@ -216,7 +210,6 @@ export function StudioSoundShifts({ studioWords = [] }: StudioSoundShiftsProps =
     }
   };
 
-  // Copy word
   const handleCopy = async (word: string, idx: number) => {
     await navigator.clipboard.writeText(word);
     setCopiedIdx(idx);

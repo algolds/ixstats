@@ -7,7 +7,7 @@
 
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
 import { z } from "zod";
-import { adminProcedure, createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { wikiCacheService } from "~/lib/wiki-os/adapters/ixstates/cache-service";
 
 export const wikiCacheRouter = createTRPCRouter({
@@ -32,26 +32,5 @@ export const wikiCacheRouter = createTRPCRouter({
       );
 
       return profile;
-    }),
-
-  /**
-   * Refresh country cache (administrators only: nothing in the app offers it, and it drops what every reader shares)
-   */
-  refreshCountryCache: adminProcedure
-    .use(iiwikiFeatureMiddleware("country"))
-    .input(
-      z.object({
-        countryName: z.string().min(1),
-        wikiSource: z.enum(["ixwiki", "iiwiki", "althistory"]).default("ixwiki"),
-      })
-    )
-    .mutation(async ({ input }) => {
-      wikiCacheService.clearCountryCache(input.countryName, input.wikiSource);
-
-      return {
-        success: true,
-        message: `Cache refreshed for ${input.countryName}`,
-        timestamp: new Date().toISOString(),
-      };
     }),
 });

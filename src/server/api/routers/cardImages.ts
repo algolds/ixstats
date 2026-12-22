@@ -104,7 +104,6 @@ export const cardImagesRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await assertCountryWriteAccess(ctx, input.countryId);
 
-      // Delete the card image
       await ctx.db.cardBackgroundImage.delete({
         where: {
           countryId_cardType: {

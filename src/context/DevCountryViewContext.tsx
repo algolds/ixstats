@@ -59,7 +59,6 @@ function getStoredViewState(): StoredViewState | null {
 
     const parsed = JSON.parse(stored) as StoredViewState;
 
-    // Check expiry
     const expiryMs = EXPIRY_HOURS * 60 * 60 * 1000;
     if (Date.now() - parsed.timestamp > expiryMs) {
       localStorage.removeItem(STORAGE_KEY);

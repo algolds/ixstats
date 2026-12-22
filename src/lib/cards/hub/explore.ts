@@ -1,4 +1,3 @@
-// src/lib/cards/hub/explore.ts
 import { CardRarity, CardType, Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";

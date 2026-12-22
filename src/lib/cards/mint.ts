@@ -1,4 +1,3 @@
-// src/lib/cards/mint.ts
 import type { CardFinish, CardOwnership, Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { getEconomyConfig } from "./economy-config";

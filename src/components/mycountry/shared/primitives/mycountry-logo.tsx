@@ -4,17 +4,11 @@ import React from "react";
 import { motion, type Easing } from "motion/react";
 import { Crown, Globe } from "iconoir-react";
 import { cn } from "~/lib/utils/cn";
-import { BUILDER_VERSION } from "~/lib/buildVersion";
-import { Badge } from "~/components/ui/badge";
 
 interface MyCountryLogoProps {
-  size?: "sm" | "md" | "lg" | "xl" | "xxl";
-  variant?: "full" | "icon-only" | "text-only";
+  size: "sm" | "lg";
   animated?: boolean;
   className?: string;
-  mode?: "create" | "edit";
-  showVersion?: boolean;
-  showSubtitle?: boolean;
 }
 
 const sizeConfig = {
@@ -22,50 +16,16 @@ const sizeConfig = {
     container: "h-8",
     globe: "h-6 w-6",
     crown: "h-4 w-4",
-    text: "text-title-3",
-    spacing: "gap-2",
-  },
-  md: {
-    container: "h-10",
-    globe: "h-8 w-8",
-    crown: "h-5 w-5",
-    text: "text-title-2",
-    spacing: "gap-3",
   },
   lg: {
     container: "h-12",
     globe: "h-10 w-10",
     crown: "h-6 w-6",
-    text: "text-title-1",
-    spacing: "gap-3",
-  },
-  xl: {
-    container: "h-16",
-    globe: "h-12 w-12",
-    crown: "h-8 w-8",
-    text: "text-large-title",
-    spacing: "gap-4",
-  },
-  xxl: {
-    container: "h-20",
-    globe: "h-24 w-24",
-    crown: "h-20 w-20",
-    text: "text-display",
-    spacing: "gap-6",
   },
 };
 
-export function MyCountryLogo({
-  size = "md",
-  variant = "full",
-  animated = true,
-  className,
-  mode = "create",
-  showVersion = false,
-  showSubtitle = false,
-}: MyCountryLogoProps) {
+export function MyCountryLogo({ size, animated = true, className }: MyCountryLogoProps) {
   const config = sizeConfig[size];
-  const isEditMode = mode === "edit";
 
   const iconVariants = {
     initial: { scale: 1, rotate: 0 },
@@ -92,16 +52,6 @@ export function MyCountryLogo({
       transition: {
         duration: 0.3,
         ease: "easeOut" as Easing,
-      },
-    },
-  };
-
-  const textVariants = {
-    initial: { opacity: 1 },
-    hover: {
-      opacity: 1,
-      transition: {
-        duration: 0.3,
       },
     },
   };
@@ -135,7 +85,7 @@ export function MyCountryLogo({
             "rounded-full border border-amber-300 bg-amber-400",
             "shadow-card",
             "flex items-center justify-center",
-            size === "sm" || size === "md" ? "p-1" : size === "lg" ? "p-2" : "p-3"
+            size === "sm" ? "p-1" : "p-2"
           )}
         >
           <Crown className={cn("text-amber-900", config.crown)} />
@@ -144,56 +94,5 @@ export function MyCountryLogo({
     </motion.div>
   );
 
-  const logoText = (
-    <motion.div variants={animated ? textVariants : {}} className="flex flex-col leading-none">
-      <span
-        className={cn(
-          "bg-gradient-to-r from-amber-600 to-amber-400 bg-clip-text text-transparent",
-          config.text
-        )}
-        style={{ filter: "drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4))" }}
-      >
-        MyCountry
-      </span>
-      {(showSubtitle || showVersion) && (
-        <span className="flex items-center gap-2">
-          {showSubtitle && (
-            <span
-              className={cn(
-                "text-yellow-ink uppercase",
-                size === "xl" ? "text-subhead" : "text-caption"
-              )}
-              style={{ filter: "drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3))" }}
-            >
-              {isEditMode ? "EDITOR®" : "BUILDER®"}
-            </span>
-          )}
-          {showVersion && (
-            <Badge variant="warning" className="px-1 tabular-nums">
-              v{BUILDER_VERSION}
-            </Badge>
-          )}
-        </span>
-      )}
-    </motion.div>
-  );
-
-  if (variant === "icon-only") {
-    return <div className={cn(config.container, "flex items-center", className)}>{logoIcon}</div>;
-  }
-
-  if (variant === "text-only") {
-    return <div className={cn(config.container, "flex items-center", className)}>{logoText}</div>;
-  }
-
-  return (
-    <motion.div
-      className={cn(config.container, "flex items-center", config.spacing, className)}
-      initial="initial"
-      whileHover={animated ? "hover" : undefined}
-    >
-      {logoIcon}
-      {logoText}
-    </motion.div>
-  );
+  return <div className={cn(config.container, "flex items-center", className)}>{logoIcon}</div>;
 }

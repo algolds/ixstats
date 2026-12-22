@@ -52,7 +52,6 @@ interface CandidateScore {
   noveltyMultiplier: number;
   inlinkCount: number;
   importanceMultiplier: number;
-  // Final
   finalScore: number;
   scoreBreakdown: string;
 }

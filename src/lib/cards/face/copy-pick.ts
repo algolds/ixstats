@@ -1,4 +1,3 @@
-// src/lib/cards/face/copy-pick.ts
 /**
  * Which of the viewer's copies of one card the sheet acts on: their copies best first, the best one picked until they
  * pick another, and whether picking needs chips or a dropdown.

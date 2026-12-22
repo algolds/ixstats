@@ -1,6 +1,5 @@
 "use client";
 
-// src/hooks/useEquipmentAnalytics.ts
 // Analytics tab queries (usage stats + manufacturer stats + all equipment)
 // and Small Arms tab queries (equipment list + statistics). All conditional
 // on the active main tab.
@@ -70,7 +69,6 @@ export function useEquipmentAnalytics(activeMainTab: string, showInactive: boole
     allEquipment,
     analyticsLoading: loadingUsage || loadingManufacturers || loadingAll,
     analyticsError: usageError || manufacturerError || allError,
-    // small arms
     smallArmsEquipment,
     smallArmsLoading,
     refetchSmallArms,

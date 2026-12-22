@@ -4,7 +4,7 @@
  * Each `path` is `/help/<folder>/<slug>` and must match `src/content/help/<folder>/<slug>.md`.
  * An article's folder does not have to match the section it is listed in
  * (e.g. `gameplay/national-issues` is listed under MyCountry). Every article file must be listed
- * exactly once; `src/tests/content/help-center.test.ts` enforces this.
+ * exactly once.
  */
 
 export type HelpSectionIcon =

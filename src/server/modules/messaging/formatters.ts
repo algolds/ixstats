@@ -1,5 +1,5 @@
 /**
- * Pure Response Formatters for Messaging Surfaces (Plan 163)
+ * Pure Response Formatters for Messaging Surfaces
  *
  * Owns deterministic mapping from canonical entities & accounts into
  * exact response shapes for both `messages` and legacy `thinkpages.messaging`.
@@ -119,7 +119,7 @@ interface MessagesConversationResult {
   isActive: boolean;
   participantCount: number;
   unreadCount: number;
-  /** The actor holds this conversation as an unanswered message request (SL-4). */
+  /** The actor holds this conversation as an unanswered message request. */
   isRequest: boolean;
   /** Another participant has not yet accepted it as a message request. */
   awaitingAcceptance: boolean;

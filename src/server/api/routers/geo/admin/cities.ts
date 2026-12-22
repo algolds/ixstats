@@ -13,8 +13,6 @@ import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { assertOwnCountry } from "../core/shared";
 
-// ── Shared schema ─────────────────────────────────────────────────────────────
-
 const cityImportRowSchema = z.object({
   name: z.string().min(1).max(100),
   lat: z.number().min(-90).max(90),
@@ -28,10 +26,6 @@ const cityImportRowSchema = z.object({
   subdivisionId: z.string().optional(),
   wikiPageTitle: z.string().max(200).optional(),
 });
-
-// ── Validation helper ─────────────────────────────────────────────────────────
-
-// ── Router ────────────────────────────────────────────────────────────────────
 
 export const geoAdminCitiesRouter = createTRPCRouter({
   /**

@@ -36,12 +36,3 @@ export function rankLabel(rank: number, total: number, realm?: string | null): s
   const base = total > 0 ? `#${rank} of ${total}` : `#${rank}`;
   return realm ? `${base} in ${realm}` : base;
 }
-
-/** Smooth scrolling unless the OS or the in-app Reduce Motion setting says otherwise. */
-export function scrollBehavior(): ScrollBehavior {
-  if (typeof window === "undefined") return "auto";
-  const reduced =
-    document.documentElement.dataset.motion === "reduced" ||
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  return reduced ? "auto" : "smooth";
-}

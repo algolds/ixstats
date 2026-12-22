@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/economic-archetypes/EconomicArchetypesPanel.tsx
 // Admin interface for managing economic archetypes
 
 import { RowActions } from "../_components/RowActions";
@@ -56,7 +55,6 @@ export function EconomicArchetypesPanel() {
   const [editingArchetype, setEditingArchetype] = useState<ArchetypeRecord | null>(null);
   const [activeTab, setActiveTab] = useState("general");
 
-  // Form state
   const [formData, setFormData] = useState<ArchetypeFormData>(defaultArchetypeFormData);
 
   // Queries

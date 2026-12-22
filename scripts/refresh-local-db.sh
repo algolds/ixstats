@@ -88,10 +88,11 @@ bunx prisma db execute --file prisma/migrations/20261109120000_exchange_integer_
 # Lore canon tiers and a realm's physical map version (deploy-production.sh, same order)
 bunx prisma db execute --file prisma/migrations/20261120120000_lore_canon_tiers/migration.sql
 bunx prisma db execute --file prisma/migrations/20261204120000_realm_physical_version/migration.sql
-# MyCountry fixes and realm time (docs/history/operations/deploy-mycountry-2026-10.md, deploy-realm-time-2026-10.md): the data
+# Sixteen unused tables (deploy-production.sh, same order)
+bunx prisma db execute --file prisma/migrations/20261221120000_drop_unused_tables/migration.sql
+# MyCountry fixes and realm time (docs/history/operations/deploy-realm-time-2026-10.md): the data
 # SQL in the runbooks' order. Realm time drops the legacy security tables and retypes military columns, which db push
 # refuses to do. Idempotent; the runbooks' manual run_sql steps and the starter-force reset stay as written.
-bunx prisma db execute --file scripts/migrations/2026-10-mycountry/h-meeting-intent-columns.sql
 bunx prisma db execute --file scripts/migrations/2026-10-mycountry/a1-storyteller-effects.sql
 bunx prisma db execute --file scripts/migrations/2026-10-mycountry/a2-units-and-scales.sql
 bunx prisma db execute --file scripts/migrations/2026-10-mycountry/de-relation-bands.sql

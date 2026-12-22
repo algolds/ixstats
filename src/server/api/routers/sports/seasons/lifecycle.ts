@@ -111,7 +111,7 @@ export const sportsSeasonsLifecycleRouter = createTRPCRouter({
     }),
 
   /**
-   * Pay the club for completed matches it hasn't collected yet (SL-14): ticket revenue and the
+   * Pay the club for completed matches it hasn't collected yet: ticket revenue and the
    * sponsor base fee per home match, the sponsor win bonus per win. Each match pays once.
    */
   collectMatchRevenue: rateLimitedMutationProcedure
@@ -182,7 +182,6 @@ export const sportsSeasonsLifecycleRouter = createTRPCRouter({
           });
         }
 
-        // Check for in-progress seasons
         const activeSeason = await ctx.db.sportSeason.findFirst({
           where: { leagueId: input.leagueId, status: "in_progress" },
         });

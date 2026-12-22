@@ -1,19 +1,11 @@
 import type { Geometry, Position } from "geojson";
 import { polygonalAreaSqKm } from "~/lib/maps/planet";
-import { assembleRings, signedRingArea, type FillRule } from "~/lib/maps/ring-assembly";
+import { assembleRings, type FillRule } from "~/lib/maps/ring-assembly";
 
 // @xmldom/xmldom@0.9's Element type is no longer structurally assignable to the
 // global lib.dom Element (it was in 0.8). All "XmlElement" values in this file are
 // xmldom-parsed nodes, never real DOM elements, so alias to the package's own type.
 type XmlElement = import("@xmldom/xmldom").Element;
-
-/**
- * Calculate the signed area of a ring (in WGS84 coordinates).
- * Positive = counter-clockwise (outer ring in GeoJSON), negative = clockwise (hole).
- */
-export function ringArea(ring: Position[]): number {
-  return signedRingArea(ring);
-}
 
 /**
  * Calculate the centroid of a set of rings as simple coordinate average.

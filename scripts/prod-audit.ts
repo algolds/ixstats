@@ -117,7 +117,6 @@ async function testUserCRUD(testUserId?: string) {
       hasCountry: !!testUser.country,
     });
 
-    // UPDATE: Test user update
     const updatedUser = await prisma.user.update({
       where: { id: testUser.id },
       data: { updatedAt: new Date() },
@@ -392,7 +391,6 @@ async function main() {
     await testThinkPagesSystem(testUserId);
     await testGovernmentSystem(testUserId);
 
-    // Generate summary
     await generateSummaryReport();
   } catch (error) {
     console.error("\n🚨 FATAL ERROR:", error);

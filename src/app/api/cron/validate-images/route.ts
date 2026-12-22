@@ -37,7 +37,6 @@ export async function GET(request: NextRequest) {
     const authError = cronAuthError(request);
     if (authError) return authError;
 
-    // Check if this is a status check
     const url = new URL(request.url);
     if (url.searchParams.get("status") === "true") {
       const stats = await getValidationStats();

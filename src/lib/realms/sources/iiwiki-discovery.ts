@@ -60,10 +60,6 @@ export function isBlockingStop(stop: DiscoveryStop | null): boolean {
   return stop?.kind === "blocked" || stop?.kind === "rate-limited";
 }
 
-// ---------------------------------------------------------------------------
-// Roster
-// ---------------------------------------------------------------------------
-
 export interface RosterResult {
   method: "roster" | "infobox";
   category: string | null;
@@ -130,10 +126,6 @@ export async function discoverRoster(
     result.suspects = suspectRosterEntries(result.nations);
   });
 }
-
-// ---------------------------------------------------------------------------
-// Infobox hints
-// ---------------------------------------------------------------------------
 
 export interface NationHint {
   title: string;
@@ -306,10 +298,6 @@ export async function discoverNationHints(
     }
   });
 }
-
-// ---------------------------------------------------------------------------
-// Map candidates
-// ---------------------------------------------------------------------------
 
 export interface MapCandidate extends WikiFileInfo {
   /** Where it was found: a category title, "portal images" or "portal page image". */

@@ -11,9 +11,8 @@
  * Usage: bunx tsx scripts/audit/validate-schema-alignment.ts
  */
 
-import { readFileSync, readdirSync, statSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 import { join } from "path";
-import { z } from "zod";
 
 interface SchemaMismatch {
   router: string;
@@ -46,37 +45,6 @@ const results: ValidationResult = {
 };
 
 // Models with isActive fields that should be validated
-const MODELS_WITH_ISACTIVE = [
-  "User",
-  "IntelligenceItem",
-  "ThinkpagesAccount",
-  "TrendingTopic",
-  "ThinktankGroup",
-  "QuickActionTemplate",
-  "ActivitySchedule",
-  "GovernmentOfficial",
-  "GovernmentDepartment",
-  "Policy",
-  "EconomicComponent",
-  "TaxComponent",
-  "GovernmentComponent",
-  "MilitaryBranch",
-  "MilitaryUnit",
-  "MilitaryAsset",
-  "TaxCategory",
-  "TaxBracket",
-  "TaxExemption",
-  "TaxDeduction",
-  "ComponentSynergy",
-  "BudgetScenario",
-  "EconomicEffect",
-  "ThinktankMember",
-  "ThinkshareConversation",
-  "ThinkshareParticipant",
-  "Role",
-  "DmInputs",
-];
-
 // Parse Prisma schema to extract model fields
 function parsePrismaSchema(): Map<
   string,
@@ -262,7 +230,6 @@ function validateSchemaAlignment(): void {
     else if (schemaName.includes("ThinkpagesAccount")) modelName = "ThinkpagesAccount";
     else if (schemaName.includes("Department")) modelName = "GovernmentDepartment";
     else if (schemaName.includes("User")) modelName = "User";
-    else if (schemaName.includes("Intelligence")) modelName = "IntelligenceItem";
     else if (schemaName.includes("Trending")) modelName = "TrendingTopic";
     else if (schemaName.includes("Thinktank")) modelName = "ThinktankGroup";
     else if (schemaName.includes("Economic")) modelName = "EconomicComponent";
@@ -332,7 +299,6 @@ function validateSchemaAlignment(): void {
     }
   }
 
-  // Check for spread operator usage
   const spreadMismatches = checkSpreadOperatorUsage();
   results.mismatches.push(...spreadMismatches);
   results.warnings += spreadMismatches.length;

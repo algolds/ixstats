@@ -4,7 +4,7 @@
  * configured secret, takes the secret as a header or a Bearer token compared in constant time, and refuses anything
  * else, including the old hard-coded fallback token. A caller with the valid secret gets a per-secret bucket with a
  * high ceiling (its identifier never carries the secret); everyone else is counted on a strict per-client bucket keyed
- * off the trusted IP, and answered 429 once it is spent. Roadmap M0 item 18 (PL-20): API routes never compare a token
+ * off the trusted IP, and answered 429 once it is spent. Roadmap M0 item 18: API routes never compare a token
  * with === / !==.
  *
  * Folds wiki-webhook-auth and safe-equal.

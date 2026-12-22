@@ -10,9 +10,7 @@ import type {
   ProfileWorld,
 } from "~/app/countries/[slug]/_hooks/useCountryProfileLayer";
 import { formatBig, formatPercent } from "~/app/countries/[slug]/_utils/profileLayer";
-import type { BadgeVariant } from "~/components/ui/badge";
 import { stripHtml } from "~/lib/utils/sanitize-html";
-import { relationshipBadge } from "./labels";
 
 export interface DnaAxis {
   key: string;
@@ -250,49 +248,4 @@ export function regionShares(
   }));
   const topShare = regions.reduce((sum, r) => sum + r.share, 0);
   return { regions, topShare, others: peopled.length - top.length };
-}
-
-/** The earliest founding date in the chronicle, for the Lore tab's headline. */
-export function earliestFounding<T extends { kind: string; year: number }>(
-  chronicle: readonly T[]
-): T | null {
-  return chronicle.reduce<T | null>(
-    (first, e) => (e.kind === "founding" && (!first || e.year < first.year) ? e : first),
-    null
-  );
-}
-
-interface RelationNode {
-  id: string;
-  name: string;
-  detail: string;
-  /** The relationship's badge variant; null for an embassy without a relation. */
-  variant: BadgeVariant | null;
-}
-
-/**
- * One node per foreign country: relations strongest first, then embassies; an embassy joins its
- * country's relation node ("Neutral · their embassy here") instead of repeating the country.
- */
-export function relationNodes(
-  world: Pick<ProfileWorld, "relations" | "embassies">
-): RelationNode[] {
-  const nodes: RelationNode[] = [...world.relations]
-    .sort((a, b) => b.strength - a.strength)
-    .map((r) => {
-      const badge = relationshipBadge(r.relationship);
-      return {
-        id: `relation-${r.id}`,
-        name: r.name,
-        detail: badge.label,
-        variant: badge.variant,
-      };
-    });
-  for (const e of world.embassies) {
-    const detail = e.role === "host" ? "Their embassy here" : "Our embassy there";
-    const same = nodes.find((n) => n.name === e.countryName);
-    if (same) same.detail = `${same.detail} · ${detail.toLowerCase()}`;
-    else nodes.push({ id: `embassy-${e.id}`, name: e.countryName, detail, variant: null });
-  }
-  return nodes;
 }

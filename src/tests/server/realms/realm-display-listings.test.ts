@@ -180,13 +180,6 @@ describe("every cross-country display listing is scoped to the viewer's realm", 
       (db) => createCallerFactory(countries)(ctxFor(db, eurthViewer())).getGlobalStats(),
     ],
     [
-      "achievements.getLeaderboard",
-      (db) =>
-        createCallerFactory(achievementsCountryRouter)(ctxFor(db, eurthViewer())).getLeaderboard({
-          limit: 5,
-        }),
-    ],
-    [
       "achievements.getCountryLeaderboard",
       (db) =>
         createCallerFactory(achievementsCountryRouter)(

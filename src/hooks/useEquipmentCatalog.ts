@@ -1,6 +1,5 @@
 "use client";
 
-// src/hooks/useEquipmentCatalog.ts
 // Equipment catalog query + filter state + form/selection/dialog state + filtered list.
 // Composes useEquipmentMutations for create/update/delete/clone/bulk handlers.
 
@@ -29,7 +28,6 @@ export function useEquipmentCatalog() {
   const [editingEquipment, setEditingEquipment] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState("general");
 
-  // Form state
   const [formData, setFormData] = useState<EquipmentFormData>({ ...DEFAULT_EQUIPMENT_FORM });
 
   // Queries - Equipment Catalog (always active)
@@ -54,7 +52,6 @@ export function useEquipmentCatalog() {
     { refetchOnWindowFocus: false }
   );
 
-  // Filter equipment
   const filteredEquipment = useMemo(
     () => filterEquipment(equipmentData, subcategoryFilter, techLevelRange, costRange),
     [equipmentData, subcategoryFilter, techLevelRange, costRange]
@@ -121,7 +118,6 @@ export function useEquipmentCatalog() {
     setEditingEquipment,
     activeTab,
     setActiveTab,
-    // form state
     formData,
     setFormData,
     resetForm,
@@ -130,7 +126,6 @@ export function useEquipmentCatalog() {
     isLoading,
     manufacturers,
     filteredEquipment,
-    // selection helpers
     toggleSelection,
     toggleSelectAll,
     // mutations + handlers

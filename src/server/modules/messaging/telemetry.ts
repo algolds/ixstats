@@ -1,5 +1,5 @@
 /**
- * Privacy-Safe Messaging Telemetry (Plan 163)
+ * Privacy-Safe Messaging Telemetry
  *
  * Records surface usage for deprecation tracking and health telemetry.
  *

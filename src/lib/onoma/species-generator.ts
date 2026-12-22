@@ -1,4 +1,3 @@
-// src/lib/onoma/species-generator.ts
 // Onoma Lab — Species Name Generator
 
 import { SPECIES_SYLLABLES } from "./data/species-data";

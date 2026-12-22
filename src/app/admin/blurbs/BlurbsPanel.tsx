@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/blurbs/BlurbsPanel.tsx
 // Blurbs Topic & Community Prompt Management Suite
 
 import { useState } from "react";

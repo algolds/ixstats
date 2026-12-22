@@ -9,7 +9,7 @@
  *  - reactions: add / remove / fetch post reactions (incl. Discord sync)
  *  - bookmarks: per-user bookmark list, lookup, and toggle
  *  - flags:     post flagging (flag / unflag / list / lookup) for moderation
- *  - views:     post view counting (SL-8)
+ *  - views:     post view counting
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { thinkpagesPostsPostsRouter } from "./posts";

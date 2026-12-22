@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { MapLayerData } from "../IxWorldMap";
-import type { MapTheme } from "~/lib/map-styles/registry";
 import type { RealmRasterLayer } from "~/lib/maps/realm-map-settings";
 import { FLAT_RASTER_QUERY, rasterTilePath } from "~/lib/maps/raster-tiles";
 import { currentMapPreviewToken } from "~/lib/maps/editor/preview-token";
@@ -12,8 +11,6 @@ interface UseRealmMapLayersProps {
   map: MapLibreMap | null;
   isLoaded: boolean;
   layers: MapLayerData[];
-  theme?: MapTheme;
-  styleEpoch?: number;
   /** The realm's base image (`Realm.settings.map.baseImage`), or null. */
   baseImageUrl?: string | null;
   /** The realm whose raster art `rasterLayers` are. */
@@ -28,14 +25,12 @@ const NO_RASTERS: readonly RealmRasterLayer[] = [];
 
 /**
  * The realm map's own layers: its raster art and its base image under the political layer. They follow the layer
- * data (the political source appears after the first bundle) and the theme (a style swap drops custom layers).
+ * data (the political source appears after the first bundle).
  */
 export function useRealmMapLayers({
   map,
   isLoaded,
   layers,
-  theme,
-  styleEpoch = 0,
   baseImageUrl = null,
   rasterRealmId = null,
   rasterLayers = NO_RASTERS,
@@ -48,7 +43,7 @@ export function useRealmMapLayers({
     } catch (err) {
       console.warn("[useRealmMapLayers] base image:", err);
     }
-  }, [map, isLoaded, baseImageUrl, theme, styleEpoch, layers, flat]);
+  }, [map, isLoaded, baseImageUrl, layers, flat]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;
@@ -68,5 +63,5 @@ export function useRealmMapLayers({
     } catch (err) {
       console.warn("[useRealmMapLayers] raster art:", err);
     }
-  }, [map, isLoaded, rasterRealmId, rasterLayers, theme, styleEpoch, layers, flat]);
+  }, [map, isLoaded, rasterRealmId, rasterLayers, layers, flat]);
 }

@@ -110,9 +110,6 @@ export function deltaE2000([l1, a1, b1]: Lab, [l2, a2, b2]: Lab): number {
   return Math.sqrt((dL / sl) ** 2 + (dC / sc) ** 2 + (dH / sh) ** 2 + rt * (dC / sc) * (dH / sh));
 }
 
-/** Relative luminance-like lightness (0 black, 100 white): the L* of the colour. */
-export const lightness = (rgb: Rgb): number => rgbToLab(rgb)[0];
-
 /**
  * nearestColour for large palettes: rank by plain Lab distance (cheap), then decide among the closest few by
  * CIEDE2000. The perceptual nearest is all but always among them, at a fraction of the cost.

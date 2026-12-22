@@ -1,4 +1,3 @@
-// scripts/cards/backfill-cards-refresh-plan.ts
 /**
  * The cards refresh backfill's plan (docs/specs/2026-10-15-cards-refresh-design.md §5.5 step 3). From a snapshot of
  * the pre-refresh tables it computes, in the spec's order, every write the backfill makes, and the dry-run report.

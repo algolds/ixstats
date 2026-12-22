@@ -1,7 +1,7 @@
 /**
  * Claiming a nation that already exists unclaimed (a realm's source sync creates every nation up front, with
  * `ownerUserId` null). Approval hands the existing Country over instead of creating one, and the nation's wiki
- * infobox (AT-3) then fills only what is still empty: flag, coat of arms, leader and national identity fields.
+ * infobox then fills only what is still empty: flag, coat of arms, leader and national identity fields.
  * The figures the sync set (population, GDP per capita, land area) are never replaced by the infobox.
  */
 import type { Prisma } from "@prisma/client";

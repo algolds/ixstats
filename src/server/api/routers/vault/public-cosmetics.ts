@@ -1,5 +1,5 @@
 /**
- * Public equipped cosmetics (VT-12): lets any viewer render another player's equipped glow,
+ * Public equipped cosmetics: lets any viewer render another player's equipped glow,
  * badge and frame. Batched so a page of authors costs one call, not one per author.
  * Returns render data only; wallet, purchases and inventory never leave the server.
  */

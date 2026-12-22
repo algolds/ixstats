@@ -27,7 +27,7 @@ Covers the `admin.*` tRPC namespace: `src/server/api/routers/admin/*.ts`, merged
 │              updateNavigationSettings,             │
 │              inviteUserToBypassWaitlist,           │
 │              listUserIdentities, linkUserDiscord,  │
-│              unlinkUserDiscord, linkUserForum,     │
+│              linkUserForum,                        │
 │              unlinkUserForum,                      │
 │              syncDiscordGuildMembers,              │
 │              applyDiscordAutoAssignments           │

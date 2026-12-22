@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wiki/components/AwardsManagerSection.tsx
 // Lorewards & custom wiki awards manager.
 
 import { useState } from "react";

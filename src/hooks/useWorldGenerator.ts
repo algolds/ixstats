@@ -13,7 +13,7 @@ import {
   type WorldGenView,
 } from "~/lib/worldgen/worker/world-gen-session";
 
-export type { WorldGenStatus, WorldGenerateOptions } from "~/lib/worldgen/worker/world-gen-session";
+export type { WorldGenerateOptions } from "~/lib/worldgen/worker/world-gen-session";
 export type {
   DiagnosticResult,
   WorldGenResult,

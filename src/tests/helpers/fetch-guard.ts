@@ -1,5 +1,5 @@
 /**
- * A `fetch` stand-in for the "no MediaWiki on a read path" tests (plan 418).
+ * A `fetch` stand-in for the "no MediaWiki on a read path" tests.
  *
  * A request to IxWiki's MediaWiki (ixwiki.com, the internal URL, localhost) is recorded and throws; code
  * that swallows the error still leaves the request in `ixwikiCalls()`, so a test asserts there is none.

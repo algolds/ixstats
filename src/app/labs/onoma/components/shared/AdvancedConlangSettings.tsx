@@ -199,7 +199,6 @@ export function AdvancedConlangSettings({ gen, category }: AdvancedConlangSettin
       <PatternDepthControl
         value={gen.order}
         onChange={(val) => gen.setOrder(val)}
-        variant="inspector"
         className="pb-1"
       />
 

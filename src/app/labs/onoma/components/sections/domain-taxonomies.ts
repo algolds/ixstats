@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/sections/domain-taxonomies.ts
 // Unified domain taxonomy configurations for Onoma naming sections
 
 import type { NameCategory } from "~/lib/onoma/types";

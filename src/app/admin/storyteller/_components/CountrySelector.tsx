@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/storyteller/_components/CountrySelector.tsx
 // Shared country multi-select for world events
 
 import { useState, useMemo } from "react";
@@ -16,15 +15,9 @@ import { FacetListSection, FacetRow } from "~/components/ui/facet-list";
 interface CountrySelectorProps {
   selectedIds: string[];
   onSelectionChange: (ids: string[]) => void;
-  /** Show "Select All" button */
-  allowSelectAll?: boolean;
 }
 
-export function CountrySelector({
-  selectedIds,
-  onSelectionChange,
-  allowSelectAll = true,
-}: CountrySelectorProps) {
+export function CountrySelector({ selectedIds, onSelectionChange }: CountrySelectorProps) {
   const [search, setSearch] = useState("");
   const { data } = api.countries.getSelectList.useQuery(
     { limit: 250, realm: ALL_REALMS },
@@ -68,22 +61,20 @@ export function CountrySelector({
             className="pl-9"
           />
         </div>
-        {allowSelectAll && (
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" onClick={selectAll}>
-              <Globe className="mr-1 h-3 w-3" />
-              All
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={clearAll}
-              disabled={selectedIds.length === 0}
-            >
-              Clear
-            </Button>
-          </div>
-        )}
+        <div className="flex gap-1">
+          <Button variant="outline" size="sm" onClick={selectAll}>
+            <Globe className="mr-1 h-3 w-3" />
+            All
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={clearAll}
+            disabled={selectedIds.length === 0}
+          >
+            Clear
+          </Button>
+        </div>
       </div>
 
       {selectedIds.length > 0 && (

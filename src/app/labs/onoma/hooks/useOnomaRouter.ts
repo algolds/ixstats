@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/hooks/useOnomaRouter.ts
 // Encapsulated state management and navigation routing for Onoma (Product Model: CREATE · STUDIO · EXPLORE)
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
@@ -94,7 +93,6 @@ export function useOnomaRouter() {
     };
   }, [bankLength]);
 
-  // Help walkthrough modal state & mode
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [helpModalMode, setHelpModalMode] = useState<"walkthrough" | "module">("module");
 

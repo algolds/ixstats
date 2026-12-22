@@ -1,5 +1,5 @@
 /**
- * The sports resolver corpus. resolveMatch is pinned (plan 315): the full result (scores, key stats, rating deltas,
+ * The sports resolver corpus. resolveMatch is pinned: the full result (scores, key stats, rating deltas,
  * evaluation vector and the play-by-play trace) for fixed seeds, one per sport and modifier path, so a refactor keeps
  * the exact RNG call order and arithmetic. Hockey never ends in a draw and its overtime call reads from the trace
  * (standings points depend on it). A live broadcast reveals only the events up to its minute. simulateAndPersistMatch

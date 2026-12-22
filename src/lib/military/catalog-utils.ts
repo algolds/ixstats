@@ -105,7 +105,6 @@ export function filterEquipment<T extends FilterableEquipmentItem>(
   if (!equipmentData) return [];
 
   return equipmentData.filter((item) => {
-    // Subcategory filter
     if (subcategoryFilter !== "all" && item.subcategory !== subcategoryFilter) return false;
 
     // Tech level filter

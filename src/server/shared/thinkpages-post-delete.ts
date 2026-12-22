@@ -14,7 +14,7 @@ interface DeletablePost {
 
 /**
  * Hard-deletes a ThinkPages post. Used by `thinkpages.deletePost` (owner or moderator) and the
- * admin flag queue's "remove post" (SL-10). Replies become top-level posts, plain reposts of it
+ * admin flag queue's "remove post". Replies become top-level posts, plain reposts of it
  * are deleted, the parent's / original's counters and the author's post count are kept in step,
  * an attached poll and the mirrored Discord message are deleted, and the feed caches dropped.
  */

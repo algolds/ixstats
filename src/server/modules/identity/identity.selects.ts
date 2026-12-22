@@ -1,5 +1,5 @@
 /**
- * Prisma selects shared by the identity module (plan 188), plus the row types they produce.
+ * Prisma selects shared by the identity module, plus the row types they produce.
  */
 import type { Prisma, User } from "@prisma/client";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";

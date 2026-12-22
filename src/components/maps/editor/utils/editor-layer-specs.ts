@@ -397,39 +397,5 @@ export function interactionSources(): [sourceId: string, layers: SourcelessLayer
       "editor-route-edit-midpoints",
       [midpointCircle("editor-route-edit-midpoints-layer", "#6366f1")],
     ],
-    [
-      "editor-route-snap-preview",
-      [
-        circle("editor-route-snap-preview-ring", {
-          "circle-radius": 12,
-          "circle-color": "transparent",
-          "circle-stroke-color": "#06b6d4",
-          "circle-stroke-width": 2,
-          "circle-opacity": 0.8,
-        }),
-        symbol(
-          "editor-route-snap-preview-label",
-          {
-            "text-field": ["concat", "Snap to: ", ["get", "name"]],
-            "text-size": 10,
-            "text-offset": [0, -1.8],
-            "text-anchor": "bottom",
-            "text-font": regularFont(),
-          },
-          labelPaint("#06b6d4")
-        ),
-      ],
-    ],
-    [
-      "editor-route-preview-segment",
-      [
-        line("editor-route-preview-segment-layer", {
-          "line-color": "#6366f1",
-          "line-width": 2,
-          "line-dasharray": [2, 2],
-          "line-opacity": 0.8,
-        }),
-      ],
-    ],
   ];
 }

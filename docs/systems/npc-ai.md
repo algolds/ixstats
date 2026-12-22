@@ -40,7 +40,7 @@ Calculated trait combinations determine an NPC nation's active behavioral archet
 
 ## Behavioral Response Prediction
 
-`NPCPersonalitySystem.predictResponse()` has scenario-specific predictors (alliance, trade dispute, cultural exchange, sanction, mediation, treaty, embassy, security pact, generic). Only the cultural-exchange path is called from live code (`src/lib/diplomacy/npc-cultural-participation.ts`). Each predictor evaluates:
+`NPCPersonalitySystem.predictResponse()` answers an alliance invite for an NPC nation (`src/server/api/routers/diplomacy/policies/alliance-invites.ts`). Cultural exchanges are predicted separately (`src/lib/diplomacy/npc-cultural-participation.ts`). The predictor evaluates:
 $$\text{Base Score} = \text{RelationshipStrength} + \sum(\text{TraitWeight} \times \text{TraitValue}) - \text{ConcessionPenalty} \pm \text{RiskModifier}$$
 
 The prediction returns a `predictedAction` with confidence:

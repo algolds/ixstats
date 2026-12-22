@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wikios-settings/ConflictLogSection.tsx
 // The conflict log: every collision between WikiOS and classic MediaWiki, newest first. Each row shows the page, the
 // change that was kept and on which wiki (with its trail), what it overwrote and by whom, who was told on which channel
 // (and any notice that could not be delivered), and whether the settling is done. Old parks are history only: nobody was told of them.

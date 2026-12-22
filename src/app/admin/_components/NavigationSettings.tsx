@@ -48,7 +48,6 @@ export function NavigationSettings() {
     }
   }, [navigationSettings]);
 
-  // Mutation to update navigation settings
   const updateSettingsMutation = api.admin.updateNavigationSettings.useMutation({
     onSuccess: () => {
       notify.success("Navigation settings updated successfully");

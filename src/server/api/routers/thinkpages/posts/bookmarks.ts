@@ -34,7 +34,7 @@ export const thinkpagesPostsBookmarksRouter = createTRPCRouter({
     }),
 
   /**
-   * The caller's saved posts (SL-10), most recently saved first. Posts deleted since, and posts
+   * The caller's saved posts, most recently saved first. Posts deleted since, and posts
    * the caller can no longer read (made private by their author), are left out, as is an
    * embedded parent or original they can't read. Paginated by bookmark id.
    */

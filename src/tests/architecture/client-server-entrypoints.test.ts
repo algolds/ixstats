@@ -4,7 +4,7 @@
  * browser never asks MediaWiki anything, so client code (src/components, src/hooks and any "use client" file) imports
  * no module that calls MediaWiki, names none of its URL helpers, and takes no value from the `~/lib/wiki-os` root
  * barrel (it re-exports the adapter, the repositories and the guardian). The Lorewards view ships in the standalone
- * WikiOS bundle, so it pulls in nothing Vault-only. Plan 415 (F19): the wiki route's static import graph does not reach
+ * WikiOS bundle, so it pulls in nothing Vault-only. Plan 415: the wiki route's static import graph does not reach
  * the overlays loaded on demand.
  *
  * Folds browser-mediawiki, lorewards-view-standalone and wiki-route-chunks.

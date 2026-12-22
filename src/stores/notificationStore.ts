@@ -46,7 +46,6 @@ interface NotificationState {
     timeRange: "hour" | "day" | "week" | "month" | "all";
   };
 
-  // Context
   deliveryContext: DeliveryContext;
   lastUpdate: number;
   isLoading: boolean;
@@ -112,7 +111,6 @@ const defaultUserPreferences: UserNotificationPreferences = {
   trackEngagement: true,
 };
 
-// Default delivery context
 const defaultDeliveryContext: DeliveryContext = {
   isUserActive: true,
   currentPage: "dashboard",
@@ -160,7 +158,6 @@ export const useNotificationStore = create<NotificationStore>()(
       timeRange: "day",
     },
 
-    // Context
     deliveryContext: defaultDeliveryContext,
     lastUpdate: Date.now(),
     isLoading: false,
@@ -171,7 +168,6 @@ export const useNotificationStore = create<NotificationStore>()(
       try {
         const state = get();
 
-        // Generate safe ID
         const id = generateSafeKey(notificationData.title || "notification", "notif", Date.now());
 
         // Create full notification with safe defaults
@@ -211,7 +207,6 @@ export const useNotificationStore = create<NotificationStore>()(
           console.warn("Notification categorization failed, using defaults:", error);
         }
 
-        // Optimize delivery
         try {
           const deliveryResult = optimizeDeliveryMethod(notification, state.deliveryContext);
           notification.deliveryMethod = deliveryResult.method || "dynamic-island";

@@ -1,4 +1,3 @@
-// src/server/api/routers/admin/bot.ts
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";

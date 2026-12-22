@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/lorescanner/LoreScannerPanel.tsx
 // Wiki Links LoreScanner Admin Panel
 
 import { usePageTitle } from "~/hooks/usePageTitle";

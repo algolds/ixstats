@@ -51,7 +51,6 @@ export const diplomaticEmbassiesLifecycleSeveranceRouter = createTRPCRouter({
         SEVER_RELATIONSHIP_IMPACT
       );
 
-      // Create diplomatic event
       await ctx.db.diplomaticEvent.create({
         data: {
           country1Id: embassy.guestCountryId,

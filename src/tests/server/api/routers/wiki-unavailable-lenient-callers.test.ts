@@ -266,11 +266,9 @@ describe("the map editor's picked wiki (geo.wiki with `wiki`)", () => {
 });
 
 describe("the wiki cache (wikiCacheService)", () => {
-  it("has no page, template or profile when the wiki is unreachable", async () => {
+  it("has no profile when the wiki is unreachable", async () => {
     wikitext.mockRejectedValue(unreachable());
 
-    await expect(wikiCacheService.getPage("Unreached Page", "iiwiki")).resolves.toBeNull();
-    await expect(wikiCacheService.getTemplate("Unreached box", "iiwiki")).resolves.toBeNull();
     await expect(
       wikiCacheService.getCountryProfile("Unreached Country", "iiwiki")
     ).resolves.toBeNull();
@@ -279,8 +277,6 @@ describe("the wiki cache (wikiCacheService)", () => {
   it("still fails on any other error", async () => {
     wikitext.mockRejectedValue(new Error("boom"));
 
-    await expect(wikiCacheService.getPage("Broken Page", "iiwiki")).rejects.toThrow("boom");
-    await expect(wikiCacheService.getTemplate("Broken box", "iiwiki")).rejects.toThrow("boom");
     await expect(wikiCacheService.getCountryProfile("Broken Country", "iiwiki")).rejects.toThrow(
       "boom"
     );

@@ -1,4 +1,3 @@
-// src/lib/onoma/lexicon-analytics.ts
 // Onoma Lab — Lexicon Analytics & Health Auditing Helpers
 
 /**

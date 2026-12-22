@@ -1,5 +1,5 @@
 /**
- * Canonical contracts for the unified flag resolution stack (Plan 164).
+ * Canonical contracts for the unified flag resolution stack.
  */
 
 type FlagSource =

@@ -21,7 +21,6 @@ interface EditorRulersProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
   guides: EditorGuide[];
   setGuides?: React.Dispatch<React.SetStateAction<EditorGuide[]>>;
-  showGuides: boolean;
 }
 
 const RULER = 24;
@@ -134,7 +133,6 @@ export const EditorRulers = memo(function EditorRulers({
   containerRef,
   guides,
   setGuides,
-  showGuides,
 }: EditorRulersProps) {
   useMapFrameTick(map, isLoaded, containerRef);
 
@@ -293,37 +291,18 @@ export const EditorRulers = memo(function EditorRulers({
       </div>
 
       <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full">
-        {showGuides &&
-          guides.map((guide) => {
-            if (guide.type === "v") {
-              const x = map.project([guide.value, center.lat]).x - offsetX;
-              if (x < RULER || x > rect.width) return null;
-              return (
-                <line
-                  key={guide.id}
-                  x1={x}
-                  y1={RULER}
-                  x2={x}
-                  y2={rect.height}
-                  className="stroke-tint/80 pointer-events-auto cursor-col-resize"
-                  strokeWidth={1.5}
-                  strokeDasharray="4,4"
-                  onDoubleClick={() => removeGuide(guide.id)}
-                >
-                  <title>Double-click to delete guide</title>
-                </line>
-              );
-            }
-            const y = map.project([center.lng, guide.value]).y - offsetY;
-            if (y < RULER || y > rect.height) return null;
+        {guides.map((guide) => {
+          if (guide.type === "v") {
+            const x = map.project([guide.value, center.lat]).x - offsetX;
+            if (x < RULER || x > rect.width) return null;
             return (
               <line
                 key={guide.id}
-                x1={RULER}
-                y1={y}
-                x2={rect.width}
-                y2={y}
-                className="stroke-tint/80 pointer-events-auto cursor-row-resize"
+                x1={x}
+                y1={RULER}
+                x2={x}
+                y2={rect.height}
+                className="stroke-tint/80 pointer-events-auto cursor-col-resize"
                 strokeWidth={1.5}
                 strokeDasharray="4,4"
                 onDoubleClick={() => removeGuide(guide.id)}
@@ -331,7 +310,25 @@ export const EditorRulers = memo(function EditorRulers({
                 <title>Double-click to delete guide</title>
               </line>
             );
-          })}
+          }
+          const y = map.project([center.lng, guide.value]).y - offsetY;
+          if (y < RULER || y > rect.height) return null;
+          return (
+            <line
+              key={guide.id}
+              x1={RULER}
+              y1={y}
+              x2={rect.width}
+              y2={y}
+              className="stroke-tint/80 pointer-events-auto cursor-row-resize"
+              strokeWidth={1.5}
+              strokeDasharray="4,4"
+              onDoubleClick={() => removeGuide(guide.id)}
+            >
+              <title>Double-click to delete guide</title>
+            </line>
+          );
+        })}
 
         {activeDragGuide &&
           (activeDragGuide.type === "v" ? (

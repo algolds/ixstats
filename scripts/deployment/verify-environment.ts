@@ -134,7 +134,6 @@ function validateClerk(): ValidationResult {
     return result;
   }
 
-  // Check for test keys in production
   if (nodeEnv === "production") {
     if (publicKey.startsWith("pk_test_")) {
       result.errors.push("Using test Clerk public key in production (must use pk_live_*)");
@@ -176,7 +175,6 @@ function validateDatabase(): ValidationResult {
     return result;
   }
 
-  // Check database type
   if (databaseUrl.startsWith("file:")) {
     const dbType = "SQLite";
     print(`  Database Type: ${dbType}`, "blue");
@@ -592,7 +590,6 @@ async function main() {
 
   const allResults: ValidationResult[] = [];
 
-  // Check required environment variables
   printHeader("Required Environment Variables");
   let allRequiredPresent = true;
   for (const varName of REQUIRED_VARS) {
@@ -606,7 +603,6 @@ async function main() {
     exit(1);
   }
 
-  // Check recommended environment variables
   printHeader("Recommended Environment Variables");
   for (const varName of RECOMMENDED_VARS) {
     checkEnvVar(varName, false);
@@ -661,7 +657,6 @@ async function main() {
   const diskResult = await checkDiskSpace();
   allResults.push(diskResult);
 
-  // Connection tests
   printHeader("Connection Tests");
 
   print("Testing database connection...", "blue");
@@ -680,7 +675,6 @@ async function main() {
   const kokoroConnResult = await testKokoroConnection();
   allResults.push(kokoroConnResult);
 
-  // Summary
   printHeader("Verification Summary");
 
   const totalErrors = allResults.reduce((sum, r) => sum + r.errors.length, 0);

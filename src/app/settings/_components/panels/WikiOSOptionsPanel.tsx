@@ -24,7 +24,6 @@ export function WikiOSOptionsPanel() {
   const notify = useNotify();
   const utils = api.useUtils();
 
-  // Media theme
   const { mediaThemeMode, setMediaThemeMode } = useWikiMediaTheme();
 
   // Reader local preferences (from Halo wiki settings)

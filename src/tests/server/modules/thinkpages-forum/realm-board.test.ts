@@ -10,7 +10,7 @@ import {
   visitor,
 } from "~/tests/helpers/forum-board-fake";
 import { boardAccessFor } from "~/server/modules/thinkpages-forum/board-access";
-import { loadForumRealm, type ForumRealm } from "~/server/modules/thinkpages-forum";
+import { loadForumRealm, type ForumRealm } from "~/server/modules/thinkpages-forum/realm-access";
 import { ban, banned, claimsOfficer, founder } from "~/tests/helpers/forum-board-fake";
 import { realmBoardPreview } from "~/server/modules/thinkpages-forum/board-preview";
 import { seedRealmCategories } from "~/server/modules/thinkpages-forum/realm-seed";

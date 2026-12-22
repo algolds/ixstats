@@ -136,11 +136,11 @@ MediaWiki does); the other buckets answer HTTP 429 with `Retry-After`. Redis hol
 
 ### Operation Examples by Tier
 
-**Standard Mutations (60 req/min):** country-owner writes such as `countryGeo.upsertCity`, `countryGeo.upsertSubdivision`, `countryGeo.updateGeoRollupMode`.
+**Standard Mutations (60 req/min):** country-owner writes such as `countryGeo.upsertSubdivision`, `countryGeo.updateGeoRollupMode`.
 
 **Light Mutations (100 req/min):** `notifications.markAllAsRead`, `notifications.dismissNotification`, `ixnayid` wiki verification, `realms.claimCountry`/`realms.claimNationPage`, `users.setActiveNation`.
 
-**Public (100 req/min):** `users.getProfile`, `countries.getByIdWithEconomicData`, `achievements.getLeaderboard`.
+**Public (100 req/min):** `users.getProfile`, `countries.getByIdWithEconomicData`, `achievements.getCountryLeaderboard`.
 
 ### Backend Implementations
 
@@ -593,7 +593,7 @@ Watch for rate limit warnings in your development console:
 
 ```
 [RATE_LIMIT] ip:127.0.0.1 exceeded 100 requests per 60000ms limit for users.getProfile (namespace: public)
-[RATE_LIMIT] user:user_123 on countryGeo.upsertCity: 11 of 60 requests remaining (namespace: mutations)
+[RATE_LIMIT] user:user_123 on countryGeo.upsertSubdivision: 11 of 60 requests remaining (namespace: mutations)
 ```
 
 ### Production Monitoring

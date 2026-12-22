@@ -162,7 +162,6 @@ export interface StabilityMetrics {
   riotRisk: number; // 0-100 percentage
   civilDisobedience: number; // 0-100 percentage
 
-  // Social cohesion
   socialCohesion: number; // 0-100 percentage
   ethnicTension: number; // 0-100 percentage
   politicalPolarization: number; // 0-100 percentage
@@ -172,7 +171,6 @@ export interface StabilityMetrics {
   trustInPolice: number; // 0-100 percentage
   fearOfCrime: number; // 0-100 percentage
 
-  // Trend
   stabilityTrend: "improving" | "stable" | "declining" | "critical";
 }
 
@@ -384,7 +382,6 @@ function calculateRiotRisk(
   // High polarization increases riot risk
   const polarizationFactor = political.politicalPolarization * 0.3;
 
-  // Economic desperation
   const desperationFactor = (economic.unemploymentRate + economic.povertyRate) * 0.3;
 
   // Existing crime environment

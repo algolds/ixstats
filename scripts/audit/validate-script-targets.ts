@@ -242,8 +242,6 @@ export function validateScriptTargets(rootDir: string = DEFAULT_ROOT): Validatio
   };
 }
 
-// ─── CLI Entrypoint ───────────────────────────────────────────────────────────
-
 export function runCLI(): void {
   const result = validateScriptTargets(DEFAULT_ROOT);
 

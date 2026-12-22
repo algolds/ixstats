@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/diplomatic-options/DiplomaticOptionsPanel.tsx
 // Admin interface for managing diplomatic options (strategic priorities, partnership goals, key achievements)
 
 import { Skeleton } from "~/components/ui/skeleton";
@@ -91,7 +90,6 @@ export function DiplomaticOptionsPanel() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Form state
   const [formData, setFormData] = useState({
     type: "strategic_priority" as DiplomaticOptionType,
     value: "",
@@ -101,7 +99,6 @@ export function DiplomaticOptionsPanel() {
     isActive: true,
   });
 
-  // Queries
   const { data: options, isLoading, refetch } = api.admin.getDiplomaticOptions.useQuery();
 
   const createMutation = api.admin.createDiplomaticOption.useMutation({
@@ -143,17 +140,14 @@ export function DiplomaticOptionsPanel() {
     },
   });
 
-  // Filter options
   const filteredOptions = useMemo(() => {
     if (!options) return [];
 
     return options.filter((option) => {
-      // Type filter
       if (typeFilter !== "all" && option.type !== typeFilter) {
         return false;
       }
 
-      // Category filter
       if (categoryFilter !== "all" && option.category !== categoryFilter) {
         return false;
       }
@@ -163,7 +157,6 @@ export function DiplomaticOptionsPanel() {
         return false;
       }
 
-      // Search query
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const matchesValue = option.value.toLowerCase().includes(query);

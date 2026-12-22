@@ -1,5 +1,5 @@
 /**
- * The scheduled-job table (plan 330). cron-runner.mjs is the ONLY scheduler: it imports every
+ * The scheduled-job table. cron-runner.mjs is the ONLY scheduler: it imports every
  * row's module at startup (exiting non-zero if any fails), schedules the rows named in
  * CRON_ENABLED_JOBS, and runs each one under the job lease `lockName`
  * (src/lib/system/job-lock.ts), recording every run as a CronRun row (src/lib/system/cron-runs.ts).
@@ -191,7 +191,7 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
     load: async () => (await import("~/lib/diplomacy/drift-cron")).runDiplomaticDrift,
   },
   {
-    // Every 6 h: expires lapsed policies and debits policy upkeep, once per budget year (PL-8).
+    // Every 6 h: expires lapsed policies and debits policy upkeep, once per budget year.
     name: "policy-maintenance",
     defaultSchedule: "0 */6 * * *",
     lockName: "policy-maintenance",
@@ -268,7 +268,7 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
       (await import("~/server/modules/thinkpages-forum/render-stale")).renderStaleForumPosts,
   },
   {
-    // Once per new IxTime year, remind each owned country to set that year's budget (MC-1).
+    // Once per new IxTime year, remind each owned country to set that year's budget.
     name: "budget-year-rollover",
     defaultSchedule: "41 * * * *",
     lockName: "budget-year-rollover",
@@ -279,7 +279,7 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
       (await import("~/lib/government/budget-year-rollover-cron")).runBudgetYearRollover,
   },
   {
-    // Persists the economic projection into stored current* stats + monthly history (MC-7),
+    // Persists the economic projection into stored current* stats + monthly history,
     // then refreshes stored internal stability (viewing it no longer writes, MC-13).
     // Same lock as the admin forceRecalculation button.
     name: "stat-progression",
@@ -458,7 +458,7 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
     },
   },
   {
-    // Daily email summary for users who chose the digest (SL-5); does nothing unless EMAIL_* is set.
+    // Daily email summary for users who chose the digest; does nothing unless EMAIL_* is set.
     name: "notification-email-digest",
     defaultSchedule: "7 8 * * *",
     lockName: "notification-email-digest",
@@ -469,7 +469,7 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
       (await import("~/lib/notifications/delivery/digest")).runNotificationEmailDigest,
   },
   {
-    // pg_dump to backups/ in the runner's cwd, keeping the newest 14 (PL-11).
+    // pg_dump to backups/ in the runner's cwd, keeping the newest 14.
     name: "db-backup",
     defaultSchedule: "17 3 * * *",
     lockName: "db-backup",
@@ -479,7 +479,7 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
     load: async () => (await import("~/lib/system/db-backup")).runDatabaseBackup,
   },
   {
-    // Prunes old user-action logs, log files and CronRun records (PL-6).
+    // Prunes old user-action logs, log files and CronRun records.
     name: "log-retention",
     defaultSchedule: "41 4 * * *",
     lockName: "log-retention",

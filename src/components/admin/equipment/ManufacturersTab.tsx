@@ -1,6 +1,5 @@
 "use client";
 
-// src/components/admin/equipment/ManufacturersTab.tsx
 // Manufacturers tab: filters, sortable table, and aggregate stats.
 
 import { Button } from "~/components/ui/button";

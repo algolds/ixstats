@@ -122,9 +122,7 @@ const KEPT: Record<string, string> = {
   ForumActionReward: "Forum reward payout ledger preventing duplicate credit grants.",
 
   // Shared Record (Privacy 5.2(3)), admin/world templates, sports history, and non-user entity ids
-  CabinetMeeting: "Nation cabinet meeting record; part of the nation's Shared Record (Privacy 5.2(3)).",
   Policy: "Nation policy record; part of the nation's Shared Record (Privacy 5.2(3)).",
-  ActivitySchedule: "Nation schedule record; part of the nation's Shared Record (Privacy 5.2(3)).",
   HeraldryAchievement: "Heraldic achievement (ownerId is the owning country/entity id, not a user).",
   DiplomaticScenario: "Shared diplomatic scenario template (createdBy).",
   ForeignPolicyAction: "Country-to-country diplomatic action (initiatorId is a country id).",

@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/sections/writing/OrthographySandbox.tsx
 // Onoma Lab — Orthography Render Sandbox & Typographic Typesetting Studio
 // Philosophy: Apple Typography × Emil Design Engineering
 

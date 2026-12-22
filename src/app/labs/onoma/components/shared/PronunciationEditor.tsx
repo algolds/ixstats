@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/PronunciationEditor.tsx
 // Onoma Custom Studio Workshop — Pronunciation Editor Component
 
 import { Xmark as X, Undo as RotateCcw, SoundHigh as Volume2 } from "iconoir-react";

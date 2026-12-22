@@ -5,8 +5,8 @@
  *
  * Capabilities:
  * - 3D Ballistic Flight Arcs (ArcLayer with greatCircle: true) for air corridors
- * - Pure GPU Vehicle Light Trails (TripsLayer) with customizable speed & trail decay
- * - 3D Volumetric Hub Pillars (ColumnLayer) visualizing logistics capacity & throughput
+ * - Pure GPU Vehicle Light Trails (TripsLayer) with trail decay
+ * - 3D Volumetric Hub Pillars (ColumnLayer) at air-corridor endpoints
  * - Native MapLibre interleaved rendering (custom layer shared WebGL context)
  * - Projection-aware: gracefully suppresses 3D layers in low-zoom Globe mode to prevent Mercator clipping
  * - Stays off the map while its projection is the dynamic expression, which deck.gl cannot read
@@ -30,18 +30,12 @@ import {
   buildHubPillars,
   type FlightArcData,
   type HubPillarData,
-  type TransportNodeInput,
 } from "./deck-transport-data";
 
 export interface DeckTransportOverlayProps {
   map: MapLibreMap | null;
   segments: TransportSegmentInput[];
-  nodes?: TransportNodeInput[];
   visible: boolean;
-  enableFlightArcs?: boolean;
-  enableGpuTrips?: boolean;
-  enableHubPillars?: boolean;
-  speedMultiplier?: number;
   selectedSegmentId?: string | null;
   onSelectSegment?: (segmentId: string) => void;
 }
@@ -101,12 +95,7 @@ class DeckMapLibreAdapter implements MapLibreControl {
 export function DeckTransportOverlay({
   map,
   segments,
-  nodes = [],
   visible,
-  enableFlightArcs = true,
-  enableGpuTrips = true,
-  enableHubPillars = true,
-  speedMultiplier = 1,
   selectedSegmentId,
   onSelectSegment,
 }: DeckTransportOverlayProps) {
@@ -116,20 +105,14 @@ export function DeckTransportOverlay({
   const lastTickRef = useRef<number>(0);
   const isGlobeModeRef = useRef<boolean>(false);
 
-  const flightArcs = useMemo(
-    () => (enableFlightArcs ? buildFlightArcs(segments) : []),
-    [segments, enableFlightArcs]
-  );
+  const flightArcs = useMemo(() => buildFlightArcs(segments), [segments]);
 
   const trips = useMemo<VehicleTrip[]>(() => {
-    if (!enableGpuTrips || segments.length === 0) return [];
+    if (segments.length === 0) return [];
     return generateVehicleTrips(segments, 0.45, 120);
-  }, [segments, enableGpuTrips]);
+  }, [segments]);
 
-  const hubPillars = useMemo(
-    () => (enableHubPillars ? buildHubPillars(nodes, segments, flightArcs) : []),
-    [nodes, segments, flightArcs, enableHubPillars]
-  );
+  const hubPillars = useMemo(() => buildHubPillars(flightArcs), [flightArcs]);
 
   // 4. Layer builder (pure function)
   const buildDeckLayers = useCallback(
@@ -140,7 +123,7 @@ export function DeckTransportOverlay({
 
       const layers: Layer[] = [];
 
-      if (enableFlightArcs && flightArcs.length > 0) {
+      if (flightArcs.length > 0) {
         layers.push(
           new ArcLayer<FlightArcData>({
             id: "deck-transport-flight-arcs",
@@ -159,7 +142,7 @@ export function DeckTransportOverlay({
         );
       }
 
-      if (enableGpuTrips && trips.length > 0) {
+      if (trips.length > 0) {
         layers.push(
           new TripsLayer<VehicleTrip>({
             id: "deck-transport-trips",
@@ -177,7 +160,7 @@ export function DeckTransportOverlay({
         );
       }
 
-      if (enableHubPillars && hubPillars.length > 0) {
+      if (hubPillars.length > 0) {
         layers.push(
           new ColumnLayer<HubPillarData>({
             id: "deck-transport-hub-pillars",
@@ -189,17 +172,8 @@ export function DeckTransportOverlay({
             stroked: true,
             getPosition: (d: HubPillarData) => [d.lng, d.lat],
             getElevation: (d: HubPillarData) => d.elevation,
-            // Intermodal hubs glow with sky blue, airports with purple, ports with ocean blue
-            getFillColor: (d: HubPillarData) =>
-              d.isIntermodal
-                ? [56, 189, 248, 175]
-                : d.nodeType === "port"
-                  ? [14, 165, 233, 140]
-                  : d.nodeType === "airport"
-                    ? [168, 85, 247, 140]
-                    : [255, 255, 255, 120],
-            getLineColor: (d: HubPillarData) =>
-              d.isIntermodal ? [56, 189, 248, 255] : [255, 255, 255, 210],
+            getFillColor: [168, 85, 247, 140],
+            getLineColor: [255, 255, 255, 210],
             lineWidthMinPixels: 1.5,
             pickable: false,
           })
@@ -208,17 +182,7 @@ export function DeckTransportOverlay({
 
       return layers;
     },
-    [
-      visible,
-      enableFlightArcs,
-      flightArcs,
-      enableGpuTrips,
-      trips,
-      enableHubPillars,
-      hubPillars,
-      selectedSegmentId,
-      onSelectSegment,
-    ]
+    [visible, flightArcs, trips, hubPillars, selectedSegmentId, onSelectSegment]
   );
 
   const buildDeckLayersRef = useRef(buildDeckLayers);
@@ -293,14 +257,14 @@ export function DeckTransportOverlay({
   // 6. Static / Prop Update layer synchronization (when dynamic trip animation is idle)
   useEffect(() => {
     if (!adapterRef.current || !map) return;
-    if (!visible || !enableGpuTrips || trips.length === 0) {
+    if (!visible || trips.length === 0) {
       adapterRef.current.setProps({ layers: buildDeckLayersRef.current(0) });
     }
-  }, [map, visible, enableGpuTrips, trips.length, buildDeckLayers]);
+  }, [map, visible, trips.length, buildDeckLayers]);
 
   // 7. Animation Clock Loop for dynamic GPU trips (requestAnimationFrame capped at ~40 FPS)
   useEffect(() => {
-    if (!map || !adapterAttached || !visible || !enableGpuTrips || trips.length === 0) {
+    if (!map || !adapterAttached || !visible || trips.length === 0) {
       if (animFrameRef.current) {
         cancelAnimationFrame(animFrameRef.current);
         animFrameRef.current = 0;
@@ -320,8 +284,7 @@ export function DeckTransportOverlay({
         const deltaSec = lastTickRef.current === 0 ? 0.024 : elapsedMs / 1000;
         lastTickRef.current = now;
 
-        currentTimeRef.current =
-          (currentTimeRef.current + deltaSec * speedMultiplier) % loopDuration;
+        currentTimeRef.current = (currentTimeRef.current + deltaSec) % loopDuration;
 
         const layers = buildDeckLayersRef.current(currentTimeRef.current);
         adapterRef.current?.setProps({ layers });
@@ -339,7 +302,7 @@ export function DeckTransportOverlay({
         animFrameRef.current = 0;
       }
     };
-  }, [map, adapterAttached, visible, enableGpuTrips, trips.length, speedMultiplier]);
+  }, [map, adapterAttached, visible, trips.length]);
 
   return null;
 }

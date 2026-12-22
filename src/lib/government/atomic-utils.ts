@@ -7,7 +7,6 @@
  * Functions:
  * - Synergy detection and scoring
  * - Conflict validation
- * - Component filtering and search
  * - Effectiveness calculations
  * - Metrics computation
  *
@@ -106,50 +105,6 @@ export function checkGovernmentConflict(comp1: string, comp2: string): boolean {
 }
 
 /**
- * Filter components by category
- *
- * @param components - Component library
- * @param category - Category to filter by
- * @returns Filtered components
- */
-export function filterByCategory(
-  components: Partial<Record<ComponentType, AtomicGovernmentComponent>>,
-  category: string | null
-): Partial<Record<ComponentType, AtomicGovernmentComponent>> {
-  if (!category) return components;
-
-  return Object.fromEntries(
-    Object.entries(components).filter(([, comp]) => comp?.category === category)
-  ) as Partial<Record<ComponentType, AtomicGovernmentComponent>>;
-}
-
-/**
- * Search components by name or description
- *
- * @param components - Component library
- * @param query - Search query string
- * @returns Filtered components matching search
- */
-export function searchComponents(
-  components: Partial<Record<ComponentType, AtomicGovernmentComponent>>,
-  query: string
-): Partial<Record<ComponentType, AtomicGovernmentComponent>> {
-  if (!query.trim()) return components;
-
-  const lowerQuery = query.toLowerCase();
-
-  return Object.fromEntries(
-    Object.entries(components).filter(([, comp]) => {
-      if (!comp) return false;
-      return (
-        comp.name.toLowerCase().includes(lowerQuery) ||
-        comp.description.toLowerCase().includes(lowerQuery)
-      );
-    })
-  ) as Partial<Record<ComponentType, AtomicGovernmentComponent>>;
-}
-
-/**
  * Detect all synergies in selected components
  *
  * @param selectedComponents - Array of selected component types
@@ -209,45 +164,6 @@ export function detectConflicts(
 }
 
 /**
- * Calculate total implementation cost
- *
- * @param selectedComponents - Array of selected component types
- * @returns Total implementation cost
- */
-export function calculateImplementationCost(selectedComponents: ComponentType[]): number {
-  return selectedComponents.reduce((total, type) => {
-    const component = ATOMIC_COMPONENTS[type];
-    return total + (component?.implementationCost ?? 0);
-  }, 0);
-}
-
-/**
- * Calculate total maintenance cost
- *
- * @param selectedComponents - Array of selected component types
- * @returns Total maintenance cost
- */
-export function calculateMaintenanceCost(selectedComponents: ComponentType[]): number {
-  return selectedComponents.reduce((total, type) => {
-    const component = ATOMIC_COMPONENTS[type];
-    return total + (component?.maintenanceCost ?? 0);
-  }, 0);
-}
-
-/**
- * Calculate total required capacity
- *
- * @param selectedComponents - Array of selected component types
- * @returns Total required capacity
- */
-export function calculateRequiredCapacity(selectedComponents: ComponentType[]): number {
-  return selectedComponents.reduce((total, type) => {
-    const component = ATOMIC_COMPONENTS[type];
-    return total + (component?.requiredCapacity ?? 0);
-  }, 0);
-}
-
-/**
  * Count the selected components that are defined in the library. Only these count toward
  * the component cap; an unknown type (for example from old saved data) is ignored.
  */
@@ -291,26 +207,6 @@ export function validateSelection(
     errors,
     warnings,
   };
-}
-
-/**
- * Get unique categories from component library
- *
- * @param components - Component library
- * @returns Array of unique category names
- */
-export function getCategories(
-  components: Partial<Record<ComponentType, AtomicGovernmentComponent>>
-): string[] {
-  const categories = new Set<string>();
-
-  Object.values(components).forEach((comp) => {
-    if (comp?.category) {
-      categories.add(comp.category);
-    }
-  });
-
-  return Array.from(categories).sort();
 }
 
 /**

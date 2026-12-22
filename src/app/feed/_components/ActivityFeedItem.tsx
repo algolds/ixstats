@@ -108,7 +108,6 @@ export function ActivityFeedItem({ activity }: ActivityFeedItemProps) {
     <Card className="group p-4 sm:p-6">
       {/* Header */}
       <div className="mb-3 flex items-start gap-3 sm:mb-4 sm:gap-4">
-        {/* Icon */}
         <div className={`shrink-0 rounded-full p-2 sm:p-3 ${config.bgColor}`}>
           <IconComponent className={`h-4 w-4 sm:h-5 sm:w-5 ${config.color}`} />
         </div>
@@ -187,7 +186,6 @@ export function ActivityFeedItem({ activity }: ActivityFeedItemProps) {
             </>
           )}
 
-          {/* Metadata */}
           {expanded && activity.content.metadata && (
             <div className="bg-surface-secondary rounded-row mt-3 p-3">
               <div className="text-label-secondary text-caption">Additional Details:</div>

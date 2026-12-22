@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * The cron corpus. The job table (plan 330): unique names, valid default schedules, the lock names manual triggers
+ * The cron corpus. The job table: unique names, valid default schedules, the lock names manual triggers
  * share, and every job's modulePath resolving to its export (checked by reading source, not importing it, which would
  * pull Prisma into Jest); which jobs are enabled and on what schedule; a result summary that never throws, nor does a
  * run's audit write. The scheduler: the 5-field pattern matcher, once per minute, no overlap, a failing task isolated.

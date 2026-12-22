@@ -85,8 +85,6 @@ export interface ImportViolation {
   line?: number;
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 export function isScannedFile(entryName: string): boolean {
   if (
     entryName.endsWith(".test.ts") ||
@@ -159,8 +157,6 @@ export function routerGroup(relPath: string, routersDir = ROUTERS_DIR): string |
   const ext = path.extname(rest);
   return rest.slice(0, rest.length - ext.length);
 }
-
-// ─── Check 1: file-size ratchet ───────────────────────────────────────────────
 
 export type Baseline = Record<string, number>;
 
@@ -331,8 +327,6 @@ export function checkSizes(rootDir = DEFAULT_ROOT, baselinePath = BASELINE_PATH)
   }
   return errors;
 }
-
-// ─── Check 2: AST-backed cross-router imports ────────────────────────────────
 
 export function resolveModuleTarget(
   importerAbs: string,
@@ -592,8 +586,6 @@ export function checkClientServerEntrypoints(rootDir: string = DEFAULT_ROOT): st
 import { checkResidue } from "./router-residue";
 
 export { checkResidue };
-
-// ─── CLI Entrypoint ───────────────────────────────────────────────────────────
 
 export function runCLI(): void {
   if (process.argv.includes("--bootstrap")) {

@@ -9,10 +9,8 @@ import { getExchangeConfig } from "~/lib/vault/exchange-config";
 import { exchangeService } from "~/lib/vault/exchange-service";
 import { getVaultConfig } from "~/lib/vault/vault-perks";
 import { centsOf, fromCents, round2 } from "./amounts";
-import { INDEX_BASE, SECTOR_KEYS, listMyCompanies } from "./companies";
-import { DAY_MS } from "./contracts";
+import { listMyCompanies } from "./companies";
 import type { Db } from "./guards";
-import { ACTIVITY_WINDOW_DAYS, SECTOR_LABELS } from "./sectors";
 import { COMPANY_CREDIT_CAP_MAX, lendingTermsFor } from "./lending";
 
 /** Everything the Exchange page header needs for one realm in one round trip. */
@@ -45,43 +43,6 @@ export async function getExchangeOverview(
     nations,
     realmNations,
     realms,
-  };
-}
-
-/**
- * A realm's market overview: each macro sector's index and macro weight, with its active
- * company count and completed contract volume over the activity window, plus the totals.
- */
-export async function listRealmSectorSummary(db: Db, realmId: string, nowMs: number = Date.now()) {
-  const since = nowMs - ACTIVITY_WINDOW_DAYS * DAY_MS;
-  const [indices, companies, contracts] = await Promise.all([
-    db.sectorIndex.findMany({ where: { realmId, sectorKey: { in: [...SECTOR_KEYS] } } }),
-    db.company.findMany({ where: { realmId, status: "ACTIVE" }, select: { sectorKey: true } }),
-    db.contract.findMany({
-      where: { realmId, status: "COMPLETED", closedIxTime: { gte: since } },
-      select: { sectorKey: true, value: true },
-    }),
-  ]);
-  const sectors = SECTOR_KEYS.map((sectorKey) => {
-    const row = indices.find((i) => i.sectorKey === sectorKey);
-    return {
-      sectorKey,
-      label: SECTOR_LABELS[sectorKey],
-      value: row?.value ?? INDEX_BASE,
-      macroWeight: row?.macroWeight ?? 0,
-      companyCount: companies.filter((c) => c.sectorKey === sectorKey).length,
-      volume30d: fromCents(
-        contracts
-          .filter((k) => k.sectorKey === sectorKey)
-          .reduce((s, k) => s + centsOf(k.value), 0)
-      ),
-    };
-  });
-  return {
-    realmId,
-    sectors,
-    companyCount: companies.length,
-    volume30d: fromCents(contracts.reduce((s, k) => s + centsOf(k.value), 0)),
   };
 }
 
@@ -204,45 +165,6 @@ export async function listMyHoldings(db: Db, userId: string, realmId: string) {
     })
     .filter((h) => h.shares + h.listed > 0)
     .sort((a, b) => b.fairValue - a.fairValue);
-}
-
-/** Open share listings across one realm's ACTIVE companies, cheapest first. */
-export async function listShareMarket(db: Db, userId: string, realmId: string = DEFAULT_REALM_ID) {
-  const rows = await db.shareListing.findMany({
-    where: { status: "OPEN", company: { realmId, status: "ACTIVE" } },
-    orderBy: [{ pricePerShare: "asc" }, { createdAt: "asc" }],
-    take: 100,
-    include: {
-      company: {
-        select: {
-          id: true,
-          name: true,
-          sectorKey: true,
-          fairValue: true,
-          sharesOutstanding: true,
-          status: true,
-          tradingOpen: true,
-          founderId: true,
-        },
-      },
-    },
-  });
-  return rows.map((l) => ({
-    id: l.id,
-    companyId: l.companyId,
-    companyName: l.company.name,
-    sectorKey: l.company.sectorKey,
-    tradingOpen: l.company.tradingOpen,
-    primary: l.sellerUserId === null,
-    mine: l.sellerUserId === userId || (l.sellerUserId === null && l.company.founderId === userId),
-    shares: l.shares,
-    sharesListed: l.sharesListed,
-    pricePerShare: fromCents(centsOf(l.pricePerShare)),
-    fairPricePerShare:
-      l.company.sharesOutstanding > 0
-        ? round2(fromCents(centsOf(l.company.fairValue)) / l.company.sharesOutstanding)
-        : null,
-  }));
 }
 
 export type ContractScope = "open" | "mine";

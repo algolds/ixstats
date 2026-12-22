@@ -9,8 +9,7 @@ arable-land estimates or habitability scores, because none of those exist in the
 
 - Raw numbers: [`zaclaria-physical-geography.json`](./zaclaria-physical-geography.json)
 - Maps: [`zaclaria-maps/`](./zaclaria-maps/)
-- Reproduce: `python3 scripts/archive/gis_tools/zaclaria_physical_report.py out.json`, then
-  `python3 scripts/archive/gis_tools/zaclaria_physical_maps.py out.json` (requires `shapely`, `pyproj`, `matplotlib`)
+- Reproduce: the two Python scripts are in git history (`git show 9503c02d1:scripts/archive/gis_tools/zaclaria_physical_report.py`)
 
 ---
 
@@ -21,7 +20,7 @@ Zaclaria feature is `{"id": "Zaclaria", "ixmap-subgroup": null, "fill": "#f1f4a8
 
 The only information is **geometry plus a fill colour**. Elevation and climate classes are the fill
 colours, translated with the legend the codebase already uses (`src/lib/maps/elevation-config.ts` and
-the climate colour map in `scripts/archive/gis_tools/country-geo-report.ts`). Elevation is stored as
+the climate colour map of the retired `country-geo-report.ts`). Elevation is stored as
 **banded classes, not spot heights**, so the source cannot give an exact highest point. It can only
 say which band the highest ground falls in.
 

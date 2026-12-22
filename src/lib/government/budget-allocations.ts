@@ -1,5 +1,5 @@
 /**
- * The budget in effect for a country, and starting a new budget year (MC-1).
+ * The budget in effect for a country, and starting a new budget year.
  *
  * Budget years follow the game year of the nation's realm clock (Ixnay's rolls over about every six
  * real months; a faster realm's sooner, a paused realm's never, a date jump's at once). A

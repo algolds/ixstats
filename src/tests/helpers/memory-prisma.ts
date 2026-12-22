@@ -136,8 +136,6 @@ const unsupported = (what: string): never => {
   throw new Error(`memory-prisma: unsupported ${what}`);
 };
 
-// --- values -------------------------------------------------------------------------------------------------------
-
 const isDate = (v: Value): v is Date => v instanceof Date;
 const isPlainObject = (v: Value): v is Args =>
   typeof v === "object" && v !== null && !Array.isArray(v) && !isDate(v);
@@ -203,8 +201,6 @@ const isSql = (v: Value): v is { strings: string[]; values: Value[] } =>
   v !== null &&
   Array.isArray((v as Args).strings) &&
   Array.isArray((v as Args).values);
-
-// --- the store ----------------------------------------------------------------------------------------------------
 
 export type LogEntry =
   | { kind: "advisory"; ns: number; key: string }
@@ -435,8 +431,6 @@ export class MemoryStore {
   }
 }
 
-// --- where --------------------------------------------------------------------------------------------------------
-
 /** Three-valued SQL truth: null is unknown, which a WHERE drops and NOT keeps unknown. */
 type Truth = boolean | null;
 const and3 = (xs: Truth[]): Truth => (xs.includes(false) ? false : xs.includes(null) ? null : true);
@@ -657,8 +651,6 @@ function relationTruth(
 const matches = (store: MemoryStore, model: Model, row: Row, where: Args | undefined) =>
   whereTruth(store, model, row, where) === true;
 
-// --- order, page, project -----------------------------------------------------------------------------------------
-
 function sortKey(
   store: MemoryStore,
   model: Model,
@@ -815,8 +807,6 @@ function projectRelation(
   return one ? project(store, target, one, nested) : null;
 }
 
-// --- writes -------------------------------------------------------------------------------------------------------
-
 function applyData(store: MemoryStore, model: Model, row: Row, data: Args): void {
   for (const [key, change] of Object.entries(data)) {
     if (change === undefined) continue;
@@ -931,8 +921,6 @@ function createRow(store: MemoryStore, model: Model, data: Args): Row {
   return row;
 }
 
-// --- aggregate ----------------------------------------------------------------------------------------------------
-
 function aggregateOf(model: Model, rows: Row[], args: Args): Row {
   const out: Row = {};
   for (const op of ["_sum", "_min", "_max", "_avg"] as const) {
@@ -977,8 +965,6 @@ function aggregateOf(model: Model, rows: Row[], args: Args): Row {
   }
   return out;
 }
-
-// --- the client ---------------------------------------------------------------------------------------------------
 
 /** Serialises transactions: one runs at a time, the rest wait their turn. */
 class Mutex {

@@ -89,7 +89,6 @@ export function CorporateTreasuryInsights({ countryId }: { countryId: string }) 
 export function EconomyRail({ countryId }: { countryId: string }) {
   return (
     <div className="space-y-6">
-      {/* Corporate & ₷ Treasury Insights */}
       <CorporateTreasuryInsights countryId={countryId} />
 
       {/* Fiscal Policy Insights — Tax Burden, Revenue Composition, Fiscal Health */}

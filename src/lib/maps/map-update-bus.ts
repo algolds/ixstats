@@ -37,8 +37,6 @@ export interface MapNotesEvent {
   timestamp: number;
 }
 
-export type MapBusEvent = MapUpdateEvent | MapPresenceEvent | MapNotesEvent;
-
 export interface MapUpdateEvent {
   type: "map_data_changed";
   /**

@@ -1,4 +1,3 @@
-// src/lib/cards/hub/displayed.ts
 import type { PrismaClient } from "@prisma/client";
 import { topCopiesByValue, type ValueDb } from "~/lib/cards/copy-value";
 import { DISPLAY_SIZE } from "~/lib/cards/face/showcase-limits";

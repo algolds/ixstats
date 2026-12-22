@@ -1,4 +1,3 @@
-// src/hooks/useOnomaGenerator.ts
 // Onoma Lab — Custom Hook for Client-side Generation
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";

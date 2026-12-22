@@ -1,4 +1,3 @@
-// src/app/admin/calculations/system-formulas.ts
 import type { CalculationModule } from "./calculation-types";
 
 export const SYSTEM_FORMULAS: CalculationModule[] = [

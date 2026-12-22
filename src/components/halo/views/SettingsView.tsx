@@ -76,7 +76,6 @@ export function SettingsView({ onClose }: SettingsViewProps) {
   const [showWikiToc, setShowWikiToc] = useLocalPref("wikios:showWikiToc", true);
   const [openInNewTab, setOpenInNewTab] = useLocalPref("wikios:openInNewTab", false);
 
-  // Refresh
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const utils = api.useUtils();
@@ -123,7 +122,6 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             </HaloWell>
           )}
 
-          {/* Appearance */}
           <HaloWell className="space-y-1 p-2">
             <SectionLabel>Appearance</SectionLabel>
             <FacetList variant="plain">

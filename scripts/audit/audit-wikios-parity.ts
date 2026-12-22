@@ -53,7 +53,6 @@ async function runApiParityAudit() {
   let parityErrors = 0;
   let parityWarnings = 0;
 
-  // 1. Fetch live site statistics
   console.log("\n📊 1. Querying Live MediaWiki Site Statistics...");
   const siteInfo = await fetchApi({
     action: "query",
@@ -174,7 +173,6 @@ async function main() {
   let parityWarnings = 0;
 
   try {
-    // 1. Connect to MariaDB
     console.log("\n🔌 1. Connecting to MariaDB MediaWiki database...");
     connection = await mysql.createConnection({
       host: IXWIKI_DB_HOST,
@@ -232,7 +230,6 @@ async function main() {
       parityWarnings++;
     }
 
-    // 3. Compare Revision Ledger
     console.log("\n📜 3. Comparing Revisions Ledger...");
     const [mariaRevRes]: any = await connection.execute(`SELECT count(*) as total FROM revision`);
     const mariaRevs = Number(mariaRevRes[0]?.total || 0);

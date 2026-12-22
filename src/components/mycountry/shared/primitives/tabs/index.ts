@@ -1,3 +1,3 @@
 export { MetricCardGrid } from "./MetricCardGrid";
-export { createVitalityRingsFromCountry, type VitalityRing } from "./vitality";
+export { createVitalityRingsFromCountry } from "./vitality";
 export { SectorBreakdownCard } from "./SectorBreakdownCard";

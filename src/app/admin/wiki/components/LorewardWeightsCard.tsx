@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wiki/components/LorewardWeightsCard.tsx
 // Scoring parameter weights tuning & simulation preview.
 
 import { useState, useEffect } from "react";

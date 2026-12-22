@@ -56,7 +56,7 @@ export const notificationsPreferencesRouter = createTRPCRouter({
     }),
 
   /**
-   * Which delivery channels the server has configured (SL-5). Settings shows the email and push
+   * Which delivery channels the server has configured. Settings shows the email and push
    * switches only for configured channels; `vapidPublicKey` is what the browser subscribes with.
    */
   getDeliveryChannels: protectedProcedure.query(async ({ ctx }) => {
@@ -167,8 +167,6 @@ export const notificationsPreferencesRouter = createTRPCRouter({
       return preferences;
     }),
 
-  // ---- Alert Thresholds ----
-
   // Get all intelligence alert thresholds
   getAlertThresholds: adminProcedure.query(async ({ ctx }) => {
     const { db } = ctx;
@@ -210,7 +208,6 @@ export const notificationsPreferencesRouter = createTRPCRouter({
         : db.intelligenceAlertThreshold.create({ data });
     }),
 
-  // Delete an alert threshold
   deleteAlertThreshold: adminProcedure
     .input(
       z.object({

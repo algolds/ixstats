@@ -15,7 +15,6 @@ interface FacetTableToolbarProps {
   onSearchChange: (term: string) => void;
   exportable?: boolean;
   onExport?: () => void;
-  toolbarActions?: React.ReactNode;
   className?: string;
 }
 
@@ -28,10 +27,9 @@ export function FacetTableToolbar({
   onSearchChange,
   exportable = false,
   onExport,
-  toolbarActions,
   className,
 }: FacetTableToolbarProps) {
-  if (!title && !description && !searchable && !exportable && !toolbarActions) {
+  if (!title && !description && !searchable && !exportable) {
     return null;
   }
 
@@ -43,7 +41,6 @@ export function FacetTableToolbar({
         className
       )}
     >
-      {/* Title & Description */}
       {(title || description) && (
         <div className="min-w-0 flex-1">
           {title && <h3 className="text-title-3 text-label truncate">{title}</h3>}
@@ -64,8 +61,6 @@ export function FacetTableToolbar({
             containerClassName="w-full max-w-xs min-w-[200px] flex-1 sm:w-64 sm:flex-none"
           />
         )}
-
-        {toolbarActions}
 
         {exportable && onExport && (
           <Button type="button" variant="outline" size="default" onClick={onExport}>

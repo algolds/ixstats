@@ -143,7 +143,6 @@ it("a thread is started, quoted, mentioned, edited, read and moderated, and ever
     categoryId: "cat-general",
   });
 
-  // Dee watches it
   at(-60 * MINUTE);
   await forum(as(db as never, dee)).watchThread({ threadId });
 

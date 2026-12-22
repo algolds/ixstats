@@ -34,16 +34,6 @@ export function builderCommandMeta(section: BuilderHaloSection): Omit<PluginComm
   };
 }
 
-export function builderCommandsForSections(
-  sections: readonly BuilderHaloSection[],
-  onJump: (id: string) => void
-): PluginCommand[] {
-  return sections.map((section) => ({
-    ...builderCommandMeta(section),
-    run: () => onJump(section.id),
-  }));
-}
-
 function BuilderHaloLabel({ label }: { label: string }) {
   return (
     <span className="flex max-w-[180px] min-w-0 items-center gap-2 select-none" title={label}>

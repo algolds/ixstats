@@ -1,5 +1,5 @@
 /**
- * Transaction-scoped P2P trade settlement helpers (plan 331).
+ * Transaction-scoped P2P trade settlement helpers.
  *
  * Every state transition here is a conditional `updateMany` whose `where`
  * carries the precondition, verified through `count`. Callers run them inside

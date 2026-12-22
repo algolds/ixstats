@@ -73,8 +73,6 @@ function sharedVertex(regions: Region[]): Grab | null {
   return null;
 }
 
-// --- The harness: a DOM, animation frames by hand, and a map that records its listeners --------------------------
-
 interface FakeEvent {
   point?: { x: number; y: number };
   lngLat?: { lng: number; lat: number };

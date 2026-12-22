@@ -1,4 +1,3 @@
-// src/server/api/routers/admin/worldEvents.ts
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import type { PrismaClient } from "@prisma/client";
@@ -425,7 +424,6 @@ export const adminWorldEventsRouter = createTRPCRouter({
           ? new Date(input.startsAt.getTime() + input.duration * 365.25 * 24 * 60 * 60 * 1000)
           : null);
 
-      // Create the world event
       const event = await ctx.db.worldEvent.create({
         data: {
           name: input.name,
@@ -478,7 +476,6 @@ export const adminWorldEventsRouter = createTRPCRouter({
         );
       }
 
-      // Audit log
       await ctx.db.adminAuditLog.create({
         data: {
           action: "CREATE_WORLD_EVENT",

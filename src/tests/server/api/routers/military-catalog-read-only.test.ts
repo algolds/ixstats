@@ -1,5 +1,5 @@
 /** @jest-environment node */
-/** P2-11 (F32): the public player catalog query never writes; an empty catalog reads as the built-in data. */
+/** P2-11: the public player catalog query never writes; an empty catalog reads as the built-in data. */
 jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
 jest.mock("~/server/db", () => ({
   db: { systemLog: { create: jest.fn() }, user: { findUnique: jest.fn() } },

@@ -74,10 +74,6 @@ const SEARCH_PREFIX_LENGTH = 4;
 const SEARCH_LIMIT = 10;
 const HISTORY_LIMIT = 50;
 
-// ---------------------------------------------------------------------------
-// Arguments
-// ---------------------------------------------------------------------------
-
 const USAGE =
   "Usage: bun scripts/bench/wikios-bench.ts --mw <url> [--wikios <url>] [--pages file] [--runs n] [--out file] [--interval-ms n]";
 
@@ -105,10 +101,6 @@ function parseConfig(argv: string[]): Config {
     intervalMs,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Requests
-// ---------------------------------------------------------------------------
 
 function mwApiUrl(config: Config, params: Record<string, string>): string {
   return `${config.mw}/api.php?${new URLSearchParams({ ...params, format: "json" }).toString()}`;
@@ -210,10 +202,6 @@ function recordTimings(
   record(collector, target, `${spec.kind}.bytes`, result.bytes);
 }
 
-// ---------------------------------------------------------------------------
-// Page weight
-// ---------------------------------------------------------------------------
-
 /** Decoded size of one same-origin asset; fetched once per unique URL. */
 async function assetSize(
   url: string,
@@ -282,10 +270,6 @@ async function benchPage(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Report
-// ---------------------------------------------------------------------------
-
 function renderFailures(failures: Failure[]): string {
   if (failures.length === 0) return "No failed requests.";
   const counts = new Map<string, number>();
@@ -296,10 +280,6 @@ function renderFailures(failures: Failure[]): string {
   const lines = [...counts].map(([key, count]) => `- ${key}: ${count}`);
   return `Failed requests (excluded from the statistics above):\n${lines.join("\n")}`;
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 async function main(): Promise<void> {
   let config: Config;

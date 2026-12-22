@@ -9,16 +9,6 @@ import { mapGeoreferenceSchema } from "~/lib/maps/realm-map-settings";
 /** "world" is a gzip world bundle from the browser generator: applied through the map editor's World tab, not the import wizard. */
 export const MAP_IMPORT_KINDS = ["png", "svg", "geojson", "world"] as const;
 export type MapImportKind = (typeof MAP_IMPORT_KINDS)[number];
-
-export const MAP_IMPORT_STATUSES = [
-  "queued",
-  "running",
-  "succeeded",
-  "failed",
-  "cancelled",
-] as const;
-export type MapImportStatus = (typeof MAP_IMPORT_STATUSES)[number];
-
 /** Largest file the import accepts (PNG, JPEG, SVG, GeoJSON or a gzip world bundle). */
 export const MAX_MAP_IMPORT_BYTES = 40 * 1024 * 1024;
 

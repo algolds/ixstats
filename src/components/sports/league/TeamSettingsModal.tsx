@@ -321,7 +321,6 @@ export function TeamSettingsModal({ team, open, onOpenChange, onSaved }: TeamSet
             />
           </div>
 
-          {/* Cover Image */}
           <div className="space-y-2">
             <Label>Cover image</Label>
             <p className="text-label-secondary text-footnote leading-tight">

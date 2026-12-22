@@ -156,8 +156,6 @@ export function countLegacyIdentity(snapshot: LegacySnapshot): LegacyIdentityCou
   };
 }
 
-// --- the conversion (design decision 8) ---------------------------------------------------------------------------
-
 /** The `adminAuditLog.action` the conversion's apply writes once; the removal SQL refuses to run without it. */
 export const CONVERSION_MARKER = "WIKI_NAME_CLAIMS_CONVERTED";
 

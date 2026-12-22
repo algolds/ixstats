@@ -108,7 +108,6 @@ export function filterAndSortManufacturers(
   if (normalizedManufacturers.length === 0) return [];
 
   const filtered = normalizedManufacturers.filter((manufacturer) => {
-    // Country filter
     if (countryFilter !== "all" && manufacturer.country !== countryFilter) return false;
 
     // Search filter
@@ -130,7 +129,6 @@ export function filterAndSortManufacturers(
     equipmentCount: m.equipment?.length ?? 0,
   }));
 
-  // Sort
   withCounts.sort((a, b) => {
     let comparison = 0;
 

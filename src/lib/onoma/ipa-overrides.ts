@@ -1,4 +1,3 @@
-// src/lib/onoma/ipa-overrides.ts
 // Onoma Lab — Client-side IPA & per-name voice customization (localStorage).
 //
 // Two stores, both device-local (no DB):

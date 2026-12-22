@@ -52,7 +52,6 @@ const ENTRY_BASENAMES = new Set([
 const isTestFile = (p: string) =>
   /\.(test|spec|stories)\.[tj]sx?$/.test(p) || p.split(path.sep).includes("__tests__");
 
-// ─── collect all source files ─────────────────────────────────────────────────
 function walk(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -72,7 +71,6 @@ if (fs.existsSync(serverMjs)) allFiles.push(serverMjs);
 
 const lc = (f: string) => fs.readFileSync(f, "utf8").split("\n").length;
 
-// ─── module resolution (aliases + relative + index) ───────────────────────────
 function resolveSpecifier(spec: string, fromFile: string): string | null {
   let base: string;
   if (spec.startsWith("~/")) base = path.join(SRC, spec.slice(2));
@@ -99,7 +97,6 @@ function resolveSpecifier(spec: string, fromFile: string): string | null {
   return null; // css / image / json / unresolved — ignore as a graph edge
 }
 
-// ─── extract import edges from one file ───────────────────────────────────────
 const project = new Project({ skipAddingFilesFromTsConfig: true });
 
 function edgesOf(file: string): string[] {
@@ -139,7 +136,6 @@ function edgesOf(file: string): string[] {
 const graph = new Map<string, string[]>();
 for (const f of allFiles) graph.set(f, edgesOf(f));
 
-// ─── entry points ─────────────────────────────────────────────────────────────
 const entries: string[] = [];
 for (const f of allFiles) {
   const rel = path.relative(ROOT, f);
@@ -151,7 +147,6 @@ for (const p of ["src/proxy.ts", "src/instrumentation.ts", "server.mjs"]) {
   if (fs.existsSync(abs)) entries.push(abs);
 }
 
-// ─── BFS reachability (production) and a separate test-reachability ───────────
 function reach(seeds: string[]): Set<string> {
   const seen = new Set<string>(seeds);
   const q = [...seeds];
@@ -173,7 +168,6 @@ const prodReachable = reach(entries);
 const testSeeds = allFiles.filter(isTestFile);
 const testReachable = reach(testSeeds);
 
-// ─── whole-src dead set (for consistent deletion incl. dead importers) ────────
 // A dead set is only safe to delete WHOLE: any importer of a dead file is itself
 // dead (else the file would be reachable). So unreachable files across the entire
 // src tree — minus entries, .d.ts (ambient), and test/story files — form a closed
@@ -204,7 +198,6 @@ if (process.argv.includes("--dead-all") || process.argv.includes("--dead-all-lis
   process.exit(0);
 }
 
-// ─── report ───────────────────────────────────────────────────────────────────
 const componentFiles = allFiles.filter(
   (f) => f.startsWith(path.join(SRC, "components") + path.sep) && !isTestFile(f)
 );
@@ -218,7 +211,6 @@ if (process.argv.includes("--json")) {
   process.exit(0);
 }
 
-// ─── triage: orphan vs dead-cluster ───────────────────────────────────────────
 // Build reverse edges (who imports each file), then classify each dead file:
 //   orphan  — no file in the repo imports it (deleting it cannot break anything)
 //   cluster — imported only by other dead files (safe once the cluster goes too)

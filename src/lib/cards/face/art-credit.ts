@@ -1,4 +1,3 @@
-// src/lib/cards/face/art-credit.ts
 /** The `CardArtLicence` fields the sheet shows (Phase 2: one row per card, `Card.artLicence`). */
 export interface ArtLicenceFacts {
   fileTitle: string | null;

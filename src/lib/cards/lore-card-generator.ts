@@ -15,7 +15,6 @@ import { wikiReaderPath, type WikiSource } from "~/lib/wiki-os/config";
 import { cleanWikitextExcerpt } from "~/lib/wiki-os/transformers/wikitext-parser";
 import type { Pace } from "~/lib/realms/sources/wiki-discovery-client";
 import type { MediaWikiPageItem, MediaWikiCategoryItem } from "~/lib/wiki-os/types";
-import { LORE_CATEGORIES } from "~/lib/lorewards";
 import type { CardAuthorInfo } from "~/types/cards-display";
 import type { LoreCategory as LoreCategoryType } from "./category-enums";
 import { classifyLoreArticle, type CategoryClassification } from "./category-classifier";
@@ -48,7 +47,6 @@ import {
 } from "./lore-card-ixwiki";
 
 // Re-export for backwards compatibility
-export { LORE_CATEGORIES };
 
 /** Lightweight article metadata for discovery/preview (no full generateCard fetch). */
 interface ArticleMetadataPreview {

@@ -351,7 +351,6 @@ export function getAchievementIcon(iconKey: string | null | undefined, category?
     : getCategoryTheme(category).icon;
 }
 
-export const rarities = ["all", "Common", "Uncommon", "Rare", "Epic", "Legendary"] as const;
 export const getRarityColor = (rarity: string) => {
   switch (rarity) {
     case "Legendary":
@@ -387,22 +386,6 @@ export const getRarityBadgeVariant = (rarity: string, isUnlocked = true): BadgeV
       return "success";
     default:
       return "default";
-  }
-};
-export type TrophyTier = "platinum" | "gold" | "silver" | "bronze";
-
-export const getTrophyTier = (rarity: string): TrophyTier => {
-  switch (rarity) {
-    case "Legendary":
-      return "platinum";
-    case "Epic":
-      return "gold";
-    case "Rare":
-    case "Ultra Rare":
-    case "ULTRA_RARE":
-      return "silver";
-    default:
-      return "bronze";
   }
 };
 

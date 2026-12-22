@@ -171,9 +171,7 @@ export interface RealmTerrainOptions {
   /** Colour the land by height (off under a realm's art base map and the Terrain base map). */
   colorRelief: boolean;
   prefs: TerrainPrefs;
-  /** A style swap (theme) or new data layers drop or reorder custom layers: sync again after them. */
-  theme: unknown;
-  styleEpoch?: number;
+  /** New data layers drop or reorder custom layers: sync again after them. */
   layers: unknown;
 }
 
@@ -189,13 +187,11 @@ export function useRealmTerrain({
   hillshade,
   colorRelief,
   prefs,
-  theme,
-  styleEpoch = 0,
   layers,
 }: RealmTerrainOptions) {
   useEffect(() => {
     if (map && isLoaded) syncTerrainLayers(map, { demUrl, hillshade, colorRelief });
-  }, [map, isLoaded, demUrl, hillshade, colorRelief, theme, styleEpoch, layers]);
+  }, [map, isLoaded, demUrl, hillshade, colorRelief, layers]);
 
   const { mode, exaggeration } = prefs;
   useEffect(() => {
@@ -211,5 +207,5 @@ export function useRealmTerrain({
       map.off("pitch", frame);
       if (tilt) map.dragRotate.disable();
     };
-  }, [map, isLoaded, demUrl, mode, exaggeration, theme, styleEpoch]);
+  }, [map, isLoaded, demUrl, mode, exaggeration]);
 }

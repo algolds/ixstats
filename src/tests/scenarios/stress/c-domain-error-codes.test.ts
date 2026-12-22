@@ -13,7 +13,6 @@ jest.mock("~/server/db", () => ({
 import { IxTime } from "~/lib/ixtime";
 import { createCallerFactory } from "~/server/api/trpc";
 import { myCountryRouter } from "~/server/api/routers/mycountry";
-import { diplomaticEmbassiesRouter } from "~/server/api/routers/diplomacy/embassies";
 import { createMemoryPrisma, type MemoryPrisma } from "~/tests/helpers/memory-prisma";
 import { addIxnay, addNation, addOwner, asOwner } from "~/tests/helpers/nation-world";
 
@@ -45,24 +44,5 @@ it("answers an unknown nation as NOT_FOUND on the dashboard reads", async () => 
   });
   await expect(owner.getNationalSummary({ countryId: "nowhere" })).rejects.toMatchObject({
     code: "NOT_FOUND",
-  });
-});
-
-it("refuses another nation's embassy profile as FORBIDDEN", async () => {
-  await db.embassy.create({
-    data: {
-      id: "emb",
-      hostCountryId: "testland",
-      guestCountryId: "otherland",
-      name: "Otherland in Testland",
-    },
-  });
-  const owner = createCallerFactory(diplomaticEmbassiesRouter)(
-    asOwner(db as never, await addOwner(db as never, "lena", "testland"))
-  );
-  await expect(
-    owner.updateEmbassyProfile({ embassyId: "emb", description: "mine now" })
-  ).rejects.toMatchObject({
-    code: "FORBIDDEN",
   });
 });

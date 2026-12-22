@@ -4,7 +4,7 @@ import { recordPostView } from "~/lib/thinkpages/post-views";
 
 export const thinkpagesPostsViewsRouter = createTRPCRouter({
   /**
-   * Count a view of a post's page (SL-8): once per signed-in viewer per post per UTC day, never
+   * Count a view of a post's page: once per signed-in viewer per post per UTC day, never
    * the author's own, public and unlisted posts only. Views feed the trending score.
    */
   recordPostView: lightMutationProcedure

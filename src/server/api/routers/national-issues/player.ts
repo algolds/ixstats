@@ -57,11 +57,7 @@ async function loadReconContext(db: PrismaClient, countryId: string) {
   };
 }
 
-// ==================== ZOD SCHEMAS ====================
-
 export const nationalIssuesPlayerRouter = createTRPCRouter({
-  // ==================== PLAYER ENDPOINTS ====================
-
   // Visibility: every procedure below is the nation's own inbox — the owner (the user acting as
   // the nation or `Country.ownerUserId`) and privileged roles only; FORBIDDEN for other players.
   // Visitors read resolved outcomes through `countries.getPublicRecord`.
@@ -169,35 +165,6 @@ export const nationalIssuesPlayerRouter = createTRPCRouter({
 
     return withEnforcedDeadline(issue, GAMEPLAY_FLAGS.issuesEnforceDeadlines);
   }),
-
-  /**
-   * Mark an issue as viewed. Owner / privileged roles only.
-   */
-  markViewed: rateLimitedMutationProcedure
-    .input(z.object({ id: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const issue = await ctx.db.nationalIssue.findUnique({
-        where: { id: input.id },
-        select: { status: true, countryId: true },
-      });
-      await assertCountryResourceWriteAccess(ctx, issue?.countryId, "Issue");
-
-      if (!issue) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Issue not found",
-        });
-      }
-
-      if (issue.status === "pending") {
-        await ctx.db.nationalIssue.updateMany({
-          where: { id: input.id, status: "pending" },
-          data: { status: "viewed" },
-        });
-      }
-
-      return { success: true };
-    }),
 
   /**
    * Statecraft SEE step: commission a cabinet research Meeting on an issue. Reserves

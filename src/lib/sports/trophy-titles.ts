@@ -1,4 +1,3 @@
-// src/lib/sports/trophy-titles.ts
 /** The titles of the one-off Trophy cards a sports championship mints (src/lib/sports/transition.ts). */
 export function seasonChampionsTitle(teamName: string, seasonNumber: number): string {
   return `${teamName} Season ${seasonNumber} Champions`;

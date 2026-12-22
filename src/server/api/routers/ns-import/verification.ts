@@ -21,7 +21,6 @@ export const nsImportVerificationRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      // Check if nation exists
       const exists = await nsApiClient.verifyNation(input.nationName);
       if (!exists) {
         throw new TRPCError({
@@ -101,7 +100,6 @@ export const nsImportVerificationRouter = createTRPCRouter({
         };
       }
 
-      // Verify with NS API
       const isVerified = await nsApiClient.verifyOwnership(verification.nationName, input.checksum);
 
       if (isVerified) {

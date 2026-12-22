@@ -1,5 +1,4 @@
 "use client";
-// src/components/halo/plugins/wiki/components/WikiSearchDropdown.tsx
 // Full-text wiki article search input & results dropdown. Snippets are plain text.
 
 import { useRef, useEffect, useState } from "react";

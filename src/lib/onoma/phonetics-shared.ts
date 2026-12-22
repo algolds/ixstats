@@ -1,4 +1,3 @@
-// src/lib/onoma/phonetics-shared.ts
 // Centralized IPA phonetic constants, vowel matrices, consonant inventories, and phonotactic rules
 
 export const IPA_VOWELS = [

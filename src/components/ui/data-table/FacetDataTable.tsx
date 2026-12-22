@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { ArrowSeparateVertical as ArrowUpDown, ArrowUp, ArrowDown, Database } from "iconoir-react";
 import {
   Table,
@@ -31,61 +31,25 @@ export function FacetDataTable<T extends Record<string, any>>({
   onSearchChange: controlledOnSearchChange,
 
   paginated = false,
-  pageSize: initialPageSize = 10,
+  pageSize = 10,
   page: controlledPage,
   totalCount,
   onPageChange: controlledOnPageChange,
-  onPageSizeChange: controlledOnPageSizeChange,
-  pageSizeOptions,
-
-  sortState: controlledSortState,
-  onSortChange: controlledOnSortChange,
-
   layoutMode = "auto",
   loading = false,
   emptyMessage = "No data available",
-  emptyIcon,
 
   onRowClick,
-  rowClassName,
-  cardClassName,
 
-  toolbarActions,
   exportable = false,
   exportFilename = "table-export.csv",
 
-  urlSync = false,
-  urlPrefix = "",
-
   className,
-  tableContainerClassName,
-  cardContainerClassName,
 }: FacetDataTableProps<T>) {
-  // 1. URL Sync Initialization & State
-  const getInitialUrlState = () => {
-    if (!urlSync || typeof window === "undefined") {
-      return { search: "", page: 1, sort: null as SortState | null };
-    }
-    const params = new URLSearchParams(window.location.search);
-    const search = params.get(`${urlPrefix}search`) || "";
-    const pageNum = parseInt(params.get(`${urlPrefix}page`) || "1", 10);
-    const sortCol = params.get(`${urlPrefix}sort`);
-    const sortDir = params.get(`${urlPrefix}dir`) as "asc" | "desc" | null;
-
-    return {
-      search,
-      page: isNaN(pageNum) || pageNum < 1 ? 1 : pageNum,
-      sort: sortCol && sortDir ? { columnKey: sortCol, direction: sortDir } : null,
-    };
-  };
-
-  const initialUrl = useMemo(getInitialUrlState, [urlSync, urlPrefix]);
-
   // Uncontrolled State fallbacks
-  const [internalSearch, setInternalSearch] = useState(initialUrl.search);
-  const [internalPage, setInternalPage] = useState(initialUrl.page);
-  const [internalPageSize, setInternalPageSize] = useState(initialPageSize);
-  const [internalSort, setInternalSort] = useState<SortState | null>(initialUrl.sort);
+  const [internalSearch, setInternalSearch] = useState("");
+  const [internalPage, setInternalPage] = useState(1);
+  const [currentSort, setCurrentSort] = useState<SortState | null>(null);
 
   // Resolved values (Controlled vs Uncontrolled)
   const isSearchControlled = controlledSearchValue !== undefined;
@@ -94,39 +58,7 @@ export function FacetDataTable<T extends Record<string, any>>({
   const isPageControlled = controlledPage !== undefined;
   const currentPage = isPageControlled ? controlledPage : internalPage;
 
-  const isSortControlled = controlledSortState !== undefined;
-  const currentSort = isSortControlled ? controlledSortState : internalSort;
-
-  // 2. URL Sync Effect
-  useEffect(() => {
-    if (!urlSync || typeof window === "undefined") return;
-
-    const params = new URLSearchParams(window.location.search);
-    const searchParamKey = `${urlPrefix}search`;
-    const pageParamKey = `${urlPrefix}page`;
-    const sortParamKey = `${urlPrefix}sort`;
-    const dirParamKey = `${urlPrefix}dir`;
-
-    if (searchTerm) params.set(searchParamKey, searchTerm);
-    else params.delete(searchParamKey);
-
-    if (currentPage > 1) params.set(pageParamKey, String(currentPage));
-    else params.delete(pageParamKey);
-
-    if (currentSort) {
-      params.set(sortParamKey, currentSort.columnKey);
-      params.set(dirParamKey, currentSort.direction);
-    } else {
-      params.delete(sortParamKey);
-      params.delete(dirParamKey);
-    }
-
-    const newQuery = params.toString();
-    const newUrl = `${window.location.pathname}${newQuery ? `?${newQuery}` : ""}${window.location.hash}`;
-    window.history.replaceState(null, "", newUrl);
-  }, [urlSync, urlPrefix, searchTerm, currentPage, currentSort]);
-
-  // 3. State Change Handlers
+  // State Change Handlers
   const handleSearchChange = useCallback(
     (term: string) => {
       if (controlledOnSearchChange) {
@@ -154,18 +86,6 @@ export function FacetDataTable<T extends Record<string, any>>({
     [controlledOnPageChange]
   );
 
-  const handlePageSizeChange = useCallback(
-    (newSize: number) => {
-      if (controlledOnPageSizeChange) {
-        controlledOnPageSizeChange(newSize);
-      } else {
-        setInternalPageSize(newSize);
-        setInternalPage(1);
-      }
-    },
-    [controlledOnPageSizeChange]
-  );
-
   const handleSortToggle = useCallback(
     (columnKey: string) => {
       let nextSort: SortState | null = null;
@@ -177,16 +97,12 @@ export function FacetDataTable<T extends Record<string, any>>({
         nextSort = null;
       }
 
-      if (controlledOnSortChange) {
-        controlledOnSortChange(nextSort as SortState);
-      } else {
-        setInternalSort(nextSort);
-      }
+      setCurrentSort(nextSort);
     },
-    [currentSort, controlledOnSortChange]
+    [currentSort]
   );
 
-  // 4. Client-side In-memory Filtering, Sorting & Slicing
+  // Client-side In-memory Filtering, Sorting & Slicing
   const filteredData = useMemo(() => {
     if (!searchable || !searchTerm.trim() || isSearchControlled) {
       return data;
@@ -210,7 +126,7 @@ export function FacetDataTable<T extends Record<string, any>>({
   }, [data, searchTerm, searchable, isSearchControlled, searchKeys, columns]);
 
   const sortedData = useMemo(() => {
-    if (!currentSort || isSortControlled) {
+    if (!currentSort) {
       return filteredData;
     }
 
@@ -237,22 +153,21 @@ export function FacetDataTable<T extends Record<string, any>>({
       }
       return bStr.localeCompare(aStr);
     });
-  }, [filteredData, currentSort, isSortControlled, columns]);
+  }, [filteredData, currentSort, columns]);
 
   // Total count resolution
   const effectiveTotalItems = totalCount !== undefined ? totalCount : sortedData.length;
-  const effectivePageSize = isPageControlled ? initialPageSize : internalPageSize;
-  const totalPages = Math.max(1, Math.ceil(effectiveTotalItems / effectivePageSize));
+  const totalPages = Math.max(1, Math.ceil(effectiveTotalItems / pageSize));
 
   const paginatedData = useMemo(() => {
     if (!paginated || isPageControlled) {
       return sortedData;
     }
-    const start = (currentPage - 1) * effectivePageSize;
-    return sortedData.slice(start, start + effectivePageSize);
-  }, [sortedData, paginated, isPageControlled, currentPage, effectivePageSize]);
+    const start = (currentPage - 1) * pageSize;
+    return sortedData.slice(start, start + pageSize);
+  }, [sortedData, paginated, isPageControlled, currentPage, pageSize]);
 
-  // 5. CSV Export Handler
+  // CSV Export Handler
   const handleExportCSV = useCallback(() => {
     if (!data.length) return;
 
@@ -301,12 +216,11 @@ export function FacetDataTable<T extends Record<string, any>>({
     );
   };
 
-  // 6. View Rendering
+  // View Rendering
   const isEmpty = !loading && paginatedData.length === 0;
 
   return (
     <div data-slot="facet-data-table" className={cn("flex flex-col gap-4", className)}>
-      {/* Toolbar */}
       <FacetTableToolbar
         title={title}
         description={description}
@@ -316,7 +230,6 @@ export function FacetDataTable<T extends Record<string, any>>({
         onSearchChange={handleSearchChange}
         exportable={exportable}
         onExport={handleExportCSV}
-        toolbarActions={toolbarActions}
       />
 
       {/* Loading Skeleton View */}
@@ -359,10 +272,9 @@ export function FacetDataTable<T extends Record<string, any>>({
           </div>
         </div>
       ) : isEmpty ? (
-        /* ─── Empty State View ──────────────────────────────────────── */
         <Card>
           <EmptyState
-            icon={emptyIcon || <Database />}
+            icon={<Database />}
             title={emptyMessage}
             message={
               searchTerm ? "Try adjusting your search terms or clearing active filters." : undefined
@@ -374,7 +286,7 @@ export function FacetDataTable<T extends Record<string, any>>({
           {/* Desktop Table Mode (sm: and up) */}
           {layoutMode !== "cards" && (
             <div className={cn(layoutMode === "auto" ? "hidden sm:block" : "block")}>
-              <Table containerClassName={tableContainerClassName}>
+              <Table>
                 <TableHeader>
                   <TableRow>
                     {columns.map((col) => {
@@ -436,10 +348,7 @@ export function FacetDataTable<T extends Record<string, any>>({
                     <TableRow
                       key={row.id || index}
                       onClick={() => onRowClick?.(row)}
-                      className={cn(
-                        onRowClick && "active:bg-fill-3 cursor-pointer",
-                        rowClassName?.(row, index)
-                      )}
+                      className={cn(onRowClick && "active:bg-fill-3 cursor-pointer")}
                     >
                       {columns.map((col) => (
                         <TableCell
@@ -464,12 +373,7 @@ export function FacetDataTable<T extends Record<string, any>>({
 
           {/* Mobile Card Mode (< sm) */}
           {layoutMode !== "table" && (
-            <div
-              className={cn(
-                layoutMode === "auto" ? "flex flex-col gap-3 sm:hidden" : "flex flex-col gap-3",
-                cardContainerClassName
-              )}
-            >
+            <div className={cn("flex flex-col gap-3", layoutMode === "auto" && "sm:hidden")}>
               {paginatedData.map((row, index) => (
                 <FacetMobileCard
                   key={row.id || index}
@@ -477,7 +381,6 @@ export function FacetDataTable<T extends Record<string, any>>({
                   index={index}
                   columns={columns}
                   onClick={onRowClick}
-                  className={cardClassName?.(row, index)}
                 />
               ))}
             </div>
@@ -491,10 +394,8 @@ export function FacetDataTable<T extends Record<string, any>>({
           currentPage={currentPage}
           totalPages={totalPages}
           totalItems={effectiveTotalItems}
-          pageSize={effectivePageSize}
-          pageSizeOptions={pageSizeOptions}
+          pageSize={pageSize}
           onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
         />
       )}
     </div>

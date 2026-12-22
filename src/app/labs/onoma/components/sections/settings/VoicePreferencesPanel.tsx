@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/settings/VoicePreferencesPanel.tsx
 // Voice Preferences, Species Presets, Inflection Tuning, and Culture Voice Mappings
 
 import { Card } from "~/components/ui/card";

@@ -196,7 +196,6 @@ export async function POST(request: NextRequest) {
       return badRequest("Invalid URL protocol");
     }
 
-    // Check if domain is trusted
     if (!isTrustedDomain(imageUrl)) {
       return badRequest("Untrusted image source");
     }
@@ -237,7 +236,6 @@ export async function POST(request: NextRequest) {
       return badRequest("File contents do not match the declared image type");
     }
 
-    // Name the file by its content
     const fileName = generateSafeFileName(buffer, contentType);
 
     // Ensure images directory exists

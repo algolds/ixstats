@@ -293,7 +293,6 @@ stateDiagram-v2
 | From | To | Trigger (`file:line`) | Guard & Concurrency Mechanism |
 | --- | --- | --- | --- |
 | *(none)* | `"pending"` | `NationalIssuesEngine.evaluateCountry` / `forceGenerate` (`src/lib/national-issues/engine.ts`) | Evaluates template triggers, cooldowns, and realm rank pacing. |
-| `"pending"` | `"viewed"` | `markViewed` (`src/server/api/routers/national-issues/player.ts:176-200`) | Conditional `nationalIssue.updateMany({ where: { id, status: "pending" }, data: { status: "viewed" } })`. |
 | `"pending"` / `"viewed"` | `"responded"` / `"auto_resolved"` | `NationalIssuesConsequences.resolveIssue` (`src/lib/national-issues/consequences.ts:60-290`) | Claims `nationalIssue.updateMany({ where: { id: issueId, status: { in: ["pending", "viewed"] } }, data: { status } })` (`claimed.count === 1`) before applying consequences. |
 | `"pending"` / `"viewed"` | `"dismissed"` | `dismiss` (`src/server/api/routers/national-issues/player.ts:394-477`) | Requires no enforced deadline, non-critical severity, and `>= 15` free executive bandwidth; claims `nationalIssue.updateMany({ where: { id, status: { in: ["pending", "viewed"] } }, data: { status: "dismissed" } })`. |
 | `"pending"` / `"viewed"` | `"expired"` / `"auto_resolved"` | `processExpiredIssues` (`src/lib/national-issues/engine.ts:490-560`) | Sweeps issues past `deadlineIxTime`; claims open status and applies default/auto-resolve option or expires. |

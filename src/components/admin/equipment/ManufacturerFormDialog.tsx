@@ -1,6 +1,5 @@
 "use client";
 
-// src/components/admin/equipment/ManufacturerFormDialog.tsx
 // Add/edit dialog for defense manufacturers.
 
 import { Button } from "~/components/ui/button";

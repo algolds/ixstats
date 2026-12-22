@@ -10,10 +10,7 @@
 
 import dotenv from "dotenv";
 import { cleanExcerpt } from "../../src/lib/wiki-os/transformers/wikitext-parser";
-import type {
-  WikiArticleCardData,
-  WikiCategoryPortalData,
-} from "../../src/lib/wiki-os/types/canonical";
+import type { WikiArticleCardData } from "../../src/lib/wiki-os/types/canonical";
 import { createPrismaClient } from "~/server/prisma-client";
 
 dotenv.config({ quiet: true, path: ".env.local.dev" });
@@ -47,7 +44,6 @@ async function main() {
   let errors = 0;
   let warnings = 0;
 
-  // 1. Article Count & Namespace Check
   console.log("\n📦 1. Checking Article Counts and Namespaces...");
   const articleCount = await prisma.wikiArticle.count({ where: { source: "ixwiki" } });
   console.log(`   Total Wiki Articles: ${articleCount.toLocaleString()}`);
@@ -88,7 +84,6 @@ async function main() {
     console.log(`     - ${label.padEnd(20)}: ${ns._count.id.toLocaleString()}`);
   }
 
-  // 2. Revision Ledger Check
   console.log("\n📜 2. Checking Revision History Ledger...");
   const revCount = await prisma.wikiRevision.count({ where: { source: "ixwiki" } });
   console.log(`   Total Wiki Revisions: ${revCount.toLocaleString()}`);
@@ -100,7 +95,6 @@ async function main() {
     console.log(`   ✅ Revision ledger is healthy.`);
   }
 
-  // 3. Category DAG & Membership Check
   console.log("\n🌳 3. Checking Category DAG Taxonomy & Memberships...");
   const categoryCount = await prisma.wikiCategory.count();
   const memberCount = await prisma.wikiCategoryMember.count();
@@ -125,7 +119,6 @@ async function main() {
     console.log(`   ✅ Category membership graph is connected.`);
   }
 
-  // 4. Validate All 12 Core Domains
   console.log("\n🏛️ 4. Validating 12 Core Domain Taxonomies...");
   for (const domain of EXPECTED_DOMAINS) {
     const slug = domain.toLowerCase();

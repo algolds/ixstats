@@ -122,7 +122,6 @@ export function ActivityFeedContainer() {
             </Button>
           </div>
 
-          {/* Filters */}
           {showFilters && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
@@ -161,7 +160,6 @@ export function ActivityFeedContainer() {
                 </div>
               ))
             ) : activities.length === 0 ? (
-              // Empty state
               <Card>
                 <EmptyState
                   icon={<Activity />}

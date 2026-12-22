@@ -11,7 +11,7 @@ type ChoroplethMetric = "gdpPerCapita" | "population" | "vitality" | "health" | 
 
 const useChoropleth = (realm: string | undefined, metric: ChoroplethMetric, enabled?: boolean) =>
   api.geoCore.getRegionalChoropleth.useQuery(
-    { metric, groupBy: "country", realm },
+    { metric, realm },
     { staleTime: 5 * 60_000, gcTime: 30 * 60_000, enabled: !!enabled }
   );
 

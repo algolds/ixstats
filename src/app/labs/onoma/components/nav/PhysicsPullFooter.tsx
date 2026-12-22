@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/nav/PhysicsPullFooter.tsx
 // Onoma — Physics-Based Flow-Expandable Footer
 // Unified DOM Grid-Fraction Expansion · Apple Fluid Interface Curve · Synchronized Viewport Tracking
 

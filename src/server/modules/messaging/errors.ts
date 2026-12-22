@@ -1,5 +1,5 @@
 /**
- * Messaging Domain Errors (Plan 163)
+ * Messaging Domain Errors
  */
 
 class MessagingError extends Error {

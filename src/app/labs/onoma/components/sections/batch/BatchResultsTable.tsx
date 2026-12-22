@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/batch/BatchResultsTable.tsx
 // Results data table with sorting, search filtering, audio synthesis, and bulk stash actions
 
 import React, { useState } from "react";

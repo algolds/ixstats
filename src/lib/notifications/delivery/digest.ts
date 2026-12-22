@@ -1,5 +1,5 @@
 /**
- * Daily notification email digest (SL-5): the `notification-email-digest` cron job.
+ * Daily notification email digest: the `notification-email-digest` cron job.
  *
  * Off unless the job is named in CRON_ENABLED_JOBS, and a no-op while email is not configured.
  * For each user who turned email on and chose the digest, it emails one summary of their unread,

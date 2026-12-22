@@ -1,4 +1,3 @@
-// src/components/halo/plugins/wiki/types.ts
 // Shared types, constants, and utilities for the Halo Wiki plugin.
 
 import type { WikiPageRef } from "~/lib/wiki-os/page-ref";

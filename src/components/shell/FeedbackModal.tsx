@@ -87,7 +87,6 @@ export function FeedbackModal({ onClose }: FeedbackModalProps) {
       </DialogHeader>
 
       <div className="space-y-3">
-        {/* Feedback Type */}
         <div className="space-y-1">
           <Label htmlFor="feedback-type" className="text-subhead text-label-secondary">
             Category

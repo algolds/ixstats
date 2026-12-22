@@ -19,9 +19,9 @@ import { overrideLorewardEntry } from "~/server/modules/cards/cards.trophies";
 import { searchLegacyNames } from "~/server/modules/identity/identity.name-search";
 import { fetchClassicWikiUsers } from "~/lib/wiki-os/adapters/mediawiki/account-proof";
 import type { WikiSource } from "~/lib/wiki-os/config";
-import { writeConfigKeys } from "./_config-kv";
+import { writeConfigKeys } from "~/server/shared/config-kv";
 
-/** The scorer's tunable weights (WK-8): prose weight is a 0-1 blend, the rest bonuses/multipliers. */
+/** The scorer's tunable weights: prose weight is a 0-1 blend, the rest bonuses/multipliers. */
 const TunableWeightsInput = z.object({
   proseWeight: z.number().min(0).max(1),
   depthMaxBonus: z.number().min(0).max(5),

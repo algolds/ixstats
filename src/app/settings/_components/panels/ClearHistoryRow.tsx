@@ -31,7 +31,7 @@ function forgetRecentlyViewed() {
 }
 
 /**
- * Clear history (SL-4): after confirmation, deletes your personal notifications, message read
+ * Clear history: after confirmation, deletes your personal notifications, message read
  * receipts and online-status heartbeat on the server (`users.clearHistory`, 3 an hour), and the
  * recently viewed wiki articles and forum threads kept in this browser.
  */

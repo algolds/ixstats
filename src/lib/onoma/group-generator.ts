@@ -1,4 +1,3 @@
-// src/lib/onoma/group-generator.ts
 // Onoma Lab — Group & Organization Name Generator
 
 import { COVERT_ORG_DATA, MILITARY_UNIT_DATA, MYSTIC_ORDER_DATA } from "./data/group-data";

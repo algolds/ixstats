@@ -1,4 +1,3 @@
-// src/types/marketplace.ts
 // Type definitions for IxCards marketplace and auction system
 import type { CardInstance } from "./cards-display";
 

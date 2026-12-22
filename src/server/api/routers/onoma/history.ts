@@ -1,4 +1,3 @@
-// src/server/api/routers/onoma/history.ts
 // Onoma — Generation History & Favorites sub-router
 
 import { z } from "zod";

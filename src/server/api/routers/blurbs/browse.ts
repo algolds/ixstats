@@ -17,10 +17,6 @@ import {
 } from "./_shared";
 
 export const blurbsBrowseRouter = createTRPCRouter({
-  // ---------------------------------------------------------------------------
-  // Public endpoints
-  // ---------------------------------------------------------------------------
-
   /** List active prompts, newest first. */
   getActivePrompts: publicProcedure
     .input(
@@ -115,10 +111,6 @@ export const blurbsBrowseRouter = createTRPCRouter({
   getBlurbCount: publicProcedure.query(async () => {
     return db.blurbResponse.count();
   }),
-
-  // ---------------------------------------------------------------------------
-  // Admin endpoints
-  // ---------------------------------------------------------------------------
 
   /** Today's prompt: one active prompt per UTC day, the same for everyone (the dashboard's Daily blurb). */
   getDailyPrompt: publicProcedure.query(async () => {

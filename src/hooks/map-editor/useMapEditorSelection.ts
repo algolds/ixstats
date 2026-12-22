@@ -57,7 +57,6 @@ export function useMapEditorSelection({
     setSelectedIds(new Set());
   }, []);
 
-  // Ruler state
   const [rulerPoints, setRulerPoints] = useState<[number, number][]>([]);
 
   const addRulerPoint = useCallback((coords: [number, number]) => {
@@ -68,7 +67,6 @@ export function useMapEditorSelection({
     setRulerPoints([]);
   }, []);
 
-  // Lasso tool state
   const [lassoTool, setLassoTool] = useState<"freehand" | "rect">("freehand");
   const [lassoGeometry, setLassoGeometry] = useState<Polygon | MultiPolygon | null>(null);
 

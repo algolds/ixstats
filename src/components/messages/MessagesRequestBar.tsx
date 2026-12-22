@@ -6,7 +6,7 @@ import { api } from "~/trpc/react";
 import { useNotify } from "~/hooks/useNotify";
 
 /**
- * Message requests (SL-4). The recipient of a request sees Accept and Decline in place of the
+ * Message requests. The recipient of a request sees Accept and Decline in place of the
  * input bar: accepting moves the conversation to Messages, declining removes it and refuses
  * further messages in it. Settings → Privacy & Security → Message requests.
  */

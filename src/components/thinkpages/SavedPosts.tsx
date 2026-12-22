@@ -12,7 +12,7 @@ import { shellPageTitleProps } from "~/components/shell/ShellPageHeader";
 import { AuthenticationGuard } from "~/components/mycountry/primitives";
 import { ThinkpagesPost } from "./ThinkpagesPost";
 
-/** The signed-in user's saved (bookmarked) posts, most recently saved first (SL-10). */
+/** The signed-in user's saved (bookmarked) posts, most recently saved first. */
 function SavedPostsInner() {
   const { user } = useUser();
   const notify = useNotify();

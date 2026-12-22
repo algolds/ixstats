@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/EditorToolbar.tsx
 // Formatting toolbar for GlassPlateEditor with Facet glass physics styling.
 
 import { useState } from "react";
@@ -119,7 +118,6 @@ export function EditorToolbar({
 
       <div className="mx-1 h-4 w-px bg-black/10 dark:bg-white/10" />
 
-      {/* Link Popover */}
       <Popover open={linkOpen} onOpenChange={setLinkOpen}>
         <PopoverTrigger asChild>
           <button

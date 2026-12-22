@@ -434,7 +434,6 @@ function SwipeableRowRoot({
   const rowId = externalId ?? generatedId;
   const group = useContext(SwipeableGroupContext);
 
-  // Register with group
   useEffect(() => {
     group?.registerRow(rowId);
     return () => group?.unregisterRow(rowId);
@@ -455,7 +454,6 @@ function SwipeableRowRoot({
   // Rows without an `Expanded` panel only track "expanded" when the consumer controls it.
   const canExpand = hasExpandedContent || controlledExpanded !== undefined;
 
-  // Expanded state
   const [internalExpanded, setInternalExpanded] = useState(false);
   const isExpanded = controlledExpanded ?? internalExpanded;
 
@@ -517,7 +515,6 @@ function SwipeableRowRoot({
     [onSwipeStateChange, group, rowId, isCommitting, leadingChild, trailingChild, runCommit]
   );
 
-  // Physics
   const physics = useSwipePhysics({
     containerWidth: containerWidth || 300, // fallback for SSR
     springPreset,

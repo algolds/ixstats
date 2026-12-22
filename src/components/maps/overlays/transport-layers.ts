@@ -10,10 +10,7 @@ import { ROUTE_STYLES, ROUTE_COLORS } from "~/lib/maps/map-config";
 import { matchExpression } from "~/lib/maps/match-expression";
 
 const ROUTES_SOURCE = "transport-routes-source";
-const HUBS_SOURCE = "transport-hubs-source";
-export const HUBS_LAYER = "transport-hubs-circle";
 const ROUTES_GLOW_LAYER = "transport-routes-glow";
-export const ROUTES_FLOW_LAYER = "transport-routes-flow";
 const ROUTES_INTERNATIONAL_LAYER = "transport-routes-international";
 const ROUTES_ARROWS_LAYER = "transport-routes-arrows";
 
@@ -74,18 +71,8 @@ const ALL_TRANSPORT_LAYERS = [
   ROUTES_INTERNATIONAL_LAYER,
   ROUTES_GLOW_LAYER,
   ...ALL_ROUTE_LAYERS,
-  ROUTES_FLOW_LAYER,
   ROUTES_ARROWS_LAYER,
-  HUBS_LAYER,
 ];
-
-const HUB_COLORS: Record<string, string> = {
-  station: "#64748b",
-  port: "#3b82f6",
-  airport: "#a855f7",
-  junction: "#f59e0b",
-  interchange: "#ef4444",
-};
 
 const STATUS_OPACITY: Record<string, number> = {
   planned: 0.4,
@@ -134,44 +121,6 @@ const opacityExpression = (selectedRouteId: string | null | undefined) =>
       : matchProperty("status", STATUS_OPACITY, 0.8),
   ] as ExpressionSpecification;
 
-const radiusByConnections = (one: number, five: number, ten: number): ExpressionSpecification => [
-  "interpolate",
-  ["linear"],
-  ["coalesce", ["get", "connections"], 1],
-  1,
-  one,
-  5,
-  five,
-  10,
-  ten,
-];
-
-const HUB_RADIUS_EXPRESSION: ExpressionSpecification = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  2,
-  radiusByConnections(2.5, 4.5, 6.5),
-  8,
-  radiusByConnections(4.5, 7.5, 11),
-  14,
-  radiusByConnections(7, 12, 18),
-];
-
-/** Dash pattern that slides by `offset`, giving the animated "flow" effect on a fixed dash cycle. */
-export function buildFlowDashArray(offset: number): [number, number, number, number] {
-  const dash = 6;
-  const gap = 4;
-  const period = dash + gap;
-  const s = ((offset % period) + period) % period;
-
-  if (s < dash) {
-    return [Math.max(0.01, dash - s), gap, Math.max(0.01, s), 0.01];
-  }
-  const u = s - dash;
-  return [0.01, Math.max(0.01, gap - u), dash, Math.max(0.01, u)];
-}
-
 const lineLayout = (visible: boolean) => ({
   "line-cap": "round" as const,
   "line-join": "round" as const,
@@ -179,27 +128,17 @@ const lineLayout = (visible: boolean) => ({
 });
 
 interface TransportLayerState {
-  hubData?: FeatureCollection;
   routeData: FeatureCollection;
   visible: boolean;
-  animateFlows: boolean;
   selectedRouteId: string | null | undefined;
 }
 
-/** True when every transport layer (and the hubs layer, if hub data exists) is already on the map. */
-export function hasAllTransportLayers(map: MapLibreMap, hasHubs: boolean) {
-  return (
-    ALL_TRANSPORT_LAYERS.every((id) => id === HUBS_LAYER || map.getLayer(id)) &&
-    (!hasHubs || !!map.getLayer(HUBS_LAYER))
-  );
+/** True when every transport layer is already on the map. */
+export function hasAllTransportLayers(map: MapLibreMap) {
+  return ALL_TRANSPORT_LAYERS.every((id) => map.getLayer(id));
 }
 
-function buildLayerSpecs({
-  hubData,
-  visible,
-  animateFlows,
-  selectedRouteId,
-}: TransportLayerState): LayerSpecification[] {
+function buildLayerSpecs({ visible, selectedRouteId }: TransportLayerState): LayerSpecification[] {
   const specs: unknown[] = [
     {
       id: ROUTES_INTERNATIONAL_LAYER,
@@ -242,19 +181,6 @@ function buildLayerSpecs({
       },
     })),
     {
-      id: ROUTES_FLOW_LAYER,
-      type: "line",
-      source: ROUTES_SOURCE,
-      filter: ["==", ["get", "status"], "operational"],
-      layout: lineLayout(visible && animateFlows),
-      paint: {
-        "line-color": "#ffffff",
-        "line-width": TYPE_WIDTH_EXPRESSION,
-        "line-opacity": 0.35,
-        "line-dasharray": buildFlowDashArray(0),
-      },
-    },
-    {
       id: ROUTES_ARROWS_LAYER,
       type: "symbol",
       source: ROUTES_SOURCE,
@@ -282,20 +208,6 @@ function buildLayerSpecs({
       },
     },
   ];
-  if (hubData) {
-    specs.push({
-      id: HUBS_LAYER,
-      type: "circle",
-      source: HUBS_SOURCE,
-      paint: {
-        "circle-radius": HUB_RADIUS_EXPRESSION,
-        "circle-color": matchProperty("hubType", HUB_COLORS, "#64748b"),
-        "circle-stroke-color": "#ffffff",
-        "circle-stroke-width": 1.5,
-        "circle-opacity": 0.9,
-      },
-    });
-  }
   return specs as LayerSpecification[];
 }
 
@@ -332,14 +244,11 @@ function ensureTransportArrowImage(map: MapLibreMap): void {
   map.addImage(TRANSPORT_ARROW_IMAGE, img, { sdf: true });
 }
 
-/** Add any missing sources and layers, then order them beneath the editor point layers. */
+/** Add the missing source and layers, then order them beneath the editor point layers. */
 export function addTransportLayers(map: MapLibreMap, state: TransportLayerState) {
   ensureTransportArrowImage(map);
   if (!map.getSource(ROUTES_SOURCE)) {
     map.addSource(ROUTES_SOURCE, { type: "geojson", data: state.routeData });
-  }
-  if (state.hubData && !map.getSource(HUBS_SOURCE)) {
-    map.addSource(HUBS_SOURCE, { type: "geojson", data: state.hubData });
   }
   for (const spec of buildLayerSpecs(state)) {
     if (!map.getLayer(spec.id)) map.addLayer(spec);
@@ -355,7 +264,6 @@ export function removeTransportLayers(map: MapLibreMap) {
   for (const layerId of ALL_TRANSPORT_LAYERS) {
     if (map.getLayer(layerId)) map.removeLayer(layerId);
   }
-  if (map.getSource(HUBS_SOURCE)) map.removeSource(HUBS_SOURCE);
   if (map.getSource(ROUTES_SOURCE)) map.removeSource(ROUTES_SOURCE);
 }
 
@@ -385,54 +293,41 @@ export function createFeatureClickHandler(
 
 interface TransportEventHandlers {
   onRouteClick: (e: MapLayerMouseEvent) => void;
-  onHubClick: (e: MapLayerMouseEvent) => void;
   onEnter: () => void;
   onLeave: () => void;
 }
 
-/** Bind (`bind: true`) or unbind click and hover handlers on the route and hub layers. */
+/** Bind (`bind: true`) or unbind click and hover handlers on the route layers. */
 export function setTransportEvents(map: MapLibreMap, h: TransportEventHandlers, bind: boolean) {
-  const targets: [string, (e: MapLayerMouseEvent) => void][] = [
-    ...ALL_ROUTE_LAYERS.map((id): [string, (e: MapLayerMouseEvent) => void] => [
-      id,
-      h.onRouteClick,
-    ]),
-    [HUBS_LAYER, h.onHubClick],
-  ];
-  for (const [layerId, onClick] of targets) {
+  for (const layerId of ALL_ROUTE_LAYERS) {
     if (bind) {
       // Layers that don't exist yet are skipped; setupLayers rebinds once they do.
       if (!map.getLayer(layerId)) continue;
-      map.on("click", layerId, onClick);
+      map.on("click", layerId, h.onRouteClick);
       map.on("mouseenter", layerId, h.onEnter);
       map.on("mouseleave", layerId, h.onLeave);
     } else {
-      map.off("click", layerId, onClick);
+      map.off("click", layerId, h.onRouteClick);
       map.off("mouseenter", layerId, h.onEnter);
       map.off("mouseleave", layerId, h.onLeave);
     }
   }
 }
 
-/** Push changed GeoJSON into the route/hub sources (creating them if absent). */
-export function syncTransportSources(
+/** Push changed GeoJSON into the route source (creating it if absent). */
+export function syncTransportSource(
   map: MapLibreMap,
   routeData: FeatureCollection,
-  hubData: FeatureCollection | undefined,
-  prev: { routes: FeatureCollection | null; hubs: FeatureCollection | null }
+  prev: { routes: FeatureCollection | null }
 ) {
-  const sync = (sourceId: string, data: FeatureCollection, key: "routes" | "hubs") => {
-    const source = map.getSource(sourceId) as GeoJSONSource | undefined;
-    if (!source) {
-      map.addSource(sourceId, { type: "geojson", data });
-      prev[key] = data;
-    } else if ("setData" in source && prev[key] !== data) {
-      prev[key] = data;
-      source.setData(data);
-    }
-  };
-  sync(ROUTES_SOURCE, routeData, "routes");
-  if (hubData) sync(HUBS_SOURCE, hubData, "hubs");
+  const source = map.getSource(ROUTES_SOURCE) as GeoJSONSource | undefined;
+  if (!source) {
+    map.addSource(ROUTES_SOURCE, { type: "geojson", data: routeData });
+    prev.routes = routeData;
+  } else if ("setData" in source && prev.routes !== routeData) {
+    prev.routes = routeData;
+    source.setData(routeData);
+  }
 }
 
 /** Glow halo and width/opacity emphasis for the selected route (GPU-only property updates). */
@@ -458,11 +353,10 @@ export function applyRouteSelection(
 
 export function applyTransportVisibility(
   map: MapLibreMap,
-  { visible, selectedRouteId, animateFlows }: Omit<TransportLayerState, "routeData" | "hubData">
+  { visible, selectedRouteId }: Omit<TransportLayerState, "routeData">
 ) {
   const shown: Record<string, boolean> = {
     [ROUTES_GLOW_LAYER]: visible && !!selectedRouteId,
-    [ROUTES_FLOW_LAYER]: visible && animateFlows,
   };
   for (const layerId of ALL_TRANSPORT_LAYERS) {
     if (!map.getLayer(layerId)) continue;
@@ -470,22 +364,19 @@ export function applyTransportVisibility(
   }
 }
 
-/** Keep routes of the visible types that were already built by `maxBuiltYear`. */
+/** Keep routes that were already built by `maxBuiltYear`. */
 export function filterRouteData(
   data: FeatureCollection,
-  visibleTypes: string[] | undefined,
   maxBuiltYear?: number | null
 ): FeatureCollection {
-  const typeSet = visibleTypes?.length ? new Set(visibleTypes) : null;
   const yearLimit = maxBuiltYear ?? null;
-  if (!typeSet && yearLimit === null) return data;
+  if (yearLimit === null) return data;
   return {
     type: "FeatureCollection",
     features: data.features.filter((f) => {
       if (!f.properties) return false;
-      if (typeSet && !typeSet.has(f.properties.routeType as string)) return false;
       const builtYear = f.properties.builtYear;
-      return !(yearLimit !== null && typeof builtYear === "number" && builtYear > yearLimit);
+      return !(typeof builtYear === "number" && builtYear > yearLimit);
     }),
   };
 }

@@ -1,5 +1,5 @@
 /**
- * Email and Web Push delivery configuration (SL-5). Each channel is off unless its environment
+ * Email and Web Push delivery configuration. Each channel is off unless its environment
  * variables are set; nothing is sent and the Settings switches stay hidden while it is off.
  *
  * Email (an HTTP email API that accepts Resend's JSON shape):

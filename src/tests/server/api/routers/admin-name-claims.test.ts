@@ -172,7 +172,6 @@ describe("admin identities", () => {
     expect(procedures.filter((name) => /^(un)?linkUser/.test(name)).sort()).toEqual([
       "linkUserDiscord",
       "linkUserForum",
-      "unlinkUserDiscord",
       "unlinkUserForum",
     ]);
     expect(procedures.filter((name) => /reconciliation/i.test(name))).toEqual([]);

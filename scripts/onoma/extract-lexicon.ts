@@ -1,4 +1,3 @@
-// scripts/onoma/extract-lexicon.ts
 // Onoma lexicon extraction.
 //
 // Pulls raw {name, category, sourceWiki} rows from:

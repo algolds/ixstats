@@ -180,14 +180,6 @@ export function useEditorSelectionState({
     [editor, zoomToFeature]
   );
 
-  const handleEditFeature = useCallback(
-    (feature: EditorFeature) => {
-      editor.startEditing(feature);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editor]
-  );
-
   const handleDeleteFeature = useCallback(
     async (feature: EditorFeature) => {
       const ok = await confirmEditorAction({
@@ -209,7 +201,6 @@ export function useEditorSelectionState({
     handleRouteClick,
     zoomToFeature,
     handleSelectFeature,
-    handleEditFeature,
     handleDeleteFeature,
   };
 }

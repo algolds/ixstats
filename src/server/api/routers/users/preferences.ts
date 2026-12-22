@@ -1,4 +1,3 @@
-// src/server/api/routers/users/preferences.ts
 // Users preferences, privacy, blocking, and safety router
 
 import { z } from "zod";
@@ -164,8 +163,6 @@ async function findOrCreateConnection(
 }
 
 export const usersPreferencesRouter = createTRPCRouter({
-  // ─── Wiki Preferences ────────────────────────────────────────────────
-
   getPreferences: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.auth.userId;
     const prefs = await ctx.db.userPreferences.findUnique({ where: { userId } });
@@ -194,8 +191,6 @@ export const usersPreferencesRouter = createTRPCRouter({
         update: input,
       });
     }),
-
-  // ─── Privacy & Safety Configuration ──────────────────────────────────
 
   getPrivacySettings: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.auth.userId;
@@ -357,8 +352,6 @@ export const usersPreferencesRouter = createTRPCRouter({
       });
     }),
 
-  // ─── Blocking & Muting Management ────────────────────────────────────
-
   blockAccount: rateLimitedMutationProcedure
     .input(z.object({ identifier: z.string().min(1).max(100) }))
     .mutation(async ({ ctx, input }) => {
@@ -483,19 +476,17 @@ export const usersPreferencesRouter = createTRPCRouter({
       deleteOwnConnection(ctx.db, ctx.auth.userId, input.connectionId, "Keyword filter")
     ),
 
-  /** Clear history (SL-4); exactly what it deletes is listed on `clearOwnHistory`. */
+  /** Clear history; exactly what it deletes is listed on `clearOwnHistory`. */
   clearHistory: rateLimitedMutationProcedure
     .use(clearHistoryRateLimit)
     .input(z.object({ confirm: z.literal(true) }))
     .mutation(({ ctx }) => clearOwnHistory(ctx.db, ctx.auth.userId, ctx.user?.id)),
 
-  /** Online status heartbeat (SL-4): signed-in clients call it about once a minute. */
+  /** Online status heartbeat: signed-in clients call it about once a minute. */
   heartbeat: rateLimitedMutationProcedure.mutation(async ({ ctx }) => {
     await recordHeartbeat(ctx.auth.userId);
     return { ok: true };
   }),
-
-  // ─── Data Export (Account & Country Data) ─────────────────────────────
 
   /**
    * Everything Privacy 5.1 "Export" promises, as one JSON object (account-export.ts). Only the account holder: it
@@ -509,8 +500,6 @@ export const usersPreferencesRouter = createTRPCRouter({
       });
     return buildAccountExport(ctx.db, ctx.auth.userId);
   }),
-
-  // ─── Wiki Author Resolution ──────────────────────────────────────────
 
   /**
    * The account a wiki name stands for (a claim its owner shows, else the handle the name spells), with its role and

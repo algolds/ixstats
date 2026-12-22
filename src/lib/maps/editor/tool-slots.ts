@@ -168,8 +168,6 @@ export interface SlotContext {
   canLabel: boolean;
   isPhone: boolean;
   isCountryEditor: boolean;
-  /** False in World Mode where only the world map canvas (no interior EditorMap) is mounted. */
-  hasInteriorCanvas?: boolean;
   /** World Mode editor with map-building permissions (New Nation, Continent, Coastline, Terrain, Transform). */
   canBuild?: boolean;
   /** Granular `map_coastline` permission gating Continent, Coastline, and Terrain variants. */
@@ -200,7 +198,6 @@ export function variantDisabledReason(
 
 export function slotEnabled(slot: ToolSlotId, ctx: SlotContext): boolean {
   if (ctx.isPhone && !PHONE_SLOTS.has(slot)) return false;
-  if (ctx.hasInteriorCanvas === false && slot === "measure") return false;
   if (slot === "build") return !ctx.isCountryEditor && Boolean(ctx.canBuild);
   if (slot === "water" && !ctx.hasNation) return !ctx.isCountryEditor && Boolean(ctx.canRealmWater);
   if (!ctx.hasNation && NATION_SLOTS.has(slot)) return slot === "place" && ctx.canLabel;
@@ -249,11 +246,9 @@ export function variantsFor(
   selectionKind: SlotContext["selectionKind"],
   hasNation = true,
   countryEditor = false,
-  hasInteriorCanvas = true,
   canBuild = false
 ) {
   const variants = TOOL_SLOTS.find((s) => s.id === slot)?.variants ?? [];
-  if (slot === "select" && !hasInteriorCanvas) return variants.filter((v) => v.id === "click");
   if (slot === "shape") {
     if (selectionKind === "nation" && countryEditor) return variants.filter((v) => v.id === "reshape");
     if (selectionKind === "region") return variants.filter((v) => REGION_SHAPE_VARIANTS.has(v.id));

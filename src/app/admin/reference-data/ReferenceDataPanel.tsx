@@ -1,7 +1,6 @@
 "use client";
 // src/app/admin/reference-data/page.tsx
 // Unified reference data hub with grouped categories and live record counts
-export const dynamic = "force-dynamic";
 
 import { cn } from "~/lib/utils";
 import Link from "next/link";

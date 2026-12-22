@@ -1,6 +1,5 @@
 "use client";
 
-// src/hooks/admin/useAtomicComponentCatalog.ts
 // Read-only catalog state for /admin/government-components and /admin/economic-components.
 // The components are defined in code, so there's nothing to edit here.
 

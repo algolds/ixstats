@@ -8,10 +8,6 @@
 
 import { performance } from "perf_hooks";
 
-// ============================================================================
-// Configuration & Targets
-// ============================================================================
-
 interface BenchmarkTarget {
   name: string;
   target: number;
@@ -59,10 +55,6 @@ const TARGETS: Record<string, BenchmarkTarget> = {
   },
 };
 
-// ============================================================================
-// Result Types
-// ============================================================================
-
 interface BenchmarkResult {
   name: string;
   value: number;
@@ -71,10 +63,6 @@ interface BenchmarkResult {
   target: number;
   samples?: number;
 }
-
-// ============================================================================
-// Utilities
-// ============================================================================
 
 const colors = {
   reset: "\x1b[0m",
@@ -112,10 +100,6 @@ function formatResult(result: BenchmarkResult): string {
   const samples = result.samples ? ` (${result.samples} samples)` : "";
   return `${colors[statusColor]}${statusIcon}${colors.reset} ${result.name}: ${result.value.toFixed(2)}${result.unit} (target: ${result.target}${result.unit})${samples}`;
 }
-
-// ============================================================================
-// Benchmark Functions
-// ============================================================================
 
 async function benchmarkHttpEndpoint(
   url: string,
@@ -183,10 +167,6 @@ function getMemoryUsage(): number {
   return used.heapUsed / 1024 / 1024; // Convert to MB
 }
 
-// ============================================================================
-// Main Benchmark Suite
-// ============================================================================
-
 async function runBenchmarks() {
   log("\n═══════════════════════════════════════════════════════════════", "blue");
   log("  IxStats Performance Benchmark Suite", "blue");
@@ -198,9 +178,6 @@ async function runBenchmarks() {
   log(`Target URL: ${baseUrl}`, "cyan");
   log(`Running benchmarks...\n`, "cyan");
 
-  // -------------------------------------------------------------------------
-  // 1. Homepage Response Time
-  // -------------------------------------------------------------------------
   log("▸ Testing Homepage Response Time...", "blue");
   const homepageResult = await benchmarkHttpEndpoint(`${baseUrl}/`, 5);
 
@@ -232,9 +209,6 @@ async function runBenchmarks() {
     });
   }
 
-  // -------------------------------------------------------------------------
-  // 2. API Endpoint Tests
-  // -------------------------------------------------------------------------
   log("▸ Testing tRPC API Endpoints...", "blue");
 
   const apiEndpoints = [
@@ -254,9 +228,6 @@ async function runBenchmarks() {
     });
   }
 
-  // -------------------------------------------------------------------------
-  // 3. Memory Usage
-  // -------------------------------------------------------------------------
   log("▸ Checking Memory Usage...", "blue");
   const memoryMB = getMemoryUsage();
 
@@ -268,9 +239,6 @@ async function runBenchmarks() {
     target: TARGETS.memoryUsage.target,
   });
 
-  // -------------------------------------------------------------------------
-  // 4. Static Asset Loading
-  // -------------------------------------------------------------------------
   log("▸ Testing Static Asset Loading...", "blue");
   const staticAssets = [`${baseUrl}/favicon.ico`];
 
@@ -294,9 +262,6 @@ async function runBenchmarks() {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // Results Summary
-  // -------------------------------------------------------------------------
   log("\n═══════════════════════════════════════════════════════════════", "blue");
   log("  Results", "blue");
   log("═══════════════════════════════════════════════════════════════\n", "blue");
@@ -313,9 +278,6 @@ async function runBenchmarks() {
     else failed++;
   }
 
-  // -------------------------------------------------------------------------
-  // Summary
-  // -------------------------------------------------------------------------
   log("\n═══════════════════════════════════════════════════════════════", "blue");
   log("  Summary", "blue");
   log("═══════════════════════════════════════════════════════════════\n", "blue");
@@ -325,9 +287,6 @@ async function runBenchmarks() {
   log(`  Failed:   ${failed}`, "red");
   log("");
 
-  // -------------------------------------------------------------------------
-  // Performance Grade
-  // -------------------------------------------------------------------------
   const total = results.length;
   const score = (passed * 100 + warnings * 50) / total;
   let grade: string;
@@ -362,10 +321,6 @@ async function runBenchmarks() {
     process.exit(0);
   }
 }
-
-// ============================================================================
-// CLI Entry Point
-// ============================================================================
 
 const args = process.argv.slice(2);
 

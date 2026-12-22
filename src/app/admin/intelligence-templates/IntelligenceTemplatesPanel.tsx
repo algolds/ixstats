@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/intelligence-templates/IntelligenceTemplatesPanel.tsx
 // Admin interface for managing intelligence report templates
 
 import { RowActions } from "../_components/RowActions";
@@ -64,7 +63,6 @@ export function IntelligenceTemplatesPanel() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [classificationFilter, setClassificationFilter] = useState("all");
 
-  // Queries
   const { data: templates, isLoading, refetch } = api.intelligence.getAllTemplates.useQuery();
 
   const filteredTemplates = (templates || []).filter((template: any) => {
@@ -80,7 +78,6 @@ export function IntelligenceTemplatesPanel() {
     return true;
   });
 
-  // Form State
   const [formData, setFormData] = useState<{
     reportType: "economic" | "political" | "security";
     classification: "PUBLIC" | "RESTRICTED";

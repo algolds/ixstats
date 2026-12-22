@@ -74,7 +74,6 @@ class MemoryOptimizer {
       await globalCache.clear();
       console.log("[MemoryOptimizer] Cleared globalCache");
 
-      // Clear intelligence cache
       const { intelligenceCache } = await import("~/lib/intelligence/cache");
       intelligenceCache.clear();
       console.log("[MemoryOptimizer] Cleared intelligenceCache");
@@ -323,7 +322,6 @@ export class ProductionStartup {
     console.log(`[ProductionStartup] Initializing ${mode} optimizations...`);
 
     try {
-      // Optimize database connection
       await DatabaseOptimizer.optimizeConnection();
 
       // Initialize memory monitoring

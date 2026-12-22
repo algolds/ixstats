@@ -104,8 +104,3 @@ export function resetAchievementQueue(): void {
   inMemoryQueue.length = 0;
   pending.clear();
 }
-
-/** Items waiting in the in-process list (for tests and diagnostics). */
-export function inMemoryQueueLength(): number {
-  return inMemoryQueue.length;
-}

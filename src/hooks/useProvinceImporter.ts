@@ -274,15 +274,6 @@ export function useProvinceImporter(countryId: string) {
     [countryId, parseMutation, runParse]
   );
 
-  const handleDirectSvg = useCallback(
-    (svgContent: string) =>
-      runParse(async () => {
-        const result = await parseMutation.mutateAsync({ countryId, svgContent });
-        return toParsedUpload(result, svgContent, null);
-      }, "Parse failed"),
-    [countryId, parseMutation, runParse]
-  );
-
   const setImportScope = useCallback((scope: ImportScope) => {
     dispatch({ type: "scopeChanged", scope });
   }, []);
@@ -347,22 +338,6 @@ export function useProvinceImporter(countryId: string) {
       });
     }
   }, [s.rawProvinces, s.countryBorder]);
-
-  const applyManualAlignment = useCallback(() => {
-    const included = s.rawProvinces.filter((p) => p.included);
-    // Centre on the included provinces, or on the city points when none is included
-    const centre =
-      included.length > 0
-        ? meanCentre(included.map((p) => p.centroid))
-        : meanCentre(s.rawCityPoints.map((c): [number, number] => [c.svgX, c.svgY]));
-    if (!centre) return;
-
-    const matrix = manualTransformToMatrix(manualTransform, centre);
-    // With no included provinces the centre came from the cities; only the transform changes.
-    const provinces =
-      included.length > 0 ? applyAffineToProvinces(s.rawProvinces, matrix) : undefined;
-    dispatch({ type: "aligned", transform: matrix, provinces });
-  }, [s.rawProvinces, s.rawCityPoints, manualTransform]);
 
   // Aligned Cities Derived State & setLayer
   const { alignedCities, snappedCitiesCount } = useMemo(() => {
@@ -541,7 +516,6 @@ export function useProvinceImporter(countryId: string) {
     }
   }, [importScope, importCities, alignedCities, commitCities, commitProvinces]);
 
-  // Conformance
   const setShowConformanceModal = useCallback((open: boolean) => {
     dispatch({ type: "conformanceModalSet", open });
   }, []);
@@ -551,7 +525,6 @@ export function useProvinceImporter(countryId: string) {
     [changeSettings]
   );
 
-  // Reset
   const reset = useCallback(() => {
     dispatch({ type: "reset" });
   }, []);
@@ -584,36 +557,28 @@ export function useProvinceImporter(countryId: string) {
     goBack,
     goToStep,
 
-    // Upload
     handleUpload,
-    handleDirectSvg,
     setImportScope,
 
-    // Names
     updateProvinceName,
     toggleProvinceIncluded,
 
-    // Alignment
     setAlignmentMode,
     addReferencePoint,
     removeReferencePoint,
     applyReferencePointAlignment,
     applyAutoAlignment,
-    applyManualAlignment,
     setManualTransform,
 
-    // Snap & Simplify
     setSnapTolerance,
     simplifyTolerance,
     setSimplifyTolerance,
     applySnapping,
 
-    // Validation
     runValidation,
     autoFixGaps,
     autoFixOverlaps,
 
-    // Commit
     setReplaceExisting,
     commitImport,
 
@@ -621,7 +586,6 @@ export function useProvinceImporter(countryId: string) {
     parseLog: s.parseLog,
     detectedLayers: s.detectedLayers,
 
-    // Conformance
     conformanceResult: s.conformance?.result ?? null,
     showConformanceModal: s.conformance?.modalOpen ?? false,
     setShowConformanceModal,
@@ -639,7 +603,6 @@ export function useProvinceImporter(countryId: string) {
     snappedCitiesCount,
     setLayer,
 
-    // Reset
     reset,
   };
 }

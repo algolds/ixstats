@@ -164,7 +164,7 @@ export function createWikiLinkService(db: WikiLinkDb, deps: WikiLinkDeps) {
         `The code must be saved on User:${link.username} by ${link.username} themself`
       );
     }
-    // The account's age and edits at proof time decide whether the link alone autoconfirms (plan 409).
+    // The account's age and edits at proof time decide whether the link alone autoconfirms.
     const wikiUser = await wikiCall(() => deps.fetchWikiUser(source, link.username));
     // Re-check owner + token atomically: a concurrent start() may have re-owned this row (new
     // token) while we were waiting on the wiki fetch above.

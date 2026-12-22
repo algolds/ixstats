@@ -1,4 +1,3 @@
-// src/components/shared/editor/SlateSerializer.ts
 // Serializer for Slate AST to HTML, and Parsoid HTML to Slate.
 
 import { Editor, Node as SlateNode, Path, Transforms, type Descendant } from "slate";

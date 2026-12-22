@@ -1,4 +1,3 @@
-// src/lib/cards/face/artwork.ts
 import { CARD_ARTWORK_PLACEHOLDER } from "~/lib/cards/display-utils";
 
 /** Stand-in images older rows stored instead of "no art"; the face draws the realm crest for these. */

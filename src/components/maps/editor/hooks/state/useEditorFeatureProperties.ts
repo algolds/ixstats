@@ -56,7 +56,6 @@ export function useEditorFeatureProperties({ mapSelectedCountry, realm, refetchV
   return {
     parsedProperties,
     featureDetails,
-    refetchFeatureDetails,
     updatePropertiesMutation,
     createCountryFromShapeAction,
     createCountryFromShapeMutation,

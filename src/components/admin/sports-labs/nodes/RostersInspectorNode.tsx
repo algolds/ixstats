@@ -70,7 +70,6 @@ export const RostersInspectorNode = React.memo(function RostersInspectorNode({
   const [mockCoach, setMockCoach] = useState<any>(null);
   const [selectedSaint, setSelectedSaint] = useState("Saint Rais");
 
-  // DB queries
   const { data: dbLeague } = api.sports.getLeague.useQuery(
     { id: selectedLeagueId },
     { enabled: !!selectedLeagueId }

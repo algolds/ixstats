@@ -258,14 +258,6 @@ export function mergePolygonList(
   return acc;
 }
 
-/** Merge two polygonal geometries, dissolving any shared border via lossless geometric union. */
-export function mergeGeometries(
-  a: Polygon | MultiPolygon,
-  b: Polygon | MultiPolygon
-): Polygon | MultiPolygon {
-  return mergePolygonList([a, b]);
-}
-
 function angleBetween(a: Position, b: Position, c: Position): number {
   const ba = [a[0]! - b[0]!, a[1]! - b[1]!] as const;
   const bc = [c[0]! - b[0]!, c[1]! - b[1]!] as const;

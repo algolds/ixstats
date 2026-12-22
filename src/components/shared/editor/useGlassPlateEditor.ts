@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/useGlassPlateEditor.ts
 // Hook managing PlateJS editor state, mention autocompletion, popovers, and keyboard submission.
 
 import React, { useMemo, useState, useCallback, useEffect, useRef } from "react";
@@ -118,7 +117,6 @@ export function useGlassPlateEditor({
     setImage: setSelectedWikiImageUrl,
   });
 
-  // Mention State
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionCoords, setMentionCoords] = useState<{ top: number; left: number } | null>(null);
   const [mentionRange, setMentionRange] = useState<Range | null>(null);
@@ -449,7 +447,6 @@ export function useGlassPlateEditor({
     ]
   );
 
-  // Insert helpers
   const insertLink = useCallback(() => {
     if (!linkUrl.trim()) return;
     const textToInsert = linkText.trim() || linkUrl.trim();

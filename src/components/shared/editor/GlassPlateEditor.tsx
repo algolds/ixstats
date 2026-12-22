@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/GlassPlateEditor.tsx
 // Unified PlateJS Glass Editor supporting full mode and compact mode.
 
 import React, { useCallback, useImperativeHandle, useRef, useState, forwardRef } from "react";

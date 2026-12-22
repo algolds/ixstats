@@ -412,7 +412,6 @@ async function advanceCircuitRace(
   });
   if (claimed.count === 0) return false;
 
-  // Check if season complete
   const remainingRaces = await prisma.sportRace.count({
     where: { seasonId: season.id, status: { in: ["upcoming", "qualifying_complete"] } },
   });

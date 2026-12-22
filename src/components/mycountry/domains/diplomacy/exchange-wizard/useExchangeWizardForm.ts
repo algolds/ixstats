@@ -35,7 +35,6 @@ export function useExchangeWizardForm(hostCountry: WizardHostCountry) {
   const [isPublic, setIsPublic] = useState(true);
   const [maxParticipants, setMaxParticipants] = useState(100);
 
-  // Country search
   const [countrySearch, setCountrySearch] = useState("");
 
   // Today on the host nation's realm clock, as the server's YYYY-MM-DD ("" while the clock loads).
@@ -86,7 +85,6 @@ export function useExchangeWizardForm(hostCountry: WizardHostCountry) {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [countriesData, hostCountry.id, realmId]);
 
-  // Toggle objective
   const toggleObjective = (objective: string) => {
     setObjectives((prev) =>
       prev.includes(objective) ? prev.filter((o) => o !== objective) : [...prev, objective]

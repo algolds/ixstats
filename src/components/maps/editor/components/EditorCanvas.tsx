@@ -121,7 +121,6 @@ function CountryEditorMap({
     editorVisibleLayers,
     layerStates,
     showGrid,
-    showGuides,
     snapEnabled,
     snapTolerance,
     handleSelectFeature,
@@ -215,7 +214,6 @@ function CountryEditorMap({
       onPolylineChange={editor.setActivePolyline}
       onPolylineApply={applyPolyline}
       drawRouteType={editor.routeType}
-      editingRouteId={editor.editingRouteId}
       editingRouteVertices={editor.editingRouteVertices}
       onRouteVerticesUpdate={editor.setEditingRouteVertices}
       onRouteEditCommit={editor.commitRouteEdit}
@@ -237,7 +235,6 @@ function CountryEditorMap({
       lassoTool={editor.lassoTool}
       guides={editor.guides}
       setGuides={editor.setGuides}
-      showGuides={showGuides}
       snapEnabled={snapEnabled}
       snapTolerance={snapTolerance}
       viewportRef={viewportRef}

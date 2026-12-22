@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/layout.tsx
 // Shared admin layout with auth guard, page container and error boundary (navigation is the
 // shell sidebar's Admin area list)
 

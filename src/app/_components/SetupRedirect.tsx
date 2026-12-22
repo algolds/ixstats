@@ -83,7 +83,6 @@ export function SetupRedirect() {
         return;
       }
 
-      // If profile is still loading, wait
       if (profileLoading) {
         console.log("[SetupRedirect] Profile still loading, waiting...");
         return;

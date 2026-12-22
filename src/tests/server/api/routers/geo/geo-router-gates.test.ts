@@ -39,7 +39,6 @@ jest.mock("~/lib/country-geo", () => ({
   ...jest.requireActual<typeof import("~/lib/country-geo/spatial")>("~/lib/country-geo/spatial"),
   upsertCity: jest.fn().mockResolvedValue({ id: "new-city", isNationalCapital: false }),
   upsertSubdivision: jest.fn().mockResolvedValue({ id: "new-sub" }),
-  upsertPoi: jest.fn(),
 }));
 jest.mock("~/lib/country-geo/sync", () => ({
   syncGeographicDemographics: jest.fn().mockResolvedValue(undefined),
@@ -61,7 +60,6 @@ import { geoFeaturesCitiesRouter } from "~/server/api/routers/geo/features/citie
 import { geoFeaturesNamedFeaturesRouter } from "~/server/api/routers/geo/features/namedFeatures";
 import { geoFeaturesSubdivisionsCrudRouter } from "~/server/api/routers/geo/features/subdivisions/crud";
 import { geoEditorLinkageAssignmentRouter } from "~/server/api/routers/geo/editor/linkage/assignment";
-import { countryGeoRouter } from "~/server/api/routers/countryGeo";
 import { atlasStudioRouter } from "~/server/api/routers/atlas/studio";
 import { upsertCity } from "~/lib/country-geo";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
@@ -414,21 +412,6 @@ describe("refused, and nothing written", () => {
         };
       },
       error: { code: "FORBIDDEN", message: expect.stringMatching(/this country/) },
-    },
-    {
-      name: "the owner upserts an existing locked city through countryGeo",
-      refusal: () => {
-        const db = lockDb({ editableByOwner: false });
-        return {
-          call: createCallerFactory(countryGeoRouter)(ctx(db, owner)).upsertCity({
-            countryId: "c1",
-            id: "f1",
-            name: "Feature",
-          }),
-          writes: [jest.mocked(upsertCity)],
-        };
-      },
-      error: locked,
     },
     {
       name: "a non-admin reads a realm's Atlas measures",

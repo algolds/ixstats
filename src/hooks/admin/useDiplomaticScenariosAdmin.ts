@@ -18,7 +18,6 @@ import {
 export function useDiplomaticScenariosAdmin() {
   const notify = useNotify();
 
-  // Filters
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [relationshipFilter, setRelationshipFilter] = useState<string[]>([]);
   const [difficultyFilter, setDifficultyFilter] = useState<string[]>([]);
@@ -29,16 +28,13 @@ export function useDiplomaticScenariosAdmin() {
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Dialog State
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingScenario, setEditingScenario] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState("general");
 
-  // Choice editing state
   const [editingChoiceIndex, setEditingChoiceIndex] = useState<number | null>(null);
   const [choiceFormData, setChoiceFormData] = useState<ChoiceFormData>(defaultChoiceFormData());
 
-  // Form state
   const [formData, setFormData] = useState<ScenarioFormData>(defaultScenarioFormData());
   const [responseOptions, setResponseOptions] = useState<ChoiceFormData[]>([]);
 
@@ -67,7 +63,6 @@ export function useDiplomaticScenariosAdmin() {
     }
   );
 
-  // Mutations
   const createMutation = api.diplomaticScenarios.createScenario.useMutation({
     onSuccess: () => {
       notify.success("Success", "Scenario created successfully");
@@ -101,7 +96,6 @@ export function useDiplomaticScenariosAdmin() {
     },
   });
 
-  // Filter scenarios
   const filteredScenarios = useMemo(() => {
     return filterDiplomaticScenarios(
       scenarios,
@@ -316,7 +310,6 @@ export function useDiplomaticScenariosAdmin() {
     isLoading,
     isPending: createMutation.isPending || updateMutation.isPending,
 
-    // Filters
     typeFilter,
     setTypeFilter,
     relationshipFilter,
@@ -338,7 +331,6 @@ export function useDiplomaticScenariosAdmin() {
     handleBulkActivate,
     handleBulkDeactivate,
 
-    // Dialog state
     isAddDialogOpen,
     setIsAddDialogOpen,
     editingScenario,
@@ -346,7 +338,6 @@ export function useDiplomaticScenariosAdmin() {
     setActiveTab,
     handleCloseDialog,
 
-    // Choice editing
     editingChoiceIndex,
     setEditingChoiceIndex,
     choiceFormData,

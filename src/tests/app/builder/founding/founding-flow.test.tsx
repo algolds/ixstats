@@ -22,7 +22,6 @@ import {
 } from "~/app/builder/_founding/lib/founding-draft";
 import { readInfobox } from "~/app/builder/_founding/lib/founding-import";
 import { getArchetypeDisplay } from "~/lib/economy/archetypes/display";
-// ---- next/navigation: a tiny URL store the flow reads and writes ----------------------------
 const mockNav = { params: new URLSearchParams(), listeners: new Set<() => void>() };
 function mockSetUrl(href: string) {
   mockNav.params = new URLSearchParams(href.split("?")[1] ?? "");
@@ -43,7 +42,6 @@ jest.mock("next/navigation", () => {
   };
 });
 
-// ---- tRPC -----------------------------------------------------------------------------------
 const SUMMARY = {
   gdp: 800e9,
   gdpPerCapita: 40_000,

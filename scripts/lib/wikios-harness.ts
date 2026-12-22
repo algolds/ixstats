@@ -12,10 +12,6 @@ import { dirname } from "node:path";
 import { JSDOM } from "jsdom";
 import { z } from "zod";
 
-// ---------------------------------------------------------------------------
-// Throttled fetch
-// ---------------------------------------------------------------------------
-
 /** Minimum spacing between two requests to the same host. One request per second is at most 60/min. */
 const MIN_INTERVAL_MS = 1000;
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -141,10 +137,6 @@ export async function throttledFetch(
   );
 }
 
-// ---------------------------------------------------------------------------
-// Statistics
-// ---------------------------------------------------------------------------
-
 /** Nearest-rank percentile (`p` in 0..100). NaN for an empty list. */
 export function percentile(values: readonly number[], p: number): number {
   if (values.length === 0) return Number.NaN;
@@ -157,10 +149,6 @@ export function mean(values: readonly number[]): number {
   if (values.length === 0) return Number.NaN;
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
-
-// ---------------------------------------------------------------------------
-// HTML normalisation and similarity
-// ---------------------------------------------------------------------------
 
 export interface NormalizedDoc {
   /** Whitespace-collapsed text content. */
@@ -436,10 +424,6 @@ export function missingFrom(from: readonly string[], other: readonly string[], l
   return from.filter((item) => !present.has(item)).slice(0, limit);
 }
 
-// ---------------------------------------------------------------------------
-// Page lists, URLs and tRPC envelopes
-// ---------------------------------------------------------------------------
-
 const pageListSchema = z.array(z.string().min(1)).min(1);
 
 export function parsePageList(json: string): string[] {
@@ -449,10 +433,6 @@ export function parsePageList(json: string): string[] {
 export function loadPageList(path: string): string[] {
   return parsePageList(readFileSync(path, "utf8"));
 }
-
-// ---------------------------------------------------------------------------
-// Parity by revision
-// ---------------------------------------------------------------------------
 
 /** A revisions file: `{ "<title>": <MediaWiki rev id WikiOS holds> }` (the proof CLI writes it from Postgres). */
 const revisionMapSchema = z.record(z.string(), z.number().int().positive());
@@ -622,10 +602,6 @@ export function isLocalDatabaseUrl(databaseUrl: string): boolean {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Round-trip namespaces and parity settling
-// ---------------------------------------------------------------------------
-
 const NAMESPACE_LIST = /^\d+(?:,\d+)*$/;
 
 /**
@@ -696,10 +672,6 @@ export async function fetchUntilSettled<T extends SettleView>(
   }
   return result;
 }
-
-// ---------------------------------------------------------------------------
-// Line diff and construct classification (round-trip report)
-// ---------------------------------------------------------------------------
 
 export interface DiffLine {
   kind: "-" | "+";

@@ -59,8 +59,6 @@ const START = new Date("2026-06-01T12:00:00.000Z").getTime();
 const utc = (iso: string) => new Date(`${iso}T12:00:00.000Z`);
 type Row = readonly [string, () => number | boolean, number | boolean];
 
-// --- Executive ------------------------------------------------------------------------------------------------------
-
 /** `count` dates spread over `weeks` different weeks from START. */
 const spread = (count: number, weeks: number) =>
   Array.from({ length: count }, (_, i) => new Date(START + (i % weeks) * WEEK));
@@ -260,8 +258,6 @@ const EXECUTIVE: Row[] = [
   ],
 ];
 
-// --- Politics -------------------------------------------------------------------------------------------------------
-
 const bill = (passed: boolean | undefined, effectiveDate: Date | null, extra = {}): BillRow => ({
   effectiveDate,
   reviewNotes: JSON.stringify({
@@ -348,8 +344,6 @@ const POLITICS: Row[] = [
     2,
   ],
 ];
-
-// --- Platform, nation and real-time buckets -------------------------------------------------------------------------
 
 const PLATFORM_NOW = new Date("2026-10-14T12:00:00.000Z");
 const oct = (n: number, hour = 9) => new Date(Date.UTC(2026, 9, n, hour));
@@ -440,8 +434,6 @@ it("buckets durations in real time whatever the IxTime clock runs at, and never 
     IxTime.setMultiplierOverride(2);
   }
 });
-
-// --- Definitions ----------------------------------------------------------------------------------------------------
 
 const CATEGORIES = [
   "Executive",

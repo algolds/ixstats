@@ -107,7 +107,6 @@ const DEFAULT_COLORS: FlagColors = {
  * Gets flag colors for a country, either from presets or generates them
  */
 export function getFlagColors(countryName: string): FlagColors {
-  // Normalize country name
   const normalizedName = countryName.replace(/\s+/g, "_");
 
   // Check if we have a preset for this country

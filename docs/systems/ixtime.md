@@ -276,12 +276,8 @@ const gameYear = useIxTimeStore((s) => s.gameYear);
 
 ## Statecraft & Domain Integrations
 
-### 1. Statecraft Agenda & Horizon Feed (`src/lib/statecraft/calendar.ts`)
-The `getUpcomingEvents()` pure function accepts `nowIxTime` and a collection of nation deadlines to generate a unified, chronological agenda:
-- **Elections**: Filters uncompleted elections where `scheduledIxTime > nowIxTime`.
-- **National Issues**: Filters active crises where `deadlineIxTime > nowIxTime`.
-- **Legislative Terms**: Tracks end of parliamentary sessions (`termEndIxTime`).
-- **Relative Formatters**: Provides humanized strings like `"in 3 days"`, `"tomorrow"`, or countdown badges like `"2d 4h"`.
+### 1. Relative time (`src/lib/statecraft/calendar.ts`)
+`formatIxCountdown` gives countdown badges such as `"2d 4h"`.
 
 ### 2. Database Schema Timestamp Conventions (`prisma/schema/`)
 
@@ -289,7 +285,6 @@ IxTime fields in PostgreSQL models use two conventions:
 1. **`Float` Unix Millisecond Epochs** (Recommended for Statecraft simulation):
    - `NationalIssue.deadlineIxTime`: Issue deadline (auto-resolve on expiry only when `ISSUES_ENFORCE_DEADLINES` is on).
    - `NationalIssue.reconReadyIxTime`: Timestamp when recon findings unlock.
-   - `ActivitySchedule.scheduledIxTime`: Scheduled cabinet meetings or executive events.
    - `Policy.effectiveIxTime`: Statutory implementation date.
    - `Election.scheduledIxTime`: When the elections cron resolves an election.
    - `SportMatch.scheduledIxTime`: Sports match kickoff timestamp.

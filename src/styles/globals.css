@@ -82,6 +82,31 @@ body > canvas[id^="cosmetic-particles-"] {
   display: none !important;
 }
 
+/* MyCountry touch ergonomics (the `.mobile-optimized` root in MyCountryRouter). Unlayered, so the 44px
+   minimum beats height utilities on a button. */
+.mobile-optimized {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 768px) and (pointer: coarse) {
+  .mobile-optimized button,
+  .mobile-optimized [role="button"] {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 768px) {
+  .mobile-optimized .overflow-y-auto {
+    overscroll-behavior: contain;
+  }
+
+  /* Safe area adjustments for notch devices */
+  .mobile-optimized {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
 /* Reduced motion accessibility guard */
 @media (prefers-reduced-motion: reduce) {
   .animate-glow-pulse,

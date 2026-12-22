@@ -1,5 +1,4 @@
 "use client";
-// src/components/halo/plugins/wiki/components/WikiWorkspaceTab.tsx
 // Quick actions, drafts manager, and paused reading sessions for Halo Wiki mode.
 
 import { useState } from "react";
@@ -54,7 +53,6 @@ export function WikiWorkspaceTab({
 
   return (
     <>
-      {/* Local Drafts Section */}
       {localDrafts.length > 0 && (
         <CollapsibleSection
           label="Local drafts"

@@ -31,7 +31,6 @@ async function seedDatabase() {
       console.log(`📊 Database currently contains: ${countryCount} countries, ${userCount} users`);
       console.log("⚠️  This will clear existing data and reseed the database");
 
-      // Check for --force flag
       const hasForceFlag = process.argv.includes("--force");
 
       // In non-interactive mode, skip confirmation
@@ -47,7 +46,6 @@ async function seedDatabase() {
       }
     }
 
-    // Seed card packs
     await seedCardPacks();
 
     // The achievement Special cards come from a one-time import: bun scripts/cards/import-special-cards.ts --apply

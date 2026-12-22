@@ -41,12 +41,7 @@ export const FOUNDER_SHARES = 1000;
 /** Statuses a contract can hold while it still ties up a company. */
 export const LIVE_CONTRACT_STATUSES = ["OPEN", "AWARDED", "DISPUTED"];
 
-export {
-  INDEX_BASE,
-  computeFairValue,
-  type FairValueBreakdown,
-  type FairValueWeights,
-} from "./valuation";
+export { INDEX_BASE, computeFairValue } from "./valuation";
 import { INDEX_BASE, computeFairValue } from "./valuation";
 
 export interface CompanyMoney {

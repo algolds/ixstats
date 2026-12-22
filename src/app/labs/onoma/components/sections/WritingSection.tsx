@@ -1,5 +1,4 @@
 "use client";
-// src/app/labs/onoma/components/sections/WritingSection.tsx
 // Onoma Lab — Writing System Studio (Glyph Designer & Orthography Typesetting)
 // Philosophy: Apple SF Symbols × IPA × Linguistic Notation × Scientific Precision
 
@@ -23,7 +22,6 @@ export default function WritingSection({ studioWords = [] }: WritingSectionProps
   const notify = useNotify();
   const utils = api.useUtils();
 
-  // Selected system state
   const [selectedSystemId, setSelectedSystemId] = useState<string | null>(null);
 
   // System Form States
@@ -41,7 +39,6 @@ export default function WritingSection({ studioWords = [] }: WritingSectionProps
 
   const isInitialLoadDone = useRef(false);
 
-  // Queries
   const { data: systems, isLoading: listLoading } = api.onoma.listSystems.useQuery();
 
   const saveSystemMutation = api.onoma.saveSystem.useMutation({
@@ -205,7 +202,6 @@ export default function WritingSection({ studioWords = [] }: WritingSectionProps
     }
   };
 
-  // Load a starter script pack
   const handleLoadStarterPack = (pack: StarterScriptPack) => {
     const newName = pack.name;
     setSystemName(newName);

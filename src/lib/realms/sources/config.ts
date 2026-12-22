@@ -7,8 +7,6 @@ import { z } from "zod";
 
 /** Where a source's files are read from. Only public GitHub repositories (raw.githubusercontent.com) today. */
 export const SOURCE_PROVIDERS = ["github"] as const;
-export type SourceProvider = (typeof SOURCE_PROVIDERS)[number];
-
 /** The alliance types the diplomacy system knows (Alliance.type). */
 export const ALLIANCE_TYPES = ["military", "economic", "political", "regional"] as const;
 export type AllianceType = (typeof ALLIANCE_TYPES)[number];

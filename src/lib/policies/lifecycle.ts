@@ -5,7 +5,7 @@
  *   lib/government/exec-bandwidth.ts), so moving it to `repealed` or `expired` releases it.
  * - Simulation: an active policy's growth effect is a StorytellerEffect tagged `POLICY:<id>`
  *   (./effects-sync); ending the policy clears it.
- * - Maintenance (PL-8): `maintenanceCost` is an annual figure (e.g. a stipend × population), and
+ * - Maintenance: `maintenanceCost` is an annual figure (e.g. a stipend × population), and
  *   the `policy-maintenance` job runs every 6 h. Each charge is recorded as a PolicyEffectLog row
  *   (`effectType` MAINTENANCE_DEBIT, `notes` "FY<budget year>", `actualEffect` the amount), so a
  *   policy is charged at most once per budget year (its nation's realm clock) however often the job runs.

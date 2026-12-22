@@ -1,4 +1,3 @@
-// src/lib/onoma/vowel-formants.ts
 // Onoma — Acoustic Phonetics & IPA Vowel Quadrilateral Formant Coordinates
 
 export interface VowelFormant {

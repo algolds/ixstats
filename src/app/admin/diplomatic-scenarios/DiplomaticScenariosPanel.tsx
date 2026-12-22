@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/diplomatic-scenarios/DiplomaticScenariosPanel.tsx
 // Admin interface for managing diplomatic scenarios - dynamic scenario templates with player choices
 
 import { useState } from "react";
@@ -114,7 +113,6 @@ export function DiplomaticScenariosPanel() {
           formData={admin.formData}
           setFormData={admin.setFormData}
           responseOptions={admin.responseOptions}
-          setResponseOptions={admin.setResponseOptions}
           activeTab={admin.activeTab}
           setActiveTab={admin.setActiveTab}
           choiceFormData={admin.choiceFormData}

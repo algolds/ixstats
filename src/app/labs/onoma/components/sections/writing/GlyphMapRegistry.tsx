@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/sections/writing/GlyphMapRegistry.tsx
 // Onoma Lab — Glyph Map Registry & Conlang Font Catalog
 // Philosophy: Apple SF Symbols × Emil Design Engineering
 

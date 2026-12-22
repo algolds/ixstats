@@ -1,5 +1,5 @@
 /**
- * Site-admin realm actions that end a realm (AT-8). Deleting is for realms created by mistake: it refuses Ixnay,
+ * Site-admin realm actions that end a realm. Deleting is for realms created by mistake: it refuses Ixnay,
  * and any realm that still has nations or map regions. It never releases or moves a nation; a realm with nations
  * is archived instead (read-only, closed to claims). It refuses system realms, and any realm that still has cards
  * (`cards.realmId` restricts). The one exception is a generated slot (`worldgen`) nobody

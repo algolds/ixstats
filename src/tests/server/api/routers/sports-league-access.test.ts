@@ -1,6 +1,6 @@
 /**
  * The sports router's gates: every season and simulation procedure needs the league's manager, a forced commentary
- * regenerate too, and the admin endpoints an admin. Placing a prediction (SL-15) needs a session, one per match, a
+ * regenerate too, and the admin endpoints an admin. Placing a prediction needs a session, one per match, a
  * match not yet kicked off, a stake within bounds and a wallet that pays it; the pool shows totals and only the
  * caller's own entry. Settlement, fees and the stake debit itself run in tests/scenarios/engines/sports-season.test.ts.
  *

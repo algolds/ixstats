@@ -22,8 +22,6 @@ export interface SportThemeConfig {
   surfaceGlowClass: string;
 }
 
-export type SportTheme = SportThemeConfig;
-
 const SPORT_THEMES: Record<SportPresetKey, SportThemeConfig> = {
   soccer: {
     key: "soccer",

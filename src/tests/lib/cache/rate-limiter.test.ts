@@ -1,5 +1,5 @@
 /**
- * RateLimiter — per-call limits and Redis resilience (plan 340, Step 1).
+ * RateLimiter — per-call limits and Redis resilience.
  *
  * `jest` is the ambient global (not imported from "@jest/globals") because the hoisted
  * jest.mock() factories below run before imports, and importing `jest` would shadow that global.

@@ -23,7 +23,6 @@ const NATION_ROOTS = [
   "src/server/api/routers/countries",
   "src/server/api/routers/government",
   "src/server/api/routers/governmentComponents",
-  "src/server/api/routers/atomicGovernment.ts",
   "src/server/api/routers/economics",
   "src/server/api/routers/economicComponents",
   "src/server/api/routers/taxSystem",

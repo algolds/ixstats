@@ -1,4 +1,3 @@
-// src/lib/cards/hub/sheet.ts
 import type { LoreCategory, Prisma, PrismaClient } from "@prisma/client";
 import { loadCopyValues, type CopyValue } from "~/lib/cards/copy-value";
 import { artCreditOf, type ArtCredit } from "~/lib/cards/face/art-credit";

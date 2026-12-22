@@ -1,5 +1,5 @@
 /**
- * Onoma language-pack publishing rules (SL-18), shared by the marketplace router and its UI.
+ * Onoma language-pack publishing rules, shared by the marketplace router and its UI.
  *
  * A pack owner can publish a draft pack (visibility "public", listed in the marketplace, or
  * "unlisted", reachable by id) once it passes `packPublishProblems`, and unpublish it back to

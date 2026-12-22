@@ -148,7 +148,6 @@ export function DraftPicksView({
   return (
     <div className={cn("space-y-4", className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Search */}
         <div className="relative max-w-xs flex-1">
           <Search className="text-label-secondary absolute top-3 left-3 h-4 w-4" />
           <Input

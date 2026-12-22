@@ -1,5 +1,5 @@
 /**
- * Cross-process delivery for IxCards market broadcasts (PL-4).
+ * Cross-process delivery for IxCards market broadcasts.
  *
  * Auctions change in the web process (bids, buyouts) and in the cron process (completions), but
  * browsers hold their market socket on whichever process nginx routes /api/market-ws to

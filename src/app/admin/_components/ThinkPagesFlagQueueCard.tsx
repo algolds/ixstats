@@ -1,6 +1,5 @@
 "use client";
-// src/app/admin/_components/ThinkPagesFlagQueueCard.tsx
-// ThinkPages flag moderation queue (SL-10): posts users flagged, most flagged first. Dismiss keeps
+// ThinkPages flag moderation queue: posts users flagged, most flagged first. Dismiss keeps
 // the post; Remove deletes it. Either resolves every open flag on that post.
 
 import Link from "next/link";

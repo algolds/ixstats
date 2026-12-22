@@ -1,5 +1,5 @@
 /**
- * Region-scoped Continent & Terrain Patch synthesizer (Plan 474).
+ * Region-scoped Continent & Terrain Patch synthesizer.
  *
  * Pure module (runs in both the browser Web Worker for live preview and on the server for authoritative apply).
  * Uses UPG v2 (`generateWorldStaged`) constrained to a drawn ocean/land area so admins can expand active realms

@@ -121,7 +121,6 @@ export const diplomaticCulturalNpcResponsesRouter = createTRPCRouter({
             // Build observable data for personality calculation
             const observableData = buildNpcObservableData(relationships, embassies);
 
-            // Calculate NPC personality
             const npcPersonality = NPCPersonalitySystem.calculatePersonality(
               participant.countryId,
               participant.countryName,

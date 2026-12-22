@@ -88,8 +88,6 @@ function sharedVertex(
   return null;
 }
 
-// --- What a frame costs ------------------------------------------------------------------------------------------
-
 type Nested = number | Nested[];
 const copyNested = (value: Nested): Nested =>
   typeof value === "number" ? value : value.map(copyNested);
@@ -143,8 +141,6 @@ function timeDrag(start: BorderDragStart): number[] {
   }
   return times;
 }
-
-// --- Autosave after 50 drags -------------------------------------------------------------------------------------
 
 /** Fifty separate drags of the shared vertex, each from where the last left the shapes; the draft autosave stores. */
 function draftAfterDrags(

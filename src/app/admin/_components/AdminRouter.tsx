@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/AdminRouter.tsx
 // Central pushState single-page router for the admin sections (see renderContent)
 
 import React from "react";
@@ -196,8 +195,8 @@ const GovernmentComponentsPanel = dynamic(
   { loading: Loader, ssr: false }
 );
 
-// Import UserManagement directly
-import { UserManagement } from "./UserManagement";
+import { UsersPanel } from "../users/UsersPanel";
+import { UserRolesPanel } from "../user-roles/UserRolesPanel";
 
 export function AdminRouter() {
   const { activeSection, onNavigate } = useAdminNavigation();
@@ -254,9 +253,9 @@ export function AdminRouter() {
 
       // Users & Security
       case "users":
-        return <UserManagement mode="users" />;
+        return <UsersPanel />;
       case "user-roles":
-        return <UserManagement mode="roles" />;
+        return <UserRolesPanel />;
       case "membership":
         return <MembershipPanel />;
       case "logs":
@@ -300,7 +299,6 @@ export function AdminRouter() {
       case "polls":
         return <PollsPanel />;
 
-      // Default
       case "dashboard":
       default:
         return <LiveAdminDashboard onNavigate={onNavigate} />;

@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/platform/LorewardsBotSection.tsx
 
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "~/components/ui/card";
@@ -74,7 +73,6 @@ export function LorewardsBotSection() {
   });
   const [validationResult, setValidationResult] = useState<any>(null);
 
-  // Blacklist query
   const { data: blacklist, refetch: refetchBlacklist } = api.lorewards.getBlacklist.useQuery();
 
   const updateBlacklistMutation = api.lorewards.updateBlacklist.useMutation({

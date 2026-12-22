@@ -21,15 +21,6 @@ export interface HealthInput {
   currentGdpPerCapita?: number | null;
 }
 
-/** Fields read from a `bilateralTrade` row. */
-interface BilateralTradeRow {
-  country1Id: string;
-  country2Id: string;
-  exportsFrom1?: number | null;
-  exportsFrom2?: number | null;
-  tradeBalance1?: number | null;
-}
-
 /**
  * Derive a national health index (0–100) from the demographic and economic
  * fields that are normally populated for countries.
@@ -68,30 +59,4 @@ export function deriveNationalHealthScore(input: HealthInput): number {
 
   // Sparse-health fallback: still deterministic and varies with GDP/wellbeing.
   return clamp(gdpScore * 0.45 + vitalityScore * 0.3 + wellbeingScore * 0.25, 0, 100);
-}
-
-/**
- * Compute a country's net trade balance from bilateral trade rows.
- *
- * `tradeBalance1` is the surplus/deficit for `country1`; from `country2`'s
- * perspective it is the inverse. We also validate against the export values
- * when `tradeBalance1` is missing or zero.
- */
-export function deriveNetTradeBalance(
-  countryId: string,
-  bilateralTrades: BilateralTradeRow[]
-): number {
-  let balance = 0;
-
-  for (const t of bilateralTrades) {
-    if (t.country1Id === countryId) {
-      const explicit = t.tradeBalance1 ?? 0;
-      balance += explicit !== 0 ? explicit : (t.exportsFrom1 ?? 0) - (t.exportsFrom2 ?? 0);
-    } else if (t.country2Id === countryId) {
-      const explicit = t.tradeBalance1 ?? 0;
-      balance -= explicit !== 0 ? explicit : (t.exportsFrom1 ?? 0) - (t.exportsFrom2 ?? 0);
-    }
-  }
-
-  return balance;
 }

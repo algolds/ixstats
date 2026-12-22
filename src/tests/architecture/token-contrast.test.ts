@@ -37,8 +37,6 @@ const ROOT = path.resolve(__dirname, "../../..");
 const TOKENS_CSS = path.join(ROOT, "src/styles/facet/tokens.css");
 const css = fs.readFileSync(TOKENS_CSS, "utf8");
 
-// ─── Minimal CSS block parser ──────────────────────────────────────────────
-
 interface Block {
   /** Normalised preludes from outermost to innermost, e.g. ["@layer base", ":root[data-theme=\"dark\"]"]. */
   stack: string[];
@@ -119,8 +117,6 @@ function tintBlock(app: string): Block {
     : block("@layer base", `[data-app="${app}"]`);
 }
 
-// ─── WCAG contrast ─────────────────────────────────────────────────────────
-
 function luminance(hex: string): number {
   const match = /^#([0-9a-f]{6})$/i.exec(hex);
   if (!match) throw new Error(`Expected an opaque #rrggbb colour, got "${hex}"`);
@@ -149,8 +145,6 @@ function mix(a: string, b: string, weight: number): string {
 
 const AA_TEXT = 4.5;
 const AA_UI = 3;
-
-// ─── Tests ─────────────────────────────────────────────────────────────────
 
 describe("tokens: CSS matches src/lib/design/tokens.ts", () => {
   it.each(APPEARANCES)("colour roles (%s)", (appearance) => {
@@ -367,8 +361,6 @@ describe("tokens: contrast", () => {
     });
   });
 });
-
-// ─── Identity ────────────────────────────────────────────────────────────────
 
 /** The identity scalars: the `@layer base › :root` / dark blocks that declare `--primary-mono`. */
 const identity = {

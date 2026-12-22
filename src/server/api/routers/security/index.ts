@@ -7,7 +7,7 @@
  * Domains:
  *  - assessment: security assessment, derived on read (~/lib/military/threat-picture)
  *  - military:   order of battle read and military assets
- *  - force-structure: branch and unit authoring, starter force (MC-3)
+ *  - force-structure: branch and unit authoring, starter force
  *  - defense:    the defense model's levers and derived reads (realm time D2a)
  *  - stability:  internal stability (owner-only metrics)
  *  - borders:    border security and neighbor threats, derived on read

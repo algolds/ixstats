@@ -1,5 +1,4 @@
 "use client";
-// src/hooks/marketplace/useAuctionWebSocket.ts
 // React hook for real-time auction updates via WebSocket
 
 import { useEffect } from "react";

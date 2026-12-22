@@ -1,5 +1,4 @@
 export {
-  ROTATE_OFFSET_PX,
   cssToken,
   overlayFeature,
   toGeoPt,
@@ -12,6 +11,5 @@ export {
   mountOverlayChip,
   suspendDoubleClickZoom,
   isOverlayKeyBlocked,
-  type ProjectedBox,
   type OverlayChip,
 } from "../editor/hooks/overlay-primitives";

@@ -150,7 +150,6 @@ export const LeagueBrandingTab = React.memo(function LeagueBrandingTab({
         />
       </div>
 
-      {/* Cover Image */}
       <div className="space-y-2">
         <Label>Cover image</Label>
         <p className="text-label-secondary text-footnote leading-tight">

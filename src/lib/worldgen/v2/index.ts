@@ -73,12 +73,10 @@ interface RunContext {
 }
 
 function runLand(graph: WorldGraph, { params, options, report }: RunContext): void {
-  // Tectonic plates
   report("tectonics", 18, "Simulating tectonic plate boundaries & velocities...");
   generateTectonicPlates(graph, params);
   report("tectonics", 28, `${graph.plates.length} tectonic plates generated`);
 
-  // Terrain elevation
   report("terrain", 30, "Computing multi-fractal terrain elevation...");
   generateTerrain(graph, params, options.landMask);
   report("terrain", 42, "Elevation & mountain ridges calculated");
@@ -286,4 +284,4 @@ export function generateWorldStaged(
 // Re-export core types
 export type { WorldGenParams, GeneratedWorld, ProgressCallback } from "./types";
 export { MeshCache } from "./mesh";
-export { StageCache, planRestart, STAGE_FIELDS, type StageId, type StageInputs } from "./stages";
+export { StageCache, type StageId } from "./stages";

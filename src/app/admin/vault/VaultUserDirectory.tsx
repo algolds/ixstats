@@ -55,7 +55,6 @@ const vaultUserName = (user: VaultUser) => user.country?.name ?? user.handle ?? 
 export function VaultUserDirectory() {
   const notify = useNotify();
 
-  // Page state
   const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1);
   const limit = 15;

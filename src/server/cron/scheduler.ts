@@ -1,5 +1,5 @@
 /**
- * In-process, minute-granular cron scheduler (plan 330). Used only by cron-runner.mjs.
+ * In-process, minute-granular cron scheduler. Used only by cron-runner.mjs.
  *
  * Patterns are 5-field UTC cron: minute hour day-of-month month day-of-week. Each field is a
  * comma list of `*`, `n` or `a-b`, each optionally with `/step`. Cross-process single-flight is

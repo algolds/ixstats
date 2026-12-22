@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/OnomaRouter.tsx
 // Onoma Lab — Unified Workspace & Master Single-Page Router (Product Model: CREATE · STUDIO · EXPLORE)
 
 import React from "react";

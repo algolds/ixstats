@@ -39,7 +39,6 @@ export const diplomaticCulturalLifecycleManagementRouter = createTRPCRouter({
         });
       }
 
-      // Update exchange
       const updated = await ctx.db.culturalExchange.update({
         where: { id: input.exchangeId },
         data: {

@@ -143,7 +143,7 @@ export function SignOutButton(props: React.ComponentProps<typeof ClerkSignOutBut
   return <ClerkSignOutButton {...props} />;
 }
 
-export function SignUpButton(props: React.ComponentProps<typeof ClerkSignUpButton>) {
+function SignUpButton(props: React.ComponentProps<typeof ClerkSignUpButton>) {
   assertClerkConfigured("SignUpButton");
   return <ClerkSignUpButton {...props} />;
 }

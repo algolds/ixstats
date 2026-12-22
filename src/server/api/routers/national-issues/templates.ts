@@ -29,8 +29,6 @@ function assertValidTrigger(triggerConditions: string): void {
   }
 }
 
-// ==================== ZOD SCHEMAS ====================
-
 const TemplateCreateSchema = z.object({
   slug: z.string().min(1).max(100),
   title: z.string().min(1).max(300),
@@ -69,8 +67,6 @@ const TemplateUpdateSchema = TemplateCreateSchema.partial().extend({
 });
 
 export const nationalIssuesTemplatesRouter = createTRPCRouter({
-  // ==================== ADMIN ENDPOINTS ====================
-
   /**
    * Get all templates with filtering.
    */

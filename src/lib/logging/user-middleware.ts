@@ -387,7 +387,6 @@ export const userLoggingMiddleware = {
     logLevel: "ALL",
   }),
 
-  // Middleware with performance logging
   withPerformance: createUserLoggingMiddleware({
     logLevel: "ALL",
     logPerformance: true,

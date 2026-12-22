@@ -46,7 +46,6 @@ export function CountryAdminPanel() {
     error?: string;
   } | null>(null);
 
-  // Mutation for updating country
   const updateMutation = api.countries.adminUpdate.useMutation();
 
   // Prepare country list
@@ -125,7 +124,6 @@ export function CountryAdminPanel() {
     }
   };
 
-  // Loading state
   if (isLoading) {
     return (
       <Card className="flex flex-col gap-6 p-8 py-6">

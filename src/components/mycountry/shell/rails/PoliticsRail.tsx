@@ -178,7 +178,6 @@ export function PoliticsRail({ countryId }: { countryId: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Political snapshot KPIs */}
       <RailCard title="Political snapshot" icon={Landmark}>
         <DomainKpiGrid items={kpis} />
       </RailCard>

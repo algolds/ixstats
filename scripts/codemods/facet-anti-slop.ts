@@ -1,5 +1,5 @@
 /**
- * Facet anti-slop codemod (plan 346). Idempotent; run with:
+ * Facet anti-slop codemod. Idempotent; run with:
  *   bun scripts/codemods/facet-anti-slop.ts <pass> [--dry]
  *
  * Passes:

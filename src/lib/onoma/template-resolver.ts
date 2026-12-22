@@ -1,4 +1,3 @@
-// src/lib/onoma/template-resolver.ts
 // Shared template pattern tag resolver and randomized element selectors for Onoma generators
 
 import { MarkovChain } from "./markov-chain";

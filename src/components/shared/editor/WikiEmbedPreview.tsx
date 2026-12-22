@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/WikiEmbedPreview.tsx
 // The composer wiki dialog's live preview of an embed card: the article's intro and its images to pick from.
 
 import { Eye } from "iconoir-react";

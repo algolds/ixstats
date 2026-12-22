@@ -293,21 +293,18 @@ export function SearchView({
                       )}
                     </div>
 
-                    {/* Arrow */}
                     <NavArrowRight className="text-label-tertiary group-hover:text-label-secondary h-4 w-4 shrink-0 transition-colors" />
                   </button>
                 );
               })}
             </div>
           ) : isSearchPending ? (
-            /* ── Still searching / loading filter list ─────────────── */
             <div className="space-y-1" aria-busy="true">
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
             </div>
           ) : hasDebouncedQuery ? (
-            /* ── No results ─────────────────────────────────────────── */
             <HaloEmpty
               icon={<Search />}
               title={`Nothing found for "${debouncedSearchQuery}"${searchFilter !== "all" ? ` in ${searchFilter}.` : ""}`}
@@ -325,7 +322,6 @@ export function SearchView({
               }
             />
           ) : (
-            /* ── Empty state (when a filter catalog has no items) ──── */
             <HaloEmpty
               title={`Type to search ${searchFilter === "all" ? "realms, countries, wiki, and commands" : searchFilter}`}
             />

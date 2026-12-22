@@ -1,5 +1,3 @@
-// src/lib/cards/hub/players.ts
-
 /**
  * A player as the card hub may name them: their name by the identity rule ("@handle", else their nation; null reads "a
  * player"), and whether their passport shows Vault cards.

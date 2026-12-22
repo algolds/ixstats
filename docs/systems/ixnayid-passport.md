@@ -76,7 +76,7 @@ The back face also saves:
 
 ## Wiki identity
 
-The passport account is the only IxWiki and WikiOS identity ([design](../history/specs/2026-10-23-ixnayid-identity-and-lorewards-design.md), plan A). An old IxWiki (classic MediaWiki) user name reaches an account only through a **name claim** an administrator approved. The old IxWiki link is gone: the user-page token for IxWiki, IxWiki `WikiAccountLink` rows, `User.wikiUsername`, `wikiUserId` and `lastWikiSync`, the `showWikiAttribution` privacy switch, the static MediaWiki reconciliation matrix and `wiki-mappings.ts`. IIWiki and AltHistory linking stays, as [sister wikis](#sister-wikis).
+The passport account is the only IxWiki and WikiOS identity (design, plan A). An old IxWiki (classic MediaWiki) user name reaches an account only through a **name claim** an administrator approved. The old IxWiki link is gone: the user-page token for IxWiki, IxWiki `WikiAccountLink` rows, `User.wikiUsername`, `wikiUserId` and `lastWikiSync`, the `showWikiAttribution` privacy switch, the static MediaWiki reconciliation matrix and `wiki-mappings.ts`. IIWiki and AltHistory linking stays, as [sister wikis](#sister-wikis).
 
 ### Name claims
 
@@ -176,7 +176,7 @@ Settings, IxnayID & passport, Linked accounts, **Sister wikis** keeps IIWiki and
 
 ## Deploy runbooks (history)
 
-The IxnayID identity and Lorewards deploy runbooks ran on production on 2026-10-26/27 for release 1.5; they are in [ixnayid-lorewards-runbooks-1.5.md](../history/operations/ixnayid-lorewards-runbooks-1.5.md).
+The IxnayID identity and Lorewards deploy runbooks ran on production on 2026-10-26/27 for release 1.5; they are in ixnayid-lorewards-runbooks-1.5.md.
 
 ## Lorewards known limits
 

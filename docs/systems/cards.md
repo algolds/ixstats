@@ -128,7 +128,7 @@ A category's support is its signals combined, 1 − ∏(1 − strength). The hig
 - **Realm founders** set it in Manage → Cards → Card categories.
 - **Players** suggest one.
 
-The backfill never overwrites a person's category: its `UPDATE` matches only rows whose `categorySource` is null or `CLASSIFIER`, so an admin who saves between the run's read and its write keeps their choice. A category an admin set before this phase has no source (null), so the backfill reads it as unclassified: protect it first ([the runbook](../history/operations/cards-refresh-runbooks-1.5.md#card-categories-deploy-runbook-owner), step 6).
+The backfill never overwrites a person's category: its `UPDATE` matches only rows whose `categorySource` is null or `CLASSIFIER`, so an admin who saves between the run's read and its write keeps their choice. A category an admin set before this phase has no source (null), so the backfill reads it as unclassified: protect it first (the runbook, step 6).
 
 **Retired cards** never appear in the review queue, the realm founders' page or the Suggest button.
 
@@ -177,7 +177,7 @@ A wiki that stops answering (HTTP 403 or 429, a Cloudflare page, or a continuati
 
 - **On the front:** full-bleed art (NationStates art through `/api/proxy-ns-image`), muted on a card the viewer has not collected, with the title and the realm crest on a scrim at the bottom; the rarity as the edge colour and a gem; the finish as a sheen; a season chip for NS and Nation cards; an uncollected card's collector number; "Retired" on a retired card; and, at size L only, the copy's level and serial. A card with no art shows its realm crest on the rarity tint (the NationStates crest is its logo), greyed when it is not collected.
 - **Never on the front:** stats, an excerpt, a country, a value, a category seal, glows, hover pulses or hover stats.
-- **Colours:** one rarity palette, the `--color-rarity-*` tokens in `src/styles/facet/tokens.css` (mirrored as `CARD_RARITY_HEX` in `src/lib/design/tokens.ts`). `src/styles/card-art.css` reads `data-card-rarity` for the edge, gem and tint (in the light theme the edge and gem paint is darkened so every rarity reaches 3:1), `data-card-finish` for the Foil, Holo and Serialised sheen, and `data-card-face` on the face's root. No other file names a rarity colour (`src/tests/architecture/cards-face-hub-removals.test.ts`, `facet-guards.test.ts`).
+- **Colours:** one rarity palette, the `--color-rarity-*` tokens in `src/styles/facet/tokens.css` (mirrored as `CARD_RARITY_HEX` in `src/lib/design/tokens.ts`). `src/styles/card-art.css` reads `data-card-rarity` for the edge, gem and tint (in the light theme the edge and gem paint is darkened so every rarity reaches 3:1), `data-card-finish` for the Foil, Holo and Serialised sheen, and `data-card-face` on the face's root. No other file names a rarity colour (`facet-guards.test.ts`).
 - **Accessible name:** title, rarity, finish and realm, plus the season for NS and Nation cards, "not collected" for a card the viewer holds no copy of and "retired" for a retired card (`cardFaceLabel`, `src/lib/cards/face/accessible-name.ts`). A face is a button (`onOpen`, pressed in select mode), a link (`href`) or a picture (`role="img"`).
 - **Motion:** grids are still; the sheen drifts only while a pointer rests on a card, and never under Reduce Motion, reduced transparency or more contrast. The 3D tilt and the holo highlight (`.card-holo`) appear only in the sheet's large card (`CardFlip`) and on the Rare and rarer cards of the pack reveal's summary, which reuse the same tilt and holo. Under Reduce Motion there is no tilt and no holo, and the two sides cross-fade.
 - **Turning over:** only a copy the viewer holds has a back. The sheet's large card turns over when tapped or clicked, or on Space or F, with a turn-over icon in its top-right corner as the hint; the card is a labelled group ("The card. Press Space or F to turn it over.") and a status line says which side shows. A card the viewer holds no copy of has no icon, does not turn, and is labelled only "The card".
@@ -262,7 +262,7 @@ The Store reads `?view=packs`, `my-packs`, `cosmetics` or `upgrades` (Packs by d
 
 The proxy answers one more old Vault address the same way, from a sibling table of pages that moved section (`movedPageRedirectFor`, `src/lib/navigation/moved-pages.ts`): the Vault's old Exchange page goes to `/labs/exchange` with a 308, keeping the query.
 
-A redirect thrown by a page would stream as a 200 under the Vault's loading boundary (`src/app/vault/loading.tsx`), so the proxy answers every old address, and no page may come back at one: `src/tests/architecture/card-hub-old-urls.test.ts` fails on a page or route handler at an old address, and on an old address anywhere in `src`, `docs/systems`, `public` or the README outside the two redirect tables. Browsers cache a 308, so an old address can never be reused for something else.
+A redirect thrown by a page would stream as a 200 under the Vault's loading boundary (`src/app/vault/loading.tsx`), so the proxy answers every old address, and no page may come back at one. Browsers cache a 308, so an old address can never be reused for something else.
 
 ### Naming players
 
@@ -438,7 +438,7 @@ Outside the tabs:
 - The `MYTHIC` and `DIVINE` rarities, and the legacy type strings.
 - `User.totalCards`, `deckValue`, `collectorLevel` and `collectorXp`: deck value is computed live from `loadCopyValues` (`src/lib/cards/copy-value.ts`).
 - The dead `CardTrade`, `NSImport`, `SyncCheckpoint`, `CardPackOpening`, `CardTradeOffer` and `CardBid` tables.
-- Phase 3 (the face and hub; `src/tests/architecture/cards-face-hub-removals.test.ts` and `card-hub-old-urls.test.ts` pin these):
+- Phase 3 (the face and hub):
   - the old card pages: inventory, crafting, collections and each collection's page, the public collection gallery, the lore gallery, the lore generator, the NationStates library, the NS deck viewer and its nation pages, market, marketplace, trading and packs; each [redirects](#the-hub);
   - the old renderers and covers (`CardDisplay`, `CardBack`, `Card3DViewer`, `CardDetailsModal` and its tabs, `CardHolographicCover`, `LoreCardHolographicCover`, `HolographicOverlay`, `RarityBadge`, `CometCard`, the category icons) and the old palettes (`rarity-materials.ts`, `RARITY_COLORS`, `getRarityTheme` and their kin, `card-metadata-resolver.ts`): a card with no art shows its realm crest on the rarity tint;
   - the four-stage pack cinematic (`PackOpeningSequence`, its stages, `GlassSplashEffect`, `pack-opening-service.ts`) and its Keep and List actions;
@@ -447,7 +447,7 @@ Outside the tabs:
   - the `CollectionLike` and `CollectionComment` tables;
   - the service worker and web manifest no page registered or linked (`public/sw.js`, `public/manifest.json`, and `public/offline.html`, which only the worker read), with their `next.config.js` header rules; and the Vault's Exchange page, now a [proxy redirect](#the-hub);
   - the Settings NationStates card list (Settings → NationStates cards keeps the import link, the last import and the takedown) and the Settings daily claim (Settings opens the daily reward).
-- Phase 4 (the economy; `src/tests/architecture/cards-economy-removals.test.ts` pins these):
+- Phase 4 (the economy):
   - the old trade screens and helpers (`TradeOfferModal`, `TradeNegotiation`, `src/lib/cards/ownership-card.ts`, `trading/social.ts`) and the procedures `cards.getMyCards`, `cards.getUserCards`, `cardMarket.getActiveAuctions`, `cardMarket.getCardTransferHistory` and `trading.searchTradingPartners`;
   - the old value cron (`src/lib/lorewards/card-value-cron.ts`, `getCardMarketValue`, `recomputeAllCardValues`) and every sale's write of `Card.marketValue`;
   - the royalty's earliest-puller fallback, the separate counter-offer row (`TradeOffer.counterOfferFromId` and the `COUNTERED` status), the wishlist's `targetPrice` and its auction alert, the 30- and 60-minute auctions, the rule that signed copies cannot be traded, and a pack's fallback to another rarity.
@@ -456,7 +456,7 @@ Outside the tabs:
 
 ## Deploy runbook notes
 
-The full Phase 1 production runbook lives in the Phase 1 plan, and Phase 2's, Phase 3's, Phase 4's and the card categories' ran on production for release 1.5 and are in [the history runbooks](../history/operations/cards-refresh-runbooks-1.5.md) ([Phase 2](../history/operations/cards-refresh-runbooks-1.5.md#phase-2-deploy-runbook-owner), [Phase 3](../history/operations/cards-refresh-runbooks-1.5.md#phase-3-deploy-runbook-owner), [Phase 4](../history/operations/cards-refresh-runbooks-1.5.md#phase-4-deploy-runbook-owner), [card categories](../history/operations/cards-refresh-runbooks-1.5.md#card-categories-deploy-runbook-owner)); three Phase 1 points to keep in mind:
+The full Phase 1 production runbook lives in the Phase 1 plan, and Phase 2's, Phase 3's, Phase 4's and the card categories' ran on production for release 1.5 and are in the history runbooks (Phase 2, Phase 3, Phase 4, card categories); three Phase 1 points to keep in mind:
 
 - **Stop the app first.** Run `pm2 stop` for the app server and the PM2 processes (`ixstats-cron`, `ixstats-ws`, `ixstats-ixtwitter`) before the deploy. `scripts/deploy-production.sh` runs the backfill and the constraint SQL before the build, so no old code may run between the destructive SQL and the new build.
 - **Resolve copies held as `quantity > 1` before the deploy.** The constraint SQL drops `CardOwnership.quantity`, so it refuses while any copy holds more than one, and the backfill dry run reports the count as `multiQuantityCopies` and fails (exit 1) while it is above 0. Read it in the production dry run (`SELECT id, "cardId", "ownerId", quantity FROM "CardOwnership" WHERE quantity > 1`) and settle each row by hand; nothing splits them automatically.

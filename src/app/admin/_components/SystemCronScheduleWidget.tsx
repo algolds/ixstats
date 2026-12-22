@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/SystemCronScheduleWidget.tsx
 // Visualizes and diagnoses the system cron jobs / background tasks
 
 import React, { useState } from "react";

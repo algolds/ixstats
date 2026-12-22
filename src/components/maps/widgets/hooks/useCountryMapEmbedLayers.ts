@@ -43,7 +43,7 @@ export function useCountryMapEmbedLayers({
       // effect's cleanup removes it whether or not it has loaded.
       const map = new maplibregl.Map({
         container: state.containerRef.current,
-        style: buildBaseStyle("standard", "mercator") as any,
+        style: buildBaseStyle("mercator") as any,
         center: initialCenter,
         zoom: 3,
         attributionControl: false,

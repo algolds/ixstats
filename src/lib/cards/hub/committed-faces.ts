@@ -1,4 +1,3 @@
-// src/lib/cards/hub/committed-faces.ts
 import type { PrismaClient } from "@prisma/client";
 import type { CardFaceData } from "~/lib/cards/face/types";
 import { ownedFaces } from "./faces";

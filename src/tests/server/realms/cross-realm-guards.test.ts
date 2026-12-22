@@ -20,9 +20,6 @@ jest.mock("~/lib/diplomacy/news-generator", () => ({
 jest.mock("~/lib/activity", () => ({
   ActivityHooks: { Diplomatic: { onEmbassyEstablished: jest.fn().mockResolvedValue(undefined) } },
 }));
-jest.mock("~/lib/diplomacy/choice-tracker", () => ({
-  DiplomaticChoiceTracker: { recordChoice: jest.fn().mockResolvedValue(undefined) },
-}));
 
 import { describe, it, expect, beforeEach } from "@jest/globals";
 import { createCallerFactory } from "~/server/api/trpc";

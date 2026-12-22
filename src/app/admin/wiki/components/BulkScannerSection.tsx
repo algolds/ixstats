@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wiki/components/BulkScannerSection.tsx
 // Bulk heuristic scanner for automated wiki page linking.
 
 import { useState, useMemo, useCallback } from "react";

@@ -80,7 +80,6 @@ export const pollsManagementRouter = createTRPCRouter({
             priority: "medium",
           });
         } else {
-          // Global poll notification
           await notificationAPI.notifyGlobal({
             title: `🗳️ New Poll: ${poll.question}`,
             message: poll.description || "A new platform-wide poll is open. Cast your vote!",

@@ -27,7 +27,6 @@ import {
   submitDecision,
 } from "~/lib/exchange/decisions";
 import { declareDividend, listDividends } from "~/lib/exchange/dividends";
-import { listShareMarket } from "~/lib/exchange/queries";
 import {
   buySectorUnits,
   getSectorMarket,
@@ -36,10 +35,8 @@ import {
 } from "~/lib/exchange/sectors";
 import {
   MAX_SHARES_ISSUED,
-  buyShares,
   cancelBuyOrder,
   cancelListing,
-  getOrderBook,
   issueShares,
   listShares,
   placeBuyOrder,
@@ -55,20 +52,6 @@ const shares = z.number().int().min(1).max(MAX_SHARES_ISSUED);
 const price = z.number().min(0.01).max(1_000_000).multipleOf(0.01);
 
 export const exchangeMarketsRouter = createTRPCRouter({
-  /** Open share listings in a realm, cheapest first. */
-  getShareMarket: protectedProcedure
-    .input(z.object({ realmId: id.optional() }).optional())
-    .query(({ ctx, input }) =>
-      guard("load the share market", () =>
-        listShareMarket(ctx.db, ctx.user.id, input?.realmId ?? DEFAULT_REALM_ID)
-      )
-    ),
-
-  /** Aggregated bid/ask depth and last traded price for a company. */
-  getOrderBook: protectedProcedure.input(z.object({ companyId: id })).query(({ ctx, input }) =>
-    guard("load the order book", () => getOrderBook(ctx.db, input.companyId))
-  ),
-
   setShareTrading: rateLimitedMutationProcedure
     .input(z.object({ companyId: id, open: z.boolean() }))
     .mutation(({ ctx, input }) =>
@@ -102,12 +85,6 @@ export const exchangeMarketsRouter = createTRPCRouter({
       guard("cancel the listing", () =>
         cancelListing(ctx.db, { userId: ctx.user.id, listingId: input.listingId })
       )
-    ),
-
-  buyShares: rateLimitedMutationProcedure
-    .input(z.object({ listingId: id, shares, requestId }))
-    .mutation(({ ctx, input }) =>
-      guard("buy shares", () => buyShares(ctx.db, { userId: ctx.user.id, ...input }))
     ),
 
   placeBuyOrder: rateLimitedMutationProcedure

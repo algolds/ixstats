@@ -1,4 +1,3 @@
-// src/lib/cards/card-notify.ts
 /**
  * Card notices (in-app, spec §2.3 Notifications), sent after the money has moved. A player can mute one card: no
  * notices about it reach them. Pack events have their own category. Both categories follow the recipient's

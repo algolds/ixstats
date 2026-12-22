@@ -1,4 +1,3 @@
-// src/server/api/routers/onoma/marketplace.ts
 // Onoma — Conlang Marketplace sub-router
 
 import { z } from "zod";
@@ -219,7 +218,6 @@ export const onomaMarketplaceRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.user.id;
 
-      // Upsert review
       await ctx.db.languagePackReview.upsert({
         where: {
           packId_userId: {
@@ -259,7 +257,7 @@ export const onomaMarketplaceRouter = createTRPCRouter({
       return { ratingAvg: avg, ratingCount: reviews.length };
     }),
 
-  /** The caller's own language packs, any visibility, newest first (SL-18). */
+  /** The caller's own language packs, any visibility, newest first. */
   myPacks: protectedProcedure.query(async ({ ctx }) => {
     const packs = await ctx.db.languagePack.findMany({
       where: { userId: ctx.user.id },
@@ -276,7 +274,7 @@ export const onomaMarketplaceRouter = createTRPCRouter({
   }),
 
   /**
-   * Start a draft pack from dictionaries the caller picked from their name bank (SL-18). The
+   * Start a draft pack from dictionaries the caller picked from their name bank. The
    * pack stays a draft until `publishPack`.
    */
   createPack: rateLimitedMutationProcedure
@@ -317,7 +315,7 @@ export const onomaMarketplaceRouter = createTRPCRouter({
     }),
 
   /**
-   * Publish one of the caller's packs (SL-18): "public" lists it in the marketplace, "unlisted"
+   * Publish one of the caller's packs: "public" lists it in the marketplace, "unlisted"
    * shares it by id only. Refused with the reasons when `packPublishProblems` finds any.
    */
   publishPack: rateLimitedMutationProcedure

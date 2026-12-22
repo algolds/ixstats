@@ -1,4 +1,3 @@
-// src/lib/cards/face/types.ts
 import type { CardFinish, CardRarity, CardType } from "@prisma/client";
 
 export type { CardFinish, CardRarity, CardType };

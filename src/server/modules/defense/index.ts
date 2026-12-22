@@ -3,15 +3,9 @@
  * Routers stay thin and call these.
  */
 export {
-  syncDefense,
-  ensureStarterForce,
-  nationalCombatPower,
-  assetTypeForCategory,
-  withTx,
-  type DefenseDb,
+  syncDefense
 } from "./defense.sync";
 export type { DefenseSnapshot } from "./defense.sync";
-export { loadEconomy, loadDefenseBudget, realmMedianGdpPerCapita, frontierYearAt } from "./defense.economy";
 export {
   setDefenseShares,
   setManpowerModel,
@@ -25,12 +19,11 @@ export {
   orderProcurement,
   cancelProcurementOrder,
   listProcurementOrders,
-  MAX_OPEN_ORDERS,
   MAX_ORDER_QUANTITY,
 } from "./defense.procurement";
 export { mobiliseReserves, demobiliseReserves } from "./defense.mobilisation";
-export { applyOperationReadiness, type OperationReadinessChange } from "./defense.operations";
-export { defenseOverview, publicDefenseOverview, branchDetail, type DefenseOverview } from "./defense.views";
+export { applyOperationReadiness } from "./defense.operations";
+export { defenseOverview, publicDefenseOverview, branchDetail } from "./defense.views";
 export { threatPictureFor } from "./defense.threat-picture";
 export { previewStarterForce, createEmptyBranch, deleteBranch, seedStarterBranches } from "./defense.starter";
 export { scrapAsset } from "./defense.assets";

@@ -72,11 +72,6 @@ export function withRenderSlot<T>(task: () => Promise<T>): Promise<T> {
   return renderLimiter.run(task);
 }
 
-/** Acquires a render slot for streaming responses; caller must invoke the returned release fn when done/cancelled. */
-export function acquireRenderSlot(): Promise<() => void> {
-  return renderLimiter.acquire();
-}
-
 /** Acquires an export stream slot isolated from image/PDF renders. */
 export function acquireExportSlot(): Promise<() => void> {
   return exportLimiter.acquire();

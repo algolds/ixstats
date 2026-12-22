@@ -26,30 +26,6 @@ export interface EmbedLayerOptions {
   onFeatureClick?: (feature: { kind: "city" | "subdivision"; id: string }) => void;
 }
 
-const EMBED_LAYER_IDS = [
-  "world-political-fill",
-  "world-political-stroke",
-  "neighbor-labels",
-  "highlighted-countries-fill",
-  "highlighted-countries-stroke",
-  "highlighted-labels",
-  "subdivision-fill",
-  "subdivision-stroke",
-  "country-fill",
-  "country-stroke",
-  "capital-star",
-  "city-circles",
-  "city-labels",
-];
-
-const EMBED_SOURCE_IDS = [
-  "source-world-political",
-  "source-highlighted-countries",
-  "source-subdivisions",
-  "source-country",
-  "source-cities",
-];
-
 const WORLD_MAP_LAYERS = [
   "fill-background",
   "fill-altitudes",
@@ -70,11 +46,6 @@ function hideWorldLayers(map: MapLibreMap) {
   for (const id of WORLD_MAP_LAYERS) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   }
-}
-
-function removeEmbedLayers(map: MapLibreMap) {
-  for (const id of EMBED_LAYER_IDS) if (map.getLayer(id)) map.removeLayer(id);
-  for (const id of EMBED_SOURCE_IDS) if (map.getSource(id)) map.removeSource(id);
 }
 
 /** A source's features, in Plate Carrée as the flat embed draws them (flat-projection.ts). */
@@ -482,7 +453,6 @@ export function fitEmbedToCountry(
 /** Draw the embed's own layers onto a freshly loaded map and wire up its interactions. */
 export function populateEmbedMap(map: MapLibreMap, o: EmbedLayerOptions): (() => void) | undefined {
   hideWorldLayers(map);
-  removeEmbedLayers(map);
 
   addWorldPolitical(map, o);
   addSubdivisions(map, o);

@@ -9,7 +9,7 @@ The repository consolidates production deployment tooling behind a single canoni
 - **Canonical Deployment Script**: [`scripts/deploy-production.sh`](../deploy-production.sh)
 - **Local Trigger / Remote Deploy**: [`scripts/deploy-local.sh`](../deploy-local.sh)
 - **Production Start Command**: `bun run start:prod` (invokes the root `start-production.sh` → `next start` on `${PORT:-3550}`)
-- **Release procedure**: the [release guide](../../docs/operations/release-guide.md), Part A; 1.5's one-off steps are history in [release-1.5-lobster-crosby.md](../../docs/history/operations/release-1.5-lobster-crosby.md)
+- **Release procedure**: the [release guide](../../docs/operations/release-guide.md), Part A; 1.5's one-off steps are history in release-1.5-lobster-crosby.md
 - **Schema step before the SQL**: [`apply-additive-schema.ts`](apply-additive-schema.ts) (`bun scripts/deployment/apply-additive-schema.ts`, dry run; `--apply` in the deploy) applies only the purely additive part of the difference between the database and `prisma/schema`; the classifier is [`additive-schema.ts`](additive-schema.ts)
 
 ## Operator Decisions & Decisions Record (2026-08-20)

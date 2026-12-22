@@ -185,7 +185,6 @@ export function ChangelogFeed({ releases }: { releases: Release[] }) {
                 </div>
               </div>
 
-              {/* Release Items Grid */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {release.items.map((item) => {
                   const catMeta = CATEGORY_META[item.category];

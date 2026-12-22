@@ -261,7 +261,6 @@ export default function SetupPage() {
   return (
     <>
       <SignedIn>
-        {/* Intro Disclosure Component */}
         <IntroDisclosure
           steps={setupIntroSteps}
           open={showIntro}
@@ -277,7 +276,6 @@ export default function SetupPage() {
           <div className="bg-background relative min-h-screen">
             <div className="relative z-10 mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
               <AnimatePresence mode="wait">
-                {/* Welcome Step */}
                 {currentStep === "welcome" && (
                   <motion.div
                     key="welcome"
@@ -309,7 +307,7 @@ export default function SetupPage() {
                       >
                         <div className="mb-6 flex items-center gap-5">
                           <div className="bg-tint-fill rounded-card shrink-0 p-4">
-                            <MyCountryLogo size="lg" variant="icon-only" animated={true} />
+                            <MyCountryLogo size="lg" animated={true} />
                           </div>
                           <div className="space-y-2">
                             <h2 className="text-title-1 text-label">Create a new country</h2>
@@ -627,7 +625,6 @@ export default function SetupPage() {
                   </motion.div>
                 )}
 
-                {/* Complete Step */}
                 {currentStep === "complete" && (
                   <motion.div
                     key="complete"

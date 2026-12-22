@@ -1,4 +1,3 @@
-// src/lib/onoma/sound-shifts.ts
 // Onoma — Historical Sound Change & Language Evolution Engine
 
 export interface SoundShiftRule {

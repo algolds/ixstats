@@ -307,7 +307,6 @@ export function useWikiNarrator(articleRef: React.RefObject<HTMLDivElement | nul
     }
   }, []);
 
-  // Highlight block
   const highlightBlock = useCallback(
     (el: HTMLElement) => {
       clearHighlight();

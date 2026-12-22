@@ -325,11 +325,6 @@ const OWNER_ONLY: Array<[string, Call, (db: Db) => jest.Mock]> = [
     (db) => db.nationalIssue.findUnique,
   ],
   [
-    "nationalIssues.markViewed",
-    (ctx) => issues(ctx).markViewed({ id: ISSUE.id }),
-    (db) => db.nationalIssue.update,
-  ],
-  [
     "nationalIssues.getPendingCount",
     (ctx) => issues(ctx).getPendingCount({ countryId: COUNTRY }),
     (db) => db.nationalIssue.count,

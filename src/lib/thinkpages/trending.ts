@@ -8,7 +8,7 @@
  * and each user counts at most once per kind per post (so one person cannot reply a post into
  * trending).
  *
- * Views (SL-8) are distinct signed-in viewers per post per UTC day (./post-views.ts, author
+ * Views are distinct signed-in viewers per post per UTC day (./post-views.ts, author
  * excluded). Each day's views arrive as one "view" event carrying a `count`, timed at midday
  * of that day, and weigh `weights.view` per viewer.
  */

@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/studio/StudioWorkshop.tsx
 // Onoma Custom Studio Workshop View
 
 import {
@@ -179,7 +178,7 @@ export function StudioWorkshop({ state }: StudioWorkshopProps) {
                 Parameters
               </h3>
 
-              <PatternDepthControl value={order} onChange={setOrder} variant="inspector" />
+              <PatternDepthControl value={order} onChange={setOrder} />
 
               <LengthFields ctx={ctx} />
 

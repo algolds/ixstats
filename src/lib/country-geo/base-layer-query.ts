@@ -167,7 +167,6 @@ export async function getTerrainForArea(
       percentArea: totalArea > 0 ? (Number(r.intersectArea) / totalArea) * 100 : 0,
     }));
 
-    // Get dominant climate
     let dominantClimate: string | null = null;
     try {
       const climateResults = await db.$queryRawUnsafe<

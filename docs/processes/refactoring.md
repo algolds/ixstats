@@ -691,7 +691,7 @@ Each phase should be a separate commit, making it easy to review and roll back i
 
 ## Code Examples
 
-> Illustrative only: the tax-builder files named below do not exist; the real tax router is `api.taxSystem.*` (`getByCountryId`, `create`, `update`, `checkConflicts`).
+> Illustrative only: the tax-builder files named below do not exist; the real tax router is `api.taxSystem.*` (`getByCountryId`, `create`, `update`).
 
 ### Before Refactoring (Anti-pattern)
 ```typescript
@@ -1021,4 +1021,3 @@ The guard is wired to `bun run audit:arch` and has a partner `bun run audit:arch
 - **`scripts/audit/audit-arch.ts`** — the architecture guard
 - **`scripts/split-router-template.ts`** — the canonical splitter (read its 100-line header comment)
 - **[`docs/architecture/ts-graph-isolation.md`](../architecture/ts-graph-isolation.md)** — the broader TypeScript graph isolation context
-- **[`docs/history/audits/AUDIT_2026-06-13.md`](../history/audits/AUDIT_2026-06-13.md)** — the audit that produced this work

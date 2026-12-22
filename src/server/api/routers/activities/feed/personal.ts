@@ -167,7 +167,7 @@ export const activitiesFeedPersonalRouter = createTRPCRouter({
           followingCount = followedIds.length + followedAccountIds.length;
         }
 
-        // The viewer's muted words apply on top of the shared (cached) merge (SL-4).
+        // The viewer's muted words apply on top of the shared (cached) merge.
         combinedActivities = dropMutedItems(
           combinedActivities,
           await mutedKeywords(ctx.db, ctx.auth.userId)

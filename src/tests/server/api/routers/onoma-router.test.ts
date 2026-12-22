@@ -3,7 +3,7 @@
  * Onoma router guards (and the public usage counters audited with them, PL-3): Kokoro is reached only by a
  * signed-in caller, the usage counters take only signed-in callers and are rate-limited, the Kokoro API key never leaves the server and a blank
  * field never erases it; another user's language pack is missing to you and never forked, and an invalid pack is
- * not published (SL-18).
+ * not published.
  *
  * Folds: src/tests/server/api/routers/onoma-kokoro-anonymous-access.test.ts,
  * src/tests/server/api/routers/onoma-kokoro-api-key.test.ts,
@@ -14,8 +14,6 @@ jest.mock("~/server/db", () => ({ db: {} }));
 import { createCallerFactory } from "~/server/api/trpc";
 import { onomaSpeechRouter } from "~/server/api/routers/onoma/speech";
 import { onomaMarketplaceRouter } from "~/server/api/routers/onoma/marketplace";
-import { economicArchetypesPublicRouter } from "~/server/api/routers/economicArchetypes/public";
-import { rateLimiter } from "~/lib/cache";
 import { createMockRouterContext } from "~/tests/helpers/router-context";
 import { createMockPrisma, type MockPrismaProxy } from "~/tests/helpers/mock-db";
 
@@ -115,36 +113,6 @@ describe("refused without effect", () => {
         return { call, effects: [fetchSpy] };
       },
       error: { message: expect.stringMatching(/Authentication required/) },
-    },
-    {
-      name: "a usage counter bumped anonymously",
-      refusal: () => {
-        jest.spyOn(console, "warn").mockImplementation(() => {});
-        const db = createMockPrisma();
-        const call = createCallerFactory(economicArchetypesPublicRouter)(
-          anonymous(db)
-        ).incrementArchetypeUsage({ archetypeId: "a1" });
-        return { call, effects: [db.economicArchetype.updateMany] };
-      },
-      error: { message: expect.stringMatching(/Authentication required/) },
-    },
-    {
-      name: "a usage counter bumped past its rate limit",
-      refusal: () => {
-        jest.spyOn(rateLimiter, "isEnabled").mockReturnValue(true);
-        jest.spyOn(rateLimiter, "check").mockResolvedValue({
-          success: false,
-          remaining: 0,
-          resetAt: new Date(Date.now() + 60_000),
-        } as never);
-        jest.spyOn(console, "warn").mockImplementation(() => {});
-        const db = createMockPrisma();
-        const call = createCallerFactory(economicArchetypesPublicRouter)(
-          packOwner(db)
-        ).incrementArchetypeUsage({ archetypeId: "a1" });
-        return { call, effects: [db.economicArchetype.updateMany] };
-      },
-      error: { message: expect.stringMatching(/Too many requests/) },
     },
     {
       name: "publishing someone else's pack (it is missing to you)",

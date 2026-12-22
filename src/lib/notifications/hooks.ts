@@ -309,7 +309,6 @@ async function onThinktankActivity(params: {
     metadata,
   } = params;
 
-  // Helper function to create notification for a user
   const createNotificationForUser = async (userId: string, customMessage?: string) => {
     const actorName = actorUserName || "Someone";
 
@@ -509,7 +508,6 @@ async function onVitalityScoreChange(params: {
   }
 }
 
-// Export all hooks
 export const notificationHooks = {
   onThinkPageActivity,
   onDiplomaticEvent,

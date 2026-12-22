@@ -120,7 +120,6 @@ export async function spawnResistanceForIntent({
 
     // Dedupe: an open issue for this intent+template already exists.
     if (linkedOpen) continue;
-    // Max active per country for this template.
     if (active >= template.maxActivePerCountry) continue;
     // Cooldown: this template already spawned for this country recently.
     if (recent) continue;

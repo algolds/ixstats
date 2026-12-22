@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/ExploreSection.tsx
 // Onoma Lab — EXPLORE Pillar (Language Analysis & Understanding Environment — Pure Reference)
 // Features: Acoustics & IPA (with Profile Diff), Grammar & Roots, Writing Systems, Community Packs
 

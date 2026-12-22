@@ -25,9 +25,6 @@ export function fromCarrierLat(lat: number): number {
   return Math.max(-90, Math.min(90, Math.asinh(Math.tan(lat * RAD)) / RAD));
 }
 
-/** Where the poles land in carrier latitude: the flat world's top and bottom edges. */
-export const CARRIER_POLE_LAT = toCarrierLat(90);
-
 interface LngLat {
   lng: number;
   lat: number;

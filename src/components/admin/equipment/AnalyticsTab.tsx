@@ -1,6 +1,5 @@
 "use client";
 
-// src/components/admin/equipment/AnalyticsTab.tsx
 // Military equipment analytics: summary cards, charts, and deprecation candidates table.
 
 import type { ReactElement } from "react";

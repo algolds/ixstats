@@ -3,7 +3,6 @@ import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trp
 import { TRPCError } from "@trpc/server";
 import { clockTimeAt } from "~/lib/realms/realm-time-convert";
 import { clockForCountry } from "~/server/shared/realm-time";
-import { DiplomaticChoiceTracker } from "~/lib/diplomacy/choice-tracker";
 
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { assertCountryWriteAccess } from "~/server/shared/country-authorization";
@@ -150,7 +149,6 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
       const hostClock = await clockForCountry(ctx.db, input.hostCountryId);
       const hostNow = hostClock.now();
 
-      // Create the cultural exchange
       const exchange = await ctx.db.culturalExchange.create({
         data: {
           title: input.title,
@@ -196,23 +194,6 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
           data: { participants: participantCount },
         });
       }
-
-      // Track cultural exchange creation
-      await DiplomaticChoiceTracker.recordChoice({
-        countryId: input.hostCountryId,
-        type: "create_cultural_exchange",
-        targetCountry: "Multiple", // Cultural exchanges can involve multiple countries
-        targetCountryId: "global",
-        details: {
-          exchangeId: exchange.id,
-          exchangeType: input.type,
-          title: input.title,
-          startDate: input.startDate,
-          endDate: input.endDate,
-          description: input.description,
-        },
-        ixTimeTimestamp: hostNow,
-      });
 
       // Auto-create cultural_outreach embassy missions if enabled
       if (input.autoCreateMissions) {
@@ -327,21 +308,6 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
             increment: 1,
           },
         },
-      });
-
-      // Track cultural exchange join
-      await DiplomaticChoiceTracker.recordChoice({
-        countryId: input.countryId,
-        type: "join_cultural_exchange",
-        targetCountry: exchange.hostCountryName,
-        targetCountryId: exchange.hostCountryId,
-        details: {
-          exchangeId: input.exchangeId,
-          exchangeType: exchange.type,
-          exchangeTitle: exchange.title,
-          role: input.role,
-        },
-        ixTimeTimestamp: (await clockForCountry(ctx.db, input.countryId)).now(),
       });
 
       return participant;

@@ -942,7 +942,7 @@ export default function SportsOversightPanel() {
     router.push(`/myleague/${id}`);
   };
 
-  const renderTable = (leagueList: typeof leagues, _showManageButton: boolean) => {
+  const renderTable = (leagueList: typeof leagues) => {
     if (isLoading) {
       return (
         <div className="space-y-3 py-6">
@@ -1262,7 +1262,7 @@ export default function SportsOversightPanel() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-body">All leagues</CardTitle>
               </CardHeader>
-              <CardContent>{renderTable(leagues, true)}</CardContent>
+              <CardContent>{renderTable(leagues)}</CardContent>
             </Card>
           </TabsContent>
 
@@ -1271,7 +1271,7 @@ export default function SportsOversightPanel() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-body">Canonical leagues</CardTitle>
               </CardHeader>
-              <CardContent>{renderTable(canonicalLeagues, true)}</CardContent>
+              <CardContent>{renderTable(canonicalLeagues)}</CardContent>
             </Card>
           </TabsContent>
 

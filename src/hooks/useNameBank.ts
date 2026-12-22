@@ -1,4 +1,3 @@
-// src/hooks/useNameBank.ts
 // Onoma Lab — Custom Hook for Name Bank & Dictionary Actions
 
 import { useState } from "react";
@@ -26,7 +25,6 @@ export function useNameBank() {
     culturalProfile: publicProfileFilter,
   });
 
-  // Mutations
   const saveMutation = api.onoma.saveToNameBank.useMutation({
     onSuccess: () => {
       void refetchBank();
@@ -118,7 +116,6 @@ export function useNameBank() {
     publicProfileFilter,
     setPublicProfileFilter,
 
-    // Mutations
     saveEntry,
     isSaving: saveMutation.isPending,
     deleteEntry,

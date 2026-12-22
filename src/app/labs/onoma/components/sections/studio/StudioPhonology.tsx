@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/studio/StudioPhonology.tsx
 // Onoma Lab — IPA Studio: edit grapheme→IPA rules per culture, preview & play,
 // and manage per-name pronunciation overrides. All customization is device-local
 // (localStorage) via ~/lib/onoma/ipa-overrides.

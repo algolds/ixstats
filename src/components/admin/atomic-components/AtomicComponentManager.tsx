@@ -1,5 +1,4 @@
 "use client";
-// src/components/admin/atomic-components/AtomicComponentManager.tsx
 // Read-only catalog of the atomic government and economic components. The components are
 // defined in code (~/lib/government/data, ~/lib/economy/data), which the builder, editor and
 // calculations read directly, so this page browses them rather than editing them.

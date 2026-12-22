@@ -1,13 +1,13 @@
 /**
- * The National budget tab (owner decision 1). The owner sets a department's share, adds and removes departments; the
- * fiscal balance weighs allocations against revenue (nothing records spending, so no utilization); the year's policy
- * maintenance shows as spending; the revenue chart says when nothing is recorded; a nation with no departments gets
- * the create action, and no hint sends anyone to a Country Editor step that does not exist.
+ * The National budget tab (owner decision 1). The fiscal
+ * balance weighs allocations against revenue (nothing records spending, so no utilization); the year's policy
+ * maintenance shows as spending; the revenue chart says when nothing is recorded; a nation with no departments is
+ * told so, and no hint sends anyone to a Country Editor step that does not exist.
  * WP-B2: revenue is the nation's one figure (`nationalRevenue`: saved rates on today's GDP, else the founding total),
  * never the sum of the founding RevenueSource rows.
  */
 import "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 const mockMutate: Record<string, jest.Mock> = {};
 function mockMutation(name: string) {
@@ -16,7 +16,7 @@ function mockMutation(name: string) {
     return { mutate: mockMutate[name], isPending: false };
   };
 }
-const mockData: { gov: unknown; country: unknown } = { gov: null, country: undefined };
+const mockData: { gov: unknown } = { gov: null };
 
 jest.mock("~/trpc/react", () => {
   const invalidate = { invalidate: jest.fn() };
@@ -26,17 +26,10 @@ jest.mock("~/trpc/react", () => {
         government: { getFullByCountryId: invalidate, getByCountryId: invalidate },
         mycountry: { getFirstSteps: invalidate },
       }),
-      countries: {
-        getByIdWithEconomicData: { useQuery: () => ({ data: mockData.country }) },
-      },
       government: {
         getFullByCountryId: { useQuery: () => ({ data: mockData.gov, isSuccess: true }) },
         getPolicyMaintenance: { useQuery: () => ({ data: { 2043: 1_500_000_000 } }) },
-        setAllocation: { useMutation: mockMutation("setAllocation") },
-        addDepartment: { useMutation: mockMutation("addDepartment") },
-        removeDepartment: { useMutation: mockMutation("removeDepartment") },
         createStructure: { useMutation: mockMutation("createStructure") },
-        startBudgetYear: { useMutation: mockMutation("startBudgetYear") },
       },
     },
   };
@@ -54,6 +47,7 @@ import { NationClockProvider } from "~/hooks/useNationClock";
 import { ixnayReader, sixTimesReader } from "~/tests/fixtures/realm-readers";
 import { currentBudgetYear } from "~/lib/government/budget-year";
 import { BudgetManagementDashboard } from "~/components/mycountry/domains/government/BudgetManagementDashboard";
+import { CreateGovernmentStructureButton } from "~/components/mycountry/domains/government/CreateGovernmentStructureButton";
 import { nationalRevenue } from "~/lib/economy/national-revenue";
 
 /** A nation with no tax rate saved: its founding revenue stands in. */
@@ -150,62 +144,19 @@ describe("the National budget tab", () => {
     expect(screen.getAllByText("No revenue recorded").length).toBeGreaterThan(0);
   });
 
-  it("lets the owner set a share, remove a department and add one", () => {
-    mockData.gov = government(20e9);
-    renderInNation(
-      <BudgetManagementDashboard countryId="testland" revenue={foundingRevenue(20e9)} />
-    );
-    openView("Departments");
-    expect(screen.queryByText(/Budget utilization|Remaining/)).toBeNull();
-
-    const share = screen.getByLabelText("Ministry of Health share of the budget, in percent");
-    fireEvent.change(share, { target: { value: "30" } });
-    fireEvent.click(within(share.closest("form")!).getByRole("button", { name: "Save" }));
-    expect(mockMutate.setAllocation).toHaveBeenCalledWith({
-      countryId: "testland",
-      departmentId: "health",
-      allocatedPercent: 30,
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove Ministry of Roads" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    expect(mockMutate.removeDepartment).toHaveBeenCalledWith({
-      countryId: "testland",
-      departmentId: "roads",
-    });
-
-    fireEvent.change(screen.getByLabelText("New department name"), {
-      target: { value: "Ministry of Fisheries" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add department" }));
-    expect(mockMutate.addDepartment).toHaveBeenCalledWith({
-      countryId: "testland",
-      name: "Ministry of Fisheries",
-      category: "Other",
-    });
-  });
-
-  it("offers a nation with no government the create action", () => {
+  it("tells the owner of a nation with no government so, without a dead hint", () => {
     mockData.gov = null;
     renderInNation(<BudgetManagementDashboard countryId="testland" revenue={foundingRevenue(0)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Create government structure" }));
-    expect(mockMutate.createStructure).toHaveBeenCalledWith({
-      countryId: "testland",
-      revenue: undefined,
-    });
+    expect(screen.getByText(/This government has no departments yet/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Country Editor/);
   });
+});
 
-  it("sends only the nation with the create action; the server reads its revenue", () => {
-    mockData.gov = null;
-    mockData.country = { currentTotalGdp: 1.5e11, governmentRevenueTotal: 6e9 };
-    renderInNation(
-      <BudgetManagementDashboard countryId="testland" revenue={foundingRevenue(6e9)} />
-    );
+describe("the create government action", () => {
+  it("sends only the nation; the server reads its revenue", () => {
+    render(<CreateGovernmentStructureButton countryId="testland" />);
     fireEvent.click(screen.getByRole("button", { name: "Create government structure" }));
-    // The server reads the nation's revenue itself; the client sends none.
-    expect(mockMutate.createStructure).toHaveBeenLastCalledWith({ countryId: "testland" });
-    mockData.country = undefined;
+    expect(mockMutate.createStructure).toHaveBeenCalledWith({ countryId: "testland" });
   });
 });
 

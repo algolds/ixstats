@@ -8,7 +8,7 @@ import { assetUrl } from "~/lib/base-path";
 interface PassportPortraitProps {
   displayName: string;
   avatarUrl: string | null;
-  /** The passport holder's equipped cosmetics, as every visitor sees them (VT-12). */
+  /** The passport holder's equipped cosmetics, as every visitor sees them. */
   cosmetics: PublicCosmetics | null;
   /** `page` on the Passport itself; `compact` on Halo's Passport side. */
   size?: "page" | "compact";

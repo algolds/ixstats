@@ -23,13 +23,7 @@ const includesText = (haystack: string, needle: string) =>
   haystack.toLowerCase().includes(needle.toLowerCase());
 
 /** Sovereignty relations: list, filters, the create/edit form and its mutations. */
-export function useEditorSovereigntyState({
-  isWorldMode,
-  activeCountryId,
-}: {
-  isWorldMode: boolean;
-  activeCountryId: string | null;
-}) {
+export function useEditorSovereigntyState({ isWorldMode }: { isWorldMode: boolean }) {
   const utils = api.useUtils();
   const realm = useMapRealm();
 
@@ -82,16 +76,6 @@ export function useEditorSovereigntyState({
             includesText(r.subjectName, sovereigntySearch))
       ),
     [relations, sovereigntyTypeFilter, sovereigntySearch]
-  );
-
-  const countryRelations = useMemo(
-    () =>
-      activeCountryId
-        ? (relations ?? []).filter(
-            (r) => r.sovereignId === activeCountryId || r.subjectId === activeCountryId
-          )
-        : [],
-    [relations, activeCountryId]
   );
 
   const formPayload = () => ({
@@ -155,7 +139,6 @@ export function useEditorSovereigntyState({
     updateSovereignty,
     deleteSovereignty,
     filteredRelations,
-    countryRelations,
     resetSovereigntyForm,
     handleCreateSovereignty,
     handleUpdateSovereignty,

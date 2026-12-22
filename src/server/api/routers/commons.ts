@@ -16,10 +16,6 @@ const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 /** Wikimedia's User-Agent policy asks for contact info; the plain allow-listed UA stays for other wikis. */
 const COMMONS_CONTACT_USER_AGENT = `IxStats-Builder/1.0 (${mediaWikiOrigin()}; image repository)`;
 
-// ---------------------------------------------------------------------------
-// Shared fetch helper
-// ---------------------------------------------------------------------------
-
 async function commonsApiFetch(params: Record<string, string | number>) {
   const url = new URL(COMMONS_API);
   url.searchParams.set("format", "json");
@@ -43,10 +39,6 @@ const IMAGE_INFO_PARAMS = {
 function deepcatQuery(category: string): string {
   return `deepcat:"${category.replace(/"/g, "")}"`;
 }
-
-// ---------------------------------------------------------------------------
-// Parse image data from generator+imageinfo response
-// ---------------------------------------------------------------------------
 
 interface CommonsImage {
   pageid: number;
@@ -100,10 +92,6 @@ function parseImagePages(data: any): CommonsImage[] {
 function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, "").trim();
 }
-
-// ---------------------------------------------------------------------------
-// Caching & Rate-limit/429 Handling
-// ---------------------------------------------------------------------------
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const CACHE_MISS_TTL_MS = 1 * 60 * 60 * 1000; // 1 hour

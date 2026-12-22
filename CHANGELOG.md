@@ -27,6 +27,14 @@ capability integer. Each release entry below lists which components advanced and
 - **Dependencies:** security updates for `ws`, `engine.io`, `dompurify`, `mysql2`, `cross-spawn` and `glob`.
 - **Deploy:** the lore canon tier and physical map version SQL run in the deploy; steps in [release-1.5.9-maps-lore.md](docs/history/operations/release-1.5.9-maps-lore.md).
 
+### Smaller codebase
+
+- Removed code, endpoints, archived scripts, old documents and large files that nothing used. No player feature changes.
+- **Database:** 16 tables that nothing reads or writes, the unused `IntelligenceAlert.briefingId` column and 7 unused enums are dropped at the next deploy by `prisma/migrations/20261221120000_drop_unused_tables/migration.sql`. The deploy's backup is the only copy. The conversion and forum-reward ledgers stay.
+- **Tests:** money, security, data safety, maps and WikiOS keep their full suites; other areas keep a few basic ones.
+- **WikiOS:** removed the unused HTML path of the visual editor, old AST converters, unused bridge calls, dead styles and endpoints with no caller (`searchFiles`, `getSiteStats`, `getUserInfo`). Reading, editing and saving work as before.
+- Retired files can be read with `git show 9503c02d1:<path>`.
+
 ## [1.5.9] — 2026-12-04 "Lobster Crosby" (public 1.0.10)
 
 ### 🗺️ IxWorld 6: 7-Slot World Editor Toolbar & Dynamic Inspector + Main Map System Overhaul (IxWorld 6, public 4)
@@ -214,7 +222,7 @@ work. The version registry (`src/lib/buildVersion.ts`) reads 1.5.0 (the Vault co
 ### ⚖️ Legal compliance (2026-10-28)
 
 No version or capability integer moves. The Terms of Service and Privacy Policy now describe what the platform does,
-and the features they promise exist ([runbook](docs/history/operations/legal-compliance-2026-10.md)).
+and the features they promise exist (runbook).
 
 - **Privacy Policy, rewritten.**
   - Alpaia Holdings is named as controller.
@@ -288,7 +296,7 @@ known Next.js RCE was reachable. This block fixes what the audit found.
   archetype, diplomacy, scenario and economy-modelling tables, Territory, the transport segment and media player
   tables, activity reactions), with the MediaType enum. The deploy's db push drops the empty tables; tables with rows
   (the old c15t consent records, the elevation legend) are exported to their own dump in the window, then dropped
-  ([drop-unused-models.md](docs/history/operations/drop-unused-models.md)).
+  (drop-unused-models.md).
 - **Deploy** (`scripts/deploy-production.sh`; the [release guide](docs/operations/release-guide.md) has the new order).
   - Every step that can fail runs before the live build is touched. The build moves `.next` to `.next.prev` and puts
     it back if the build, IxWorld or the reload fails. No more `bun run clean`.
@@ -369,7 +377,7 @@ known Next.js RCE was reachable. This block fixes what the audit found.
 No version or capability integer moves (owner to confirm).
 
 WikiOS launches as the wiki inside IxStates, and ixwiki.com stays classic MediaWiki, public and editable
-([spec](docs/history/specs/2026-10-24-wikios-launch-hardening-design.md)). The ixwiki.com takeover is deferred:
+(spec). The ixwiki.com takeover is deferred:
 its MediaWiki parts apply only with `define( 'WIKIOS_TAKEOVER', true )`, which nothing in the launch sets. None of this
 is deployed; WikiOS editing launches with WikiOS v1.
 
@@ -569,7 +577,7 @@ No version or capability integer moves.
 The Vault becomes the platform's collectathon hub: achievements, cards and the IxCredits store under one app, in the
 sidebar for every signed-in player, with Lorewards shared between the Vault and WikiOS. IxCredits are now **pure
 metagame**: they reward platform activity, and a player's country plays no part in them. Design:
-[the Vault hub spec](docs/history/specs/2026-10-14-vault-collectathon-hub-design.md).
+the Vault hub spec.
 
 - **Versions:** platform **1.4.1 → 1.5.0** (`VERSIONS.platform.minor`; the release name stays "Lobster Crosby", the channel
   Release Candidate). **IxVault 2 → 3** (`VERSIONS.apps.ixvault`) and **Achievements 2 → 3**
@@ -948,7 +956,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 - **Fresh databases get the geometry triggers:** `prisma/migrations/20261007_map_geometry_sync_triggers.sql`
   (re)creates the triggers that fill `geom_postgis` on `map_layers`, `subdivisions`, `cities` and
   `points_of_interest`, with a backfill; `db:bootstrap` applies it and the
-  [deploy runbook](docs/history/operations/deploy-rose-garden-2026-09.md) runs it after the deploy script (step 5b).
+  deploy runbook runs it after the deploy script (step 5b).
 - **Realm-scoped spatial SQL:** subdivision and city spatial profiles, terrain lookups (`countryGeo.sampleTerrainAt`
   takes `?realm=`) and country border lookups match the realm of what they measure, so IxWorld's climate,
   altitudes, rivers and lakes are no longer attributed to other realms.
@@ -994,7 +1002,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   string list).
 - **Docs:** [Eurth onboarding](docs/operations/realms-eurth-onboarding.md) §4.1–4.2 (hand Eurth to its leaders, give
   reviewers the Claims power), [realms.md](./docs/systems/realms.md) Governance and the
-  [region design](docs/history/specs/2026-10-05-realm-regions-design.md) amendments.
+  region design amendments.
 
 ### 🧭 Navigation (2026-10-06)
 
@@ -1074,7 +1082,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 - **Realtime:** market WebSocket events go through a Redis bridge (`src/server/market-broadcast-bridge.ts`), so bids,
   buyouts and cron completions reach every socket. `db.ts` logs when an unbounded `findMany` hits the 1,000-row cap.
 - **Docs:** a docs audit against the code and an ordered action plan
-  ([ACTION_PLAN_2026-10-05.md](docs/history/roadmap/ACTION_PLAN_2026-10-05.md)); the planning, status, onboarding and ops
+  (ACTION_PLAN_2026-10-05.md); the planning, status, onboarding and ops
   docs follow the code.
 
 ### 🧭 Facet 4 & the Sidebar (2026-10-04 → 10-05)
@@ -1090,7 +1098,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   domain peeks, and the executive console is URL-driven (`?mode=executive`).
 - Docs: [Facet 4 reference](docs/reference/facet-design-system.md) ·
   [spec](docs/specs/2026-10-04-facet-4-design.md) ·
-  [sidebar spec](docs/history/specs/2026-10-04-facet-4-sidebar-design.md). The per-app sweep is in progress.
+  sidebar spec. The per-app sweep is in progress.
 
 ### 🔁 Seven Audit Loops Closed (PR #49, 2026-09-30)
 
@@ -1144,8 +1152,8 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
   MenuButton, SearchField; opaque FacetCard, FacetList/FacetRow, Stat, EmptyState; opaque dialogs, glass popovers and
   menus, a responsive Sheet (bottom sheet with detents on phones); full ARIA for tabs, switches and toggles.
 - **Sound:** Cuelume plays only for meaningful moments and is muted by Reduce Motion or the sound setting.
-- Docs: [Facet 3 reference](docs/reference/facet-design-system.md) · [spec](docs/history/specs/2026-09-30-facet-3-design-system.md)
-  · [audit](docs/history/audits/FACET_STYLE_AUDIT_2026-09-30.md). Facet version 2 → 3.
+- Docs: [Facet 3 reference](docs/reference/facet-design-system.md) · spec
+  · audit. Facet version 2 → 3.
 
 ### 📚 Admin Reference Catalogs Reach Players (2026-09-30)
 
@@ -1845,8 +1853,8 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 
 - **Comprehensive Scripts Directory Reorganization (`scripts/`)**:
   - Audited all root and sub-folder utility scripts, cataloging active tools in [`scripts/README.md`](scripts/README.md).
-  - **Historical Migrations Archive** ([`scripts/archive/migrations/`](scripts/archive/migrations/)): Preserved reusable ETL scripts (`migrate-messages-to-thinkshare.ts`, `backfill-vault-effects.ts`, `sync-wiki-flags.ts`, `setup-system-owner-access.ts`, `generate-country-slugs.ts`, `seed-map-data.ts`, etc.) for future bulk data transformations.
-  - **Historical GIS Tools & Spatial Calculators Archive** ([`scripts/archive/gis_tools/`](scripts/archive/gis_tools/)): Preserved spatial math algorithms and GeoJSON fixtures (`country-geo-report.ts`, `align-political-to-terrain.ts`, `calculate-scale-factor.ts`, `rebuild-adjacency.ts`, `reprocess-icecaps.ts`, GeoJSON altitude/climate/icecap layers) for projection and geometry reference.
+  - **Historical Migrations Archive** (`scripts/archive/migrations/`): Preserved reusable ETL scripts (`migrate-messages-to-thinkshare.ts`, `backfill-vault-effects.ts`, `sync-wiki-flags.ts`, `setup-system-owner-access.ts`, `generate-country-slugs.ts`, `seed-map-data.ts`, etc.) for future bulk data transformations.
+  - **Historical GIS Tools & Spatial Calculators Archive** (`scripts/archive/gis_tools/`): Preserved spatial math algorithms and GeoJSON fixtures (`country-geo-report.ts`, `align-political-to-terrain.ts`, `calculate-scale-factor.ts`, `rebuild-adjacency.ts`, `reprocess-icecaps.ts`, GeoJSON altitude/climate/icecap layers) for projection and geometry reference.
   - Updated developer references across `AGENTS.md`, `CLAUDE.md`, and `docs/README.md`.
 
 ### 📚 Canonical Developer Bible Overhaul (`docs/`)
@@ -2269,7 +2277,7 @@ filled from a preset (Eurth's is `eurth-map`) and edited in the admin panel. Spe
 ### Refactored & Consolidated (`src/lib/` Phase 4 Builder, Policies, Issues, Lorewards, Logging & IxTime Isolation)
 
 - **Systems, Builders & Simulation Engine Isolation (/ponytail)**:
-  - **Builder & Atomic State Package (`src/lib/builder/`)**: Consolidated atomic builder state manager, client calculations, builder theme utilities, unified atomic state coordinator, and MediaWiki dossier parser into `src/lib/builder/` with master barrel export ([index.ts](src/lib/builder/index.ts)).
+  - **Builder & Atomic State Package (`src/lib/builder/`)**: Consolidated atomic builder state manager, client calculations, builder theme utilities, unified atomic state coordinator, and MediaWiki dossier parser into `src/lib/builder/` with master barrel export (`src/lib/builder/index.ts` (since removed)).
   - **Policies & Reform Engine Package (`src/lib/policies/`)**: Consolidated policy registry, policy recommender, maintenance cron worker, and policy effects synchronizer into `src/lib/policies/` with master barrel export ([index.ts](src/lib/policies/index.ts)).
   - **National Issues Simulation Engine Package (`src/lib/national-issues/`)**: Consolidated national issues configuration store, core evaluation/generation engine, choice consequence applicators, generation cron scheduler, geographical neighbor discovery, and grounded context snapshot builders into `src/lib/national-issues/` with master barrel export ([index.ts](src/lib/national-issues/index.ts)).
   - **Lorewards & Card Analytics Package (`src/lib/lorewards/`)**: Consolidated Order of Lore wikitext parser, scoring calculator, synchronization worker, constants, card generation cron, and card market value updater into `src/lib/lorewards/` with master barrel export ([index.ts](src/lib/lorewards/index.ts)).

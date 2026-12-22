@@ -1,4 +1,3 @@
-// scripts/cards/backfill-card-compliance.ts
 /**
  * One-off: bring the cards from before the takedown queue into Compliance.
  *   1. Every NationStates takedown marker (`metadata.nsTakedown`) becomes a HIDDEN takedown, restorable from the flag.

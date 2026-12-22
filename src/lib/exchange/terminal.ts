@@ -30,7 +30,6 @@ const SECTORS: readonly SectorKey[] = ["agriculture", "industry", "services", "g
 const INDEX_BASE = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// ---------------------------------------------------------------------------------------------------------------
 // Pure helpers
 
 export interface SeriesPoint {
@@ -77,7 +76,6 @@ export function tickerOf(name: string): string {
 
 const subIndustryLabel = (key: string) => SUB_INDUSTRIES.find((s) => s.key === key)?.label ?? key;
 
-// ---------------------------------------------------------------------------------------------------------------
 // Shared readers
 
 export interface NewsItem extends NewsRow {
@@ -148,7 +146,6 @@ async function companyMoves(db: Db, companies: readonly Company[], nowMs: number
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Front page
 
 export async function getFrontPage(db: Db, realmId: string, nowMs: number = Date.now()) {
@@ -208,7 +205,6 @@ export async function getFrontPage(db: Db, realmId: string, nowMs: number = Date
 }
 export type FrontPage = Awaited<ReturnType<typeof getFrontPage>>;
 
-// ---------------------------------------------------------------------------------------------------------------
 // Markets
 
 export type MarketRow =
@@ -308,7 +304,6 @@ export async function getMarkets(
   }));
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Watching
 
 async function isWatching(
@@ -325,7 +320,6 @@ async function isWatching(
   return row !== null;
 }
 
-// ---------------------------------------------------------------------------------------------------------------
 // Company page
 
 async function companyFilings(db: Db, companyId: string) {
@@ -476,7 +470,6 @@ export async function getCompanyPage(
 }
 export type CompanyPage = NonNullable<Awaited<ReturnType<typeof getCompanyPage>>>;
 
-// ---------------------------------------------------------------------------------------------------------------
 // Bond and nation pages
 
 export async function getBondPage(

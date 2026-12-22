@@ -392,17 +392,3 @@ export function formatSeasonChampionBulletin(args: {
   const summarySection = llmSummary ? `\n\n📝 **Season Summary**\n${llmSummary}` : "";
   return `${header}\n\nCongratulations to ${champion} for winning the championship!${summarySection}`;
 }
-
-export function formatPlayoffBulletin(args: {
-  leagueName: string;
-  leagueId?: string;
-  sportEmoji: string;
-  roundName: string;
-  results: MatchDayResultLine[];
-  llmSummary?: string;
-}): string {
-  const { leagueName, leagueId, roundName, results, llmSummary } = args;
-  const header = `**${leagueLink(leagueName, leagueId)} Playoff ${roundName} Results**`;
-  const summarySection = llmSummary ? `\n\n📝 **Round Summary**\n${llmSummary}` : "";
-  return `${header}\n\n${resultLines(results).join("\n")}${summarySection}`;
-}

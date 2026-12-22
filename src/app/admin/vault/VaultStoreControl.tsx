@@ -56,7 +56,6 @@ export function VaultStoreControl() {
   const notify = useNotify();
   const utils = api.useUtils();
 
-  // Queries
   const { data: items, isLoading, refetch: _refetch } = api.vault.adminListStoreItemsAll.useQuery();
 
   // Dialog States
@@ -86,7 +85,6 @@ export function VaultStoreControl() {
     cardCapacity: 0, // extra card slots
   });
 
-  // Price History Query
   const { data: priceHistory, isLoading: isHistoryLoading } =
     api.vault.adminGetPriceHistory.useQuery(
       { itemId: selectedItemId || "" },

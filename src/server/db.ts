@@ -29,10 +29,10 @@ const WRITABLE_MODELS_IN_READONLY = new Set(
     Demographics HistoricalDataPoint CalculationLog NationalIdentity AuditLog
     StorytellerEffect User CountryFollow EconomicModel`,
     // Demo mode - all models written by DemoSeedService (clone-first system)
-    `SystemConfig GovernmentStructure InternalStabilityMetrics CabinetMeeting MeetingAgendaItem
-    MeetingAttendance MeetingDecision MeetingActionItem Policy PolicyEffectLog PoliticalParty
+    `SystemConfig GovernmentStructure InternalStabilityMetrics
+    Policy PolicyEffectLog PoliticalParty
     Legislature Election ElectionCandidate ElectionResult LegislativeSeat DiplomaticRelation
-    Embassy EmbassyMission IntelligenceBriefing IntelligenceRecommendation IntelligenceAlert
+    Embassy EmbassyMission IntelligenceAlert
     MilitaryBranch MilitaryUnit MilitaryOperation MilitaryAsset MilitaryConflict Deployment
     NationalIssue NationalIssueConsequence CrisisEvent ThinkpagesAccount ThinkpagesPost
     MediaAttachment`,
@@ -45,11 +45,11 @@ const WRITABLE_MODELS_IN_READONLY = new Set(
     IntelligenceAlertThreshold`,
     // Diplomacy (all writable models for gameplay + demo seed)
     `DiplomaticEvent DiplomaticOption DiplomaticOptionUsage
-    DiplomaticScenario DiplomaticChannel
-    DiplomaticChannelParticipant Alliance AllianceMember AllianceAction
+    DiplomaticScenario
+    Alliance AllianceMember AllianceAction
     AllianceVote AllianceDocument ForeignPolicyAction BilateralTrade CulturalExchange
     CulturalExchangeParticipant CulturalArtifact CulturalScenario CulturalExchangeOutcome
-    CulturalExchangeVote EmbassyUpgrade`,
+    CulturalExchangeVote`,
     // ThinkShare diplomatic channels & DMs (seeded by demo seed system)
     `ThinkshareConversation ConversationParticipant ThinkshareMessage`,
     // ThinkTank groups (seeded by demo seed system)

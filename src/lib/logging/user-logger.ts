@@ -109,7 +109,6 @@ export class UserLogger {
         logId: this.generateLogId(),
       };
 
-      // Log to console with user context
       const logMessage = `[USER:${context.clerkUserId}] ${action.action}: ${action.description}`;
       const consoleMethod = { INFO: "info", WARN: "warn", ERROR: "error" }[
         this.getLogLevelString(action.severity)
@@ -126,7 +125,6 @@ export class UserLogger {
       // In development, skip expensive I/O operations (DB writes + file I/O)
       // Console logging above is sufficient for dev debugging
       if (process.env.NODE_ENV !== "development") {
-        // Persist to database
         await this.persistToDatabase(logEntry);
 
         // Write to user-specific log file
@@ -135,7 +133,6 @@ export class UserLogger {
         // Update user session activity
         await this.updateUserSession(context);
 
-        // Log security events
         if (action.severity === "CRITICAL" || action.category === "AUTH") {
           await this.logSecurityEvent(context, action);
         }
@@ -411,6 +408,5 @@ export class UserLogger {
   }
 }
 
-// Initialize on import
 UserLogger.initialize();
 

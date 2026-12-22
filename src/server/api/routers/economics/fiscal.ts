@@ -27,7 +27,6 @@ const { income, corporate, vat, tariff, wealth, capGains } = TAX_RATE_LIMITS;
 const EXCISE_LIMIT: RateLimit = { min: 0, max: 1000 };
 
 const economicsFiscalRouter = createTRPCRouter({
-  // ==================== FISCAL SYSTEM ====================
   // Schema fields: personalIncomeTaxRates, corporateTaxRates, salesTaxRate, propertyTaxRate,
   // payrollTaxRate, exciseTaxRates, wealthTaxRate, spendingByCategory,
   // fiscalBalanceGDPPercent, primaryBalanceGDPPercent, taxEfficiency

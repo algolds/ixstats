@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/hooks/useOnomaPronunciation.ts
 // Encapsulated brand audio pronunciation interaction hook for Onoma
 
 import { useState, useCallback, useEffect } from "react";

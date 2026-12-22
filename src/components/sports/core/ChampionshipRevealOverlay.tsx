@@ -59,7 +59,6 @@ export function ChampionshipRevealOverlay({
           </Badge>
         </div>
 
-        {/* Champion Title */}
         <DialogTitle className="text-large-title text-label mt-4">{championName}</DialogTitle>
 
         <DialogDescription className="text-body mt-2">

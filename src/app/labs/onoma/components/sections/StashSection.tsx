@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/StashSection.tsx
 // Onoma Lab — Stash Section (Facet Rebuild — Side-by-Side)
 
 import { useState } from "react";
@@ -33,7 +32,6 @@ function StashSection({ onLoadToStudio, onNavigateExplore, onNavigateStudio }: S
   const bank = useNameBank();
   const studioState = useStudioState();
 
-  // Search and Filter states
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStashFilterId, setSelectedStashFilterId] = useState<string>("all");
 
@@ -51,7 +49,6 @@ function StashSection({ onLoadToStudio, onNavigateExplore, onNavigateStudio }: S
   const [stashingFolderId, setStashingFolderId] = useState<string | null>(null);
   const [stashFeedback, setStashFeedback] = useState<string | null>(null);
 
-  // Queries for stashing
   const stashesQuery = api.wikios.getStashes.useQuery();
 
   // Filter entries based on search and folder filter

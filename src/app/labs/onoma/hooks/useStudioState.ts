@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/hooks/useStudioState.ts
 // Onoma Custom Studio State Management Hook
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
@@ -359,7 +358,6 @@ export function useStudioState({
     return Array.from(termsSet).sort();
   }, [stashedNames, definitions]);
 
-  // Search filter
   const filteredTerms = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     if (!term) return lexiconTerms;

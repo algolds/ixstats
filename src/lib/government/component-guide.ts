@@ -26,7 +26,6 @@ interface ComponentGuideEntry {
 }
 
 const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
-  // How leaders are chosen
   ELECTORAL_LEGITIMACY: {
     group: "How leaders are chosen",
     effect: "Leaders hold power because they won free and fair elections.",
@@ -52,7 +51,6 @@ const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
     effect: "People trust the offices and institutions, whoever happens to hold them.",
   },
 
-  // Where power sits
   CENTRALIZED_POWER: {
     group: "Where power sits",
     effect: "The national government makes most decisions and acts quickly.",
@@ -106,7 +104,6 @@ const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
     effect: "Officers run the government through the military chain of command.",
   },
 
-  // What the state provides
   WELFARE_STATE: {
     group: "What the state provides",
     effect: "The state funds broad support for people from birth to old age.",
@@ -148,7 +145,6 @@ const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
     effect: "Cities use sensors and data to run transport, power and services better.",
   },
 
-  // Economy and trade
   ECONOMIC_INCENTIVES: {
     group: "Economy and trade",
     effect: "The state uses money, jobs and contracts to reward the behaviour it wants.",
@@ -186,7 +182,6 @@ const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
     effect: "Patents and copyright protect inventors and creators.",
   },
 
-  // Security
   SURVEILLANCE_SYSTEM: {
     group: "Security",
     effect: "The state watches communications and movement to spot threats and dissent.",
@@ -232,7 +227,6 @@ const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
     effect: "Backups and reserves help the country absorb shocks.",
   },
 
-  // Foreign relations
   MULTILATERAL_DIPLOMACY: {
     group: "Foreign relations",
     effect: "The country works through international bodies to solve shared problems.",
@@ -262,7 +256,6 @@ const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
     effect: "Allies promise to defend each other if attacked.",
   },
 
-  // Running the state
   PROFESSIONAL_BUREAUCRACY: {
     group: "Running the state",
     effect: "A trained civil service runs public services by clear rules.",
@@ -308,10 +301,6 @@ const GUIDE: Partial<Record<ComponentType, ComponentGuideEntry>> = {
 /** Plain group for every defined government component, by component type. */
 export const GOVERNMENT_COMPONENT_GROUP: Partial<Record<ComponentType, GovernmentComponentGroup>> =
   Object.fromEntries(Object.entries(GUIDE).map(([type, entry]) => [type, entry.group]));
-
-/** One plain line per defined government component saying what it does. */
-export const GOVERNMENT_COMPONENT_EFFECT: Partial<Record<ComponentType, string>> =
-  Object.fromEntries(Object.entries(GUIDE).map(([type, entry]) => [type, entry.effect]));
 
 export function getComponentGroup(type: ComponentType): GovernmentComponentGroup | undefined {
   return GUIDE[type]?.group;

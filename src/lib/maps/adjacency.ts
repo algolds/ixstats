@@ -1,6 +1,6 @@
 /**
  * The stored province adjacency graph (`MapLayer.neighbors`): which active political features of a realm touch.
- * Built from PostGIS; run by the admin `rebuildAdjacency` mutation and after a map import (AT-16).
+ * Built from PostGIS; run by the admin `rebuildAdjacency` mutation and after a map import.
  */
 import type { PrismaClient } from "@prisma/client";
 import { isPostGISAvailable } from "./geo-validation";

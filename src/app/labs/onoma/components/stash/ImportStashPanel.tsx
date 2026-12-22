@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/stash/ImportStashPanel.tsx
 // Onoma Custom Studio Workshop — Import Stash Panel Component
 
 import { Card } from "~/components/ui/card";

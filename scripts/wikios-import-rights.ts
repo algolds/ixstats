@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * scripts/wikios-import-rights.ts — one-time, operator-run import of MediaWiki rights into WikiOS (plan 409).
+ * scripts/wikios-import-rights.ts — one-time, operator-run import of MediaWiki rights into WikiOS.
  *
  * Reads, through the wiki's public Action API (read-only, one request per second at most, User-Agent
  * `IxStats-Builder`):
@@ -77,9 +77,7 @@ export interface ImportPlan {
   notes: string[];
 }
 
-// ---------------------------------------------------------------------------
 // The Action API, read-only and throttled
-// ---------------------------------------------------------------------------
 
 export type ApiGet = (params: Record<string, string>) => Promise<unknown>;
 
@@ -148,10 +146,6 @@ export async function collectAll<T>(
     `api.php: ${JSON.stringify(params)} did not finish after ${MAX_CONTINUATIONS} pages`
   );
 }
-
-// ---------------------------------------------------------------------------
-// Responses
-// ---------------------------------------------------------------------------
 
 const AllUsersSchema = z.object({
   continue: ContinueSchema,
@@ -268,10 +262,6 @@ export function parseNamespaceIds(json: unknown): number[] {
     .filter((id) => id >= 0)
     .sort((a, b) => a - b);
 }
-
-// ---------------------------------------------------------------------------
-// Mapping (pure)
-// ---------------------------------------------------------------------------
 
 /** A MediaWiki expiry: "infinity" (or "infinite", "indefinite", "never", none) is no expiry. */
 export function parseExpiry(expiry: string | undefined): Date | null {
@@ -403,10 +393,6 @@ export function mapBlocks(blocks: readonly MwBlock[], now: Date, notes: string[]
   return imported;
 }
 
-// ---------------------------------------------------------------------------
-// Reading the wiki
-// ---------------------------------------------------------------------------
-
 const chunks = <T>(items: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
     items.slice(i * size, (i + 1) * size)
@@ -475,9 +461,7 @@ export async function buildPlan(get: ApiGet, now: Date): Promise<ImportPlan> {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Writing (only with --yes)
-// ---------------------------------------------------------------------------
 
 /** What `WikiArticle.protectionLevel` shows for an `edit` restriction. */
 const LEGACY_LEVEL: Record<ImportedLevel, string> = {
@@ -574,10 +558,6 @@ export async function writeProtectionsMarker(
     update: { value },
   });
 }
-
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
 
 export interface CliArgs {
   api: string;

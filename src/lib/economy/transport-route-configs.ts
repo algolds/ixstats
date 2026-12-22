@@ -16,13 +16,11 @@ export type RouteType =
   | "shipping_lane"
   | "canal"
   | "ferry"
-  // Air
   | "air_corridor"
   // Utility
   | "pipeline"
   | "power_grid"
   | "fiber"
-  // Military
   | "military_supply"
   | "military_naval";
 

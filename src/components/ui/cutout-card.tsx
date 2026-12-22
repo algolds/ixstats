@@ -20,7 +20,6 @@
 import {
   createContext,
   useCallback,
-  useContext,
   useMemo,
   type ComponentProps,
   type HTMLAttributes,
@@ -79,15 +78,6 @@ interface CutoutCardContextValue {
 }
 
 const CutoutCardContext = createContext<CutoutCardContextValue | null>(null);
-
-function useCutoutCard() {
-  const ctx = useContext(CutoutCardContext);
-  if (!ctx) {
-    throw new Error("useCutoutCard must be used within <CutoutCard>");
-  }
-  return ctx;
-}
-
 // Root
 
 type CutoutCardProps = Omit<ComponentProps<typeof motion.div>, "defaultValue"> & {
@@ -343,38 +333,3 @@ export function CutoutCardHeader({
 }
 
 // Context-sensitive action region
-
-type CutoutCardActionProps = ComponentProps<typeof motion.div> & {
-  /**
-   * When true (default), visibility follows card hover (or focus within) from context.
-   * Set false to always show the region.
-   */
-  revealOnHover?: boolean;
-};
-
-export function CutoutCardAction({
-  className,
-  revealOnHover = true,
-  ...props
-}: CutoutCardActionProps) {
-  const { hovered } = useCutoutCard();
-  const reduceMotion = useReducedMotion();
-  const visible = !revealOnHover || hovered;
-
-  return (
-    <motion.div
-      animate={
-        reduceMotion
-          ? { opacity: visible ? 1 : 0 }
-          : visible
-            ? { opacity: 1, transform: "translateY(0px)" }
-            : { opacity: 0, transform: "translateY(8px)" }
-      }
-      className={cn("absolute", revealOnHover && !visible && "pointer-events-none", className)}
-      data-reveal={revealOnHover ? "hover" : "always"}
-      data-slot="cutout-card-action"
-      transition={reduceMotion ? tweenFast : springGentle}
-      {...props}
-    />
-  );
-}

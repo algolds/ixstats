@@ -1,4 +1,4 @@
-// Policy lifecycle: repeal (MC-5). Expiry runs in the policy-maintenance job.
+// Policy lifecycle: repeal. Expiry runs in the policy-maintenance job.
 
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";

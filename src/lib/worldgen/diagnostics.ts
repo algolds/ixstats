@@ -96,10 +96,6 @@ function landGrid(graph: WorldGraph, width: number): Float32Array {
   return metres;
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Height bands
-// ---------------------------------------------------------------------------------------------------------------------
-
 const TOP_METRES = ELEVATION_ZONES[ELEVATION_ZONES.length - 1]!.minMeters;
 let bandTable: Uint8Array | null = null;
 
@@ -156,10 +152,6 @@ const heightLegend = (): DiagnosticLegend => ({
     })),
   ],
 });
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Scalar fields
-// ---------------------------------------------------------------------------------------------------------------------
 
 interface Ramp {
   title: string;
@@ -271,10 +263,6 @@ function drawScalar(
   outlineCoast(raster, land);
   return { raster, legend };
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Flow, cells
-// ---------------------------------------------------------------------------------------------------------------------
 
 const FLOW_STOPS = ["#bfe3f5", "#4a9fd4", "#1f5fa8", "#08306b"] as const;
 const FLOW_LAND: Rgba = [236, 236, 232, 255];
@@ -402,10 +390,6 @@ function drawCells(graph: WorldGraph, width: number): { raster: Raster; legend: 
     },
   };
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Entry points
-// ---------------------------------------------------------------------------------------------------------------------
 
 /** A diagnostic drawn equirectangular, `width` px wide (the PNG's convention), before it is warped for the map. */
 export function drawDiagnostic(

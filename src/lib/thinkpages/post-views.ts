@@ -1,5 +1,5 @@
 /**
- * ThinkPages post views (SL-8).
+ * ThinkPages post views.
  *
  * A view is a signed-in user opening a post's page (`/dashboard/post/[postId]`). Each viewer
  * counts once per post per UTC day, and the author's own views never count. Recording is cheap:

@@ -9,15 +9,7 @@ import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { getLibraryComponents } from "./serializer";
 
-// ============================================================================
-// Router Definition
-// ============================================================================
-
 export const economicComponentsAdminRouter = createTRPCRouter({
-  // ============================================================================
-  // Admin Endpoints
-  // ============================================================================
-
   /**
    * Get component usage statistics (admin only)
    */

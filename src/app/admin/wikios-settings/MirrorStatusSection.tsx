@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wikios-settings/MirrorStatusSection.tsx
 // The outbound mirror's outbox (WikiOS -> classic MediaWiki): jobs by state, the uploads still waiting, whether the
 // worker's window is full, and the dead jobs, which an administrator requeues (tried again) or discards (given up on),
 // one by one or all of a page's (or every one) at once, after a confirm.

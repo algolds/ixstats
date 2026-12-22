@@ -1,4 +1,3 @@
-// scripts/cards/backfill-cards-refresh.ts
 /**
  * Cards refresh backfill (docs/specs/2026-10-15-cards-refresh-design.md §5.5 step 3). Run it with the app stopped,
  * after prisma/migrations/20261027120000_cards_foundations and before 20261027120001_cards_foundations_constraints:

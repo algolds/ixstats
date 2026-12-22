@@ -266,7 +266,6 @@ export const leaguesCrudRouter = createTRPCRouter({
               },
             });
 
-            // Generate coach
             const seed = teamIndexHash(league.id, i, 0);
             const coachData = generateCoach({ seed });
             await tx.sportCoach.create({
@@ -282,7 +281,6 @@ export const leaguesCrudRouter = createTRPCRouter({
               },
             });
 
-            // Generate roster
             const roster = generateTeamRoster({
               sport: input.sportPreset as SportPresetKey,
               rosterSize: preset.rosterSize,

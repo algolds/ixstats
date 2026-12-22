@@ -1,5 +1,5 @@
 /**
- * Syntax-checks the process entrypoints with `node --check` (plan 326). No import resolution,
+ * Syntax-checks the process entrypoints with `node --check`. No import resolution,
  * no execution. Entrypoints listed under `entrypoints` in test-quarantine.json are known-broken:
  * they are reported as warnings while broken and as errors once they parse again.
  *

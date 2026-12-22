@@ -11,8 +11,7 @@ import {
 } from "react";
 import type { FeatureCollection } from "geojson";
 import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
-import { MAP_DEFAULTS, buildBaseStyle, mapHomeCenter } from "~/lib/maps/map-config";
-import type { MapTheme } from "~/lib/map-styles/registry";
+import { MAP_DEFAULTS, mapHomeCenter } from "~/lib/maps/map-config";
 import type { RealmRasterLayer } from "~/lib/maps/realm-map-settings";
 import type { RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import type { TileSource } from "~/lib/maps/decorative-tiles";
@@ -39,7 +38,6 @@ import { Card } from "~/components/ui/card";
 // MapLibre types imported dynamically since the module requires browser APIs
 type MapLibreMap = import("maplibre-gl").Map;
 type MapLibrePopup = import("maplibre-gl").Popup;
-type MapLibreStyle = import("maplibre-gl").StyleSpecification;
 
 export interface SelectedCountry {
   featureId: string;
@@ -120,7 +118,6 @@ export type OverlayVisibility = Record<string, boolean>;
 
 interface IxWorldMapProps {
   layers: MapLayerData[];
-  theme?: MapTheme;
   capitals?: CapitalsGeoJson;
   overlayFeatures?: MapOverlayFeatures;
   overlayVisibility?: OverlayVisibility;
@@ -143,7 +140,7 @@ interface IxWorldMapProps {
   onZoomChange?: (zoom: number) => void;
   overlayData?: Record<string, unknown>;
   onRouteClick?: (routeId: string) => void;
-  /** Ixnay's ocean and sea names; off unless the map shows Ixnay (AT-2). A realm's own labels (oceans, seas,
+  /** Ixnay's ocean and sea names; off unless the map shows Ixnay. A realm's own labels (oceans, seas,
    * regions, continents from `overlayFeatures.mapLabels`) join them in the same layer and style. */
   showOceanLabels?: boolean;
   /** The map shows Ixnay: its prime meridian line and home view centre (56.1842°); else the origin. */
@@ -180,7 +177,6 @@ const IxWorldMap = memo(
   forwardRef<IxWorldMapRef, IxWorldMapProps>(function IxWorldMap(
     {
       layers,
-      theme = "standard",
       capitals,
       overlayFeatures,
       overlayVisibility,
@@ -237,37 +233,6 @@ const IxWorldMap = memo(
       getMap: () => mapRef.current,
     }));
 
-    // Theme changes. The map engine already creates (or resets) the map with the current theme, so
-    // only a later change re-applies the style. Bumps `styleEpoch` once `style.load` settles so
-    // layer, overlay, and selection hooks re-push deterministically after `setStyle`.
-    const styledThemeRef = useRef(theme);
-    const projectionModeRef = useRef(projectionMode);
-    useEffect(() => {
-      projectionModeRef.current = projectionMode;
-    }, [projectionMode]);
-    const [styleEpoch, setStyleEpoch] = useState(0);
-    useEffect(() => {
-      const map = mapRef.current;
-      if (!map || !isLoaded || styledThemeRef.current === theme) return;
-      styledThemeRef.current = theme;
-      let cancelled = false;
-      const onStyleLoaded = () => {
-        if (!cancelled) setStyleEpoch((e) => e + 1);
-      };
-      map.once("style.load", onStyleLoaded);
-      try {
-        const newStyle = buildBaseStyle(theme, projectionModeRef.current) as MapLibreStyle;
-        map.setStyle(newStyle, { diff: true });
-      } catch (err) {
-        map.off("style.load", onStyleLoaded);
-        console.warn("[IxWorldMap] setStyle error:", err);
-      }
-      return () => {
-        cancelled = true;
-        map.off("style.load", onStyleLoaded);
-      };
-    }, [theme, isLoaded]);
-
     const mapLook = artMode ? "art" : terrainStyle ? "terrain" : "standard";
     const worldEditorActive = editorInteractionMode !== undefined;
 
@@ -282,7 +247,6 @@ const IxWorldMap = memo(
       isMeasuring,
       isPinToolActive,
       look: mapLook,
-      styleEpoch,
       onCountryClick,
       onCountryHover,
       onMapClick,
@@ -306,7 +270,6 @@ const IxWorldMap = memo(
       projectionMode,
       updateDistanceFade,
       labelFeaturesRef,
-      theme,
       oceanLabels,
       showPrimeMeridian: ixnay,
       labelsVisible,
@@ -314,15 +277,12 @@ const IxWorldMap = memo(
       look: mapLook,
       activeStyle,
       worldEditorActive,
-      styleEpoch,
     });
 
     useRealmMapLayers({
       map: mapInstance,
       isLoaded,
       layers,
-      theme,
-      styleEpoch,
       baseImageUrl,
       rasterRealmId,
       rasterLayers,
@@ -347,8 +307,6 @@ const IxWorldMap = memo(
       // The Terrain base map brings its own land colour, and the sea stays the map's own
       colorRelief: !artMode && !terrainStyle,
       prefs: terrain,
-      theme,
-      styleEpoch,
       layers,
     });
 
@@ -357,7 +315,6 @@ const IxWorldMap = memo(
       isLoaded,
       capitals,
       overlayFeatures,
-      styleEpoch,
       selectedCountryId,
     });
 
@@ -367,7 +324,6 @@ const IxWorldMap = memo(
       overlayFeatures,
       overlayVisibility,
       labelsVisible,
-      styleEpoch,
       worldEditorActive,
       selectedCountryId,
     });
@@ -386,7 +342,6 @@ const IxWorldMap = memo(
         initialZoom: initialZoom ?? MAP_DEFAULTS.zoom,
         minZoom: MAP_DEFAULTS.minZoom,
         maxZoom: MAP_DEFAULTS.maxZoom,
-        theme,
         projectionMode,
         // The realm the data is of: a map parked with another realm's data starts clean
         warmKey: tileSource?.realmId,

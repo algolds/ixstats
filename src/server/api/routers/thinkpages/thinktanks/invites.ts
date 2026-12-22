@@ -1,5 +1,5 @@
 /**
- * ThinkTank invites, invitee side (SL-13): the caller's pending invites with accept/decline, and
+ * ThinkTank invites, invitee side: the caller's pending invites with accept/decline, and
  * invite codes a group manager can hand out. Invites addressed to a user are created by
  * `inviteToThinktank` (groups.ts); accepting one joins through the same path as joinThinktank.
  */

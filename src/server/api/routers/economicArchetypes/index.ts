@@ -5,10 +5,9 @@
  * `api.economicArchetypes.*` is byte-identical to the former monolith — no call sites change.
  *
  * Domains:
- *  - public: read endpoints + usage-count increment (getAllArchetypes, getArchetypeById,
- *            getArchetypesByCategory, incrementArchetypeUsage)
- *  - admin:  CRUD + analytics (createArchetype, updateArchetype, deleteArchetype,
- *            getArchetypeUsageStats)
+ *  - public: read endpoints (getAllArchetypes, getArchetypeById,
+ *            getArchetypesByCategory)
+ *  - admin:  CRUD (createArchetype, updateArchetype, deleteArchetype)
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { economicArchetypesPublicRouter } from "./public";

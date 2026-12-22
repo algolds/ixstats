@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/StashSettingsContent.tsx
 // Stash and WikiOS Article Caching Administration Panel
 
 import { usePageTitle } from "~/hooks/usePageTitle";
@@ -11,7 +10,7 @@ import { Card } from "~/components/ui/card";
 export function StashSettingsContent() {
   usePageTitle({ title: "Admin - Stash Settings" });
 
-  // Stash limits and storage switches were never enforced (WK-11), so only usage is shown.
+  // Stash limits and storage switches were never enforced, so only usage is shown.
   const { data: stats, isLoading: statsLoading } = api.admin.getStashStats.useQuery();
 
   return (

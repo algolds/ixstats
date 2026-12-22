@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/storyteller/_components/ActiveInterventions.tsx
 // Manage running storyteller effect interventions across all countries
 
 import { api } from "~/trpc/react";
@@ -19,7 +18,6 @@ export function ActiveInterventions() {
     { refetchInterval: 30000, refetchOnWindowFocus: false }
   );
 
-  // Filter to countries with active interventions
   const countriesWithInterventions = gridData?.rows.filter((r) => r.activeInterventions > 0) ?? [];
 
   if (isLoading) {

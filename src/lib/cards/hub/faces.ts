@@ -1,4 +1,3 @@
-// src/lib/cards/hub/faces.ts
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { normalizeArtwork } from "~/lib/cards/face/artwork";
 import type { CardFaceData, CardRealmBadge } from "~/lib/cards/face/types";

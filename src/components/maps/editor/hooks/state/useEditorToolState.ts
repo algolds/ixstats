@@ -11,9 +11,7 @@ import {
 import type { LayerStateRecord } from "~/components/maps/editor/types/editor-state";
 
 export function useEditorToolState() {
-  const [cursorZoom, setCursorZoom] = useState<number | undefined>(undefined);
   const [showGrid, setShowGrid] = useState(false);
-  const [showGuides, setShowGuides] = useState(true);
   const [snapEnabled, setSnapEnabledState] = useState(getSnapEnabled);
   const [snapTolerance, setSnapToleranceState] = useState(getSnapTolerance);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -52,12 +50,8 @@ export function useEditorToolState() {
   });
 
   return {
-    cursorZoom,
-    setCursorZoom,
     showGrid,
     setShowGrid,
-    showGuides,
-    setShowGuides,
     snapEnabled,
     setSnapEnabled,
     snapTolerance,

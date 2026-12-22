@@ -1,4 +1,3 @@
-// scripts/cards/import-special-cards.ts
 /**
  * One-off: the CLI achievement card seed becomes this import. Creates the five Special reward cards if missing, points
  * the old seed's rows at their achievement, then awards each live card to every player who already holds its

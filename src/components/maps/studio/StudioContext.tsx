@@ -75,7 +75,6 @@ export interface StudioContextValue {
   /** The layers a fitted world is made around; `state: "off"` for the preset source */
   fit: StudioFit;
 
-  // The world
   generator: StudioGenerator;
   /** The world on the map is not the one the recipe now asks for (a run is on, failed, or not yet asked) */
   stale: boolean;

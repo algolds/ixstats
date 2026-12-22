@@ -272,7 +272,6 @@ export function useSwipePhysics({
       const rtlMultiplier = isRtl.current ? -1 : 1;
       const adjustedDelta = deltaX * rtlMultiplier;
 
-      // Dead zone check
       if (!isDragging.current) {
         if (Math.abs(deltaX) < DRAG_DEAD_ZONE) return;
         isDragging.current = true;

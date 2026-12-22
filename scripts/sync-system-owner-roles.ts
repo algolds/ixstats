@@ -44,11 +44,9 @@ async function syncSystemOwnerRoles(): Promise<void> {
     console.log("=" + "=".repeat(50));
 
     try {
-      // Ensure roles exist
       const userService = new UserManagementService(dbInfo.db);
       await userService.ensureRolesExist(dbInfo.db);
 
-      // Get owner role
       const ownerRole = await dbInfo.db.role.findUnique({
         where: { name: "owner" },
       });
@@ -73,7 +71,6 @@ async function syncSystemOwnerRoles(): Promise<void> {
             continue;
           }
 
-          // Check current role
           const currentRole = user.role;
           console.log(
             `   Current role: ${currentRole?.name || "NO_ROLE"} (level ${currentRole?.level ?? "N/A"})`
@@ -94,7 +91,6 @@ async function syncSystemOwnerRoles(): Promise<void> {
         }
       }
 
-      // Final verification
       console.log(`\n🔍 Final verification for ${dbInfo.name}:`);
       for (const clerkUserId of SYSTEM_OWNER_IDS) {
         const user = await dbInfo.db.user.findUnique({

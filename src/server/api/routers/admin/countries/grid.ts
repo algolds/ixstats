@@ -62,14 +62,12 @@ export const adminCountriesGridRouter = createTRPCRouter({
             totalDebtGDPRatio: true,
             economicTier: true,
             inflationRate: true,
-            // Population
             currentPopulation: true,
             populationGrowthRate: true,
             // Governance
             governmentType: true,
             politicalStability: true,
             publicApproval: true,
-            // Vitality
             overallNationalHealth: true,
             economicVitality: true,
             // Map linkage
@@ -129,22 +127,18 @@ export const adminCountriesGridRouter = createTRPCRouter({
         debtToGdpRatio: c.totalDebtGDPRatio,
         economicTier: c.economicTier,
         inflationRate: c.inflationRate,
-        // Population
         population: c.currentPopulation,
         populationGrowthRate: c.populationGrowthRate,
         // Governance
         governmentType: c.governmentType,
         stability: c.politicalStability,
         approval: c.publicApproval,
-        // Vitality
         nationalHealth: c.overallNationalHealth,
         economicVitality: c.economicVitality,
-        // Map
         hasMap: c.landArea != null && c.landArea > 0,
         // Timestamps
         lastCalculated: c.lastCalculated,
         updatedAt: c.updatedAt,
-        // Owner
         owner: c.owner
           ? {
               id: c.owner.id,

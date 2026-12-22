@@ -1,5 +1,4 @@
 "use client";
-// src/components/shared/editor/useWikiDialogQueries.ts
 // What the composer asks the wikis: the wiki dialog's search across every wiki and its embed preview, and the @ menu's
 // wiki and sports rows, each once typing pauses; and picking a dialog search result.
 

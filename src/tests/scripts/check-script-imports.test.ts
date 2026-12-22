@@ -1,9 +1,9 @@
 /** @jest-environment node */
 /**
  * Every script and entrypoint target resolves, and only bun runs them. check-script-imports maps each script file to
- * the package scripts that run it; validate-script-targets (Plan 343) refuses npm/npx/yarn/pnpm, a missing script or
+ * the package scripts that run it; validate-script-targets refuses npm/npx/yarn/pnpm, a missing script or
  * tsconfig, and a workflow step naming an unknown package script; and every local dynamic import in the process
- * entrypoints (Plan 326) is a real file.
+ * entrypoints is a real file.
  *
  * Folds validate-script-targets and entrypoint-dynamic-imports.
  */

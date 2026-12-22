@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/DomainControlBar.tsx
 // Onoma Lab — Modular Domain Synthesis Control Bar (Horizontal Surface Layout)
 
 import React from "react";

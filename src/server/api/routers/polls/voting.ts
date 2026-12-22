@@ -121,7 +121,6 @@ export const pollsVotingRouter = createTRPCRouter({
             throw new TRPCError({ code: "BAD_REQUEST", message: "Only single choice is allowed" });
           }
 
-          // Create votes
           await tx.pollVote.createMany({
             data: optionIds.map((optionId) => ({
               pollId: poll.id,

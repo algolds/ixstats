@@ -1,5 +1,4 @@
 "use client";
-// src/hooks/useDefenseBudget.ts
 
 import { useMemo, useState } from "react";
 import { api } from "~/trpc/react";

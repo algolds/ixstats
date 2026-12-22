@@ -375,8 +375,6 @@ export function buildBackfillReport(
   };
 }
 
-// --- Markdown ---------------------------------------------------------------------------------------------------
-
 const cell = (value: string | number): string =>
   String(value).replace(/\|/g, "\\|").replace(/\n/g, " ");
 

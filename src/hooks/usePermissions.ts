@@ -85,9 +85,6 @@ export function useIsAdmin(): boolean {
 }
 
 // Hook to check if user is staff or higher
-export function useIsStaff(): boolean {
-  return useHasRoleLevel(20); // Staff level or higher
-}
 
 /**
  * Whether to show the way into /admin: the system owner, or a DB role that passes the one admin rule

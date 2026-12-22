@@ -88,8 +88,6 @@ describe("CountryMapEmbed focus", () => {
       getLayer: () => true,
       getSource: () => undefined,
       setLayoutProperty: jest.fn(),
-      removeLayer: jest.fn(),
-      removeSource: jest.fn(),
       addSource: jest.fn(),
       addLayer: jest.fn(),
       hasImage: () => true,

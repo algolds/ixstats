@@ -1,5 +1,5 @@
 /**
- * scripts/audit/fuzz-template-styles.ts: a deep run of the exact-oracle fuzzer for the TemplateStyles scoper (plan 415).
+ * scripts/audit/fuzz-template-styles.ts: a deep run of the exact-oracle fuzzer for the TemplateStyles scoper.
  *
  * The Jest gate (`src/tests/security/scope-template-styles-vectors.test.ts`) runs ~20k sheets per generator with fixed
  * seeds. This is the same code with the counts up, for a manual pass after any change to

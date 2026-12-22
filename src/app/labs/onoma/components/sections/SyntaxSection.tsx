@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/SyntaxSection.tsx
 // Onoma Lab — Syntax & Sentence Builder Section
 
 import React, { useState, useEffect } from "react";
@@ -29,7 +28,6 @@ export default function SyntaxSection() {
   const notify = useNotify();
   const utils = api.useUtils();
 
-  // Selected profile state
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
   // Profile Form States
@@ -47,14 +45,12 @@ export default function SyntaxSection() {
   const [presSuffix, setPresSuffix] = useState("s");
   const [futSuffix, setFutSuffix] = useState("lo");
 
-  // Articles
   const [defArticle, setDefArticle] = useState("te");
   const [indefArticle, setIndefArticle] = useState("un");
 
   // Number Suffixes
   const [pluralSuffix, setPluralSuffix] = useState("n");
 
-  // Dictionary State
   const [dictionary, setDictionary] = useState<Record<string, string>>(INITIAL_DICTIONARY);
 
   // Sentence Builder State
@@ -71,7 +67,6 @@ export default function SyntaxSection() {
   const [objectDefinite, setObjectDefinite] = useState(false);
   const [objectAdjective, setObjectAdjective] = useState("small");
 
-  // Queries
   const { data: profiles } = api.onoma.listProfiles.useQuery();
 
   const saveProfileMutation = api.onoma.saveProfile.useMutation({

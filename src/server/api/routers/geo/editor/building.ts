@@ -28,8 +28,6 @@ import {
   inspectNationShapeDeletion,
   transformSelectedNations,
 } from "~/server/modules/maps/map-building";
-import { syncNationIdentityFromMap } from "~/server/modules/maps/nation-sync";
-
 const polygonalSchema = geoBuildingPolygonalSchema;
 
 const COASTLINE_OPS = ["grow", "cut", "add-island", "remove-island"] as const;
@@ -99,27 +97,6 @@ export const geoEditorBuildingRouter = createTRPCRouter({
       const result = await deleteNationShape(ctx.db, realmId, input.featureId, userId);
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Nation shape not found" });
       return result;
-    }),
-
-  /** Recolours a nation's political shape in the inspector. */
-  recolorNationShape: rateLimitedMutationProcedure
-    .input(
-      z.object({
-        ...realmScopeInput.shape,
-        featureId: z.string().min(1),
-        fillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      const c = ctx as EditorCtx;
-      const realmId = await editableMapRealmId(c, input.realm);
-      const userId = requireClerkId(c);
-      const result = await syncNationIdentityFromMap(ctx.db, realmId, userId, {
-        featureId: input.featureId,
-        fillColor: input.fillColor,
-      });
-      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Nation shape not found" });
-      return { featureId: result.featureId, fillColor: result.fillColor ?? input.fillColor };
     }),
 
   /** Edits coastline (grow/cut land, add/remove island); requires `map_coastline` (founder-only by default). */

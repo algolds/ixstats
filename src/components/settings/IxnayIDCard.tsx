@@ -113,7 +113,6 @@ export function IxnayIDCard({ hasDiscordAccount }: IxnayIDCardProps) {
   const utils = api.useUtils();
   const { data: status, isLoading } = api.ixnayid.getStatus.useQuery();
 
-  // Mutations
   const linkDiscord = api.ixnayid.linkDiscord.useMutation({
     onSuccess: () => utils.ixnayid.getStatus.invalidate(),
   });

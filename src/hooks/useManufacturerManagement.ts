@@ -1,6 +1,5 @@
 "use client";
 
-// src/hooks/useManufacturerManagement.ts
 // Manufacturer query (conditional on active tab) + filter/sort/form/dialog state.
 // Composes useManufacturerMutations for create/update/edit/toggle handlers.
 

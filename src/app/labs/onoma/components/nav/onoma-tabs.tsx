@@ -1,5 +1,4 @@
 "use client";
-// src/app/labs/onoma/components/nav/onoma-tabs.tsx
 // Tab definitions, color schemas, feature descriptions, and Onoma Glyphs for Onoma navigation
 // Product Model: CREATE · STUDIO · EXPLORE (Apple SF Symbols × IPA × Linguistic Notation)
 
@@ -51,7 +50,6 @@ export const exploreSubTabLabel = (t: ExploreSubTab): string => {
   }
 };
 
-// Onoma Glyph Adapter Helper
 const createGlyphAdapter = (name: OnomaGlyphName) => {
   return function GlyphIcon(props: { className?: string }) {
     return <OnomaGlyph name={name} className={props.className} size="sm" />;

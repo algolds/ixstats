@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/settings/VoiceSandboxPanel.tsx
 // Interactive audio sandbox, IPA synthesis testbed, G2P phoneme suggester
 
 import { Card } from "~/components/ui/card";

@@ -1,4 +1,3 @@
-// src/app/admin/calculations/calculation-types.ts
 import {
   Dollar as DollarSign,
   Group as Users,

@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/sections/writing/ScriptSettingsPanel.tsx
 // Onoma Lab — Script Directory & Typology Settings Panel
 // Philosophy: Apple Settings × Emil Design Engineering
 

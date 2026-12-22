@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/wiki/components/SystemTuningSection.tsx
 // System tuning, cache management, template synchronization, and cron schedule configuration.
 
 import { useState, useEffect } from "react";

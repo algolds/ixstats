@@ -1,4 +1,3 @@
-// src/lib/onoma/name-sets.ts
 // Onoma — Name Set categorization & full-name composition.
 // A "Name Set" is a group of dictionaries sharing a setName, each tagged with a
 // role (given/surname/...) and gender, combined via a template to Markov-generate

@@ -34,7 +34,7 @@ import { notificationAPI } from "~/lib/notifications/api";
 import { createCallerFactory } from "~/server/api/trpc";
 import { thinkpagesForumRouter } from "~/server/api/routers/thinkpagesForum";
 import { thinkpagesForumModRouter } from "~/server/api/routers/thinkpagesForum/mod";
-import { boardThreadOf } from "~/server/modules/thinkpages-forum";
+import { boardThreadOf } from "~/server/modules/thinkpages-forum/board-thread";
 import { canTypeOnBoard } from "~/server/modules/thinkpages-forum/board-socket";
 import {
   addMember,

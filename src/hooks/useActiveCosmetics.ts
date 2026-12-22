@@ -39,14 +39,12 @@ const DEFAULT_COSMETICS: ActiveCosmetics = {
 export function useActiveCosmetics(): ActiveCosmetics {
   const { user: authUser, isSignedIn, isLoaded } = useUser();
 
-  // Query current user role
   const { data: currentUserData, isLoading: userLoading } =
     api.users.getCurrentUserWithRole.useQuery(undefined, {
       enabled: isLoaded && isSignedIn && !!authUser,
       staleTime: 60000,
     });
 
-  // Query owned items
   const { data: ownedData, isLoading: ownedLoading } = api.vault.getPurchasedItems.useQuery(
     undefined,
     {
@@ -92,7 +90,6 @@ export function useActiveCosmetics(): ActiveCosmetics {
 
     loadLocalPreferences();
 
-    // Event listeners
     window.addEventListener("cosmetics-updated", loadLocalPreferences);
     window.addEventListener("upgrades-updated", loadLocalPreferences);
 

@@ -1,5 +1,5 @@
 /**
- * Reference Documentation Synchronizer (Plan 169)
+ * Reference Documentation Synchronizer
  *
  * Single source of truth extractor & validator for:
  * 1. Platform, App, Engine, and System capability versions from src/lib/buildVersion.ts (VERSIONS)
@@ -971,7 +971,6 @@ export function runDocsSync(rootDir = DEFAULT_ROOT, write = true): DocsValidatio
   };
 }
 
-// ─── CLI Entrypoint ───────────────────────────────────────────────────────────
 export function runCLI(): void {
   const isCheck = process.argv.includes("--check");
   const result = runDocsSync(DEFAULT_ROOT, !isCheck);

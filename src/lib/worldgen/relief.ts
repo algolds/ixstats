@@ -22,10 +22,6 @@ export type HeightGrid = {
 type Triangulation = { triangles: Uint32Array };
 const Delaunay = DelaunayImpl as new (points: Float64Array) => Triangulation;
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Heights from generator cells
-// ---------------------------------------------------------------------------------------------------------------------
-
 /** Cell centres in pixel space with their heights; `count` points (copies included) are used, `cells` are real. */
 type PixelPoints = { xy: Float64Array; z: Float32Array; count: number; cells: number };
 
@@ -215,10 +211,6 @@ export function scalarsFromCells(cells: Float32Array, width = 2048): HeightGrid 
   return rasterizeCells(cells, width, false);
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Heights from altitude bands
-// ---------------------------------------------------------------------------------------------------------------------
-
 /** Chamfer weights (5, 7): within about 2 % of the Euclidean distance in pixels x 5. */
 const AXIS = 5;
 const DIAGONAL = 7;
@@ -384,10 +376,6 @@ export function heightsFromBands(
   return { width, height, metres };
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Detail
-// ---------------------------------------------------------------------------------------------------------------------
-
 /**
  * The detail tile repeats this many times round the world, and a second, coarser layer of it this many times: the
  * counts share no factor, so the sum repeats only once round the world and the seam still joins.
@@ -510,10 +498,6 @@ export function addSeaFloor(grid: HeightGrid, zoneGrid: Uint8Array): void {
   const km = kmPerChamfer(width);
   for (let i = 0; i < d.length; i++) if (zoneGrid[i] === 0) metres[i] = -seaDepth(d[i]! * km);
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Hillshade
-// ---------------------------------------------------------------------------------------------------------------------
 
 const AZIMUTH = (315 * Math.PI) / 180; // light from the north-west, compass bearing
 const ALTITUDE = (45 * Math.PI) / 180;

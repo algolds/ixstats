@@ -46,10 +46,8 @@ const PROVING_PROFILES: ReadonlySet<ProofProfile> = new Set(["local", "launch"])
 const README = "docs/audits/wikios-proof/README.md";
 const LOCAL_BENCH_SKIP = "dev server: reference only";
 
-// ---------------------------------------------------------------------------
 // Report schemas: strict on the fields the gate reads, silent on the rest, and the fields added after the first
 // reports (namespaces, failedOn, renderQuality, stale, the aggregate) are optional.
-// ---------------------------------------------------------------------------
 
 export const roundTripReportSchema = z.object({
   meta: z.object({
@@ -135,10 +133,6 @@ export interface ProofReports {
   bench: BenchReport | null;
 }
 
-// ---------------------------------------------------------------------------
-// Thresholds
-// ---------------------------------------------------------------------------
-
 const TIME_METRICS = METRIC_ORDER.filter((metric) => metric.endsWith("Ms"));
 const timeMetric = z.enum(TIME_METRICS);
 const count = z.number().int().min(0);
@@ -173,10 +167,6 @@ export type ProofThresholds = z.infer<typeof thresholdsSchema>;
 export function parseThresholds(json: string): ProofThresholds {
   return thresholdsSchema.parse(JSON.parse(json));
 }
-
-// ---------------------------------------------------------------------------
-// Checks
-// ---------------------------------------------------------------------------
 
 export interface Check {
   name: string;
@@ -355,10 +345,6 @@ export function evaluateParity(report: ParityReport, t: ProofThresholds): Check[
   ];
 }
 
-// ---------------------------------------------------------------------------
-// Bench
-// ---------------------------------------------------------------------------
-
 const REQUEST_METRICS: ReadonlySet<string> = new Set(
   REQUEST_KINDS.map((kind) => `${kind}.totalMs`)
 );
@@ -455,10 +441,6 @@ export function evaluateBench(
     : checks;
 }
 
-// ---------------------------------------------------------------------------
-// Tree digest
-// ---------------------------------------------------------------------------
-
 /**
  * The WikiOS product code a proof covers: the WikiOS directories, then the modules outside them that the render,
  * sanitize, serialize and view-bundle code imports and whose change changes what it outputs (base-path links, the
@@ -506,10 +488,6 @@ export function wikiosTreeKey(lsTreeOutput: string): string {
 export function isTreeDirty(statusPorcelain: string): boolean {
   return statusPorcelain.trim() !== "";
 }
-
-// ---------------------------------------------------------------------------
-// Summary
-// ---------------------------------------------------------------------------
 
 const checkSchema = z.object({
   name: z.string(),
@@ -561,10 +539,6 @@ export function corpusCounts(reports: ProofReports): ProofSummary["corpus"] {
     benchPages: new Set(reports.bench?.samples.map((sample) => sample.page)).size,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Markdown
-// ---------------------------------------------------------------------------
 
 const LOWEST_PAGES = 20;
 
@@ -659,10 +633,6 @@ export function renderProofSummary(summary: ProofSummary, reports: ProofReports)
   return `${sections.map((lines) => lines.join("\n")).join("\n\n")}\n`;
 }
 
-// ---------------------------------------------------------------------------
-// Committed proof
-// ---------------------------------------------------------------------------
-
 export type CommittedProofResult = { ok: true } | { ok: false; reason: string };
 
 const refuse = (reason: string): CommittedProofResult => ({
@@ -708,9 +678,7 @@ export function checkCommittedProof(
   return { ok: true };
 }
 
-// ---------------------------------------------------------------------------
 // CLI (scripts/audit/wikios-proof.ts): profiles, environment, harness commands, arguments
-// ---------------------------------------------------------------------------
 
 /** The environment a profile reads; `process.env` fits. */
 export type ProofEnv = Readonly<Record<string, string | undefined>>;
@@ -1244,10 +1212,6 @@ export function parseCli(argv: readonly string[]): CliCommand {
   const parity = requiredFlag(flags, "parity");
   return { command, profile, roundtrip, parity, bench: flags.bench ?? null, outDir };
 }
-
-// ---------------------------------------------------------------------------
-// CLI: the checks around the gate
-// ---------------------------------------------------------------------------
 
 export interface HarnessExit {
   name: HarnessName;

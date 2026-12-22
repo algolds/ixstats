@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/rings-audit/RingsAuditPanel.tsx
 // Rings Audit and Vitality Calibration Panel
 
 import { useMemo } from "react";

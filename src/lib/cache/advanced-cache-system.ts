@@ -218,7 +218,6 @@ class AdvancedCacheSystem {
         await this.redisCache.set(key, value, ttl);
       }
 
-      // Record performance
       const duration = performance.now() - startTime;
       this.recordSetTime(duration);
     } catch (error) {

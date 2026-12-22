@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/user-roles/RoleEditorDialog.tsx
 // Dialog for creating and editing roles and configuring their attached permissions
 
 import { useState, useEffect, useMemo } from "react";

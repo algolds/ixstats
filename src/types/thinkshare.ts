@@ -7,45 +7,6 @@
 /**
  * Client-side state for ThinkShare features
  */
-export interface ThinkShareClientState {
-  /** Current user's presence status */
-  presenceStatus: "online" | "away" | "busy" | "offline";
-
-  /** Map of active typing indicators by indicator ID */
-  typingIndicators: Map<string, TypingIndicator>;
-
-  /** Map of other users' presence statuses */
-  presenceMap?: Record<string, string>;
-
-  /** Connection status to real-time services */
-  connectionStatus: "connected" | "connecting" | "disconnected" | "error";
-
-  /** Last sync timestamp */
-  lastSyncTime?: Date;
-
-  /** Active notifications count */
-  unreadCount: number;
-}
-
-/**
- * Typing indicator for real-time collaboration
- */
-interface TypingIndicator {
-  /** Unique identifier for this typing indicator */
-  id: string;
-
-  /** Conversation where typing is occurring */
-  conversationId: string;
-
-  /** Account ID of the user typing */
-  accountId: string;
-
-  /** When typing started */
-  startedAt: Date;
-
-  /** When typing indicator expires */
-  expiresAt: Date;
-}
 
 /**
  * ThinkShare account information
@@ -166,7 +127,7 @@ export interface ThinkShareConversation {
   lastMessage?: ThinkShareMessage;
   lastReadAt?: Date;
   unreadCount: number;
-  /** The viewer holds this as an unanswered message request (SL-4). */
+  /** The viewer holds this as an unanswered message request. */
   isRequest?: boolean;
   /** Another participant has not accepted it as a message request yet. */
   awaitingAcceptance?: boolean;

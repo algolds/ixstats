@@ -131,15 +131,6 @@ export function hexToRgbArray(hex: string): [number, number, number] {
   return [r, g, b];
 }
 
-/**
- * Converts hex color string to HSL object { h, s, l }
- */
-export function hexToHsl(hex: string): HslColor {
-  const { r, g, b } = hexToRgb(hex);
-  const [h, s, l] = rgbToHsl(r, g, b);
-  return { h, s, l };
-}
-
 const BLACK: HslaColor = { h: 0, s: 0, l: 0, a: 1 };
 
 /** CSS alpha: a number, or a percentage; unparseable / zero values fall back to opaque. */

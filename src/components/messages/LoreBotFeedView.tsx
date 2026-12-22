@@ -78,7 +78,6 @@ export function LoreBotFeedView({ currentUserId }: LoreBotFeedViewProps) {
   const feedItems = useMemo(() => {
     const list: any[] = [];
 
-    // Recent changes
     if (recentChanges && Array.isArray(recentChanges)) {
       recentChanges.forEach((rc: any, idx: number) => {
         const isWatched = watchlistItems?.some(

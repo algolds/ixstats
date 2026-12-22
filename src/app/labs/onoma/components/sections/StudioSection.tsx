@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/StudioSection.tsx
 // Onoma Lab — STUDIO Pillar (Language Construction Environment)
 // Features: Model Workshop, Path Visualizer, Name Sets, Sound Shifts, Lexicon Dictionary, Batch Synthesis
 

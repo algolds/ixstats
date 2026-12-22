@@ -1,5 +1,5 @@
 /**
- * Batched DB primitives, FK validation, and TOCTOU guards for `applySnapshotToRealm` (Plan 473).
+ * Batched DB primitives, FK validation, and TOCTOU guards for `applySnapshotToRealm`.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { snapshotRows, type RowRef } from "./map-change-log";

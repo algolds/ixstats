@@ -98,10 +98,3 @@ export async function withRetry<T>(
   if (result.success) return result.value!;
   throw result.error!;
 }
-
-export async function withRetrySafe<T>(
-  fn: (signal?: AbortSignal) => Promise<T>,
-  options?: Partial<RetryOptions>
-): Promise<AttemptResult<T>> {
-  return attempt(fn, options);
-}

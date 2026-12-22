@@ -12,7 +12,7 @@ const SCAN_ROOTS = [
   path.join(ROOT, "scripts"),
   path.join(ROOT, "server.mjs"),
 ];
-const SKIPPED = [path.join(ROOT, "scripts/archive"), path.join(ROOT, "src/tests")];
+const SKIPPED = [path.join(ROOT, "src/tests")];
 const FORBIDDEN_CALL = /forumModLog\s*\.\s*(update|updateMany|upsert|delete|deleteMany)\b/;
 const FORBIDDEN_SQL =
   /\b(UPDATE|DELETE\s+FROM|TRUNCATE(\s+TABLE)?)\s+(ONLY\s+)?(public\.)?"?forum_mod_log\b/i;

@@ -1,4 +1,3 @@
-// src/lib/onoma/custom-dictionaries.ts
 // Client-side LocalStorage repository for user custom dictionaries
 
 export interface CustomDictionary {

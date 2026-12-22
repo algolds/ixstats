@@ -1,4 +1,3 @@
-// src/lib/onoma/template-phonetics.ts
 // Dedicated Linguistic Profiles for Fantasy Species, Organizations, and Noble Conventions
 
 import type { LinguisticProfile } from "./types";
@@ -28,9 +27,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["g", "ɡ"],
       ["r", "r"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "cy-GB",
-    kokoroVoicePersona: "bf_emma",
   },
   "species:dwarf": {
     id: "species:dwarf",
@@ -51,9 +47,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["k", "k"],
       ["g", "ɡ"],
     ],
-    stressRule: "initial",
-    bcp47VoiceTag: "is-IS",
-    kokoroVoicePersona: "am_fenrir",
   },
   "species:orc": {
     id: "species:orc",
@@ -73,9 +66,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["a", "ɑ"],
       ["o", "ɔ"],
     ],
-    stressRule: "initial",
-    bcp47VoiceTag: "de-DE",
-    kokoroVoicePersona: "am_adam",
   },
   "species:goblin": {
     id: "species:goblin",
@@ -93,9 +83,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["c", "k"],
       ["z", "z"],
     ],
-    stressRule: "ultimate",
-    bcp47VoiceTag: "nl-NL",
-    kokoroVoicePersona: "bm_george",
   },
   "species:dragon": {
     id: "species:dragon",
@@ -113,9 +100,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["sh", "ʃ"],
       ["r", "r"],
     ],
-    stressRule: "ultimate",
-    bcp47VoiceTag: "is-IS",
-    kokoroVoicePersona: "am_fenrir",
   },
   "species:faery": {
     id: "species:faery",
@@ -132,9 +116,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["y", "i"],
       ["i", "iː"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "ga-IE",
-    kokoroVoicePersona: "bf_isabella",
   },
   "species:demon": {
     id: "species:demon",
@@ -151,9 +132,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["z", "z"],
       ["r", "ʁ"],
     ],
-    stressRule: "ultimate",
-    bcp47VoiceTag: "ar-SA",
-    kokoroVoicePersona: "am_fenrir",
   },
   "species:angel": {
     id: "species:angel",
@@ -169,9 +147,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["ia", "i.ɑ"],
       ["iel", "i.ɛl"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "it-IT",
-    kokoroVoicePersona: "af_nicole",
   },
 
   // Organizations, Taverns & Civic Templates
@@ -192,9 +167,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["ea", "iː"],
       ["ow", "aʊ"],
     ],
-    stressRule: "initial",
-    bcp47VoiceTag: "en-GB",
-    kokoroVoicePersona: "bm_george",
   },
   "organization:mystic-order": {
     id: "organization:mystic-order",
@@ -210,9 +182,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["ae", "aɪ"],
       ["oe", "ɔɪ"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "en-GB",
-    kokoroVoicePersona: "bm_fable",
   },
   "organization:military-unit": {
     id: "organization:military-unit",
@@ -228,9 +197,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["th", "θ"],
       ["sh", "ʃ"],
     ],
-    stressRule: "initial",
-    bcp47VoiceTag: "en-GB",
-    kokoroVoicePersona: "am_adam",
   },
 
   // Noble Dynastic & Lineage Conventions
@@ -251,9 +217,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["ou", "uː"],
       ["gn", "ɲ"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "fr-FR",
-    kokoroVoicePersona: "bf_emma",
   },
   "noble:norse": {
     id: "noble:norse",
@@ -273,9 +236,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["aa", "ɔː"],
       ["j", "j"],
     ],
-    stressRule: "initial",
-    bcp47VoiceTag: "is-IS",
-    kokoroVoicePersona: "bm_george",
   },
   "noble:celtic": {
     id: "noble:celtic",
@@ -295,9 +255,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["mh", "v"],
       ["ch", "x"],
     ],
-    stressRule: "initial",
-    bcp47VoiceTag: "ga-IE",
-    kokoroVoicePersona: "bf_isabella",
   },
   "noble:germanic": {
     id: "noble:germanic",
@@ -318,9 +275,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["w", "v"],
       ["z", "ts"],
     ],
-    stressRule: "initial",
-    bcp47VoiceTag: "de-DE",
-    kokoroVoicePersona: "bm_george",
   },
   "noble:arabic": {
     id: "noble:arabic",
@@ -340,9 +294,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["sh", "ʃ"],
       ["q", "q"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "ar-SA",
-    kokoroVoicePersona: "af_nicole",
   },
   "noble:slavic": {
     id: "noble:slavic",
@@ -364,9 +315,6 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["v", "v"],
       ["w", "v"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "pl-PL",
-    kokoroVoicePersona: "bm_george",
   },
   "noble:iberian": {
     id: "noble:iberian",
@@ -388,36 +336,8 @@ export const TEMPLATE_PHONETIC_PROFILES: Record<string, LinguisticProfile> = {
       ["gu", "ɡ"],
       ["rr", "r"],
     ],
-    stressRule: "penultimate",
-    bcp47VoiceTag: "es-ES",
-    kokoroVoicePersona: "bf_emma",
   },
 };
-
-/**
- * Retrieve a matching template profile by category and subType.
- */
-export function getTemplateLinguisticProfile(
-  category: string,
-  subType?: string
-): LinguisticProfile | null {
-  if (!subType || subType === "generic") return null;
-
-  // Direct template key (e.g. "species:elf" or "noble:norman")
-  const key = `${category}:${subType}`;
-  if (TEMPLATE_PHONETIC_PROFILES[key]) {
-    return TEMPLATE_PHONETIC_PROFILES[key];
-  }
-
-  // Check prefix match
-  for (const [profKey, prof] of Object.entries(TEMPLATE_PHONETIC_PROFILES)) {
-    if (profKey.endsWith(`:${subType}`)) {
-      return prof;
-    }
-  }
-
-  return null;
-}
 
 /**
  * Returns all registered template linguistic profiles.

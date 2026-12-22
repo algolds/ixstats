@@ -1,11 +1,7 @@
-/**
- * @jest-environment jsdom
- */
-import React from "react";
 import { render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Polygon } from "geojson";
-import { mergeGeometries, removeVertex } from "~/lib/maps/border-editor";
+import { mergePolygonList, removeVertex } from "~/lib/maps/border-editor";
 import { pickOverlayFeature } from "~/components/maps/core/utils/world-map-hit-testing";
 import { useSharedWorldLayerSync } from "~/components/maps/editor/hooks/useSharedWorldLayerSync";
 import { DraftPreviewDialog } from "~/components/maps/editor/drafts/DraftPreviewDialog";
@@ -73,14 +69,14 @@ describe("Batch B border geometry fixes (#5)", () => {
     expect(removeVertex(quad, { ringIndex: 0, vertexIndex: 99, coord: [0, 0] })).toEqual(quad);
   });
 
-  it("mergeGeometries dissolves the shared border of adjacent polygons into a single Polygon", () => {
+  it("mergePolygonList dissolves the shared border of adjacent polygons into a single Polygon", () => {
     const west = rect(0, 0, 5, 5);
     const east = rect(5, 0, 10, 5);
-    const merged = mergeGeometries(west, east);
+    const merged = mergePolygonList([west, east]);
     expect(merged.type).toBe("Polygon");
 
     const far = rect(20, 0, 25, 5);
-    const disjoint = mergeGeometries(west, far);
+    const disjoint = mergePolygonList([west, far]);
     expect(disjoint.type).toBe("MultiPolygon");
     expect(disjoint.coordinates).toHaveLength(2);
   });

@@ -18,7 +18,7 @@ Public, read-only nation profiles. Anyone (signed in or not) can open a country'
 
 ## Country profile
 
-The country page is **one document, like the passport** (spec: `docs/history/specs/2026-10-24-country-page-passport-design.md`): a face, a ribbon attached to it and one panel, in one card (`_components/CountryDocument.tsx`). Every tab page renders the same `CountryDocument` with its `initialTab`; switching tabs is instant (`history.pushState`, no route transition), each tab keeps its own URL and back/forward follow through `popstate`. Every subject lives in exactly one tab.
+The country page is **one document, like the passport**: a face, a ribbon attached to it and one panel, in one card (`_components/CountryDocument.tsx`). Every tab page renders the same `CountryDocument` with its `initialTab`; switching tabs is instant (`history.pushState`, no route transition), each tab keeps its own URL and back/forward follow through `popstate`. Every subject lives in exactly one tab.
 
 The profile shell (`(profile)/layout.tsx`) loads the country (`CountryDataProvider`), shows the breadcrumb (Countries › name) and shares the country, flag, ownership and cover with the document through `ProfileShellProvider` (`_components/ProfileShellContext.tsx`). Every state sits in the full-width page column (`PAGE_COLUMN`).
 
@@ -30,13 +30,13 @@ The profile shell (`(profile)/layout.tsx`) loads the country (`CountryDataProvid
 - **Lore** (`country-profile/lore/LoreReader.tsx`): the country's wiki article as WikiOS renders it (`wikios.getArticleHtml`; IxWiki's from Postgres, an Eurth nation's from its own wiki), in WikiOS's article styles (`~/styles/wiki-os.css`), with **Open in WikiOS** and **Edit** above it and WikiOS's contents (`StickyToc`, kept on the section being read by WikiOS's scroll spy) beside it from `lg` up. The infobox (the Factbook holds the facts), the notices and the reader's margin are left out. After the article come the country's **native lore** pieces (`lore/LorePieces.tsx`, `LorePiece.tsx`): ordinary wiki pages in `Category:<Country> lore` or added by the owner, grouped by type, each read inline from `getArticleHtml` once it nears the viewport, with its ids scoped to its chapter (`src/lib/lore/piece-html.ts`). The owner and the lore team write pieces in `lore/LoreWriter.tsx` (from **Write lore**, the Map tab's place bar or a History entry's pencil); the owner pins, hides and adds pages and manages the team on the back face (`LoreTeam.tsx`). Rules, roles and the deploy runbook: [Native lore](../../../docs/systems/explore-and-country-profiles.md#native-lore).
 - **History** (`country-profile/history/`): the chronicle and the activity feed as one timeline on the in-game calendar (`mergeTimeline`), newest first, with All · Record · Posts · Economic · Diplomatic · Social and a 7/30/90-day range that narrows the feed only.
 
-Pure derivations live in `src/components/country-profile/derive.ts` (`toDnaAxes`, `standingHighlights`, `conditionPillars`, `regionShares`, `earliestFounding`, `stateLeaders`, `diplomaticMatrix`, `relationNodes`), `history/merge-timeline.ts` and `src/lib/country/country-routes.ts`, tested in `src/tests/components/country-profile/` and `src/tests/lib/country-routes.test.ts`.
+Pure derivations live in `src/components/country-profile/derive.ts` (`toDnaAxes`, `standingHighlights`, `conditionPillars`, `regionShares`, `stateLeaders`, `diplomaticMatrix`), `history/merge-timeline.ts` and `src/lib/country/country-routes.ts`, tested in `src/tests/components/country-profile/` and `src/tests/lib/country-routes.test.ts`.
 
 **Reading style.** Lore is set by WikiOS's own article styles (`.wikios-article-content`, the wiki Reading face) at a 44rem measure. Titles use Facet text styles; figures use tabular numerals, in `label` colours: the realm tint paints bars, rules and fills, never text. The unloaded Baskerville serif is not used (pinned in `facet-guards.test.ts`).
 
 ### Data layer
 
-The profile renders one model built by `_hooks/useCountryProfileLayer.ts`, which runs the public queries in parallel; the pure parts (wiki parsing, chronicle merge, formatters) live in `_utils/profileLayer.ts` and are unit tested in `src/tests/app/countries/profile-layer.test.ts`. Shared pieces are in `src/components/country-profile/`.
+The profile renders one model built by `_hooks/useCountryProfileLayer.ts`, which runs the public queries in parallel; the pure parts (wiki parsing, chronicle merge, formatters) live in `_utils/profileLayer.ts`. Shared pieces are in `src/components/country-profile/`.
 
 **Real data only.** Every figure comes from a router; a missing source renders an `EmptyState` or drops the section — never a sample figure.
 

@@ -2,7 +2,7 @@
 
 **Last updated:** September 2026
 
-The MyCountry route (`/mycountry`) is the executive command suite for nation owners. The one `<MyCountryRouter />` (`src/components/mycountry/shell/MyCountryRouter.tsx`) is rendered by the `(command)` route-group layout (`(command)/layout.tsx`); the section pages beside it render nothing. The router switches between sections client-side via `useState` + `history.pushState()` — no Next.js route transitions — and renders every section through the single `CommandSurface`. Auth and country data are provided once by the router's provider chain: `MobileOptimized > AuthenticationGuard > CountryDataProvider`.
+The MyCountry route (`/mycountry`) is the executive command suite for nation owners. The one `<MyCountryRouter />` (`src/components/mycountry/shell/MyCountryRouter.tsx`) is rendered by the `(command)` route-group layout (`(command)/layout.tsx`); the section pages beside it render nothing. The router switches between sections client-side via `useState` + `history.pushState()` — no Next.js route transitions — and renders every section through the single `CommandSurface`. Auth and country data are provided once by the router's provider chain: `AuthenticationGuard > CountryDataProvider`.
 
 ## Routes / Sections
 
@@ -44,15 +44,15 @@ The MyCountry subsystem uses a **4-tier modular domain architecture** located at
 
 The Directives page lives in `directives/` (`DirectivesWorkspace`, directive cards, recorded outcome). Its composer is `shared/primitives/IntentComposer.tsx`, with the steps and preset catalog in `shared/primitives/composer/` (presets in `directive-presets.ts`).
 
-Key hooks (in `src/hooks/`): `useMyCountryCompliance`, `useMyCountryMetrics`, `useNationalIssues`, `useNationalIssuesToast`, `usePremium`, `useUserCountry`.
+Key hooks (in `src/hooks/`): `useMyCountryCompliance`, `useMyCountryMetrics`, `useNationalIssues`, `useUserCountry`.
 
 ## Data Sources
 
 Verified `api.*` calls used by this route (`src/app/mycountry`, `src/components/mycountry`, and the key hooks):
 
 - **Country / economy:** `api.countries.getByIdWithEconomicData` / `getByIdBasic` / `getByIdAtTime` / `getActivityRingsData` / `getAll`, `api.economics.updateFiscalSystem`, `api.taxSystem.getByCountryId`, `api.wikiCache.getCountryProfile`, `api.transport.getNationalMobilityProfile`
-- **Overview / canon:** `api.mycountry.getCountryDashboard` / `getCanonFeed`, `api.intelligence.getMyAlerts` / `markAlertRead` / `markAllAlertsRead` / `dismissAlert`, `api.achievements.getRecentByCountry`, `api.thinkpages.createPost`
-- **Executive:** `api.nationalIssues.getMyIssues` / `getIssue` / `markViewed` / `respond` / `dismiss` / `commissionRecon` / `getReconReveal` / `getHistory` / `getPendingCount`, `api.intent.*` (suggest, commit, tree, status, update status, linked issues, outcome, summation draft), `api.policies.getPolicyReconContext` (executive bandwidth), `api.quickActions.createMeeting`, `api.historical.getCountryHistory`
+- **Overview / canon:** `api.mycountry.getCountryDashboard` / `getCanonFeed`, `api.intelligence.getMyAlerts` / `markAlertRead` / `markAllAlertsRead` / `dismissAlert`, `api.thinkpages.createPost`
+- **Executive:** `api.nationalIssues.getMyIssues` / `getIssue` / `respond` / `dismiss` / `commissionRecon` / `getReconReveal` / `getHistory` / `getPendingCount`, `api.intent.*` (suggest, commit, tree, status, update status, linked issues, outcome, summation draft), `api.policies.getPolicyReconContext` (executive bandwidth), `api.quickActions.createMeeting`, `api.historical.getCountryHistory`
 - **Diplomacy:** `api.diplomaticCore.*` (relationships, shared data, follow, goals), `api.diplomaticEmbassies.*` (establish, close, reopen, delete, profile, cost), `api.diplomaticPolicies.*` (foreign policies, alliances), `api.diplomaticCultural.*` (cultural exchanges), `api.diplomaticScenarios.getAllScenarios` / `recordChoice`
 - **Defense:** `api.security.getSecurityAssessment` / `getMilitaryBranches` / `getBorderSecurity` / `getConflicts` / `getOperations`, plus the military-asset, operation and conflict mutations
 - **Politics:** `api.elections.getElections` / `getCurrentParliament` / `getLegislature` / `getParties`
@@ -65,6 +65,6 @@ Verified `api.*` calls used by this route (`src/app/mycountry`, `src/components/
 - **Builder** — founding lives at `/builder` (`src/app/builder/README.md`) and lands on `/mycountry/welcome`. `/mycountry/editor` is the section-by-section editor (`countries.getEditorState`, `rename`, `saveIdentity`, `saveGovernmentForm`, `saveGovernmentComponents`, `saveSize`; see [Country editor](../../../docs/systems/builder.md#country-editor-mycountryeditor)); players without a nation go to `/builder`.
 - **Maps / IxWorld** — map-editor section and `countryGeo`/`geoCore`/`geoFeatures` routers tie nation territory to the geo system.
 - **ThinkPages / canon** — `getCanonFeed` surfaces narrative output on the overview.
-- **Halo** (formerly Dynamic Island) — `MyCountryHalo` registers in the layout; national-issue alerts pushed via `useNationalIssuesToast`.
+- **Halo** (formerly Dynamic Island) — `MyCountryHalo` registers in the layout.
 
 See `docs/systems/mycountry.md` for the authoritative system guide and executive-action/effect details.

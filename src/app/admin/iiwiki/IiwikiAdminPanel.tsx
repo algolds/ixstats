@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/iiwiki/IiwikiAdminPanel.tsx
 // The IIWiki panel: the switch for every IIWiki request (and one per feature), the breaker, the live test, the
 // config those requests use, and every place the app reaches IIWiki.
 

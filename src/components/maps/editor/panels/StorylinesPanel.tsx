@@ -39,7 +39,7 @@ interface StorylinesPanelProps {
 type Storyline = RouterOutputs["geoFeatures"]["getCountryStorylines"]["storylines"][number];
 
 /**
- * Map editor Stories tab (AT-14): create storylines, add the country's story pins to them (or
+ * Map editor Stories tab: create storylines, add the country's story pins to them (or
  * write a new event at one of its places), and preview the timeline the map's story pin modal
  * shows once a storyline has two or more pins.
  */

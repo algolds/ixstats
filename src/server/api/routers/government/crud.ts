@@ -112,7 +112,7 @@ export const governmentCrudRouter = createTRPCRouter({
     }),
 
   /**
-   * Start the nation's current budget year (on its realm's clock) by copying the budget in effect (MC-1). Departments
+   * Start the nation's current budget year (on its realm's clock) by copying the budget in effect. Departments
    * that already have an allocation for the year keep it.
    */
   startBudgetYear: rateLimitedMutationProcedure

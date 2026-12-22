@@ -6,7 +6,7 @@
  * utilities as Tailwind compiles them.
  *
  * Folds facet-layers, facet-on-dark-tokens, card-rarity-tokens, identity-cascade,
- * no-framer-motion-imports and no-jsx-text-lint-comments (MC-9).
+ * no-framer-motion-imports and no-jsx-text-lint-comments.
  */
 import fs from "fs";
 import path from "path";

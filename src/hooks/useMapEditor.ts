@@ -2,7 +2,7 @@
 
 /**
  * useMapEditor - State management orchestrator hook for the MyCountry map editor.
- * Decomposed into modular sub-hooks under src/hooks/map-editor/ (Plan 175).
+ * Decomposed into modular sub-hooks under src/hooks/map-editor/.
  *
  * Every server write is logged to the realm's map change log on the server, which
  * is the undo timeline (compound writes join one group via `asChangeGroup`).
@@ -130,7 +130,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
   const [pendingGeometry, setPendingGeometry] = useState<object | null>(null);
   const [isPickingLocation, setIsPickingLocation] = useState(false);
 
-  // Forms
   const [cityForm, setCityForm] = useState<CityFormData>(DEFAULT_CITY);
   const [subdivisionForm, setSubdivisionForm] = useState<SubdivisionFormData>(DEFAULT_SUBDIVISION);
   const [poiForm, setPOIForm] = useState<POIFormData>(DEFAULT_POI);
@@ -465,12 +464,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     }
   };
 
-  const undoLastRiverPoint = () => {
-    const next = riverPath.slice(0, -1);
-    setRiverPath(next);
-    setPendingGeometry(next.length >= 2 ? { type: "LineString", coordinates: next } : null);
-  };
-
   const undoLastSplitPoint = () => {
     setSplitLine((prev) => prev.slice(0, -1));
   };
@@ -605,7 +598,6 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
     refetchFeatures,
     routeWaypoints,
     riverPath,
-    undoLastRiverPoint,
     splitLine,
     undoLastSplitPoint,
     setActivePolyline,

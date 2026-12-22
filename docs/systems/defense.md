@@ -108,9 +108,7 @@ intelligence stack was deleted (plans 312/341). What remains:
 | Threshold alerts | Bands set in notification preferences (`IntelligenceAlertThreshold`); `evaluateThresholds` (`src/server/shared/intelligence-alert-thresholds.ts`) runs after a country update, after each `stat-progression` run and after an event-spine consequence moves a stat, and writes an `IntelligenceAlert` plus a notification per breached band (no duplicate while one is open). The **Intelligence alerts** card on the MyCountry overview rail (`shell/IntelligenceAlertsCard.tsx`) reads `intelligence.getMyAlerts`; `markAlertRead`, `markAllAlertsRead` and `dismissAlert` are owner or privileged only. Notifications link to `/mycountry?focus=alerts` | Live |
 | Intelligence templates | `intelligence.getAllTemplates` / `createTemplate` / `updateTemplate` / `deleteTemplate` (admin, `/admin/intelligence-templates`); nothing reads them in the game | Live (admin) |
 
-Models are in `prisma/schema/intelligence.prisma`. `IntelligenceItem`, `IntelligenceBriefing`,
-`IntelligenceRecommendation` and `VitalitySnapshot` are legacy: no live code reads or writes them. The former
-standalone guide is in [history](../history/systems/intelligence.md).
+Models are in `prisma/schema/intelligence.prisma`.
 
 ---
 

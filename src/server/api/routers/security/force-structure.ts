@@ -21,10 +21,6 @@ import {
   setBranchAllocation,
 } from "~/server/modules/defense";
 
-// ===========================
-// Input Validation Schemas
-// ===========================
-
 /** Optional free text; an empty string clears the field. */
 const optionalText = (max: number) =>
   z
@@ -82,10 +78,6 @@ const unitUpdateSchema = militaryUnitInputSchema
   .extend({ personnel: headcount(FORCE_LIMITS.maxUnitPersonnel) })
   .partial();
 
-// ===========================
-// Guards
-// ===========================
-
 type Db = PrismaClient;
 type AuthCtx = Parameters<typeof assertCountryWriteAccess>[0] & { db: Db };
 
@@ -138,10 +130,6 @@ async function assertUnitsFit(
     });
   }
 }
-
-// ===========================
-// Router
-// ===========================
 
 export const securityForceStructureRouter = createTRPCRouter({
   // A new branch starts empty and grows from the defense budget on the realm clock.

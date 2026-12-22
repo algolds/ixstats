@@ -518,7 +518,6 @@ async function seedCategories() {
     const memberData = Array.from(uniqueMembers.values());
     console.log(`   Deduplicated to ${memberData.length} unique category memberships.`);
 
-    // Insert in chunks of 500
     const CHUNK_SIZE = 500;
     let inserted = 0;
 

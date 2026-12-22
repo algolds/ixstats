@@ -117,7 +117,6 @@ export class IxTime {
       const now = Date.now();
       const realTimeElapsedSinceOverride = now - this.timeOverrideSetAt;
 
-      // Get current multiplier
       const currentMultiplier =
         this.multiplierOverride !== null ? this.multiplierOverride : this.getDefaultMultiplier();
 

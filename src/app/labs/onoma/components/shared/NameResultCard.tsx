@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/NameResultCard.tsx
 // Onoma Lab — Card component to display individual generated names
 
 import { useState, useEffect, useMemo } from "react";

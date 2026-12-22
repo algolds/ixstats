@@ -9,7 +9,7 @@ interface PassportLayoutProps {
 }
 
 /**
- * Search-engine indexing (SL-4): a passport whose holder turned "Search engine indexing" off is
+ * Search-engine indexing: a passport whose holder turned "Search engine indexing" off is
  * served with `noindex, nofollow`. `/@handle` rewrites to this route, so both URLs carry it.
  * Link unfurls (Discord, Slack) read the title, description and og tags from the anonymous view of
  * the passport card; the card image comes from `opengraph-image.tsx`.

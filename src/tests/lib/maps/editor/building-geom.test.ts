@@ -35,7 +35,6 @@ describe("Batch 3 geometry helpers", () => {
   it("grows/cuts coastline, adds/removes islands, and clips overlapping nations", () => {
     const land = [{ id: "land_1", geometry: rect(0, 0, 10, 10) }];
 
-    // Add island
     const added = applyCoastlineEdit(land, rect(20, 0, 22, 2), "add-island");
     expect(added.added).toHaveLength(1);
     expect(added.landMask).toBeTruthy();

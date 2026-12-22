@@ -100,10 +100,6 @@ async function executeTargetedAllianceAction(
 }
 
 export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
-  // ============================================================
-  // Alliance / Bloc System (Phase 3)
-  // ============================================================
-
   // Get alliances a country belongs to
   getAlliances: publicProcedure
     .input(z.object({ countryId: z.string() }))
@@ -191,7 +187,6 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
       };
     }),
 
-  // Create a new alliance
   createAlliance: rateLimitedMutationProcedure
     .input(
       z.object({
@@ -408,7 +403,6 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
 
   ...allianceInviteProcedures,
 
-  // Leave an alliance
   leaveAlliance: rateLimitedMutationProcedure
     .input(z.object({ allianceId: z.string() }))
     .mutation(async ({ ctx, input }) => {
@@ -511,7 +505,6 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
       return action;
     }),
 
-  // Vote on an alliance action
   voteOnAllianceAction: rateLimitedMutationProcedure
     .input(
       z.object({
@@ -552,7 +545,6 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN", message: "Not eligible to vote." });
       }
 
-      // Upsert vote
       await ctx.db.allianceVote.upsert({
         where: {
           actionId_countryId: {

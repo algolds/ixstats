@@ -1,5 +1,5 @@
 /**
- * Pure normalization utilities for country names and flag URLs (Plan 164).
+ * Pure normalization utilities for country names and flag URLs.
  */
 
 /**

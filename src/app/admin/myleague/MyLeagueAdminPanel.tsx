@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/myleague/MyLeagueAdminPanel.tsx
 // Unified MyLeague Sports Management Admin Panel
 
 import React from "react";

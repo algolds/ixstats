@@ -1,5 +1,3 @@
-// src/types/government.ts
-
 import type { ComponentType } from "@prisma/client";
 import { z } from "zod";
 
@@ -229,154 +227,11 @@ type BudgetPriority = "Critical" | "High" | "Medium" | "Low";
 
 export type RevenueCategory =
   "Direct Tax" | "Indirect Tax" | "Non-Tax Revenue" | "Fees and Fines" | "Other";
-
-export interface CollectionMethod {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  color: string;
-  isTaxRelated: boolean;
-  taxCategoryType?: string;
-  calculationMethod?: string;
-  defaultRate?: number;
-}
-
-export const COLLECTION_METHODS: CollectionMethod[] = [
-  {
-    id: "automatic_deduction",
-    name: "Automatic Deduction",
-    description: "Automatically deducted from income/salary",
-    icon: "Zap",
-    color: "#059669",
-    isTaxRelated: true,
-    taxCategoryType: "Direct Tax",
-    calculationMethod: "progressive",
-    defaultRate: 15,
-  },
-  {
-    id: "self_assessment",
-    name: "Self Assessment",
-    description: "Taxpayers calculate and pay themselves",
-    icon: "Calculator",
-    color: "#0891b2",
-    isTaxRelated: true,
-    taxCategoryType: "Direct Tax",
-    calculationMethod: "progressive",
-    defaultRate: 20,
-  },
-  {
-    id: "point_of_sale",
-    name: "Point of Sale",
-    description: "Collected at time of purchase/transaction",
-    icon: "CreditCard",
-    color: "#dc2626",
-    isTaxRelated: true,
-    taxCategoryType: "Indirect Tax",
-    calculationMethod: "percentage",
-    defaultRate: 10,
-  },
-  {
-    id: "withholding_tax",
-    name: "Withholding Tax",
-    description: "Deducted at source by payers",
-    icon: "Shield",
-    color: "#7c3aed",
-    isTaxRelated: true,
-    taxCategoryType: "Direct Tax",
-    calculationMethod: "percentage",
-    defaultRate: 25,
-  },
-  {
-    id: "annual_return",
-    name: "Annual Return",
-    description: "Filed annually with tax returns",
-    icon: "FileText",
-    color: "#ea580c",
-    isTaxRelated: true,
-    taxCategoryType: "Direct Tax",
-    calculationMethod: "progressive",
-    defaultRate: 18,
-  },
-  {
-    id: "direct_billing",
-    name: "Direct Billing",
-    description: "Government bills directly for services",
-    icon: "Receipt",
-    color: "#059669",
-    isTaxRelated: false,
-    taxCategoryType: "Non-Tax Revenue",
-    calculationMethod: "fixed",
-    defaultRate: 0,
-  },
-  {
-    id: "licensing_fee",
-    name: "Licensing Fee",
-    description: "Periodic fees for licenses/permits",
-    icon: "FileCheck",
-    color: "#0891b2",
-    isTaxRelated: false,
-    taxCategoryType: "Fees and Fines",
-    calculationMethod: "fixed",
-    defaultRate: 0,
-  },
-  {
-    id: "fine_penalty",
-    name: "Fine/Penalty",
-    description: "One-time fines and penalties",
-    icon: "AlertTriangle",
-    color: "#dc2626",
-    isTaxRelated: false,
-    taxCategoryType: "Fees and Fines",
-    calculationMethod: "fixed",
-    defaultRate: 0,
-  },
-  {
-    id: "royalty_payment",
-    name: "Royalty Payment",
-    description: "Payments for resource extraction",
-    icon: "Mountain",
-    color: "#7c3aed",
-    isTaxRelated: false,
-    taxCategoryType: "Non-Tax Revenue",
-    calculationMethod: "percentage",
-    defaultRate: 12,
-  },
-  {
-    id: "dividend_distribution",
-    name: "Dividend Distribution",
-    description: "Profits from state-owned enterprises",
-    icon: "TrendingUp",
-    color: "#059669",
-    isTaxRelated: false,
-    taxCategoryType: "Non-Tax Revenue",
-    calculationMethod: "percentage",
-    defaultRate: 8,
-  },
-];
-
-export type OrganizationalLevel =
-  "Ministry" | "Department" | "Agency" | "Bureau" | "Office" | "Commission";
-
 // Government type is lore-first free text: the wiki holds bespoke forms (e.g. "Unitary
 // Quaternalist Republic", "Federal demarchy") that must not be forced into a fixed set.
 // The string literals below are autocomplete SUGGESTIONS, not a closed enum — the
 // `(string & {})` keeps arbitrary values valid while preserving editor hints.
 // See plans/mycountry-lore-alignment*.md.
-export type GovernmentType =
-  | "Constitutional Monarchy"
-  | "Federal Republic"
-  | "Parliamentary Democracy"
-  | "Presidential Republic"
-  | "Federal Constitutional Republic"
-  | "Unitary State"
-  | "Federation"
-  | "Confederation"
-  | "Empire"
-  | "City-State"
-  | "Other"
-  | (string & {});
-
 export type DepartmentCategory =
   | "Defense"
   | "Education"
@@ -406,59 +261,6 @@ export { ComponentType } from "@prisma/client";
 
 // ComponentType values for Zod validation
 // Input/Form Types
-export interface GovernmentStructureInput {
-  governmentName: string;
-  governmentType: GovernmentType;
-  headOfState?: string;
-  headOfGovernment?: string;
-  legislatureName?: string;
-  executiveName?: string;
-  judicialName?: string;
-  totalBudget: number;
-  fiscalYear: string;
-  budgetCurrency: string;
-}
-
-export interface DepartmentInput {
-  /** The saved department's id, so a save updates it in place; absent for a new department. */
-  id?: string;
-  name: string;
-  shortName?: string;
-  category: DepartmentCategory;
-  description?: string;
-  minister?: string;
-  ministerTitle: string;
-  headquarters?: string;
-  established?: string;
-  employeeCount?: number;
-  icon?: string;
-  color: string;
-  priority: number;
-  parentDepartmentId?: string;
-  organizationalLevel: OrganizationalLevel;
-  functions?: string[];
-  kpis?: KeyPerformanceIndicator[];
-}
-
-export interface BudgetAllocationInput {
-  departmentId: string;
-  budgetYear: number;
-  allocatedAmount: number;
-  allocatedPercent: number;
-  notes?: string;
-}
-
-export interface RevenueSourceInput {
-  name: string;
-  category: RevenueCategory;
-  description?: string;
-  rate?: number;
-  revenueAmount: number;
-  revenuePercent?: number;
-  collectionMethod?: string;
-  administeredBy?: string;
-}
-
 // Computed Types
 export interface BudgetSummary {
   totalBudget: number;
@@ -488,21 +290,3 @@ export interface RevenueSummary {
 }
 
 // Utility Types for Builder/Editor
-export interface GovernmentBuilderState {
-  structure: GovernmentStructureInput;
-  departments: DepartmentInput[];
-  budgetAllocations: BudgetAllocationInput[];
-  revenueSources: RevenueSourceInput[];
-  selectedComponents?: ComponentType[];
-  isValid: boolean;
-  errors: {
-    structure?: string[];
-    departments?: Record<number, string[]>;
-    budget?: string[];
-    revenue?: Record<number, string[]>;
-  };
-  atomicComponentCosts?: {
-    annualMaintenanceCost: number;
-    implementationCost: number;
-  };
-}

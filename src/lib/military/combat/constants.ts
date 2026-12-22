@@ -5,10 +5,6 @@
  */
 import type { AlertLevel, BranchDomain, Doctrine } from "~/lib/military/model/constants";
 
-// ---------------------------------------------------------------------------------------------------------------
-// Odds (step 2)
-// ---------------------------------------------------------------------------------------------------------------
-
 /** Logistic slope k: Helmbold's 5.87 per log10 ≈ 2.55 per ln [S60]. */
 export const ODDS_SLOPE = 2.5;
 /** Each catastrophe tail (defender error, attacker error) [S59]. */
@@ -48,10 +44,6 @@ export const BAND_LABELS: Record<OutcomeBand, string> = {
 
 /** The product of a side's situational multipliers never exceeds ×4 (exploit checklist 6). */
 export const MULTIPLIER_CAP = 4;
-
-// ---------------------------------------------------------------------------------------------------------------
-// Multipliers (step 1)
-// ---------------------------------------------------------------------------------------------------------------
 
 export const POSTURES = ["attack", "hasty", "prepared", "fortified", "delay", "withdrawal"] as const;
 export type Posture = (typeof POSTURES)[number];
@@ -182,10 +174,6 @@ export const CAMPAIGN_WEIGHTS: Record<Campaign, Record<BranchDomain, number>> = 
 /** Domains that hold ground (front density, defender engagement). */
 export const GROUND_DOMAINS: readonly BranchDomain[] = ["land", "marines"];
 
-// ---------------------------------------------------------------------------------------------------------------
-// Losses, breakpoints, duration (steps 4–5)
-// ---------------------------------------------------------------------------------------------------------------
-
 /** Daily casualty rate, mid of WWII's 1–3% division rate [S67]. */
 export const LOSS_BASE_DAILY = 0.02;
 /** Era factor: minor post-1945 hostilities run at about half of WWII rates [S67]. */
@@ -254,10 +242,6 @@ export const OBJECTIVE_DAY_SHARE: Partial<Record<OutcomeBand, number>> = {
   marginal: 1,
 };
 
-// ---------------------------------------------------------------------------------------------------------------
-// Engagement shape and preview (step 6)
-// ---------------------------------------------------------------------------------------------------------------
-
 export type EngagementMode = "strike" | "pvp" | "operation";
 
 /** Planned engagement days of a strike (designer). */
@@ -269,10 +253,6 @@ export const DEFAULT_COMMITMENT = 0.5;
 export const MIN_COMMITMENT = 0.1;
 /** Seeded simulations in a campaign preview [S59][S72]. */
 export const PREVIEW_RUNS = 1_000;
-
-// ---------------------------------------------------------------------------------------------------------------
-// Intelligence (owner decision: estimates with error bands)
-// ---------------------------------------------------------------------------------------------------------------
 
 /** Log-width σ of the estimate of an enemy's strength with no intelligence (×1.8 either way; designer). */
 export const INTEL_BASE_SIGMA = 0.6;

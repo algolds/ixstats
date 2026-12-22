@@ -1,4 +1,3 @@
-// src/components/shared/editor/imageAlt.ts
 // Derives readable alt text from an image URL's file name.
 
 const THUMBNAIL_PREFIX = /^\d+px-/i;

@@ -26,10 +26,3 @@ const { parseSVG, makeAbsolute } = _require("svg-path-parser") as {
 export function parseAbsolutePath(d: string): SvgPathCommand[] {
   return makeAbsolute(parseSVG(d));
 }
-
-/**
- * Inkscape layer/path label (namespaced attribute first, then the raw prefixed name).
- */
-export function inkscapeLabel(el: XmlElement): string {
-  return el.getAttributeNS(INKSCAPE_NS, "label") || el.getAttribute("inkscape:label") || "";
-}

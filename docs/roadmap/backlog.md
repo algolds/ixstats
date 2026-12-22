@@ -5,13 +5,13 @@
 [SYSTEM_STATUS.md](../systems/SYSTEM_STATUS.md) says what is live.
 
 This page holds only the items that are still open. It replaces three overlapping lists, now in
-[docs/history/roadmap/](../history/roadmap/):
+git history ([how to read them](../history/README.md#reading-a-retired-document)):
 
-- the doc-based backlog [pending-features.md](../history/roadmap/pending-features.md) (2026-09-29). Its items keep
+- the doc-based backlog pending-features.md (2026-09-29). Its items keep
   their section numbers as **PF§1–PF§7**, which ROADMAP.md cites;
-- the code audit [code-audit-2026-09-30.md](../history/roadmap/code-audit-2026-09-30.md). Its IDs (`MC-`, `AT-`,
+- the code audit code-audit-2026-09-30.md. Its IDs (`MC-`, `AT-`,
   `WK-`, `VT-`, `SL-`, `PL-`) are stable;
-- the [platform audit](../history/roadmap/platform-audit/README.md) (2026-09-30) and its six area reports, cited as
+- the platform audit (2026-09-30) and its six area reports, cited as
   **PA**.
 
 Each item was checked against the code and ROADMAP.md on 2026-10-05 and again on 2026-10-27, after release 1.5
@@ -69,14 +69,14 @@ Opened after the 1.5 deploy (2026-10-26/27). ROADMAP orders them under
 
 ## 2. Code audit items
 
-Open IDs from the [code audit](../history/roadmap/code-audit-2026-09-30.md). "Left" notes what remains of a
+Open IDs from the code audit. "Left" notes what remains of a
 partly done item.
 
 ### MyCountry & simulation (MC)
 
 | ID | Type | Item | Evidence | Size |
 |---|---|---|---|---|
-| MC-19 | DEAD | Area models read but never written outside the seed (`Treaty`, `DiplomaticChannel`, `QuickActionTemplate`, …; `TaxPolicy` and `VitalityHistory` dropped with D9) | `prisma/schema/*` | S |
+| MC-19 | DEAD | Area models read but never written outside the seed (`Treaty`, `QuickActionTemplate`, …; `TaxPolicy` and `VitalityHistory` dropped with D9) | `prisma/schema/*` | S |
 
 ### Atlas, Realms & identity (AT)
 
@@ -110,7 +110,7 @@ mounts 78, so the newer ones need a re-check. 63 sub-router files were imported 
 
 ## 3. Doc-audit items (PF§1–PF§7)
 
-Open items from [pending-features.md](../history/roadmap/pending-features.md), under its section numbers. "Source"
+Open items from pending-features.md, under its section numbers. "Source"
 links point at the doc that describes the intended behaviour.
 
 ### PF§1 Security
@@ -134,7 +134,6 @@ See §1 above (OPS-1, OPS-2, CSP).
 - **NPC AI:** trait drift (no callers); NPC responses for embassies and treaties; event-fatigue dampening ([npc-ai.md](../systems/npc-ai.md) :41, :54).
 - **Relative-development asymmetry:** feed it into trade maths.
 - **Reference formulas → live engine:** ERI, embassy synergy, GDP projection; PII is design-only ([calculations.md](../systems/calculations.md)).
-- The `VitalitySnapshot`, `IntelligenceBriefing` and `IntelligenceRecommendation` models are still in the schema after their writers were deleted.
 
 **Atlas & Realms**
 - **Map editor inspector** ([2026-09-11 spec](../specs/2026-09-11-map-editor-properties-history-deep-overhaul-design.md)): telemetry chips, geometry actions (Snap to River, Calculate Centroid, Simplify Polygon, Snap Vertices to Cities, Smooth Spline), batch alignment and parent assignment, optimistic history.
@@ -188,12 +187,12 @@ See §1 above (OPS-1, OPS-2, CSP).
 - Mandate as a gate/multiplier; weekly lever regeneration (game loops :51, :72)
 - Atom-biased issue deck; atom-parameterized fog and regeneration (game loops :136–146)
 - Cross-arena ripple beyond intent resistance (game loops :101)
-- Directives that change transport network speeds ([route travel-time spec](../history/specs/2026-09-12-route-travel-time-design.md) §5)
+- Directives that change transport network speeds (route travel-time spec §5)
 - Edge cases: tier-transition smoothing, "IMF intervention" recession event, optimistic locking via a `version` column ([edge-cases.md](../reference/edge-cases.md))
 
 **Vault & cards**
 - Ribbons: Ribbons tab and community ribbons ([ribbons spec](../specs/2026-08-10-achievements-ribbons-design.md) §2, §3.2)
-- Lore-first schema cleanup: unique slug, `@@unique([wikiArticleTitle, wikiSource])`, drop stats (the `CardRarity` enum shipped with the cards refresh) ([ixcards spec](../history/specs/2026-08-13-ixcards-lore-first-rebuild.md) Part III); 40/25/20/10/4/1 rarity distribution (Part IV)
+- Lore-first schema cleanup: unique slug, `@@unique([wikiArticleTitle, wikiSource])`, drop stats (the `CardRarity` enum shipped with the cards refresh) (ixcards spec Part III); 40/25/20/10/4/1 rarity distribution (Part IV)
 - Category-themed and realm packs; seasons (cards refresh Phases 4 and 5; the Vault reorder shipped as the cards hub, whose Explore tab has the category filters)
 - Real-time card updates over WebSocket
 - Premium: payments/checkout (D4), tiered rate limits, export quotas, history limits, ThinkPages Pro tiers ([premium-features.md](../reference/premium-features.md))
@@ -203,15 +202,15 @@ See §1 above (OPS-1, OPS-2, CSP).
 
 **Labs**
 - **Onoma** ([roadmap](../systems/onoma-roadmap.md)): vocabulary timeline slider (:114), language family trees (:115); semantic embeddings / TF-IDF (:121), corpus gap recommender (:122); AI Linguist (:127–128), free-text translator (:147), dialect branch merging (:153); Phase 10 AI agents (:158); platform integration: NPC dynasties, map toponyms, MyCountry demonyms (:175–180).
-- **MyLeague / MySports** ([PRD](../history/specs/2026-06-12-myleague-v1-prd.md), [MySports v0](../specs/2026-09-22-mysports-v0.md)): AegisCore engine and sport DSL; dynasty detection, significance scoring, national leaderboards; market-currency club valuations; promotion/relegation bulletin; broadcast mode, live speed, momentum graph, `<AthleteCard>`; bid-distribution transfer UI, institutional management, scouting, medical, academy.
+- **MyLeague / MySports** (PRD, [MySports v0](../specs/2026-09-22-mysports-v0.md)): AegisCore engine and sport DSL; dynasty detection, significance scoring, national leaderboards; market-currency club valuations; promotion/relegation bulletin; broadcast mode, live speed, momentum graph, `<AthleteCard>`; bid-distribution transfer UI, institutional management, scouting, medical, academy.
 - **Vexel:** P1 templates, conflict detection, personal arms, keyboard shortcuts; P2 items 1–10.
 - **Strata & Dynas** labs: roadmap only.
 
 **Platform & integrations**
-- Hugging Face Space offload for Whisper and an LLM ([huggingface-spaces-guide.md](../history/operations/huggingface-spaces-guide.md))
+- Hugging Face Space offload for Whisper and an LLM (huggingface-spaces-guide.md)
 - Browser end-to-end tests (Playwright isn't installed)
-- WikiOS Stage 3 MediaWiki isolation: nginx lockdown, 301s, `LocalSettings`, internal `WIKIOS_MEDIAWIKI_API` endpoint ([stage3 plan](../history/systems/wikios/wikios-stage3-config-plan.md))
-- WikiOS Workstream C packaging: decouple Clerk, the IxStats DB and templates ([longevity workflow, historical](../history/systems/wikios/wikios-longevity-workflow.md))
+- WikiOS Stage 3 MediaWiki isolation: nginx lockdown, 301s, `LocalSettings`, internal `WIKIOS_MEDIAWIKI_API` endpoint (stage3 plan)
+- WikiOS Workstream C packaging: decouple Clerk, the IxStats DB and templates (longevity workflow, historical)
 - Lore-card portfolio boosts ([lore-lifecycle.md](../systems/lore-lifecycle.md))
 
 ### PF§5 Operations & infrastructure
@@ -231,7 +230,7 @@ See §1 above (OPS-1, OPS-2, CSP).
 - **Logging:** a handful of `logger.*` calls against ~1,700 `console.*`; decide the framework's fate.
 - **Duplication:** atomic government/economy/tax triplicates; rarity palettes; sports simulate/persist and `season-cron.ts`; random-string id helpers; JSON deep copies.
 - **Size:** `lib/notifications/hooks.ts` (~611 lines); `wikios/templates.ts` holds static data.
-- **Design cleanup (plan 346 remainder):** hex colours, `dark:` variants, blurs, pulses, Sparkles icons ([HEX_COLOUR_INVENTORY](../history/audits/HEX_COLOUR_INVENTORY_2026-09-27.md), [Facet style audit](../history/audits/FACET_STYLE_AUDIT_2026-09-30.md)).
+- **Design cleanup (plan 346 remainder):** hex colours, `dark:` variants, blurs, pulses, Sparkles icons (HEX_COLOUR_INVENTORY, Facet style audit).
 - **Product calls:** deck.gl and tsparticles usage; `DATABASE_READONLY` replacement; IxTimeSyncManager / AccuracyVerifier; root provider nesting.
 - **Stale code comments** (as of 2026-09-29): `AdminRouter.tsx:3`, `routers/wikios/index.ts`, `cloudflare-guardian.ts`.
 
@@ -240,15 +239,15 @@ See §1 above (OPS-1, OPS-2, CSP).
 - **Help center:** remove the "Not available yet" notes as features land ([help.md](../systems/help.md#known-gaps)). Every shipped system now has an article (Lorewards, ribbons and showcase, shop items and the activity feed added 2026-10-05); the crafting article was removed when crafting was deprecated.
 - **Docs to retire:** [myleague-lore-integration](../systems/myleague.md#lore-fidelity) (mostly obsolete); move it to [docs/history/](../history/README.md). The realms, route travel-time and MyLeague specs and the rose-garden deploy runbook already moved (2026-10-27).
 - **Trim:** [rate-limiting.md](../operations/rate-limiting.md) (~1,350 lines, mostly sketches); [refactoring.md](../processes/refactoring.md) (~1,000 lines of generic guidance).
-- **Phase 4 follow-ups** ([action plan](../history/roadmap/ACTION_PLAN_2026-10-05.md#phase-4--consolidate-the-documentation-set)): one MyLeague system doc; Onoma and Stash subfolders; add doc updates to the PR checklist.
+- **Phase 4 follow-ups** (action plan): one MyLeague system doc; Onoma and Stash subfolders; add doc updates to the PR checklist.
 
 ## 4. Platform audit leftovers (PA)
 
-From the [platform audit](../history/roadmap/platform-audit/README.md) and its area reports
-([atlas](../history/roadmap/platform-audit/atlas.md), [mycountry](../history/roadmap/platform-audit/mycountry.md),
-[vault-identity](../history/roadmap/platform-audit/vault-identity.md),
-[wikios-onoma](../history/roadmap/platform-audit/wikios-onoma.md),
-[social-core](../history/roadmap/platform-audit/social-core.md), [ponytail](../history/roadmap/platform-audit/ponytail.md)),
+From the platform audit and its area reports
+(atlas, mycountry,
+vault-identity,
+wikios-onoma,
+social-core, ponytail),
 items not already listed above:
 
 - **PR #49 known gaps:** no region filter on rankings (`mycountry.getRankings` takes only `countryId`); DMs can't be sent as a persona or country; appointed chambers are still seated by the vote simulation.
@@ -270,15 +269,14 @@ them needs backups (done) and decisions D1, D2, D5 and D9. Don't drop the force-
 that is decided. `ProceduralWorld`, `WorldTemplate` and `Realm.templateId` are already gone (Atlas and World Studio). **The 13 Exchange
 models are off the drop list (D5 decided "build", 2026-10-06):** 9 are in use since the Exchange MVP, and `SectorIndex`,
 `SectorIndexHistory`, `SectorPosition` and `CompanyDecision` are kept for its phase 2. `CraftingRecipe` and
-`CraftingHistory` are gone. What is left: the read-never-written models (MC-19, AT-15's `SharedVertex`) and
-`VitalitySnapshot`, `IntelligenceBriefing` and `IntelligenceRecommendation` (PF§3). The full list is in the
-[history copy](../history/roadmap/code-audit-2026-09-30.md#8-dead-schema).
+`CraftingHistory` are gone, and sixteen more unused tables were dropped on 2026-12-21. What is left: the
+read-never-written models (MC-19, AT-15's `SharedVertex`).
 
 **Drop applied in the schema (2026-10-27, D9):** the 49 models of the 2026-10-06 list still unused on the merged
 tree are gone from `prisma/schema/` (with `c15t.prisma` and the `MediaType` enum); the cards refresh and Atlas had
 already removed the other seven and `CardPack.pdsConfig`. Production drops the tables during the deploy's
 `db:push:force`; the read-only row counts to run first are in
-[drop-unused-models.md](../history/operations/drop-unused-models.md). It keeps the Exchange models (D5), the military and
+drop-unused-models.md. It keeps the Exchange models (D5), the military and
 defense models (D2) and every model still read through a relation (for example `Permission`, `GovernmentBranch`,
 `EconomicModel`, `ThinktankMessage`).
 

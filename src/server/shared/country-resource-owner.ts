@@ -1,5 +1,5 @@
 /**
- * Ownership resolvers for country-owned rows (Plan 332).
+ * Ownership resolvers for country-owned rows.
  *
  * Each resolver does one `findUnique` with a minimal `select` and returns the
  * owning countryId, or null when the row (or its link to a country) is missing.

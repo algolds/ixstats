@@ -10,10 +10,6 @@ import { PrismaClient } from "@prisma/client";
 import { performance } from "perf_hooks";
 import { createPrismaClient } from "~/server/prisma-client";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 interface TableStats {
   name: string;
   rowCount: number;
@@ -36,10 +32,6 @@ interface AnalysisResult {
   warnings: string[];
 }
 
-// ============================================================================
-// Configuration
-// ============================================================================
-
 const SLOW_QUERY_THRESHOLD = 100; // ms
 const BENCHMARK_ITERATIONS = 5;
 
@@ -54,10 +46,6 @@ const CRITICAL_TABLES = [
   "AuditLog",
   "ThinkpagesPost",
 ];
-
-// ============================================================================
-// Utilities
-// ============================================================================
 
 const colors = {
   reset: "\x1b[0m",
@@ -83,10 +71,6 @@ function formatBytes(bytes: number): string {
 function formatNumber(n: number): string {
   return n.toLocaleString();
 }
-
-// ============================================================================
-// Database Analysis Functions
-// ============================================================================
 
 async function getTableStats(prisma: PrismaClient): Promise<TableStats[]> {
   const stats: TableStats[] = [];
@@ -249,7 +233,6 @@ function generateRecommendations(
     }
   }
 
-  // Check for slow queries
   for (const benchmark of benchmarks) {
     if (benchmark.avgTime > SLOW_QUERY_THRESHOLD) {
       warnings.push(
@@ -280,10 +263,6 @@ function generateRecommendations(
   return { recommendations, warnings };
 }
 
-// ============================================================================
-// Connection Test
-// ============================================================================
-
 async function testConnection(prisma: PrismaClient): Promise<boolean> {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -292,10 +271,6 @@ async function testConnection(prisma: PrismaClient): Promise<boolean> {
     return false;
   }
 }
-
-// ============================================================================
-// Index Analysis (PostgreSQL)
-// ============================================================================
 
 async function analyzeIndexes(
   prisma: PrismaClient
@@ -335,10 +310,6 @@ async function analyzeIndexes(
   }
 }
 
-// ============================================================================
-// Main Analysis
-// ============================================================================
-
 async function runAnalysis() {
   log("\n═══════════════════════════════════════════════════════════════", "blue");
   log("  IxStats Database Analysis", "blue");
@@ -349,7 +320,6 @@ async function runAnalysis() {
   });
 
   try {
-    // Test connection
     log("▸ Testing database connection...", "blue");
     const connected = await testConnection(prisma);
 
@@ -359,7 +329,6 @@ async function runAnalysis() {
     }
     log("✓ Database connected\n", "green");
 
-    // Get table statistics
     log("▸ Analyzing table statistics...", "blue");
     const tableStats = await getTableStats(prisma);
 
@@ -372,7 +341,6 @@ async function runAnalysis() {
       log(`  ${table.name.padEnd(25)} ${rows.padStart(10)} rows${size}`, "reset");
     }
 
-    // Run query benchmarks
     log("\n▸ Running query benchmarks...", "blue");
     const benchmarks = await runQueryBenchmarks(prisma);
 
@@ -393,7 +361,6 @@ async function runAnalysis() {
       );
     }
 
-    // Analyze indexes
     log("\n▸ Analyzing indexes...", "blue");
     const indexes = await analyzeIndexes(prisma);
 
@@ -410,7 +377,6 @@ async function runAnalysis() {
       }
     }
 
-    // Generate recommendations
     log("\n▸ Generating recommendations...", "blue");
     const { recommendations, warnings } = generateRecommendations(tableStats, benchmarks);
 
@@ -432,7 +398,6 @@ async function runAnalysis() {
       log("\n  ✓ No issues detected", "green");
     }
 
-    // Summary
     log("\n═══════════════════════════════════════════════════════════════", "blue");
     log("  Summary", "blue");
     log("═══════════════════════════════════════════════════════════════\n", "blue");
@@ -454,10 +419,6 @@ async function runAnalysis() {
     await prisma.$disconnect();
   }
 }
-
-// ============================================================================
-// CLI
-// ============================================================================
 
 const args = process.argv.slice(2);
 

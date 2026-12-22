@@ -1,5 +1,5 @@
 /**
- * Runs Jest with a checked-in, shrink-only quarantine of known-failing test files (plan 326).
+ * Runs Jest with a checked-in, shrink-only quarantine of known-failing test files.
  *
  *   bun scripts/verification/run-jest-with-quarantine.ts                       # validate, then run Jest skipping quarantined files
  *   bun scripts/verification/run-jest-with-quarantine.ts --compare-base <ref>  # also reject quarantine growth vs <ref>

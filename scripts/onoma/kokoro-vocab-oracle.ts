@@ -1,4 +1,3 @@
-// scripts/onoma/kokoro-vocab-oracle.ts
 // Dev script: dump Kokoro's valid English phoneme token set by feeding a word
 // list through kokoro-fastapi's /dev/phonemize, then unioning every phoneme
 // character the model returns. Use the printed inventory to seed/validate the

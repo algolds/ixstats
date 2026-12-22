@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * The integer-cents conversion (plan 446) multiplies every Exchange ₷ amount by 100 as it retypes the column. db push
+ * The integer-cents conversion multiplies every Exchange ₷ amount by 100 as it retypes the column. db push
  * would retype the same columns with a plain cast and no ×100, so the SQL must be guarded (a re-run converts nothing)
  * and must run before the push in both the dev startup and the production deploy.
  */

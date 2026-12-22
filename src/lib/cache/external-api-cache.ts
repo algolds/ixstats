@@ -141,7 +141,6 @@ class ExternalApiCacheService {
         return null;
       }
 
-      // Check if cache is expired
       const now = new Date();
       if (cached.expiresAt < now) {
         console.log(`[ExternalApiCache] Cache expired for key: ${key}`);
@@ -154,7 +153,6 @@ class ExternalApiCacheService {
         data: { hitCount: cached.hitCount + 1 },
       });
 
-      // Parse the data and metadata
       const data = JSON.parse(cached.data) as T;
       const metadata = cached.metadata
         ? (JSON.parse(cached.metadata) as CacheMetadata)
@@ -249,7 +247,6 @@ class ExternalApiCacheService {
         return true;
       }
 
-      // Check revalidation interval
       const revalidationInterval = options.revalidationInterval ?? REVALIDATION_INTERVAL.DEFAULT;
       const nextRevalidation = new Date(cached.lastValidatedAt.getTime() + revalidationInterval);
 

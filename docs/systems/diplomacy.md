@@ -85,7 +85,7 @@ Cooperative foreign-policy actions (`free_trade`, `military_alliance`; `COOPERAT
 
 ### 4. Unified Messaging (ThinkShare)
 
-Diplomatic channels are `ThinkshareConversation` / `DiplomaticChannel` records carrying security classifications (`PUBLIC` → `TOP_SECRET`), message signatures, and encryption flags.
+Diplomatic channels are `ThinkshareConversation` records carrying security classifications (`PUBLIC` → `TOP_SECRET`), message signatures, and encryption flags.
 
 ---
 

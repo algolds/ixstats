@@ -82,7 +82,7 @@ export const env = createEnv({
     // the dedicated `WikiOSMirror` account, in the `wikios-mirror` group (plan 417's LocalSettings snippet), with
     // the `import`, `importupload`, `edit`, `bot`, `move`, `delete`, `undelete` and `protect` grants.
     WIKIOS_MEDIAWIKI_BOT_USER: z.string().optional(),
-    // Declared for visibility; call sites still read process.env directly (plan 339).
+    // Declared for visibility; call sites still read process.env directly.
     // MediaWiki bot password (lgpassword) for the WikiOS bot login (csrf-cache.ts)
     WIKIOS_MEDIAWIKI_BOT_TOKEN: z.string().optional(),
     // MediaWiki api.php URL the mirror logs in to and writes through (default: WIKIOS_MEDIAWIKI_INTERNAL_URL, else the public api.php)
@@ -137,7 +137,7 @@ export const env = createEnv({
     EMAIL_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
     EMAIL_API_URL: z.string().url().optional(),
-    // Web Push (SL-5): off unless all three are set. Base64url P-256 key pair and a mailto:/https: contact.
+    // Web Push: off unless all three are set. Base64url P-256 key pair and a mailto:/https: contact.
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
@@ -203,13 +203,10 @@ export const env = createEnv({
     // Clerk Authentication Configuration
     CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
-    // Discord Webhook
     DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL,
     DISCORD_WEBHOOK_ENABLED: process.env.DISCORD_WEBHOOK_ENABLED,
-    // Redis
     REDIS_URL: process.env.REDIS_URL,
     REDIS_ENABLED: process.env.REDIS_ENABLED,
-    // Rate Limiting
     RATE_LIMIT_ENABLED: process.env.RATE_LIMIT_ENABLED,
     RATE_LIMIT_MAX_REQUESTS: process.env.RATE_LIMIT_MAX_REQUESTS,
     RATE_LIMIT_WINDOW_MS: process.env.RATE_LIMIT_WINDOW_MS,

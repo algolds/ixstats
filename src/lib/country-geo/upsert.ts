@@ -193,7 +193,6 @@ export async function upsertCity(
 
   await syncPointGeometry(db, "cities", city, "upsertCity");
 
-  // Update spatial profiles
   await updateCitySpatialProfile(db, city.id, batch?.water ?? undefined);
 
   if (isNew) {
@@ -319,7 +318,6 @@ export async function upsertSubdivision(db: any, countryId: string, data: any): 
     }
   }
 
-  // Update spatial profiles
   await updateSubdivisionSpatialProfile(db, subdivision.id);
 
   if (isNew) {
@@ -335,55 +333,4 @@ export async function upsertSubdivision(db: any, countryId: string, data: any): 
 
   // Refresh returned subdivision object with database state
   return await db.subdivision.findUnique({ where: { id: subdivision.id } });
-}
-
-/**
- * Upsert a Point of Interest (POI)
- */
-export async function upsertPoi(db: any, countryId: string, data: any): Promise<any> {
-  await snapAndValidateCoordinates(db, countryId, data, "POI");
-  await resolveSubdivisionId(db, countryId, data);
-
-  let poi;
-  if (data.id) {
-    const existing = await db.pointOfInterest.findFirst({
-      where: { id: data.id, countryId },
-    });
-    if (!existing) {
-      throw new Error(`POI not found or does not belong to this country.`);
-    }
-
-    poi = await db.pointOfInterest.update({
-      where: { id: data.id },
-      data: {
-        name: data.name,
-        category: data.category,
-        icon: data.icon,
-        coordinates: data.coordinates,
-        description: data.description,
-        ...normalizeFeatureWikiUpdate(data, existing),
-        subdivisionId: data.subdivisionId,
-        status: "approved",
-      },
-    });
-  } else {
-    poi = await db.pointOfInterest.create({
-      data: {
-        countryId,
-        name: data.name,
-        category: data.category,
-        icon: data.icon,
-        coordinates: data.coordinates,
-        description: data.description,
-        ...normalizeFeatureWikiCreate(data),
-        subdivisionId: data.subdivisionId,
-        status: "approved",
-        submittedBy: data.submittedBy || "owner",
-      },
-    });
-  }
-
-  await syncPointGeometry(db, "points_of_interest", poi, "upsertPoi");
-
-  return poi;
 }

@@ -263,7 +263,7 @@ export const realmsRouter = createTRPCRouter({
   }),
 
   /**
-   * Admin: list users with every nation they hold, in every realm (AT-19). `active` marks the nation they act as;
+   * Admin: list users with every nation they hold, in every realm. `active` marks the nation they act as;
    * an active nation without an ownership row (legacy link) is still listed.
    */
   adminListUsers: adminProcedure.query(async ({ ctx }) => {

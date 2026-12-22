@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useMemo } from "react";
 import { api } from "~/trpc/react";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
@@ -19,9 +18,6 @@ interface UseEditorGeoDataStateProps {
   setMapSelectedCountry: (country: SelectedCountry | null) => void;
 }
 
-const includesText = (haystack: string, needle: string) =>
-  haystack.toLowerCase().includes(needle.toLowerCase());
-
 export function useEditorGeoDataState({
   isWorldMode,
   activeCountryId,
@@ -32,15 +28,6 @@ export function useEditorGeoDataState({
   const utils = api.useUtils();
   // The realm being edited: its features, and its nations to link them to.
   const realm = useMapRealm();
-
-  // Linkage / assignment
-  const [featureSearch, setFeatureSearch] = useState("");
-  const [featureFilter, setFeatureFilter] = useState<"all" | "linked" | "unlinked">("all");
-  const [assignCountryId, setAssignCountryId] = useState("");
-  const [unlinkedFeatureIdToAssign, setUnlinkedFeatureIdToAssign] = useState("");
-  const [validationTab, setValidationTab] = useState<"issues" | "linked" | "unlinked" | "features">(
-    "issues"
-  );
 
   const { data: featureList } = api.geoCore.listCountries.useQuery(
     { realm },
@@ -63,7 +50,7 @@ export function useEditorGeoDataState({
     );
 
   const featureProps = useEditorFeatureProperties({ mapSelectedCountry, realm, refetchValidation });
-  const sovereignty = useEditorSovereigntyState({ isWorldMode, activeCountryId });
+  const sovereignty = useEditorSovereigntyState({ isWorldMode });
 
   const assignMutation = api.geoEditor.assignCountryGeometry.useMutation({
     onSuccess: () => {
@@ -72,7 +59,6 @@ export function useEditorGeoDataState({
       void utils.geoEditor.mapUndoState.invalidate();
       void utils.countries.getSelectList.invalidate();
       refetchValidation();
-      setAssignCountryId("");
     },
     onError: (err) => notifyFromStore(notifyFailure("Could not link shape", err.message)),
   });
@@ -112,35 +98,9 @@ export function useEditorGeoDataState({
     name,
   }));
 
-  const availableCountries = useMemo(() => {
-    if (!featureList) return [];
-    const assignedCountryIds = new Set(
-      featureList.filter((f) => f.countryId).map((f) => f.countryId)
-    );
-    return countries.filter((c) => !assignedCountryIds.has(c.id));
-  }, [countries, featureList]);
-
-  const filteredFeatures = useMemo(
-    () =>
-      (featureList ?? []).filter(
-        (f) =>
-          (featureFilter !== "linked" || f.isClaimed) &&
-          (featureFilter !== "unlinked" || !f.isClaimed) &&
-          (!featureSearch ||
-            includesText(f.displayName, featureSearch) ||
-            includesText(f.featureId, featureSearch))
-      ),
-    [featureList, featureFilter, featureSearch]
-  );
-
   const selectedCountryName =
     mapSelectedCountry?.displayName ||
     (activeCountryId ? (countries.find((c) => c.id === activeCountryId)?.name ?? "") : "");
-
-  const handleAssignLink = (featureId: string) => {
-    if (!assignCountryId) return;
-    assignMutation.mutate({ featureId, countryId: assignCountryId, realm });
-  };
 
   const handleUnlink = async (featureId: string) => {
     const label =
@@ -159,16 +119,6 @@ export function useEditorGeoDataState({
   return {
     ...featureProps,
     ...sovereignty,
-    featureSearch,
-    setFeatureSearch,
-    featureFilter,
-    setFeatureFilter,
-    assignCountryId,
-    setAssignCountryId,
-    unlinkedFeatureIdToAssign,
-    setUnlinkedFeatureIdToAssign,
-    validationTab,
-    setValidationTab,
     featureList,
     validationData,
     refetchValidation,
@@ -177,10 +127,7 @@ export function useEditorGeoDataState({
     syncMutation,
     autoMatchMutation,
     countries,
-    availableCountries,
-    filteredFeatures,
     selectedCountryName,
-    handleAssignLink,
     handleUnlink,
   };
 }

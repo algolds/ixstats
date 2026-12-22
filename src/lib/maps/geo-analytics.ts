@@ -328,7 +328,6 @@ function computeTerrainRoughness(zones: ElevationZoneEntry[]): number {
     mean += midElev * (z.areaSqKm / totalArea);
   }
 
-  // Variance
   let variance = 0;
   for (const z of zones) {
     const midElev = (z.minElev + z.maxElev) / 2;
@@ -445,7 +444,6 @@ export function computeEconomicGeoModifiers(profile: GeoProfile): EconomicGeoMod
     infraCostModifier *= 1.08; // +8% infrastructure (overland only)
   }
 
-  // Coastline → maritime trade bonus
   if (profile.coastlineKm > 500) {
     tradeModifier *= 1.05; // +5% maritime trade bonus
   } else if (profile.coastlineKm > 100) {
@@ -691,20 +689,5 @@ export function buildGeoProfile(raw: {
     drainageDensity,
     totalRiverLengthKm: raw.totalRiverLengthKm,
     totalLakeAreaSqKm: raw.totalLakeAreaSqKm,
-  };
-}
-
-/**
- * Formats a distance in kilometers into metric, imperial, and nautical strings.
- */
-export function formatDistanceMetrics(distanceKm: number): {
-  km: string;
-  mi: string;
-  nm: string;
-} {
-  return {
-    km: distanceKm.toFixed(1),
-    mi: (distanceKm * 0.621371).toFixed(1),
-    nm: (distanceKm * 0.539957).toFixed(1),
   };
 }

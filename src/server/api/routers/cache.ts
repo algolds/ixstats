@@ -1,4 +1,3 @@
-// src/server/api/routers/cache.ts
 /**
  * Cache Management Router
  * Provides admin endpoints for managing the external API cache

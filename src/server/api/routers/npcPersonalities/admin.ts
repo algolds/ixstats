@@ -1,31 +1,8 @@
-/**
- * NPC Personalities tRPC Router
- *
- * Provides endpoints for querying and managing NPC personality archetypes,
- * assigning personalities to countries, and predicting behavioral responses.
- *
- * Public Endpoints (7):
- * - getAllPersonalities - Query all personalities with filters
- * - getPersonalityById - Get single personality with full details
- * - getPersonalityByArchetype - Get personality by archetype type
- * - getCountryPersonality - Get assigned personality for a country
- * - predictScenarioResponse - Predict NPC response to diplomatic scenario
- * - getToneForContext - Get appropriate diplomatic tone
- * - incrementUsage - Track personality usage
- *
- * Admin Endpoints (6):
- * - createPersonality - Create new personality (with audit logging)
- * - updatePersonality - Update personality (with audit logging)
- * - deletePersonality - Soft delete personality (with audit logging)
- * - assignPersonalityToCountry - Assign personality to country
- * - getPersonalityStats - Usage analytics
- */
+/** Admin writes and usage statistics for NPC personalities (audit-logged). */
 
 import { z } from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { archetypeEnum, parsePersonalityJSON } from "./shared";
-
-// ==================== VALIDATION SCHEMAS ====================
 
 const traitSchema = z.object({
   assertiveness: z.number().min(0).max(100),
@@ -38,11 +15,7 @@ const traitSchema = z.object({
   isolationism: z.number().min(0).max(100),
 });
 
-// ==================== TRPC ROUTER ====================
-
 export const npcPersonalitiesAdminRouter = createTRPCRouter({
-  // ==================== ADMIN ENDPOINTS ====================
-
   /**
    * Create NPC personality (Admin only)
    */
@@ -240,7 +213,6 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
         return { success: true, assignment: updated };
       }
 
-      // Create new assignment
       const assignment = await ctx.db.nPCPersonalityAssignment.create({
         data: {
           personalityId: input.personalityId,
@@ -269,8 +241,6 @@ export const npcPersonalitiesAdminRouter = createTRPCRouter({
       return { success: true, assignment };
     }),
 });
-
-// ==================== HELPER FUNCTIONS ====================
 
 /**
  * Log admin action to database audit log

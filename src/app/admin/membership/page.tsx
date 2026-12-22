@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/membership/page.tsx
 
 import { AdminRouter } from "../_components/AdminRouter";
 

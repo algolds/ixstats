@@ -66,7 +66,6 @@ export interface ExtendedAchievementData {
   // Diplomatic counts
   embassyCount?: number;
 
-  // Military data
   militaryBranchCount?: number;
   totalMilitaryPersonnel?: number;
 
@@ -152,29 +151,4 @@ export function ruleToJson([, metric, operator, value]: FixedCondition) {
  */
 export function getAchievementById(id: string): AchievementDefinition | undefined {
   return ALL_DEFINITIONS.find((achievement) => achievement.id === id);
-}
-
-/**
- * Get achievement statistics
- */
-export function getAchievementStats() {
-  const stats = {
-    total: ALL_DEFINITIONS.length,
-    byCategory: {} as Record<AchievementCategory, number>,
-    byRarity: {} as Record<AchievementRarity, number>,
-    totalPoints: 0,
-  };
-
-  for (const achievement of ALL_DEFINITIONS) {
-    // Count by category
-    stats.byCategory[achievement.category] = (stats.byCategory[achievement.category] ?? 0) + 1;
-
-    // Count by rarity
-    stats.byRarity[achievement.rarity] = (stats.byRarity[achievement.rarity] ?? 0) + 1;
-
-    // Sum total points
-    stats.totalPoints += achievement.points;
-  }
-
-  return stats;
 }

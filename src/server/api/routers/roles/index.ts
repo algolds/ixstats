@@ -117,7 +117,6 @@ export const rolesRouter = createTRPCRouter({
     }
   }),
 
-  // Create a new role
   createRole: adminProcedure
     .input(
       z.object({
@@ -211,7 +210,6 @@ export const rolesRouter = createTRPCRouter({
       return { success: true, roleId: role.id };
     }),
 
-  // Update a role
   updateRole: adminProcedure
     .input(
       z.object({
@@ -466,67 +464,5 @@ export const rolesRouter = createTRPCRouter({
       });
 
       return { success: true };
-    }),
-
-  // Get users with their roles
-  getUsersWithRoles: adminProcedure
-    .input(
-      z
-        .object({
-          page: z.number().int().min(1).default(1),
-          limit: z.number().int().min(1).max(100).default(50),
-          search: z.string().optional(),
-          roleId: z.string().optional(),
-        })
-        .optional()
-    )
-    .query(async ({ ctx, input = {} }) => {
-      const { page = 1, limit = 50, search, roleId } = input;
-      const offset = (page - 1) * limit;
-
-      const where: any = {};
-      if (search) {
-        where.OR = [
-          { clerkUserId: { contains: search } },
-          { country: { name: { contains: search } } },
-        ];
-      }
-      if (roleId) {
-        where.roleId = roleId;
-      }
-
-      const [users, total] = await Promise.all([
-        ctx.db.user.findMany({
-          where,
-          include: {
-            role: true,
-            country: {
-              select: { id: true, name: true },
-            },
-          },
-          orderBy: { createdAt: "desc" },
-          skip: offset,
-          take: limit,
-        }),
-        ctx.db.user.count({ where }),
-      ]);
-
-      return {
-        users: users.map((u) => ({
-          id: u.id,
-          clerkUserId: u.clerkUserId,
-          membershipTier: u.membershipTier || "basic",
-          country: u.country,
-          role: u.role,
-          createdAt: u.createdAt,
-          updatedAt: u.updatedAt,
-        })),
-        pagination: {
-          page,
-          limit,
-          total,
-          pages: Math.ceil(total / limit),
-        },
-      };
     }),
 });

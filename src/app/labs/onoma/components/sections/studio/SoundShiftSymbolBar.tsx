@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/studio/SoundShiftSymbolBar.tsx
 // Onoma Lab — quick-insert bar for sound shift rule environments and IPA symbols
 
 import { Card } from "~/components/ui/card";

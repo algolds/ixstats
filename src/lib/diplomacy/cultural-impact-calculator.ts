@@ -9,7 +9,7 @@
  * - Determine diplomatic bonuses based on exchange success
  * - Track cultural exchange patterns and their long-term effects
  * - Integration with Markov diplomacy engine for state transitions
- * - Integration with DiplomaticChoiceTracker for player reputation and patterns
+ * - Player reputation and patterns
  */
 
 import {
@@ -90,7 +90,6 @@ export class CulturalImpactCalculator {
   ): RelationshipImpactResult {
     const reasoning: string[] = [];
 
-    // Base cultural impact from exchange
     const baseCulturalImpact = exchange.culturalImpact;
     const baseDiplomaticValue = exchange.diplomaticValue;
 
@@ -113,7 +112,6 @@ export class CulturalImpactCalculator {
       (baseDiplomaticValue * outcomeMultiplier * historyBonus) / 100
     );
 
-    // Calculate relationship strength delta
     const relationshipStrengthDelta = this.calculateStrengthDelta(
       totalCulturalImpact,
       totalDiplomaticValue,
@@ -184,7 +182,6 @@ export class CulturalImpactCalculator {
     let newState = currentRelationship.state;
     let maxProbability = 0;
 
-    // Calculate transition probabilities for potential states
     for (const candidateState of potentialNewStates) {
       const probability = MarkovDiplomacyEngine.calculateTransitionProbabilities(
         currentRelationship.state,
@@ -198,7 +195,6 @@ export class CulturalImpactCalculator {
       }
     }
 
-    // Calculate bonus deltas
     const culturalBonusDelta = this.calculateCulturalBonusDelta(
       totalCulturalImpact,
       outcome.participantSatisfaction
@@ -208,7 +204,6 @@ export class CulturalImpactCalculator {
       outcome.publicPerception
     );
 
-    // Calculate long-term effects
     const longTermEffects = this.calculateLongTermEffects(
       exchange,
       outcome,
@@ -259,7 +254,6 @@ export class CulturalImpactCalculator {
       reasoning.push("Negative public perception (-25%)");
     }
 
-    // Cultural impact change
     if (outcome.culturalImpactChange > 50) {
       multiplier *= 1.2;
       reasoning.push("Major positive cultural impact (+20%)");
@@ -345,10 +339,8 @@ export class CulturalImpactCalculator {
     publicPerception: number,
     reasoning: string[]
   ): number {
-    // Base delta from cultural and diplomatic value
     const baseDelta = (culturalImpact * 0.4 + diplomaticValue * 0.6) / 5;
 
-    // Public perception modifier
     const perceptionModifier = (publicPerception - 50) / 10;
 
     const totalDelta = Math.max(-20, Math.min(20, baseDelta + perceptionModifier));

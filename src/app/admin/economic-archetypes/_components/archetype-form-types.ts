@@ -1,4 +1,3 @@
-// src/app/admin/economic-archetypes/_components/archetype-form-types.ts
 import { ComponentType, EconomicComponentType } from "~/lib/enums";
 import type { RouterInputs, RouterOutputs } from "~/trpc/react";
 

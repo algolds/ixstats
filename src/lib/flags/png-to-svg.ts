@@ -243,7 +243,6 @@ export async function extractProvincesFromPng(
     const contour = traceContour(compMask, W, H);
     if (contour.length < 6) continue;
 
-    // Simplify
     const simplified = douglasPeuckerSimplify(contour, simplifyTol);
     if (simplified.length < 4) continue;
 

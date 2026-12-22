@@ -244,7 +244,6 @@ scripts/onoma/raw/
 scripts/merge-and-cleanup.ts
 
 # regenerable pipeline output / one-off report output (audit 2026-09-23, plan 343)
-scripts/archive/geojson_dumps/
 scripts/reports/
 data/political-audit/
 # Realm raster map tiles (scripts/realms/build-realm-rasters.ts; MAP_RASTER_DIR)

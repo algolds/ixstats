@@ -15,7 +15,7 @@ import type { PrivacyConfig } from "~/server/api/routers/users/preferences";
 
 /**
  * The Privacy & Security panel's audience selects and switches. Every key is enforced on the
- * server (SL-4); docs/systems/settings.md lists what each does.
+ * server; docs/systems/settings.md lists what each does.
  */
 type Icon = React.ComponentType<{ className?: string }>;
 

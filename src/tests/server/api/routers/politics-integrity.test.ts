@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * Politics writes keep their history and their invariants (WP-DE: P1-06, P2-04, P2-03). A party edit cannot set its
+ * Politics writes keep their history and their invariants. A party edit cannot set its
  * support (drift and elections own it); a party that stood in an election is deactivated instead of deleted (its
  * candidates and results cascade from it); a bill is voted once even when two votes race; the whip count and
  * officials' contact details are the owning government's alone, and the list is bounded; reconfiguring the legislature writes the chamber

@@ -1,4 +1,3 @@
-// src/server/api/routers/onoma/etymology.ts
 // Onoma — Etymology Web sub-router
 
 import { z } from "zod";

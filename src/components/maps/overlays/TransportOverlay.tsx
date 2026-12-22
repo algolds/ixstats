@@ -6,12 +6,10 @@
  * Visual features:
  * - Data-driven dash patterns per route type (solid, dashed air/ferry)
  * - Zoom-dependent visibility tiers (Strategic z0, Regional z4, Infrastructure z6)
- * - Hub type visual differentiation with dynamic zoom-scaled radius
  * - Directional arrow symbols along routes (zoom ≥ 6)
  * - Selected route glow effect (wide blurred halo)
  * - International route visual underlay accent
  * - Status-based opacity (planned=40%, construction=70%, operational=100%, abandoned=30%)
- * - Animated directional dash-offset flow effect (performance-capped at 30 FPS)
  * - Color-coded by all 18 route types (rail, road, maritime, air, utility, military)
  */
 
@@ -21,143 +19,62 @@ import type { FeatureCollection } from "geojson";
 import { LazyDeckTransportOverlay } from "~/components/maps/overlays/LazyDeckTransportOverlay";
 import { guardReentry } from "~/components/maps/shared/overlay-primitives";
 import { isMapStyleLoaded, isMapStyleReady } from "~/lib/maps/geojson-layer-helpers";
-import {
-  featuresToSegments,
-  calculateNetworkAverageEconomicCoefficient,
-  type GeoJSONCollectionLike,
-} from "~/lib/maps/transport-vehicle-sim";
+import { featuresToSegments, type GeoJSONCollectionLike } from "~/lib/maps/transport-vehicle-sim";
 import {
   ALL_ROUTE_LAYERS,
-  HUBS_LAYER,
-  ROUTES_FLOW_LAYER,
   addTransportLayers,
   applyRouteSelection,
   applyTransportVisibility,
-  buildFlowDashArray,
   createFeatureClickHandler,
   filterRouteData,
   hasAllTransportLayers,
   removeTransportLayers,
   setTransportEvents,
-  syncTransportSources,
+  syncTransportSource,
 } from "./transport-layers";
 
 interface TransportOverlayProps {
   map: MapLibreMap | null;
   routeData: FeatureCollection;
-  hubData?: FeatureCollection;
   visible: boolean;
   onRouteClick?: (routeId: string, lngLat: { lng: number; lat: number }) => void;
-  onHubClick?: (hubId: string, lngLat: { lng: number; lat: number }) => void;
   selectedRouteId?: string | null;
-  animateFlows?: boolean;
-  visibleRouteTypes?: string[];
   maxBuiltYear?: number | null;
-  enableDeckGl?: boolean;
-  enableFlightArcs?: boolean;
-  enableGpuTrips?: boolean;
-  enableHubPillars?: boolean;
-  speedMultiplier?: number;
 }
 
 export function TransportOverlay({
   map,
   routeData,
-  hubData,
   visible,
   onRouteClick,
-  onHubClick,
   selectedRouteId,
-  animateFlows = false,
-  visibleRouteTypes,
   maxBuiltYear,
-  enableDeckGl = true,
-  enableFlightArcs = true,
-  enableGpuTrips = true,
-  enableHubPillars = true,
-  speedMultiplier = 1,
 }: TransportOverlayProps) {
-  const animFrameRef = useRef<number>(0);
-  const dashOffsetRef = useRef(0);
-
   const filteredData = useMemo(
-    () => filterRouteData(routeData, visibleRouteTypes, maxBuiltYear),
-    [routeData, visibleRouteTypes, maxBuiltYear]
+    () => filterRouteData(routeData, maxBuiltYear),
+    [routeData, maxBuiltYear]
   );
 
   const deckSegments = useMemo(
-    () => (enableDeckGl ? featuresToSegments(filteredData as GeoJSONCollectionLike) : []),
-    [enableDeckGl, filteredData]
-  );
-  const networkEconCoeff = useMemo(
-    () => calculateNetworkAverageEconomicCoefficient(deckSegments),
-    [deckSegments]
+    () => featuresToSegments(filteredData as GeoJSONCollectionLike),
+    [filteredData]
   );
 
-  // Latest props for long-lived map listeners and the animation loop.
+  // Latest props for long-lived map listeners.
   const latest = useRef({
     filteredData,
-    hubData,
     onRouteClick,
-    onHubClick,
     selectedRouteId,
     visible,
-    animateFlows,
   });
   useEffect(() => {
     latest.current = {
       filteredData,
-      hubData,
       onRouteClick,
-      onHubClick,
       selectedRouteId,
       visible,
-      animateFlows,
     };
-  }, [filteredData, hubData, onRouteClick, onHubClick, selectedRouteId, visible, animateFlows]);
-
-  const startAnimation = useCallback(() => {
-    if (!map || !latest.current.animateFlows) return;
-
-    let lastTime = 0;
-    const tick = (now: number) => {
-      if (!latest.current.animateFlows) return;
-
-      if (now - lastTime >= 32) {
-        lastTime = now;
-        const advanceRate = 0.25 * networkEconCoeff * speedMultiplier;
-        dashOffsetRef.current = (dashOffsetRef.current + advanceRate) % 100;
-
-        try {
-          if (map.getLayer(ROUTES_FLOW_LAYER)) {
-            map.setPaintProperty(
-              ROUTES_FLOW_LAYER,
-              "line-dasharray",
-              buildFlowDashArray(dashOffsetRef.current)
-            );
-          }
-        } catch {
-          // Layer may have been removed
-        }
-      }
-
-      animFrameRef.current = requestAnimationFrame(tick);
-    };
-
-    animFrameRef.current = requestAnimationFrame(tick);
-  }, [map, networkEconCoeff, speedMultiplier]);
-
-  useEffect(() => {
-    if (animateFlows && map && visible) {
-      startAnimation();
-    }
-    return () => {
-      if (animFrameRef.current) {
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = 0;
-      }
-    };
-  }, [animateFlows, map, visible, startAnimation]);
+  }, [filteredData, onRouteClick, selectedRouteId, visible]);
 
   const hoverCountRef = useRef(0);
   const handleMouseEnter = useCallback(() => {
@@ -170,8 +87,6 @@ export function TransportOverlay({
     if (hoverCountRef.current === 0 && map) map.getCanvas().style.cursor = "";
   }, [map]);
 
-  const hasHubData = Boolean(hubData);
-
   // Layer lifecycle and event binding (re-run on every style load)
   useEffect(() => {
     if (!map) return;
@@ -182,7 +97,6 @@ export function TransportOverlay({
         ALL_ROUTE_LAYERS,
         () => latest.current.onRouteClick
       ),
-      onHubClick: createFeatureClickHandler(map, [HUBS_LAYER], () => latest.current.onHubClick),
       onEnter: handleMouseEnter,
       onLeave: handleMouseLeave,
     };
@@ -194,12 +108,10 @@ export function TransportOverlay({
       if (!isMapStyleReady(map)) return;
       const {
         filteredData: routes,
-        hubData: latestHubs,
         visible: isVisible,
-        animateFlows: shouldAnimate,
         selectedRouteId: selectedId,
       } = latest.current;
-      if (hasAllTransportLayers(map, Boolean(latestHubs))) {
+      if (hasAllTransportLayers(map)) {
         if (!eventsBound) {
           setTransportEvents(map, handlers, true);
           eventsBound = true;
@@ -210,9 +122,7 @@ export function TransportOverlay({
       try {
         addTransportLayers(map, {
           routeData: routes,
-          hubData: latestHubs,
           visible: isVisible,
-          animateFlows: shouldAnimate,
           selectedRouteId: selectedId,
         });
         setTransportEvents(map, handlers, false);
@@ -241,21 +151,18 @@ export function TransportOverlay({
         /* map destroyed */
       }
     };
-  }, [map, hasHubData, handleMouseEnter, handleMouseLeave]);
+  }, [map, handleMouseEnter, handleMouseLeave]);
 
-  // Only update the GeoJSON sources when the data actually changes
-  const prevDataRef = useRef<{ routes: FeatureCollection | null; hubs: FeatureCollection | null }>({
-    routes: null,
-    hubs: null,
-  });
+  // Only update the GeoJSON source when the data actually changes
+  const prevDataRef = useRef<{ routes: FeatureCollection | null }>({ routes: null });
   useEffect(() => {
     if (!isMapStyleReady(map)) return;
     try {
-      syncTransportSources(map, filteredData, hubData, prevDataRef.current);
+      syncTransportSource(map, filteredData, prevDataRef.current);
     } catch {
       // Source update safely ignored
     }
-  }, [map, filteredData, hubData]);
+  }, [map, filteredData]);
 
   useEffect(() => {
     if (!isMapStyleReady(map)) return;
@@ -269,11 +176,11 @@ export function TransportOverlay({
   useEffect(() => {
     if (!isMapStyleReady(map)) return;
     try {
-      applyTransportVisibility(map, { visible, selectedRouteId, animateFlows });
+      applyTransportVisibility(map, { visible, selectedRouteId });
     } catch {
       // Visibility update safely ignored
     }
-  }, [map, visible, selectedRouteId, animateFlows]);
+  }, [map, visible, selectedRouteId]);
 
   useEffect(() => {
     return () => {
@@ -286,16 +193,12 @@ export function TransportOverlay({
     };
   }, [map]);
 
-  if (!enableDeckGl || !visible || deckSegments.length === 0) return null;
+  if (!visible || deckSegments.length === 0) return null;
   return (
     <LazyDeckTransportOverlay
       map={map}
       segments={deckSegments}
       visible={visible}
-      enableFlightArcs={enableFlightArcs}
-      enableGpuTrips={enableGpuTrips}
-      enableHubPillars={enableHubPillars}
-      speedMultiplier={speedMultiplier}
       selectedSegmentId={selectedRouteId}
       onSelectSegment={onRouteClick ? (id) => onRouteClick(id, { lng: 0, lat: 0 }) : undefined}
     />

@@ -1,82 +1,11 @@
-import type { AffineMatrix, ReferencePoint } from "~/lib/maps/province-importer/types";
-import {
-  computeAffineFromReferencePoints,
-  applyAffineToPoint,
-} from "~/lib/maps/province-importer/alignment";
-
-export interface DbSubdivisionRef {
-  name: string;
-  centroid: [number, number]; // [lng, lat]
-}
-
-export interface SvgProvinceRef {
-  name: string;
-  svgX: number;
-  svgY: number;
-}
+import type { AffineMatrix } from "~/lib/maps/province-importer/types";
+import { applyAffineToPoint } from "~/lib/maps/province-importer/alignment";
 
 export interface SvgCityPoint {
   svgX: number;
   svgY: number;
   name: string;
   isCapital: boolean;
-}
-
-interface CityAlignResult {
-  matrix: AffineMatrix | null;
-  matchCount: number;
-  rmse: number;
-  unmatchedSvgProvinces: string[];
-}
-
-const normalizeName = (name: string): string => {
-  return name.trim().toLowerCase();
-};
-
-export function deriveCityAffine(
-  svgProvinces: SvgProvinceRef[],
-  dbSubdivisions: DbSubdivisionRef[]
-): CityAlignResult {
-  const matchedPairs: ReferencePoint[] = [];
-  const unmatchedSvgProvinces: string[] = [];
-
-  const dbMap = new Map<string, DbSubdivisionRef>();
-  for (const dbSub of dbSubdivisions) {
-    dbMap.set(normalizeName(dbSub.name), dbSub);
-  }
-
-  for (const svgProv of svgProvinces) {
-    const normName = normalizeName(svgProv.name);
-    const dbSub = dbMap.get(normName);
-    if (dbSub) {
-      matchedPairs.push({
-        source: [svgProv.svgX, svgProv.svgY],
-        target: dbSub.centroid, // [lng, lat]
-      });
-    } else {
-      unmatchedSvgProvinces.push(svgProv.name);
-    }
-  }
-
-  const matchCount = matchedPairs.length;
-
-  if (matchCount < 3) {
-    return {
-      matrix: null,
-      matchCount,
-      rmse: Infinity,
-      unmatchedSvgProvinces,
-    };
-  }
-
-  const alignResult = computeAffineFromReferencePoints(matchedPairs);
-
-  return {
-    matrix: alignResult.matrix,
-    matchCount,
-    rmse: alignResult.rmse,
-    unmatchedSvgProvinces,
-  };
 }
 
 export function applyCityAffine(

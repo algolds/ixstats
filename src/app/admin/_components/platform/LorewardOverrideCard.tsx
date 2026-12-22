@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/platform/LorewardOverrideCard.tsx
 
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "~/components/ui/card";

@@ -1,5 +1,5 @@
 /**
- * The Discord bot's clock, shared by every server process (P1-32).
+ * The Discord bot's clock, shared by every server process.
  *
  * The bot pushes its clock to one web process (`/api/ixtime/sync-from-bot`, the admin sync), which
  * adopts it in memory. That process persists the override state to the `ixtime_clock_state`

@@ -114,8 +114,6 @@ export const thinkpagesPostsPostsModifyRouter = createTRPCRouter({
       return { success: true, postId: deletedPost.id };
     }),
 
-  // ===== THINKSHARE (MESSAGING) ENDPOINTS =====
-
   // Pin/unpin a post
   pinPost: rateLimitedMutationProcedure
     .input(

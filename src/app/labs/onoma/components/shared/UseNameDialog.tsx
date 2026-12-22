@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/UseNameDialog.tsx
 // Onoma Lab — Dialog to handle "Use This Name" redirects
 
 import {

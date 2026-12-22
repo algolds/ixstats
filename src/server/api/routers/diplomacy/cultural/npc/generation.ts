@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
-import { clockForCountry } from "~/server/shared/realm-time";
 import { assertRealmsMatch } from "~/server/shared/same-realm-guard";
 import type { PrismaClient } from "@prisma/client";
-import { DiplomaticChoiceTracker } from "~/lib/diplomacy/choice-tracker";
 import { NPCPersonalitySystem } from "~/lib/diplomacy/npc-personality";
 import { buildNpcObservableData, toMarkovState } from "~/lib/diplomacy/npc-observable-data";
 
@@ -47,7 +45,6 @@ export const diplomaticCulturalNpcGenerationRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      // Get relationship data
       const relationship = await ctx.db.diplomaticRelation.findFirst({
         where: {
           OR: [
@@ -148,23 +145,6 @@ export const diplomaticCulturalNpcGenerationRouter = createTRPCRouter({
           economicCost: template.economicCost,
           expiresAt: new Date(scenario.expiresAt),
         },
-      });
-
-      // Track cultural scenario generation (this represents engagement with cultural diplomacy)
-      await DiplomaticChoiceTracker.recordChoice({
-        countryId: userCountry.id,
-        type: "generate_cultural_scenario",
-        targetCountry: targetCountry.name,
-        targetCountryId: targetCountry.id,
-        details: {
-          scenarioId: savedScenario.id,
-          scenarioType: scenario.type,
-          scenarioTitle: scenario.title,
-          culturalImpact: template.culturalImpact,
-          diplomaticRisk: template.diplomaticRisk,
-          economicCost: template.economicCost,
-        },
-        ixTimeTimestamp: (await clockForCountry(ctx.db, userCountry.id)).now(),
       });
 
       return {

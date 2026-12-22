@@ -1,4 +1,3 @@
-// src/lib/cards/hub-routes.ts
 /**
  * The cards hub's addresses, and the new home of every old card address (spec §2.3 Hub). Client-safe: the standalone
  * WikiOS Lorewards view links into the hub with these, and `src/proxy.ts` answers the old addresses with them.

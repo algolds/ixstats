@@ -1,4 +1,3 @@
-// src/components/vault/cards/market/market-history.ts
 import type { Prisma } from "@prisma/client";
 import type { CardFaceData } from "~/lib/cards/face/types";
 

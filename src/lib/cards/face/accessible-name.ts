@@ -1,4 +1,3 @@
-// src/lib/cards/face/accessible-name.ts
 import { FINISH_LABEL, RARITY_LABEL } from "./labels";
 import type { CardFaceData } from "./types";
 

@@ -30,7 +30,7 @@ import { centsOf, dbCents, formatSovereigns, fromCents, toCents } from "./amount
 import { contractView, payContractor, refundIssuer } from "./contract-settlement";
 import { debitTreasuryTx } from "./treasury";
 
-export { contractView, refundIssuer } from "./contract-settlement";
+export { refundIssuer } from "./contract-settlement";
 
 export const CONTRACT_STATUSES = ["OPEN", "AWARDED", "COMPLETED", "CANCELLED", "DISPUTED"] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];

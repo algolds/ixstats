@@ -113,7 +113,6 @@ function applyFiscalSystemPatches(
   if (fiscalBalanceGDPPercent != null)
     base.fiscal.fiscalBalanceGDPPercent = fiscalBalanceGDPPercent;
 
-  // JSON arrays
   const personalIncomeTaxRates = safeJsonParse(fiscal.personalIncomeTaxRates);
   if (Array.isArray(personalIncomeTaxRates)) {
     base.fiscal.taxRates.personalIncomeTaxRates =
@@ -134,7 +133,6 @@ function applyGovernmentBudgetPatches(
 ) {
   if (!govBudget) return;
 
-  // Spending categories (JSON → array)
   const rawCategories = safeJsonParse(govBudget.spendingCategories);
   if (rawCategories && typeof rawCategories === "object" && !Array.isArray(rawCategories)) {
     const totalSpending = base.spending.totalSpending || totalGdp * 0.28;
@@ -175,7 +173,6 @@ function applyIncomeDistributionPatches(
   const intergen = readNumber(incomeDist, "intergenerationalMobility");
   if (intergen != null) base.income.intergenerationalMobility = intergen;
 
-  // Economic classes (JSON → array)
   const rawClasses = safeJsonParse(incomeDist.economicClasses);
   if (Array.isArray(rawClasses)) {
     base.income.economicClasses = rawClasses.map((item: unknown) => {
@@ -226,7 +223,6 @@ function applyEconomicProfilePatches(
   const corruption = readNumber(econProfile, "corruptionIndex");
   if (corruption != null) base.core.corruptionIndex = corruption;
 
-  // Sector breakdown (JSON object)
   const sectorBreakdown = safeJsonParse(econProfile.sectorBreakdown);
   if (sectorBreakdown && typeof sectorBreakdown === "object") {
     base.core.sectorBreakdown = sectorBreakdown as Record<string, unknown>;
@@ -249,7 +245,6 @@ function applyLaborMarketPatches(
 ) {
   if (!laborMarket) return;
 
-  // Employment by sector (JSON → object)
   const rawSectors = safeJsonParse(laborMarket.employmentBySector);
   if (rawSectors && typeof rawSectors === "object" && !Array.isArray(rawSectors)) {
     const sectors = rawSectors as Record<string, unknown>;
@@ -295,7 +290,6 @@ function applyDemographicsPatches(
 ) {
   if (!demo) return;
 
-  // Age distribution (JSON → array)
   const rawAge = safeJsonParse(demo.ageDistribution);
   if (Array.isArray(rawAge)) {
     base.demographics.ageDistribution = rawAge as DemographicsData["ageDistribution"];
@@ -310,7 +304,6 @@ function applyDemographicsPatches(
     );
   }
 
-  // Education levels (JSON → array)
   const rawEdu = safeJsonParse(demo.educationLevels);
   if (Array.isArray(rawEdu)) {
     base.demographics.educationLevels = rawEdu as DemographicsData["educationLevels"];
@@ -334,7 +327,6 @@ function applyDemographicsPatches(
     );
   }
 
-  // Regions (JSON → array)
   const rawRegions = safeJsonParse(demo.regions);
   if (Array.isArray(rawRegions)) {
     base.demographics.regions = rawRegions as DemographicsData["regions"];
@@ -350,7 +342,6 @@ function applyDemographicsPatches(
     base.demographics.regionalDistribution = arr;
   }
 
-  // Citizenship statuses (JSON → array)
   const rawCitizenship = safeJsonParse(demo.citizenshipStatuses);
   if (Array.isArray(rawCitizenship)) {
     base.demographics.citizenshipStatuses =

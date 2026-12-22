@@ -16,7 +16,7 @@ import { DEFAULT_USER_AGENT } from "~/lib/wiki-os/config";
 import { sisterWikiFileHosts, SISTER_WIKI_HOSTS } from "~/lib/wiki-os/wiki-hosts";
 import type { RealmWikiSource } from "~/lib/realms/realm-wiki-settings";
 import type { WikiQuery } from "~/lib/realms/lore-import";
-import { asFileTitle, fetchWikiFileInfo, type WikiFileInfo } from "./wiki-file-info";
+import { type WikiFileInfo } from "./wiki-file-info";
 
 /** The largest original a map import takes. */
 export const MAX_ORIGINAL_BYTES = 40 * 1024 * 1024;
@@ -218,23 +218,4 @@ export async function downloadWikiFileOriginal(
     fileTitle: info.fileTitle,
     descriptionUrl: info.descriptionUrl,
   };
-}
-
-/**
- * The original bytes of `fileTitle` on the realm's wiki: its imageinfo first (URL, size, SHA-1, licence), then the
- * guarded download. Throws WikiFileFetchError with the reason.
- */
-export async function fetchWikiFileOriginal(
-  source: RealmWikiSource,
-  fileTitle: string,
-  deps: OriginalFetchDeps
-): Promise<WikiFileOriginal> {
-  const title = asFileTitle(fileTitle);
-  const info = (await fetchWikiFileInfo(source, deps.query, [title])).get(title);
-  if (!info)
-    throw new WikiFileFetchError(
-      "NOT_FOUND",
-      `${title} was not found on ${SISTER_WIKI_HOSTS[source].name}`
-    );
-  return downloadWikiFileOriginal(source, info, deps);
 }

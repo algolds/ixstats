@@ -99,7 +99,6 @@ interface NotificationTriggerOptions {
     countryId: string;
   };
 
-  // Achievement notifications
   achievement?: {
     /** The achievement's key; the notification opens it in the Vault. */
     key: string;
@@ -117,7 +116,6 @@ interface NotificationTriggerOptions {
     description: string;
   };
 
-  // Custom notification
   custom?: CreateNotificationInput;
 }
 

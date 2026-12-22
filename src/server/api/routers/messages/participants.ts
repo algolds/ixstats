@@ -91,7 +91,7 @@ export const messagesParticipantsRouter = createTRPCRouter({
     }),
 
   /**
-   * Accept or decline a message request (SL-4).
+   * Accept or decline a message request.
    */
   respondToRequest: rateLimitedMutationProcedure
     .input(z.object({ conversationId: z.string().min(1), accept: z.boolean() }))
@@ -104,7 +104,7 @@ export const messagesParticipantsRouter = createTRPCRouter({
     }),
 
   /**
-   * Read receipts (SL-4): when the other person in a direct conversation last read it, or null
+   * Read receipts: when the other person in a direct conversation last read it, or null
    * unless both of you allow read receipts.
    */
   getSeenState: readOnlyProcedure

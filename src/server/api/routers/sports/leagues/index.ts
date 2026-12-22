@@ -1,5 +1,5 @@
 /**
- * Sports Leagues Router — domain-split sub-router index (Plan 136)
+ * Sports Leagues Router — domain-split sub-router index
  *
  * Recombines CRUD, schedule, presets, and admin routers into the unified
  * `sportsLeaguesRouter` via `mergeRouters`. Preserves the exact `api.sports.*`

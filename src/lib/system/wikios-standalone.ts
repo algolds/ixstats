@@ -1,6 +1,6 @@
 /**
  * WikiOS standalone mode: WikiOS runs as its own lean Next.js process that owns
- * ixwiki.com/wiki/* (plan 417), the same way IxWorld owns maps.ixwiki.com.
+ * ixwiki.com/wiki/*, the same way IxWorld owns maps.ixwiki.com.
  *
  * NEXT_PUBLIC_WIKIOS_STANDALONE is a build-time flag (set by scripts/deploy-wikios.sh and in the
  * PM2 ecosystem file), so `isWikiStandalone()` is safe to call from the proxy and from pages.

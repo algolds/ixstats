@@ -9,13 +9,7 @@ import { assertCountryWriteAccess } from "~/server/shared/country-authorization"
 import { TRPCError } from "@trpc/server";
 import { chamberSeatProblem, parseChambers } from "~/lib/government/election-simulation";
 
-// ============================================================
-// Election System Router - Extension of Government Sub-System
-// ============================================================
-
 export const electionsLegislatureRouter = createTRPCRouter({
-  // ─── Legislature ───────────────────────────────────────
-
   getLegislature: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {

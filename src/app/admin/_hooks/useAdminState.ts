@@ -1,4 +1,3 @@
-// src/app/admin/_hooks/useAdminState.ts
 // State management for admin panel
 
 import { useState } from "react";
@@ -37,14 +36,11 @@ export interface ImportState {
 export interface ActionState {
   calculationPending: boolean;
   setTimePending: boolean;
-  savePending: boolean;
-  syncPending: boolean;
   pausePending: boolean;
   resumePending: boolean;
   clearPending: boolean;
   syncEpochPending: boolean;
   autoSyncPending: boolean;
-  lastUpdate: Date | null;
   lastBotSync: Date | null;
 }
 
@@ -88,14 +84,11 @@ export function useAdminState() {
   const [actionState, setActionState] = useState<ActionState>({
     calculationPending: false,
     setTimePending: false,
-    savePending: false,
-    syncPending: false,
     pausePending: false,
     resumePending: false,
     clearPending: false,
     syncEpochPending: false,
     autoSyncPending: false,
-    lastUpdate: null,
     lastBotSync: null,
   });
 

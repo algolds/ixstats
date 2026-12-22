@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/shared/DictionaryEditModal.tsx
 // Onoma — Edit a saved dictionary: rename + re-tag role/gender/category/set.
 
 import { useState } from "react";

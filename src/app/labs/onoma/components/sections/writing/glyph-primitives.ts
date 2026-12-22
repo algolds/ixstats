@@ -1,4 +1,3 @@
-// src/app/labs/onoma/components/sections/writing/glyph-primitives.ts
 // Onoma Lab — Glyph Primitives, Preset Shapes, and Starter Scripts
 
 import type { Glyph } from "./types";

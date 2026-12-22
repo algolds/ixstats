@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * Trade expiry (plan 330): trades get a real-time `expiresAt` (the trade service), so the cutoff must be real time
+ * Trade expiry: trades get a real-time `expiresAt` (the trade service), so the cutoff must be real time
  * too. Comparing against IxTime (~16 years ahead) expired every trade. Only a trade still pending and expired is
  * ended, and only then are its proposer's own copies freed: a copy listed since then keeps its lock.
  */

@@ -169,7 +169,7 @@ export function MapContainer({
     retry: false,
   });
   const userCountryId = userProfile?.countryId ?? null;
-  // Ocean labels, the prime meridian, the home view and the guided tour describe Ixnay only (AT-2).
+  // Ocean labels, the prime meridian, the home view and the guided tour describe Ixnay only.
   const ixnay = isIxnayView(realm, userProfile?.country?.realmId);
   // The realm's planet radius, default view, base image, credit line, raster art and climate key
   const realmDisplay = useRealmMapDisplay(realm);

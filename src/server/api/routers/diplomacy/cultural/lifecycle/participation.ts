@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
-import { clockForCountry } from "~/server/shared/realm-time";
 import { assertSameRealm } from "~/server/shared/same-realm-guard";
-import { DiplomaticChoiceTracker } from "~/lib/diplomacy/choice-tracker";
 
 /** An artifact link: http(s) or a path on this site, never javascript:/data: (it is rendered as a link and image). */
 const artifactUrl = z
@@ -72,22 +70,6 @@ export const diplomaticCulturalLifecycleParticipationRouter = createTRPCRouter({
         },
       });
 
-      // Track voting on cultural exchange (shows cultural engagement)
-      await DiplomaticChoiceTracker.recordChoice({
-        countryId: ctx.user.countryId,
-        type: "vote_on_cultural_exchange",
-        targetCountry: exchange.hostCountryName,
-        targetCountryId: exchange.hostCountryId,
-        details: {
-          exchangeId: input.exchangeId,
-          vote: input.vote,
-          comment: input.comment,
-          exchangeType: exchange.type,
-          exchangeTitle: exchange.title,
-        },
-        ixTimeTimestamp: (await clockForCountry(ctx.db, ctx.user.countryId)).now(),
-      });
-
       return {
         success: true,
         vote: vote,
@@ -144,7 +126,6 @@ export const diplomaticCulturalLifecycleParticipationRouter = createTRPCRouter({
         }
       }
 
-      // Create cultural artifact
       const artifact = await ctx.db.culturalArtifact.create({
         data: {
           exchangeId: input.exchangeId,
@@ -156,21 +137,6 @@ export const diplomaticCulturalLifecycleParticipationRouter = createTRPCRouter({
           contributor: input.contributor,
           countryId,
         },
-      });
-
-      // Track artifact upload (cultural engagement)
-      await DiplomaticChoiceTracker.recordChoice({
-        countryId,
-        type: "upload_cultural_artifact",
-        targetCountry: exchange.hostCountryName,
-        targetCountryId: exchange.hostCountryId,
-        details: {
-          exchangeId: input.exchangeId,
-          artifactType: input.type,
-          artifactTitle: input.title,
-          exchangeType: exchange.type,
-        },
-        ixTimeTimestamp: (await clockForCountry(ctx.db, countryId)).now(),
       });
 
       return artifact;

@@ -68,7 +68,6 @@ export const overlayProcedures = {
     .input(
       z.object({
         metric: z.enum(["gdpPerCapita", "population", "vitality", "health", "tradeBalance"]),
-        groupBy: z.enum(["country", "region", "continent"]).default("country"),
         ...realmScopeInput.shape,
       })
     )
@@ -167,90 +166,28 @@ export const overlayProcedures = {
         return getMetricValue(c);
       };
 
-      if (input.groupBy === "country") {
-        // Compute percentile rank (0–1) for each country so colors distribute evenly.
-        // Raw values go in rawValue for tooltips. `value` is the normalized rank.
-        const rankMap = percentileRanks(
-          countries.map((c) => ({ id: c.id, value: getRankValue(c) }))
-        );
-
-        return {
-          rows: countries.map((c) => ({
-            countryId: c.id,
-            name: c.name,
-            slug: c.slug,
-            value: rankMap.get(c.id) ?? 0, // 0–1 percentile rank
-            rawValue: getMetricValue(c),
-            metric: input.metric,
-            continent: c.continent,
-            region: c.region,
-          })),
-          metadata: {
-            metric: input.metric,
-            groupBy: input.groupBy,
-            minVal: 0,
-            maxVal: 1,
-            count: countries.length,
-          },
-        };
-      }
-
-      // Region/continent aggregation
-      const groups = new Map<string, { values: number[]; countryIds: string[]; names: string[] }>();
-      for (const c of countries) {
-        const key =
-          input.groupBy === "region" ? (c.region ?? "Unknown") : (c.continent ?? "Unknown");
-        if (!groups.has(key)) groups.set(key, { values: [], countryIds: [], names: [] });
-        const g = groups.get(key)!;
-        g.values.push(getMetricValue(c));
-        g.countryIds.push(c.id);
-        g.names.push(c.name);
-      }
-
-      // Aggregate per group, then rank groups by percentile
-      const groupAgg = new Map<string, number>();
-      for (const [key, g] of groups) {
-        const avg = g.values.reduce((s, v) => s + v, 0) / g.values.length;
-        groupAgg.set(
-          key,
-          input.metric === "population" ? g.values.reduce((s, v) => s + v, 0) : avg
-        );
-      }
-
-      // Rank groups by percentile (0–1). Invert trade balance so deficits rank high.
-      const sortedGroups = Array.from(groupAgg.entries()).sort((a, b) => {
-        const diff = a[1] - b[1];
-        return input.metric === "tradeBalance" ? -diff : diff;
-      });
-      const groupRank = new Map<string, number>();
-      for (let i = 0; i < sortedGroups.length; i++) {
-        groupRank.set(
-          sortedGroups[i]![0],
-          sortedGroups.length > 1 ? i / (sortedGroups.length - 1) : 0.5
-        );
-      }
+      // Compute percentile rank (0–1) for each country so colors distribute evenly.
+      // Raw values go in rawValue for tooltips. `value` is the normalized rank.
+      const rankMap = percentileRanks(
+        countries.map((c) => ({ id: c.id, value: getRankValue(c) }))
+      );
 
       return {
-        rows: countries.map((c) => {
-          const key =
-            input.groupBy === "region" ? (c.region ?? "Unknown") : (c.continent ?? "Unknown");
-          return {
-            countryId: c.id,
-            name: c.name,
-            slug: c.slug,
-            value: groupRank.get(key) ?? 0,
-            rawValue: groupAgg.get(key) ?? 0,
-            metric: input.metric,
-            groupName: key,
-            groupBy: input.groupBy,
-          };
-        }),
+        rows: countries.map((c) => ({
+          countryId: c.id,
+          name: c.name,
+          slug: c.slug,
+          value: rankMap.get(c.id) ?? 0, // 0–1 percentile rank
+          rawValue: getMetricValue(c),
+          metric: input.metric,
+          continent: c.continent,
+          region: c.region,
+        })),
         metadata: {
           metric: input.metric,
-          groupBy: input.groupBy,
           minVal: 0,
           maxVal: 1,
-          count: groups.size,
+          count: countries.length,
         },
       };
     }),

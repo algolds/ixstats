@@ -1,5 +1,5 @@
 /**
- * Messaging Domain Contracts (Plan 163)
+ * Messaging Domain Contracts
  *
  * Defines canonical domain types, collaborator interfaces, command inputs,
  * and query parameters shared by both `messages` and `thinkpages.messaging` adapters.
@@ -38,7 +38,7 @@ export type MessageFolder =
   | "groups"
   | "system"
   | "conversations"
-  /** Message requests (SL-4): conversations the actor holds as a pending request. */
+  /** Message requests: conversations the actor holds as a pending request. */
   | "requests";
 
 export interface UserAccount {

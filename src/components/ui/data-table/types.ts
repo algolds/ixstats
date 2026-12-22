@@ -70,16 +70,6 @@ export interface FacetDataTableProps<T extends Record<string, any>> {
   totalCount?: number;
   /** Page change callback */
   onPageChange?: (page: number) => void;
-  /** Page size change callback */
-  onPageSizeChange?: (pageSize: number) => void;
-  /** Page size options for selector (e.g. [10, 25, 50]) */
-  pageSizeOptions?: number[];
-
-  /** Controlled sort state */
-  sortState?: SortState;
-  /** Sort change callback */
-  onSortChange?: (sort: SortState) => void;
-
   /** Layout mode: 'auto' (table on sm+, cards on <sm), 'table' (force table), 'cards' (force cards) */
   layoutMode?: "auto" | "table" | "cards";
 
@@ -87,32 +77,13 @@ export interface FacetDataTableProps<T extends Record<string, any>> {
   loading?: boolean;
   /** Message displayed when no records exist */
   emptyMessage?: string | React.ReactNode;
-  /** Custom icon displayed when empty */
-  emptyIcon?: React.ReactNode;
-
   /** Row / Card click handler */
   onRowClick?: (row: T) => void;
-  /** Dynamic CSS class for table rows */
-  rowClassName?: (row: T, index: number) => string;
-  /** Dynamic CSS class for mobile cards */
-  cardClassName?: (row: T, index: number) => string;
-
-  /** Optional toolbar action components */
-  toolbarActions?: React.ReactNode;
   /** Enable client-side CSV export */
   exportable?: boolean;
   /** Filename for CSV export (default: 'table-export.csv') */
   exportFilename?: string;
 
-  /** Optional URL synchronization of search, page, and sort state */
-  urlSync?: boolean;
-  /** Prefix for URL query parameters when urlSync is true (e.g. 'vault_' -> ?vault_page=2) */
-  urlPrefix?: string;
-
   /** Top-level wrapper className */
   className?: string;
-  /** Table container specific className */
-  tableContainerClassName?: string;
-  /** Mobile cards container specific className */
-  cardContainerClassName?: string;
 }

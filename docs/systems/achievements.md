@@ -41,7 +41,7 @@ In accordance with [reference/revision.md](../reference/revision.md), the system
 
 ### Backend Routers
 All achievement operations route through the modularized tRPC API:
-- `src/server/api/routers/achievements/` (`index.ts`, `country.ts`, `progress.ts`, `management.ts`) – `getAllWithStatus`, `getMySummary` (`{ unlocked, activeTotal, points, rank }`), `getPlayerLeaderboard` (ties share a rank), `getRecentByCountry`, `getAllByCountry`, `getLeaderboard`, `getCountryLeaderboard`, and the `syncMyCollectorAchievements` / `unlock` mutations
+- `src/server/api/routers/achievements/` (`index.ts`, `country.ts`, `progress.ts`, `management.ts`) – `getAllWithStatus`, `getMySummary` (`{ unlocked, activeTotal, points, rank }`), `getPlayerLeaderboard` (ties share a rank), `getAllByCountry`, `getCountryLeaderboard`, and the `syncMyCollectorAchievements` / `unlock` mutations
 - `src/lib/achievements/` (`definitions.ts`, `service.ts`, `sync.ts`, `unlock.ts`) – Condition evaluation (`checkAndUnlock`), reward payout (the reward card is the Special card whose `rewardAchievementKey` names the achievement, made in the cards admin Designer), the registry sync. The definitions are in `sets/` (`index.ts` exports `ALL_DEFINITIONS`; one file per set: `base`, `executive`, `politics`, `diplomacy`, `nation`, `platform`, `legacy`, `end-of-days`, plus `definitions-social.ts`)
 - `src/lib/achievements/metrics/` – Metric loaders (`registry.ts` lists them; `executive`, `politics`, `diplomacy`, `nation`, `platform`). A loader is account-scope or country-scope, computes named numbers in at most 3 indexed queries with no unbounded row pulls, and a rule reads them from `data.metrics`; `time-buckets.ts` holds the real-time week/month bucketing
 - `src/lib/achievements/scope.ts` – Which achievements are account-level (evaluate without a country) and which need one (derived from the loader scope of the metric a rule reads)
@@ -91,7 +91,7 @@ sequenceDiagram
    - **Cron**: `achievements-evaluate` (hourly at :41, off unless listed in `CRON_ENABLED_JOBS`) evaluates up to 500 users seen in the last 90 minutes (`User.lastSeenAt`), with or without a country. It is the backstop for anything the in-process queue loses on restart.
 3. **Unlock & Payout**: A `UserAchievement` row is inserted (unique per user + achievement, so a concurrent run pays nothing) and IxCredits are granted once per achievement via `grantBonus()` with `oneTime` (idempotency key `bonus:achievement:<key>:<User.id>`; `EARN_BONUS`, uncapped: Common 100 → Legendary 2,500 IxC); any `rewardsJson` cards, packs and titles are awarded too (titles are stored in `UserAchievement.metadata` and are not rendered anywhere). `achievements.unlock` does the same for a named achievement key without evaluating criteria.
 4. **Social Broadcast**: A notification and public activity post are generated for the global feed.
-5. **Leaderboards**: `getPlayerLeaderboard` (the Vault tab) and `getLeaderboard` / `getCountryLeaderboard` (the nation boards at `/leaderboards`) aggregate unlocks on demand per query (no stored aggregation tables).
+5. **Leaderboards**: `getPlayerLeaderboard` (the Vault tab) and `getCountryLeaderboard` (the nation boards at `/leaderboards`) aggregate unlocks on demand per query (no stored aggregation tables).
 
 ---
 

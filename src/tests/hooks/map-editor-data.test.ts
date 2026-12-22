@@ -46,7 +46,6 @@ jest.mock("~/trpc/react", () => {
         updateFeatureProperties: mutation,
         createCountryFromShape: mutation,
       },
-      geoCore: { recalculateArea: mutation },
     },
   };
 });

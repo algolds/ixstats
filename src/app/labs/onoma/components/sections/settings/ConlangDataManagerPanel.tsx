@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/settings/ConlangDataManagerPanel.tsx
 // Local storage data management, backup export, restore import, cache clearer
 
 import { Card } from "~/components/ui/card";

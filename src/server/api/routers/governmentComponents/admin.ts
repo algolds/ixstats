@@ -40,10 +40,8 @@ export const governmentComponentsAdminRouter = createTRPCRouter({
         .sort((a, b) => b.usageCount - a.usageCount)
         .slice(0, 10);
 
-      // Least used (0 usage)
       const leastUsed = components.filter((comp) => !usageMap.has(comp.type)).slice(0, 10);
 
-      // Category stats
       const categoryStats: Record<string, number> = {};
       for (const [categoryName, componentTypes] of Object.entries(COMPONENT_CATEGORIES)) {
         categoryStats[categoryName] = componentTypes.length;

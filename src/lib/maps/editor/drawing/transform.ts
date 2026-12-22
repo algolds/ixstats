@@ -248,11 +248,6 @@ export function collectPolygonRings(items: readonly { geometry: Polygonal }[]): 
   return out;
 }
 
-/** Extracts every polygon's outer ring for screen-box computation and point-in-ring hit testing. */
-export function collectOuterRings(items: readonly { geometry: Polygonal }[]): Pt[][] {
-  return collectPolygonRings(items).map((p) => p.outer);
-}
-
 function wrapGeoLng(lng: number): number {
   let w = ((((lng + 180) % 360) + 360) % 360) - 180;
   if (w === -180 && lng > 0) w = 180;

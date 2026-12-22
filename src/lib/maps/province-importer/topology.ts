@@ -57,7 +57,6 @@ export function validateTopology(
   // Overlap detection
   const overlaps = detectOverlaps(included);
 
-  // Coverage
   const coveragePercent =
     countryArea > 0 ? Math.min(100, (totalProvincesArea / countryArea) * 100) : 0;
 
@@ -121,7 +120,6 @@ function detectGaps(
       const areaSqKm = computeAreaSqKm(gapGeom);
       if (areaSqKm < 0.01) continue; // Skip negligible gaps
 
-      // Find adjacent provinces
       const adjacent = findAdjacentProvinces(gapGeom, provinces);
       const countryArea = computeAreaSqKm(countryBorder);
       const areaPercent = countryArea > 0 ? areaSqKm / countryArea : 0;

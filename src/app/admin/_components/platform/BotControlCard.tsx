@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/platform/BotControlCard.tsx
 // Redesigned with PM2 process grid, role permits, live logs, and command testing console.
 
 import { SegmentedControl } from "~/components/ui/segmented-control";

@@ -1,5 +1,5 @@
 /**
- * scripts/wikios-export-xml.ts — write WikiOS pages as a MediaWiki XML dump (plan 408)
+ * scripts/wikios-export-xml.ts — write WikiOS pages as a MediaWiki XML dump
  *
  * Usage:
  *   bun scripts/wikios-export-xml.ts [--source ixwiki] [--namespace 0,1,10] [--history] > dump.xml

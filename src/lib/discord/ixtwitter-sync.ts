@@ -535,7 +535,7 @@ export async function syncIxTwitterToThinkPages(): Promise<{ posted: number; ski
     return { posted: 0, skipped: 0 };
   }
 
-  // Cross-process single-flight (plan 328): the poller ticks every 5 min with no
+  // Cross-process single-flight: the poller ticks every 5 min with no
   // guard of its own, so a slow sync must skip rather than overlap the next tick.
   const outcome = await withJobLock(sharedDb, "ixtwitter-sync", () => runIxTwitterSync(sharedDb), {
     timeoutMs: 10 * 60_000,

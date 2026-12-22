@@ -12,7 +12,6 @@ const rank = z.number().int().min(1).max(1000);
 const tradeShare = z.number().min(0).max(500);
 
 const economicsProfileRouter = createTRPCRouter({
-  // ==================== ECONOMIC PROFILE ====================
   // Schema fields: gdpGrowthVolatility, economicComplexity, innovationIndex, competitivenessRank,
   // easeOfDoingBusiness, corruptionIndex, sectorBreakdown, exportsGDPPercent, importsGDPPercent, tradeBalance
 

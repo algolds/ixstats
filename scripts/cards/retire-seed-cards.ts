@@ -1,4 +1,3 @@
-// scripts/cards/retire-seed-cards.ts
 /**
  * One-off (card categories phase): retire the six Lore cards seeded by hand into Ixnay on 2026-02-16. They have no
  * wiki article behind them, so no category can be found for them. Each retired card gets a CARD_HIDE audit row.

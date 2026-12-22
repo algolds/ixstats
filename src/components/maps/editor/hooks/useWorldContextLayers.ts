@@ -4,7 +4,6 @@ import type { FeatureCollection } from "geojson";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { LAYER_CONFIGS, MAP_LAYER_TYPES, type MapLayerType } from "~/lib/maps/map-config";
 import { prebuildSnapGrids, setLayerOpacity } from "../utils/map-helpers";
-import type { MapTheme } from "~/lib/map-styles/registry";
 
 type LayerConfig = (typeof LAYER_CONFIGS)[MapLayerType];
 
@@ -176,8 +175,7 @@ function syncContextLayerVisibility(map: MapLibreMap, worldMapLayers: MapLayerDa
 export function useWorldContextLayers(
   map: MapLibreMap | null,
   isLoaded: boolean,
-  worldMapLayers: MapLayerData[] | undefined,
-  theme: MapTheme | undefined
+  worldMapLayers: MapLayerData[] | undefined
 ) {
   const lastLoadedDataRef = useRef<Map<string, MapLayerData["data"]>>(new Map());
 
@@ -214,5 +212,5 @@ export function useWorldContextLayers(
 
     syncContextLayerVisibility(map, worldMapLayers);
     // oxlint-disable-next-line
-  }, [map, isLoaded, worldMapLayers, theme]);
+  }, [map, isLoaded, worldMapLayers]);
 }

@@ -79,7 +79,6 @@ export class NPCCulturalParticipation {
       conditions.push("Improve bilateral relations before proceeding");
     }
 
-    // Personality archetype modifiers
     const archetypeModifiers = this.getArchetypeModifiers(
       personality.archetype,
       context.exchangeType,
@@ -130,7 +129,6 @@ export class NPCCulturalParticipation {
       context.exchangeDetails.economicCost
     );
 
-    // Generate response message
     const responseMessage = this.generateResponseMessage(
       context.npcCountryName,
       willParticipate,
@@ -146,7 +144,6 @@ export class NPCCulturalParticipation {
       enthusiasmLevel
     );
 
-    // Check for alternative proposal
     const alternativeProposal =
       !willParticipate && enthusiasmLevel > 35
         ? this.generateAlternativeProposal(context, personality, reasoning)

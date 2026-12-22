@@ -1,4 +1,3 @@
-// src/lib/cards/face/ns-provenance.ts
 import type { Prisma } from "@prisma/client";
 import { nsFactsOf } from "~/lib/cards/ns-facts";
 

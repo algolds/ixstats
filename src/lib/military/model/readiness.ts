@@ -28,10 +28,6 @@ import {
 
 const clamp = (min: number, max: number, value: number) => Math.min(max, Math.max(min, value));
 
-// ---------------------------------------------------------------------------------------------------------------
-// Alert
-// ---------------------------------------------------------------------------------------------------------------
-
 const alertRank = (level: AlertLevel) => ALERT_LEVELS.indexOf(level);
 
 /** When an ordered alert level takes effect: a raise after its bite days (7 Elevated … 30 War), a lowering at once. */
@@ -53,10 +49,6 @@ export function effectiveAlert(
 ): AlertLevel {
   return clockMs >= alertEffectiveAt(input) ? input.alertLevel : input.previousAlertLevel;
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// O&M requirements and funding
-// ---------------------------------------------------------------------------------------------------------------
 
 /** Monthly maintenance requirement: ω × K (nominal) × alert × wear / 12. */
 export function maintenanceRequirement(nominalCapital: number, alert: AlertLevel, wear: number) {
@@ -95,10 +87,6 @@ export function omFunding(input: {
     training: clamp(0, 1, perWeighted * wt),
   };
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Sub-score dynamics
-// ---------------------------------------------------------------------------------------------------------------
 
 /** Training ceiling by manpower: T_max = v × 1.0 + (1 − v) × 0.75. */
 export function trainingMax(volunteerShare: number): number {
@@ -140,10 +128,6 @@ export function trainingAfter(training: number, cap: number, months: number): nu
     training < cap ? Math.pow(1 - TRAINING_RATE_UP, months) : Math.pow(TRAINING_DECAY, months);
   return cap + (training - cap) * factor;
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Instant sub-scores and the overall rating
-// ---------------------------------------------------------------------------------------------------------------
 
 /** P: personnel against authorisation, the larger of the funded strength and the catalog crews. */
 export function personnelFill(personnel: number, fundedStrength: number, crewRequired: number) {

@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/storyteller/_components/EventImpactPreview.tsx
 // Step 4 of the event wizard: the simulated impact on each affected country
 
 import { formatCurrency } from "~/lib/utils/format-utils";

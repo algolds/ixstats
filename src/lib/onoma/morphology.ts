@@ -1,4 +1,3 @@
-// src/lib/onoma/morphology.ts
 // Onoma Lab — Linguistics Engine Morphology Simulator
 
 import { MarkovChain } from "./markov-chain";

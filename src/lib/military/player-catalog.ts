@@ -1,4 +1,3 @@
-// src/lib/military/player-catalog.ts
 // The equipment templates players pick from in the Defense asset dialog, built from
 // MilitaryEquipmentCatalog rows (edited at /admin/military-equipment). The built-in
 // equipment data is the fallback when the catalog can't be read.

@@ -56,7 +56,6 @@ export function TrendingTopics() {
             </Link>
           ))
         ) : (
-          // Empty state
           <EmptyState
             compact
             icon={<Flame />}

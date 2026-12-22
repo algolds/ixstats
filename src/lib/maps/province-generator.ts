@@ -16,7 +16,6 @@
  */
 
 import { bbox } from "@turf/bbox";
-import { area } from "@turf/area";
 import { voronoi } from "@turf/voronoi";
 import { intersect } from "@turf/intersect";
 import {
@@ -124,19 +123,4 @@ export function generateProvinces(
   }
 
   return results;
-}
-
-/**
- * Compute total area (m²) across an array of province geometries.
- * Useful for coverage validation in the UI.
- */
-export function totalProvinceArea(provinces: (Polygon | MultiPolygon)[]): number {
-  return provinces.reduce((sum, g) => {
-    try {
-      const f = g.type === "Polygon" ? turfPolygon(g.coordinates) : turfMultiPolygon(g.coordinates);
-      return sum + area(f);
-    } catch {
-      return sum;
-    }
-  }, 0);
 }

@@ -467,7 +467,6 @@ export function MatchCenter({ matchId, onClose, sportPreset, className }: MatchC
                 </Card>
               </div>
 
-              {/* Key Performer */}
               {analysisFacts.keyPerformer && (
                 <Card padding="md" className="flex items-center justify-between">
                   <div className="flex items-center gap-3">

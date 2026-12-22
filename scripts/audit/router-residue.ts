@@ -215,7 +215,6 @@ export function updateResidueBaseline(
   );
 }
 
-// ─── CLI Execution ────────────────────────────────────────────────────────────
 const isMain =
   Boolean(import.meta.main) ||
   (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) ||

@@ -20,10 +20,6 @@ import { assertRealmsMatch } from "~/server/shared/same-realm-guard";
  * Total: 22 endpoints
  */
 export const diplomaticScenariosScenariosRouter = createTRPCRouter({
-  // ==========================================
-  // PUBLIC ENDPOINTS (11)
-  // ==========================================
-
   /**
    * Get all active scenarios with comprehensive filters
    * Supports filtering by type, relationship level, difficulty, timeFrame, and active status
@@ -143,10 +139,6 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
       }
     }),
 
-  // ==========================================
-  // ADMIN ENDPOINTS (7)
-  // ==========================================
-
   /**
    * Admin: Get all scenarios including inactive and expired
    */
@@ -265,7 +257,6 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
           },
         });
 
-        // Audit log
         await ctx.db.auditLog.create({
           data: {
             userId: ctx.auth!.userId,
@@ -377,7 +368,6 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
           data: updateData,
         });
 
-        // Audit log
         await ctx.db.auditLog.create({
           data: {
             userId: ctx.auth!.userId,
@@ -455,7 +445,6 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
           },
         });
 
-        // Audit log
         await ctx.db.auditLog.create({
           data: {
             userId: ctx.auth!.userId,

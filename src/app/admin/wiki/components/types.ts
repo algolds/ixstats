@@ -1,4 +1,3 @@
-// src/app/admin/wiki/components/types.ts
 // Shared types and formatting helpers for Admin Wiki Panel.
 
 import {

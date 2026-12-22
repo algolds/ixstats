@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/ErrorBoundary.tsx
 
 import { Button } from "~/components/ui/button";
 import React, { Component, type ErrorInfo, type ReactNode } from "react";
@@ -124,6 +123,3 @@ export class AdminErrorBoundary extends Component<Props, State> {
     return this.props.children;
   }
 }
-
-// Simple functional error fallback for lighter use cases
-// Hook for using error boundaries in functional components

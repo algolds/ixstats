@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/achievements/AchievementsPanel.tsx
 // Achievements & Awards Admin Panel
 
 import { usePageTitle } from "~/hooks/usePageTitle";

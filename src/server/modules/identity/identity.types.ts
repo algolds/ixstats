@@ -1,5 +1,5 @@
 /**
- * Identity module contracts (plan 188): the public passport resolved from a handle.
+ * Identity module contracts: the public passport resolved from a handle.
  */
 import type { LorewardStatsTotal } from "~/lib/lorewards/stats-of-names";
 import type { IdentityUser } from "./identity.selects";

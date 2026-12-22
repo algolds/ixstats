@@ -76,7 +76,6 @@ function computePoliticalDeltas(
   const d: PoliticalDelta = {};
   const set = new Set(components.map((c) => c.componentType));
 
-  // Power Distribution → politicalStability
   const power = COMPONENT_CATEGORIES["Power Distribution"].filter((ct) => set.has(ct));
   if (power.length > 0) d.politicalStability = Math.min(0.15, power.length * 0.03);
 

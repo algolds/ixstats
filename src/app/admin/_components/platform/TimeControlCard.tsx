@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/platform/TimeControlCard.tsx
 // Refactored with premium glassmorphism styles and visual updates
 
 import { useState, useEffect } from "react";
@@ -80,7 +79,6 @@ export function TimeControlCard({
   onResetToRealTime,
   setTimePending,
 }: TimeControlCardProps) {
-  const [_currentIxTime, setCurrentIxTime] = useState<number>(0);
   const [formattedIxTime, setFormattedIxTime] = useState("");
   const [gameYear, setGameYear] = useState(2040);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -89,7 +87,6 @@ export function TimeControlCard({
   useEffect(() => {
     const update = () => {
       const ix = IxTime.getCurrentIxTime();
-      setCurrentIxTime(ix);
       setFormattedIxTime(IxTime.formatIxTime(ix, true));
       setGameYear(IxTime.getCurrentGameYear(ix));
     };

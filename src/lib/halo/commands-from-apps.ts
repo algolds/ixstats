@@ -5,9 +5,9 @@ import {
   type AppDefinition,
   type AppVisibilityContext,
 } from "~/lib/navigation/app-sections";
-import { EXTRA_HALO_COMMANDS, type ScopedExtraCommand } from "./extra-commands";
+import { EXTRA_HALO_COMMANDS } from "./extra-commands";
 
-export { EXTRA_HALO_COMMANDS, type ScopedExtraCommand };
+export { EXTRA_HALO_COMMANDS };
 
 export type AppVisibilityInput = AppVisibilityContext & {
   countryHref?: string;

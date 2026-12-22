@@ -1,5 +1,5 @@
 /**
- * Import smoke for the cron job table (plan 330): awaits every job's `load()` (import only —
+ * Import smoke for the cron job table: awaits every job's `load()` (import only —
  * never calls the job) and prints `ok <name>` / `FAIL <name>: <message>`. Exits 1 on any failure.
  * Importing constructs a PrismaClient but runs no query; use a dev environment.
  *

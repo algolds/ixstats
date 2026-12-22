@@ -317,7 +317,7 @@ export async function syncGeographicDemographics(
 
   // Only subdivisions cover the whole nation. City figures are urban-only, so falling back to them
   // would overwrite the national population/GDP with the urban total; leave the national figures alone.
-  // The sums become the baseline, so the projection keeps them (P0-12).
+  // The sums become the baseline, so the projection keeps them.
   if (totalSubPop > 0) {
     await rebaseNationalSize(
       db,
@@ -382,7 +382,7 @@ export async function rebaseNationalFromGeography(db: any, countryId: string) {
   });
   if (!before) throw new Error("Cannot rebase: country not found.");
 
-  // The sums become the baseline, so the projection keeps them (P0-12).
+  // The sums become the baseline, so the projection keeps them.
   return rebaseNationalSize(
     db,
     countryId,

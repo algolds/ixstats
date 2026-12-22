@@ -1,4 +1,4 @@
-/** Halo dialog semantics, focus management, outside-tap close, and real button controls (Plan 461). */
+/** Halo dialog semantics, focus management, outside-tap close, and real button controls. */
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { CommandPalette } from "~/components/halo";

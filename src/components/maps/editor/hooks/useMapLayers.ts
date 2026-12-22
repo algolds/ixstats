@@ -30,14 +30,12 @@ import { useDecorativeTiles } from "~/components/maps/core/hooks/useDecorativeTi
 import { useRealmMapVersion } from "~/hooks/useRealmMapVersion";
 import { tileSourceOf } from "~/lib/maps/decorative-tiles";
 import { unwrapSeamRings } from "~/lib/maps/border-editor";
-import type { MapTheme } from "~/lib/map-styles/registry";
 
 interface UseMapLayersProps {
   map: MapLibreMap | null;
   isLoaded: boolean;
   countryGeometry: object | null;
   countryBbox: { minLng: number; minLat: number; maxLng: number; maxLat: number } | null;
-  countryColor?: string;
   features: EditorFeature[];
   layerVisibility?: Record<string, boolean>;
   layerOpacity?: Record<string, number>;
@@ -46,7 +44,6 @@ interface UseMapLayersProps {
   showGrid?: boolean;
   gridZoomBucket: number;
   routeWaypoints?: [number, number][];
-  theme?: MapTheme;
   gapFeatures?: FeatureCollection | null;
   showGaps?: boolean;
   emptyRegionsFeatures?: FeatureCollection | null;
@@ -213,7 +210,6 @@ export function useMapLayers({
   isLoaded,
   countryGeometry,
   countryBbox,
-  countryColor,
   features,
   layerVisibility,
   layerOpacity,
@@ -222,7 +218,6 @@ export function useMapLayers({
   showGrid,
   gridZoomBucket,
   routeWaypoints,
-  theme,
   gapFeatures,
   showGaps,
   emptyRegionsFeatures,
@@ -241,7 +236,7 @@ export function useMapLayers({
   const visibilityKey = recordKey(layerVisibility, (v) => (v ? "1" : "0"));
   const opacityKey = recordKey(layerOpacity, String);
 
-  useWorldContextLayers(sharedWorldMap ? null : map, isLoaded, worldMapLayers, theme);
+  useWorldContextLayers(sharedWorldMap ? null : map, isLoaded, worldMapLayers);
   // Terrain from the same vector tiles as /maps. Only owned by the standalone nation editor map;
   // in World Mode IxWorldMap already owns the base world layers and decorative tiles.
   useDecorativeTiles(
@@ -278,7 +273,7 @@ export function useMapLayers({
       );
     }
     // oxlint-disable-next-line
-  }, [map, isLoaded, countryGeometry, countryColor, theme, sharedWorldMap]);
+  }, [map, isLoaded, countryGeometry, sharedWorldMap]);
 
   // Clean up editor-* overlays when detaching from the shared IxWorldMap instance.
   useEffect(() => {
@@ -294,7 +289,7 @@ export function useMapLayers({
     const hidden = layerVisibilityRef.current?.border === false;
     setLayersVisibility(map, BORDER_LAYER_IDS, hidden ? "none" : "visible");
     // oxlint-disable-next-line
-  }, [map, isLoaded, visibilityKey, countryGeometry, theme]);
+  }, [map, isLoaded, visibilityKey, countryGeometry]);
 
   // Coordinate grid overlay.
   useEffect(() => {
@@ -312,7 +307,7 @@ export function useMapLayers({
     );
     setLayersVisibility(map, gridLayerIds, "visible");
     // oxlint-disable-next-line
-  }, [map, isLoaded, showGrid, gridZoomBucket, countryBbox, theme]);
+  }, [map, isLoaded, showGrid, gridZoomBucket, countryBbox]);
 
   // Existing features (subdivisions, cities, POIs, story pins, map labels, rivers). Data upload
   // runs only when the features or the visibility *values* change.
@@ -360,7 +355,7 @@ export function useMapLayers({
       SUBDIVISION_SOURCE_OPTIONS
     );
     // oxlint-disable-next-line
-  }, [map, isLoaded, features, visibilityKey, theme]);
+  }, [map, isLoaded, features, visibilityKey]);
 
   // Layer opacity is a paint change only, no data re-upload.
   useEffect(() => {
@@ -370,12 +365,11 @@ export function useMapLayers({
       setLayerOpacity(map, layerId, property, scale * (opacity[key] ?? DEFAULT_OPACITY[key] ?? 1));
     }
     // oxlint-disable-next-line
-  }, [map, isLoaded, opacityKey, theme, features]);
+  }, [map, isLoaded, opacityKey, features]);
 
   useMapOverlayLayers({
     map,
     isLoaded,
-    theme,
     pendingCoordinates,
     routeWaypoints,
     gapFeatures,

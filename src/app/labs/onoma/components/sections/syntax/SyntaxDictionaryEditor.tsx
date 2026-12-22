@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/syntax/SyntaxDictionaryEditor.tsx
 // Vocabulary lookup and word pair manager for syntax conlang translation
 
 import React, { useState } from "react";

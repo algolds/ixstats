@@ -456,7 +456,7 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
         ? { isMember: boardAccess.isMember, userRole: boardAccess.role }
         : viewerMembership(group, targetUserId);
 
-      // Members and documents of non-public groups are for members only (SL-2).
+      // Members and documents of non-public groups are for members only.
       const canRead = canReadGroupType(group.type) || isMember;
 
       return {
@@ -537,7 +537,7 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
       const { db } = ctx;
       const limit = input.limit ?? 20;
 
-      // Signed-out callers and non-members see public groups only (SL-2).
+      // Signed-out callers and non-members see public groups only.
       const { group } = await requireGroupReader(db, input.groupId, ctx.auth?.userId);
       const { where, embassyFrom } = await groupFeedScope(db, group); // + embassy partners' posts
 

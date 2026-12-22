@@ -1,5 +1,5 @@
 /**
- * Public equipped cosmetics (VT-12): what another player sees of someone's equipped Vault
+ * Public equipped cosmetics: what another player sees of someone's equipped Vault
  * cosmetics. Only render data leaves the server (the equipped cosmetic ids and their resolved
  * glow / badge / frame), never the wallet, purchases or inventory.
  *

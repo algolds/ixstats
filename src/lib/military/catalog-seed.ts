@@ -1,4 +1,3 @@
-// src/lib/military/catalog-seed.ts
 // Rows that seed the MilitaryEquipmentCatalog and DefenseManufacturer tables from the
 // built-in equipment data in ./equipment and ./equipment-extended.
 //

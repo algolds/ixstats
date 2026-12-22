@@ -1,5 +1,5 @@
 /**
- * Messaging Conversation Operations (Plan 163)
+ * Messaging Conversation Operations
  *
  * Encapsulates conversation lifecycle, participant memberships,
  * presence states, discussion bridge sync, and admin dispatch.
@@ -97,7 +97,7 @@ export class MessagingConversationOperations {
     if ((await recipientsBlockingSender(this.db, actorId, allParticipants)).length > 0) {
       throw new MessagingBlockedError();
     }
-    // Nor anyone whose direct-message setting excludes the creator (SL-4), unless they filter
+    // Nor anyone whose direct-message setting excludes the creator, unless they filter
     // message requests: then the conversation waits in their Requests folder.
     const refusing = await recipientsRefusing(this.db, actorId, allParticipants, "directMessages");
     const pending = new Set<string>();
@@ -218,7 +218,7 @@ export class MessagingConversationOperations {
 
   /**
    * Adds someone to a group conversation, with the checks createConversation makes: not someone
-   * who blocked the actor, nor someone whose direct-message setting excludes them (SL-4) unless
+   * who blocked the actor, nor someone whose direct-message setting excludes them unless
    * they filter message requests, in which case the group waits in their Requests folder. A
    * former member who left or was removed comes back only as a request they accept; one who
    * declined it is not asked again. The group stays within MAX_GROUP_PARTICIPANTS. Only the group's
@@ -302,7 +302,7 @@ export class MessagingConversationOperations {
   }
 
   /**
-   * Accepts or declines a message request (SL-4). Accepting moves the conversation to the inbox
+   * Accepts or declines a message request. Accepting moves the conversation to the inbox
    * and lets the sender keep messaging even though they are outside the recipient's audience;
    * declining removes it and refuses further messages in it.
    */
@@ -366,7 +366,7 @@ export class MessagingConversationOperations {
       },
     });
 
-    // A notice to one user also goes out by email and push (SL-5); broadcasts stay in-app.
+    // A notice to one user also goes out by email and push; broadcasts stay in-app.
     if (userId) void deliverNotification({ ...notification, userId }, { db: this.db });
 
     return notification;

@@ -1,5 +1,5 @@
 /**
- * Messaging Query Operations (Plan 163)
+ * Messaging Query Operations
  *
  * Encapsulates read paths, message folder indexing, unread counters,
  * pagination cursor resolution, and user search.
@@ -165,7 +165,7 @@ export class MessagingQueryOperations {
   }
 
   /**
-   * Read receipts (SL-4): in a direct conversation, when the other participant last read it.
+   * Read receipts: in a direct conversation, when the other participant last read it.
    * Null unless both people allow read receipts, and while the other person holds the
    * conversation as an unanswered message request. A message counts as seen when it was sent
    * before `seenAt`.
@@ -209,7 +209,7 @@ export class MessagingQueryOperations {
     actorId: string
   ): Prisma.ThinkshareConversationWhereInput {
     const isMember = { userId: actorId, isActive: true };
-    // Message requests (SL-4) sit in their own folder, out of every other one.
+    // Message requests sit in their own folder, out of every other one.
     if (folder === "thinktank" || folder === "groups") {
       return {
         source: "thinktank",

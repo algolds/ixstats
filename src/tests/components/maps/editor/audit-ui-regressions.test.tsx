@@ -13,7 +13,6 @@ jest.mock("~/trpc/react", () => ({
     geoEditor: {
       inspectDeleteNationShape: { useQuery: () => ({ data: null }) },
       deleteNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
-      recolorNationShape: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
       updateFeatureProperties: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
       getFeatureDetails: { useQuery: () => ({ data: null }) },
       getNationIdentity: { useQuery: () => ({ data: null }) },
@@ -229,27 +228,22 @@ describe("World Editor UI & rendering audit regressions", () => {
     expect(submitEditPOI).not.toHaveBeenCalled();
   });
 
-  it("scopes World Mode tool rail honestly when no interior EditorMap canvas is mounted", () => {
+  it("scopes the World Mode tool rail when no nation is active", () => {
     const worldCtx: SlotContext = {
       selectionKind: "nation",
       hasNation: false,
       canLabel: true,
       isPhone: false,
       isCountryEditor: false,
-      hasInteriorCanvas: false,
     };
     expect(slotEnabled("select", worldCtx)).toBe(true);
     expect(slotEnabled("shape", worldCtx)).toBe(true);
     expect(slotEnabled("place", worldCtx)).toBe(true);
     expect(slotEnabled("region", worldCtx)).toBe(false);
     expect(slotEnabled("water", worldCtx)).toBe(false);
-    expect(slotEnabled("measure", worldCtx)).toBe(false);
 
-    expect(variantsFor("select", "nation", false, false, false).map((v) => v.id)).toEqual([
-      "click",
-    ]);
-    expect(variantsFor("place", "nation", false, false, false).map((v) => v.id)).toEqual(["label"]);
-    expect(variantsFor("shape", "nation", false, false, false).map((v) => v.id)).toEqual([
+    expect(variantsFor("place", "nation", false, false).map((v) => v.id)).toEqual(["label"]);
+    expect(variantsFor("shape", "nation", false, false).map((v) => v.id)).toEqual([
       "reshape",
       "split",
       "merge",

@@ -1,5 +1,4 @@
 "use client";
-// src/app/admin/_components/ThinkPagesSettingsContent.tsx
 // ThinkPages Social Feed & Moderation Admin Panel
 
 import { useEffect, useState } from "react";

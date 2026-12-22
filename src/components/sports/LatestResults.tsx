@@ -60,7 +60,6 @@ export function LatestResults({
     );
   }
 
-  // Group matches by matchDay
   const groupedByMatchDay = completedMatches.reduce<Record<number, MatchEvent[]>>((acc, match) => {
     if (!acc[match.matchDay]) {
       acc[match.matchDay] = [];

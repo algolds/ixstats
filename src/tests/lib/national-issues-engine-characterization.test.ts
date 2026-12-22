@@ -1,7 +1,7 @@
 /**
  * The national issues engine corpus.
  *
- * NationalIssuesEngine.evaluateCountry (with the snapshot it builds) and forceGenerate are pinned (plan 315): every DB
+ * NationalIssuesEngine.evaluateCountry (with the snapshot it builds) and forceGenerate are pinned: every DB
  * call (in order, with its arguments) and the returned value for fixed fixtures, with IxTime, Math.random and the
  * config held constant, so a refactor keeps the exact queries, writes and results. Below it: the trigger condition
  * evaluator over a realistic snapshot (one row per operator, aggregation and path shape), variable substitution, the

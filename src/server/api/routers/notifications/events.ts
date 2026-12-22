@@ -6,8 +6,6 @@ import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { NOTIFICATION_EVENTS } from "~/lib/notifications/events-registry";
 
 export const notificationsEventsRouter = createTRPCRouter({
-  // ---- Notification Event Config (Admin) ----
-
   // Get all notification event configs
   getAllEvents: adminProcedure.query(async ({ ctx }) => {
     const { db } = ctx;
@@ -103,8 +101,6 @@ export const notificationsEventsRouter = createTRPCRouter({
 
       return { success: true, count: result.count };
     }),
-
-  // ---- Admin Notification Browser ----
 
   // Get all notifications with admin-level filters
   getAllAdminNotifications: adminProcedure

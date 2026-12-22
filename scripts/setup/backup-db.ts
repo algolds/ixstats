@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * Database backup script for IxStats (PL-11)
+ * Database backup script for IxStats
  * Writes a pg_dump custom-format dump to backups/ixstats-<UTC timestamp>.dump, keeping the newest N.
  *
  *   bun run db:backup [-- --keep 14] [--dir backups] [--no-docker]

@@ -1,6 +1,5 @@
 "use client";
 
-// src/app/labs/onoma/components/sections/studio/StudioNameSets.tsx
 // Onoma Studio — Full-name compositor. Combines dictionaries tagged into a Name Set
 // (role + gender) via a configurable template, Markov-generating each part.
 

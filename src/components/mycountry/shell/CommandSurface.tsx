@@ -150,7 +150,6 @@ export function CommandSurface({
         </div>
       </div>
 
-      {/* Drill Sheets */}
       <DrillSheets
         drill={drill}
         onClose={() => setDrill(null)}

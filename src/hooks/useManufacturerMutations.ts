@@ -1,6 +1,5 @@
 "use client";
 
-// src/hooks/useManufacturerMutations.ts
 // Manufacturer mutations (create/update) + their action handlers.
 
 import { api } from "~/trpc/react";

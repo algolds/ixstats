@@ -71,7 +71,6 @@ import { Project, SyntaxKind, ObjectLiteralExpression, PropertyAssignment } from
 import * as fs from "fs";
 import * as path from "path";
 
-// ─── CLI argument parsing ───────────────────────────────────────────────────
 function arg(name: string, fallback?: string): string {
   const flag = `--${name}=`;
   const found = process.argv.find((a) => a.startsWith(flag));
@@ -140,7 +139,6 @@ console.log(
   `✓ Pre-check: ${origProps.length} procedures, ${Object.keys(groups).length} groups, all assigned exactly once.`
 );
 
-// ─── RELATIVE-IMPORT PRE-FLIGHT (THE LESSON) ─────────────────────────────────
 // When the source file moves into a subdir, relative imports break:
 //   from "./foo"  → from "../foo"   (one level deeper)
 //   from "../foo" → from "../../foo" (one level deeper)
@@ -181,7 +179,6 @@ if (staticRewrites.size || dynamicRewrites.size) {
   for (const [from, to] of dynamicRewrites) console.log(`    dynamic ${from}  →  ${to}`);
 }
 
-// ─── Write the sub-files ─────────────────────────────────────────────────────
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -270,7 +267,6 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// ─── Write the index.ts ──────────────────────────────────────────────────────
 const importLines: string[] = [];
 const mergeLines: string[] = [];
 for (const groupName of Object.keys(groups)) {
@@ -313,11 +309,9 @@ ${mergeLines.map((l) => l.trim().replace(/,$/, ",")).join("\n")}
 fs.writeFileSync(path.join(OUT_DIR, "index.ts"), indexContent);
 console.log(`  index.ts: wrote mergeRouters/spread combiner`);
 
-// ─── Delete the monolith ────────────────────────────────────────────────────
 fs.unlinkSync(ROUTER_FILE);
 console.log(`✓ Deleted monolith: ${ROUTER_FILE}`);
 
-// ─── AST PARITY CHECK (mandatory) ───────────────────────────────────────────
 const verifyProject = new Project({ skipAddingFilesFromTsConfig: true });
 const newKeys: string[] = [];
 for (const f of fs.readdirSync(OUT_DIR)) {

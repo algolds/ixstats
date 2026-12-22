@@ -1,5 +1,5 @@
 /**
- * scripts/wikios-import-xml.ts — import a MediaWiki XML dump into WikiOS (plan 408)
+ * scripts/wikios-import-xml.ts — import a MediaWiki XML dump into WikiOS
  *
  * Usage:
  *   bun scripts/wikios-import-xml.ts <file.xml | file.xml.gz | -> [--source ixwiki] [--dry-run] [--yes]

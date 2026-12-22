@@ -100,14 +100,6 @@ export function useRouteEdit({
     }
   }, [mode, clearRouteEditVis]);
 
-  // Clear snap preview when leaving add-route mode
-  useEffect(() => {
-    if (mode !== "add-route" && map && isLoaded) {
-      getGeoJSONSource(map, "editor-route-snap-preview")?.setData(EMPTY_FC);
-      getGeoJSONSource(map, "editor-route-preview-segment")?.setData(EMPTY_FC);
-    }
-  }, [map, isLoaded, mode]);
-
   useEffect(() => {
     if (!map || !isLoaded) return;
 

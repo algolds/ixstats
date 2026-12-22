@@ -1,6 +1,5 @@
 "use client";
-// src/app/admin/_components/ThinkPagesDiscordFeedCard.tsx
-// ThinkPages → Discord feed: which public posts the bot mirrors to the #thinkpages channel (WK-10).
+// ThinkPages → Discord feed: which public posts the bot mirrors to the #thinkpages channel.
 
 import { useEffect, useState } from "react";
 import { FloppyDisk as Save } from "iconoir-react";
