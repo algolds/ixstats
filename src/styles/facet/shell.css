@@ -10,6 +10,8 @@
    Shell variables (read them; don't redefine them in feature code):
    --shell-sidebar-width   Width the AppSidebar takes at ≥1024px (16rem / 4rem collapsed; 0 below).
                            From 1280px it is proportional: 1 unit, clamped to 14rem..18rem.
+   --shell-sidebar-full    The expanded width whatever the state, so the sidebar's contents never reflow
+                           while it glides.
    --shell-inspector-width The right-hand column a page with an Inspector reserves from 1280px
                            (1.25 units, clamped to 18rem..22rem; 0 below, where the Inspector is a
                            sheet, and 0 on pages without one, which run the full width). The
@@ -30,13 +32,15 @@
                            phoneOnly={false}), so the title is never shown twice.
    ========================================================================== */
 
-/* AppSidebar collapsed to icons, and smooth width glide while toggling. */
-@custom-variant sidebar-collapsed (&:where([data-sidebar="collapsed"] *));
-@custom-variant sidebar-animating (&:where([data-sidebar-animating] *));
+/* Set before first paint for a browser that has a session (`applySessionHint`). */
+@custom-variant session-member (&:where([data-session="member"] *));
 
 @layer base {
   :root {
     --shell-sidebar-width: 0px;
+    --shell-sidebar-full: 16rem;
+    --shell-glide-duration: 360ms;
+    --shell-glide-ease: cubic-bezier(0.32, 0.72, 0, 1);
     /* 3.5rem bar + 0.5rem float gap + the home indicator. */
     --shell-tabbar-height: calc(4rem + env(safe-area-inset-bottom));
     /* Halo floats in a 3.5rem band at the top; rails start 1rem below it. */
@@ -56,7 +60,7 @@
 
   @media (min-width: 1024px) {
     :root {
-      --shell-sidebar-width: 16rem;
+      --shell-sidebar-width: var(--shell-sidebar-full);
       --shell-tabbar-height: 0px;
       --shell-halo-reserve: 25rem;
     }
@@ -65,7 +69,7 @@
   @media (min-width: 1280px) {
     :root {
       --shell-unit: calc(100vw / 6.25);
-      --shell-sidebar-width: clamp(14rem, var(--shell-unit), 18rem);
+      --shell-sidebar-full: clamp(14rem, var(--shell-unit), 18rem);
       --shell-inspector-width: clamp(18rem, calc(var(--shell-unit) * 1.25), 22rem);
     }
   }
@@ -107,14 +111,153 @@
     padding-bottom: var(--shell-tabbar-height);
   }
 
-  /* User-initiated sidebar collapse/expand glides smoothly while keeping first paint instant. */
-  @media (prefers-reduced-motion: no-preference) {
-    :root[data-sidebar-animating] [data-slot="app-sidebar"] {
-      transition: width var(--duration-slow) var(--ease-out-facet);
-    }
+  /* THE SIDEBAR GLIDE
+     The full list folds into the icon rail's exact layout (labels fade, the open app's sections
+     close, the whole list shifts by the 7px between the two icon columns), and only then does the
+     rail, which has the tooltips and flyouts, take its place. The icons never move on their own, so
+     the swap cannot be seen. This needs the list and the rail to share row height, gap and icon size.
 
-    :root[data-sidebar-animating] [data-shell-main] {
-      transition: padding-left var(--duration-slow) var(--ease-out-facet);
+     data-glide:  list / rail    the two layers of the app list
+                  label          fades where it stands (names, badges, the current row's fill)
+                  sections       the open app's sections, closing in height
+                  wide / narrow  shown only expanded / only collapsed, cross-fading in place
+                  account        the bottom row: it grows so the toggle can drop under the avatar
+                  avatar         the account button's inset, which centres the avatar in the rail */
+  [data-slot="app-sidebar"] {
+    [data-glide="list"] {
+      width: calc(var(--shell-sidebar-full) - 1rem - 2px);
+    }
+    [data-glide="rail"] {
+      visibility: hidden;
+    }
+    [data-glide="sections"] {
+      display: grid;
+      grid-template-rows: 1fr;
+    }
+    [data-glide="narrow"] {
+      visibility: hidden;
+      opacity: 0;
+    }
+    [data-glide="account"] {
+      --account-row: var(--control-height);
+      height: var(--account-row);
+      @media (pointer: coarse) {
+        --account-row: 2.75rem;
+      }
+    }
+    [data-glide="account"] > :first-child {
+      right: 2rem;
+    }
+    [data-glide="avatar"] {
+      --avatar-inset: 0.5rem;
+    }
+  }
+
+  :root[data-sidebar="collapsed"] [data-slot="app-sidebar"] {
+    [data-glide="list"] {
+      visibility: hidden;
+      transform: translateX(-7px);
+    }
+    [data-glide="rail"] {
+      visibility: visible;
+    }
+    [data-glide="label"] {
+      opacity: 0;
+    }
+    [data-glide="sections"] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    [data-glide="wide"] {
+      visibility: hidden;
+      opacity: 0;
+    }
+    [data-glide="narrow"] {
+      visibility: visible;
+      opacity: 1;
+    }
+    [data-glide="account"] {
+      height: calc(var(--account-row) + 2.25rem);
+    }
+    [data-glide="account"] > :first-child {
+      right: 0;
+    }
+    [data-glide="avatar"] {
+      --avatar-inset: 3px;
+    }
+    /* Inside Settings and Admin the list is that area's, not the apps, so the two cross-fade. */
+    [data-area] [data-glide="list"] {
+      opacity: 0;
+    }
+  }
+  :root:not([data-sidebar="collapsed"]) [data-area] [data-glide="rail"] {
+    opacity: 0;
+  }
+
+  /* Only while the user toggles it (`data-sidebar-animating`): first paint and resizing are instant. */
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-sidebar-animating] {
+      [data-slot="app-sidebar"],
+      [data-shell-main],
+      [data-shell-glide],
+      [data-glide="list"],
+      [data-glide="sections"],
+      [data-glide="account"],
+      [data-glide="account"] > :first-child,
+      [data-glide="avatar"] {
+        transition: var(--shell-glide-duration) var(--shell-glide-ease);
+        transition-property:
+          width, height, left, right, padding, transform, opacity, visibility, grid-template-rows;
+      }
+      [data-glide="label"],
+      [data-glide="wide"],
+      [data-glide="narrow"],
+      [data-area] [data-glide="rail"] {
+        transition: 180ms ease-out;
+        transition-property: opacity, visibility;
+      }
+    }
+    /* What replaces something different comes in after it has gone, so the two never show through each
+       other: an icon standing in for text, and the rail for an area's own list. (The toggle's two icons
+       are near twins and simply cross-fade.) */
+    :root[data-sidebar-animating] [data-slot="app-sidebar"] {
+      [data-glide="narrow"]:not(button[aria-controls] *),
+      [data-area] > [data-glide="rail"] {
+        transition-duration: 80ms;
+      }
+      [data-area] > [data-glide="list"] {
+        transition:
+          transform var(--shell-glide-duration) var(--shell-glide-ease),
+          visibility var(--shell-glide-duration),
+          opacity 180ms ease-out 80ms;
+      }
+    }
+    :root[data-sidebar-animating][data-sidebar="collapsed"] [data-slot="app-sidebar"] {
+      [data-glide="narrow"]:not(button[aria-controls] *),
+      [data-area] > [data-glide="rail"] {
+        transition-duration: 180ms;
+        transition-delay: 120ms;
+      }
+      [data-area] > [data-glide="list"] {
+        transition:
+          transform var(--shell-glide-duration) var(--shell-glide-ease),
+          visibility var(--shell-glide-duration),
+          opacity 120ms ease-out;
+      }
+    }
+    /* The rail takes over as the list finishes folding, and gives way as it starts to unfold. Each
+       handover overlaps by a frame or two, so there is never a frame with neither. */
+    :root[data-sidebar-animating]
+      [data-slot="app-sidebar"]
+      :not([data-area])
+      > [data-glide="rail"] {
+      transition: visibility 0s 40ms;
+    }
+    :root[data-sidebar-animating][data-sidebar="collapsed"]
+      [data-slot="app-sidebar"]
+      :not([data-area])
+      > [data-glide="rail"] {
+      transition-delay: calc(var(--shell-glide-duration) - 40ms);
     }
   }
 }

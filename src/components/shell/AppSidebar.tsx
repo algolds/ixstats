@@ -5,12 +5,13 @@
  *
  * A `facet-chrome` panel floating on the leading edge (`z-chrome`, 256px, collapsible to 64px;
  * the width is the `--shell-sidebar-width` variable from `src/styles/facet/shell.css`, so the
- * persisted collapsed state is right before first paint). A thin host: the app tree is
+ * persisted collapsed state is right before first paint; the same sheet animates the toggle, see "The
+ * sidebar glide" there). A thin host: the app tree is
  * `SourceList`, the single-line `SidebarVaultCard` well and the `AccountMenu` + inline collapse
  * button sit below it.
  *
  * Collapsing is CSS-driven (`data-sidebar="collapsed"` on <html>), so the full list and the icon
- * rail are both rendered and toggled with `sidebar-collapsed:` variants. Every rail icon is a
+ * rail are both rendered as layers and toggled by their `data-glide` role. Their rows must line up. Every rail icon is a
  * 1-click `<Link>` to its app; apps with subtabs wrap their rail link in a `facet-overlay`
  * `HoverCard` so subtabs remain 1-click reachable on hover.
  */
@@ -37,7 +38,7 @@ import {
   type NavBadges,
   type SearchParamsLike,
 } from "~/lib/navigation/app-sections";
-import { SourceList, isListed, isPending, sourceRowClassName } from "./SourceList";
+import { NavMark, SourceList, isListed, isPending } from "./SourceList";
 
 interface AppSidebarProps {
   /** Current pathname without the base path. */
@@ -83,11 +84,6 @@ function searchShortcutHint(): string {
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl K";
 }
 
-export const rowBase = cn(
-  sourceRowClassName,
-  "sidebar-collapsed:justify-center sidebar-collapsed:px-0"
-);
-
 /** Wraps a row in a trailing tooltip when the sidebar is collapsed to icons. */
 export function CollapsedTooltip({
   collapsed,
@@ -98,26 +94,35 @@ export function CollapsedTooltip({
   label: string;
   children: React.ReactElement;
 }) {
-  if (!collapsed) return children;
+  // Always wrapped: adding the tooltip on collapse would remount the row in the middle of the glide.
   return (
-    <Tooltip content={label} side="right" sideOffset={8}>
+    <Tooltip content={label} side="right" sideOffset={8} disabled={!collapsed}>
       {children}
     </Tooltip>
   );
 }
 
-const railButtonClassName = (current: boolean) =>
-  cn(
-    focusRing,
-    "rounded-control relative grid size-9 shrink-0 cursor-pointer place-items-center transition-colors duration-fast ease-out-facet pointer-coarse:size-11",
-    current ? "facet-recess text-tint" : "text-tint hover:bg-fill-4"
-  );
+/** As tall as a source list row, so the two line up. */
+const railButtonClassName = cn(
+  focusRing,
+  "text-tint hover:bg-fill-4 rounded-control relative grid h-(--control-height) w-9 shrink-0 cursor-pointer place-items-center transition-colors duration-fast ease-out-facet pointer-coarse:size-11"
+);
 
-function RailGlyph({ app, showDot }: { app: AppDefinition; showDot: boolean }) {
+function RailGlyph({
+  app,
+  showDot,
+  current,
+}: {
+  app: AppDefinition;
+  showDot: boolean;
+  current: boolean;
+}) {
   const Icon = app.icon;
   return (
     <>
-      <Icon aria-hidden className="size-5" />
+      <NavMark current={current}>
+        <Icon aria-hidden className="size-5" />
+      </NavMark>
       {showDot && (
         <span
           role="img"
@@ -132,9 +137,13 @@ function RailGlyph({ app, showDot }: { app: AppDefinition; showDot: boolean }) {
 /** The collapsed form of the wallet card: one icon to the Vault, dotted while a reward waits. */
 function RailWallet({ claimable }: { claimable: boolean }) {
   return (
-    <div data-app="vault" className="sidebar-collapsed:flex hidden justify-center">
+    <div
+      data-app="vault"
+      data-glide="narrow"
+      className="absolute inset-y-0 left-0 flex w-7.5 items-center justify-center"
+    >
       <Tooltip content="Wallet" side="right" sideOffset={8}>
-        <Link href="/vault" aria-label="Wallet" className={railButtonClassName(false)}>
+        <Link href="/vault" aria-label="Wallet" className={railButtonClassName}>
           <Wallet aria-hidden className="size-5" />
           {claimable && (
             <span
@@ -169,7 +178,7 @@ function RailLink({
           href={href}
           aria-label={label}
           aria-current={current ? "page" : undefined}
-          className={railButtonClassName(current)}
+          className={railButtonClassName}
         >
           {children}
         </Link>
@@ -203,7 +212,9 @@ function RailInlineSections({
           tint={app.tint}
           current={s.id === activeSectionId}
         >
-          <Icon aria-hidden className="size-5" />
+          <NavMark current={s.id === activeSectionId}>
+            <Icon aria-hidden className="size-4" />
+          </NavMark>
           {count > 0 ? (
             <span
               aria-hidden
@@ -246,7 +257,7 @@ function RailApp({
   const pending =
     isPending(appBadge) ||
     resolvedApp.sections.some((s) => s.badge && isPending(list.badges[s.badge]));
-  const glyph = <RailGlyph app={app} showDot={pending} />;
+  const glyph = <RailGlyph app={app} showDot={pending} current={isCurrent} />;
 
   if (!hasSections) {
     return (
@@ -264,7 +275,7 @@ function RailApp({
             href={app.href}
             aria-label={app.label}
             aria-current={isCurrent ? "page" : undefined}
-            className={railButtonClassName(isCurrent)}
+            className={railButtonClassName}
           >
             {glyph}
           </Link>
@@ -306,6 +317,8 @@ export function AppSidebar({
   const activeSectionId = current ? getActiveSectionId(current, pathname, searchParams) : undefined;
   const tint = current?.tint;
   const isCollapsed = collapsed ?? false;
+  // Settings and Admin replace the app list with their own.
+  const inArea = current?.placement === "footer";
   const mainApps = apps.filter((app) => app.placement !== "footer");
   const footerApps = apps.filter((app) => app.placement === "footer");
   const list = {
@@ -367,53 +380,69 @@ export function AppSidebar({
       )}
     >
       {/* min-w-0: the panel keeps to its column, so a section label wider than it truncates (app labels never do) instead of widening the panel over the page's left edge. */}
-      <FacetMaterial data-slot="app-sidebar-panel" className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <ScrollArea className="sidebar-collapsed:hidden min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
-          <div className="px-2 pt-2 pb-2">
-            <SourceList {...list} variant="sidebar" />
+      <FacetMaterial
+        data-slot="app-sidebar-panel"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      >
+        <div data-area={inArea ? "" : undefined} className="relative min-h-0 flex-1">
+          <div data-glide="list" className="absolute inset-y-0 left-0">
+            <ScrollArea className="h-full [&>[data-radix-scroll-area-viewport]>div]:!block">
+              <div className="px-2 pt-2 pb-2">
+                <SourceList {...list} variant="sidebar" />
+              </div>
+            </ScrollArea>
           </div>
-        </ScrollArea>
 
-        {/* A landmark of its own: the full list's nav is hidden while collapsed. */}
-        <nav
-          aria-label="Apps"
-          data-slot="app-sidebar-rail"
-          className="sidebar-collapsed:flex hidden min-h-0 flex-1 flex-col items-center"
-        >
-          <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-2">
-            {mainApps.map((app) =>
-              app.inline ? (
-                <RailInlineSections
-                  key={app.id}
-                  app={app}
-                  activeSectionId={app.id === current?.id ? activeSectionId : undefined}
-                  badges={badges}
-                />
-              ) : (
-                <RailApp key={app.id} app={app} isCurrent={app.id === current?.id} list={list} />
-              )
-            )}
-          </ul>
-          {footerApps.length > 0 && (
-            <ul className="border-separator flex w-full flex-col items-center gap-1 border-t py-2">
-              {footerApps.map((app) => (
-                <RailApp
-                  key={app.id}
-                  app={app}
-                  isCurrent={app.id === current?.id}
-                  list={list}
-                  plain
-                />
-              ))}
+          {/* A landmark of its own: the full list's nav is hidden while collapsed. */}
+          <nav
+            aria-label="Apps"
+            data-slot="app-sidebar-rail"
+            data-glide="rail"
+            className="absolute inset-y-0 left-0 w-11.5 [scrollbar-width:none] overflow-y-auto py-2"
+          >
+            <ul className="flex flex-col items-center gap-0.5">
+              {mainApps.map((app) =>
+                app.inline ? (
+                  <RailInlineSections
+                    key={app.id}
+                    app={app}
+                    activeSectionId={app.id === current?.id ? activeSectionId : undefined}
+                    badges={badges}
+                  />
+                ) : (
+                  <RailApp key={app.id} app={app} isCurrent={app.id === current?.id} list={list} />
+                )
+              )}
             </ul>
-          )}
-        </nav>
+            {footerApps.length > 0 && (
+              <ul className="border-separator mx-2 mt-2 flex flex-col items-center gap-0.5 border-t pt-2">
+                {footerApps.map((app) => (
+                  <RailApp
+                    key={app.id}
+                    app={app}
+                    isCurrent={app.id === current?.id}
+                    list={list}
+                    plain
+                  />
+                ))}
+              </ul>
+            )}
+          </nav>
+        </div>
 
         <div className="border-separator flex flex-col gap-1.5 border-t p-2">
-          {vaultCard && <div className="sidebar-collapsed:hidden">{vaultCard}</div>}
-          {signedIn && <RailWallet claimable={isPending(badges["daily-reward"])} />}
-          <div className="sidebar-collapsed:flex-col sidebar-collapsed:items-center flex items-center gap-1">
-            {account && <div className="sidebar-collapsed:w-auto min-w-0 flex-1">{account}</div>}
+          {signedIn && (
+            <div className="relative min-h-9">
+              <div data-glide="wide" className="w-[calc(var(--shell-sidebar-full)-2rem-2px)]">
+                {vaultCard}
+              </div>
+              <RailWallet claimable={isPending(badges["daily-reward"])} />
+            </div>
+          )}
+          <div data-glide="account" className="relative">
+            <div className="absolute top-0 left-0 flex h-(--account-row) items-center *:min-w-0 *:flex-1">
+              {account}
+            </div>
             <Tooltip content={collapseLabel} side={isCollapsed ? "right" : "top"} sideOffset={8}>
               <Button
                 type="button"
@@ -424,10 +453,10 @@ export function AppSidebar({
                 aria-keyshortcuts="Meta+\ Control+\"
                 aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 onClick={() => onCollapsedChange(!isCollapsed)}
-                className="sidebar-collapsed:size-9 text-label-secondary shrink-0"
+                className="text-label-secondary absolute right-px bottom-[calc((var(--account-row)-var(--control-height-sm))/2)]"
               >
-                <SidebarCollapse aria-hidden className="sidebar-collapsed:hidden size-4" />
-                <SidebarExpand aria-hidden className="sidebar-collapsed:block hidden size-4" />
+                <SidebarCollapse aria-hidden data-glide="wide" className="size-4" />
+                <SidebarExpand aria-hidden data-glide="narrow" className="absolute size-4" />
               </Button>
             </Tooltip>
           </div>

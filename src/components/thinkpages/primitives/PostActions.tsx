@@ -9,6 +9,7 @@ import {
   Refresh as Repeat2,
   ShareAndroid as Share,
 } from "iconoir-react";
+import { useSignInPrompt } from "~/context/auth-context";
 import { useNotify } from "~/hooks/useNotify";
 import { withBasePath } from "~/lib/base-path";
 import { feedShareCopy } from "~/lib/thinkpages/share-copy";
@@ -41,9 +42,7 @@ function sharePost(postId: string, notify: ReturnType<typeof useNotify>) {
   };
 
   if (navigator.share) {
-    navigator
-      .share({ ...feedShareCopy("post"), url: postUrl })
-      .catch(copyLink);
+    navigator.share({ ...feedShareCopy("post"), url: postUrl }).catch(copyLink);
   } else if (navigator.clipboard) {
     copyLink();
   }
@@ -171,6 +170,9 @@ export function PostActions({
   // ActionPill has two sizes; the large toolbar uses the standalone `md` pill.
   const pillSize = size === "sm" ? "sm" : "md";
   const canInteract = Boolean(currentUserAccountId);
+  // Signed out, the member actions stay live and open sign-in; signed in with no account they are off.
+  const signIn = useSignInPrompt();
+  const disabled = !canInteract && !signIn;
 
   return (
     <div className={cn("flex items-center justify-between", className)}>
@@ -180,11 +182,8 @@ export function PostActions({
           tone="info"
           icon={<MessageCircle />}
           count={showCounts && replyCount > 0 ? replyCount : undefined}
-          disabled={!canInteract}
-          onClick={() => {
-            if (!canInteract) return;
-            onReply?.(postId);
-          }}
+          disabled={disabled}
+          onClick={signIn ?? (() => onReply?.(postId))}
           title={canInteract ? "Reply to post" : "Sign in to reply"}
           aria-label="Reply to post"
         >
@@ -196,8 +195,8 @@ export function PostActions({
           pressed={isReposted}
           icon={<Repeat2 />}
           count={showCounts && repostCount > 0 ? repostCount : undefined}
-          disabled={!canInteract}
-          onClick={handleRepost}
+          disabled={disabled}
+          onClick={signIn ?? handleRepost}
           title={canInteract ? "Repost" : "Sign in to repost"}
           aria-label="Repost"
         >
@@ -212,11 +211,11 @@ export function PostActions({
             pressed={isLiked || showReactionPopup}
             icon={<Heart className={cn(isLiked && "fill-current")} />}
             count={showCounts && likeCount > 0 ? likeCount : undefined}
-            disabled={!canInteract}
+            disabled={disabled}
             onClick={(e) => {
               e.stopPropagation();
-              if (!canInteract) return;
-              void handleLike();
+              if (signIn) signIn();
+              else void handleLike();
             }}
             onContextMenu={(e) => {
               if (!canInteract) return;

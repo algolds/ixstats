@@ -265,7 +265,7 @@ export function SculptedEmblemHero({
                       {CANON_CHRONICLE_EVENTS[chronicleIndex].title}
                     </span>
                   </div>
-                  <span className="text-label-secondary text-caption mt-0.5 line-clamp-1 block leading-snug">
+                  <span className="text-label-secondary text-caption mt-0.5 line-clamp-1 leading-snug">
                     {CANON_CHRONICLE_EVENTS[chronicleIndex].description}
                   </span>
                 </Link>

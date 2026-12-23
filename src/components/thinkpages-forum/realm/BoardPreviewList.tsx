@@ -41,7 +41,7 @@ export function BoardPreviewList({
                 </span>
               </span>
               {message.excerpt ? (
-                <span className="text-label-secondary text-footnote line-clamp-2 block break-words">
+                <span className="text-label-secondary text-footnote line-clamp-2 break-words">
                   {message.excerpt}
                 </span>
               ) : null}

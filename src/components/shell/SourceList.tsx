@@ -32,7 +32,7 @@ import { COUNTRY_ATTRS } from "~/lib/navigation/context-target";
  * Top-level app and area icons sit in one 28px slot so labels line up; only the active top-level
  * app (or active area/inline row) wears `facet-recess` ("key held down" into `facet-chrome`).
  */
-function NavMark({
+export function NavMark({
   current = false,
   tint,
   children,
@@ -272,14 +272,17 @@ function SectionRow({
             aria-hidden
             layoutId={ctx.indicatorId}
             transition={springSnappy}
+            data-glide="label"
             className="bg-tint-fill rounded-control absolute inset-0"
           />
         )}
         <NavMark current={active}>
           <Icon aria-hidden className="size-4" />
         </NavMark>
-        <span className="relative min-w-0 flex-1 truncate">{section.label}</span>
-        <span className="relative">
+        <span data-glide="label" className="relative min-w-0 flex-1 truncate">
+          {section.label}
+        </span>
+        <span data-glide="label" className="relative">
           <Trailing badge={badge} />
         </span>
       </RowLink>
@@ -438,9 +441,11 @@ function AppRow({ app, isCurrent, ctx }: { app: AppDefinition; isCurrent: boolea
         <NavMark current={isCurrent} tint={app.tint}>
           <Icon aria-hidden className="size-5" />
         </NavMark>
-        <span className="flex-1 whitespace-nowrap">{app.label}</span>
-        <Trailing badge={countBadge} />
-        {dot}
+        <span data-glide="label" className="flex flex-1 items-center gap-3">
+          <span className="flex-1 whitespace-nowrap">{app.label}</span>
+          <Trailing badge={countBadge} />
+          {dot}
+        </span>
       </Link>
       <AnimatePresence initial={false}>
         {open && (
@@ -452,7 +457,11 @@ function AppRow({ app, isCurrent, ctx }: { app: AppDefinition; isCurrent: boolea
             transition={springSmooth}
             className="overflow-hidden"
           >
-            <SectionRows id={listId} app={app} ctx={appCtx} collapsibleGroups={false} />
+            <div data-glide="sections">
+              <div className="min-h-0 overflow-hidden">
+                <SectionRows id={listId} app={app} ctx={appCtx} collapsibleGroups={false} />
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -483,7 +492,9 @@ function FooterLinks({
               <NavMark tint={a.tint}>
                 <Icon aria-hidden className="size-5" />
               </NavMark>
-              <span className="min-w-0 flex-1 truncate">{a.label}</span>
+              <span data-glide="label" className="min-w-0 flex-1 truncate">
+                {a.label}
+              </span>
             </Link>
           </li>
         );

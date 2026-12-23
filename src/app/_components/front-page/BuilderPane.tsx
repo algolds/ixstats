@@ -25,7 +25,7 @@ const BUILDER_PATHS = [
 
 /**
  * Primary MyCountry Builder card in the right rail, a Lens over the MyCountry monogram in gold:
- * recessed emblem + title + help tooltip, a full-width gold Start CTA, then borderless quick-start rows.
+ * recessed emblem + title + help tooltip, a full-width Start button (secondary: the hero has the page's main action), then borderless quick-start rows.
  */
 export function BuilderPane() {
   return (
@@ -49,7 +49,7 @@ export function BuilderPane() {
         </div>
       </div>
 
-      <Button asChild size="lg" className="mt-4 w-full">
+      <Button asChild variant="secondary" size="lg" className="mt-4 w-full">
         <Link href="/builder">
           <span>Start building</span>
           <NavArrowRight aria-hidden />

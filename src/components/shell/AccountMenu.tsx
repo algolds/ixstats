@@ -32,7 +32,8 @@ import { createAbsoluteUrl } from "~/lib/utils/url-utils";
 import { focusRing, Button } from "~/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { NationSwitcher } from "~/components/navigation/NationSwitcher";
-import { CollapsedTooltip, rowBase } from "./AppSidebar";
+import { CollapsedTooltip } from "./AppSidebar";
+import { sourceRowClassName } from "./SourceList";
 import { SidebarFooterLinks } from "./SidebarFooterLinks";
 import { assetUrl } from "~/lib/base-path";
 
@@ -235,16 +236,27 @@ export function AccountMenu({ layout, collapsed, onOpenFeedback }: AccountMenuPr
   const { user, name, countryName } = useAccount();
 
   if (!user) {
+    if (layout === "sheet") {
+      return (
+        <SignInButton mode="modal">
+          <Button variant="secondary" size="sm" className="w-full">
+            Sign in
+          </Button>
+        </SignInButton>
+      );
+    }
+    // The span takes the tooltip's ref and handlers, which Clerk's button may not forward.
     return (
-      <SignInButton mode="modal">
-        <Button
-          variant="secondary"
-          size="sm"
-          className={cn(layout === "sheet" ? "w-full" : "sidebar-collapsed:w-auto w-full")}
-        >
-          Sign in
-        </Button>
-      </SignInButton>
+      <CollapsedTooltip collapsed={collapsed ?? false} label="Sign in">
+        <span className="flex">
+          <SignInButton mode="modal">
+            <Button variant="secondary" size="sm" className="w-full px-0">
+              <User aria-hidden data-glide="narrow" className="absolute size-4" />
+              <span data-glide="label">Sign in</span>
+            </Button>
+          </SignInButton>
+        </span>
+      </CollapsedTooltip>
     );
   }
 
@@ -262,10 +274,18 @@ export function AccountMenu({ layout, collapsed, onOpenFeedback }: AccountMenuPr
             type="button"
             aria-label={`Account: ${label}`}
             aria-haspopup="dialog"
-            className={cn(rowBase, focusRing, "text-label hover:bg-fill-4 cursor-pointer")}
+            data-glide="avatar"
+            className={cn(
+              sourceRowClassName,
+              focusRing,
+              "text-label hover:bg-fill-4 cursor-pointer px-(--avatar-inset)"
+            )}
           >
             <Avatar imageUrl={user.imageUrl} name={name} className="text-caption size-6" />
-            <span className="sidebar-collapsed:sr-only flex min-w-0 flex-1 items-baseline gap-1.5 text-left">
+            <span
+              data-glide="label"
+              className="flex min-w-0 flex-1 items-baseline gap-1.5 text-left"
+            >
               <span className="text-subhead text-label truncate font-medium">{name}</span>
               {countryName && (
                 <>

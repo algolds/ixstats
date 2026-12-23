@@ -245,7 +245,7 @@ export function FeedPollWidget({ poll }: FeedPollWidgetProps) {
                   {opt.label}
                 </FeatureVoting.Title>
                 {opt.description && (
-                  <FeatureVoting.Description className="text-muted-foreground/75 mt-1 line-clamp-2 block text-xs">
+                  <FeatureVoting.Description className="text-muted-foreground/75 mt-1 line-clamp-2 text-xs">
                     {opt.description}
                   </FeatureVoting.Description>
                 )}

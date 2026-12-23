@@ -168,7 +168,7 @@ export function TabBar({
               const active = app.id === current?.id;
               const { count, showDot } = appBadgeState(app, badges);
               return (
-                <li key={app.id} data-app={app.tint} className="flex min-w-0 flex-1">
+                <li key={app.id} data-app={app.tint} className="flex min-w-0 flex-auto">
                   <Link
                     href={app.href}
                     aria-current={active ? "page" : undefined}
@@ -185,7 +185,7 @@ export function TabBar({
                 </li>
               );
             })}
-            <li className="flex min-w-0 flex-1">
+            <li className="flex min-w-0 flex-auto">
               <button
                 type="button"
                 aria-label={moreHasPending ? "More, updates available" : "More"}

@@ -11,6 +11,22 @@ capability integer. Each release entry below lists which components advanced and
 
 ## [Unreleased]
 
+### Signed-out front page
+
+- **First steps:** Create a country is the main button, and a short strip explains the three steps: pick a realm, build a country, shape its story.
+- **First load:** the page's headline and steps are in the first HTML instead of a spinner. A member's browser still sees the spinner until the dashboard is ready.
+- **Activity:** the feed opens on eight varied items with a button for the rest. Reply, Repost, Like, Margin and Save to Stash open sign-in when you are signed out.
+- **Realm panel:** it moves below the map when there is not enough room, and the combined GDP figure says which nations it covers.
+- **Fixes:** clearer glass behind the wordmark, wiki excerpts stop at four lines, post cards match the other feed cards, and the collapsed sidebar's sign-in button fits its rail.
+
+### Maps
+
+- **Search:** the map's own search button is gone; Halo's search finds the same places and coordinates, and says so on the map.
+
+### Sidebar
+
+- **Collapse and expand:** one continuous motion. The list folds into the icon rail without the icons jumping, the open app's sections close, and the account row, wallet and toggle move with it. Settings and Admin fade between their own list and the rail.
+
 ### Fixes from the December audit
 
 - **Auctions:** the buy-now closes once a bid reaches it, so no one can take a card for less than the high bid. Bids are whole credits, and ending a sale locks the seller's vault before the card, like every other sale step.

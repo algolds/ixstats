@@ -215,8 +215,9 @@
    refraction is the one shared SVG filter #facet-lens, rendered once in the root layout
    (components/ui/facet/shared/LensFilter.tsx); Chromium applies it, other engines show a plain frosted
    pane. Keep it out of any ancestor with opacity, a filter or a mask, or its backdrop ends there.
-   Solid under Reduce Transparency and Increase Contrast. --lens-frost and --lens-diffuse are set only
-   by facet-lens-frosted, --lens-refraction only by facet-lens-flat. */
+   Solid under Reduce Transparency and Increase Contrast. --lens-diffuse is set only by
+   facet-lens-frosted, --lens-refraction only by facet-lens-flat, --lens-frost by facet-lens-frosted
+   and the front page hero (clearer glass). */
 @utility facet-lens {
   background-color: color-mix(in srgb, var(--color-surface) var(--lens-frost, 40%), transparent);
   backdrop-filter: var(--lens-refraction, url(#facet-lens)) var(--lens-diffuse,);

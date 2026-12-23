@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { RssFeed as Rss, Group as Users } from "iconoir-react";
 import { DiscussionCountsProvider } from "~/components/action-links/DiscussionCountsProvider";
 import { Button } from "~/components/ui/button";
 import { api } from "~/trpc/react";
+import { previewFeed } from "~/lib/feed/preview-feed";
 import { groupWikiEdits } from "~/lib/feed/group-wiki-edits";
 import { groupAchievements, isAchievementItem } from "~/lib/feed/group-achievements";
 import { titleToWikiOSRoute } from "~/lib/wiki-os/transformers/url-compat";
@@ -206,8 +207,14 @@ export function FeedEmpty(props: EmptyStateProps) {
 
 export function UnifiedFeedContent({
   excludeAchievements = false,
+  previewCount,
   ...handlers
-}: FeedHandlers & { excludeAchievements?: boolean }) {
+}: FeedHandlers & {
+  excludeAchievements?: boolean;
+  /** Start with a varied pick of this many items and a button for the rest. */
+  previewCount?: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
   const { data: feedData, isLoading: feedLoading } = api.activities.getGlobalFeed.useQuery(
     { limit: 50 },
     { refetchInterval: 60_000, staleTime: 30_000 }
@@ -233,7 +240,18 @@ export function UnifiedFeedContent({
     );
   }
 
-  return <FeedList items={filteredFeed} {...handlers} />;
+  const shown = previewCount && !expanded ? previewFeed(filteredFeed, previewCount) : filteredFeed;
+
+  return (
+    <>
+      <FeedList items={shown} {...handlers} />
+      {shown.length < filteredFeed.length && (
+        <Button variant="secondary" className="mt-4 w-full" onClick={() => setExpanded(true)}>
+          Show more activity
+        </Button>
+      )}
+    </>
+  );
 }
 
 export function FollowingFeedContent(handlers: FeedHandlers) {

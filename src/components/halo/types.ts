@@ -80,6 +80,8 @@ export interface DIPlugin<F = unknown, C = unknown> {
    * Already matched by the source, so Halo shows them as returned.
    */
   search?: (query: string) => Promise<readonly PluginCommand[]>;
+  /** What the search box says on this page, naming what `search` finds. */
+  searchPlaceholder?: string;
   /** The page's own settings, shown first in Halo's Settings view as one section (the map's view, for one). */
   settings?: { title: string; content: React.ReactNode };
   accentColor?: string;

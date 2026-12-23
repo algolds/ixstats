@@ -94,12 +94,10 @@ export function proxyDiscordUrl(url: string): string {
 export function RelativeTimestamp({ timestamp }: { timestamp: Date | string | number }) {
   const relativeTime = useRelativeTime(timestamp);
   const date = new Date(timestamp);
-  const now = new Date();
-  const hoursDiff = (now.getTime() - date.getTime()) / (1000 * 60 * 60);
 
   return (
     <span className="text-label-secondary text-body cursor-help" title={date.toLocaleString()}>
-      {hoursDiff > 24 ? date.toLocaleDateString() : relativeTime}
+      {relativeTime}
     </span>
   );
 }

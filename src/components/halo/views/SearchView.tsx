@@ -3,6 +3,7 @@ import { Search, Xmark, NavArrowRight } from "iconoir-react";
 import { UnifiedCountryFlag } from "~/components/shared/flags/UnifiedCountryFlag";
 import { RealmsLogomark } from "~/lib/navigation/icons/RealmsLogomark";
 import { assetUrl } from "~/lib/base-path";
+import { useActiveDIPlugin } from "../plugin-context";
 import type { SearchViewProps, SearchFilter, SearchResult } from "../types";
 import { PreText } from "~/components/ui/pretext";
 import { Button } from "~/components/ui/button";
@@ -78,6 +79,7 @@ export function SearchView({
   apps,
 }: SearchViewProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const pagePlugin = useActiveDIPlugin();
   const listId = useId();
   const hasQuery = searchQuery.trim().length > 0;
   // Before anything is typed the apps grid leads, and the list keeps only this page's commands (the curated
@@ -182,7 +184,11 @@ export function SearchView({
             aria-autocomplete="list"
             aria-label="Search IxStates"
             tabIndex={0}
-            placeholder={`Search ${searchFilter === "all" ? "everything" : searchFilter}…`}
+            placeholder={
+              searchFilter === "all"
+                ? (pagePlugin?.searchPlaceholder ?? "Search everything…")
+                : `Search ${searchFilter}…`
+            }
             value={searchQuery || ""}
             onChange={(e) => setSearchQuery?.(e.target.value)}
             onKeyDown={handleKeyDown}

@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef, useState, useEffect, useEffectEvent, useDeferredValue, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  useEffect,
+  useEffectEvent,
+  useDeferredValue,
+  type ReactNode,
+} from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -66,7 +73,7 @@ const GenerateWorldOverlay = dynamic(
 interface MapContainerProps {
   className?: string;
   showControls?: boolean;
-  showTools?: boolean; // Search + measure tools
+  showTools?: boolean; // Halo's map commands and search, and the measure tools
   showPopup?: boolean;
   showLoading?: boolean; // Full-screen loading overlay
   initialLayers?: MapLayerType[];
@@ -593,15 +600,13 @@ export function MapContainer({
         />
       )}
 
-      {/* Bottom-center dismissable HUD pills & compact on-map Search */}
+      {/* Bottom-center dismissable HUD pills */}
       {toolsVisible && !generatingWorld && tourIdle && !anyEditing && (
         <MapStatusPills
-          realm={realm}
           geographyFilter={state.geographyFilter}
           onClearGeographyFilter={() => state.setGeographyFilter(null)}
           historicalYear={historicalYear}
           onReturnToPresent={() => setHistoricalIxTime(null)}
-          onSearchResult={state.handleSearchResult}
           sidePanelOpen={sidePanelOpen}
         />
       )}

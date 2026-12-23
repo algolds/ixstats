@@ -11,7 +11,8 @@ const noop = () => {};
 
 /**
  * Rolling unified stream for the signed-out front page: ThinkPages posts, directives,
- * diplomatic events, grouped nation updates, and Wiki edits (excluding achievements).
+ * diplomatic events, grouped nation updates, and Wiki edits (excluding achievements). It opens on a
+ * short pick; the cards' own member actions open sign-in, so their handlers here do nothing.
  */
 export function FrontPageFeed() {
   const notify = useNotify();
@@ -34,19 +35,18 @@ export function FrontPageFeed() {
     onAccountSettingsAction: noop,
     onCreateAccountAction: noop,
     onLikeAction: noop,
-    onRepostAction: () => notify.info("Sign in to repost on ThinkPages"),
+    onRepostAction: noop,
     onReactionAction: noop,
-    onReplyAction: () => notify.info("Sign in to reply on ThinkPages"),
+    onReplyAction: noop,
     onShareAction: handleShare,
   };
 
   return (
     <section aria-labelledby="front-page-activity" className="min-w-0">
-      {/* The feed's cards are h3s; this gives them their h2 (the hero's realm is the only other). */}
-      <h2 id="front-page-activity" className="sr-only">
+      <h2 id="front-page-activity" className="text-title-3 text-label mb-3">
         Latest activity
       </h2>
-      <UnifiedFeedContent excludeAchievements {...feedHandlers} />
+      <UnifiedFeedContent excludeAchievements previewCount={8} {...feedHandlers} />
     </section>
   );
 }

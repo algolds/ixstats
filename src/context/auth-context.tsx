@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useMemo } from "react";
 import {
+  useClerk,
   useUser as useClerkUser,
   useAuth as useClerkAuth,
   SignInButton as ClerkSignInButton,
@@ -26,6 +27,8 @@ interface AuthContextType {
   isSignedIn: boolean;
   signOut: (options?: SignOutOptions) => Promise<void>;
   getToken?: (options?: GetTokenOptions) => Promise<string | null>;
+  /** Opens Clerk's sign-in-or-up dialog. */
+  openSignIn?: () => void;
 }
 
 // Clerk is the default auth provider - always use it when available
@@ -64,6 +67,7 @@ function assertClerkConfigured(component: string) {
 export function ClerkAuthProvider({ children }: { children: React.ReactNode }) {
   const clerkUser = useClerkUser();
   const clerkAuth = useClerkAuth();
+  const clerk = useClerk();
   // The server never knows the user (the root layout passes Clerk no auth state), so the hydrating
   // pass must not either: a hydration that runs after Clerk loaded (late or retried) would otherwise
   // render signed-in over signed-out server HTML. The live state applies right after hydration.
@@ -78,8 +82,9 @@ export function ClerkAuthProvider({ children }: { children: React.ReactNode }) {
       isSignedIn: live && Boolean(clerkUser.isSignedIn),
       signOut: clerkAuth.signOut,
       getToken: clerkAuth.getToken,
+      openSignIn: () => clerk.openSignIn({ withSignUp: true }),
     };
-  }, [hydrated, clerkUser, clerkAuth]);
+  }, [hydrated, clerkUser, clerkAuth, clerk]);
 
   return <AuthContext.Provider value={authValue}>{children}</AuthContext.Provider>;
 }
@@ -124,6 +129,15 @@ export function useAuth() {
     signOut: context.signOut,
     getToken: context.getToken,
   };
+}
+
+/**
+ * For a member-only action shown to everyone: the function that opens sign-in while the visitor is
+ * signed out, else null (signed in, or not known yet).
+ */
+export function useSignInPrompt(): (() => void) | null {
+  const context = useContext(AuthContext);
+  return context?.isLoaded && !context.isSignedIn ? (context.openSignIn ?? null) : null;
 }
 
 // Fallback components for when Clerk is not configured

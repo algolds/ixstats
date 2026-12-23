@@ -182,6 +182,15 @@ export function applyMediaTheme(root: HTMLElement, key: string): void {
   );
 }
 
+/**
+ * Marks the root `data-session="member"` when Clerk's client cookie says this browser has a session,
+ * so `/` holds its spinner for members instead of flashing the signed-out front page the server sent.
+ * A paint hint only: Clerk still decides who is signed in. Self-contained (serialised).
+ */
+export function applySessionHint(root: HTMLElement, cookie: string): void {
+  if (/(?:^|; )__client_uat[^=;]*=[1-9]/.test(cookie)) root.setAttribute("data-session", "member");
+}
+
 /** Inline, render-blocking `<head>` script body. Must carry the CSP nonce. */
 export const APPEARANCE_INIT_SCRIPT =
   `try{(${initAppearanceFromStorage.toString()})(${JSON.stringify(
@@ -190,4 +199,5 @@ export const APPEARANCE_INIT_SCRIPT =
   `try{(${applyNavPreferences.toString()})(document.documentElement,(${readNavPreferences.toString()})(${JSON.stringify(
     NAV_STORAGE_KEYS
   )}))}catch(e){}` +
-  `try{(${applyMediaTheme.toString()})(document.documentElement,${JSON.stringify(MEDIA_THEME_KEY)})}catch(e){}`;
+  `try{(${applyMediaTheme.toString()})(document.documentElement,${JSON.stringify(MEDIA_THEME_KEY)})}catch(e){}` +
+  `try{(${applySessionHint.toString()})(document.documentElement,document.cookie)}catch(e){}`;

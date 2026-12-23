@@ -19,6 +19,7 @@ export function ViewingAsBanner() {
 
   return (
     <div
+      data-shell-glide=""
       className={cn(
         "fixed top-0 right-(--shell-inspector-width) left-(--shell-sidebar-width) z-[100]",
         "flex items-center justify-center gap-4 px-4 py-2",

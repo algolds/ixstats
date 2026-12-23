@@ -9,6 +9,7 @@ import { hydrateRoot } from "react-dom/client";
 const mockClerk = { isLoaded: false, isSignedIn: false, user: null as { id: string } | null };
 jest.mock("@clerk/nextjs", () => ({
   useUser: () => mockClerk,
+  useClerk: () => ({ openSignIn: jest.fn() }),
   useAuth: () => ({ signOut: jest.fn(), getToken: jest.fn() }),
   SignInButton: () => null,
   SignOutButton: () => null,

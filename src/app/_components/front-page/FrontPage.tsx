@@ -2,19 +2,21 @@
 
 import { LensSurface } from "~/components/ui/card";
 import { api } from "~/trpc/react";
+import { FeedSkeletons } from "~/components/dashboard/sections/UnifiedFeedContent";
 import { BuilderPane } from "./BuilderPane";
 import { FrontPageFeed } from "./FrontPageFeed";
 import { FrontPageHero } from "./FrontPageHero";
+import { HowItWorks } from "./HowItWorks";
 import { WikiPane } from "./WikiPane";
 
 /**
  * The signed-out front page on the cohesive iron-gall ink canvas:
  * - Dashboard-style split hero card featuring Eurth (live map, realm identity,
  *   lore description, 3-cell telemetry, and 2×2 leading powers grid)
+ * - How it works, in three steps
  * - Asymmetric 2-column layout:
  *   - 8-col main stage: rolling Unified Activity Stream
- *   - 4-col sticky discovery rail: MyCountry Builder kickstarter and Wiki (on phones the
- *     Builder moves above the feed)
+ *   - 4-col sticky discovery rail: MyCountry Builder kickstarter and Wiki
  */
 /**
  * Publishes the rail's height as --rail-h, so a rail taller than the screen sticks by its bottom
@@ -29,8 +31,9 @@ function trackRailHeight(el: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
-export function FrontPage() {
-  const query = api.frontPage.get.useQuery();
+/** `ready` once the visitor is known to be signed out; until then it shows its frame and fetches nothing. */
+export function FrontPage({ ready }: { ready: boolean }) {
+  const query = api.frontPage.get.useQuery(undefined, { enabled: ready });
   const data = query.data;
   const realm = data?.featured ?? undefined;
 
@@ -40,18 +43,15 @@ export function FrontPage() {
         realm={realm}
         nations={data?.nations ?? []}
         facts={data?.facts}
-        isLoading={query.isLoading}
+        isLoading={query.isPending}
       />
+
+      <HowItWorks />
 
       <LensSurface>
         <div className="grid items-start gap-5 lg:grid-cols-12">
-          {/* On phones the rail falls below a long feed, so the one sign-up action comes first. */}
-          <div className="lg:hidden">
-            <BuilderPane />
-          </div>
-
           <div className="facet-lens-flat flex min-w-0 flex-col gap-5 lg:col-span-8">
-            <FrontPageFeed />
+            {ready ? <FrontPageFeed /> : <FeedSkeletons />}
           </div>
 
           <aside
@@ -59,10 +59,8 @@ export function FrontPage() {
             aria-label="World discovery and activity"
             className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-[min(var(--shell-top-offset),calc(100dvh-var(--rail-h,0px)-1.25rem))] lg:col-span-4"
           >
-            <div className="hidden lg:contents">
-              <BuilderPane />
-            </div>
-            <WikiPane />
+            <BuilderPane />
+            {ready && <WikiPane />}
           </aside>
         </div>
       </LensSurface>

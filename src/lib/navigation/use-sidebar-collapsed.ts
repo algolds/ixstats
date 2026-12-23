@@ -25,7 +25,7 @@ function markSidebarAnimating(root: HTMLElement): void {
   animatingTimer = setTimeout(() => {
     root.removeAttribute("data-sidebar-animating");
     animatingTimer = null;
-  }, 320);
+  }, 400); // just past --shell-glide-duration (shell.css)
 }
 
 /** Updates the persisted sidebar state and triggers the smooth shell width transition. */

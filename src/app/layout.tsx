@@ -51,7 +51,8 @@ export const metadata: Metadata = {
   // Absolute base for canonical, og:url and OG image URLs (origin only; see siteMetadataBase).
   metadataBase: siteMetadataBase(),
   title: "IxStates",
-  description: "Statistics and simulation game",
+  description:
+    "The operating system for worldbuilding. Join a realm, build a country, and shape its story on a shared map and wiki.",
   icons: [{ rel: "icon", url: withBasePath("/favicon.ico") }],
 };
 

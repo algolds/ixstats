@@ -17,7 +17,7 @@ import {
 } from "iconoir-react";
 import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
 import { api } from "~/trpc/react";
-import { useUser } from "~/context/auth-context";
+import { useSignInPrompt, useUser } from "~/context/auth-context";
 import { useNotify } from "~/hooks/useNotify";
 import { titleToWikiOSRoute } from "~/lib/wiki-os/transformers/url-compat";
 import { cn } from "~/lib/utils";
@@ -396,6 +396,26 @@ function MarginComposer({
   );
 }
 
+/** The member actions as a signed-out visitor sees them: each opens sign-in. */
+function SignedOutActions({ signIn }: { signIn: () => void }) {
+  return (
+    <>
+      <ActionPill icon={<Edit />} onClick={signIn} title="Sign in to leave a Margin note">
+        Margin
+      </ActionPill>
+      <ActionPill icon={<Repeat2 />} onClick={signIn} title="Sign in to repost">
+        Repost
+      </ActionPill>
+      <ActionPill icon={<Heart />} onClick={signIn} title="Sign in to like">
+        <span className="sr-only">Like</span>
+      </ActionPill>
+      <ActionPill icon={<Bookmark />} onClick={signIn} title="Sign in to save to a stash">
+        Save to Stash
+      </ActionPill>
+    </>
+  );
+}
+
 /**
  * The social action toolbar under a wiki article in the feed — Margin note, Repost to ThinkPages,
  * Like/react, Save to Stash, Share — plus the inline Margin composer and the repost dialog it
@@ -403,6 +423,7 @@ function MarginComposer({
  */
 export function WikiArticleActions({ title, trailing }: WikiArticleActionsProps) {
   const { user } = useUser();
+  const signIn = useSignInPrompt();
   const wikiHref = titleToWikiOSRoute(title);
   const [isMarginOpen, setIsMarginOpen] = useState(false);
   const [isRepostOpen, setIsRepostOpen] = useState(false);
@@ -427,32 +448,38 @@ export function WikiArticleActions({ title, trailing }: WikiArticleActionsProps)
     <>
       <div className="border-separator mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
         <div className="flex flex-wrap items-center gap-1">
-          <ActionPill
-            pressed={isMarginOpen}
-            icon={<Edit />}
-            count={
-              marginThreadsCount > 0 ? (
-                <Badge variant="secondary" className="tabular-nums">
-                  {marginThreadsCount}
-                </Badge>
-              ) : null
-            }
-            onClick={() => setIsMarginOpen((v) => !v)}
-            title="Leave a note or comment on Margin"
-          >
-            Margin
-          </ActionPill>
+          {signIn ? (
+            <SignedOutActions signIn={signIn} />
+          ) : (
+            <>
+              <ActionPill
+                pressed={isMarginOpen}
+                icon={<Edit />}
+                count={
+                  marginThreadsCount > 0 ? (
+                    <Badge variant="secondary" className="tabular-nums">
+                      {marginThreadsCount}
+                    </Badge>
+                  ) : null
+                }
+                onClick={() => setIsMarginOpen((v) => !v)}
+                title="Leave a note or comment on Margin"
+              >
+                Margin
+              </ActionPill>
 
-          <ActionPill
-            icon={<Repeat2 />}
-            onClick={() => setIsRepostOpen(true)}
-            title="Repost to your feed"
-          >
-            Repost
-          </ActionPill>
+              <ActionPill
+                icon={<Repeat2 />}
+                onClick={() => setIsRepostOpen(true)}
+                title="Repost to your feed"
+              >
+                Repost
+              </ActionPill>
 
-          <ReactionAction />
-          <StashAction title={title} />
+              <ReactionAction />
+              <StashAction title={title} />
+            </>
+          )}
           <ShareAction title={title} wikiHref={wikiHref} />
         </div>
 

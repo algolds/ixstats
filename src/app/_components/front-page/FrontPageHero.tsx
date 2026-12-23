@@ -5,15 +5,7 @@ import { useOpenCountryActions } from "~/components/shared/country-actions/Count
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Coins,
-  Compass,
-  Crown,
-  Globe,
-  Map as MapIcon,
-  NavArrowRight,
-  TriangleFlag,
-} from "iconoir-react";
+import { Coins, Compass, Crown, NavArrowRight, TriangleFlag } from "iconoir-react";
 import {
   CoordinatesMapEmbed,
   type EmbedPoliticalFeature,
@@ -174,7 +166,7 @@ function HeroMapStage({
       ref={box}
       data-content="visualization"
       className={cn(
-        "border-separator rounded-row relative h-[260px] overflow-hidden border md:h-full md:min-h-[320px]",
+        "border-separator rounded-row relative h-[260px] overflow-hidden border @2xl:h-[320px] @4xl:h-full @4xl:min-h-[320px]",
         className
       )}
     >
@@ -291,7 +283,7 @@ function RealmHeroIdentity({ realm }: { realm: FeaturedRealmItem | undefined }) 
           <Badge variant="default">Featured realm</Badge>
           {foundedYear && (
             <span className="text-label-secondary text-footnote tabular-nums">
-              {`· Est. ${foundedYear}`}
+              {`Est. ${foundedYear}`}
             </span>
           )}
         </div>
@@ -304,7 +296,7 @@ function RealmHeroIdentity({ realm }: { realm: FeaturedRealmItem | undefined }) 
  * FrontPageHero — DashboardHero (CountryHeroCard + HeroSnapshotPanels) adapted for the signed-out
  * front page: a compact IxStates platform top bar above a 5-column split card where Eurth owns
  * both the 3-column interactive map stage and the 2-column snapshot well (identity, description,
- * 3-cell realm telemetry, 2×2 leading powers grid, and 2-column footer).
+ * 3-cell realm telemetry and the leading powers grid).
  */
 export function FrontPageHero({
   realm,
@@ -336,7 +328,7 @@ export function FrontPageHero({
       label: "Open claims",
       value: realm
         ? realm.openNationCount > 0
-          ? `${realm.openNationCount.toLocaleString()} open`
+          ? realm.openNationCount.toLocaleString()
           : "Browse"
         : "–",
     },
@@ -344,7 +336,7 @@ export function FrontPageHero({
       href: realm ? `/countries?realm=${encodeURIComponent(realm.slug)}` : "/countries",
       icon: Coins,
       tone: "text-teal",
-      label: "Top GDP",
+      label: nations.length > 0 ? `Top ${nations.length} GDP` : "Top GDP",
       value: topGdpSum > 0 ? formatCurrency(topGdpSum) : "–",
     },
   ] as const;
@@ -353,141 +345,119 @@ export function FrontPageHero({
     <Card className="scroll-dissolve relative overflow-hidden">
       <PlatformTopBar facts={facts} />
 
-      {/* From md up the map fills the row and the realm panel floats over its right side in the
-          same grid cell, so the Lens has the map under it to show through and bend. Phones stack. */}
-      <div className="relative grid gap-3 p-3 md:grid-cols-5">
-        <HeroMapStage
-          realm={realm}
-          nations={nations}
-          panel={realmPanel}
-          className="md:col-span-5 md:col-start-1 md:row-start-1"
-        />
+      {/* With room for it (the card's own width, since the sidebar takes some of the screen's) the map
+          fills the row and the realm panel floats over its right side in the same grid cell, so the
+          Lens has the map under it to show through and bend. Narrower, they stack. */}
+      <div className="@container relative">
+        <div className="grid gap-3 p-3 @4xl:grid-cols-5">
+          <HeroMapStage
+            realm={realm}
+            nations={nations}
+            panel={realmPanel}
+            className="@4xl:col-span-5 @4xl:col-start-1 @4xl:row-start-1"
+          />
 
-        <FacetMaterial
-          ref={realmPanel}
-          layer="lens"
-          className="facet-lens-frosted rounded-row flex h-full flex-col gap-2.5 overflow-hidden p-3 md:col-span-2 md:col-start-4 md:row-start-1 md:m-3 md:h-auto"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <RealmHeroIdentity realm={realm} />
-            {realm && (
-              <Button asChild variant="secondary" size="sm" className="shrink-0 rounded-full">
-                <Link href={`/r/${encodeURIComponent(realm.slug)}`}>
-                  <span>Visit realm</span>
-                  <NavArrowRight aria-hidden />
-                </Link>
-              </Button>
-            )}
-          </div>
-
-          {realm?.description && (
-            <p className="text-footnote text-label-secondary line-clamp-2">{realm.description}</p>
-          )}
-
-          <div className="rounded-row border-separator flex min-h-0 flex-1 flex-col overflow-hidden border">
-            <div className="divide-separator grid grid-cols-3 divide-x p-2">
-              {realmHeadline.map(({ href, icon: Icon, tone, label, value }) => (
-                <Link key={label} href={href} className={SNAPSHOT_CELL}>
-                  <Icon aria-hidden className={cn(tone, "size-4 shrink-0", ICON_TINT)} />
-                  <span className="min-w-0">
-                    <span className="text-label-secondary text-caption block truncate">
-                      {label}
-                    </span>
-                    <span className="text-label text-caption sm:text-headline block truncate tabular-nums group-hover:underline">
-                      {value}
-                    </span>
-                  </span>
-                </Link>
-              ))}
-            </div>
-
-            <div className="border-separator flex flex-1 flex-col justify-center border-t p-2">
-              {isLoading ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {[0, 1, 2, 3].map((idx) => (
-                    <Skeleton key={idx} className="rounded-control h-12" />
-                  ))}
-                </div>
-              ) : topNations.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {topNations.map((nation) => (
-                    <CountryLink
-                      key={nation.id}
-                      country={{ id: nation.id, slug: nation.slug, name: nation.name }}
-                      className="bg-fill-4 hover:bg-fill-3 rounded-control facet-press focus-visible:outline-tint group duration-fast flex items-center gap-2 p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-                      title={`${nation.name} (${nation.economicTier})`}
-                    >
-                      {nation.flagUrl ? (
-                        <img
-                          src={assetUrl(nation.flagUrl) ?? undefined}
-                          alt=""
-                          width={24}
-                          height={16}
-                          className="rounded-control-sm h-4 w-6 shrink-0 object-cover"
-                        />
-                      ) : (
-                        <span className="bg-fill-3 rounded-control-sm inline-flex h-4 w-6 shrink-0 items-center justify-center">
-                          <TriangleFlag aria-hidden className="text-tint size-3" />
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="text-label text-caption block truncate font-medium group-hover:underline">
-                          {nation.name}
-                        </span>
-                        <span className="text-label-secondary text-caption block truncate tabular-nums">
-                          {`${formatCurrency(nation.currentTotalGdp)} · ${nation.economicTier}`}
-                        </span>
-                      </span>
-                    </CountryLink>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-2 px-2 py-3">
-                  <span className="text-footnote text-label-secondary">
-                    {realm ? `No nations in ${realm.name} yet.` : "Select a realm to explore."}
-                  </span>
-                  {realm && (
-                    <Link
-                      href={`/r/${encodeURIComponent(realm.slug)}/nations`}
-                      className="text-footnote text-tint-ink font-medium hover:underline"
-                    >
-                      Found a nation
-                    </Link>
-                  )}
-                </div>
+          <FacetMaterial
+            ref={realmPanel}
+            layer="lens"
+            className="facet-lens-frosted rounded-row flex h-full flex-col gap-2.5 overflow-hidden p-3 @4xl:col-span-2 @4xl:col-start-4 @4xl:row-start-1 @4xl:m-3 @4xl:h-auto"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <RealmHeroIdentity realm={realm} />
+              {realm && (
+                <Button asChild variant="secondary" size="sm" className="shrink-0 rounded-full">
+                  <Link href={`/r/${encodeURIComponent(realm.slug)}`}>
+                    <span>Visit realm</span>
+                    <NavArrowRight aria-hidden />
+                  </Link>
+                </Button>
               )}
             </div>
 
-            <dl className="border-separator divide-separator grid grid-cols-2 divide-x border-t py-2">
-              <div className="flex min-w-0 items-center justify-center gap-1.5 px-2">
-                <MapIcon aria-hidden className="text-blue size-3.5 shrink-0" />
-                <dt className="text-label-secondary text-footnote">Atlas</dt>
-                <dd className="text-label text-caption truncate font-medium">
-                  <Link
-                    href={realm ? `/maps?realm=${encodeURIComponent(realm.slug)}` : "/maps"}
-                    className={cn("relative hover:underline", hitSlop)}
-                  >
-                    Interactive map
+            {realm?.description && (
+              <p className="text-footnote text-label-secondary line-clamp-2">{realm.description}</p>
+            )}
+
+            <div className="rounded-row border-separator flex min-h-0 flex-1 flex-col overflow-hidden border">
+              <div className="divide-separator grid grid-cols-3 divide-x p-2">
+                {realmHeadline.map(({ href, icon: Icon, tone, label, value }) => (
+                  <Link key={label} href={href} className={SNAPSHOT_CELL}>
+                    <Icon
+                      aria-hidden
+                      className={cn(tone, "hidden size-4 shrink-0 @md:block", ICON_TINT)}
+                    />
+                    <span className="min-w-0">
+                      <span className="text-label-secondary text-caption block truncate">
+                        {label}
+                      </span>
+                      <span className="text-label text-caption sm:text-headline block truncate tabular-nums group-hover:underline">
+                        {value}
+                      </span>
+                    </span>
                   </Link>
-                </dd>
+                ))}
               </div>
-              <div className="flex min-w-0 items-center justify-center gap-1.5 px-2">
-                <Globe aria-hidden className="text-indigo size-3.5 shrink-0" />
-                <dt className="text-label-secondary text-footnote">Directory</dt>
-                <dd className="text-tint-ink text-caption truncate font-medium tabular-nums">
-                  <Link
-                    href={
-                      realm ? `/countries?realm=${encodeURIComponent(realm.slug)}` : "/countries"
-                    }
-                    className={cn("relative hover:underline", hitSlop)}
-                  >
-                    {realm ? `All ${realm.nationCount.toLocaleString()} nations` : "All nations"}
-                  </Link>
-                </dd>
+
+              <div className="border-separator flex flex-1 flex-col justify-center border-t p-2">
+                {isLoading ? (
+                  <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4 @4xl:grid-cols-2">
+                    {[0, 1, 2, 3].map((idx) => (
+                      <Skeleton key={idx} className="rounded-control h-12" />
+                    ))}
+                  </div>
+                ) : topNations.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4 @4xl:grid-cols-2">
+                    {topNations.map((nation) => (
+                      <CountryLink
+                        key={nation.id}
+                        country={{ id: nation.id, slug: nation.slug, name: nation.name }}
+                        className="bg-fill-4 hover:bg-fill-3 rounded-control facet-press focus-visible:outline-tint group duration-fast flex items-center gap-2 p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                        title={`${nation.name} (${nation.economicTier})`}
+                      >
+                        {nation.flagUrl ? (
+                          <img
+                            src={assetUrl(nation.flagUrl) ?? undefined}
+                            alt=""
+                            width={24}
+                            height={16}
+                            className="rounded-control-sm h-4 w-6 shrink-0 object-cover"
+                          />
+                        ) : (
+                          <span className="bg-fill-3 rounded-control-sm inline-flex h-4 w-6 shrink-0 items-center justify-center">
+                            <TriangleFlag aria-hidden className="text-tint size-3" />
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="text-label text-caption block truncate font-medium group-hover:underline">
+                            {nation.name}
+                          </span>
+                          <span className="text-label-secondary text-caption block truncate tabular-nums">
+                            {formatCurrency(nation.currentTotalGdp)}
+                            <span className="hidden @md:inline">{` · ${nation.economicTier}`}</span>
+                          </span>
+                        </span>
+                      </CountryLink>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 px-2 py-3">
+                    <span className="text-footnote text-label-secondary">
+                      {realm ? `No nations in ${realm.name} yet.` : "Select a realm to explore."}
+                    </span>
+                    {realm && (
+                      <Link
+                        href={`/r/${encodeURIComponent(realm.slug)}/nations`}
+                        className="text-footnote text-tint-ink font-medium hover:underline"
+                      >
+                        Found a nation
+                      </Link>
+                    )}
+                  </div>
+                )}
               </div>
-            </dl>
-          </div>
-        </FacetMaterial>
+            </div>
+          </FacetMaterial>
+        </div>
       </div>
     </Card>
   );

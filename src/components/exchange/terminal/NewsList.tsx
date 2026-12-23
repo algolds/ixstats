@@ -85,7 +85,7 @@ export function NewsList({
                   {item.headline}
                 </span>
                 {item.body && emphasis === "headline" && (
-                  <span className="text-footnote text-label-secondary mt-1 line-clamp-2 block">
+                  <span className="text-footnote text-label-secondary mt-1 line-clamp-2">
                     {item.body}
                   </span>
                 )}

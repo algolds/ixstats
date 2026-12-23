@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 import { cn } from "~/lib/utils";
 import { Badge } from "~/components/ui/badge";
+import { Card } from "~/components/ui/card";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "~/components/ui/context-menu";
 import {
   DropdownMenu,
@@ -44,6 +45,9 @@ import {
   accountTypeColor,
 } from "./ThinkpagesPostUtils";
 import type { PostState, PostViewContext } from "./postViewTypes";
+
+/** The feed's own surface: a Lens on the front page, a pane elsewhere, a well for nested replies. */
+const MotionCard = motion.create(Card);
 
 interface StandardPostViewProps {
   post: any;
@@ -203,12 +207,13 @@ export function StandardPostView({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={!hasMoreActions}>
-        <motion.div
+        <MotionCard
+          padding="none"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={springGentle}
           className={cn(
-            "group border-separator bg-surface rounded-card shadow-card relative overflow-hidden border",
+            "group relative overflow-hidden",
             compact ? "p-3" : "p-4",
             post.pinned && "border-yellow/40"
           )}
@@ -216,7 +221,7 @@ export function StandardPostView({
           <PostContextBanners post={post} blurbMeta={state.blurbMeta} />
 
           <div className="flex gap-3">
-            <button onClick={() => onAccountClick?.(account?.id)} className="shrink-0">
+            <button onClick={() => onAccountClick?.(account?.id)} className="shrink-0 self-start">
               <AccountAvatar
                 account={account}
                 className={compact ? "size-8" : "size-10"}
@@ -344,7 +349,7 @@ export function StandardPostView({
               <PostModals post={post} state={state} onAccountClick={onAccountClick} />
             </div>
           </div>
-        </motion.div>
+        </MotionCard>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">
         <PostMoreItems post={post} state={state} canInteract={canInteract} />

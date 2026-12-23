@@ -84,16 +84,20 @@ export function PlatformTopBar({ facts }: { facts: FrontPageFacts | undefined })
   return (
     <div className="border-separator border-b text-center">
       <div className="relative overflow-hidden px-4 py-8 md:py-10">
-        <div aria-hidden className="pointer-events-none absolute inset-0 print:hidden">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 [--monogram-strength:20%] print:hidden"
+        >
           {MONOGRAM_LAYERS.map((layer) => (
             <MonogramLayer key={layer.app} {...layer} px={px} py={py} className="-inset-6" />
           ))}
         </div>
+        {/* Clear glass: the default 40% frost over a faint pattern on a same-coloured pane reads solid. */}
         <MotionFacetMaterial
           layer="lens"
           aria-hidden
           style={mercury.lensStyle}
-          className="pointer-events-none absolute inset-x-3 inset-y-4 mx-auto max-w-[640px] rounded-[32px] md:inset-y-5 print:hidden"
+          className="pointer-events-none absolute inset-x-3 inset-y-4 mx-auto max-w-[640px] rounded-[32px] [--lens-frost:8%] md:inset-y-5 print:hidden"
         />
         <motion.div
           style={mercury.contentStyle}
@@ -141,16 +145,18 @@ export function PlatformTopBar({ facts }: { facts: FrontPageFacts | undefined })
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <Button size="lg" className="rounded-full" asChild>
+              <Link href="/builder">
+                <span>Create a country</span>
+                <NavArrowRight aria-hidden />
+              </Link>
+            </Button>
             {/* ponytail: Clerk's sign-in-or-up flow; the email decides which, so one button covers both */}
             <SignInButton mode="modal" withSignUp>
-              <Button size="lg" className="rounded-full">
-                <span>Sign in</span>
-                <NavArrowRight aria-hidden />
+              <Button variant="secondary" size="lg" className="rounded-full">
+                Sign in
               </Button>
             </SignInButton>
-            <Button variant="secondary" size="lg" className="rounded-full" asChild>
-              <Link href="/realms">Explore realms</Link>
-            </Button>
           </div>
         </motion.div>
       </div>

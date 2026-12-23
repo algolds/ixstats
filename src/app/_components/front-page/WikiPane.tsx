@@ -7,13 +7,8 @@ import { NavArrowRight, Search, Shuffle } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { HelpIcon } from "~/components/ui/help-icon";
 import { WikiOSLogomark } from "~/components/wiki-os/shared/WikiOSLogomark";
-import { timeAgo } from "~/lib/format/compact";
 import { api } from "~/trpc/react";
 import { Pane, PaneBody } from "./Pane";
-
-const EDITS_SHOWN = 4;
-
-const articlePath = (title: string) => `/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
 
 function readAuthorName(
   field:
@@ -29,7 +24,7 @@ function readAuthorName(
  * - WikiOS logomark + help tooltip
  * - Inline encyclopedia search bar + Random article jump
  * - The featured article (the daily almanac only when there is none)
- * - Recent article edits stream
+ * Recent edits are in the activity feed beside it.
  */
 export function WikiPane() {
   const router = useRouter();
@@ -79,11 +74,6 @@ export function WikiPane() {
       ? `Edited by ${lastEditorName}`
       : activeSpotlight?.kicker;
 
-  // Several edits to one article read as a repeat; keep its newest.
-  const edits = (query.data?.recentChanges ?? [])
-    .filter((edit, i, all) => all.findIndex((other) => other.title === edit.title) === i)
-    .slice(0, EDITS_SHOWN);
-
   const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = searchQuery.trim();
@@ -116,7 +106,7 @@ export function WikiPane() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search encyclopedia..."
+            placeholder="Search encyclopedia…"
             aria-label="Search encyclopedia"
             className="bg-surface-secondary border-separator text-footnote text-label placeholder:text-label-tertiary focus-visible:outline-tint rounded-control h-8 w-full border pr-2.5 pl-8 focus-visible:outline-2"
           />
@@ -138,7 +128,7 @@ export function WikiPane() {
       <PaneBody
         query={query}
         what="the wiki"
-        empty={!activeSpotlight && edits.length === 0 ? "Nothing on the wiki yet." : null}
+        empty={!activeSpotlight ? "Nothing on the wiki yet." : null}
       >
         {activeSpotlight && (
           <div className="border-separator rounded-row border p-3">
@@ -157,7 +147,7 @@ export function WikiPane() {
               <span className="text-headline text-label block group-hover:underline">
                 {activeSpotlight.title}
               </span>
-              <span className="text-callout text-label-secondary mt-1 line-clamp-4 block">
+              <span className="text-callout text-label-secondary mt-1 line-clamp-4">
                 {activeSpotlight.excerpt}
               </span>
               <span className="border-separator mt-2.5 flex items-center justify-between gap-2 border-t pt-2">
@@ -171,22 +161,6 @@ export function WikiPane() {
               </span>
             </Link>
           </div>
-        )}
-
-        {edits.length > 0 && (
-          <ul data-content="feed" className={activeSpotlight ? "mt-2 [&>li]:py-2" : "[&>li]:py-2"}>
-            {edits.map((edit) => (
-              <li key={`${edit.title}-${edit.timestamp}`} className="text-callout">
-                <Link
-                  href={articlePath(edit.title)}
-                  className="text-label font-medium hover:underline"
-                >
-                  {edit.title}
-                </Link>
-                <span className="text-label-secondary tabular-nums">{` · ${edit.user} · ${timeAgo(edit.timestamp)}`}</span>
-              </li>
-            ))}
-          </ul>
         )}
       </PaneBody>
     </Pane>

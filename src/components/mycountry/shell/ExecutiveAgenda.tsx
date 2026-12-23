@@ -322,7 +322,7 @@ function AgendaRow({
                     />
                   ) : null}
                 </span>
-                <span className="text-footnote line-clamp-1 block">
+                <span className="text-footnote line-clamp-1">
                   <span className={cn("font-medium", STATUS_TEXT[item.tone])}>
                     {item.statusLabel}
                   </span>

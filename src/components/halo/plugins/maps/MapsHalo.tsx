@@ -197,6 +197,7 @@ export function MapsHalo({ realm, onSearchResult, ...rest }: MapsHaloProps) {
     priority: 5,
     commands: mapCommands(rest),
     search,
+    searchPlaceholder: "Search places or coordinates…",
     // The map's view settings live in Halo's Settings (the map toolbar has no settings button).
     settings: {
       title: "Map",
