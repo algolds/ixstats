@@ -5,6 +5,11 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
+import {
+  countriesWithWriteAccess,
+  getRoleName,
+  isPrivilegedCountryWriter,
+} from "~/server/shared/country-authorization";
 import { adminAuditTrail } from "~/server/shared/admin-audit";
 import { assertRealmsMatch } from "~/server/shared/same-realm-guard";
 
@@ -97,6 +102,21 @@ export const diplomaticScenariosScenariosRouter = createTRPCRouter({
         if (input.countryId) {
           where.AND.push({
             OR: [{ country1Id: input.countryId }, { country2Id: input.countryId }],
+          });
+        }
+
+        // An open or lapsed scenario is its two nations' business; everyone else sees only how one ended.
+        if (!isPrivilegedCountryWriter(ctx.auth?.userId, getRoleName(ctx.user))) {
+          const own = [
+            ...(await countriesWithWriteAccess(ctx, [
+              ctx.user?.countryId,
+              input.countryId,
+              input.country1Id,
+              input.country2Id,
+            ])),
+          ];
+          where.AND.push({
+            OR: [{ status: "completed" }, { country1Id: { in: own } }, { country2Id: { in: own } }],
           });
         }
 

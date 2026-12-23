@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import { assertCountryWriteAccess } from "~/server/shared/country-authorization";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 
@@ -70,9 +71,9 @@ export const cardImagesRouter = createTRPCRouter({
       z.object({
         countryId: z.string(),
         cardType: cardImageTypeSchema,
-        imageUrl: z.string().url(),
+        imageUrl: imageUrlSchema,
         isCustom: z.boolean().default(false),
-        presetKey: z.string().optional(),
+        presetKey: z.string().max(200).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

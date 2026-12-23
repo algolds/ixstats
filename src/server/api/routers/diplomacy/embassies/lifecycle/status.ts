@@ -20,7 +20,7 @@ export const diplomaticEmbassiesLifecycleStatusRouter = createTRPCRouter({
     .input(
       z.object({
         embassyId: z.string(),
-        reason: z.string().optional(),
+        reason: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

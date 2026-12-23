@@ -145,8 +145,6 @@ export function useExchangeActions(
       type: wizardData.type as ExchangeType,
       description: wizardData.description,
       hostCountryId: primaryCountry.id,
-      hostCountryName: primaryCountry.name,
-      hostCountryFlag: primaryCountry.flagUrl,
       startDate: wizardData.startDate,
       endDate: wizardData.endDate,
       narrative: wizardData.narrative,
@@ -161,8 +159,6 @@ export function useExchangeActions(
     joinExchangeMutation.mutate({
       exchangeId,
       countryId: primaryCountry.id,
-      countryName: primaryCountry.name,
-      flagUrl: primaryCountry.flagUrl,
       role,
     });
 

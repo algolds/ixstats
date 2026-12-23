@@ -13,10 +13,7 @@ import { invalidateCache } from "~/lib/cache";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 import { TRPCError } from "@trpc/server";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
-import {
-  isDraftRealm,
-  resolveSourceRealmIdForDraft,
-} from "~/server/modules/maps/map-draft-guard";
+import { isDraftRealm, resolveSourceRealmIdForDraft } from "~/server/modules/maps/map-draft-guard";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
 import { normalizeFeatureWikiUpdate } from "~/lib/maps/wiki-link-fields";
@@ -317,7 +314,13 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
    * own realm (audited for site admins).
    */
   createCountryFromShape: rateLimitedMutationProcedure
-    .input(z.object({ featureId: z.string(), name: z.string().min(1), ...realmScopeInput.shape }))
+    .input(
+      z.object({
+        featureId: z.string(),
+        name: z.string().max(200).min(1),
+        ...realmScopeInput.shape,
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       const realmId = await editableMapRealmId(ctx, input.realm);
       if (await isDraftRealm(ctx.db, realmId)) {

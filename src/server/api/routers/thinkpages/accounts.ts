@@ -53,7 +53,7 @@ const thinkpagesAccountBaseSchema = z.object({
   postingFrequency: z.enum(["active", "moderate", "low"]).default("moderate"),
   politicalLean: z.enum(["left", "center", "right"]).default("center"),
   personality: z.enum(["serious", "casual", "satirical"]).default("casual"),
-  profileImageUrl: z.string().optional().nullable(),
+  profileImageUrl: imageUrlSchema.or(z.literal("")).optional().nullable(),
   isActive: z.boolean().default(true),
 });
 

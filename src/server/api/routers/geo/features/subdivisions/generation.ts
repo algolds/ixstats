@@ -109,7 +109,7 @@ export const geoFeaturesSubdivisionsGenerationRouter = createTRPCRouter({
         countryId: z.string(),
         count: z.number().int().min(2).max(200),
         seed: z.number().optional(),
-        names: z.array(z.string()).optional(),
+        names: z.array(z.string().max(200)).max(500).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

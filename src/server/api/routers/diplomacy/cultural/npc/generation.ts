@@ -41,7 +41,7 @@ export const diplomaticCulturalNpcGenerationRouter = createTRPCRouter({
     .input(
       z.object({
         targetCountryId: z.string(),
-        preferredScenarioType: z.string().optional(),
+        preferredScenarioType: z.string().max(200).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

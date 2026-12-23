@@ -97,7 +97,7 @@ describe("getCountryGeoProfile", () => {
             : { id: DEFAULT_REALM_ID, settings: {} }
         ),
       },
-      country: { findUnique: jest.fn(async () => row) },
+      country: { findUnique: jest.fn(async () => row), findMany: jest.fn(async () => []) },
       mapLayer: {
         findMany: jest.fn(async (_args: { where: { layerType: string; realmId: string } }) => [
           {

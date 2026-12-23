@@ -193,7 +193,7 @@ describe("cultural exchanges", () => {
         id: "ending",
         status: "active",
         startDate: new Date(now.getTime() - 9 * day),
-        endDate: new Date(now.getTime() - day),
+        endDate: new Date(now.getTime() - day), // its last day is over
         counts: [2, 0, 0],
       },
       {
@@ -224,7 +224,7 @@ describe("cultural exchanges", () => {
         updateMany,
       },
     };
-    expect(await advanceCulturalExchanges(db as never, now)).toEqual({
+    expect(await advanceCulturalExchanges(db as never, async () => now)).toEqual({
       exchangesActivated: 1,
       exchangesCompleted: 1,
     });
@@ -263,7 +263,6 @@ describe("cultural exchanges", () => {
     ).joinCulturalExchange({
       exchangeId: "ex1",
       countryId: CALLER_COUNTRY,
-      countryName: "Testland",
     });
 
   it("can be joined only while running, public, not hosted by the joiner, not joined yet and not full", async () => {
@@ -380,6 +379,14 @@ describe("diplomatic scenarios", () => {
         ],
       },
       { OR: [{ country1Id: CALLER_COUNTRY }, { country2Id: CALLER_COUNTRY }] },
+      // Everyone but its two nations sees only how a scenario ended
+      {
+        OR: [
+          { status: "completed" },
+          { country1Id: { in: [CALLER_COUNTRY] } },
+          { country2Id: { in: [CALLER_COUNTRY] } },
+        ],
+      },
     ]);
   });
 

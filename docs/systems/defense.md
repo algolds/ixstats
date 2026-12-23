@@ -64,6 +64,10 @@ graph TD
 4. **Equipment Management**: Assets are added from the equipment catalog via `EquipmentBrowser`, which lists the active `MilitaryEquipmentCatalog` rows edited at `/admin/military-equipment` (`militaryEquipment.getPlayerCatalog`).
 5. **Conflicts & Crises**: PvP conflict proposals notify the defender and publish news. An accepted PvP conflict runs for its rules' `maxDuration` (default 14 IxTime days); after that either side resolves it with `security.concludePvPConflict`, which uses the same strength calculation as a PvNPC strike (`src/lib/military/conflict-outcome.ts`). Defense actions are not yet routed through `CountryEventSpine`.
 
+### Who sees the record
+
+Outsiders see bands instead of exact strengths, and conflicts without casualties and costs. A planned operation shows only to its owner, and a PvP challenge that was not accepted only to its two nations. With `Country.hideStratcommIntel` set (admin country panel), outsiders get empty lists of branches, operations and conflicts, and FORBIDDEN from the assessment, border, policy and overview reads (`src/server/shared/profile-visibility.ts`).
+
 ---
 
 ## Force structure and combat strength

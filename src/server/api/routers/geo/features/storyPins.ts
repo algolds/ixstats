@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import {
   createTRPCRouter,
   cachedPublicProcedure,
@@ -52,9 +53,9 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
         eraLabel: z.string().max(100).optional(),
         wikiPageTitle: z.string().max(200).optional(),
         wikiSource: wikiSourceSchema.nullish(),
-        photos: z.array(z.string().url()).max(10).optional(),
-        thumbnailUrl: z.string().url().optional(),
-        icon: z.string().optional(),
+        photos: z.array(imageUrlSchema).max(10).optional(),
+        thumbnailUrl: imageUrlSchema.optional(),
+        icon: z.string().max(200).optional(),
         storylineId: z.string().optional(),
         storylineOrder: z.number().int().optional(),
       })
@@ -78,7 +79,13 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
       const { realmId } = await nationLogContext(ctx.db, input.countryId);
       const { result: pin } = await withMapChange(
         ctx.db,
-        { realmId, userId, countryId: input.countryId, kind: "pin", summary: `Added story pin ${input.title}` },
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "pin",
+          summary: `Added story pin ${input.title}`,
+        },
         [],
         async () => {
           const created = await ctx.db.storyPin.create({
@@ -163,9 +170,9 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
         eraLabel: z.string().max(100).nullable().optional(),
         wikiPageTitle: z.string().max(200).nullable().optional(),
         wikiSource: wikiSourceSchema.nullish(),
-        photos: z.array(z.string().url()).max(10).optional(),
-        thumbnailUrl: z.string().url().nullable().optional(),
-        icon: z.string().nullable().optional(),
+        photos: z.array(imageUrlSchema).max(10).optional(),
+        thumbnailUrl: imageUrlSchema.nullable().optional(),
+        icon: z.string().max(200).nullable().optional(),
         storylineId: z.string().nullable().optional(),
         storylineOrder: z.number().int().nullable().optional(),
       })
@@ -254,7 +261,13 @@ export const geoFeaturesStoryPinsRouter = createTRPCRouter({
       const { realmId } = await nationLogContext(ctx.db, input.countryId);
       await withMapChange(
         ctx.db,
-        { realmId, userId, countryId: input.countryId, kind: "pin", summary: `Deleted story pin ${existing.title}` },
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "pin",
+          summary: `Deleted story pin ${existing.title}`,
+        },
         [{ table: "StoryPin", id: input.pinId }],
         async () => ({ result: await ctx.db.storyPin.delete({ where: { id: input.pinId } }) })
       );

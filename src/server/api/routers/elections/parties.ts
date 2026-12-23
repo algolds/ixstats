@@ -42,9 +42,12 @@ export const electionsPartiesRouter = createTRPCRouter({
           "right",
           "far_right",
         ]),
-        color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+        color: z
+          .string()
+          .max(64)
+          .regex(/^#[0-9a-fA-F]{6}$/),
         leaderName: z.string().max(100).optional(),
-        platform: z.string().optional(),
+        platform: z.string().max(5_000).optional(),
         baseSupport: z.number().min(0).max(100).default(25),
       })
     )
@@ -97,10 +100,11 @@ export const electionsPartiesRouter = createTRPCRouter({
           .optional(),
         color: z
           .string()
+          .max(64)
           .regex(/^#[0-9a-fA-F]{6}$/)
           .optional(),
         leaderName: z.string().max(100).optional(),
-        platform: z.string().optional(),
+        platform: z.string().max(5_000).optional(),
         baseSupport: z.number().min(0).max(100).optional(),
         // currentSupport is not settable: drift and election results move it
         isActive: z.boolean().optional(),

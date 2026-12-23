@@ -65,6 +65,7 @@ export function createDiplomacyFakeDb(seed: Partial<DiplomacyFakeState> = {}) {
     Object.entries(where ?? {}).every(([k, cond]: [string, any]) => {
       if (k === "OR") return (cond as any[]).some((w) => matches(row, w));
       if (k === "AND") return (cond as any[]).every((w) => matches(row, w));
+      if (k === "realm") return false; // every nation here is in a published realm
       if (k === "alliance" && cond?.members?.some) {
         const members = state.allianceMembers.filter((m) => m.allianceId === row.allianceId);
         return members.some((m) => matches(m, cond.members.some));
@@ -164,6 +165,7 @@ export function createDiplomacyFakeDb(seed: Partial<DiplomacyFakeState> = {}) {
       }),
     },
     country: {
+      findFirst: jest.fn().mockResolvedValue(null), // no nation is hidden by an admin
       findUnique: jest.fn(async ({ where }: any) => {
         const c = countryById(where.id);
         return c

@@ -15,7 +15,7 @@ export const diplomaticCulturalCompatibilityImpactRouter = createTRPCRouter({
     .input(
       z.object({
         exchangeId: z.string(),
-        responseChoice: z.string(),
+        responseChoice: z.string().max(1_000),
         participantSatisfaction: z.number().min(0).max(100),
         publicPerception: z.number().min(0).max(100),
       })

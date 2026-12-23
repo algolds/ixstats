@@ -3,6 +3,7 @@
  * Authentication, authorization, rate limiting, logging, caching, and validation.
  */
 
+import { z } from "zod";
 import { withIiwikiFeature, type IiwikiFeature } from "~/lib/wiki-os/iiwiki-switch";
 import { runInMapChangeGroup } from "~/server/modules/maps/map-change-group";
 import { t } from "./init";
@@ -12,7 +13,11 @@ import { isSystemOwner } from "~/lib/auth";
 import { hasPremiumTier, isBetaTesterRole } from "~/lib/auth/premium";
 import { isAdminRole } from "~/lib/auth/admin-rule";
 import type { Country, PrismaClient } from "@prisma/client";
-import { getRoleName, isPrivilegedCountryWriter } from "~/server/shared/country-authorization";
+import {
+  getRoleName,
+  hasCountryWriteAccess,
+  isPrivilegedCountryWriter,
+} from "~/server/shared/country-authorization";
 import { realmMapAccess } from "~/server/modules/realms/realms.map-access";
 import type { RealmActor } from "~/server/modules/realms/realms.access";
 import { touchLastSeen } from "./last-seen";
@@ -26,7 +31,8 @@ import {
   SecurityError,
 } from "~/lib/app-error";
 import { createCacheMiddlewareFactory, cacheConfigs, cacheRealmKey } from "~/lib/cache";
-import { ALL_REALMS, realmScopeInput } from "~/lib/realms/realm-ids";
+import { ALL_REALMS, realmScopeInput, UNPUBLISHED_REALM_STATUSES } from "~/lib/realms/realm-ids";
+import { assertCountryRealmReadable } from "./realm-scope";
 
 const VERBOSE = process.env.TRPC_VERBOSE === "true";
 
@@ -462,6 +468,34 @@ export const playAsMoneyMiddleware = t.middleware(({ ctx, next, path, type }) =>
     throw new ForbiddenError(
       "Money and card actions are disabled while playing as another user. Exit play-as mode first."
     );
+  }
+  return next();
+});
+
+/** The countries a read names in its input: `countryId`, `countryIds`, or both. */
+const namedCountriesInput = z.object({
+  countryId: z.string().optional().catch(undefined),
+  countryIds: z.array(z.string()).optional().catch(undefined),
+});
+
+/**
+ * A read that names a country of an unpublished realm is NOT_FOUND, except for the realm's staff, a map-draft
+ * preview link and the country's own owner. It runs before the shared caches, so they never answer for it.
+ */
+export const readableCountryMiddleware = t.middleware(async ({ ctx, next, type, getRawInput }) => {
+  if (type !== "query") return next();
+  const named = namedCountriesInput.safeParse(await getRawInput());
+  if (!named.success) return next();
+  const ids = [named.data.countryId, ...(named.data.countryIds ?? [])].filter(
+    (id): id is string => !!id && id !== ctx.user?.countryId
+  );
+  if (ids.length === 0) return next();
+  const unpublished = await ctx.db.country.findMany({
+    where: { id: { in: ids }, realm: { status: { in: [...UNPUBLISHED_REALM_STATUSES] } } },
+    select: { id: true },
+  });
+  for (const { id } of unpublished) {
+    if (!(await hasCountryWriteAccess(ctx, id))) await assertCountryRealmReadable(ctx, id);
   }
   return next();
 });

@@ -71,7 +71,7 @@ export const nsImportVerificationRouter = createTRPCRouter({
     .input(
       z.object({
         verificationId: z.string(),
-        checksum: z.string().min(1),
+        checksum: z.string().max(500).min(1),
       })
     )
     .mutation(async ({ ctx, input }) => {

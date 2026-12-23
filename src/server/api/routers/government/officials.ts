@@ -20,12 +20,12 @@ export const governmentOfficialsRouter = createTRPCRouter({
         departmentId: z.string().optional(),
         name: z.string().min(1).max(100),
         title: z.string().min(1).max(100),
-        role: z.string(),
+        role: z.string().max(200),
         appointedDate: z.date(),
         termEndDate: z.date().optional(),
-        bio: z.string().optional(),
-        email: z.string().optional(),
-        phone: z.string().optional(),
+        bio: z.string().max(5_000).optional(),
+        email: z.string().max(200).optional(),
+        phone: z.string().max(200).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -86,7 +86,7 @@ export const governmentOfficialsRouter = createTRPCRouter({
     .input(
       z.object({
         id: z.string(),
-        reason: z.string().optional(),
+        reason: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

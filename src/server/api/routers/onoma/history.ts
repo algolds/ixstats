@@ -18,9 +18,9 @@ export const onomaHistoryRouter = createTRPCRouter({
       z.object({
         sessionId: z.string(),
         names: z.array(z.string()).max(1000),
-        category: z.string().min(1),
-        culturalProfile: z.string().nullable().optional(),
-        trainingMode: z.string().min(1),
+        category: z.string().max(200).min(1),
+        culturalProfile: z.string().max(200).nullable().optional(),
+        trainingMode: z.string().max(200).min(1),
         parameters: z.record(z.string(), z.unknown()),
         count: z.number().min(1),
       })
@@ -127,8 +127,8 @@ export const onomaHistoryRouter = createTRPCRouter({
     .input(
       z.object({
         eventId: z.string(),
-        name: z.string(),
-        note: z.string().optional(),
+        name: z.string().max(200),
+        note: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

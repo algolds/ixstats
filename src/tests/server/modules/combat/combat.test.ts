@@ -87,6 +87,20 @@ describe("a PvNPC strike", () => {
     expect(effects.every((e) => (e.value as number) < 0)).toBe(true);
   });
 
+  it("writes and applies nothing when the recheck in its transaction refuses", async () => {
+    await expect(
+      commitStrike(asDb(), {
+        attackerId: "player",
+        defenderId: "npc",
+        recheck: async () => {
+          throw new Error("on cooldown");
+        },
+      })
+    ).rejects.toThrow("on cooldown");
+    expect(db.militaryConflict.rows).toHaveLength(0);
+    expect(db.storytellerEffect.rows).toHaveLength(0);
+  });
+
   it("makes the struck NPC stand to, so the next strike cannot surprise it", async () => {
     await commitStrike(asDb(), { attackerId: "player", defenderId: "npc" });
     expect(db.defensePolicy.rows.find((p) => p.countryId === "npc")).toMatchObject({ alertLevel: "high" });

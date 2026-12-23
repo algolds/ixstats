@@ -378,6 +378,10 @@ dimensions and file name, checked the same way, and refuses (`CONFLICT`) a file 
   participants stay as the board's last open left them.
 - The `/dashboard` feed and trending are not realm-scoped. The realm feed is shown only on `/realms` and the board.
 
+- A tRPC query that names a nation (`countryId` or `countryIds`) of an unpublished realm is NOT_FOUND for everyone but
+  the realm's staff, a map-draft preview link and the nation's owner (`readableCountryMiddleware`,
+  `src/server/api/trpc/middleware.ts`). Reads by another record's id (a route, an election, a directive) do not check it.
+
 ## 6. Map and transport isolation
 
 - Transport routes and hubs take their owning country's `realmId` when created (AT-1). Rows created before this

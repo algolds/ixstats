@@ -14,6 +14,8 @@ import {
 } from "~/lib/diplomacy/proposal-lifecycle";
 import { notifyCountryOwners } from "./notify";
 import { openForeignPolicyAction } from "./foreignPolicy";
+import { countriesWithWriteAccess } from "~/server/shared/country-authorization";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 import { assertSameRealm } from "~/server/shared/same-realm-guard";
 import { allianceInviteProcedures } from "./alliance-invite-procedures";
 import {
@@ -116,6 +118,7 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
   getAlliances: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideDiplomaticOps")) return [];
       const memberships = await ctx.db.allianceMember.findMany({
         where: { countryId: input.countryId, isActive: true },
         include: {
@@ -190,12 +193,23 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         0
       );
 
+      // Proposals and their votes are the members' business; everyone else sees what was carried
+      const played = await countriesWithWriteAccess(
+        ctx,
+        alliance.members.map((m) => m.countryId)
+      );
+      const actions =
+        played.size > 0
+          ? alliance.actions
+          : alliance.actions.filter((a) => a.status === "approved" || a.status === "active");
+
       return {
         ...alliance,
+        actions,
         calculatedTotalGdp: totalGdp,
         calculatedTotalPopulation: totalPop,
-        pendingActions: alliance.actions.filter((a) => a.status === "proposed").length,
-        activeActions: alliance.actions.filter((a) => a.status === "active").length,
+        pendingActions: actions.filter((a) => a.status === "proposed").length,
+        activeActions: actions.filter((a) => a.status === "active").length,
       };
     }),
 
@@ -205,9 +219,9 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         name: z.string().min(2, "Alliance name must be at least 2 characters long").max(100),
         shortName: z.string().max(10).optional(),
         type: z.enum(["military", "economic", "political", "regional"]),
-        description: z.string().optional(),
-        charter: z.string().optional(),
-        color: z.string().optional().default("#6366f1"),
+        description: z.string().max(5_000).optional(),
+        charter: z.string().max(5_000).optional(),
+        color: z.string().max(64).optional().default("#6366f1"),
         visibility: z.enum(["public", "private", "secret"]).optional().default("public"),
         joinPolicy: z.enum(["open", "invite", "application"]).optional().default("invite"),
       })
@@ -455,8 +469,8 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
           "joint_statement",
         ]),
         targetId: z.string().optional(),
-        title: z.string().min(2),
-        description: z.string().optional(),
+        title: z.string().max(200).min(2),
+        description: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -514,7 +528,7 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
       z.object({
         actionId: z.string(),
         vote: z.enum(["for", "against", "abstain"]),
-        comment: z.string().optional(),
+        comment: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

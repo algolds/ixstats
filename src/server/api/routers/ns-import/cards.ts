@@ -49,8 +49,8 @@ export const nsImportCardsRouter = createTRPCRouter({
     .input(
       z.object({
         cardId: z.string(),
-        nationName: z.string().min(1),
-        checksum: z.string().min(1),
+        nationName: z.string().max(200).min(1),
+        checksum: z.string().max(500).min(1),
         reason: z.string().max(500).optional(),
       })
     )

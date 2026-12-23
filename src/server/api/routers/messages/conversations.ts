@@ -99,7 +99,7 @@ export const messagesConversationsRouter = createTRPCRouter({
           .min(1)
           .max(MAX_GROUP_PARTICIPANTS - 1),
         source: UserSourceSchema.optional().default("thinkshare"),
-        name: z.string().optional(),
+        name: z.string().max(200).optional(),
         conversationType: z.enum(["personal", "diplomatic", "official"]).optional(),
         diplomaticClassification: z
           .enum(["PUBLIC", "RESTRICTED", "CONFIDENTIAL", "SECRET", "TOP_SECRET"])

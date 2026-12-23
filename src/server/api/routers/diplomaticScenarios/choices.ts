@@ -40,7 +40,7 @@ export const diplomaticScenariosChoicesRouter = createTRPCRouter({
         scenarioId: z.string().cuid(),
         countryId: z.string().cuid(),
         choiceId: z.string(),
-        choiceLabel: z.string(),
+        choiceLabel: z.string().max(1_000),
       })
     )
     .mutation(async ({ ctx, input }) => {

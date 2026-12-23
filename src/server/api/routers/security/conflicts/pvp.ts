@@ -35,12 +35,12 @@ export const securityPvPConflictsRouter = createTRPCRouter({
     .input(
       z.object({
         defenderId: z.string(),
-        reason: z.string().optional(),
+        reason: z.string().max(5_000).optional(),
         pvpRules: z
           .object({
-            victoryConditions: z.string(),
+            victoryConditions: z.string().max(5_000),
             maxDuration: z.number(), // in-game days on the realm clock
-            stakes: z.string(),
+            stakes: z.string().max(5_000),
           })
           .optional(),
         /** Share of the challenger's theatre forces committed (hashed into the seed at acceptance). */

@@ -213,6 +213,7 @@ function makeDb({ ownerUserId = "owner_db" }: { ownerUserId?: string } = {}) {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>
         where.id === COUNTRY ? { id: COUNTRY, ownerUserId } : null
       ),
+      findMany: jest.fn(async () => []),
     },
     nationalIssue: {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>

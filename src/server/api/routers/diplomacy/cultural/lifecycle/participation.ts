@@ -18,7 +18,7 @@ export const diplomaticCulturalLifecycleParticipationRouter = createTRPCRouter({
       z.object({
         exchangeId: z.string(),
         vote: z.enum(["support", "oppose", "abstain"]),
-        comment: z.string().optional(),
+        comment: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -85,11 +85,11 @@ export const diplomaticCulturalLifecycleParticipationRouter = createTRPCRouter({
       z.object({
         exchangeId: z.string(),
         type: z.enum(["photo", "video", "document", "artwork", "recipe", "music"]),
-        title: z.string(),
-        description: z.string().optional(),
+        title: z.string().max(200),
+        description: z.string().max(5_000).optional(),
         thumbnailUrl: artifactUrl.optional(),
         fileUrl: artifactUrl,
-        contributor: z.string(),
+        contributor: z.string().max(200),
       })
     )
     .mutation(async ({ ctx, input }) => {

@@ -14,7 +14,11 @@ import {
   protectedProcedure,
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
-import { editableMapRealmId, realmScopeInput, requireMapPowerRealmId } from "~/server/api/trpc/realm-scope";
+import {
+  editableMapRealmId,
+  realmScopeInput,
+  requireMapPowerRealmId,
+} from "~/server/api/trpc/realm-scope";
 import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
 import { geoBuildingPolygonalSchema } from "~/server/shared/map-geojson-zod";
 import type { Polygonal } from "~/lib/maps/editor/building-geom";
@@ -52,7 +56,11 @@ export const geoEditorBuildingRouter = createTRPCRouter({
         ...realmScopeInput.shape,
         name: z.string().trim().min(1).max(100),
         geometry: polygonalSchema,
-        fillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+        fillColor: z
+          .string()
+          .max(64)
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .optional(),
         snapToleranceDeg: z.number().min(0).max(2).optional(),
         countryId: z.string().min(1).nullish(),
       })

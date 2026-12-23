@@ -3,6 +3,7 @@
  */
 
 import { z } from "zod";
+import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
 import {
   createTRPCRouter,
@@ -165,9 +166,9 @@ export const leaguesCrudRouter = createTRPCRouter({
     .input(
       z.object({
         name: z.string().min(1).max(200),
-        sportPreset: z.string().min(1),
+        sportPreset: z.string().max(200).min(1),
         teamCount: z.number().int().min(2).max(MAX_LEAGUE_TEAMS),
-        nationAffiliation: z.string().nullable().optional(),
+        nationAffiliation: z.string().max(200).nullable().optional(),
         settings: z.record(z.string(), z.unknown()),
         isCanonical: z.boolean().optional().default(false),
         /** The league's wiki article and source. */
@@ -370,9 +371,9 @@ export const leaguesCrudRouter = createTRPCRouter({
       z.object({
         id: z.string(),
         name: z.string().min(1).max(200).optional(),
-        status: z.string().optional(),
-        logo: z.string().nullable().optional(),
-        coverImage: z.string().nullable().optional(),
+        status: z.string().max(200).optional(),
+        logo: imageUrlSchema.or(z.literal("")).nullable().optional(),
+        coverImage: imageUrlSchema.or(z.literal("")).nullable().optional(),
         settings: z.record(z.string(), z.unknown()).optional(),
         tier: z.number().int().min(1).optional(),
         promotionCount: z.number().int().min(0).optional(),
@@ -403,9 +404,7 @@ export const leaguesCrudRouter = createTRPCRouter({
           wikiSlug !== undefined || wikiSource !== undefined
             ? {
                 ...(wikiSlug !== undefined ? { wikiSlug: nextWikiSlug } : {}),
-                wikiSource: nextWikiSlug
-                  ? (wikiSource ?? league.wikiSource ?? "ixwiki")
-                  : null,
+                wikiSource: nextWikiSlug ? (wikiSource ?? league.wikiSource ?? "ixwiki") : null,
               }
             : {};
 

@@ -36,7 +36,7 @@ export const thinkpagesPostsPostsModifyRouter = createTRPCRouter({
           .transform(stripDiscordMarker),
         // Left out, the stored warning stays; empty or null clears it.
         contentWarning: contentWarningInput,
-        hashtags: z.array(z.string()).optional(),
+        hashtags: z.array(z.string().max(200)).max(500).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

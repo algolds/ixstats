@@ -62,16 +62,16 @@ export const policiesCrudRouter = createTRPCRouter({
         countryId: z.string(),
         userId: z.string().optional(), // ignored: the author is always the caller
         name: z.string().min(1).max(200),
-        description: z.string(),
+        description: z.string().max(5_000),
         policyType: z.enum(["economic", "social", "diplomatic", "infrastructure", "governance"]),
-        category: z.string(),
+        category: z.string().max(200),
         effectiveDate: z.date().optional(),
         expiryDate: z.date().optional(),
-        targetMetrics: z.string().optional(),
+        targetMetrics: z.string().max(5_000).optional(),
         implementationCost: z.number().min(0).optional(),
         maintenanceCost: z.number().min(0).optional(),
         priority: z.enum(["critical", "high", "medium", "low"]).default("medium"),
-        decretalKey: z.string().optional(),
+        decretalKey: z.string().max(200).optional(),
         settings: z.record(z.string(), z.number()).optional(),
       })
     )

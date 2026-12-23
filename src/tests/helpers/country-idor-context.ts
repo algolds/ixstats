@@ -33,6 +33,8 @@ export function createIdorContext(
           id: where.id,
           name: "Testland",
         })),
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       ...db,
     },

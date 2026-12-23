@@ -15,6 +15,7 @@ jest.mock("~/lib/diplomacy/news-generator", () => ({
   generateDiplomaticNews: jest.fn(async () => null),
 }));
 
+import { advanceCulturalExchanges, hostNowFrom } from "~/lib/diplomacy/cultural-exchange-lifecycle";
 import { IxTime } from "~/lib/ixtime";
 import { diplomaticCulturalRouter } from "~/server/api/routers/diplomacy/cultural";
 import { createMemoryPrisma, type MemoryPrisma } from "~/tests/helpers/memory-prisma";
@@ -52,7 +53,6 @@ const create = (over: Record<string, string> = {}) =>
     type: "festival",
     description: "A festival",
     hostCountryId: "home",
-    hostCountryName: "Home",
     startDate: "2043-02-01",
     endDate: "2043-03-01",
     autoCreateMissions: false,
@@ -96,4 +96,25 @@ it("cancels once under concurrent cancels and refuses to edit a cancelled exchan
   await expect(
     caller.updateCulturalExchange({ exchangeId: id, title: "Renamed", description: "After" })
   ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});
+
+it("caps the open exchanges a nation hosts, even when created at once", async () => {
+  const results = await Promise.allSettled([1, 2, 3, 4, 5].map(() => create()));
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+  const [first] = await db.culturalExchange.findMany({ select: { id: true } });
+  await caller.cancelCulturalExchange({ exchangeId: first!.id });
+  await expect(create()).resolves.toMatchObject({ hostCountryName: "Home" });
+});
+
+it("runs on the host realm's calendar, and its last day is the end date", async () => {
+  const { id } = await create();
+  const at = async (day: string) => {
+    IxTime.setTimeOverride(Date.parse(day));
+    await advanceCulturalExchanges(db as never, hostNowFrom(db as never));
+    return (await db.culturalExchange.findUniqueOrThrow({ where: { id } })).status;
+  };
+  expect(await at("2043-01-31T12:00:00Z")).toBe("planning");
+  expect(await at("2043-02-01T00:00:00Z")).toBe("active");
+  expect(await at("2043-03-01T23:00:00Z")).toBe("active");
+  expect(await at("2043-03-02T00:00:00Z")).toBe("completed");
 });

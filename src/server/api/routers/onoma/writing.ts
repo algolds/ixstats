@@ -39,9 +39,9 @@ export const onomaWritingRouter = createTRPCRouter({
       z.object({
         id: z.string().optional(),
         languagePackId: z.string().optional(),
-        name: z.string().min(1),
-        scriptType: z.string().default("alphabet"),
-        direction: z.string().default("ltr"),
+        name: z.string().max(200).min(1),
+        scriptType: z.string().max(200).default("alphabet"),
+        direction: z.string().max(200).default("ltr"),
         glyphs: z.array(z.record(z.string(), z.unknown())).default([]),
         ligatures: z.array(z.record(z.string(), z.unknown())).default([]),
         baselineOffset: z.number().default(0),

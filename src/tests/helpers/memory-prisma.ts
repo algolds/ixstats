@@ -226,6 +226,13 @@ export class MemoryStore {
         },
       },
       {
+        match: /pg_advisory_xact_lock\(hashtext\(\?\)\)/,
+        run: ([key]) => {
+          this.log.push({ kind: "advisory", ns: 0, key: String(key) });
+          return 1;
+        },
+      },
+      {
         match: /FROM "my_vault" WHERE "userId" IN \(\?(?:,\s*\?)*\) ORDER BY "userId" FOR UPDATE/,
         run: (ids) => {
           const userIds = ids.map(String);

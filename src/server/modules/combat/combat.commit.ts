@@ -5,7 +5,7 @@
  * losses to both forces, writes the war damage and casualties as level effects, and makes a struck NPC stand to.
  */
 import { randomUUID } from "crypto";
-import type { MilitaryConflict, PrismaClient } from "@prisma/client";
+import type { MilitaryConflict, Prisma, PrismaClient } from "@prisma/client";
 import { createStorytellerEffects } from "~/lib/economy/storyteller-effects";
 import {
   STRIKE_DAYS,
@@ -53,7 +53,10 @@ export function sealOrders(battleId: string, orders: EngagementOrders, committed
 
 /** The result columns a battle row stores. */
 export function resultData(engagement: Engagement, result: EngagementResult, seed: string) {
-  const intensity = warIntensity(result.attacker.engaged + result.defender.engaged, engagement.defender.econ.population);
+  const intensity = warIntensity(
+    result.attacker.engaged + result.defender.engaged,
+    engagement.defender.econ.population
+  );
   return {
     initiatorCasualties: Math.round(result.attacker.casualties),
     defenderCasualties: Math.round(result.defender.casualties),
@@ -61,7 +64,11 @@ export function resultData(engagement: Engagement, result: EngagementResult, see
     outcomeBand: result.band,
     margin: result.margin,
     engagementDays: result.days,
-    inputSnapshot: JSON.stringify({ version: 1, setup: engagement.setup, seed } satisfies StoredEngagement),
+    inputSnapshot: JSON.stringify({
+      version: 1,
+      setup: engagement.setup,
+      seed,
+    } satisfies StoredEngagement),
   };
 }
 
@@ -89,8 +96,16 @@ export async function applyConsequences(
     db,
     engagementEffectDrafts({
       battleKey: input.battleKey,
-      attacker: { id: attacker.id, name: attacker.name, population: engagement.attacker.econ.population },
-      defender: { id: defender.id, name: defender.name, population: engagement.defender.econ.population },
+      attacker: {
+        id: attacker.id,
+        name: attacker.name,
+        population: engagement.attacker.econ.population,
+      },
+      defender: {
+        id: defender.id,
+        name: defender.name,
+        population: engagement.defender.econ.population,
+      },
       neighbourIds: neighbours.flatMap((n) => (n.countryId ? [n.countryId] : [])),
       result,
     })
@@ -101,35 +116,52 @@ export async function applyConsequences(
 /** A PvNPC strike: committed, resolved and applied at once. */
 export async function commitStrike(
   db: PrismaClient,
-  input: { attackerId: string; defenderId: string; commitment?: number; reason?: string }
+  input: {
+    attackerId: string;
+    defenderId: string;
+    commitment?: number;
+    reason?: string;
+    /** Runs in the transaction that writes the strike; a throw refuses it before anything is applied. */
+    recheck?: (tx: Prisma.TransactionClient) => Promise<void>;
+  }
 ) {
-  const orders = normaliseOrders({ mode: "strike", ...input, days: STRIKE_DAYS });
+  const { attackerId, defenderId, commitment } = input;
+  const orders = normaliseOrders({
+    mode: "strike",
+    attackerId,
+    defenderId,
+    commitment,
+    days: STRIKE_DAYS,
+  });
   const engagement = await buildEngagement(db, orders);
   const battleId = randomUUID();
   const seal = sealOrders(battleId, orders, engagement.attacker.nowClockMs);
   const result = resolveEngagement(engagement.setup, seal.seed);
   const now = new Date();
-  const conflict = await db.militaryConflict.create({
-    data: {
-      id: battleId,
-      type: "pvnpc",
-      initiatorId: input.attackerId,
-      defenderId: input.defenderId,
-      status: "resolved",
-      initiatorApproved: true,
-      defenderApproved: true,
-      reason: input.reason,
-      startDate: now,
-      startClockMs: seal.committedClockMs,
-      endDate: now,
-      winner: result.objectiveReached ? input.attackerId : input.defenderId,
-      ...seal,
-      ...resultData(engagement, result, seal.seed),
-    },
-    include: {
-      initiator: { select: { id: true, name: true } },
-      defender: { select: { id: true, name: true } },
-    },
+  const conflict = await db.$transaction(async (tx) => {
+    await input.recheck?.(tx);
+    return tx.militaryConflict.create({
+      data: {
+        id: battleId,
+        type: "pvnpc",
+        initiatorId: input.attackerId,
+        defenderId: input.defenderId,
+        status: "resolved",
+        initiatorApproved: true,
+        defenderApproved: true,
+        reason: input.reason,
+        startDate: now,
+        startClockMs: seal.committedClockMs,
+        endDate: now,
+        winner: result.objectiveReached ? input.attackerId : input.defenderId,
+        ...seal,
+        ...resultData(engagement, result, seal.seed),
+      },
+      include: {
+        initiator: { select: { id: true, name: true } },
+        defender: { select: { id: true, name: true } },
+      },
+    });
   });
   await applyConsequences(db, { battleKey: `conflict:${battleId}`, engagement, result });
   return { conflict, result };
@@ -170,7 +202,13 @@ export async function concludePvP(db: PrismaClient, conflict: PvPConflict) {
   const winner = result.objectiveReached ? conflict.initiatorId : conflict.defenderId;
   const claimed = await db.militaryConflict.updateMany({
     where: { id: conflict.id, status: "active" },
-    data: { status: "resolved", endDate: new Date(), winner, ...seal, ...resultData(engagement, result, seal.seed) },
+    data: {
+      status: "resolved",
+      endDate: new Date(),
+      winner,
+      ...seal,
+      ...resultData(engagement, result, seal.seed),
+    },
   });
   if (claimed.count === 0) return null;
   await applyConsequences(db, { battleKey: `conflict:${conflict.id}`, engagement, result });

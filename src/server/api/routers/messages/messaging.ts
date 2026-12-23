@@ -259,7 +259,7 @@ export const messagesMessagingRouter = createTRPCRouter({
       z.object({
         messageId: z.string(),
         userId: z.string().optional().default(""),
-        reaction: z.string(),
+        reaction: z.string().max(200),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -286,7 +286,7 @@ export const messagesMessagingRouter = createTRPCRouter({
       z.object({
         messageId: z.string(),
         userId: z.string().optional().default(""),
-        reaction: z.string(),
+        reaction: z.string().max(200),
       })
     )
     .mutation(async ({ ctx, input }) => {

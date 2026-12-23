@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 
 export const diplomaticCulturalExchangesCoreQueriesRouter = createTRPCRouter({
   getCulturalExchanges: publicProcedure
@@ -11,6 +12,7 @@ export const diplomaticCulturalExchangesCoreQueriesRouter = createTRPCRouter({
       })
     )
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideDiplomaticOps")) return [];
       try {
         const exchanges = await ctx.db.culturalExchange.findMany({
           where: {

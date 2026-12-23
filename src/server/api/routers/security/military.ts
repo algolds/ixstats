@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure, premiumMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 import type { PrismaClient } from "@prisma/client";
 import {
   assertCountryResourceWriteAccess,
@@ -45,6 +46,7 @@ export const securityMilitaryRouter = createTRPCRouter({
   getMilitaryBranches: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideStratcommIntel")) return [];
       const snapshot = await syncDefense(ctx.db, input.countryId);
       const branches = await ctx.db.militaryBranch.findMany({
         where: { countryId: input.countryId, isActive: true },

@@ -102,9 +102,9 @@ export const wikiProcedures = {
     .use(iiwikiFeatureMiddleware("country"))
     .input(
       z.object({
-        query: z.string().min(1, "Search query is required"),
+        query: z.string().max(200).min(1, "Search query is required"),
         site: z.enum(["ixwiki", "iiwiki", "althistory"]),
-        categoryFilter: z.string().optional(),
+        categoryFilter: z.string().max(200).optional(),
       })
     )
     .mutation(async ({ input }) => {
@@ -126,7 +126,7 @@ export const wikiProcedures = {
     .use(iiwikiFeatureMiddleware("country"))
     .input(
       z.object({
-        pageName: z.string().min(1, "Page name is required"),
+        pageName: z.string().max(200).min(1, "Page name is required"),
         site: z.enum(["ixwiki", "iiwiki", "althistory"]),
       })
     )
@@ -161,11 +161,7 @@ export const wikiProcedures = {
           for (const field of parsed.fields) {
             result[field.key] = field.cleanValue || field.rawValue;
           }
-          await wikiCacheService.setCustomCache(
-            cacheKey,
-            result,
-            24 * 60 * 60 * 1000
-          );
+          await wikiCacheService.setCustomCache(cacheKey, result, 24 * 60 * 60 * 1000);
           return result;
         }
 
@@ -204,11 +200,7 @@ export const wikiProcedures = {
           );
         }
 
-        await wikiCacheService.setCustomCache(
-          cacheKey,
-          unified,
-          24 * 60 * 60 * 1000
-        );
+        await wikiCacheService.setCustomCache(cacheKey, unified, 24 * 60 * 60 * 1000);
         return unified;
       } catch (error) {
         if (error instanceof TRPCError || error instanceof WikiUnavailableError) throw error;

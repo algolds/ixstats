@@ -17,6 +17,7 @@ import {
   assertCountryWriteAccess,
   hasCountryWriteAccess,
 } from "~/server/shared/country-authorization";
+import { assertDefenseVisible } from "~/server/shared/profile-visibility";
 import {
   ALERT_LEVELS,
   DOCTRINES,
@@ -65,7 +66,8 @@ async function writableBranchCountry(ctx: Ctx, branchId: string): Promise<string
     where: { id: branchId },
     select: { countryId: true, isActive: true },
   });
-  if (!branch?.isActive) throw new TRPCError({ code: "NOT_FOUND", message: "Military branch not found" });
+  if (!branch?.isActive)
+    throw new TRPCError({ code: "NOT_FOUND", message: "Military branch not found" });
   await assertCountryResourceWriteAccess(ctx, branch.countryId, "Military branch");
   return branch.countryId;
 }
@@ -73,6 +75,7 @@ async function writableBranchCountry(ctx: Ctx, branchId: string): Promise<string
 export const securityDefenseRouter = createTRPCRouter({
   // The nation's defense now: policy, budget and source, combat power, readiness, every branch's derived state.
   getDefensePolicy: publicProcedure.input(countryInput).query(async ({ ctx, input }) => {
+    await assertDefenseVisible(ctx, input.countryId);
     const snapshot = await syncDefense(ctx.db, input.countryId);
     return (await hasCountryWriteAccess(ctx, input.countryId))
       ? defenseOverview(snapshot)
@@ -81,8 +84,10 @@ export const securityDefenseRouter = createTRPCRouter({
 
   // National combat power and readiness (owner; others get the public view).
   getNationalDefense: publicProcedure.input(countryInput).query(async ({ ctx, input }) => {
+    await assertDefenseVisible(ctx, input.countryId);
     const snapshot = await syncDefense(ctx.db, input.countryId);
-    if (!(await hasCountryWriteAccess(ctx, input.countryId))) return publicDefenseOverview(snapshot);
+    if (!(await hasCountryWriteAccess(ctx, input.countryId)))
+      return publicDefenseOverview(snapshot);
     const { view } = snapshot;
     return {
       countryId: input.countryId,
@@ -191,7 +196,9 @@ export const securityDefenseRouter = createTRPCRouter({
     }),
 
   mobiliseReserves: premiumMutationProcedure
-    .input(z.object({ branchId: z.string().min(1), reservists: z.number().int().min(1).max(50_000_000) }))
+    .input(
+      z.object({ branchId: z.string().min(1), reservists: z.number().int().min(1).max(50_000_000) })
+    )
     .mutation(async ({ ctx, input }) => {
       const countryId = await writableBranchCountry(ctx, input.branchId);
       return mobiliseReserves(ctx.db, { ...input, countryId });

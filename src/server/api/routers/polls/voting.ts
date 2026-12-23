@@ -14,7 +14,7 @@ export const pollsVotingRouter = createTRPCRouter({
     .input(
       z.object({
         pollId: z.string(),
-        optionIds: z.array(z.string()).min(1, "Select at least one option"),
+        optionIds: z.array(z.string().max(200)).max(500).min(1, "Select at least one option"),
       })
     )
     .mutation(async ({ ctx, input }) => {

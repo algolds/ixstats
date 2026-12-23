@@ -38,13 +38,13 @@ export const onomaSyntaxRouter = createTRPCRouter({
       z.object({
         id: z.string().optional(),
         languagePackId: z.string().optional(),
-        name: z.string().min(1),
-        wordOrder: z.string().default("SVO"),
+        name: z.string().max(200).min(1),
+        wordOrder: z.string().max(200).default("SVO"),
         caseSystem: z.record(z.string(), z.unknown()).default({}),
         verbConjugation: z.record(z.string(), z.unknown()).default({}),
         articles: z.record(z.string(), z.unknown()).default({}),
         numberSystem: z.record(z.string(), z.unknown()).default({}),
-        adjectiveOrder: z.string().default("before"),
+        adjectiveOrder: z.string().max(200).default("before"),
       })
     )
     .mutation(async ({ ctx, input }) => {

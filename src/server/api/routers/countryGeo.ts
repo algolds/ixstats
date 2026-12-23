@@ -88,15 +88,16 @@ export const countryGeoRouter = createTRPCRouter({
         // Optional so partial updates (e.g. geometry-only vertex edits) are valid.
         // Required on create — enforced in the mutation handler below.
         name: z.string().min(1).max(100).optional(),
-        capital: z.string().optional(),
-        type: z.string().default("province"),
+        capital: z.string().max(200).optional(),
+        type: z.string().max(200).default("province"),
         level: z.number().int().min(1).max(5).default(1),
         geometry: z.record(z.string(), z.unknown()).optional(),
         governorName: z.string().max(100).nullish(),
         budgetShare: z.number().min(0).max(100).nullish(),
-        governmentType: z.string().nullish(),
+        governmentType: z.string().max(200).nullish(),
         color: z
           .string()
+          .max(64)
           .regex(/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/)
           .nullish(),
         population: z.number().min(0).nullish(),

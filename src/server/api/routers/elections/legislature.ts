@@ -29,7 +29,7 @@ export const electionsLegislatureRouter = createTRPCRouter({
       z.object({
         countryId: z.string(),
         name: z.string().min(1).max(200),
-        chamberType: z.string(),
+        chamberType: z.string().max(200),
         totalSeats: z.number().int().min(1).max(10000),
         electoralSystem: z.enum(["proportional", "fptp", "mixed"]),
         termLength: z.number().min(1).max(10),

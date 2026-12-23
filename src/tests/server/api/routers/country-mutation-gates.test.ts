@@ -166,6 +166,7 @@ function firstStepsDb(
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>
         where.id === CALLER_COUNTRY ? own : { id: where.id, ownerUserId: "db_user_someone_else" }
       ),
+      findMany: jest.fn(async () => []),
       update: jest.fn(async (_args: { where: { id: string }; data: object }) => own),
     },
     budgetAllocation: {

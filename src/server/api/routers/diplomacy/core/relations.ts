@@ -5,6 +5,8 @@ import { TRPCError } from "@trpc/server";
 
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { groupIncidentsByCountry } from "~/lib/diplomacy/incidents";
+import { countriesWithWriteAccess } from "~/server/shared/country-authorization";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 import { assertSameRealm } from "~/server/shared/same-realm-guard";
 import { sameRealm } from "~/lib/realms/same-realm";
 import { OPENING_RELATION_STRENGTH, getStandingBand } from "~/lib/diplomacy/relation-bands";
@@ -19,6 +21,7 @@ export const diplomaticCoreRelationsRouter = createTRPCRouter({
       })
     )
     .query(async ({ ctx, input }): Promise<DiplomaticRelationDto[]> => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideDiplomaticOps")) return [];
       try {
         // Get live diplomatic relations from database
         const relations = await ctx.db.diplomaticRelation.findMany({
@@ -37,6 +40,8 @@ export const diplomaticCoreRelationsRouter = createTRPCRouter({
           select: { id: true, name: true, flag: true, realmId: true },
         });
         const countryMap = new Map(countries.map((c) => [c.id, c]));
+        // Stances are between the two nations: a relation shows them to either side's player only.
+        const played = await countriesWithWriteAccess(ctx, allCountryIds);
         const selfRealm = countryMap.get(input.countryId)?.realmId;
 
         // Batch-fetch recent diplomatic events for the viewer (one query, not per relation)
@@ -60,6 +65,7 @@ export const diplomaticCoreRelationsRouter = createTRPCRouter({
             relation.country1 === input.countryId ? relation.country2 : relation.country1;
           const targetInfo = countryMap.get(targetId);
 
+          const isParty = played.has(relation.country1) || played.has(relation.country2);
           const isCountry1 = relation.country1 === input.countryId;
           const goalSelf = isCountry1 ? relation.goalCountry1 : relation.goalCountry2;
           const goalTarget = isCountry1 ? relation.goalCountry2 : relation.goalCountry1;
@@ -86,8 +92,8 @@ export const diplomaticCoreRelationsRouter = createTRPCRouter({
             activePolicies: [],
             recentIncidents: incidentsByCountry.get(targetId) ?? [],
             establishedAt: relation.establishedAt.toISOString(),
-            goalSelf,
-            goalTarget,
+            goalSelf: isParty ? goalSelf : null,
+            goalTarget: isParty ? goalTarget : null,
             // Country actions (alliance invites, proposals) need it: nations of two realms do not interact.
             sameRealm: sameRealm(selfRealm, targetInfo?.realmId),
           };

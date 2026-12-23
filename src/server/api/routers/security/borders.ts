@@ -5,12 +5,14 @@
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { hasCountryWriteAccess } from "~/server/shared/country-authorization";
+import { assertDefenseVisible } from "~/server/shared/profile-visibility";
 import { threatPictureFor } from "~/server/modules/defense";
 
 export const securityBordersRouter = createTRPCRouter({
   getBorderSecurity: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      await assertDefenseVisible(ctx, input.countryId);
       const picture = await threatPictureFor(ctx.db, input.countryId);
       return {
         countryId: input.countryId,

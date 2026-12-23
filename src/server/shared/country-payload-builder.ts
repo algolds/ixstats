@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageUrlSchema } from "./image-url-schema";
 
 // Object values may be undefined: superjson preserves `undefined` keys from the client
 // (e.g. `parentDepartmentId: undefined`); JSON serialization drops them on write.
@@ -17,55 +18,58 @@ const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
 
 const jsonRecordSchema = z.record(z.string(), jsonValueSchema.optional());
 
+/** An image address, or "" for none. */
+const optionalImageUrl = imageUrlSchema.or(z.literal("")).optional();
+
 /** National identity fields shared by the builder payload and country creation. */
 const nationalIdentityFieldsSchema = z.object({
-  countryName: z.string().optional(),
-  officialName: z.string().optional(),
-  governmentType: z.string().optional(),
-  motto: z.string().optional(),
-  mottoNative: z.string().optional(),
-  capitalCity: z.string().optional(),
-  largestCity: z.string().optional(),
-  demonym: z.string().optional(),
-  nationalReligion: z.string().optional(),
-  currency: z.string().optional(),
-  currencySymbol: z.string().optional(),
-  officialLanguages: z.string().optional(),
-  nationalLanguage: z.string().optional(),
-  nationalAnthem: z.string().optional(),
-  nationalDay: z.string().optional(),
-  nationalSport: z.string().optional(),
-  nationalAnimal: z.string().optional(),
-  nationalBird: z.string().optional(),
-  nationalFish: z.string().optional(),
-  founders: z.string().optional(),
-  nationalFlower: z.string().optional(),
-  nationalDish: z.string().optional(),
-  nationalFruit: z.string().optional(),
-  nationalDrink: z.string().optional(),
-  nationalInstrument: z.string().optional(),
-  nationalSymbol: z.string().optional(),
-  nationalAnimalImage: z.string().optional(),
-  nationalBirdImage: z.string().optional(),
-  nationalFishImage: z.string().optional(),
-  foundersImage: z.string().optional(),
-  nationalFlowerImage: z.string().optional(),
-  nationalDishImage: z.string().optional(),
-  nationalFruitImage: z.string().optional(),
-  nationalDrinkImage: z.string().optional(),
-  nationalInstrumentImage: z.string().optional(),
-  nationalSymbolImage: z.string().optional(),
-  callingCode: z.string().optional(),
-  internetTLD: z.string().optional(),
-  drivingSide: z.string().optional(),
-  timeZone: z.string().optional(),
-  isoCode: z.string().optional(),
-  coordinatesLatitude: z.string().optional(),
-  coordinatesLongitude: z.string().optional(),
-  emergencyNumber: z.string().optional(),
-  postalCodeFormat: z.string().optional(),
-  weekStartDay: z.string().optional(),
-  leader: z.string().optional(),
+  countryName: z.string().max(2_000).optional(),
+  officialName: z.string().max(2_000).optional(),
+  governmentType: z.string().max(2_000).optional(),
+  motto: z.string().max(2_000).optional(),
+  mottoNative: z.string().max(2_000).optional(),
+  capitalCity: z.string().max(2_000).optional(),
+  largestCity: z.string().max(2_000).optional(),
+  demonym: z.string().max(2_000).optional(),
+  nationalReligion: z.string().max(2_000).optional(),
+  currency: z.string().max(2_000).optional(),
+  currencySymbol: z.string().max(2_000).optional(),
+  officialLanguages: z.string().max(2_000).optional(),
+  nationalLanguage: z.string().max(2_000).optional(),
+  nationalAnthem: z.string().max(2_000).optional(),
+  nationalDay: z.string().max(2_000).optional(),
+  nationalSport: z.string().max(2_000).optional(),
+  nationalAnimal: z.string().max(2_000).optional(),
+  nationalBird: z.string().max(2_000).optional(),
+  nationalFish: z.string().max(2_000).optional(),
+  founders: z.string().max(2_000).optional(),
+  nationalFlower: z.string().max(2_000).optional(),
+  nationalDish: z.string().max(2_000).optional(),
+  nationalFruit: z.string().max(2_000).optional(),
+  nationalDrink: z.string().max(2_000).optional(),
+  nationalInstrument: z.string().max(2_000).optional(),
+  nationalSymbol: z.string().max(2_000).optional(),
+  nationalAnimalImage: optionalImageUrl,
+  nationalBirdImage: optionalImageUrl,
+  nationalFishImage: optionalImageUrl,
+  foundersImage: optionalImageUrl,
+  nationalFlowerImage: optionalImageUrl,
+  nationalDishImage: optionalImageUrl,
+  nationalFruitImage: optionalImageUrl,
+  nationalDrinkImage: optionalImageUrl,
+  nationalInstrumentImage: optionalImageUrl,
+  nationalSymbolImage: optionalImageUrl,
+  callingCode: z.string().max(2_000).optional(),
+  internetTLD: z.string().max(2_000).optional(),
+  drivingSide: z.string().max(2_000).optional(),
+  timeZone: z.string().max(2_000).optional(),
+  isoCode: z.string().max(2_000).optional(),
+  coordinatesLatitude: z.string().max(2_000).optional(),
+  coordinatesLongitude: z.string().max(2_000).optional(),
+  emergencyNumber: z.string().max(2_000).optional(),
+  postalCodeFormat: z.string().max(2_000).optional(),
+  weekStartDay: z.string().max(2_000).optional(),
+  leader: z.string().max(2_000).optional(),
 });
 
 /**
@@ -204,8 +208,8 @@ export const countryEconomicInputsSchema = z
       })
       .passthrough()
       .optional(),
-    flagUrl: z.string().optional(),
-    coatOfArmsUrl: z.string().optional(),
+    flagUrl: optionalImageUrl,
+    coatOfArmsUrl: optionalImageUrl,
   })
   .passthrough()
   .optional();

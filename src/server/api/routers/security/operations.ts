@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure, premiumMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 import { notificationAPI } from "~/lib/notifications/api";
 import { generateDiplomaticNews } from "~/lib/diplomacy/news-generator";
 import { applyRelationshipImpact } from "~/lib/diplomacy/relationship-impact";
@@ -37,11 +38,7 @@ import { IxTime } from "~/lib/ixtime";
 import { isBrokerSatisfied } from "~/server/modules/security/brokers";
 import { applyOperationReadiness } from "~/server/modules/defense";
 import { assertRealmsMatch } from "~/server/shared/same-realm-guard";
-import {
-  newBattleId,
-  resolveIntervention,
-  sealIntervention,
-} from "~/server/modules/combat";
+import { newBattleId, resolveIntervention, sealIntervention } from "~/server/modules/combat";
 import { clockForCountry, type RealmClockReader } from "~/server/shared/realm-time";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
@@ -124,9 +121,14 @@ async function assertInterventionAllowed(
 }
 
 /** An operation row without its server-only battle inputs, and without the seed until it has ended. */
-function withoutBattleInputs<T extends { status: string; inputSnapshot?: string | null; orders?: string | null; seed?: string | null }>(
-  operation: T
-): Omit<T, "inputSnapshot" | "orders"> {
+function withoutBattleInputs<
+  T extends {
+    status: string;
+    inputSnapshot?: string | null;
+    orders?: string | null;
+    seed?: string | null;
+  },
+>(operation: T): Omit<T, "inputSnapshot" | "orders"> {
   const { inputSnapshot: _snapshot, orders: _orders, ...rest } = operation;
   return { ...rest, seed: operation.status === "completed" ? (operation.seed ?? null) : null };
 }
@@ -141,6 +143,7 @@ export const securityOperationsRouter = createTRPCRouter({
       })
     )
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideStratcommIntel")) return [];
       const statusFilter = input.includeCompleted ? {} : { status: { in: ["planned", "active"] } };
 
       const operations = await ctx.db.militaryOperation.findMany({
@@ -163,7 +166,8 @@ export const securityOperationsRouter = createTRPCRouter({
           : null,
       }));
       if (await hasCountryWriteAccess(ctx, input.countryId)) return rows;
-      return rows.map(redactOperationCosts);
+      // A planned operation is the owner's secret until it starts
+      return rows.filter((op) => op.status !== "planned").map(redactOperationCosts);
     }),
 
   // Create a military operation and deploy units/assets
@@ -172,12 +176,12 @@ export const securityOperationsRouter = createTRPCRouter({
       z.object({
         countryId: z.string(),
         operationType: z.enum(OPERATION_TYPES),
-        name: z.string().min(2),
-        description: z.string().optional(),
+        name: z.string().max(200).min(2),
+        description: z.string().max(5_000).optional(),
         targetCountryId: z.string().optional(),
         personnelDeployed: z.number().min(0).default(0),
-        unitIds: z.array(z.string()).optional().default([]),
-        assetIds: z.array(z.string()).optional().default([]),
+        unitIds: z.array(z.string().max(200)).max(500).optional().default([]),
+        assetIds: z.array(z.string().max(200)).max(500).optional().default([]),
         duration: z.number().min(1).optional(), // Planned in-game days on the realm clock
       })
     )
@@ -227,7 +231,10 @@ export const securityOperationsRouter = createTRPCRouter({
       }
       if (target) assertRealmsMatch(country.realmId, target.realmId);
       if (TARGETED_OPERATIONS.has(input.operationType) && !target) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "This operation needs a target nation." });
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This operation needs a target nation.",
+        });
       }
 
       // Units and assets must belong to this nation's active branches.

@@ -36,7 +36,7 @@ export const onomaLoanwordsRouter = createTRPCRouter({
         id: z.string().optional(),
         sourcePackId: z.string(),
         targetPackId: z.string(),
-        domain: z.string(), // military | trade | religious | academic | general
+        domain: z.string().max(200), // military | trade | religious | academic | general
         intensity: z.number().min(0).max(1).default(0.3),
         adaptationRules: z.record(z.string(), z.unknown()).default({}), // e.g. { soundShifts: [{ from: "v", to: "b" }], syllableCap: true }
       })

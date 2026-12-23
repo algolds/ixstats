@@ -38,7 +38,7 @@ export const blurbsBrowseRouter = createTRPCRouter({
       return { prompts: page.rows, nextCursor: page.nextCursor };
     }),
 
-  /** Get a single prompt by slug with response count. */
+  /** Get a single prompt by slug with response count. A draft is not found: only the editors' list shows it. */
   getPrompt: publicProcedure
     .input(z.object({ slug: z.string().min(1) }))
     .query(async ({ input }) => {
@@ -48,7 +48,7 @@ export const blurbsBrowseRouter = createTRPCRouter({
           _count: { select: { responses: true } },
         },
       });
-      if (!prompt) throw new TRPCError({ code: "NOT_FOUND" });
+      if (!prompt || prompt.status === "DRAFT") throw new TRPCError({ code: "NOT_FOUND" });
       return prompt;
     }),
 

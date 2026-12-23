@@ -1,5 +1,6 @@
 /**
- * A cultural exchange runs planning → active (at its start date) → completed (at its end date). The diplomatic-drift
+ * A cultural exchange runs planning → active (at its start date) → completed (after its end date), on the host
+ * realm's calendar: both dates are in-game days. The diplomatic-drift
  * cron moves it along and keeps its metrics computed from what actually happened: participants, artifacts and votes.
  * Completed embassy missions add their bonus on read (`getCulturalExchanges`), so they are not counted here.
  *
@@ -7,6 +8,19 @@
  * it, a second participant or a few artifacts lift it over (calculateExchangeImpact reads the distance from 50).
  */
 import type { PrismaClient } from "@prisma/client";
+import { DAY_MS } from "~/lib/realms/realm-calendar";
+import { clockForCountry, type CountryTimeDb } from "~/server/shared/realm-time";
+
+/** The in-game date for the nation hosting an exchange. */
+export type HostNow = (hostCountryId: string) => Promise<Date>;
+
+export const hostNowFrom =
+  (db: CountryTimeDb): HostNow =>
+  async (hostCountryId) =>
+    new Date((await clockForCountry(db, hostCountryId)).now());
+
+/** When an exchange (and its missions) is over: its end date is its last day. */
+export const exchangeEndsAt = (endDate: Date): number => endDate.getTime() + DAY_MS;
 
 export interface ExchangeActivity {
   participants: number;
@@ -36,12 +50,12 @@ export function exchangeMetrics({
 
 type ExchangeStatus = "planning" | "active" | "completed";
 
-/** The status an unfinished exchange should have at `now`. */
+/** The status an unfinished exchange should have at `now` (in-game). */
 export function exchangeStatusAt(
   exchange: { startDate: Date; endDate: Date },
   now: Date
 ): ExchangeStatus {
-  if (exchange.endDate.getTime() <= now.getTime()) return "completed";
+  if (exchangeEndsAt(exchange.endDate) <= now.getTime()) return "completed";
   if (exchange.startDate.getTime() <= now.getTime()) return "active";
   return "planning";
 }
@@ -54,21 +68,23 @@ interface AdvanceResult {
 /** Moves started exchanges to active or completed and refreshes their metrics (each write conditional on status). */
 export async function advanceCulturalExchanges(
   db: Pick<PrismaClient, "culturalExchange">,
-  now: Date = new Date()
+  hostNow: HostNow
 ): Promise<AdvanceResult> {
   const running = await db.culturalExchange.findMany({
-    where: { status: { in: ["planning", "active"] }, startDate: { lte: now } },
+    where: { status: { in: ["planning", "active"] } },
     select: {
       id: true,
       status: true,
       startDate: true,
       endDate: true,
+      hostCountryId: true,
       _count: { select: { participatingCountries: true, culturalArtifacts: true, votes: true } },
     },
   });
   const result: AdvanceResult = { exchangesActivated: 0, exchangesCompleted: 0 };
   for (const exchange of running) {
-    const status = exchangeStatusAt(exchange, now);
+    const status = exchangeStatusAt(exchange, await hostNow(exchange.hostCountryId));
+    if (status === "planning") continue;
     const metrics = exchangeMetrics({
       participants: exchange._count.participatingCountries,
       artifacts: exchange._count.culturalArtifacts,

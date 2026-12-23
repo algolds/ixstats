@@ -169,7 +169,9 @@ export const sportsClubRouter = createTRPCRouter({
     }),
 
   invokePatronSaint: rateLimitedMutationProcedure
-    .input(z.object({ teamId: z.string(), saintName: z.string(), requestId: sportsRequestId }))
+    .input(
+      z.object({ teamId: z.string(), saintName: z.string().max(200), requestId: sportsRequestId })
+    )
     .mutation(async ({ ctx, input }) => {
       try {
         const team = await requireOwnedTeam(ctx.db, input.teamId, ctx.user.id, "manage");
@@ -216,7 +218,7 @@ export const sportsClubRouter = createTRPCRouter({
     .input(
       z.object({
         teamId: z.string(),
-        tacticalIntent: z.string(),
+        tacticalIntent: z.string().max(200),
         attackFocus: z.number().min(0).max(100).optional(),
         teamIntensity: z.number().min(0).max(100).optional(),
       })
@@ -252,7 +254,7 @@ export const sportsClubRouter = createTRPCRouter({
     }),
 
   selectSponsor: rateLimitedMutationProcedure
-    .input(z.object({ teamId: z.string(), sponsorType: z.string() }))
+    .input(z.object({ teamId: z.string(), sponsorType: z.string().max(200) }))
     .mutation(async ({ ctx, input }) => {
       try {
         await requireOwnedTeam(ctx.db, input.teamId, ctx.user.id, "own");
@@ -282,7 +284,11 @@ export const sportsClubRouter = createTRPCRouter({
 
   trainPlayer: rateLimitedMutationProcedure
     .input(
-      z.object({ playerId: z.string(), attributeFocus: z.string(), requestId: sportsRequestId })
+      z.object({
+        playerId: z.string(),
+        attributeFocus: z.string().max(200),
+        requestId: sportsRequestId,
+      })
     )
     .mutation(async ({ ctx, input }) => {
       try {
@@ -390,9 +396,9 @@ export const sportsClubRouter = createTRPCRouter({
     .input(
       z.object({
         teamId: z.string(),
-        starters: z.array(z.string()),
+        starters: z.array(z.string().max(200)).max(500),
         captainId: z.string().optional(),
-        formation: z.string().optional(),
+        formation: z.string().max(200).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

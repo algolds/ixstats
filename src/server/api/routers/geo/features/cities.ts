@@ -30,7 +30,7 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
       z.object({
         countryId: z.string(),
         name: z.string().min(1).max(100),
-        cityType: z.string().default("city"),
+        cityType: z.string().max(200).default("city"),
         coordinates: coordinatesSchema,
         population: z.number().int().min(0).optional(),
         isNationalCapital: z.boolean().default(false),
@@ -134,7 +134,7 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
         countryId: z.string(),
         cityId: z.string(),
         name: z.string().min(1).max(100).optional(),
-        cityType: z.string().optional(),
+        cityType: z.string().max(200).optional(),
         coordinates: coordinatesSchema.optional(),
         population: z.number().int().min(0).optional(),
         isNationalCapital: z.boolean().optional(),

@@ -5,6 +5,8 @@ import { TRPCError } from "@trpc/server";
 
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { countriesWithWriteAccess } from "~/server/shared/country-authorization";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
+import { clockForCountry } from "~/server/shared/realm-time";
 import { missionTimeProgress } from "~/lib/diplomacy/embassy-mission-sweep";
 
 const COUNTRY_SELECT = {
@@ -85,6 +87,7 @@ export const diplomaticEmbassiesQueriesEmbassyListingsRouter = createTRPCRouter(
       })
     )
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideDiplomaticOps")) return [];
       const embassies = await ctx.db.embassy.findMany({
         where: {
           OR: [{ hostCountryId: input.countryId }, { guestCountryId: input.countryId }],
@@ -133,17 +136,26 @@ export const diplomaticEmbassiesQueriesEmbassyListingsRouter = createTRPCRouter(
             orderBy: { createdAt: "desc" },
             take: 10,
           },
-          hostCountry: { select: { name: true } },
-          guestCountry: { select: { name: true } },
+          hostCountry: { select: { name: true, hideDiplomaticOps: true } },
+          guestCountry: { select: { name: true, realmId: true, hideDiplomaticOps: true } },
         },
       });
 
-      if (!embassy) throw new TRPCError({ code: "NOT_FOUND", message: "Embassy not found" });
+      const played = await countriesWithWriteAccess(ctx, [
+        embassy?.guestCountryId,
+        embassy?.hostCountryId,
+      ]);
+      const hidden =
+        played.size === 0 &&
+        (embassy?.hostCountry.hideDiplomaticOps || embassy?.guestCountry.hideDiplomaticOps);
+      if (!embassy || hidden) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Embassy not found" });
+      }
 
       // The running nation's (guest's) budget: its owner and privileged roles only.
-      const budgetVisible = (await countriesWithWriteAccess(ctx, [embassy.guestCountryId])).has(
-        embassy.guestCountryId
-      );
+      const budgetVisible = played.has(embassy.guestCountryId);
+      // Its missions run on the guest nation's calendar (the exchange's host)
+      const missionNow = new Date((await clockForCountry(ctx.db, embassy.guestCountry)).now());
 
       return {
         ...embassy,
@@ -153,7 +165,7 @@ export const diplomaticEmbassiesQueriesEmbassyListingsRouter = createTRPCRouter(
         guestCountryName: embassy.guestCountry?.name,
         // Cultural-outreach missions run on a clock; show elapsed time, not the stored 0.
         missions: embassy.missions.map((m) =>
-          m.status === "active" ? { ...m, progress: missionTimeProgress(m) } : m
+          m.status === "active" ? { ...m, progress: missionTimeProgress(m, missionNow) } : m
         ),
         maintenanceDue:
           embassy.lastMaintenancePaid < new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),

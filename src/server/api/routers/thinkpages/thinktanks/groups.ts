@@ -65,8 +65,8 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
         description: z.string().max(500).optional(),
         avatar: imageUrlSchema.optional(),
         type: z.enum(["public", "private", "invite_only"]).default("public"),
-        category: z.string().optional(),
-        tags: z.array(z.string()).optional(),
+        category: z.string().max(200).optional(),
+        tags: z.array(z.string().max(200)).max(500).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -270,11 +270,11 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
         groupId: z.string(),
         name: z.string().min(1).max(100).optional(),
         description: z.string().max(500).optional(),
-        avatar: z.string().optional().nullable(),
+        avatar: imageUrlSchema.or(z.literal("")).optional().nullable(),
         // "realm_board" is accepted only as the unchanged type of a realm board (its settings form resends it).
         type: z.enum(["public", "private", "invite_only", REALM_BOARD_TYPE]).optional(),
-        category: z.string().optional(),
-        tags: z.array(z.string()).optional(),
+        category: z.string().max(200).optional(),
+        tags: z.array(z.string().max(200)).max(500).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -394,7 +394,10 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
 
       return {
         ...group,
-        collaborativeDocs: canRead ? group.collaborativeDocs : [],
+        // Outsiders of a readable group get its public documents only
+        collaborativeDocs: canRead
+          ? group.collaborativeDocs.filter((d) => isMember || d.isPublic)
+          : [],
         // The group chat is for members only: don't hand its conversation id to outsiders.
         conversationId: isMember ? group.conversationId : null,
         conversation: isMember ? group.conversation : null,
@@ -415,10 +418,10 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
       z.object({
         groupId: z.string(),
         allowPersonaPosting: z.boolean().optional(),
-        rules: z.string().optional(),
-        bannerUrl: z.string().optional(),
-        themeAccent: z.string().optional(),
-        pinnedDocIds: z.array(z.string()).optional(),
+        rules: z.string().max(5_000).optional(),
+        bannerUrl: imageUrlSchema.or(z.literal("")).optional(),
+        themeAccent: z.string().max(200).optional(),
+        pinnedDocIds: z.array(z.string().max(200)).max(500).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -529,8 +532,8 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
         groupId: z.string(),
         accountId: z.string().optional(),
         content: z.string().min(1).max(5000),
-        hashtags: z.array(z.string()).optional(),
-        mediaUrls: z.array(z.string()).optional(),
+        hashtags: z.array(z.string().max(200)).max(500).optional(),
+        mediaUrls: z.array(imageUrlSchema).max(10).optional(),
         embassy: z.boolean().optional(), // realm boards: also show it on embassy partners' boards
       })
     )

@@ -14,6 +14,7 @@ import {
   auditLogMiddleware,
   playAsMoneyMiddleware,
   mapChangeGroupMiddleware,
+  readableCountryMiddleware,
   inputValidationMiddleware,
   rateLimitMiddleware,
   standardMutationRateLimit,
@@ -31,17 +32,22 @@ import { userLoggingMiddleware } from "~/lib/logging";
 const procedure = t.procedure.use(playAsMoneyMiddleware).use(mapChangeGroupMiddleware);
 
 // Base procedures
-export const publicProcedure = procedure.use(timingMiddleware).use(userLoggingMiddleware.standard);
+export const publicProcedure = procedure
+  .use(timingMiddleware)
+  .use(readableCountryMiddleware)
+  .use(userLoggingMiddleware.standard);
 
 export const protectedProcedure = procedure
   .use(timingMiddleware)
   .use(authMiddleware)
+  .use(readableCountryMiddleware)
   .use(userLoggingMiddleware.standard);
 
 export const premiumProcedure = procedure
   .use(timingMiddleware)
   .use(authMiddleware)
   .use(premiumMiddleware)
+  .use(readableCountryMiddleware)
   .use(userLoggingMiddleware.withPerformance);
 
 export const countryOwnerProcedure = procedure

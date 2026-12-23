@@ -303,7 +303,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
         featureId: z.string(),
         editSubtype: z.enum(["vertex_edit", "redraw", "split", "merge"]),
         proposedGeometry: geoPolygonalSchema,
-        affectedFeatures: z.array(z.string()).optional(),
+        affectedFeatures: z.array(z.string().max(200)).max(5_000).optional(),
         neighborUpdates: z
           .array(
             z.object({
@@ -314,7 +314,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
           .max(100)
           .optional(),
         applyDirectly: z.boolean().default(false),
-        reason: z.string().optional(),
+        reason: z.string().max(5_000).optional(),
         ...realmScopeInput.shape,
       })
     )
@@ -562,8 +562,8 @@ export const geoEditorBordersRouter = createTRPCRouter({
       z.object({
         featureId: z.string(),
         splitLine: z.array(geoPositionSchema).min(2).max(5_000),
-        nameA: z.string(),
-        nameB: z.string(),
+        nameA: z.string().max(200),
+        nameB: z.string().max(200),
         ...realmScopeInput.shape,
       })
     )
@@ -579,7 +579,7 @@ export const geoEditorBordersRouter = createTRPCRouter({
     .input(
       z.object({
         featureIds: z.array(z.string().min(1)).min(2).max(100),
-        newName: z.string(),
+        newName: z.string().max(200),
         ...realmScopeInput.shape,
       })
     )

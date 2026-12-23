@@ -242,7 +242,7 @@ stateDiagram-v2
 ### 5.3 `Treaty`, `DiplomaticMission`, `CulturalExchange`, `AllianceAction` & `CrisisEvent`
 - **`Treaty.status`**: `"draft"` -> `"ACTIVE"` (`createTreaty` / `ratifyTreaty` in `src/server/api/routers/diplomacy/treaties.ts`) -> `"EXPIRED"` / `"TERMINATED"`.
 - **`DiplomaticMission.status`**: `"proposed"` -> `"active"` / `"declined"` / `"withdrawn"` / `"expired"` -> `"suspended"` / `"closed"` (`src/server/api/routers/diplomacy/embassies/missions.ts`).
-- **`CulturalExchange.status`**: `"planning"` -> `"active"` / `"declined"` / `"withdrawn"` / `"expired"` -> `"completed"` / `"cancelled"` (`src/server/api/routers/diplomacy/cultural/programs.ts`).
+- **`CulturalExchange.status`**: `"planning"` -> `"active"` (start date) -> `"completed"` (the day after the end date), both on the host realm's clock (`advanceCulturalExchanges` in `src/lib/diplomacy/cultural-exchange-lifecycle.ts`, run by the drift cron); `"planning"` / `"active"` -> `"cancelled"` (`cancelCulturalExchange`).
 - **`AllianceAction.status`**: `"proposed"` -> `"approved"` -> `"executed"` | `"rejected"` | `"expired"` (`src/server/api/routers/diplomacy/policies/alliance-actions.ts`).
 - **`CrisisEvent.responseStatus`**: `"pending"` -> `"monitoring"` / `"responding"` -> `"resolved"` / `"ignored"` (`src/server/api/routers/diplomacy/crises.ts`).
 

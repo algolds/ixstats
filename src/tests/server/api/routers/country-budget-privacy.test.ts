@@ -178,6 +178,7 @@ function makeDb({ ownerUserId = "owner_db" }: { ownerUserId?: string } = {}) {
             ? [{ id: COUNTRY }]
             : []
       ),
+      findFirst: jest.fn(async () => null),
     },
     governmentStructure: { findUnique: jest.fn(async () => structuredClone(STRUCTURE)) },
     governmentComponent: { findMany: jest.fn(async () => []) },

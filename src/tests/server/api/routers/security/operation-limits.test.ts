@@ -223,6 +223,20 @@ describe("PvNPC strikes", () => {
     expect(db.militaryConflict.create).not.toHaveBeenCalled();
   });
 
+  it("checks the cooldown again under the striker's lock, so two strikes at once cannot both land", async () => {
+    const { commitStrike } = jest.requireMock("~/server/modules/combat");
+    commitStrike.mockImplementationOnce(
+      async (client: MockPrismaProxy, input: { recheck: (tx: MockPrismaProxy) => Promise<void> }) => {
+        // The other strike lands between the first check and this one's write
+        db.militaryConflict.findFirst.mockResolvedValue({ createdAt: new Date() });
+        await input.recheck(client);
+        throw new Error("the strike was written");
+      }
+    );
+    await expect(strike()).rejects.toThrow(/strike again on/);
+    expect(db.$executeRaw.mock.calls[0]![1]).toBe(`strike:${OWN}`);
+  });
+
   it("refuses a second strike on the same target within the cooldown", async () => {
     db.militaryConflict.findFirst.mockResolvedValue({ createdAt: new Date() });
     await expect(strike()).rejects.toThrow(/strike again on/);

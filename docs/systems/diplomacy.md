@@ -87,6 +87,20 @@ Cooperative foreign-policy actions (`free_trade`, `military_alliance`; `COOPERAT
 
 Diplomatic channels are `ThinkshareConversation` records carrying security classifications (`PUBLIC` → `TOP_SECRET`), message signatures, and encryption flags.
 
+### 5. Who sees what
+
+The nation's owner and privileged roles see everything; "outsiders" are everyone else, signed in or not.
+
+- **Stances** show to a player of either nation in the relation; outsiders get `null`.
+- **Foreign-policy proposals** show to the two nations until they take effect. Outsiders see enacted actions: active, lifted, or a hostile action that ran its course.
+- **Alliance votes** (`getAllianceDashboard`): members see every action, outsiders only approved or active ones.
+- **Scenarios**: outsiders see only completed ones.
+- **`Country.hideDiplomaticOps`** (admin country panel) empties the nation's relations, foreign policy, summits, alliances, embassies and exchanges for outsiders (`isHiddenFromViewer`, `src/server/shared/profile-visibility.ts`).
+
+### 6. Cultural exchanges
+
+A nation hosts at most 3 open (planning or active) exchanges (`MAX_OPEN_EXCHANGES`). Start and end dates are days on the host realm's calendar, and the end date is the last day. The drift cron moves each exchange, and closes the embassy missions it created, by the host's realm clock (`cultural-exchange-lifecycle.ts`, `embassy-mission-sweep.ts`), so a paused realm's exchanges wait.
+
 ---
 
 ## Known Gaps

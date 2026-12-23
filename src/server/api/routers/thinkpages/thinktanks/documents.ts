@@ -7,16 +7,16 @@ import { resolveDisplayName } from "~/server/shared/display-names";
 import { getGroupAccess, requireGroupMember, requireGroupReader } from "./access";
 
 export const thinkpagesThinktanksDocumentsRouter = createTRPCRouter({
-  // Get collaborative documents for a ThinkTank. Non-public groups: members only.
+  // Get collaborative documents for a ThinkTank. Non-public groups: members only; outsiders get public documents only.
   getThinktankDocuments: publicProcedure
     .input(z.object({ groupId: z.string() }))
     .query(async ({ ctx, input }) => {
       const { db } = ctx;
 
-      await requireGroupReader(db, input.groupId, ctx.auth?.userId);
+      const { isMember } = await requireGroupReader(db, input.groupId, ctx.auth?.userId);
 
       const documents = await db.collaborativeDoc.findMany({
-        where: { groupId: input.groupId },
+        where: { groupId: input.groupId, ...(!isMember && { isPublic: true }) },
         orderBy: { updatedAt: "desc" },
         take: 10, // Limit to 10 documents per group
       });
@@ -32,6 +32,7 @@ export const thinkpagesThinktanksDocumentsRouter = createTRPCRouter({
         title: z.string().min(1).max(200),
         content: z
           .string()
+          .max(200_000)
           .optional()
           .refine((content) => !content || validateNoXSS(content).valid, {
             message: "Content contains potentially unsafe HTML",
@@ -111,6 +112,7 @@ export const thinkpagesThinktanksDocumentsRouter = createTRPCRouter({
         title: z.string().min(1).max(200).optional(),
         content: z
           .string()
+          .max(200_000)
           .optional()
           .refine((content) => !content || validateNoXSS(content).valid, {
             message: "Content contains potentially unsafe HTML",

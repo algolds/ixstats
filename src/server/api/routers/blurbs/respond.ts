@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod/v4";
+import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import {
   createTRPCRouter,
   protectedProcedure,
@@ -77,8 +78,9 @@ export const blurbsRespondRouter = createTRPCRouter({
         linkedArticles: z
           .array(
             z.object({
-              title: z.string(),
-              url: z.string(),
+              title: z.string().max(200),
+              // The same rule as an image's: http(s) or a page of this site, never javascript:
+              url: imageUrlSchema,
             })
           )
           .max(5)

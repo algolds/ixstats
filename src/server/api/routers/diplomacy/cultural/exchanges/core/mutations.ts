@@ -1,7 +1,8 @@
+import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
-import { clockTimeAt } from "~/lib/realms/realm-time-convert";
+import { exchangeEndsAt } from "~/lib/diplomacy/cultural-exchange-lifecycle";
 import { clockForCountry } from "~/server/shared/realm-time";
 
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
@@ -36,7 +37,18 @@ function assertJoinable(
   if (refusal) throw new TRPCError({ code: "BAD_REQUEST", message: refusal });
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** A nation's own name and flag for an exchange's record: never the ones a request claims. */
+async function nameAndFlag(db: Pick<PrismaClient, "country">, countryId: string) {
+  const country = await db.country.findUnique({
+    where: { id: countryId },
+    select: { name: true, flag: true },
+  });
+  if (!country) throw new TRPCError({ code: "NOT_FOUND", message: "Country not found" });
+  return country;
+}
+
+/** Exchanges a nation may host at once, planned or running. */
+const MAX_OPEN_EXCHANGES = 3;
 
 /** A date the exchange runs on: anything Date can parse (an unparseable one reached Prisma as Invalid Date). */
 const dateInput = z.string().refine((v) => !Number.isNaN(Date.parse(v)), "Not a valid date.");
@@ -66,14 +78,12 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
             "heritage",
             "youth",
           ]),
-          description: z.string(),
-          narrative: z.string().optional(),
-          objectives: z.array(z.string()).optional(),
+          description: z.string().max(5_000),
+          narrative: z.string().max(5_000).optional(),
+          objectives: z.array(z.string().max(1_000)).max(50).optional(),
           isPublic: z.boolean().optional().default(true),
           maxParticipants: z.number().optional(),
           hostCountryId: z.string(),
-          hostCountryName: z.string(),
-          hostCountryFlag: z.string().optional(),
           participantCountryId: z.string().optional(),
           /** Several specific nations to take part (with or alongside `participantCountryId`). */
           participantCountryIds: z.array(z.string()).max(50).optional(),
@@ -147,34 +157,48 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
         }
       }
 
+      const host = await nameAndFlag(ctx.db, input.hostCountryId);
       // The host nation's clock; every nation in the exchange shares its realm.
       const hostClock = await clockForCountry(ctx.db, input.hostCountryId);
       const hostNow = hostClock.now();
       // Its embassy missions pay out on the end date, so one already over would pay at once
-      if (Date.parse(input.endDate) + DAY_MS <= hostNow) {
+      if (exchangeEndsAt(new Date(input.endDate)) <= hostNow) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "The exchange must end today or later on your realm's calendar.",
         });
       }
 
-      const exchange = await ctx.db.culturalExchange.create({
-        data: {
-          title: input.title,
-          type: input.type,
-          description: input.description,
-          narrative: input.narrative,
-          objectives: input.objectives ? JSON.stringify(input.objectives) : null,
-          isPublic: input.isPublic,
-          maxParticipants: input.maxParticipants,
-          hostCountryId: input.hostCountryId,
-          hostCountryName: input.hostCountryName,
-          hostCountryFlag: input.hostCountryFlag,
-          startDate: new Date(input.startDate),
-          endDate: new Date(input.endDate),
-          ixTimeContext: hostNow,
-          status: "planning",
-        },
+      const exchange = await ctx.db.$transaction(async (tx) => {
+        // One host's creations go one at a time, so several at once cannot pass the cap together
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`exchange:${input.hostCountryId}`}))`;
+        const open = await tx.culturalExchange.count({
+          where: { hostCountryId: input.hostCountryId, status: { in: ["planning", "active"] } },
+        });
+        if (open >= MAX_OPEN_EXCHANGES) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `Your nation already hosts ${MAX_OPEN_EXCHANGES} open exchanges. Wait for one to end, or cancel one.`,
+          });
+        }
+        return tx.culturalExchange.create({
+          data: {
+            title: input.title,
+            type: input.type,
+            description: input.description,
+            narrative: input.narrative,
+            objectives: input.objectives ? JSON.stringify(input.objectives) : null,
+            isPublic: input.isPublic,
+            maxParticipants: input.maxParticipants,
+            hostCountryId: input.hostCountryId,
+            hostCountryName: host.name,
+            hostCountryFlag: normalizeFlagUrl(host.flag),
+            startDate: new Date(input.startDate),
+            endDate: new Date(input.endDate),
+            ixTimeContext: hostNow,
+            status: "planning",
+          },
+        });
       });
 
       // A participant record for each named participant country that exists
@@ -252,8 +276,8 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
               progress: 0,
               successChance: 65, // Base success chance for cultural missions
               ixTimeStarted: hostNow,
-              // When the mission completes in real time, read on the host nation's clock (its own speed).
-              ixTimeCompletes: clockTimeAt(hostClock, completesAt.getTime()),
+              // The exchange's dates are the host realm's calendar dates already
+              ixTimeCompletes: completesAt.getTime(),
               culturalExchangeId: exchange.id,
             })),
           });
@@ -274,8 +298,6 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
       z.object({
         exchangeId: z.string(),
         countryId: z.string(),
-        countryName: z.string(),
-        flagUrl: z.string().optional(),
         // Co-hosts are the host's to name; a joiner takes part or observes
         role: z.enum(["participant", "observer"]).default("participant"),
       })
@@ -298,13 +320,14 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
       });
       assertJoinable(exchange, input.countryId);
       await assertSameRealm(ctx.db, input.countryId, exchange.hostCountryId);
+      const joiner = await nameAndFlag(ctx.db, input.countryId);
 
       const participant = await ctx.db.culturalExchangeParticipant.create({
         data: {
           exchangeId: input.exchangeId,
           countryId: input.countryId,
-          countryName: input.countryName,
-          flagUrl: input.flagUrl,
+          countryName: joiner.name,
+          flagUrl: normalizeFlagUrl(joiner.flag),
           role: input.role,
         },
       });

@@ -65,6 +65,8 @@ function realmContext(db: Record<string, object>, role: "member" | "admin" = "me
             ? { id: where.id, name: where.id, flag: null, realmId: REALM_OF[where.id] }
             : null
         ),
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       ...db,
     },
@@ -178,25 +180,28 @@ describe("cultural exchanges", () => {
     participatingCountries: [] as Array<{ countryId: string; countryName: string }>,
     _count: { culturalArtifacts: 0, votes: 0 },
   });
-  const callerFor = (row: ReturnType<typeof exchange>, extra: Record<string, object> = {}) =>
-    cultural(
-      realmContext({
-        culturalExchange: {
-          findUnique: jest.fn().mockResolvedValue(row),
-          create: jest.fn().mockResolvedValue({ id: "ex2" }),
-          update: jest.fn().mockResolvedValue({}),
-        },
-        culturalExchangeParticipant: {
-          create: jest.fn().mockResolvedValue({ id: "p1" }),
-          findFirst: jest.fn().mockResolvedValue({ id: "p1" }),
-        },
-        culturalExchangeVote: { upsert: jest.fn().mockResolvedValue({ id: "v1" }) },
-        culturalArtifact: { create: jest.fn().mockResolvedValue({ id: "a1" }) },
-        embassy: { findMany: jest.fn().mockResolvedValue([]) },
-        embassyMission: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
-        ...extra,
-      }) as never
-    );
+  const callerFor = (row: ReturnType<typeof exchange>, extra: Record<string, object> = {}) => {
+    const ctx = realmContext({
+      culturalExchange: {
+        findUnique: jest.fn().mockResolvedValue(row),
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockResolvedValue({ id: "ex2" }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      culturalExchangeParticipant: {
+        create: jest.fn().mockResolvedValue({ id: "p1" }),
+        findFirst: jest.fn().mockResolvedValue({ id: "p1" }),
+      },
+      culturalExchangeVote: { upsert: jest.fn().mockResolvedValue({ id: "v1" }) },
+      culturalArtifact: { create: jest.fn().mockResolvedValue({ id: "a1" }) },
+      embassy: { findMany: jest.fn().mockResolvedValue([]) },
+      embassyMission: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      ...extra,
+    });
+    ctx.db.$executeRaw = jest.fn(async () => 1);
+    ctx.db.$transaction = jest.fn(async (work: (tx: unknown) => unknown) => work(ctx.db));
+    return cultural(ctx as never);
+  };
 
   it("are created only with a participant of the host's realm", async () => {
     const create = (participantCountryId: string) =>
@@ -205,7 +210,6 @@ describe("cultural exchanges", () => {
         type: "festival",
         description: "D",
         hostCountryId: CALLER_COUNTRY,
-        hostCountryName: "Testland",
         participantCountryId,
         startDate: "2099-01-01",
         endDate: "2099-02-01",
@@ -220,6 +224,7 @@ describe("cultural exchanges", () => {
     const caller = callerFor(exchange(CALLER_COUNTRY), {
       culturalExchange: {
         findUnique: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockResolvedValue({ id: "ex2" }),
         update,
       },
@@ -231,7 +236,6 @@ describe("cultural exchanges", () => {
         type: "festival",
         description: "D",
         hostCountryId: CALLER_COUNTRY,
-        hostCountryName: "Testland",
         participantCountryIds,
         maxParticipants,
         startDate: "2099-01-01",
@@ -256,7 +260,7 @@ describe("cultural exchanges", () => {
   it("are joined, voted on and given artifacts only by nations of the host's realm", async () => {
     const far = callerFor(exchange(FOREIGN_COUNTRY));
     await expect(
-      far.joinCulturalExchange({ exchangeId: "ex1", countryId: CALLER_COUNTRY, countryName: "T" })
+      far.joinCulturalExchange({ exchangeId: "ex1", countryId: CALLER_COUNTRY })
     ).rejects.toMatchObject(refused);
     await expect(far.voteOnExchange({ exchangeId: "ex1", vote: "support" })).rejects.toMatchObject(
       refused
@@ -273,7 +277,7 @@ describe("cultural exchanges", () => {
 
     const near = callerFor(exchange(NEIGHBOUR));
     await expect(
-      near.joinCulturalExchange({ exchangeId: "ex1", countryId: CALLER_COUNTRY, countryName: "T" })
+      near.joinCulturalExchange({ exchangeId: "ex1", countryId: CALLER_COUNTRY })
     ).resolves.toMatchObject({ id: "p1" });
     await expect(
       near.voteOnExchange({ exchangeId: "ex1", vote: "support" })

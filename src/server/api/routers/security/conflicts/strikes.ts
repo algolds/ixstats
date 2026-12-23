@@ -12,6 +12,7 @@ import {
 } from "~/server/api/trpc";
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 import { generateDiplomaticNews } from "~/lib/diplomacy/news-generator";
 import {
   assertCountryWriteAccess,
@@ -30,7 +31,7 @@ import { syncDefense } from "~/server/modules/defense";
 import { assertRealmsMatch } from "~/server/shared/same-realm-guard";
 import { nationsInRealm } from "~/lib/realms/same-realm";
 import { clockForCountry, type RealmClockReader } from "~/server/shared/realm-time";
-import { withPvPExpiry } from "~/lib/military/pvp-proposals";
+import { isUnfoughtConflict, withPvPExpiry } from "~/lib/military/pvp-proposals";
 import {
   PVNPC_STRIKE_COOLDOWN_IXDAYS,
   ixDaysAgo,
@@ -43,7 +44,7 @@ import {
  * enforced on the server).
  */
 async function assertStrikeAllowed(
-  db: PrismaClient,
+  db: Pick<PrismaClient, "diplomaticRelation" | "militaryConflict">,
   initiator: { id: string; realmId: string },
   target: { id: string; name: string; realmId: string },
   clock: RealmClockReader
@@ -161,6 +162,7 @@ export const securityConflictReadsRouter = createTRPCRouter({
   getConflicts: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideStratcommIntel")) return [];
       const conflicts = await ctx.db.militaryConflict.findMany({
         where: {
           OR: [{ initiatorId: input.countryId }, { defenderId: input.countryId }],
@@ -203,9 +205,12 @@ export const securityConflictReadsRouter = createTRPCRouter({
               }
             : null,
         }));
-      return rows.map((c) =>
-        parties.has(c.initiatorId) || parties.has(c.defenderId) ? c : redactConflictCosts(c)
-      );
+      // A challenge not (yet) accepted is between its two nations; a conflict that began is public, without its costs
+      const isParty = (c: { initiatorId: string; defenderId: string }) =>
+        parties.has(c.initiatorId) || parties.has(c.defenderId);
+      return rows
+        .filter((c) => isParty(c) || (c.status !== "proposed" && !isUnfoughtConflict(c.winner)))
+        .map((c) => (isParty(c) ? c : redactConflictCosts(c)));
     }),
 
   // Related player nations the caller may challenge via proposePvPConflict.
@@ -223,7 +228,7 @@ export const securityConflictReadsRouter = createTRPCRouter({
     .input(
       z.object({
         targetCountryId: z.string(),
-        reason: z.string().optional(),
+        reason: z.string().max(5_000).optional(),
         commitment: z.number().min(MIN_COMMITMENT).max(1).optional(),
       })
     )
@@ -264,12 +269,8 @@ export const securityConflictReadsRouter = createTRPCRouter({
       if (!initiator || !defender) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Country not found" });
       }
-      await assertStrikeAllowed(
-        ctx.db,
-        initiator,
-        defender,
-        await clockForCountry(ctx.db, initiator)
-      );
+      const clock = await clockForCountry(ctx.db, initiator);
+      await assertStrikeAllowed(ctx.db, initiator, defender, clock);
 
       // The combat model: committed with a seed bound to the orders, resolved on both nations' derived forces (the
       // NPC defends with forces from its economy), losses and economic effects applied.
@@ -278,6 +279,11 @@ export const securityConflictReadsRouter = createTRPCRouter({
         defenderId: defender.id,
         commitment: input.commitment,
         reason: input.reason,
+        // Checked again under the striker's lock as the row is written, so two strikes at once cannot both pass
+        recheck: async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`strike:${initiator.id}`}))`;
+          await assertStrikeAllowed(tx, initiator, defender, clock);
+        },
       });
       const initiatorWins = result.objectiveReached;
 

@@ -1,11 +1,12 @@
 /**
  * Lifecycle of the `cultural_outreach` embassy missions a cultural exchange creates: they run
- * from the exchange's start to its end date (`completesAt`). The diplomatic-drift cron closes
+ * from the exchange's start to its end date (`completesAt`), in-game days on the host realm's calendar. The diplomatic-drift cron closes
  * them: "completed" once due (which unlocks the exchange's mission bonus and pays the mission's
  * experience, influence and reputation rewards into its embassy), or "cancelled" as soon as
  * their exchange is cancelled. Progress is derived from elapsed time on read.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { exchangeEndsAt, type HostNow } from "./cultural-exchange-lifecycle";
 
 type MissionSweepDb = Pick<PrismaClient, "embassyMission" | "embassy" | "$transaction">;
 
@@ -55,6 +56,7 @@ async function completeMission(
 
 export async function closeDueEmbassyMissions(
   db: MissionSweepDb,
+  hostNow: HostNow,
   now: Date = new Date()
 ): Promise<MissionSweepResult> {
   const cancelled = await db.embassyMission.updateMany({
@@ -64,11 +66,10 @@ export async function closeDueEmbassyMissions(
     } satisfies Prisma.EmbassyMissionWhereInput,
     data: { status: "cancelled" },
   });
-  const due = await db.embassyMission.findMany({
+  const running = await db.embassyMission.findMany({
     where: {
       status: "active",
       culturalExchangeId: { not: null },
-      completesAt: { lte: now },
     } satisfies Prisma.EmbassyMissionWhereInput,
     select: {
       id: true,
@@ -76,22 +77,27 @@ export async function closeDueEmbassyMissions(
       experienceReward: true,
       influenceReward: true,
       reputationReward: true,
+      completesAt: true,
+      culturalExchange: { select: { hostCountryId: true } },
     },
   });
   let missionsCompleted = 0;
-  for (const mission of due) {
+  for (const mission of running) {
+    if (!mission.culturalExchange) continue;
+    const today = await hostNow(mission.culturalExchange.hostCountryId);
+    if (exchangeEndsAt(mission.completesAt) > today.getTime()) continue;
     if (await completeMission(db, mission, now)) missionsCompleted++;
   }
   return { missionsCompleted, missionsCancelled: cancelled.count };
 }
 
-/** Percent of an active mission's run that has elapsed (0–100, whole numbers). */
+/** Percent of an active mission's run that has elapsed at the in-game `now` (0–100, whole numbers). */
 export function missionTimeProgress(
   mission: { startedAt: Date; completesAt: Date },
-  now: Date = new Date()
+  now: Date
 ): number {
   const start = new Date(mission.startedAt).getTime();
-  const end = new Date(mission.completesAt).getTime();
+  const end = exchangeEndsAt(new Date(mission.completesAt));
   if (end <= start) return now.getTime() >= end ? 100 : 0;
   const pct = ((now.getTime() - start) / (end - start)) * 100;
   return Math.round(Math.min(100, Math.max(0, pct)));

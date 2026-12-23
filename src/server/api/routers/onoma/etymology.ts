@@ -37,10 +37,10 @@ export const onomaEtymologyRouter = createTRPCRouter({
   createRoot: rateLimitedMutationProcedure
     .input(
       z.object({
-        root: z.string().min(1),
-        meaning: z.string().min(1),
-        ipa: z.string().optional(),
-        notes: z.string().optional(),
+        root: z.string().max(200).min(1),
+        meaning: z.string().max(1_000).min(1),
+        ipa: z.string().max(200).optional(),
+        notes: z.string().max(5_000).optional(),
         languagePackId: z.string().optional(),
       })
     )
@@ -95,12 +95,12 @@ export const onomaEtymologyRouter = createTRPCRouter({
       z.object({
         rootId: z.string(),
         parentId: z.string().optional(),
-        word: z.string().min(1),
-        meaning: z.string().min(1),
-        ipa: z.string().optional(),
-        derivationType: z.string(), // prefix | suffix | compound | semantic-shift | reduplication
-        morphemeAdded: z.string().optional(),
-        notes: z.string().optional(),
+        word: z.string().max(200).min(1),
+        meaning: z.string().max(1_000).min(1),
+        ipa: z.string().max(200).optional(),
+        derivationType: z.string().max(200), // prefix | suffix | compound | semantic-shift | reduplication
+        morphemeAdded: z.string().max(200).optional(),
+        notes: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

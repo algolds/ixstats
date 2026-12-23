@@ -541,7 +541,10 @@ export const onomaNameBankRouter = createTRPCRouter({
     .input(
       z.object({
         count: z.number().int().min(1).max(1000),
-        category: z.string().regex(/^[\w -]{1,40}$/),
+        category: z
+          .string()
+          .max(200)
+          .regex(/^[\w -]{1,40}$/),
       })
     )
     .mutation(async ({ ctx, input }) => {

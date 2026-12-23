@@ -272,7 +272,8 @@ export const editorProcedures = {
       });
 
       await afterSave(ctx.auth?.userId);
-      if (result.name !== before.name) await invalidateRealmMap(ctx.db, before.realmId, { physical: false });
+      if (result.name !== before.name)
+        await invalidateRealmMap(ctx.db, before.realmId, { physical: false });
       return result;
     }),
 
@@ -378,7 +379,14 @@ export const editorProcedures = {
 
   /** Syncs the nation's canonical map fill colour to its linked political shape(s) (Batch 5). */
   saveMapColor: rateLimitedMutationProcedure
-    .input(countryInput.extend({ fillColor: z.string().regex(/^#[0-9a-fA-F]{6}$/) }))
+    .input(
+      countryInput.extend({
+        fillColor: z
+          .string()
+          .max(64)
+          .regex(/^#[0-9a-fA-F]{6}$/),
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       await assertCountryWriteAccess(ctx, input.countryId);
       const res = await syncCountryMapColorFromCountry(ctx.db, input.countryId, input.fillColor);

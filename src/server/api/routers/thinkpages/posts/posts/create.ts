@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
@@ -43,7 +44,7 @@ const CreatePostSchema = z.object({
     )
     .transform(stripDiscordMarker),
   contentWarning: contentWarningInput,
-  hashtags: z.array(z.string()).optional(),
+  hashtags: z.array(z.string().max(200)).max(500).optional(),
   // Only names written in the content count, at most MENTION_MAX_PER_POST of them (recordMentions).
   mentions: z.array(z.string().max(64)).max(1000).optional(),
   visibility: z.enum(["public", "private", "unlisted", "draft"]).default("public"),
@@ -62,7 +63,7 @@ const CreatePostSchema = z.object({
           "labor_market",
           "national_vitality",
         ]),
-        title: z.string(),
+        title: z.string().max(200),
         config: z
           .object({
             chartType: z.string().optional(),
@@ -87,7 +88,7 @@ const CreatePostSchema = z.object({
       })
     )
     .optional(), // Data visualizations embedded in post
-  mediaUrls: z.array(z.string()).max(4).optional(), // Up to 4 images per post
+  mediaUrls: z.array(imageUrlSchema).max(4).optional(), // Up to 4 images per post
   postToDiscord: z.boolean().optional().default(true),
   poll: z
     .object({

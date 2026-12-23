@@ -10,7 +10,11 @@ import { TRPCError } from "@trpc/server";
 
 import { generateDiplomaticNews } from "~/lib/diplomacy/news-generator";
 import { computeForeignPolicyImpact } from "~/lib/statecraft/foreign-policy";
-import { assertCountryWriteAccess } from "~/server/shared/country-authorization";
+import {
+  assertCountryWriteAccess,
+  countriesWithWriteAccess,
+} from "~/server/shared/country-authorization";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 import { clocksForRealms, pickClock } from "~/server/shared/realm-time";
 import { assertRealmsMatch, assertSameRealm } from "~/server/shared/same-realm-guard";
 import {
@@ -39,6 +43,12 @@ import {
 // Cooperative actions need the target's consent before they take effect; hostile ones
 // are unilateral. See plans/statecraft-stage2.md (S2.C).
 const COOPERATIVE_FP = new Set<string>(COOPERATIVE_FP_TYPES);
+
+/** Whether the action took effect: a cooperative one that "expired" was never answered, a hostile one ran its course. */
+const wasEnacted = (action: { status: string; actionType: string }): boolean =>
+  action.status === "active" ||
+  action.status === "lifted" ||
+  (action.status === "expired" && !COOPERATIVE_FP.has(action.actionType));
 
 const FP_LABELS: Record<string, string> = {
   free_trade: "free trade agreement",
@@ -387,6 +397,7 @@ export const diplomaticPoliciesForeignPolicyRouter = createTRPCRouter({
       })
     )
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideDiplomaticOps")) return [];
       // Pending proposals past their answer window count as expired, not live.
       const statusFilter = input.includeExpired
         ? {}
@@ -401,7 +412,7 @@ export const diplomaticPoliciesForeignPolicyRouter = createTRPCRouter({
             ],
           };
 
-      const actions = await ctx.db.foreignPolicyAction.findMany({
+      const found = await ctx.db.foreignPolicyAction.findMany({
         where: {
           OR: [{ initiatorId: input.countryId }, { targetId: input.countryId }],
           ...statusFilter,
@@ -412,6 +423,15 @@ export const diplomaticPoliciesForeignPolicyRouter = createTRPCRouter({
         },
         orderBy: { createdAt: "desc" },
       });
+
+      // A proposal is between its two nations until it takes effect; everyone else sees what was enacted.
+      const played = await countriesWithWriteAccess(
+        ctx,
+        found.flatMap((a) => [a.initiatorId, a.targetId])
+      );
+      const actions = found.filter(
+        (a) => wasEnacted(a) || played.has(a.initiatorId) || played.has(a.targetId)
+      );
 
       // A hostile action in force ends with its effect window on its initiator's realm clock (or when its
       // initiator lifts it).
@@ -435,8 +455,8 @@ export const diplomaticPoliciesForeignPolicyRouter = createTRPCRouter({
         targetId: z.string(),
         actionType: z.enum(["embargo", "sanction", "free_trade", "military_alliance", "blockade"]),
         severity: z.enum(["light", "moderate", "severe"]).optional().default("moderate"),
-        reason: z.string().optional(),
-        description: z.string().optional(),
+        reason: z.string().max(5_000).optional(),
+        description: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

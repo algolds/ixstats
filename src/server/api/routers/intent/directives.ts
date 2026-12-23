@@ -384,7 +384,7 @@ export const intentDirectivesRouter = createTRPCRouter({
         intentId: z.string(),
         countryId: z.string(),
         visibility: z.enum(["draft", "public"]).optional(),
-        customContent: z.string().optional(),
+        customContent: z.string().max(5_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

@@ -216,10 +216,10 @@ export const leaguesScheduleRouter = createTRPCRouter({
         force: z.boolean().optional(),
         config: z
           .object({
-            provider: z.string().optional(),
-            apiKey: z.string().optional(),
-            apiUrl: z.string().optional(),
-            modelName: z.string().optional(),
+            provider: z.string().max(200).optional(),
+            apiKey: z.string().max(500).optional(),
+            apiUrl: z.string().max(2_048).optional(),
+            modelName: z.string().max(200).optional(),
             temperature: z.number().optional(),
             reasoning: z.boolean().optional(),
           })

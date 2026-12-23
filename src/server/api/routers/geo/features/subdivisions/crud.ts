@@ -24,10 +24,10 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
       z.object({
         countryId: z.string(),
         name: z.string().min(1).max(100),
-        type: z.string().default("province"),
+        type: z.string().max(200).default("province"),
         level: z.number().int().min(1).max(5).default(1),
         geometry: z.record(z.string(), z.unknown()),
-        capital: z.string().optional(),
+        capital: z.string().max(200).optional(),
         population: z.number().int().min(0).optional(),
       })
     )
@@ -134,10 +134,10 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
         countryId: z.string(),
         subdivisionId: z.string(),
         name: z.string().min(1).max(100).optional(),
-        type: z.string().optional(),
+        type: z.string().max(200).optional(),
         level: z.number().int().min(1).max(5).optional(),
         geometry: z.record(z.string(), z.unknown()).optional(),
-        capital: z.string().optional(),
+        capital: z.string().max(200).optional(),
         population: z.number().int().min(0).optional(),
         /** Topology-cascaded neighbor geometries to write transactionally */
         cascadedNeighbors: z

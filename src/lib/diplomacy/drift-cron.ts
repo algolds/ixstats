@@ -1,7 +1,7 @@
 import { db } from "~/server/db";
 import { expireStaleDiplomaticProposals } from "~/lib/diplomacy/proposal-lifecycle";
 import { closeDueEmbassyMissions } from "~/lib/diplomacy/embassy-mission-sweep";
-import { advanceCulturalExchanges } from "~/lib/diplomacy/cultural-exchange-lifecycle";
+import { advanceCulturalExchanges, hostNowFrom } from "~/lib/diplomacy/cultural-exchange-lifecycle";
 import { expireHostileForeignPolicyActions } from "~/lib/diplomacy/foreign-policy-effects";
 import { planRelationDrift } from "~/lib/diplomacy/relation-drift";
 import { findAllById } from "~/lib/system/find-all-by-id";
@@ -36,10 +36,12 @@ export async function runDiplomaticDrift(): Promise<DiplomaticDriftResult> {
   const hostile = await sweep("Hostile action expiry", () => expireHostileForeignPolicyActions(db));
   // Cultural exchanges: planning → active → completed, metrics refreshed.
   const exchanges = await sweep("Cultural exchange lifecycle", () =>
-    advanceCulturalExchanges(db, now)
+    advanceCulturalExchanges(db, hostNowFrom(db))
   );
   // Cultural-exchange embassy missions that are due (rewards paid) or whose exchange was cancelled.
-  const missions = await sweep("Embassy mission sweep", () => closeDueEmbassyMissions(db, now));
+  const missions = await sweep("Embassy mission sweep", () =>
+    closeDueEmbassyMissions(db, hostNowFrom(db), now)
+  );
 
   const result: DiplomaticDriftResult = {
     relationsProcessed: 0,

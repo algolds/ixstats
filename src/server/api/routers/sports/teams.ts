@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod";
+import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { exchangeService } from "~/lib/vault/exchange-service";
@@ -76,10 +77,10 @@ export const sportsTeamsRouter = createTRPCRouter({
       z.object({
         id: z.string(),
         name: z.string().min(1).max(200).optional(),
-        color: z.string().optional(),
+        color: z.string().max(64).optional(),
         nationId: z.string().optional(),
-        logo: z.string().nullable().optional(),
-        coverImage: z.string().nullable().optional(),
+        logo: imageUrlSchema.or(z.literal("")).nullable().optional(),
+        coverImage: imageUrlSchema.or(z.literal("")).nullable().optional(),
         wikiSlug: z.string().max(500).nullable().optional(),
         wikiSource: wikiSourceSchema.nullable().optional(),
       })
@@ -261,38 +262,36 @@ export const sportsTeamsRouter = createTRPCRouter({
       }
     }),
 
-  getPlayer: publicProcedure
-    .input(z.object({ id: z.string() }))
-    .query(async ({ ctx, input }) => {
-      try {
-        const player = await ctx.db.sportPlayer.findUnique({
-          where: { id: input.id },
-          include: {
-            team: {
-              select: {
-                id: true,
-                name: true,
-                shortName: true,
-                color: true,
-                logo: true,
-                leagueId: true,
-                league: { select: { id: true, name: true, sportPreset: true } },
-              },
+  getPlayer: publicProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
+    try {
+      const player = await ctx.db.sportPlayer.findUnique({
+        where: { id: input.id },
+        include: {
+          team: {
+            select: {
+              id: true,
+              name: true,
+              shortName: true,
+              color: true,
+              logo: true,
+              leagueId: true,
+              league: { select: { id: true, name: true, sportPreset: true } },
             },
           },
-        });
+        },
+      });
 
-        if (!player) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Player not found" });
-        }
-
-        return player;
-      } catch (error) {
-        if (error instanceof TRPCError) throw error;
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to fetch athlete",
-        });
+      if (!player) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Player not found" });
       }
-    }),
+
+      return player;
+    } catch (error) {
+      if (error instanceof TRPCError) throw error;
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to fetch athlete",
+      });
+    }
+  }),
 });

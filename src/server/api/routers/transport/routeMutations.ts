@@ -260,8 +260,8 @@ export const transportRouteMutationsRouter = createTRPCRouter({
     .input(
       z.object({
         countryId: z.string(),
-        routeType: z.string(),
-        name: z.string().optional(),
+        routeType: z.string().max(200),
+        name: z.string().max(200).optional(),
         geometry: lineStringGeometrySchema,
         properties: routePropertiesSchema.optional(),
         speedKmh: z.number().positive().max(2000).optional(),
@@ -363,8 +363,8 @@ export const transportRouteMutationsRouter = createTRPCRouter({
       z.object({
         id: z.string(),
         countryId: z.string(),
-        name: z.string().optional(),
-        routeType: z.string().optional(),
+        name: z.string().max(200).optional(),
+        routeType: z.string().max(200).optional(),
         status: z.enum(["planned", "under_construction", "operational", "abandoned"]).optional(),
         isInternational: z.boolean().optional(),
         builtYear: z.number().optional(),
@@ -376,7 +376,7 @@ export const transportRouteMutationsRouter = createTRPCRouter({
           .array(
             z.object({
               cityId: z.string(),
-              name: z.string(),
+              name: z.string().max(200),
               coordinates: z.tuple([z.number(), z.number()]),
               order: z.number(),
             })
@@ -437,7 +437,9 @@ export const transportRouteMutationsRouter = createTRPCRouter({
           summary: `Edited route ${data.name ?? log.label}`,
         },
         [{ table: "TransportRoute", id }],
-        async () => ({ result: await ctx.db.transportRoute.update({ where: { id }, data: updates }) })
+        async () => ({
+          result: await ctx.db.transportRoute.update({ where: { id }, data: updates }),
+        })
       );
 
       await syncResourcePoolModifiers(ctx.db, countryId);

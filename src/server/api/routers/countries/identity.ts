@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { publicProcedure, rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
-import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import {
+  assertCountryRealmReadable,
+  realmScopeInput,
+  viewerRealmId,
+} from "~/server/api/trpc/realm-scope";
 import { countryRefWhere, pickCountryRef } from "./utils";
 
 export const identityProcedures = {
@@ -36,6 +40,7 @@ export const identityProcedures = {
       if (!country) {
         return null;
       }
+      await assertCountryRealmReadable(ctx, country.id);
 
       return {
         id: country.id,

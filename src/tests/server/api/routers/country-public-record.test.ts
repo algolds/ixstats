@@ -138,6 +138,13 @@ describe("countries.getByIdWithEconomicData: the owner is named by their handle,
   });
 });
 
+/** A country delegate whose nations are all in published realms. */
+const published = <Args extends { where: object }, Result>(
+  findMany: (args: Args) => Promise<Result[]>
+) => ({
+  findMany: async (args: Args) => ("realm" in args.where ? [] : findMany(args)),
+});
+
 describe("countries.getByIdBasic (plan 404)", () => {
   it("does not select the geometry blob", async () => {
     const findMany = jest.fn().mockResolvedValue([
@@ -155,7 +162,8 @@ describe("countries.getByIdBasic (plan 404)", () => {
         centroid: [1, 2],
       },
     ]);
-    const db = { country: { findMany }, realm: { findUnique: jest.fn().mockResolvedValue(null) } };
+    const country = { findMany, findUnique: jest.fn().mockResolvedValue(null) };
+    const db = { country, realm: { findUnique: jest.fn().mockResolvedValue(null) } };
     await createCallerFactory(createTRPCRouter({ ...identityProcedures }))(
       visitorOn(db)
     ).getByIdBasic({ id: "c_1" });
@@ -173,7 +181,7 @@ describe("countries.getWikiRichIntro", () => {
   >();
   const intro = (input: { countryName: string; countryId?: string }) =>
     createCallerFactory(createTRPCRouter(wikiProcedures))(
-      visitorOn({ country: { findMany } })
+      visitorOn({ country: published(findMany) })
     ).getWikiRichIntro(input);
   /** The (title, wiki) pairs the wikitext store was asked for, in order. */
   const reads = () => jest.mocked(getArticleWikitextShadow).mock.calls.map(([t, w]) => [t, w]);
@@ -221,7 +229,9 @@ describe("countries' wiki readers of a nation with its own wiki (an Eurth nation
   };
   const findMany = jest.fn<Promise<CountryRow[]>, [{ where: { id: { in: string[] } } }]>();
   const readers = () =>
-    createCallerFactory(createTRPCRouter(wikiProcedures))(visitorOn({ country: { findMany } }));
+    createCallerFactory(createTRPCRouter(wikiProcedures))(
+      visitorOn({ country: published(findMany) })
+    );
   /** The wikis each bridge reader was asked, in order. */
   const introWikis = () => jest.mocked(getArticleIntro).mock.calls.map(([t, w]) => [t, w]);
   const sectionWikis = () => jest.mocked(getPageSections).mock.calls.map(([t, w]) => [t, w]);

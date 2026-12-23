@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
+import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { assertSameRealm } from "~/server/shared/same-realm-guard";
 import { clockForCountry } from "~/server/shared/realm-time";
@@ -175,6 +176,7 @@ export const diplomaticPoliciesSummitsRouter = createTRPCRouter({
   getSummits: publicProcedure
     .input(z.object({ countryId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
+      if (await isHiddenFromViewer(ctx, input.countryId, "hideDiplomaticOps")) return [];
       const rows = await ctx.db.foreignPolicyAction.findMany({
         where: {
           actionType: SUMMIT_TYPE,

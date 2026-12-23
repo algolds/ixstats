@@ -41,6 +41,7 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
         fontSize: z.number().min(8).max(48).default(14),
         color: z
           .string()
+          .max(64)
           .regex(/^#[0-9a-fA-F]{6}$/)
           .default("#374151"),
         rotation: z.number().min(-180).max(180).default(0),
@@ -67,7 +68,13 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
       const { realmId } = await nationLogContext(ctx.db, input.countryId);
       const { result: label } = await withMapChange(
         ctx.db,
-        { realmId, userId, countryId: input.countryId, kind: "nation-label", summary: `Added label ${input.text}` },
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "nation-label",
+          summary: `Added label ${input.text}`,
+        },
         [],
         async () => {
           const created = await ctx.db.mapLabel.create({
@@ -122,6 +129,7 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
         fontSize: z.number().min(8).max(48).optional(),
         color: z
           .string()
+          .max(64)
           .regex(/^#[0-9a-fA-F]{6}$/)
           .optional(),
         rotation: z.number().min(-180).max(180).optional(),
@@ -202,7 +210,13 @@ export const geoFeaturesLabelsRouter = createTRPCRouter({
       const { realmId } = await nationLogContext(ctx.db, input.countryId);
       await withMapChange(
         ctx.db,
-        { realmId, userId, countryId: input.countryId, kind: "nation-label", summary: `Deleted label ${existing.text}` },
+        {
+          realmId,
+          userId,
+          countryId: input.countryId,
+          kind: "nation-label",
+          summary: `Deleted label ${existing.text}`,
+        },
         [{ table: "MapLabel", id: input.labelId }],
         async () => ({ result: await ctx.db.mapLabel.delete({ where: { id: input.labelId } }) })
       );

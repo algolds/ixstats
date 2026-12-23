@@ -65,7 +65,7 @@ export const heraldryMutationsRouter = createTRPCRouter({
         subjectType: z.enum(["COUNTRY", "CHARACTER", "INSTITUTION", "DYNASTY"]),
         subjectId: z.string().nullable(),
         compositionData: compositionSchema,
-        svgData: z.string().optional(),
+        svgData: z.string().max(1_000_000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -194,7 +194,7 @@ export const heraldryMutationsRouter = createTRPCRouter({
   importCommonsCharge: rateLimitedMutationProcedure
     .input(
       z.object({
-        name: z.string().min(1),
+        name: z.string().max(1_000).min(1),
         category: z.enum([
           "ANIMALS",
           "BIRDS",
@@ -219,12 +219,12 @@ export const heraldryMutationsRouter = createTRPCRouter({
           "IXNAY_SPECIFIC",
           "MISCELLANEOUS",
         ]),
-        subcategory: z.string().optional(),
-        keywords: z.array(z.string()).default([]),
-        url: z.string().url(),
-        sourceUrl: z.string().url().optional(),
-        author: z.string().optional(),
-        license: z.string().min(1),
+        subcategory: z.string().max(200).optional(),
+        keywords: z.array(z.string().max(200)).max(500).default([]),
+        url: z.string().max(2_048).url(),
+        sourceUrl: z.string().max(2_048).url().optional(),
+        author: z.string().max(1_000).optional(),
+        license: z.string().max(1_000).min(1),
       })
     )
     .mutation(async ({ ctx, input }) => {

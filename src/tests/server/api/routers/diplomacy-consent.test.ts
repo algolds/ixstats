@@ -672,18 +672,18 @@ describe("the embassy mission sweep", () => {
       status: string;
       culturalExchange?: { is: { status: string } };
       culturalExchangeId?: object;
-      completesAt?: { lte: Date };
     };
     const matches = (m: Mission, where: Where) =>
       (where.id ? m.id === where.id : true) &&
       m.status === where.status &&
       (where.culturalExchange ? m.exchangeStatus === where.culturalExchange.is.status : true) &&
-      (where.culturalExchangeId ? m.culturalExchangeId != null : true) &&
-      (where.completesAt ? m.completesAt.getTime() <= where.completesAt.lte.getTime() : true);
+      (where.culturalExchangeId ? m.culturalExchangeId != null : true);
     const tables = {
       embassyMission: {
         findMany: jest.fn(async ({ where }: { where: Where }) =>
-          rows.filter((m) => matches(m, where)).map((m) => ({ ...m }))
+          rows
+            .filter((m) => matches(m, where))
+            .map((m) => ({ ...m, culturalExchange: { hostCountryId: "host" } }))
         ),
         updateMany: jest.fn(async ({ where, data }: { where: Where; data: Partial<Mission> }) => {
           const hit = rows.filter((m) => matches(m, where));
@@ -715,7 +715,7 @@ describe("the embassy mission sweep", () => {
       ...tables,
       $transaction: jest.fn(<T>(work: (tx: typeof tables) => Promise<T>) => work(tables)),
     };
-    expect(await closeDueEmbassyMissions(missionDb as never, now)).toEqual({
+    expect(await closeDueEmbassyMissions(missionDb as never, async () => now, now)).toEqual({
       missionsCompleted: 1,
       missionsCancelled: 1,
     });
@@ -727,7 +727,7 @@ describe("the embassy mission sweep", () => {
     });
     // Rewards land once; reputation stays on its 0-100 scale
     expect(embassy).toEqual({ id: "emb1", experience: 100, influence: 40, reputation: 100 });
-    expect(await closeDueEmbassyMissions(missionDb as never, now)).toEqual({
+    expect(await closeDueEmbassyMissions(missionDb as never, async () => now, now)).toEqual({
       missionsCompleted: 0,
       missionsCancelled: 0,
     });
