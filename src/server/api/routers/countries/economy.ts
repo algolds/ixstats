@@ -540,7 +540,6 @@ export const economyProcedures = {
             tier: currentStats.newStats.populationTier,
           },
           diplomaticMetrics: {
-            allies: `${diplomaticInputs.allianceMemberships}`,
             reputation:
               diplomaticStanding === null
                 ? "—"

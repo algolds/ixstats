@@ -77,7 +77,7 @@ async function votingMajority(db: PrismaClient, allianceId: string) {
  * Carries out an approved targeted action: every voting member opens the foreign-policy action through the same path
  * a player's own proposal takes. A sanction is enacted at once (effects on both sides); a free trade offer waits for
  * the target's consent. A member that already has one in force, whose relation forbids it, or of another realm
- * than the target, is skipped.
+ * than the target, is skipped. Enacted actions are public, so a private or secret alliance's carry no wording from it.
  */
 async function executeTargetedAllianceAction(
   db: PrismaClient,
@@ -89,10 +89,20 @@ async function executeTargetedAllianceAction(
     description: string | null;
   }
 ): Promise<number> {
-  const members = await db.allianceMember.findMany({
-    where: { allianceId: action.allianceId, isActive: true, role: { not: "observer" } },
-    select: { countryId: true },
-  });
+  const [members, alliance] = await Promise.all([
+    db.allianceMember.findMany({
+      where: { allianceId: action.allianceId, isActive: true, role: { not: "observer" } },
+      select: { countryId: true },
+    }),
+    db.alliance.findUnique({ where: { id: action.allianceId }, select: { visibility: true } }),
+  ]);
+  const wording =
+    alliance?.visibility === "public"
+      ? {
+          reason: `Alliance action: ${action.title}`,
+          description: action.description ?? undefined,
+        }
+      : {};
   let opened = 0;
   for (const member of members) {
     if (member.countryId === action.targetId) continue;
@@ -102,8 +112,7 @@ async function executeTargetedAllianceAction(
         targetId: action.targetId,
         actionType: TARGETED_ALLIANCE_ACTIONS[action.actionType],
         severity: "moderate",
-        reason: `Alliance action: ${action.title}`,
-        description: action.description ?? undefined,
+        ...wording,
       });
       opened++;
     } catch (error) {
@@ -114,7 +123,7 @@ async function executeTargetedAllianceAction(
 }
 
 export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
-  // Get alliances a country belongs to
+  // Get alliances a country belongs to. Private and secret ones only for a player of one of their members.
   getAlliances: publicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -136,7 +145,18 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         },
       });
 
-      return memberships.map((m) => ({
+      const played = await countriesWithWriteAccess(
+        ctx,
+        memberships
+          .filter((m) => m.alliance.visibility !== "public")
+          .flatMap((m) => m.alliance.members.map((member) => member.countryId))
+      );
+      const visible = memberships.filter(
+        ({ alliance }) =>
+          alliance.visibility === "public" || alliance.members.some((m) => played.has(m.countryId))
+      );
+
+      return visible.map((m) => ({
         ...m.alliance,
         myRole: m.role,
         myVotingPower: m.votingPower,
@@ -144,7 +164,7 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
       }));
     }),
 
-  // Get a single alliance dashboard
+  // Get a single alliance dashboard. A private or secret alliance is not found by anyone but its members.
   getAllianceDashboard: publicProcedure
     .input(z.object({ allianceId: z.string() }))
     .query(async ({ ctx, input }) => {
@@ -178,7 +198,11 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         },
       });
 
-      if (!alliance) {
+      const played = await countriesWithWriteAccess(
+        ctx,
+        (alliance?.members ?? []).map((m) => m.countryId)
+      );
+      if (!alliance || (alliance.visibility !== "public" && played.size === 0)) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Alliance not found" });
       }
 
@@ -194,10 +218,6 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
       );
 
       // Proposals and their votes are the members' business; everyone else sees what was carried
-      const played = await countriesWithWriteAccess(
-        ctx,
-        alliance.members.map((m) => m.countryId)
-      );
       const actions =
         played.size > 0
           ? alliance.actions
@@ -273,13 +293,12 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         })
         .catch(allianceNameTaken);
 
-      // Auto-news: alliance formed
-      void generateDiplomaticNews(ctx.db, ctx.user.countryId, "alliance_formed", {
-        allianceName: input.name,
-        countryName: founderCountry?.name ?? "Unknown",
-      });
-      // Activity feed: only public alliances are announced (best effort, never throws).
+      // News and activity feed: only public alliances are announced (best effort, never throws).
       if (input.visibility === "public") {
+        void generateDiplomaticNews(ctx.db, ctx.user.countryId, "alliance_formed", {
+          allianceName: input.name,
+          countryName: founderCountry?.name ?? "Unknown",
+        });
         void ActivityHooks.Diplomatic.onAllianceFormed(
           ctx.user.countryId,
           input.name,

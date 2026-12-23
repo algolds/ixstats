@@ -12,6 +12,7 @@ jest.mock("~/server/db", () => ({
 }));
 
 import { z } from "zod";
+import { newsGenerator } from "~/lib/diplomacy/news-generator";
 import {
   createCallerFactory,
   createTRPCRouter,
@@ -275,6 +276,86 @@ describe("records between two nations", () => {
       pendingActions: 0,
     });
     expect((await dashboard(as(lena))).actions).toHaveLength(3);
+  });
+});
+
+describe("private and secret alliances", () => {
+  const policies = createCallerFactory(diplomaticPoliciesRouter);
+  /** A pact of home and rival; `third` is only invited. */
+  const pact = async (visibility: string) => {
+    const alliance = await db.alliance.create({ data: { name: visibility, visibility } });
+    for (const [countryId, isActive] of [
+      ["home", true],
+      ["rival", true],
+      ["third", false],
+    ] as const) {
+      await db.allianceMember.create({
+        data: {
+          allianceId: alliance.id,
+          countryId,
+          isActive,
+          status: isActive ? "active" : "invited",
+        },
+      });
+    }
+    return alliance.id;
+  };
+
+  it("show to their members and admins only", async () => {
+    const ids = [await pact("public"), await pact("private"), await pact("secret")];
+    const seen = async (ctx: () => MockCallerContext) => {
+      const listed = await policies(ctx()).getAlliances({ countryId: "home" });
+      const opened = await Promise.allSettled(
+        ids.map((allianceId) => policies(ctx()).getAllianceDashboard({ allianceId }))
+      );
+      return [listed.map((a) => a.name).sort(), opened.map((o) => o.status === "fulfilled")];
+    };
+    for (const outsider of [visitor, () => as(tess)]) {
+      expect(await seen(outsider)).toEqual([["public"], [true, false, false]]);
+    }
+    for (const insider of [() => as(lena), () => as(otto), admin]) {
+      expect(await seen(insider)).toEqual([
+        ["private", "public", "secret"],
+        [true, true, true],
+      ]);
+    }
+    await expect(
+      policies(as(tess)).getAllianceDashboard({ allianceId: ids[2]! })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("are founded without news", async () => {
+    const news = jest.spyOn(newsGenerator, "generateDiplomaticNews").mockResolvedValue("post");
+    const found = (name: string, visibility: "public" | "secret") =>
+      policies(as(lena)).createAlliance({ name, type: "military", visibility });
+    await found("Hush", "secret");
+    expect(news).not.toHaveBeenCalled();
+    await found("Loud", "public");
+    expect(news).toHaveBeenCalledTimes(1);
+  });
+
+  it("leave their wording off the sanctions they open", async () => {
+    const reasonOf = async (visibility: string) => {
+      const allianceId = await pact(visibility);
+      const { id } = await policies(as(lena)).proposeAllianceAction({
+        allianceId,
+        actionType: "collective_sanction",
+        targetId: "third",
+        title: "Pact business",
+      });
+      for (const member of [lena, otto]) {
+        await policies(as(member)).voteOnAllianceAction({ actionId: id, vote: "for" });
+      }
+      const opened = await db.foreignPolicyAction.findMany({ where: { targetId: "third" } });
+      await db.foreignPolicyAction.deleteMany({});
+      return opened.map((a) => [a.reason, a.description]);
+    };
+    const open = ["Alliance action: Pact business", null];
+    expect(await reasonOf("public")).toEqual([open, open]);
+    expect(await reasonOf("secret")).toEqual([
+      [null, null],
+      [null, null],
+    ]);
   });
 });
 

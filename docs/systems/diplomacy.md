@@ -93,7 +93,7 @@ The nation's owner and privileged roles see everything; "outsiders" are everyone
 
 - **Stances** show to a player of either nation in the relation; outsiders get `null`.
 - **Foreign-policy proposals** show to the two nations until they take effect. Outsiders see enacted actions: active, lifted, or a hostile action that ran its course.
-- **Alliance votes** (`getAllianceDashboard`): members see every action, outsiders only approved or active ones.
+- **Alliances**: a private or secret alliance (`Alliance.visibility`) is not found by anyone but its members' players, is not announced in the news or activity feed, and leaves its wording off the foreign-policy actions it opens. An invited nation sees its invitation. Of a public alliance's actions (`getAllianceDashboard`), outsiders see only approved or active ones.
 - **Scenarios**: outsiders see only completed ones.
 - **`Country.hideDiplomaticOps`** (admin country panel) empties the nation's relations, foreign policy, summits, alliances, embassies and exchanges for outsiders (`isHiddenFromViewer`, `src/server/shared/profile-visibility.ts`).
 
