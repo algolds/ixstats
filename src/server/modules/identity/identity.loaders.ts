@@ -3,6 +3,7 @@
  * unavailable system (MediaWiki, Clerk, a table) never blanks the whole passport.
  */
 import { db } from "~/server/db";
+import { DRAFT_DIRECTIVE_TIER, PUBLIC_DIRECTIVE_STATUSES } from "~/lib/country/public-record";
 import { PERSONAL_ACCOUNT_TYPE } from "~/server/shared/thinkpages-personal-account";
 import { archivedTitlesAmong } from "~/lib/wiki-os/core/archived-titles";
 import { canonicalizeTitle } from "~/lib/wiki-os/core/title";
@@ -210,13 +211,18 @@ export async function loadSportTeams(nationIds: string[]) {
   );
 }
 
+/** The nations' declared directives. A passport is public, so drafts and abandoned ones are left out. */
 export async function loadDirectives(
   nationIds: string[]
 ): Promise<Array<DirectiveRow & { summary: string | null }>> {
   if (nationIds.length === 0) return [];
   return orEmpty(
     db.intent.findMany({
-      where: { countryId: { in: nationIds } },
+      where: {
+        countryId: { in: nationIds },
+        status: { in: [...PUBLIC_DIRECTIVE_STATUSES] },
+        tier: { not: DRAFT_DIRECTIVE_TIER },
+      },
       take: 20,
       orderBy: { createdAt: "desc" },
       select: {

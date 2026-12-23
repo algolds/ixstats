@@ -11,6 +11,12 @@ import { findSynergyPair, synergyScoreDelta, type SynergyType } from "./synergy-
 
 /** The score a component starts with when it is added to a nation that did not have it. */
 export const NEW_COMPONENT_EFFECTIVENESS = 50;
+/** The most a new component may start with: the founding flow's figure. Anything higher has to be earned in play. */
+export const MAX_NEW_COMPONENT_EFFECTIVENESS = 60;
+
+/** The score a new component is stored with, from the one its form asked for. */
+export const newComponentEffectiveness = (asked?: number | null): number =>
+  Math.min(asked ?? NEW_COMPONENT_EFFECTIVENESS, MAX_NEW_COMPONENT_EFFECTIVENESS);
 
 export interface ScoredComponent {
   componentType: string;

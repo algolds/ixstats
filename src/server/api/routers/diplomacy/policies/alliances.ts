@@ -59,6 +59,18 @@ async function assertValidAllianceTarget(
   await assertSameRealm(db, proposerId, targetId);
 }
 
+/** The members who may vote on an alliance action, and the votes a simple majority of them needs. */
+async function votingMajority(db: PrismaClient, allianceId: string) {
+  const members = await db.allianceMember.findMany({
+    where: { allianceId, isActive: true, role: { not: "observer" } },
+    select: { countryId: true },
+  });
+  return {
+    voters: new Set(members.map((m) => m.countryId)),
+    requiredVotes: Math.floor(members.length / 2) + 1,
+  };
+}
+
 /**
  * Carries out an approved targeted action: every voting member opens the foreign-policy action through the same path
  * a player's own proposal takes. A sanction is enacted at once (effects on both sides); a free trade offer waits for
@@ -478,16 +490,8 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         );
       }
 
-      // Calculate required votes: simple majority of voting members
-      const votingMembers = await ctx.db.allianceMember.count({
-        where: {
-          allianceId: input.allianceId,
-          isActive: true,
-          role: { not: "observer" },
-        },
-      });
-
-      const requiredVotes = Math.ceil(votingMembers / 2);
+      // Counted again at every vote: members join and leave while a vote is open
+      const { requiredVotes } = await votingMajority(ctx.db as PrismaClient, input.allianceId);
 
       const action = await ctx.db.allianceAction.create({
         data: {
@@ -568,10 +572,14 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         },
       });
 
-      // Tally votes
-      const allVotes = await ctx.db.allianceVote.findMany({
-        where: { actionId: input.actionId },
-      });
+      // Tally the votes of today's voting members against today's majority
+      const { voters, requiredVotes } = await votingMajority(
+        ctx.db as PrismaClient,
+        action.allianceId
+      );
+      const allVotes = (
+        await ctx.db.allianceVote.findMany({ where: { actionId: input.actionId } })
+      ).filter((v) => voters.has(v.countryId));
 
       const votesFor = allVotes
         .filter((v) => v.vote === "for")
@@ -580,9 +588,22 @@ export const diplomaticPoliciesAlliancesRouter = createTRPCRouter({
         .filter((v) => v.vote === "against")
         .reduce((sum, v) => sum + v.votingPower, 0);
 
-      const tally = { votesFor: Math.round(votesFor), votesAgainst: Math.round(votesAgainst) };
-      if (votesFor < action.requiredVotes) {
+      const tally = {
+        votesFor: Math.round(votesFor),
+        votesAgainst: Math.round(votesAgainst),
+        requiredVotes,
+      };
+      if (votesFor < requiredVotes) {
         return ctx.db.allianceAction.update({ where: { id: input.actionId }, data: tally });
+      }
+      // The target may have joined the alliance, or left the realm, since the proposal
+      if (isTargetedAction(action.actionType)) {
+        await assertValidAllianceTarget(
+          ctx.db as PrismaClient,
+          action.allianceId,
+          ctx.user.countryId,
+          action.targetId ?? undefined
+        );
       }
 
       // Approved: claimed conditionally, so two final votes landing together carry it out once.

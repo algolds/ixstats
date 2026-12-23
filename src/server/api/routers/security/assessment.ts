@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { hasCountryWriteAccess } from "~/server/shared/country-authorization";
 import { threatPictureFor } from "~/server/modules/defense";
 
 export const securityAssessmentRouter = createTRPCRouter({
@@ -15,8 +16,11 @@ export const securityAssessmentRouter = createTRPCRouter({
         countryId: input.countryId,
         overallSecurityScore: picture.overallSecurityScore,
         securityLevel: picture.securityLevel,
-        militaryStrength: picture.militaryStrength,
-        combatStrength: picture.combatStrength,
+        // Exact strength is the owner's alone, as in getNationalDefense
+        ...((await hasCountryWriteAccess(ctx, input.countryId)) && {
+          militaryStrength: picture.militaryStrength,
+          combatStrength: picture.combatStrength,
+        }),
         borderSecurity: picture.borderSecurity,
         activeThreatCount: picture.activeThreatCount,
         highSeverityThreats: picture.highSeverityThreats,

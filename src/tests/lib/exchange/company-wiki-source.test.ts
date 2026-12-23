@@ -18,9 +18,12 @@ jest.mock("~/lib/wiki-os/core/media-asset-service", () => ({
   MediaAssetService: { findAsset: jest.fn(async () => null), getMd5ShardPath: jest.fn() },
 }));
 
+jest.mock("~/lib/exchange/guards", () => ({ assertExchangeOpen: jest.fn() }));
+
 import {
   companyWikiSource,
   previewWikiCompany,
+  syncCompanyFromWiki,
   unreadCompanyWikiData,
 } from "~/lib/exchange/company-wiki";
 import { ExchangeError } from "~/lib/vault/exchange-service";
@@ -103,5 +106,50 @@ describe("the stored page's wiki", () => {
     expect(companyWikiSource({ wikiSlug: "Old_Row" })).toBe("ixwiki");
     expect(companyWikiSource({ wikiSource: "elsewhere" })).toBe("ixwiki");
     expect(companyWikiSource(null)).toBe("ixwiki");
+  });
+});
+
+/** The credit line is owed to the home nation's treasury: moving while in debt would repay one nation's loan to another. */
+describe("syncCompanyFromWiki and the home nation", () => {
+  const company = {
+    id: "co1",
+    founderId: "u1",
+    status: "ACTIVE",
+    name: "Vanguard Aerospace",
+    realmId: "ixnay",
+    hqCountryId: "c_old",
+    wikiData: null,
+    wikiSlug: null,
+  };
+  const sync = (updated: object[], applyTaxonomyAndHq: boolean) => {
+    mockWikitext.mockResolvedValue({ wikitext: WIKITEXT });
+    const updateManyAndReturn = jest.fn(async (_query: { where: object }) => updated);
+    const db = {
+      country: {
+        findMany: jest.fn(async () => [{ id: "c1", name: "Caphiria", slug: "caphiria" }]),
+      },
+      company: { findUnique: jest.fn(async () => company), updateManyAndReturn },
+    };
+    const run = syncCompanyFromWiki({ db } as never, {
+      companyId: "co1",
+      userId: "u1",
+      applyTaxonomyAndHq,
+    });
+    return { run, updateManyAndReturn };
+  };
+
+  it("moves only a company with nothing drawn, or one already there, in the write itself", async () => {
+    const { run, updateManyAndReturn } = sync([], true);
+    await expect(run).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(updateManyAndReturn.mock.calls[0]![0].where).toEqual({
+      id: "co1",
+      OR: [{ creditDrawn: 0n }, { hqCountryId: "c1" }],
+    });
+  });
+
+  it("refreshes the page of a company in debt when its home nation is not touched", async () => {
+    const { run, updateManyAndReturn } = sync([], false);
+    await run.catch(() => undefined);
+    expect(updateManyAndReturn.mock.calls[0]![0].where).toEqual({ id: "co1" });
   });
 });

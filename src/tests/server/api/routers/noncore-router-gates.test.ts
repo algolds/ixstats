@@ -299,6 +299,19 @@ it("reads only each admin's id when it alerts them to feedback, never a wiki nam
   );
 });
 
+it("cuts long feedback diagnostics instead of storing or refusing them", async () => {
+  db.user.findMany.mockResolvedValue([]);
+  const logs = Array.from({ length: 80 }, () => ({
+    type: "error",
+    message: "x".repeat(50_000),
+    timestamp: "2026-12-23T00:00:00Z",
+  }));
+  await call.userLogging(ctx("a member")).submitFeedback({ ...FEEDBACK, logs });
+  const stored = JSON.parse(db.systemLog.create.mock.calls.at(-1)![0].data.metadata);
+  expect(stored.consoleLogs).toHaveLength(50);
+  expect(stored.consoleLogs[0].message).toHaveLength(2000);
+});
+
 it("reads, saves and clears only the caller's own builder draft", async () => {
   const draft = call.builderDraft(ctx("a member"));
   db.builderDraft.findUnique.mockResolvedValue({ data: { step: 2 }, updatedAt: new Date(0) });

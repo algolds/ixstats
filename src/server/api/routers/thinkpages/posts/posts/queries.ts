@@ -55,47 +55,4 @@ export const thinkpagesPostsPostsQueriesRouter = createTRPCRouter({
           : [],
       };
     }),
-
-  // Get posts by Clerk User ID - shows all posts from all accounts owned by this user
-  getPostsByClerkUserId: rateLimitedPublicProcedure
-    .input(
-      z.object({
-        clerkUserId: z.string(),
-        limit: z.number().min(1).max(50).default(20),
-        cursor: z.string().optional(),
-      })
-    )
-    .query(async ({ ctx, input }) => {
-      const { db } = ctx;
-
-      const accounts = await db.thinkpagesAccount.findMany({
-        where: { clerkUserId: input.clerkUserId },
-        select: { id: true },
-      });
-
-      const accountIds = accounts.map((acc) => acc.id);
-
-      if (accountIds.length === 0) {
-        return { posts: [], nextCursor: null };
-      }
-
-      const posts = await db.thinkpagesPost.findMany({
-        where: {
-          accountId: { in: accountIds },
-          visibility: "public",
-        },
-        include: postInclude,
-        orderBy: [{ pinned: "desc" }, { ixTimeTimestamp: "desc" }],
-        take: input.limit,
-        cursor: input.cursor ? { id: input.cursor } : undefined,
-        skip: input.cursor ? 1 : 0,
-      });
-
-      const transformedPosts = posts.map(transformPost);
-
-      return {
-        posts: transformedPosts,
-        nextCursor: posts.length === input.limit ? posts[posts.length - 1]?.id : null,
-      };
-    }),
 });

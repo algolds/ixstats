@@ -1,14 +1,26 @@
 import { z } from "zod";
 import { createTRPCRouter, cachedStaticProcedure } from "~/server/api/trpc";
+import { rateLimiter } from "~/lib/cache";
 import { serverFlagResolver } from "~/lib/flags/server";
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { realmScopeInput, realmWhere } from "~/server/api/trpc/realm-scope";
+
+/** Names one request may send to the outside resolver: more than every real country. */
+const MAX_LOOKUPS = 300;
+
+const mayLookUpFlags = async (clientId: string | undefined) =>
+  (
+    await rateLimiter.check(clientId ?? "anonymous", "country_flag", {
+      maxRequests: 120,
+      windowMs: 60_000,
+    })
+  ).success;
 
 export const flagsProcedures = createTRPCRouter({
   resolveBatch: cachedStaticProcedure
     .input(
       realmScopeInput.extend({
-        countryNames: z.array(z.string()),
+        countryNames: z.array(z.string().max(200)).max(1000),
         fallbackPolicy: z.enum(["commons-only", "fictional-wiki"]).optional(),
       })
     )
@@ -47,8 +59,9 @@ export const flagsProcedures = createTRPCRouter({
       }
 
       // 2. Delegate any unlinked or missing country flags to serverFlagResolver
-      if (missingNames.length > 0) {
-        const map = await serverFlagResolver.resolveBatch(missingNames, {
+      // (a name it has not seen costs a lookup on Wikimedia Commons, so these are counted per client)
+      if (missingNames.length > 0 && (await mayLookUpFlags(ctx.rateLimitIdentifier))) {
+        const map = await serverFlagResolver.resolveBatch(missingNames.slice(0, MAX_LOOKUPS), {
           fallbackPolicy: input.fallbackPolicy,
         });
         for (const [name, res] of map.entries()) {

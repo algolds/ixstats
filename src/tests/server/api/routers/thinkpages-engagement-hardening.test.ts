@@ -408,6 +408,41 @@ describe("thinkpages.getPostReactions", () => {
     }
   });
 
+  it.each([
+    ["their personal account", [], "acc_personal"],
+    ["only their Discord name when they hide the link", [OWNER], "discord_user_7"],
+  ])("links a Discord reactor to %s, never to a persona", async (_what, hiding, accountId) => {
+    process.env.DISCORD_BOT_TOKEN = "token";
+    const fetchSpy = jest
+      .spyOn(global, "fetch")
+      .mockImplementation(
+        async () => new Response(JSON.stringify([{ id: "7", username: "ann" }]), { status: 200 })
+      );
+    try {
+      const db = createMockPrisma();
+      db.thinkpagesPost.findUnique.mockResolvedValue(
+        post({ content: "hi\n\n[DiscordMsg:43]", reactionCounts: JSON.stringify({ like: 1 }) })
+      );
+      db.user.findFirst.mockResolvedValue({ clerkUserId: OWNER });
+      db.thinkpagesAccount.findFirst.mockResolvedValue({ id: "acc_personal", clerkUserId: OWNER });
+      db.userConnection.findMany.mockResolvedValue(
+        (hiding as string[]).map((userId) => ({
+          userId,
+          status: JSON.stringify({ showDiscordTag: false }),
+        }))
+      );
+      const [reactor] = await read(db);
+      expect(reactor.account.id).toBe(accountId);
+      expect(JSON.stringify(reactor)).not.toContain(OWNER);
+      for (const [query] of db.thinkpagesAccount.findFirst.mock.calls) {
+        expect(query.where.accountType).toBe("personal");
+      }
+    } finally {
+      delete process.env.DISCORD_BOT_TOKEN;
+      fetchSpy.mockRestore();
+    }
+  });
+
   it("caps the Discord reactors it resolves and caches the list", async () => {
     process.env.DISCORD_BOT_TOKEN = "token";
     const reactors = Array.from({ length: 80 }, (_, i) => ({ id: `${i}`, username: `u${i}` }));
@@ -521,7 +556,9 @@ describe("public responses carry no Clerk ids", () => {
     const db = createMockPrisma();
     db.thinkpagesAccount.findUnique.mockResolvedValue({ clerkUserId: OWNER });
     db.user.findUnique.mockResolvedValue({ role: { level: 20 } });
-    const result = await createCallerFactory(usersProfileRouter)(ctxFor(db)).getUserWithRole({
+    const result = await createCallerFactory(usersProfileRouter)(
+      ctxFor(db, ME, 20)
+    ).getUserWithRole({
       thinkpagesAccountId: "acc_owner",
     });
     expect(result).toEqual({ roleLevel: 20 });

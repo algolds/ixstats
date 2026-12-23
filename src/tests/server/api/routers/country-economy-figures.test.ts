@@ -101,6 +101,29 @@ describe("country economy reads show the engine's figures", () => {
     });
   });
 
+  it("reads no nation of an unpublished realm, and never who owns one", async () => {
+    const hidden = makeDb();
+    hidden.country.findUnique.mockResolvedValue({
+      ...COUNTRY,
+      realmId: "secret",
+      realm: { id: "secret", status: "draft", ownerId: "someone" },
+    });
+    await expect(caller(hidden).getByIdAtTime({ id: "c1" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(caller(hidden).getByIdWithEconomicData({ id: "aurum" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+
+    const db = makeDb();
+    await caller(db).getByIdAtTime({ id: "c1" });
+    expect(db.country.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        omit: expect.objectContaining({ ownerUserId: true, inactivityNoticeAt: true }),
+      })
+    );
+  });
+
   it("getByIdWithEconomicData: GDP growth is the capped, diminished rate", async () => {
     const read = (await caller(makeDb()).getByIdWithEconomicData({ id: "aurum" })) as EconomicRead;
 

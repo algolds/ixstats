@@ -594,25 +594,30 @@ function makeDb(author: { role: { level: number } | null } | null) {
   return db;
 }
 
-async function lookUp(db: ReturnType<typeof makeDb>, viewer: string | null) {
+async function lookUp(db: ReturnType<typeof makeDb>, viewer: string | null, level = 20) {
   const ctx = createMockRouterContext({
     db,
     auth: viewer ? { userId: viewer } : null,
-    user: viewer ? { id: `db_${viewer}`, clerkUserId: viewer } : null,
+    user: viewer
+      ? { id: `db_${viewer}`, clerkUserId: viewer, role: { name: "r", level } }
+      : null,
   });
   return createCallerFactory(usersProfileRouter)(ctx as never).getUserWithRole({
     clerkUserId: AUTHOR,
   });
 }
 
-describe("users.getUserWithRole returns the role level only", () => {
+describe("users.getUserWithRole returns the role level only, to staff only", () => {
   it.each([
     ["another player", "clerk_viewer"],
     ["a signed-out visitor", null],
     ["the user themself", AUTHOR],
-  ])("gives %s the level and nothing else", async (_who, viewer) => {
+  ])("refuses %s: it would tell which personas staff run", async (_who, viewer) => {
+    await expect(lookUp(makeDb({ role: { level: 20 } }), viewer, 100)).rejects.toThrow();
+  });
+  it("gives staff the level and nothing else", async () => {
     const db = makeDb({ role: { level: 20 } });
-    const result = await lookUp(db, viewer);
+    const result = await lookUp(db, "clerk_viewer");
     expect(result).toEqual({ roleLevel: 20 });
     expect(JSON.stringify(result)).not.toMatch(/authortag|db_author/);
   });

@@ -515,10 +515,18 @@ describe("reads that never write (MC-13), derived on read (P1-21)", () => {
     );
     await expect(caller.getSecurityAssessment({ countryId: "c_1" })).resolves.toMatchObject({
       countryId: "c_1",
-      militaryStrength: 0,
       activeThreatCount: 0,
       activeThreats: [],
     });
+  });
+
+  it("security.getSecurityAssessment gives exact strength to the owner only", async () => {
+    const read = (ctx: Parameters<ReturnType<typeof createCallerFactory<never>>>[0]) =>
+      createCallerFactory(securityAssessmentRouter)(ctx).getSecurityAssessment({ countryId: OWN });
+    const visitor = await read(createMockCallerContext({ auth: null, user: null, db }) as never);
+    expect(visitor).not.toHaveProperty("militaryStrength");
+    expect(visitor).not.toHaveProperty("combatStrength");
+    expect(await read(ctxFor("owner") as never)).toMatchObject({ militaryStrength: 0 });
   });
 
   it("security.getBorderSecurity derives border security from neighbours", async () => {

@@ -6,7 +6,11 @@ import {
   rateLimitedPublicProcedure,
   cachedStaticProcedure,
 } from "~/server/api/trpc";
-import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import {
+  assertCountryRealmReadable,
+  realmScopeInput,
+  viewerRealmId,
+} from "~/server/api/trpc/realm-scope";
 import { clockForCountry } from "~/server/shared/realm-time";
 import { getEconomicConfigFromDB } from "~/lib/config-service";
 import type { CountryStats, EconomicConfig } from "~/types/ixstats";
@@ -15,6 +19,7 @@ import { tradeFigures } from "~/lib/economy/trade-figures";
 import { getEconomicTierFromGdpPerCapita } from "~/types/ixstats";
 import { loadVitalityExtras, scoreGovernmentalEfficiency } from "~/server/shared/mycountry-helpers";
 import {
+  OWNER_ONLY_COUNTRY_OMIT,
   prepareBaseCountryData,
   getGrowthRates,
   mean,
@@ -225,6 +230,7 @@ export const economyProcedures = {
       const realmId = await viewerRealmId(ctx, input.realm);
       const countryId = await resolveCountryRefId(ctx.db, input.id, realmId);
       if (!countryId) return null;
+      await assertCountryRealmReadable(ctx, countryId);
 
       const country = await findCountryWithEconomics(ctx.db, countryId);
       if (!country) return null;
@@ -364,9 +370,10 @@ export const economyProcedures = {
   getByIdAtTime: publicProcedure
     .input(z.object({ id: z.string(), timestamp: targetTimeInput }))
     .query(async ({ ctx, input }) => {
+      await assertCountryRealmReadable(ctx, input.id);
       const country = await ctx.db.country.findUnique({
         where: { id: input.id },
-        omit: HEAVY_COUNTRY_GEO_OMIT,
+        omit: { ...HEAVY_COUNTRY_GEO_OMIT, ...OWNER_ONLY_COUNTRY_OMIT },
         include: {
           storytellerEffects: { where: { isActive: true } },
           nationalIdentity: true,

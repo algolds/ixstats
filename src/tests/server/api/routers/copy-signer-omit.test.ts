@@ -230,6 +230,18 @@ describe("whole copy rows a player reads", () => {
     expect(JSON.stringify(result)).toContain('"inscription":"gg"');
   });
 
+  it("the bidder's auctions name neither the seller nor the top bidder", async () => {
+    const { auctions } = await createCallerFactory(cardMarketRouter)(
+      context(signedCopyDb())
+    ).getMyActiveBids();
+    expect(auctions.length).toBeGreaterThan(0);
+    for (const auction of auctions) {
+      expect(auction).not.toHaveProperty("sellerId");
+      expect(auction).not.toHaveProperty("currentBidderId");
+      expect(auction).toHaveProperty("winning");
+    }
+  });
+
   it("Browse, which reads only the copy columns a face shows", async () => {
     const db = signedCopyDb();
     const page = await createCallerFactory(cardMarketRouter)(context(db)).browse({});

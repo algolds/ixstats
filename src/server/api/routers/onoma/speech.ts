@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
+  cachedStaticProcedure,
   createTRPCRouter,
   publicProcedure,
   adminProcedure,
@@ -110,7 +111,7 @@ export const onomaSpeechRouter = createTRPCRouter({
    * Returns the live catalog when reachable, otherwise a small fallback list so
    * the admin grid and studio picker always have something to show.
    */
-  getKokoroVoices: publicProcedure.query(async ({ ctx }) => {
+  getKokoroVoices: cachedStaticProcedure.query(async ({ ctx }) => {
     const rows = await ctx.db.systemConfig.findMany({
       where: { key: { startsWith: "onoma.kokoro." } },
     });

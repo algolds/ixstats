@@ -13,6 +13,8 @@ jest.mock("~/server/shared/default-stash", () => ({
 import { describe, expect, it } from "@jest/globals";
 import { createCallerFactory } from "~/server/api/trpc";
 import { onomaNameBankRouter } from "~/server/api/routers/onoma/namebank";
+import { onomaLoanwordsRouter } from "~/server/api/routers/onoma/loanwords";
+import { onomaMarketplaceRouter } from "~/server/api/routers/onoma/marketplace";
 import { onomaWritingRouter } from "~/server/api/routers/onoma/writing";
 import { createMockRouterContext } from "~/tests/helpers/router-context";
 import { createMockPrisma, type MockPrismaProxy } from "~/tests/helpers/mock-db";
@@ -125,5 +127,49 @@ describe("saveSystem", () => {
     await createCallerFactory(onomaWritingRouter)(asAna(db)).saveSystem({ name: "Runes" });
     expect(db.languagePack.findFirst).not.toHaveBeenCalled();
     expect(db.writingSystem.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("rate", () => {
+  it.each([
+    ["another user's draft", null, "NOT_FOUND"],
+    ["their own pack", { userId: "ana" }, "FORBIDDEN"],
+  ])("refuses %s", async (_what, pack, code) => {
+    const db = createMockPrisma();
+    db.languagePack.findFirst.mockResolvedValue(pack);
+    await expect(
+      createCallerFactory(onomaMarketplaceRouter)(asAna(db)).rate({ packId: "p1", rating: 5 })
+    ).rejects.toMatchObject({ code });
+    expect(db.languagePackReview.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("loanwords", () => {
+  it("saveContact finds a pack that is neither hers nor shared missing", async () => {
+    const db = createMockPrisma();
+    db.languagePack.count.mockResolvedValue(1);
+    await expect(
+      createCallerFactory(onomaLoanwordsRouter)(asAna(db)).saveContact({
+        sourcePackId: "anas-draft",
+        targetPackId: "bens-draft",
+        domain: "trade",
+      })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(db.loanwordContact.create).not.toHaveBeenCalled();
+  });
+
+  it("borrowWords stops a word that every rule doubles, and refuses endless lists", async () => {
+    const loanwords = createCallerFactory(onomaLoanwordsRouter)(asAna(createMockPrisma()));
+    const { results } = await loanwords.borrowWords({
+      sourceWords: [{ word: "a", meaning: "m" }],
+      soundShifts: Array.from({ length: 50 }, () => ({ from: "a", to: "aa" })),
+    });
+    expect(results[0]!.borrowed.length).toBeLessThanOrEqual(205);
+    await expect(
+      loanwords.borrowWords({
+        sourceWords: [],
+        soundShifts: Array.from({ length: 51 }, () => ({ from: "a", to: "b" })),
+      })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });

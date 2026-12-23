@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { serverFlagResolver } from "~/lib/flags/server";
 import { api } from "~/trpc/server";
 import { requireAdminSession } from "~/server/shared/route-auth";
 import { internalErrorResponse } from "~/server/shared/route-errors";
 import { ALL_REALMS } from "~/lib/realms/realm-ids";
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
     const denied = await requireAdminSession();
     if (denied instanceof NextResponse) return denied;
@@ -17,28 +18,12 @@ export async function POST(request: NextRequest) {
 
     console.log(`[InitFlags] Found ${countryNames.length} countries to process`);
 
-    // Call the flag cache API to update
-    const baseUrl =
-      process.env.NODE_ENV === "development"
-        ? "http://localhost:3000"
-        : request.headers.get("origin") || "";
-
-    const cacheResponse = await fetch(`${baseUrl}/api/flag-cache?action=update`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ countries: countryNames.slice(0, 50) }), // Limit to first 50 for now
-    });
-
-    const cacheResult = await cacheResponse.json();
+    serverFlagResolver.prefetch(countryNames);
 
     return NextResponse.json({
       success: true,
       message: "Flag cache initialization started",
       countryCount: countryNames.length,
-      processed: 50,
-      cacheResult,
       timestamp: Date.now(),
     });
   } catch (error) {

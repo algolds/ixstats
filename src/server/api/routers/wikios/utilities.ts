@@ -6,7 +6,12 @@
  */
 
 import { z } from "zod/v4";
-import { adminProcedure, createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import {
+  adminProcedure,
+  createTRPCRouter,
+  publicProcedure,
+  publicReadOnlyProcedure,
+} from "~/server/api/trpc";
 import { db } from "~/server/db";
 import { PageManagementService } from "~/lib/wiki-os/core/page-management-service";
 import { getWikiPermissions } from "~/lib/wiki-os/rights";
@@ -79,7 +84,7 @@ export const wikiosUtilitiesRouter = createTRPCRouter({
   /**
    * High-Level Health & Ecosystem Telemetry (<5ms)
    */
-  getHealthTelemetry: publicProcedure
+  getHealthTelemetry: publicReadOnlyProcedure
     .input(z.object({ realm: z.string().default("ixwiki") }).optional())
     .query(async ({ input }) => {
       const realm = input?.realm || "ixwiki";
@@ -149,7 +154,8 @@ export const wikiosUtilitiesRouter = createTRPCRouter({
         deadEndCount: deadEnds.length,
         brokenRedirectCount: brokenRedirects.length,
         inboundSyncStatus: inboundSync.status,
-        inboundSync,
+        // The error text can name hosts and queries: administrators read it in the mirror panels
+        inboundSync: { ...inboundSync, lastError: null },
         integrityScore:
           brokenRedirects.length === 0 ? 100 : Math.max(90, 100 - brokenRedirects.length),
       };

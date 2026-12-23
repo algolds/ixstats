@@ -1,9 +1,11 @@
 import { z } from "zod";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { env } from "~/env";
 import { globalCache } from "~/lib/cache";
 import { canViewPost } from "../../post-utils";
+import { hiddenLinkedNames } from "~/server/shared/privacy-permissions";
+import { PERSONAL_ACCOUNT_TYPE } from "~/server/shared/thinkpages-personal-account";
 
 /** Local reactors listed per call. */
 const LOCAL_REACTIONS_LIMIT = 200;
@@ -14,7 +16,40 @@ const DISCORD_REACTORS_LIMIT = 50;
 /** How long one message's Discord-derived reactor list is reused, in seconds. */
 const DISCORD_REACTIONS_TTL_SECONDS = 120;
 
-type ReactionsDb = Pick<PrismaClient, "user" | "thinkpagesAccount">;
+type ReactionsDb = Pick<PrismaClient, "user" | "thinkpagesAccount" | "userConnection">;
+
+/**
+ * The personal account of a Discord reactor: by their linked Discord id or tag, else by its username or a
+ * `discord:<tag>` in its bio. Never one of their personas, and null when they hide their Discord tag.
+ */
+async function linkedPersonalAccount(db: ReactionsDb, reactor: { id: string; username: string }) {
+  const find = (where: Prisma.ThinkpagesAccountWhereInput) =>
+    db.thinkpagesAccount.findFirst({
+      where: { ...where, accountType: PERSONAL_ACCOUNT_TYPE },
+      select: {
+        id: true,
+        clerkUserId: true,
+        username: true,
+        displayName: true,
+        profileImageUrl: true,
+        accountType: true,
+        verified: true,
+      },
+    });
+  const user = await db.user.findFirst({
+    where: { OR: [{ discordUserId: reactor.id }, { discordUsername: reactor.username }] },
+    select: { clerkUserId: true },
+  });
+  const found =
+    (user && (await find({ clerkUserId: user.clerkUserId }))) ??
+    (await find({
+      OR: [{ username: reactor.username }, { bio: { contains: `discord:${reactor.username}` } }],
+    }));
+  if (!found) return null;
+  const { clerkUserId, ...account } = found;
+  const hidden = await hiddenLinkedNames(db, [clerkUserId]);
+  return hidden.discord.has(clerkUserId) ? null : account;
+}
 
 /**
  * The Discord reactors of an IxTwitter-synced post, each as a local persona when one is linked.
@@ -157,51 +192,7 @@ async function fetchDiscordReactions(
         }
       }
 
-      let localAcc = null;
-
-      // 1. Look up User by Discord ID or Username (IxnayID auth sync)
-      const linkedUser = await db.user.findFirst({
-        where: {
-          OR: [{ discordUserId: u.id }, { discordUsername: u.username }],
-        },
-        select: {
-          clerkUserId: true,
-        },
-      });
-
-      // 2. If User found, look up their ThinkpagesAccount
-      if (linkedUser) {
-        localAcc = await db.thinkpagesAccount.findFirst({
-          where: {
-            clerkUserId: linkedUser.clerkUserId,
-          },
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            profileImageUrl: true,
-            accountType: true,
-            verified: true,
-          },
-        });
-      }
-
-      // 3. Fallback to direct username or bio lookup
-      if (!localAcc) {
-        localAcc = await db.thinkpagesAccount.findFirst({
-          where: {
-            OR: [{ username: u.username }, { bio: { contains: `discord:${u.username}` } }],
-          },
-          select: {
-            id: true,
-            username: true,
-            displayName: true,
-            profileImageUrl: true,
-            accountType: true,
-            verified: true,
-          },
-        });
-      }
+      const localAcc = await linkedPersonalAccount(db, u);
 
       if (localAcc) {
         return {

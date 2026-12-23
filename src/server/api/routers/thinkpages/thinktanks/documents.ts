@@ -125,7 +125,7 @@ export const thinkpagesThinktanksDocumentsRouter = createTRPCRouter({
       // Get the document to check permissions
       const document = await db.collaborativeDoc.findUnique({
         where: { id: input.documentId },
-        include: { group: { include: { members: true } } },
+        select: { groupId: true },
       });
 
       if (!document) {
@@ -135,17 +135,7 @@ export const thinkpagesThinktanksDocumentsRouter = createTRPCRouter({
         });
       }
 
-      // Verify user is a member
-      const isMember =
-        document.group.createdBy === userId ||
-        document.group.members.some((m) => m.userId === userId && m.isActive);
-
-      if (!isMember) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Not a member of this group",
-        });
-      }
+      await requireGroupMember(db, document.groupId, userId);
 
       const updateData: any = {
         lastEditBy: userId,

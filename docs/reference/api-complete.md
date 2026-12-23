@@ -5,7 +5,7 @@
 The authoritative reference catalog for all tRPC routers and endpoints registered across the IxStates platform in [`src/server/api/root.ts`](../../src/server/api/root.ts). Automatically synchronized via `bun run docs:sync`.
 
 <!-- BEGIN_DOCS:API_INVENTORY -->
-### Live tRPC API Inventory (77 Routers, 1181 Endpoints)
+### Live tRPC API Inventory (77 Routers, 1180 Endpoints)
 
 | Router Namespace | Q | M | Sub | Total | Primary Source |
 | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -76,7 +76,7 @@ The authoritative reference catalog for all tRPC routers and endpoints registere
 | **`api.system`** | 1 | 0 | 0 | **1** | `src/server/api/routers/system.ts` |
 | **`api.systemValidation`** | 6 | 0 | 0 | **6** | `src/server/api/routers/system-validation.ts` |
 | **`api.taxSystem`** | 1 | 3 | 0 | **4** | `src/server/api/routers/taxSystem/index.ts` |
-| **`api.thinkpages`** | 20 | 29 | 0 | **49** | `src/server/api/routers/thinkpages/index.ts` |
+| **`api.thinkpages`** | 19 | 29 | 0 | **48** | `src/server/api/routers/thinkpages/index.ts` |
 | **`api.thinkpagesForum`** | 21 | 21 | 0 | **42** | `src/server/api/routers/thinkpagesForum/index.ts` |
 | **`api.thinkpagesForumMod`** | 8 | 11 | 0 | **19** | `src/server/api/routers/thinkpagesForum/mod.ts` |
 | **`api.trading`** | 7 | 4 | 0 | **11** | `src/server/api/routers/trading/index.ts` |
@@ -86,7 +86,7 @@ The authoritative reference catalog for all tRPC routers and endpoints registere
 | **`api.vault`** | 17 | 12 | 0 | **29** | `src/server/api/routers/vault/index.ts` |
 | **`api.wikiCache`** | 1 | 0 | 0 | **1** | `src/server/api/routers/wikiCache.ts` |
 | **`api.wikios`** | 75 | 45 | 0 | **122** | `src/server/api/routers/wikios/index.ts` |
-| **TOTALS** | **543** | **624** | **0** | **1181** | **77 registered namespaces** |
+| **TOTALS** | **542** | **624** | **0** | **1180** | **77 registered namespaces** |
 <!-- END_DOCS:API_INVENTORY -->
 
 > **Generator caveat (2026-09-29):** `docs:sync` counts procedures by static analysis and misses routers built by spreading procedure objects or `mergeRouters`. Counting `appRouter._def.procedures` at runtime gives **77 namespaces / 958 procedures** — the table undercounts `countries` (29, shown as 1), `geoCore` (23, shown as 0), `intelligence` (4, shown as 0) and `sports` (63, shown as 61). Fix the generator rather than editing the table by hand. It also does not follow a router nested inside `mergeRouters` (2026-10-17): `cards` shows 23, and its 64 `cards.admin.*` procedures are listed under [cards Router](#cards-router-87-procedures). It does not follow a re-exported router either: `loreCards` shows 0 for its one procedure, `getCardAuthorInfo`.
@@ -493,16 +493,15 @@ api.crisisEvents.getStatistics.useQuery({ timeframe? })
 
 ## Social & Collaboration
 
-### thinkpages Router (35 procedures)
+### thinkpages Router (34 procedures)
 
 ```typescript
-// Queries (14)
+// Queries (13)
 api.thinkpages.checkUsernameAvailability.useQuery({ username })
 api.thinkpages.getAccountsByCountry.useQuery({ countryId? })
 api.thinkpages.getMyAccounts.useQuery()
 api.thinkpages.getAccountCountsByType.useQuery({ countryId })
 api.thinkpages.getPost.useQuery({ postId })
-api.thinkpages.getPostsByClerkUserId.useQuery({ clerkUserId, limit?, cursor? })
 api.thinkpages.getPostReactions.useQuery({ postId, reactionType? })
 api.thinkpages.getDiscordChannelTopic.useQuery()
 api.thinkpages.getFeed.useQuery({ countryId?, hashtag?, filter?, limit?, cursor? })

@@ -6,7 +6,6 @@
  */
 
 import { z } from "zod";
-import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import {
@@ -16,11 +15,7 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { notificationHooks } from "~/lib/notifications/hooks";
-import {
-  pickDisplayName,
-  resolveDisplayName,
-  UNKNOWN_DISPLAY_NAME,
-} from "~/server/shared/display-names";
+import { resolveDisplayName } from "~/server/shared/display-names";
 import {
   canReadGroupType,
   requireGroupManager,
@@ -51,83 +46,16 @@ function rejectRealmBoard(group: { type: string }, action: string): void {
 }
 import { filterInvitableUserIds } from "./invite-privacy";
 import {
+  displayUsers,
+  enrichGroupMembers,
   parseGroupSettings,
   parseGroupTags,
   healGroupConversation,
   viewerMembership,
-  type GroupMemberRow,
 } from "./group-helpers";
 import { ensurePersonalAccount } from "../personal-account";
-import { stripDiscordMarker } from "../post-utils";
-
-type GroupDb = Pick<
-  PrismaClient,
-  "thinkshareConversation" | "thinktankGroup" | "user" | "thinkpagesAccount"
->;
-
-/** Players' user rows for display (an old wiki name is never one: it is a name claim, shown on the passport). */
-function displayUsers(db: GroupDb, clerkUserIds: string[]) {
-  return db.user.findMany({
-    where: { clerkUserId: { in: clerkUserIds } },
-    select: {
-      id: true,
-      clerkUserId: true,
-      forumUsername: true,
-      handle: true,
-      country: { select: { id: true, name: true, flag: true } },
-    },
-  });
-}
-
-/** Members joined to their user record (or first active persona) for display. */
-async function enrichGroupMembers<M extends GroupMemberRow>(
-  db: GroupDb,
-  members: M[]
-): Promise<Array<M & { user: any }>> {
-  const memberUserIds = members.map((m) => m.userId);
-  const [users, userAccounts] = await Promise.all([
-    displayUsers(db, memberUserIds),
-    db.thinkpagesAccount.findMany({
-      where: { clerkUserId: { in: memberUserIds }, isActive: true },
-      select: { clerkUserId: true, profileImageUrl: true, displayName: true, username: true },
-      orderBy: { createdAt: "asc" },
-    }),
-  ]);
-
-  const userMap = new Map(users.map((u) => [u.clerkUserId, u]));
-  const accountMap = new Map<string, (typeof userAccounts)[number]>();
-  for (const acc of userAccounts) {
-    if (!accountMap.has(acc.clerkUserId)) accountMap.set(acc.clerkUserId, acc);
-  }
-
-  return members.map((m) => {
-    const u = userMap.get(m.userId);
-    const acc = accountMap.get(m.userId);
-    if (u) {
-      return {
-        ...m,
-        user: {
-          ...u,
-          avatarUrl: acc?.profileImageUrl || null,
-          displayName:
-            pickDisplayName({ ...u, thinkpagesDisplayName: acc?.displayName }) ??
-            UNKNOWN_DISPLAY_NAME,
-        },
-      };
-    }
-    return {
-      ...m,
-      user: acc
-        ? {
-            clerkUserId: m.userId,
-            avatarUrl: acc.profileImageUrl || null,
-            displayName: acc.displayName || acc.username,
-            country: null,
-          }
-        : null,
-    };
-  });
-}
+import { stripDiscordMarker, withoutOwnerIds } from "../post-utils";
+import { PERSONAL_ACCOUNT_TYPE } from "~/server/shared/thinkpages-personal-account";
 
 export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
   createThinktank: rateLimitedMutationProcedure
@@ -311,10 +239,15 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
           const diffHours = (Date.now() - new Date(lastActivityDate).getTime()) / (1000 * 60 * 60);
           const hasRecentActivity = diffHours < 48;
 
+          // Who is in a non-public group, and who made it, is visible to its members only.
+          const readable = canReadGroupType(group.type) || isMember;
+
           return {
             ...group,
-            // Member lists of non-public groups are visible to their members only.
-            members: canReadGroupType(group.type) || isMember ? group.members : [],
+            members: readable ? group.members : [],
+            createdBy: readable ? group.createdBy : null,
+            conversationId: isMember ? group.conversationId : null,
+            conversation: isMember ? group.conversation : null,
             tags: group.tags ? JSON.parse(group.tags) : [],
             isMember,
             isJoined: isMember,
@@ -559,7 +492,9 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
         },
       });
 
-      const clerkUserIds = posts.map((p) => p.account?.clerkUserId).filter(Boolean);
+      const clerkUserIds = posts
+        .filter((p) => p.account?.accountType === PERSONAL_ACCOUNT_TYPE)
+        .map((p) => p.account.clerkUserId);
       const users = await displayUsers(db, clerkUserIds);
       const userMap = new Map(users.map((u) => [u.clerkUserId, u]));
 
@@ -570,8 +505,12 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
 
       return {
         posts: posts.map((p) => ({
-          ...p,
-          realUser: p.account?.clerkUserId ? userMap.get(p.account.clerkUserId) || null : null,
+          ...withoutOwnerIds(p),
+          // Only a personal account is its player in the open; a persona never names who runs it
+          realUser:
+            p.account?.accountType === PERSONAL_ACCOUNT_TYPE
+              ? (userMap.get(p.account.clerkUserId) ?? null)
+              : null,
           likeCount: p._count.reactions,
           replyCount: p._count.replies,
           repostCount: p._count.reposts,
@@ -694,7 +633,8 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
     .input(
       z.object({
         groupId: z.string(),
-        userIds: z.array(z.string().min(1)).min(1).max(50),
+        // The accounts picked in the search. Whose they are stays on the server
+        accountIds: z.array(z.string().min(1)).min(1).max(50),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -704,8 +644,12 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
       // Only the owner or a group admin can invite (the invite form is in group settings).
       const { group } = await requireGroupManager(db, input.groupId, invitedBy);
       rejectRealmBoard(group, "membership");
-      const requestedIds = [...new Set(input.userIds.map((id) => id.trim()))].filter(
-        (id) => id && id !== invitedBy
+      const accounts = await db.thinkpagesAccount.findMany({
+        where: { id: { in: input.accountIds }, isActive: true },
+        select: { clerkUserId: true },
+      });
+      const requestedIds = [...new Set(accounts.map((a) => a.clerkUserId))].filter(
+        (id) => id !== invitedBy
       );
       // Honor each invitee's privacy settings (thinktankInvites, blocks) and skip unknown users.
       const userIds = await filterInvitableUserIds(
@@ -741,11 +685,11 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
           .catch((e) => console.warn("[ThinkTanks] Failed to send invite notifications:", e));
       }
 
-      return { ...invites, skipped: requestedIds.length - userIds.length };
+      return { ...invites, skipped: new Set(input.accountIds).size - userIds.length };
     }),
 
   // Look up users to invite by ThinkPages username / display name (group managers only).
-  // Returns only what the invite picker needs; never email or other account fields.
+  // Returns only what the invite picker needs; never email, whose persona it is, or other account fields.
   searchInvitableUsers: protectedProcedure
     .input(z.object({ groupId: z.string(), query: z.string().trim().min(2).max(50) }))
     .query(async ({ ctx, input }) => {
@@ -766,6 +710,7 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
           ],
         },
         select: {
+          id: true,
           clerkUserId: true,
           username: true,
           displayName: true,
@@ -776,18 +721,11 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
         take: 25,
       });
 
-      const seen = new Set<string>();
-      const unique = accounts.filter((a) => {
-        if (seen.has(a.clerkUserId)) return false;
-        seen.add(a.clerkUserId);
-        return true;
-      });
-
       const members = await db.thinktankMember.findMany({
         where: {
           groupId: input.groupId,
           isActive: true,
-          userId: { in: unique.map((a) => a.clerkUserId) },
+          userId: { in: accounts.map((a) => a.clerkUserId) },
         },
         select: { userId: true },
       });
@@ -797,16 +735,16 @@ export const thinkpagesThinktanksGroupsRouter = createTRPCRouter({
         await filterInvitableUserIds(
           db,
           { clerkUserId: callerId, dbUserId: ctx.user?.id },
-          unique.map((a) => a.clerkUserId).filter((id) => !memberIds.has(id)),
+          [...new Set(accounts.map((a) => a.clerkUserId))].filter((id) => !memberIds.has(id)),
           { forSearch: true }
         )
       );
 
-      return unique
+      return accounts
         .filter((a) => allowed.has(a.clerkUserId))
         .slice(0, 10)
         .map((a) => ({
-          userId: a.clerkUserId,
+          accountId: a.id,
           username: a.username,
           displayName: a.displayName,
           profileImageUrl: a.profileImageUrl,

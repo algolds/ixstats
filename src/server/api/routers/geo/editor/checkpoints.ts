@@ -36,6 +36,13 @@ function requireClerkId(ctx: EditorCtx): string {
   return id;
 }
 
+/** The founder, or an officer with `map_restore_checkpoint`, may delete checkpoints other people saved. */
+async function mayDeleteAnyCheckpoint(ctx: EditorCtx, realmId: string): Promise<boolean> {
+  const actor = ctx.user?.id && ctx.user.clerkUserId ? (ctx.user as RealmActor) : null;
+  const access = await realmMapAccess(ctx.db, actor, realmId);
+  return access.isFounder || Boolean(access.mapPowers?.map_restore_checkpoint);
+}
+
 async function liveEditableRealmId(ctx: EditorCtx, realm?: string): Promise<string> {
   const id = await editableMapRealmId(ctx, realm);
   return resolveSourceRealmIdForDraft(ctx.db, id);
@@ -76,7 +83,8 @@ export const geoEditorCheckpointsRouter = createTRPCRouter({
         ctx.db,
         realmId,
         userId,
-        input.name
+        input.name,
+        await mayDeleteAnyCheckpoint(c, realmId)
       );
       const { createdBy: _createdBy, ...safeCheckpoint } = checkpoint;
       return { checkpoint: safeCheckpoint, prunedCount };
@@ -89,9 +97,7 @@ export const geoEditorCheckpointsRouter = createTRPCRouter({
       const c = ctx as EditorCtx;
       const realmId = await liveEditableRealmId(c, input.realm);
       const userId = requireClerkId(c);
-      const actor = c.user?.id && c.user.clerkUserId ? (c.user as RealmActor) : null;
-      const access = await realmMapAccess(ctx.db, actor, realmId);
-      const canDeleteAny = access.isFounder || Boolean(access.mapPowers?.map_restore_checkpoint);
+      const canDeleteAny = await mayDeleteAnyCheckpoint(c, realmId);
       if (!canDeleteAny && typeof ctx.db.mapCheckpoint?.findFirst === "function") {
         const cp = await ctx.db.mapCheckpoint.findFirst({
           where: { id: input.checkpointId, realmId },

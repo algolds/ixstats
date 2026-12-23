@@ -4,7 +4,7 @@ import { z } from "zod";
 import { cardArticleSourceSchema } from "~/lib/cards/card-sources";
 import { parseSheetFrom } from "~/lib/cards/face/sheet-link";
 import { loadCardSheet } from "~/lib/cards/hub/sheet";
-import { createTRPCRouter, publicProcedure, publicReadOnlyProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, publicReadOnlyProcedure } from "~/server/api/trpc";
 import { holderOf, playersOf, vaultVisible } from "./_passport";
 
 export const cardsSheetRouter = createTRPCRouter({
@@ -26,9 +26,11 @@ export const cardsSheetRouter = createTRPCRouter({
    * Fetch wiki article wikitext/excerpt on-demand for lore cards. A wiki that cannot be reached reads as a missing
    * page (`unlessUnavailable`): the About section shows no excerpt.
    */
-  getWikiArticleExcerpt: publicProcedure
+  getWikiArticleExcerpt: publicReadOnlyProcedure
     .use(iiwikiFeatureMiddleware("cards"))
-    .input(z.object({ articleTitle: z.string().min(1), wikiSource: cardArticleSourceSchema }))
+    .input(
+      z.object({ articleTitle: z.string().min(1).max(255), wikiSource: cardArticleSourceSchema })
+    )
     .query(async ({ input }) => {
       const { getArticleWikitext, getArticleIntro } =
         await import("~/lib/wiki-os/adapters/mediawiki/bridge");

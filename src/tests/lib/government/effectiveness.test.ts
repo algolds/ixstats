@@ -94,7 +94,7 @@ describe("government forms", () => {
       // A duplicate and a missing score: both paths drop the one and default the other.
       const input = [
         ...form.components.map((componentType, i) =>
-          i === 0 ? { componentType } : { componentType, effectivenessScore: 60 + i }
+          i === 0 ? { componentType } : { componentType, effectivenessScore: 40 + i }
         ),
         { componentType: form.components[0]!, effectivenessScore: 99 },
       ];
@@ -105,7 +105,7 @@ describe("government forms", () => {
           projectComponentRecords(
             [],
             input.map((c) => c.componentType)
-          ).map((r, i) => (i === 0 ? r : { ...r, effectivenessScore: 60 + i }))
+          ).map((r, i) => (i === 0 ? r : { ...r, effectivenessScore: 40 + i }))
         )
       );
     }

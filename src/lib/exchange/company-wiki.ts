@@ -232,8 +232,14 @@ export async function syncCompanyFromWiki(
     input.wiki ?? companyWikiSource(company.wikiData)
   );
 
-  const updated = await ctx.db.company.update({
-    where: { id: company.id },
+  // The credit line is owed to the home nation's treasury, so a company in debt cannot move: checked in the write
+  // itself, so a draw landing at the same moment cannot slip past.
+  const movesTo = input.applyTaxonomyAndHq ? preview.hqCountryId : null;
+  const [updated] = await ctx.db.company.updateManyAndReturn({
+    where: {
+      id: company.id,
+      ...(movesTo ? { OR: [{ creditDrawn: 0n }, { hqCountryId: movesTo }] } : {}),
+    },
     data: {
       wikiSlug: preview.wikiSlug,
       wikiData: { ...preview.wikiData },
@@ -241,11 +247,17 @@ export async function syncCompanyFromWiki(
         ? {
             sectorKey: preview.sectorKey,
             subIndustryKey: preview.subIndustryKey,
-            ...(preview.hqCountryId ? { hqCountryId: preview.hqCountryId } : {}),
+            ...(movesTo ? { hqCountryId: movesTo } : {}),
           }
         : {}),
     },
   });
+  if (!updated) {
+    throw new ExchangeError(
+      "CONFLICT",
+      "Repay the credit line before moving the company to another home nation"
+    );
+  }
 
   return { company: companyView(updated), preview };
 }

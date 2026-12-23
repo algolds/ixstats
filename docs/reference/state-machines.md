@@ -177,15 +177,16 @@ stateDiagram-v2
 - **`SportMatch` Revenue Implicit States**: `homeRevenueCollectedAt: null -> Date`, `awayRevenueCollectedAt: null -> Date`
 - **`SportPrediction.status` States**: `"open"` (initial) | `"won"` (terminal) | `"lost"` (terminal) | `"void"` (terminal)
 - **Invariants**:
-  - Whenever a `SportMatch` transitions `"scheduled" -> "completed"` (via `simulateAndPersistMatch`, `simulateFullSeason`, or `overrideMatchResult`), `resolveMatchPredictions` settles all `"open"` predictions on that match.
+  - Whenever a `SportMatch` transitions `"scheduled" -> "completed"` (via `simulateAndPersistMatch` or `simulateFullSeason`), `resolveMatchPredictions` settles all `"open"` predictions on that match.
+  - A result set by hand (`overrideMatchResult`) never pays out: `refundOpenPredictionsTx` refunds all `"open"` predictions on that match as `"void"`. A league's creator cannot stake on its matches.
   - Whenever `"scheduled"` matches are deleted (`resetSeason`, `generateSchedule`, `deleteLeague`), `refundOpenPredictionsTx` locks the matches and refunds all `"open"` predictions as `"void"`.
 
 | Machine | From | To | Trigger (`file:line`) | Guard & Concurrency Mechanism |
 | --- | --- | --- | --- | --- |
 | `SportMatch` | `"scheduled"` | `"completed"` | `simulateAndPersistMatch` (`src/lib/sports/simulate-and-persist.ts:62-175`) | `$transaction`; claims `sportMatch.updateMany({ where: { id, status: "scheduled" } })`; updates `SportStanding` only if `claimed.count === 1`, then calls `resolveMatchPredictions`. |
-| `SportMatch` | `"scheduled"` / `"completed"` | `"completed"` | `overrideMatchResult` (`src/server/api/routers/sports/leagues/schedule.ts:119-160`) | Updates match scores/status, rebuilds standings from scratch (`recalculateStandings`), and settles any open predictions (`resolveMatchPredictions`). |
+| `SportMatch` | `"scheduled"` / `"completed"` | `"completed"` | `overrideMatchResult` (`src/server/api/routers/sports/leagues/schedule.ts:119-160`) | Updates match scores/status, rebuilds standings from scratch (`recalculateStandings`), and refunds any open predictions as `"void"` (`refundOpenPredictionsTx`). |
 | `SportMatch` Revenue | `null` | `Date` | `collectMatchRevenue` (`src/server/api/routers/sports/seasons/lifecycle.ts:390-465`) | `$transaction`; locks club (`SELECT ... FOR UPDATE`), claims `homeRevenueCollectedAt: null` / `awayRevenueCollectedAt: null`, credits club budget once. |
-| `SportPrediction` | *(none)* | `"open"` | `placePrediction` (`src/server/api/routers/sports/predictions.ts:66-140`) | Requires `match.status === "scheduled"` and `now < scheduledIxTime`; debits stake via `exchangeService.spend` (`PREDICTION_STAKE:<matchId>`). |
+| `SportPrediction` | *(none)* | `"open"` | `placePrediction` (`src/server/api/routers/sports/predictions.ts:66-140`) | Locks the match row (`FOR SHARE`), requires `match.status === "scheduled"` and `now < scheduledIxTime`, refuses the league's creator; debits stake via `exchangeService.spend` (`PREDICTION_STAKE:<matchId>`). |
 | `SportPrediction` | `"open"` | `"won"` / `"lost"` / `"void"` | `resolveMatchPredictions` (`src/lib/sports/predictions.ts:57-155`) | Claims each prediction via `sportPrediction.updateMany({ where: { id, status: "open" } })`; pays parimutuel winners (`PREDICTION_WIN:<id>`) or refunds pool as `"void"` (`PREDICTION_REFUND:<id>`) when `winningPool === 0`. |
 
 ### 4.3 `SportTransferListing` (`status`) & `SportTransferBid` (`status`)

@@ -6,9 +6,7 @@ import {
   protectedProcedure,
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
-
-/** A language pack anyone may build on; a draft is its owner's alone (as the marketplace's fork rule has it). */
-const SHARED_PACK_VISIBILITIES = ["public", "unlisted"];
+import { usablePackWhere } from "./marketplace";
 
 export const onomaWritingRouter = createTRPCRouter({
   /**
@@ -58,7 +56,7 @@ export const onomaWritingRouter = createTRPCRouter({
         const pack = await ctx.db.languagePack.findFirst({
           where: {
             id: input.languagePackId,
-            OR: [{ userId }, { visibility: { in: SHARED_PACK_VISIBILITIES } }],
+            ...usablePackWhere(userId),
           },
           select: { id: true },
         });

@@ -148,9 +148,10 @@ export const cardMarketBidsRouter = createTRPCRouter({
 
       const withFaces = await withAuctionFaces(ctx.db, ctx.user.id, auctions);
       return {
-        auctions: withFaces.map((auction) => ({
+        // The market names nobody: neither the seller nor the top bidder leaves the server
+        auctions: withFaces.map(({ sellerId: _seller, currentBidderId, ...auction }) => ({
           ...auction,
-          winning: auction.currentBidderId === ctx.user.id,
+          winning: currentBidderId === ctx.user.id,
         })),
       };
     } catch (error) {

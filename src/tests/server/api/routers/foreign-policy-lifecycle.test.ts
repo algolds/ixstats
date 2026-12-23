@@ -374,6 +374,29 @@ describe("alliance collective actions", () => {
     expect(state.foreignPolicyActions).toHaveLength(3);
   });
 
+  it("counts today's members: joiners raise the majority and a leaver's vote is gone", async () => {
+    const { db, state } = allianceWorld();
+    const members = state.allianceMembers;
+    // Alone, A needs only its own vote; two join before it is cast
+    const joiners = members.splice(1, 2);
+    const proposal = await as(db, "uA", "A").proposeAllianceAction({
+      allianceId: "al1",
+      actionType: "collective_sanction",
+      targetId: "T",
+      title: "Sanction Target",
+    });
+    expect(proposal.requiredVotes).toBe(1);
+    members.push(...joiners);
+    await as(db, "uA", "A").voteOnAllianceAction({ actionId: proposal.id, vote: "for" });
+    expect(state.foreignPolicyActions).toHaveLength(0);
+
+    members.find((m) => m.countryId === "A")!.isActive = false;
+    await as(db, "uB", "B").voteOnAllianceAction({ actionId: proposal.id, vote: "for" });
+    expect(state.foreignPolicyActions).toHaveLength(0);
+    await as(db, "uC", "C").voteOnAllianceAction({ actionId: proposal.id, vote: "for" });
+    expect(state.foreignPolicyActions.map((a) => a.initiatorId).sort()).toEqual(["B", "C"]);
+  });
+
   it("an approved trade bloc offers free trade, which waits for the target's consent", async () => {
     const { db, state, effects } = allianceWorld();
     state.countries.find((c) => c.id === "T")!.ownerUserId = "uT";

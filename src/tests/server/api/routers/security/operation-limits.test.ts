@@ -151,6 +151,25 @@ describe("operations on the combat model", () => {
     expect(db.storytellerEffect.create).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["without a relation with the target", null, null, "FORBIDDEN"],
+    ["again within the cooldown", { id: "rel_1" }, { id: "op_earlier" }, "BAD_REQUEST"],
+    ["once", { id: "rel_1" }, null, null],
+  ])("an intervention %s", async (_when, relation, earlier, refusal) => {
+    db.diplomaticRelation.findFirst.mockResolvedValue(relation);
+    db.militaryOperation.findFirst.mockResolvedValue(earlier);
+    const launch = operations().createOperation({
+      countryId: OWN,
+      operationType: "intervention",
+      name: "Strike",
+      targetCountryId: "country_2",
+      personnelDeployed: 10,
+    });
+    if (refusal) await expect(launch).rejects.toMatchObject({ code: refusal });
+    else await expect(launch).resolves.toMatchObject({ operationType: "intervention" });
+    expect(db.militaryOperation.create).toHaveBeenCalledTimes(refusal ? 0 : 1);
+  });
+
   it("an intervention needs a target", async () => {
     await expect(
       operations().createOperation({ countryId: OWN, operationType: "intervention", name: "Nowhere", personnelDeployed: 10 })

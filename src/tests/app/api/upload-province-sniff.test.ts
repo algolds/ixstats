@@ -51,6 +51,11 @@ describe("POST /api/upload-province", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  it("reuses only the caller's own earlier upload, which is the only one the import accepts", async () => {
+    await upload(new File([PNG], "provinces.png"));
+    expect(mockFindFirst.mock.calls[0]![0].where.uploadedBy).toBe("owner_1");
+  });
+
   it("stores a PNG as base64 and an SVG as text", async () => {
     expect((await upload(new File([PNG], "provinces.png"))).status).toBe(200);
     expect(mockCreate.mock.calls[0]![0].data.svgContent).toBe(Buffer.from(PNG).toString("base64"));

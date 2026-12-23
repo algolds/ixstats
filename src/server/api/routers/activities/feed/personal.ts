@@ -15,6 +15,7 @@ import {
   dropMutedItems,
 } from "./shared";
 import { mutedKeywords } from "~/server/shared/privacy-permissions";
+import { withVisibleEmbeds } from "~/server/shared/thinkpages-post-utils";
 
 function countReactionTypes(reactions: Array<{ reactionType: string }>) {
   const counts: Record<string, number> = {};
@@ -143,7 +144,7 @@ export const activitiesFeedPersonalRouter = createTRPCRouter({
             combinedActivities.push({
               ...thinkpagesFeedItem(post),
               rawPost: {
-                ...post,
+                ...withVisibleEmbeds(post, null),
                 hashtags: post.hashtags ? JSON.parse(post.hashtags) : [],
                 reactionCounts: mergeReactionCounts(
                   post.reactionCounts,

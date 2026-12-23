@@ -186,7 +186,6 @@ export function useThinkpagesPost(post: any, currentUserAccountId: string, showT
       void utils.activities.getFollowingFeed.invalidate();
     }
     // Posts carry no owner Clerk id, so every author's list is refreshed.
-    void utils.thinkpages.getPostsByClerkUserId.invalidate();
     if (parent && post.parentPostId) {
       void utils.thinkpages.getPost.invalidate({ postId: post.parentPostId });
     }

@@ -15,6 +15,7 @@ import { createHash } from "crypto";
 import { extractSvgMetadata } from "~/lib/flags/svg-parser";
 import { sniffFile } from "~/lib/wiki-os/core/file-sniff";
 import { oversizedUploadResponse } from "~/server/shared/request-size";
+import { internalErrorResponse } from "~/server/shared/route-errors";
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB (smaller than world map's 50MB)
 const VALID_EXTENSIONS = [".svg", ".png"];
@@ -114,9 +115,14 @@ export async function POST(request: NextRequest) {
     // Hash for dedup check
     const fileHash = createHash("sha256").update(Buffer.from(fileBuffer)).digest("hex");
 
-    // Dedup check — if the same file was already uploaded, return it
+    // Dedup check: the caller's own earlier upload of the same file (the import refuses anyone else's)
     const existingUpload = await db.svgUpload.findFirst({
-      where: { svgHash: fileHash, layerType: "province", status: { not: "rolled_back" } },
+      where: {
+        svgHash: fileHash,
+        layerType: "province",
+        uploadedBy: session.userId,
+        status: { not: "rolled_back" },
+      },
     });
     if (existingUpload) {
       // Return the existing upload so the wizard can reuse it
@@ -168,10 +174,6 @@ export async function POST(request: NextRequest) {
       metadata,
     });
   } catch (error) {
-    console.error("[UploadProvince] Error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Upload failed" },
-      { status: 500 }
-    );
+    return internalErrorResponse("UploadProvince", error);
   }
 }

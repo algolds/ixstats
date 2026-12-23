@@ -173,7 +173,10 @@ describe("the upload route", () => {
   const upload = (file: File) => {
     const form = new FormData();
     form.set("file", file);
-    return POST({ formData: async () => form } as unknown as NextRequest);
+    return POST({
+      headers: new Headers(),
+      formData: async () => form,
+    } as unknown as NextRequest);
   };
 
   it("refuses an SVG it cannot sanitise, writing and recording nothing", async () => {

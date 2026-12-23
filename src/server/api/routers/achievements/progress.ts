@@ -7,6 +7,7 @@ import {
 } from "~/server/api/trpc";
 import { achievementService } from "~/lib/achievements/service";
 import { IXWIKI, namesOfUser } from "~/lib/identity/wiki-names";
+import { loadPassportSettings } from "~/server/modules/identity/identity.privacy";
 
 /** How many of the newest unlocks the summary carries. */
 const RECENT_UNLOCKS = 3;
@@ -500,13 +501,22 @@ export const achievementsProgressRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       try {
-        const targetUserId = await resolveTargetUserId(ctx.db, input, ctx.user?.clerkUserId);
-        const userRecord = targetUserId
+        let targetUserId = await resolveTargetUserId(ctx.db, input, ctx.user?.clerkUserId);
+        let userRecord = targetUserId
           ? await ctx.db.user.findUnique({
               where: { clerkUserId: targetUserId },
               select: { id: true, clerkUserId: true },
             })
           : null;
+        // A player who hides achievements on their passport reads as one with none unlocked
+        if (
+          userRecord &&
+          targetUserId !== ctx.user?.clerkUserId &&
+          !(await loadPassportSettings(userRecord.id)).visibility.achievements
+        ) {
+          targetUserId = undefined;
+          userRecord = null;
+        }
         const targetNames = await lorewardsWikiNames(ctx.db, userRecord, ctx.user?.clerkUserId);
 
         const totalUsers = (await ctx.db.user.count()) || 1;

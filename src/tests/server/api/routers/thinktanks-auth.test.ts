@@ -118,14 +118,15 @@ describe("SL-1: group management needs the owner or a group admin", () => {
   it("inviteToThinktank rejects a plain member and records the caller as inviter", async () => {
     const db = makeDb();
     await expect(
-      callerAs(MEMBER, db).inviteToThinktank({ groupId: "g1", userIds: ["user_friend"] })
+      callerAs(MEMBER, db).inviteToThinktank({ groupId: "g1", accountIds: ["acc_friend"] })
     ).rejects.toThrow(/owner or a group admin/);
     expect(db.thinktankInvite.createMany).not.toHaveBeenCalled();
 
+    db.thinkpagesAccount.findMany.mockResolvedValue([{ clerkUserId: "user_friend" }]);
     db.user.findMany.mockResolvedValue([{ clerkUserId: "user_friend", countryId: null }]);
     await callerAs(OWNER, db).inviteToThinktank({
       groupId: "g1",
-      userIds: ["user_friend"],
+      accountIds: ["acc_friend"],
       invitedBy: MEMBER,
     } as never);
     expect(db.thinktankInvite.createMany).toHaveBeenCalledWith({
@@ -228,6 +229,15 @@ describe("SL-1: join, leave and documents act as the caller", () => {
         title: "Defaced",
       } as never)
     ).rejects.toThrow(/Not a member/);
+    expect(db.collaborativeDoc.update).not.toHaveBeenCalled();
+  });
+
+  it("updateThinktankDocument refuses even a member once the group is closed", async () => {
+    const db = makeDb(group({ isActive: false }));
+    db.collaborativeDoc.findUnique.mockResolvedValue({ groupId: "g1" });
+    await expect(
+      callerAs(MEMBER, db).updateThinktankDocument({ documentId: "d1", title: "Late" })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(db.collaborativeDoc.update).not.toHaveBeenCalled();
   });
 
@@ -341,6 +351,52 @@ describe("SL-2: private group content is for members only", () => {
     await expect(callerAs(null, db).getThinktankDocuments({ groupId: "g1" })).resolves.toEqual([
       { id: "d1" },
     ]);
+  });
+
+  it("getGroupFeed names the player behind a personal account, never the one behind a persona", async () => {
+    const db = makeDb();
+    const by = (id: string, accountType: string) => ({
+      id,
+      hashtags: "[]",
+      account: { id: `acc_${id}`, clerkUserId: MEMBER, accountType, displayName: id },
+      reactions: [],
+      _count: { reactions: 0, replies: 0, reposts: 0 },
+    });
+    db.thinkpagesPost.findMany.mockResolvedValue([by("spy", "citizen"), by("self", "personal")]);
+    db.user.findMany.mockResolvedValue([{ id: "db_m", clerkUserId: MEMBER, handle: "mem" }]);
+    const { posts } = await callerAs(null, db).getGroupFeed({ groupId: "g1" });
+    expect(posts.map((p) => p.realUser?.handle ?? null)).toEqual([null, "mem"]);
+    expect(posts[0]!.account).toMatchObject({ displayName: "spy" });
+    expect(posts.some((p) => "clerkUserId" in p.account)).toBe(false);
+  });
+
+  it("searchInvitableUsers gives a persona's own id, never its owner's", async () => {
+    const db = makeDb();
+    db.thinkpagesAccount.findMany.mockResolvedValue([
+      { id: "acc_spy", clerkUserId: "user_friend", username: "spy", displayName: "Spy" },
+    ]);
+    db.thinktankMember.findMany.mockResolvedValue([]);
+    db.user.findMany.mockResolvedValue([{ clerkUserId: "user_friend", countryId: null }]);
+    const found = await callerAs(OWNER, db).searchInvitableUsers({ groupId: "g1", query: "spy" });
+    expect(found).toMatchObject([{ accountId: "acc_spy", username: "spy" }]);
+    expect(JSON.stringify(found)).not.toContain("user_friend");
+  });
+
+  it("getThinktanks keeps a private group's maker and chat from outsiders", async () => {
+    const db = makeDb();
+    db.thinktankGroup.findMany.mockResolvedValue([
+      {
+        ...privateGroup,
+        conversationId: "c1",
+        conversation: { id: "c1" },
+        tags: null,
+        members: [],
+      },
+    ]);
+    const [seen] = await callerAs(OUTSIDER, db).getThinktanks();
+    expect(seen).toMatchObject({ createdBy: null, conversationId: null, conversation: null });
+    const [own] = await callerAs(OWNER, db).getThinktanks();
+    expect(own).toMatchObject({ createdBy: OWNER, conversationId: "c1" });
   });
 
   it("getGroupFeed refuses non-members of a private group", async () => {

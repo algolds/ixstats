@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { createTRPCRouter, publicProcedure, rateLimitedPublicProcedure } from "~/server/api/trpc";
+import {
+  cachedStaticProcedure,
+  createTRPCRouter,
+  rateLimitedPublicProcedure,
+} from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import type { Prisma } from "@prisma/client";
 // Import the wiki search service
@@ -78,7 +82,7 @@ const GetFeedSchema = z.object({
 });
 export const thinkpagesFeedRouter = createTRPCRouter({
   // Fetch Discord Channel Topic (Easter Egg)
-  getDiscordChannelTopic: publicProcedure.query(async () => {
+  getDiscordChannelTopic: cachedStaticProcedure.query(async () => {
     const discordBotToken = process.env.DISCORD_BOT_TOKEN;
     if (!discordBotToken) {
       return null;
@@ -200,10 +204,13 @@ export const thinkpagesFeedRouter = createTRPCRouter({
   }),
 
   // Get Discord server emojis
-  getDiscordEmojis: publicProcedure
+  getDiscordEmojis: cachedStaticProcedure
     .input(
       z.object({
-        guildId: z.string().optional(),
+        guildId: z
+          .string()
+          .regex(/^\d{1,20}$/)
+          .optional(),
       })
     )
     .query(async ({ input }) => {

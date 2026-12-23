@@ -14,6 +14,11 @@ import { PACK_PUBLISH_RULES as RULES, packPublishProblems } from "~/lib/onoma/pa
 /** Visibilities anyone may read or fork; drafts are the owner's alone. */
 const SHARED_VISIBILITIES = new Set(["public", "unlisted"]);
 
+/** The packs a user may build on or rate: their own, and any shared one. */
+export const usablePackWhere = (userId: string) => ({
+  OR: [{ userId }, { visibility: { in: [...SHARED_VISIBILITIES] } }],
+});
+
 const packSlug = (name: string) =>
   `${name
     .toLowerCase()
@@ -212,11 +217,22 @@ export const onomaMarketplaceRouter = createTRPCRouter({
       z.object({
         packId: z.string(),
         rating: z.number().min(1).max(5),
-        comment: z.string().optional(),
+        comment: z.string().max(2000).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.user.id;
+
+      const pack = await ctx.db.languagePack.findFirst({
+        where: { id: input.packId, ...usablePackWhere(userId) },
+        select: { userId: true },
+      });
+      if (!pack) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Language pack not found" });
+      }
+      if (pack.userId === userId) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "You cannot rate your own pack" });
+      }
 
       await ctx.db.languagePackReview.upsert({
         where: {

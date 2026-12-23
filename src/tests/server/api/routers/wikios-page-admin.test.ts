@@ -546,6 +546,22 @@ describe("blockUser / unblockUser / listBlocks", () => {
   });
 });
 
+it("a blocked administrator can block, unblock and change groups for nobody", async () => {
+  await as(sysopCtx()).blockUser({ target: { wikiUsername: "vandal_bob" }, reason: "vandalism" });
+  tables.wikiBlock.rows.push({
+    ...tables.wikiBlock.rows[0]!,
+    id: "block_sysop",
+    userId: "dbsysop",
+    wikiUsername: null,
+  });
+  const blocked = as(sysopCtx());
+  const refused = { code: "FORBIDDEN", message: expect.stringMatching(/block/i) };
+  const target = { wikiUsername: "vandal_bob" };
+  await expect(blocked.unblockUser({ target })).rejects.toMatchObject(refused);
+  await expect(blocked.blockUser({ target, reason: "again" })).rejects.toMatchObject(refused);
+  await expect(blocked.setUserGroups({ target, add: ["bot"] })).rejects.toMatchObject(refused);
+});
+
 describe("setUserGroups", () => {
   beforeEach(() => {
     tables.wikiUserGroup.seed({ userId: "dbmember", group: "bureaucrat" });

@@ -1,5 +1,8 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 
+/** Who owns a nation (their user id) and when they were warned for inactivity: never in a public read. */
+export const OWNER_ONLY_COUNTRY_OMIT = { ownerUserId: true, inactivityNoticeAt: true } as const;
+
 /**
  * A public country reference — id, slug or display name. Ids and slugs are globally unique; a name is
  * unique only within a realm (`@@unique([realmId, name])`), so it matches in `realmId` only (ruling E-p).

@@ -20,7 +20,7 @@ import type { Country, EconomicArchetype } from "@prisma/client";
 import type { z } from "zod";
 import {
   governmentEffectiveness,
-  NEW_COMPONENT_EFFECTIVENESS,
+  newComponentEffectiveness,
   type ScoredComponent,
 } from "~/lib/government/effectiveness";
 import { getGovernmentForm, type GovernmentInstitutions } from "~/lib/government/forms";
@@ -920,7 +920,7 @@ function foundingComponentRecords(components: GovernmentComponentInput[]): Score
     if (records.some((r) => r.componentType === comp.componentType)) continue;
     records.push({
       componentType: comp.componentType,
-      effectivenessScore: comp.effectivenessScore ?? NEW_COMPONENT_EFFECTIVENESS,
+      effectivenessScore: newComponentEffectiveness(comp.effectivenessScore),
     });
   }
   return records;

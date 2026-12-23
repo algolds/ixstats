@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { PrismaClient, Role, User } from "@prisma/client";
-import { createTRPCRouter, publicProcedure, rateLimitedPublicProcedure } from "~/server/api/trpc";
+import {
+  adminProcedure,
+  createTRPCRouter,
+  publicProcedure,
+  rateLimitedPublicProcedure,
+} from "~/server/api/trpc";
 import { UserManagementService } from "~/lib/auth";
 import { globalCache } from "~/lib/cache";
 import { pointActiveNation } from "~/server/modules/realms";
@@ -249,9 +254,9 @@ export const usersProfileRouter = createTRPCRouter({
   }),
 
   // A user's role level by Clerk ID, or by a ThinkPages persona they own (ThinkPages staff moderation compares a post
-  // author's with their own; posts carry no owner Clerk id). Public, so it returns the level only, never the user
-  // row: no name or id reaches the caller. Null for an unknown user, one without a role, or a read error.
-  getUserWithRole: publicProcedure
+  // author's with their own; posts carry no owner Clerk id). Staff only: to anyone else it would tell which personas
+  // staff run. Returns the level only, never the user row. Null for an unknown user, one without a role, or a read error.
+  getUserWithRole: adminProcedure
     .input(
       z
         .object({ clerkUserId: z.string().optional(), thinkpagesAccountId: z.string().optional() })

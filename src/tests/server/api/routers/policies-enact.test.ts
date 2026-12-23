@@ -92,6 +92,22 @@ describe("policies.createPolicy enacts", () => {
     expect(db.policy.create).not.toHaveBeenCalled();
   });
 
+  it("takes no negative cost, and no discount the client claims for itself", async () => {
+    const { db, policies } = caller();
+    const custom = { ...base, policyType: "economic" as const, category: "fiscal" };
+    await expect(policies.createPolicy({ ...custom, maintenanceCost: -1 })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    await policies.createPolicy({
+      ...custom,
+      maintenanceCost: 100,
+      origin: "crisis_response",
+    } as never);
+    expect(db.policy.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ origin: "personal", maintenanceCost: 100 }),
+    });
+  });
+
   it("refuses an unknown template", async () => {
     const { policies } = caller();
     await expect(

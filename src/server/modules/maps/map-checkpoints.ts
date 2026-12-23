@@ -3,6 +3,7 @@
  * guarded revertable restore, and "What changed since / Compare" against a checkpoint or date.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { TRPCError } from "@trpc/server";
 import {
   applySnapshotToRealm,
   captureRealmSnapshot,
@@ -83,7 +84,9 @@ export async function createCheckpoint(
   db: PrismaClient,
   realmId: string,
   userId: string,
-  name: string
+  name: string,
+  /** False for an editor who may not delete other people's checkpoints: a save that would drop one is refused. */
+  canDropAny = true
 ): Promise<{ checkpoint: CheckpointMeta; prunedCount: number }> {
   const trimmed = name.trim();
   const snapshot = await captureRealmSnapshot(db, realmId);
@@ -112,8 +115,14 @@ export async function createCheckpoint(
       where: { realmId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: MAX_CHECKPOINTS_PER_REALM,
-      select: { id: true },
+      select: { id: true, createdBy: true },
     });
+    if (!canDropAny && overflow.some((o) => o.createdBy !== userId)) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: `This realm has ${MAX_CHECKPOINTS_PER_REALM} checkpoints and the oldest is someone else's. Delete one of yours, or ask the realm founder to make room.`,
+      });
+    }
     if (overflow.length > 0) {
       await client.mapCheckpoint.deleteMany({
         where: { realmId, id: { in: overflow.map((o) => o.id) } },

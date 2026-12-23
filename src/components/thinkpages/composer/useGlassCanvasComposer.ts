@@ -141,7 +141,6 @@ export function useGlassCanvasComposer({
       void utils.thinkpages.getFeed.invalidate();
       void utils.activities.getGlobalFeed.invalidate();
       void utils.activities.getFollowingFeed.invalidate();
-      void utils.thinkpages.getPostsByClerkUserId.invalidate();
       onPost();
     },
     onError: (error) => {

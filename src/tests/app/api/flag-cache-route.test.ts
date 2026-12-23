@@ -2,6 +2,7 @@
 /** GET /api/flag-cache?action=flags is admin-only and takes at most 50 country names; stats stay public. */
 const mockRequireAdmin = jest.fn();
 const mockResolveBatch = jest.fn();
+const mockPrefetch = jest.fn();
 
 jest.mock("~/server/shared/route-auth", () => ({
   requireAdminSession: () => mockRequireAdmin(),
@@ -9,6 +10,7 @@ jest.mock("~/server/shared/route-auth", () => ({
 jest.mock("~/lib/flags/server", () => ({
   serverFlagResolver: {
     resolveBatch: (names: string[]) => mockResolveBatch(names),
+    prefetch: (names: string[]) => mockPrefetch(names),
     stats: () => ({
       hits: 0,
       misses: 0,
@@ -21,7 +23,7 @@ jest.mock("~/lib/flags/server", () => ({
 jest.mock("~/trpc/server", () => ({ api: { countries: { getAll: jest.fn() } } }));
 
 import { NextRequest, NextResponse } from "next/server";
-import { GET } from "~/app/api/flag-cache/route";
+import { GET, POST } from "~/app/api/flag-cache/route";
 
 const get = (query: string) => GET(new NextRequest(`http://localhost/api/flag-cache?${query}`));
 
@@ -59,5 +61,27 @@ describe("GET /api/flag-cache", () => {
     const res = await get("action=stats");
     expect(res.status).toBe(200);
     expect(mockRequireAdmin).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/flag-cache?action=update", () => {
+  const update = (body: string) =>
+    POST(
+      new NextRequest("http://localhost/api/flag-cache?action=update", { method: "POST", body })
+    );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRequireAdmin.mockResolvedValue({ userId: "admin_1" });
+  });
+
+  it("looks up the named countries", async () => {
+    expect((await update(JSON.stringify({ countries: ["A", "B"] }))).status).toBe(200);
+    expect(mockPrefetch).toHaveBeenCalledWith(["A", "B"]);
+  });
+
+  it.each(['{"countries":"A"}', '{"countries":[1]}', "not json"])("refuses %s", async (body) => {
+    expect((await update(body)).status).toBe(400);
+    expect(mockPrefetch).not.toHaveBeenCalled();
   });
 });

@@ -91,6 +91,7 @@ import { managementCreateProcedures } from "~/server/api/routers/countries/manag
 import { createMockRouterContext } from "~/tests/helpers/router-context";
 import { grantBonus } from "~/lib/vault/vault-bonus";
 import { flagsProcedures } from "~/server/api/routers/countries/flags";
+import { serverFlagResolver } from "~/lib/flags/server";
 import { createMockPrisma } from "~/tests/helpers/mock-db";
 import { geoWikiRouter } from "~/server/api/routers/geo/wiki";
 import * as bridge from "~/lib/wiki-os/adapters/mediawiki/bridge";
@@ -397,6 +398,20 @@ describe("flag lookups", () => {
       await createCaller(ctx as never).resolveBatch({ countryNames: ["Atlantis"] });
 
       expect(countryWhere(db)).toEqual({ name: { in: ["Atlantis"] }, realmId: "eurth" });
+    });
+
+    it("sends the outside resolver a bounded list, and refuses an endless one", async () => {
+      const db = createMockPrisma();
+      db.country.findMany.mockResolvedValue([]);
+      const caller = createCaller(createMockRouterContext({ db }) as never);
+      const names = (count: number) => Array.from({ length: count }, (_, i) => `Nowhere ${i}`);
+      const resolver = jest.mocked(serverFlagResolver.resolveBatch);
+      resolver.mockClear();
+      await caller.resolveBatch({ countryNames: names(900) });
+      expect(resolver.mock.calls[0]![0]).toHaveLength(300);
+      await expect(caller.resolveBatch({ countryNames: names(1001) })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
     });
   });
 });

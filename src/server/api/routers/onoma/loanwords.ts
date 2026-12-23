@@ -6,6 +6,10 @@ import {
   protectedProcedure,
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
+import { usablePackWhere } from "./marketplace";
+
+/** The longest an adapted word may grow. */
+const MAX_ADAPTED_LENGTH = 200;
 
 export const onomaLoanwordsRouter = createTRPCRouter({
   /**
@@ -40,15 +44,12 @@ export const onomaLoanwordsRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.user.id;
 
-      // Ensure both source and target exist and belong to user (or are public)
-      const source = await ctx.db.languagePack.findFirst({
-        where: { id: input.sourcePackId },
+      // Both packs are the caller's own or shared; another user's draft is missing
+      const wanted = [...new Set([input.sourcePackId, input.targetPackId])];
+      const usable = await ctx.db.languagePack.count({
+        where: { id: { in: wanted }, ...usablePackWhere(userId) },
       });
-      const target = await ctx.db.languagePack.findFirst({
-        where: { id: input.targetPackId },
-      });
-
-      if (!source || !target) {
+      if (usable !== wanted.length) {
         throw new TRPCError({
           code: "NOT_FOUND",
           message: "Language pack not found",
@@ -115,11 +116,15 @@ export const onomaLoanwordsRouter = createTRPCRouter({
   borrowWords: rateLimitedMutationProcedure
     .input(
       z.object({
-        sourceWords: z.array(z.object({ word: z.string(), meaning: z.string() })),
-        soundShifts: z.array(z.object({ from: z.string(), to: z.string() })),
+        sourceWords: z
+          .array(z.object({ word: z.string().max(100), meaning: z.string().max(500) }))
+          .max(100),
+        soundShifts: z
+          .array(z.object({ from: z.string().max(20), to: z.string().max(20) }))
+          .max(50),
         codaDrop: z.boolean().default(false), // drop final consonants
         vowelEpenthesis: z.boolean().default(false), // add vowel to support open syllables (CV)
-        epentheticVowel: z.string().default("i"),
+        epentheticVowel: z.string().max(5).default("i"),
       })
     )
     .mutation(({ input }) => {
@@ -133,7 +138,10 @@ export const onomaLoanwordsRouter = createTRPCRouter({
           if (shift.from && shift.to) {
             // Escape regex characters
             const escapedFrom = shift.from.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
-            adapted = adapted.replace(new RegExp(escapedFrom, "g"), shift.to);
+            // A rule like a -> aa doubles the word each time, so it is cut to stay a word
+            adapted = adapted
+              .replace(new RegExp(escapedFrom, "g"), shift.to)
+              .slice(0, MAX_ADAPTED_LENGTH);
           }
         }
 

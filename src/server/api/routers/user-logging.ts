@@ -20,17 +20,20 @@ export const userLoggingRouter = createTRPCRouter({
   submitFeedback: rateLimitedMutationProcedure
     .input(
       z.object({
-        feedbackType: z.string(),
-        message: z.string(),
-        url: z.string(),
-        userAgent: z.string(),
-        logs: z.array(
-          z.object({
-            type: z.string(),
-            message: z.string(),
-            timestamp: z.string(),
-          })
-        ),
+        feedbackType: z.string().max(50),
+        message: z.string().max(1000),
+        url: z.string().max(2000),
+        userAgent: z.string().max(1000),
+        // Diagnostics are cut, not refused: a long stack trace must not lose the feedback
+        logs: z
+          .array(
+            z.object({
+              type: z.string().max(20),
+              message: z.string().transform((message) => message.slice(0, 2000)),
+              timestamp: z.string().max(40),
+            })
+          )
+          .transform((logs) => logs.slice(-50)),
       })
     )
     .mutation(async ({ ctx, input }) => {

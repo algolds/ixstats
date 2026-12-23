@@ -12,7 +12,6 @@ import {
 import { TRPCError } from "@trpc/server";
 import { persistSeasonSchedule } from "~/lib/sports";
 import { recalculateStandings } from "./helpers";
-import { outcomeFromScores, resolveMatchPredictions } from "~/lib/sports/predictions";
 import { assertSportsEconomyOpen, TEAM_BADGE } from "~/server/api/routers/sports/_shared";
 import { refundOpenPredictionsTx } from "~/server/api/routers/sports/escrow";
 import { assertOwnsLeague, viewerCanManageLeague } from "~/server/api/routers/sports/league-access";
@@ -133,22 +132,21 @@ export const leaguesScheduleRouter = createTRPCRouter({
         if (!match) throw new TRPCError({ code: "NOT_FOUND", message: "Match not found" });
         assertOwnsLeague(ctx, match.season.league);
 
-        const updatedMatch = await ctx.db.sportMatch.update({
-          where: { id: input.matchId },
-          data: {
-            homeScore: input.homeScore,
-            awayScore: input.awayScore,
-            status: "completed",
-            resolvedIxTime: Date.now(),
-          },
+        // A result typed in by hand settles no bets: whoever sets it could have a friend staking on it
+        const updatedMatch = await ctx.db.$transaction(async (tx) => {
+          await refundOpenPredictionsTx(tx, { matchId: input.matchId });
+          return tx.sportMatch.update({
+            where: { id: input.matchId },
+            data: {
+              homeScore: input.homeScore,
+              awayScore: input.awayScore,
+              status: "completed",
+              resolvedIxTime: Date.now(),
+            },
+          });
         });
 
         await recalculateStandings(ctx.db, match.seasonId);
-        await resolveMatchPredictions(
-          ctx.db,
-          input.matchId,
-          outcomeFromScores(input.homeScore, input.awayScore)
-        );
 
         return updatedMatch;
       } catch (error) {
@@ -276,7 +274,8 @@ export const leaguesScheduleRouter = createTRPCRouter({
           await import("~/lib/sports/commentary/narrator");
         const commentary = await narrateEvents(events, {
           sport: match.season.league.sportPreset,
-          config: input.config,
+          // The result is stored for every reader, so only the league's manager picks the model that writes it
+          config: viewerCanManageLeague(ctx, match.season.league) ? input.config : undefined,
         });
 
         const broadcastAudio = await generateAudioBroadcast(commentary);

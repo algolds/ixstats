@@ -66,7 +66,6 @@ const PUBLIC = [
   "thinkpages.getAccountProfile",
   "thinkpages.getAccountCountsByType",
   "thinkpages.getPost",
-  "thinkpages.getPostsByClerkUserId",
   "thinkpages.getPostReactions",
   "thinkpages.getDiscordChannelTopic",
   "thinkpages.getFeed",

@@ -6,6 +6,8 @@ import { z } from "zod";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 
+const LLM_API_KEY = "sports:llm:apiKey";
+
 export const leaguesAdminRouter = createTRPCRouter({
   getAdminGlobalStats: adminProcedure.query(async ({ ctx }) => {
     try {
@@ -116,8 +118,12 @@ export const leaguesAdminRouter = createTRPCRouter({
           .optional(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       try {
+        // The saved key never reaches the browser, so a test without a key of its own uses it here
+        const apiKey =
+          input.config?.apiKey ||
+          (await ctx.db.systemConfig.findUnique({ where: { key: LLM_API_KEY } }))?.value;
         const { narrateEvents } = await import("~/lib/sports/commentary/narrator");
         const mappedEvents = input.events.map((desc, idx) => ({
           t: idx * 10,
@@ -127,7 +133,7 @@ export const leaguesAdminRouter = createTRPCRouter({
         }));
         const outputs = await narrateEvents(mappedEvents, {
           sport: input.sport,
-          config: input.config,
+          config: { ...input.config, apiKey },
         });
         return { outputs };
       } catch (error) {
@@ -142,6 +148,7 @@ export const leaguesAdminRouter = createTRPCRouter({
     .input(
       z.object({
         provider: z.string().optional(),
+        /** Omitted keeps the saved key; empty removes it. */
         apiKey: z.string().optional(),
         apiUrl: z.string().optional(),
         modelName: z.string().optional(),
@@ -154,7 +161,7 @@ export const leaguesAdminRouter = createTRPCRouter({
       try {
         const keys = [
           { key: "sports:llm:provider", value: input.provider || "" },
-          { key: "sports:llm:apiKey", value: input.apiKey || "" },
+          ...(input.apiKey === undefined ? [] : [{ key: LLM_API_KEY, value: input.apiKey }]),
           { key: "sports:llm:apiUrl", value: input.apiUrl || "" },
           { key: "sports:llm:modelName", value: input.modelName || "" },
           {
@@ -189,7 +196,7 @@ export const leaguesAdminRouter = createTRPCRouter({
           key: {
             in: [
               "sports:llm:provider",
-              "sports:llm:apiKey",
+              LLM_API_KEY,
               "sports:llm:apiUrl",
               "sports:llm:modelName",
               "sports:llm:temperature",
@@ -202,7 +209,7 @@ export const leaguesAdminRouter = createTRPCRouter({
 
       return {
         provider: configs.find((c) => c.key === "sports:llm:provider")?.value || undefined,
-        apiKey: configs.find((c) => c.key === "sports:llm:apiKey")?.value || undefined,
+        hasApiKey: Boolean(configs.find((c) => c.key === LLM_API_KEY)?.value),
         apiUrl: configs.find((c) => c.key === "sports:llm:apiUrl")?.value || undefined,
         modelName: configs.find((c) => c.key === "sports:llm:modelName")?.value || undefined,
         temperature: configs.find((c) => c.key === "sports:llm:temperature")?.value

@@ -16,7 +16,6 @@ export function useReactionMutations(accounts: any[]) {
   // Feed lists whose cached posts carry reaction state
   const feedKeys = () => [
     getQueryKey(api.thinkpages.getFeed),
-    getQueryKey(api.thinkpages.getPostsByClerkUserId),
     getQueryKey(api.activities.getGlobalFeed),
     getQueryKey(api.activities.getFollowingFeed),
   ];

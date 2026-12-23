@@ -36,6 +36,8 @@ function assertJoinable(
   if (refusal) throw new TRPCError({ code: "BAD_REQUEST", message: refusal });
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** A date the exchange runs on: anything Date can parse (an unparseable one reached Prisma as Invalid Date). */
 const dateInput = z.string().refine((v) => !Number.isNaN(Date.parse(v)), "Not a valid date.");
 
@@ -148,6 +150,13 @@ export const diplomaticCulturalExchangesCoreMutationsRouter = createTRPCRouter({
       // The host nation's clock; every nation in the exchange shares its realm.
       const hostClock = await clockForCountry(ctx.db, input.hostCountryId);
       const hostNow = hostClock.now();
+      // Its embassy missions pay out on the end date, so one already over would pay at once
+      if (Date.parse(input.endDate) + DAY_MS <= hostNow) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "The exchange must end today or later on your realm's calendar.",
+        });
+      }
 
       const exchange = await ctx.db.culturalExchange.create({
         data: {

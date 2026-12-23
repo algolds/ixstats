@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { publicProcedure } from "~/server/api/trpc";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import { OWNER_ONLY_COUNTRY_OMIT } from "./utils";
 
 export const atomicProcedures = {
   // A country by name, for /maps?name= and the map tour (they read its id and capital). The
@@ -15,6 +16,7 @@ export const atomicProcedures = {
           realmId: await viewerRealmId(ctx, input.realm),
           name: { equals: input.name, mode: "insensitive" as const },
         },
+        omit: { geometry: true, ...OWNER_ONLY_COUNTRY_OMIT },
         include: { nationalIdentity: true },
       });
     }),

@@ -136,6 +136,26 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+/** The ids of these players' ThinkPages accounts, as the invite search returns them. */
+async function personalAccounts(...ids: string[]) {
+  const rows = await Promise.all(
+    ids.map((id) =>
+      db.thinkpagesAccount.create({
+        data: {
+          clerkUserId: `${id}-clerk`,
+          accountType: "personal",
+          username: `${id}-account`,
+          displayName: id,
+          firstName: id,
+          lastName: "",
+          bio: "",
+        },
+      })
+    )
+  );
+  return rows.map((row) => row.id);
+}
+
 /** Omar's public ThinkTank, which Hana and Sam join. */
 async function economists() {
   const group = await thinktanks(as("omar")).createThinktank({
@@ -162,7 +182,10 @@ async function namesSeenBy(viewer: string | null, groupId: string) {
     group!.members.map((m) => [m.userId, (m.user as { displayName?: string }).displayName])
   );
   const { posts } = await thinktanks(as(viewer)).getGroupFeed({ groupId });
-  const feed = new Map(posts.map((p) => [p.account!.clerkUserId, p.realUser?.handle ?? null]));
+  // Posts carry no owner id: each says who wrote it in its text ("hana on tariffs")
+  const feed = new Map(
+    posts.map((p) => [`${p.content.split(" ")[0]}-clerk`, p.realUser?.handle ?? null])
+  );
   return {
     display: [display.get(HANA), display.get(SAM), display.get(OMAR), display.get("ghost-clerk")],
     messaging: [messaging.get(HANA)?.displayName, messaging.get(SAM)?.displayName],
@@ -274,7 +297,10 @@ it("names players the same when the privacy switches cannot be read", async () =
   await post(groupId);
   unreadable();
   const { posts } = await thinktanks(as(null)).getGroupFeed({ groupId });
-  const feed = new Map(posts.map((p) => [p.account!.clerkUserId, p.realUser?.handle ?? null]));
+  // Posts carry no owner id: each says who wrote it in its text ("hana on tariffs")
+  const feed = new Map(
+    posts.map((p) => [`${p.content.split(" ")[0]}-clerk`, p.realUser?.handle ?? null])
+  );
   expect([feed.get(HANA), feed.get(SAM)]).toEqual([null, "samwise"]);
 });
 
@@ -511,7 +537,7 @@ it("lets ThinkTank invites through only as each invitee allows, and only the inv
   // Ivy takes no invites, Sam blocked Omar, and a made-up id is nobody: only Hana is invited
   const sent = await thinktanks(as("omar")).inviteToThinktank({
     groupId: circle.id,
-    userIds: [HANA, SAM, IVY, "ghost-clerk"],
+    accountIds: [...(await personalAccounts("hana", "sam", "ivy")), "ghost-account"],
   });
   expect(sent).toMatchObject({ count: 1, skipped: 3 });
   const invites = await db.thinktankInvite.findMany({ where: { groupId: circle.id } });
@@ -571,7 +597,10 @@ async function innerCircle() {
   });
   const chat = (await thinktanks(as("omar")).getThinktankById({ groupId: circle.id }))!
     .conversationId!;
-  await thinktanks(as("omar")).inviteToThinktank({ groupId: circle.id, userIds: [HANA, SAM] });
+  await thinktanks(as("omar")).inviteToThinktank({
+    groupId: circle.id,
+    accountIds: await personalAccounts("hana", "sam"),
+  });
   for (const invitee of ["hana", "sam"]) {
     const invite = await db.thinktankInvite.findFirstOrThrow({
       where: { groupId: circle.id, invitedUser: `${invitee}-clerk` },
@@ -692,4 +721,12 @@ it.each([
   expect(
     await db.conversationParticipant.count({ where: { conversationId: chat.id, userId: OMAR } })
   ).toBe(read ? 1 : 0);
+});
+
+it("shows others none of Hana's achievements once her passport hides them, and still shows her", async () => {
+  await db.passportPreference.create({
+    data: { userId: "hana", showAchievements: false } as never,
+  });
+  expect(await hanasLorewardsSeenBy("omar")).toMatchObject({ bronze: false, awards: 0 });
+  expect(await hanasLorewardsSeenBy("hana")).toMatchObject({ bronze: true, awards: 1 });
 });

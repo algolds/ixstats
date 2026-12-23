@@ -62,7 +62,11 @@ jest.mock("~/lib/wiki-os/adapters/mediawiki/parsoid", () => ({
 
 import { createCallerFactory } from "~/server/api/trpc";
 import { wikiosUtilitiesRouter } from "~/server/api/routers/wikios/utilities";
-import { runAutoSyncCycle, syncSinglePage } from "~/lib/wiki-os/services/auto-sync-service";
+import {
+  getInboundSyncStatus,
+  runAutoSyncCycle,
+  syncSinglePage,
+} from "~/lib/wiki-os/services/auto-sync-service";
 import { syncLatestRevision, syncRevisionById } from "~/lib/wiki-os/services/inbound-revision-sync";
 import { toRevisionRef } from "~/lib/wiki-os/core/domain-types";
 import { runMirrorCycle } from "~/lib/wiki-os/services/mirror-worker";
@@ -349,8 +353,9 @@ describe("WikiOS and MediaWiki edited side by side", () => {
     expect(degraded.inboundSync).toMatchObject({
       status: "DEGRADED",
       failures: 1,
-      lastError: expect.stringContaining("500"),
+      lastError: null, // the error text is for administrators; this read is public
     });
+    expect((await getInboundSyncStatus()).lastError).toContain("500");
 
     // MediaWiki answers again: the next cycle applies both revisions in order, and the sync is ACTIVE
     site.recover(broken.revid);

@@ -71,24 +71,31 @@ export async function refundTransferBidTx(
 
 /**
  * Void and refund every open prediction on the matches `where` selects, before the caller
- * deletes them. The matches are row-locked first (a stake placed meanwhile waits, then fails
+ * deletes them or sets their result by hand. The matches are row-locked first (a stake placed meanwhile waits, then fails
  * on the deleted match and rolls back); each prediction is claimed open → void like the
  * settlement's void refund and credited under its key, `PREDICTION_REFUND:<id>`, so a
  * settlement racing this pays it once.
  */
 export async function refundOpenPredictionsTx(
   tx: Tx,
-  where: { seasonId: string } | { leagueId: string }
+  where: { seasonId: string } | { leagueId: string } | { matchId: string }
 ): Promise<number> {
-  const seasons =
-    "seasonId" in where
-      ? [where.seasonId]
-      : (await tx.sportSeason.findMany({ where, select: { id: true } })).map((s) => s.id);
-  if (seasons.length === 0) return 0;
-  await tx.$queryRaw`SELECT id FROM "sport_matches" WHERE "seasonId" IN (${Prisma.join(seasons)}) FOR UPDATE`;
+  let scope: Prisma.SportPredictionWhereInput;
+  if ("matchId" in where) {
+    await tx.$queryRaw`SELECT id FROM "sport_matches" WHERE id = ${where.matchId} FOR UPDATE`;
+    scope = where;
+  } else {
+    const seasons =
+      "seasonId" in where
+        ? [where.seasonId]
+        : (await tx.sportSeason.findMany({ where, select: { id: true } })).map((s) => s.id);
+    if (seasons.length === 0) return 0;
+    await tx.$queryRaw`SELECT id FROM "sport_matches" WHERE "seasonId" IN (${Prisma.join(seasons)}) FOR UPDATE`;
+    scope = { seasonId: { in: seasons } };
+  }
 
   const open = await tx.sportPrediction.findMany({
-    where: { status: "open", seasonId: { in: seasons } },
+    where: { status: "open", ...scope },
     select: { id: true, userId: true, stake: true },
   });
   let refunded = 0;

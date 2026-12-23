@@ -75,12 +75,26 @@ export const sportsPredictionsRouter = createTRPCRouter({
         // one-per-match check (or both pass the wallet balance check).
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`sport-prediction:${userId}`}))`;
 
+        // Hold the match, so its result cannot be set between the kickoff check and the stake
+        await tx.$executeRaw`SELECT id FROM "sport_matches" WHERE id = ${input.matchId} FOR SHARE`;
         const match = await tx.sportMatch.findUnique({
           where: { id: input.matchId },
-          select: { id: true, seasonId: true, status: true, scheduledIxTime: true },
+          select: {
+            id: true,
+            seasonId: true,
+            status: true,
+            scheduledIxTime: true,
+            season: { select: { league: { select: { createdByUserId: true } } } },
+          },
         });
         if (!match) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Match not found" });
+        }
+        if (match.season.league.createdByUserId === ctx.user.id) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "You run this league, so you cannot stake on its matches",
+          });
         }
 
         const now = Date.now();

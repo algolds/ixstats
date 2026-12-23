@@ -897,6 +897,25 @@ describe("a publish that died half way", () => {
   });
 });
 
+it("refuses an officer's checkpoint that would push out someone else's, but not one of their own", async () => {
+  const { db } = makeFakeDb();
+  await createCheckpoint(db, "r_live", "clerk_founder", "Founder's");
+  for (let i = 1; i < MAX_CHECKPOINTS_PER_REALM; i++) {
+    await createCheckpoint(db, "r_live", "clerk_officer", `CP ${i}`, false);
+  }
+  await expect(
+    createCheckpoint(db, "r_live", "clerk_officer", "One more", false)
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+  const own = makeFakeDb().db;
+  for (let i = 0; i < MAX_CHECKPOINTS_PER_REALM; i++) {
+    await createCheckpoint(own, "r_live", "clerk_officer", `CP ${i}`, false);
+  }
+  await expect(
+    createCheckpoint(own, "r_live", "clerk_officer", "One more", false)
+  ).resolves.toMatchObject({ prunedCount: 1 });
+});
+
 it("gives checkpoint creation the long transaction timeout", async () => {
   const { db } = makeFakeDb();
   const spy = jest.spyOn(db, "$transaction");

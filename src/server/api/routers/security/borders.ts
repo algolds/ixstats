@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { hasCountryWriteAccess } from "~/server/shared/country-authorization";
 import { threatPictureFor } from "~/server/modules/defense";
 
 export const securityBordersRouter = createTRPCRouter({
@@ -17,7 +18,10 @@ export const securityBordersRouter = createTRPCRouter({
         securityStatus: picture.borderStatus,
         landBorders: picture.landBorders,
         activeThreatCount: picture.activeThreatCount,
-        neighborThreats: picture.neighborThreats,
+        // Each neighbour's threat is worked out from both forces' exact strength, so only the owner gets it
+        neighborThreats: (await hasCountryWriteAccess(ctx, input.countryId))
+          ? picture.neighborThreats
+          : [],
       };
     }),
 });

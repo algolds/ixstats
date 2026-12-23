@@ -170,6 +170,9 @@ describe("sports-season (memory)", () => {
     db.store.onRaw(/SELECT id FROM "sport_teams" WHERE id = \? FOR (UPDATE|SHARE)/, ([id]) => [
       { id },
     ]);
+    db.store.onRaw(/SELECT id FROM "sport_matches" WHERE id = \? FOR (UPDATE|SHARE)/, ([id]) => [
+      { id },
+    ]);
     db.store.onRaw(/SELECT id FROM "sport_players" WHERE id = \? FOR UPDATE/, ([id]) => [{ id }]);
     db.store.onRaw(/SELECT id FROM "exchange_wallets" WHERE id = \? FOR UPDATE/, ([id]) => [
       { id },
@@ -654,7 +657,7 @@ describe("sports-season (memory)", () => {
     expect(await db.sportSeason.count({ where: { leagueId: w.leagueId } })).toBe(2);
   });
 
-  it("settles open predictions when overrideMatchResult completes a scheduled match, and blocks listing retired players", async () => {
+  it("refunds open predictions when a result is set by hand, whoever would have won, and blocks listing retired players", async () => {
     const season = await lifecycle(asPerson(db as never, w.manager)).startSeason({
       leagueId: w.leagueId,
     });
@@ -675,7 +678,7 @@ describe("sports-season (memory)", () => {
       awayScore: 1,
     });
     const bet = await db.sportPrediction.findFirstOrThrow({ where: { matchId: opener.id } });
-    expect(bet.status).toBe("won");
+    expect(bet).toMatchObject({ status: "void", payout: 100 });
     expect((await sovereignsOf(db as never, [w.ana.id]))[w.ana.id]).toBe(500);
 
     // Retired player cannot be listed for transfer

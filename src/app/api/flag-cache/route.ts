@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { serverFlagResolver } from "~/lib/flags/server";
 import { api } from "~/trpc/server";
 import { requireAdminSession } from "~/server/shared/route-auth";
@@ -30,6 +31,9 @@ function resolverSnapshot() {
 }
 
 const MAX_REQUESTED_COUNTRIES = 50;
+
+/** An `update` request: the countries to look up again, every one of them when none is named. */
+const updateSchema = z.object({ countries: z.array(z.string().max(200)).max(1000).default([]) });
 
 const NO_PROGRESS = { current: 0, total: 0, percentage: 0 };
 
@@ -117,8 +121,14 @@ export async function POST(request: NextRequest) {
 
     switch (new URL(request.url).searchParams.get("action")) {
       case "update": {
-        const body = await request.json();
-        const requested: string[] = body.countries || [];
+        const body = updateSchema.safeParse(await request.json().catch(() => null));
+        if (!body.success) {
+          return NextResponse.json(
+            { success: false, error: "countries must be a list of names" },
+            { status: 400 }
+          );
+        }
+        const requested = body.data.countries;
         serverFlagResolver.prefetch(requested.length > 0 ? requested : await allCountryNames());
 
         return NextResponse.json({

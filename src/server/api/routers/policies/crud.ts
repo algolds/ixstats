@@ -68,17 +68,16 @@ export const policiesCrudRouter = createTRPCRouter({
         effectiveDate: z.date().optional(),
         expiryDate: z.date().optional(),
         targetMetrics: z.string().optional(),
-        implementationCost: z.number().optional(),
-        maintenanceCost: z.number().optional(),
+        implementationCost: z.number().min(0).optional(),
+        maintenanceCost: z.number().min(0).optional(),
         priority: z.enum(["critical", "high", "medium", "low"]).default("medium"),
-        origin: z.enum(["personal", "crisis_response", "broker_request"]).optional(),
         decretalKey: z.string().optional(),
         settings: z.record(z.string(), z.number()).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       await assertCountryWriteAccess(ctx, input.countryId);
-      const { decretalKey, settings, origin, ...baseInput } = input;
+      const { decretalKey, settings, ...baseInput } = input;
 
       let gdpEffect = 0;
       let employmentEffect = 0;
@@ -91,8 +90,7 @@ export const policiesCrudRouter = createTRPCRouter({
       // Custom policy attributes derivation (default)
       const customAttrs = getCustomPolicyAttributes(baseInput.priority);
       let policyRiskRating = customAttrs.riskRating as "stable" | "volatile" | "high-risk";
-      let policyOrigin = (origin || customAttrs.origin) as
-        "personal" | "crisis_response" | "broker_request";
+      let policyOrigin = customAttrs.origin as "personal" | "crisis_response" | "broker_request";
       let policyExecBandwidthCost = customAttrs.execBandwidthCost;
 
       if (!decretalKey) {
@@ -133,7 +131,7 @@ export const policiesCrudRouter = createTRPCRouter({
         taxRevenueEffect = results.taxRevenueEffect;
 
         policyRiskRating = (decretal.riskRating ?? "stable") as "stable" | "volatile" | "high-risk";
-        policyOrigin = (origin ?? decretal.origin ?? "personal") as
+        policyOrigin = (decretal.origin ?? "personal") as
           "personal" | "crisis_response" | "broker_request";
         policyExecBandwidthCost = decretal.execBandwidthCost ?? 0;
 

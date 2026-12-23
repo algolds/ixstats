@@ -5,10 +5,7 @@
 
 import type { GovernmentComponent, Prisma } from "@prisma/client";
 import { checkComponentSynergy } from "~/lib/government/synergy-table";
-import {
-  governmentEffectiveness,
-  NEW_COMPONENT_EFFECTIVENESS,
-} from "~/lib/government/effectiveness";
+import { governmentEffectiveness, newComponentEffectiveness } from "~/lib/government/effectiveness";
 import { countryBudgetYear } from "~/lib/government/budget-allocations";
 import { SOFT_SCORE_SEEDED_DEFAULTS } from "~/lib/government/soft-scores";
 import { TRPCError } from "@trpc/server";
@@ -498,10 +495,10 @@ export async function syncGovernmentComponents(
         data: {
           countryId,
           componentType: componentInput.componentType as any,
-          effectivenessScore: componentInput.effectivenessScore ?? NEW_COMPONENT_EFFECTIVENESS,
+          effectivenessScore: newComponentEffectiveness(componentInput.effectivenessScore),
           implementationDate: new Date(),
-          implementationCost: componentInput.implementationCost ?? 0,
-          maintenanceCost: componentInput.maintenanceCost ?? 0,
+          implementationCost: Math.max(0, componentInput.implementationCost ?? 0),
+          maintenanceCost: Math.max(0, componentInput.maintenanceCost ?? 0),
           requiredCapacity: componentInput.requiredCapacity ?? 50,
           isActive: componentInput.isActive ?? true,
           notes: componentInput.notes,

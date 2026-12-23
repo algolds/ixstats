@@ -21,6 +21,7 @@ import {
   refusals,
   requireCanonicalTitle,
   requireGroupChange,
+  requireNotBlocked,
   requireRight,
   RESTRICTION_LEVELS,
 } from "~/lib/wiki-os/permissions";
@@ -176,6 +177,7 @@ export const wikiosPageAdminRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await requireNotBlocked(ctx);
       await requireRight(ctx, "block");
       const target = await refusals(RightsAdminService.block({ ...input, actor: actorOf(ctx) }));
       return { success: true, target };
@@ -184,6 +186,7 @@ export const wikiosPageAdminRouter = createTRPCRouter({
   unblockUser: lightMutationProcedure
     .input(z.object({ target: targetInput, reason: reasonInput }))
     .mutation(async ({ input, ctx }) => {
+      await requireNotBlocked(ctx);
       await requireRight(ctx, "block");
       const target = await refusals(RightsAdminService.unblock({ ...input, actor: actorOf(ctx) }));
       return { success: true, target };
@@ -201,6 +204,7 @@ export const wikiosPageAdminRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await requireNotBlocked(ctx);
       await requireGroupChange(ctx, [...input.add, ...input.remove]);
       const target = await refusals(
         RightsAdminService.setGroups({ ...input, actor: actorOf(ctx) })

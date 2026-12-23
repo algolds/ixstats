@@ -11,7 +11,14 @@ jest.mock("~/lib/vault/exchange-service", () => ({
   exchangeService: { spend: jest.fn(), earn: jest.fn() },
 }));
 
+jest.mock("~/lib/sports/commentary/narrator", () => ({
+  __esModule: true,
+  narrateEvents: jest.fn(async () => ["Kick-off!"]),
+  generateAudioBroadcast: jest.fn(async () => null),
+}));
+
 import { describe, it, expect, beforeEach } from "@jest/globals";
+import { narrateEvents } from "~/lib/sports/commentary/narrator";
 import { createCallerFactory } from "~/server/api/trpc";
 import { sportsRouter } from "~/server/api/routers/sports";
 import { sportsPredictionsRouter } from "~/server/api/routers/sports/predictions";
@@ -107,6 +114,30 @@ describe("sports season & simulation procedures require the league's manager", (
   });
 
   it.each([
+    [OWNER_DB_ID, { apiKey: "own-key" }],
+    [OTHER_DB_ID, undefined],
+  ])(
+    "lets only the league's manager choose the commentary's model (%s)",
+    async (caller, config) => {
+      const db = mockDb();
+      db.sportMatch.findUnique.mockResolvedValue({
+        id: "match_1",
+        status: "completed",
+        matchStats: { trace: [{ t: 1, type: "tactical", description: "Kick-off" }] },
+        season: { ...season, league: { ...league, sportPreset: "soccer" } },
+      });
+      await callerAs(caller, db).generateMatchCommentary({
+        matchId: "match_1",
+        config: { apiKey: "own-key" },
+      });
+      expect(narrateEvents).toHaveBeenLastCalledWith(expect.anything(), {
+        sport: "soccer",
+        config,
+      });
+    }
+  );
+
+  it.each([
     ["getAdminGlobalStats", (c: ReturnType<typeof callerAs>) => c.getAdminGlobalStats()],
     [
       "testLLMNarrator",
@@ -119,6 +150,38 @@ describe("sports season & simulation procedures require the league's manager", (
     ],
   ])("%s rejects an ordinary user", async (_name, run) => {
     await expect(run(callerAs(OTHER_DB_ID, mockDb()))).rejects.toThrow(/Admin privileges required/);
+  });
+});
+
+describe("the AI narrator's saved key", () => {
+  const adminCaller = (db: Db) =>
+    createCaller(
+      createMockRouterContext({
+        auth: { userId: "clerk_admin" },
+        user: { id: "admin", clerkUserId: "clerk_admin", role: { name: "admin", level: 10 } },
+        db,
+      }) as never
+    );
+
+  it("is reported as saved, never returned", async () => {
+    const db = createMockPrisma();
+    db.systemConfig.findMany.mockResolvedValue([{ key: "sports:llm:apiKey", value: "sk-secret" }]);
+    const settings = await adminCaller(db).getGlobalAINarratorSettings();
+    expect(settings.hasApiKey).toBe(true);
+    expect(JSON.stringify(settings)).not.toContain("sk-secret");
+  });
+
+  it.each([
+    [undefined, 0],
+    ["", 1],
+    ["sk-new", 1],
+  ])("saving with key %j writes it %i times", async (apiKey, writes) => {
+    const db = createMockPrisma();
+    await adminCaller(db).saveGlobalAINarratorSettings({ apiKey, applyGlobally: true });
+    const saved = db.systemConfig.upsert.mock.calls.filter(
+      ([call]: [{ where: { key: string } }]) => call.where.key === "sports:llm:apiKey"
+    );
+    expect(saved).toHaveLength(writes);
   });
 });
 
@@ -137,6 +200,7 @@ describe("placePrediction", () => {
       seasonId: "s1",
       status: "scheduled",
       scheduledIxTime: Date.now() + 3_600_000,
+      season: { league: { createdByUserId: "db_creator" } },
       ...matchOverrides,
     });
     db.sportPrediction.findFirst.mockResolvedValue(null);
@@ -164,6 +228,12 @@ describe("placePrediction", () => {
 
   it("requires a signed-in user", async () => {
     await expect(place(null, predictionDb(), { stake: 100 })).rejects.toThrow();
+    expect(spend).not.toHaveBeenCalled();
+  });
+
+  it("refuses the league's creator, who can set the score", async () => {
+    const db = predictionDb({ season: { league: { createdByUserId: "user_a" } } });
+    await expect(place("user_a", db, { stake: 10 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(spend).not.toHaveBeenCalled();
   });
 

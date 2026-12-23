@@ -149,7 +149,7 @@ function BrandingSection({
   );
 }
 
-type InviteTarget = { userId: string; username: string; displayName: string };
+type InviteTarget = { accountId: string; username: string; displayName: string };
 
 /** Search a ThinkPages player by username / display name, then send them an invitation. */
 function InviteMembersSection({ groupId, isOpen }: { groupId: string; isOpen: boolean }) {
@@ -185,7 +185,7 @@ function InviteMembersSection({ groupId, isOpen }: { groupId: string; isOpen: bo
 
   const handleSendInvite = () => {
     if (!inviteTarget) return;
-    inviteMutation.mutate({ groupId, userIds: [inviteTarget.userId] });
+    inviteMutation.mutate({ groupId, accountIds: [inviteTarget.accountId] });
   };
 
   return (
@@ -222,12 +222,12 @@ function InviteMembersSection({ groupId, isOpen }: { groupId: string; isOpen: bo
       {!inviteTarget && inviteResults && inviteResults.length > 0 && (
         <ul className="border-separator bg-surface divide-separator rounded-control max-h-40 divide-y overflow-y-auto border">
           {inviteResults.map((u) => (
-            <li key={u.userId}>
+            <li key={u.accountId}>
               <button
                 type="button"
                 onClick={() => {
                   setInviteTarget({
-                    userId: u.userId,
+                    accountId: u.accountId,
                     username: u.username,
                     displayName: u.displayName,
                   });

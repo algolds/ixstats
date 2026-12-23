@@ -67,6 +67,13 @@ it("refuses a blank title, an unparseable date and an end before the start", asy
   });
 });
 
+it("refuses one already over on the realm's calendar, whose missions would pay out at once", async () => {
+  await expect(create({ startDate: "2020-01-01", endDate: "2020-01-02" })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+    message: expect.stringMatching(/must end today or later/),
+  });
+});
+
 it("refuses a javascript: artifact link", async () => {
   const { id } = await create();
   await expect(

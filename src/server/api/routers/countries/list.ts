@@ -64,7 +64,7 @@ export const listProcedures = {
     .input(
       z.object({
         search: z.string().optional(),
-        limit: z.number().optional().default(20),
+        limit: z.number().int().min(1).max(1000).optional().default(20),
         excludeDemo: z.boolean().optional(),
         ...realmScopeInput.shape,
       })
@@ -110,8 +110,8 @@ export const listProcedures = {
     .input(
       z
         .object({
-          limit: z.number().optional().default(100),
-          offset: z.number().optional().default(0),
+          limit: z.number().int().min(1).max(1000).optional().default(100),
+          offset: z.number().int().min(0).optional().default(0),
           search: z.string().optional(),
           continent: z.string().optional(),
           economicTier: z.string().optional(),

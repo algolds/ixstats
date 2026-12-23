@@ -207,8 +207,8 @@ describe("cultural exchanges", () => {
         hostCountryId: CALLER_COUNTRY,
         hostCountryName: "Testland",
         participantCountryId,
-        startDate: "2041-01-01",
-        endDate: "2041-02-01",
+        startDate: "2099-01-01",
+        endDate: "2099-02-01",
       });
     await expect(create(FOREIGN_COUNTRY)).rejects.toMatchObject(refused);
     await expect(create(NEIGHBOUR)).resolves.toMatchObject({ id: "ex2" });
@@ -234,8 +234,8 @@ describe("cultural exchanges", () => {
         hostCountryName: "Testland",
         participantCountryIds,
         maxParticipants,
-        startDate: "2041-01-01",
-        endDate: "2041-02-01",
+        startDate: "2099-01-01",
+        endDate: "2099-02-01",
       });
 
     await expect(create([NEIGHBOUR, FOREIGN_COUNTRY])).rejects.toMatchObject(refused);

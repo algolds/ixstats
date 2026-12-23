@@ -191,6 +191,8 @@ export const onomaNameBankRouter = createTRPCRouter({
           ...(input?.culturalProfile ? { culturalProfile: input.culturalProfile } : {}),
         },
         orderBy: { createdAt: "desc" },
+        take: 500,
+        omit: { userId: true },
       });
 
       return items.map((item) => ({
@@ -538,8 +540,8 @@ export const onomaNameBankRouter = createTRPCRouter({
   logGeneration: rateLimitedMutationProcedure
     .input(
       z.object({
-        count: z.number().min(1),
-        category: z.string().min(1),
+        count: z.number().int().min(1).max(1000),
+        category: z.string().regex(/^[\w -]{1,40}$/),
       })
     )
     .mutation(async ({ ctx, input }) => {

@@ -118,7 +118,7 @@ describe("realm board membership is not group-managed", () => {
     const founder = callerAs(FOUNDER, db);
     await expect(founder.deleteThinktank({ groupId: "board1" })).rejects.toThrow(/realm board/);
     await expect(
-      founder.inviteToThinktank({ groupId: "board1", userIds: [OUTSIDER] })
+      founder.inviteToThinktank({ groupId: "board1", accountIds: ["acc_outsider"] })
     ).rejects.toThrow(/realm board/);
     await expect(founder.updateThinktank({ groupId: "board1", type: "public" })).rejects.toThrow(
       /realm board/

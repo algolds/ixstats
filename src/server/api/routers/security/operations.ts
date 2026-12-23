@@ -28,6 +28,7 @@ import {
   GENERALS_READINESS_MULTIPLIER,
   PEACEKEEPING_BONUS_WINDOW_IXDAYS,
   PEACEKEEPING_RELATION_BONUS,
+  PVNPC_STRIKE_COOLDOWN_IXDAYS,
   ixDaysAgo,
   operationSuccessRating,
 } from "~/lib/military/operation-rules";
@@ -42,7 +43,7 @@ import {
   sealIntervention,
 } from "~/server/modules/combat";
 import { clockForCountry, type RealmClockReader } from "~/server/shared/realm-time";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 /** `createdBy` of a military operation's GDP-drain StorytellerEffect (operations before D3; now paid from O&M). */
 const operationEffectKey = (operationId: string) => `operation:${operationId}`;
@@ -77,6 +78,49 @@ async function peacekeepingRelation(
       ],
     },
   });
+}
+
+/**
+ * An intervention follows the strike's rule: a nation the attacker has relations with, once per target per cooldown on
+ * the attacker's realm clock. The lock serialises one attacker's launches, so two at once cannot both pass.
+ */
+async function assertInterventionAllowed(
+  tx: Prisma.TransactionClient,
+  countryId: string,
+  targetId: string,
+  clock: RealmClockReader
+) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`intervention:${countryId}`}))`;
+  const relation = await tx.diplomaticRelation.findFirst({
+    where: {
+      OR: [
+        { country1: countryId, country2: targetId },
+        { country1: targetId, country2: countryId },
+      ],
+    },
+    select: { id: true },
+  });
+  if (!relation) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "An intervention targets a nation you have diplomatic relations with.",
+    });
+  }
+  const last = await tx.militaryOperation.findFirst({
+    where: {
+      countryId,
+      targetCountryId: targetId,
+      operationType: "intervention",
+      createdAt: { gte: ixDaysAgo(PVNPC_STRIKE_COOLDOWN_IXDAYS, clock) },
+    },
+    select: { id: true },
+  });
+  if (last) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `You intervened there recently. A nation can be targeted once every ${PVNPC_STRIKE_COOLDOWN_IXDAYS} in-game days.`,
+    });
+  }
 }
 
 /** An operation row without its server-only battle inputs, and without the seed until it has ended. */
@@ -260,27 +304,32 @@ export const securityOperationsRouter = createTRPCRouter({
             })
           : {};
 
-      const operation = await ctx.db.militaryOperation.create({
-        data: {
-          id: operationId,
-          ...seal,
-          countryId: input.countryId,
-          operationType: input.operationType,
-          name: input.name,
-          description: input.description,
-          targetCountryId: input.targetCountryId,
-          status: "active",
-          personnelDeployed,
-          dailyCost,
-          gdpDrain,
-          duration: input.duration,
-          startIxTime: clock.now(),
-          readinessImpact: -DEPLOY_CONDITION_COST * 100,
-          diplomaticImpact: relation ? PEACEKEEPING_RELATION_BONUS : 0,
-        },
-        include: {
-          targetCountry: { select: { id: true, name: true } },
-        },
+      const operation = await ctx.db.$transaction(async (tx) => {
+        if (target && COMBAT_OPERATIONS.has(input.operationType)) {
+          await assertInterventionAllowed(tx, input.countryId, target.id, clock);
+        }
+        return tx.militaryOperation.create({
+          data: {
+            id: operationId,
+            ...seal,
+            countryId: input.countryId,
+            operationType: input.operationType,
+            name: input.name,
+            description: input.description,
+            targetCountryId: input.targetCountryId,
+            status: "active",
+            personnelDeployed,
+            dailyCost,
+            gdpDrain,
+            duration: input.duration,
+            startIxTime: clock.now(),
+            readinessImpact: -DEPLOY_CONDITION_COST * 100,
+            diplomaticImpact: relation ? PEACEKEEPING_RELATION_BONUS : 0,
+          },
+          include: {
+            targetCountry: { select: { id: true, name: true } },
+          },
+        });
       });
 
       if (unitIds.length > 0) {

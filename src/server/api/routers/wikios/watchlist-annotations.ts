@@ -293,6 +293,8 @@ export const wikiosWatchlistAnnotationsRouter = createTRPCRouter({
         where: {
           articleId: { in: articleIds },
           createdAt: { gte: sinceDate },
+          // A deleted page's text is gone for its watchers too
+          article: { status: { not: "ARCHIVED" } },
         },
         include: {
           article: {

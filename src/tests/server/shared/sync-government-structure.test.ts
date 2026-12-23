@@ -144,4 +144,20 @@ describe("syncGovernmentComponents", () => {
       where: { id: { in: ["gc_2"] } },
     });
   });
+
+  it.each([
+    [100, 60],
+    [60, 60],
+    [undefined, 50],
+  ])("starts a component asked for at %s at %s, with no negative cost", async (asked, stored) => {
+    const tx = makeTx();
+    tx.governmentComponent.create.mockImplementation(async ({ data }) => ({ id: "gc", ...data }));
+    await syncGovernmentComponents(tx as never, "c_1", [
+      { componentType: "RULE_OF_LAW", effectivenessScore: asked, maintenanceCost: -5 },
+    ]);
+    expect(tx.governmentComponent.create.mock.calls[0][0].data).toMatchObject({
+      effectivenessScore: stored,
+      maintenanceCost: 0,
+    });
+  });
 });

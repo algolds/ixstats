@@ -18,6 +18,7 @@ import crypto from "crypto";
 import { rateLimiter } from "~/lib/cache";
 import { uploadsDir as getUploadsDir, UPLOADS_URL_PREFIX } from "~/server/shared/upload-storage";
 import { registerUploadedAsset } from "~/server/shared/uploaded-assets";
+import { oversizedUploadResponse } from "~/server/shared/request-size";
 import { internalErrorResponse } from "~/server/shared/route-errors";
 import { sanitizeSvg } from "~/lib/media/svg-sanitize";
 import { sniffFile } from "~/lib/wiki-os/core/file-sniff";
@@ -79,6 +80,10 @@ export async function POST(request: NextRequest) {
         { status: 429, headers: { "Retry-After": String(retryAfter) } }
       );
     }
+
+    // Refuse an oversize body by its Content-Length before formData() buffers it
+    const tooLarge = oversizedUploadResponse(request, MAX_FILE_SIZE);
+    if (tooLarge) return tooLarge;
 
     const formData = await request.formData();
     const file = formData.get("file") as File;
