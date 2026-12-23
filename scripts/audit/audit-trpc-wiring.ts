@@ -12,7 +12,6 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { glob } from "glob";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -73,7 +72,9 @@ const routersPath = path.join(projectRoot, "src", "server", "api", "routers");
  */
 function parsePrismaSchema(): PrismaModel[] {
   const models: PrismaModel[] = [];
-  const schemaFiles = glob.sync("*.prisma", { cwd: schemaDirPath, absolute: true });
+  const schemaFiles = fs
+    .globSync("*.prisma", { cwd: schemaDirPath })
+    .map((file) => path.join(schemaDirPath, file));
 
   for (const schemaPath of schemaFiles) {
     const schemaContent = fs.readFileSync(schemaPath, "utf-8");
@@ -135,7 +136,9 @@ function parsePrismaSchema(): PrismaModel[] {
 async function parseTRPCRouters(): Promise<
   { name: string; file: string; endpoints: TRPCEndpoint[] }[]
 > {
-  const routerFiles = await glob("**/*.ts", { cwd: routersPath, absolute: true });
+  const routerFiles = fs
+    .globSync("**/*.ts", { cwd: routersPath })
+    .map((file) => path.join(routersPath, file));
   const routers: { name: string; file: string; endpoints: TRPCEndpoint[] }[] = [];
 
   for (const file of routerFiles) {

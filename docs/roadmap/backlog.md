@@ -231,7 +231,7 @@ See §1 above (OPS-1, OPS-2, CSP).
 - **Duplication:** atomic government/economy/tax triplicates; rarity palettes; sports simulate/persist and `season-cron.ts`; random-string id helpers; JSON deep copies.
 - **Size:** `lib/notifications/hooks.ts` (~611 lines); `wikios/templates.ts` holds static data.
 - **Design cleanup (plan 346 remainder):** hex colours, `dark:` variants, blurs, pulses, Sparkles icons (HEX_COLOUR_INVENTORY, Facet style audit).
-- **Product calls:** deck.gl and tsparticles usage; `DATABASE_READONLY` replacement; root provider nesting.
+- **Product calls:** deck.gl usage; `DATABASE_READONLY` replacement; root provider nesting.
 - **Stale code comments** (as of 2026-09-29): `AdminRouter.tsx:3`, `routers/wikios/index.ts`, `cloudflare-guardian.ts`.
 
 ### PF§7 Documentation gaps

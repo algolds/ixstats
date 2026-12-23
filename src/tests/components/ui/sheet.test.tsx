@@ -24,7 +24,7 @@ import { Tooltip } from "~/components/ui/tooltip";
 import { Inspector } from "~/components/ui/inspector";
 
 // Radix only warns under the "development" export condition, which Jest does not set.
-jest.mock("@radix-ui/primitive/is-development", () => ({ IS_DEVELOPMENT: true }));
+jest.mock("@radix-ui/utils/is-development", () => ({ IS_DEVELOPMENT: true }));
 
 const originalMatchMedia = window.matchMedia;
 

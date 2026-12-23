@@ -19,7 +19,6 @@ import type { Map as MapLibreMap, IControl as MapLibreControl } from "maplibre-g
 import type { Layer } from "@deck.gl/core";
 import { MapboxOverlay, type MapboxOverlayProps } from "@deck.gl/mapbox";
 import { ArcLayer, ColumnLayer } from "@deck.gl/layers";
-import { TripsLayer } from "@deck.gl/geo-layers";
 import {
   generateVehicleTrips,
   type TransportSegmentInput,
@@ -31,6 +30,7 @@ import {
   type FlightArcData,
   type HubPillarData,
 } from "./deck-transport-data";
+import { TripsLayer } from "./trips-layer";
 
 export interface DeckTransportOverlayProps {
   map: MapLibreMap | null;

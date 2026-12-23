@@ -518,7 +518,7 @@ describe("the export route's bounds", () => {
   };
   const titlesIn = (xml: string) => [...xml.matchAll(/<title>([^<]*)<\/title>/g)].map((match) => match[1]);
   const pages = (count: number) => encodeURIComponent(Array.from({ length: count }, (_, i) => `Page ${i}`).join("|"));
-  // js-yaml comes with the toolchain (an override in package.json) and has no type declarations here.
+  // js-yaml has no type declarations here.
   const { load: parseYaml } = require("js-yaml") as { load: (text: string) => unknown };
 
   beforeEach(() => jest.mocked(auth).mockResolvedValue({ userId: null } as never));

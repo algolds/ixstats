@@ -11,7 +11,6 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import { glob } from "glob";
 
 interface AuditIssue {
   file: string;
@@ -255,7 +254,7 @@ async function generateReport(): Promise<void> {
 async function main() {
   console.log("🔍 Scanning codebase for URL issues...\n");
 
-  const files = await glob(filesToCheck, { cwd: process.cwd() });
+  const files = fs.globSync(filesToCheck);
 
   console.log(`📂 Checking ${files.length} files...\n`);
 

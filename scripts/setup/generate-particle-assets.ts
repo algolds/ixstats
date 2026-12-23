@@ -88,8 +88,8 @@ function main() {
     fs.mkdirSync(SVG_DIR, { recursive: true });
   }
 
-  let tsContent = `// Auto-generated SVG data URIs for tsParticles
-// Generated on ${new Date().toISOString()}
+  let tsContent = `// Shapes for the card and avatar particles, as SVG data URIs. Each needs a width and height: Firefox
+// may not draw an SVG without them on a canvas.
 
 `;
 
@@ -99,7 +99,8 @@ function main() {
     console.log(`✅ Generated ${filePath}`);
 
     // Encode to base64
-    const base64 = Buffer.from(content.trim()).toString("base64");
+    const sized = content.trim().replace("<svg ", '<svg width="24" height="24" ');
+    const base64 = Buffer.from(sized).toString("base64");
     const dataUri = `data:image/svg+xml;base64,${base64}`;
 
     // Format variable name

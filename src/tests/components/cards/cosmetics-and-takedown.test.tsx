@@ -1,26 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ISourceOptions } from "@tsparticles/engine";
 
 let mockReduceMotion = false;
-let capturedOptions: ISourceOptions | undefined;
 
 jest.mock("~/components/providers/FacetMotionConfig", () => ({
   useFacetReducedMotion: () => mockReduceMotion,
-}));
-
-jest.mock("@tsparticles/slim", () => ({
-  loadSlim: jest.fn(() => Promise.resolve()),
-}));
-
-jest.mock("@tsparticles/react", () => ({
-  __esModule: true,
-  ParticlesProvider: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="particles-provider">{children}</div>
-  ),
-  default: ({ id, options }: { id: string; options?: ISourceOptions }) => {
-    capturedOptions = options;
-    return <div data-testid="particles-canvas" id={id} />;
-  },
 }));
 
 jest.mock("~/trpc/react", () => ({
@@ -43,33 +26,80 @@ jest.mock("~/trpc/react", () => ({
 }));
 
 import { CosmeticParticlesCanvas } from "~/components/vault/CosmeticParticlesCanvas";
+import { drift } from "~/lib/particles/drift-canvas";
 import { AvatarGlow } from "~/components/vault/AvatarGlow";
 import { NeonFrameOverlay } from "~/components/vault/NeonFrameOverlay";
 import { CardTakedownVerificationModal } from "~/components/cards/display/CardTakedownVerificationModal";
 
 beforeEach(() => {
   mockReduceMotion = false;
-  capturedOptions = undefined;
-  document.documentElement.style.removeProperty("--color-cyan");
 });
 
 describe("CosmeticParticlesCanvas and shared cosmetics reduced-motion stillness", () => {
-  it("returns null immediately under Reduce Motion and resolves semantic CSS tokens when active", () => {
-    mockReduceMotion = true;
-    const { container, rerender } = render(
-      <CosmeticParticlesCanvas style="winter" containerType="frame" />
-    );
-    expect(container.firstChild).toBeNull();
-    expect(screen.queryByTestId("particles-canvas")).toBeNull();
+  it("draws the style's shapes while on screen, and nothing under Reduce Motion", () => {
+    const drawImage = jest.fn();
+    const context = {
+      ...{ setTransform: jest.fn(), clearRect: jest.fn(), save: jest.fn(), restore: jest.fn() },
+      ...{ translate: jest.fn(), rotate: jest.fn(), drawImage },
+    };
+    jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+    jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
+    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(280);
+    const frames: FrameRequestCallback[] = [];
+    jest.spyOn(window, "requestAnimationFrame").mockImplementation((next) => frames.push(next));
+    const cancel = jest.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    const realObservers = [globalThis.ResizeObserver, globalThis.IntersectionObserver] as const;
+    let show: (visible: boolean) => void = () => {};
+    globalThis.ResizeObserver = class {
+      constructor(private readonly resized: () => void) {}
+      observe() {
+        this.resized();
+      }
+      disconnect() {}
+    } as never;
+    globalThis.IntersectionObserver = class {
+      constructor(changed: (entries: { isIntersecting: boolean }[]) => void) {
+        show = (visible) => changed([{ isIntersecting: visible }]);
+      }
+      observe() {}
+      disconnect() {}
+    } as never;
 
-    document.documentElement.style.setProperty("--color-cyan", "rgb(14, 165, 233)");
-    mockReduceMotion = false;
-    rerender(<CosmeticParticlesCanvas style="winter" containerType="frame" />);
+    try {
+      mockReduceMotion = true;
+      const { container, rerender, unmount } = render(
+        <CosmeticParticlesCanvas style="autumn" containerType="frame" />
+      );
+      expect(container.firstChild).toBeNull();
 
-    expect(screen.getByTestId("particles-canvas")).toBeInTheDocument();
-    expect(capturedOptions?.particles?.color).toEqual({
-      value: ["rgb(14, 165, 233)", "rgb(255, 255, 255)"],
-    });
+      mockReduceMotion = false;
+      rerender(<CosmeticParticlesCanvas style="autumn" containerType="frame" />);
+      expect(container.querySelector("canvas")).toHaveAttribute("aria-hidden", "true");
+      expect(frames).toHaveLength(0);
+
+      show(true);
+      frames[0]?.(16);
+      // 18 per 400×400 px on a 200×280 card
+      expect(drawImage).toHaveBeenCalledTimes(7);
+      const image = drawImage.mock.calls[0]?.[0] as HTMLImageElement;
+      const svg = atob(image.src.replace("data:image/svg+xml;base64,", ""));
+      expect(svg).toMatch(/^<svg width="24" height="24" /);
+
+      cancel.mockClear();
+      show(false);
+      expect(cancel).toHaveBeenCalledWith(2);
+      expect(frames).toHaveLength(2);
+      unmount();
+    } finally {
+      [globalThis.ResizeObserver, globalThis.IntersectionObserver] = realObservers;
+      jest.restoreAllMocks();
+    }
+  });
+
+  it("brings a shape that leaves one edge back in from the other", () => {
+    expect(drift(50, 1, 100, 8)).toBe(51);
+    expect(drift(107.5, 1, 100, 8)).toBe(-8);
+    expect(drift(-7.5, -1, 100, 8)).toBe(108);
   });
 
   it("renders AvatarGlow and NeonFrameOverlay via card-art.css classes and gates particles under Reduce Motion", () => {

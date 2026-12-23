@@ -12,7 +12,6 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import { glob } from "glob";
 
 const BASE_PATH = process.env.BASE_PATH || process.env.NEXT_PUBLIC_BASE_PATH || "";
 const PUBLIC_DIR = path.join(process.cwd(), "public");
@@ -266,7 +265,7 @@ async function checkFlagAPIRoutes(): Promise<void> {
 async function checkFlagUsageInComponents(): Promise<void> {
   console.log("\n🔍 Checking flag usage in components...\n");
 
-  const files = await glob("src/**/*.{ts,tsx}", { cwd: process.cwd() });
+  const files = fs.globSync("src/**/*.{ts,tsx}");
 
   let componentsUsingFlags = 0;
   let hardcodedFlagPaths = 0;

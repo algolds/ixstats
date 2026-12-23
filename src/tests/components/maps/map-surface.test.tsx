@@ -42,8 +42,11 @@ jest.mock("@deck.gl/mapbox", () => {
   }
   return { MapboxOverlay };
 });
-jest.mock("@deck.gl/layers", () => ({ ArcLayer: class {}, ColumnLayer: class {} }));
-jest.mock("@deck.gl/geo-layers", () => ({ TripsLayer: class {} }));
+jest.mock("@deck.gl/layers", () => ({
+  ArcLayer: class {},
+  ColumnLayer: class {},
+  PathLayer: class {},
+}));
 
 import { MapKeyboardControls } from "~/components/maps/core/MapKeyboardControls";
 import {
