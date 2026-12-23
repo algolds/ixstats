@@ -37,18 +37,10 @@ import {
   scalarsFromCells,
   type HeightGrid,
 } from "~/lib/worldgen/relief";
-import {
-  synthesizeTerrain,
-  type RiverLine,
-  type SynthesisInput,
-} from "~/lib/worldgen/terrain";
+import { synthesizeTerrain, type RiverLine, type SynthesisInput } from "~/lib/worldgen/terrain";
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
-import {
-  pruneRasterVersions,
-  runBounded,
-  TILE_ENCODE_CONCURRENCY,
-} from "./realm-rasters.build";
+import { pruneRasterVersions, runBounded, TILE_ENCODE_CONCURRENCY } from "./realm-rasters.build";
 import {
   flatRasterTileFile,
   rasterTileFile,
@@ -437,7 +429,7 @@ export async function applyRealmDem(db: DemDb, realmId: string, plan: DemPlan): 
     plan.entry.version,
     plan.previous ?? plan.entry.version,
   ]);
-  await invalidateRealmMap(db, realmId);
+  await invalidateRealmMap(db, realmId, { physical: false });
   return { ...plan.entry, built: !plan.built, tiles };
 }
 

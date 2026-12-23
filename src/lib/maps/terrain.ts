@@ -29,22 +29,26 @@ export const TERRAIN_PITCH = 2;
 export const terrainOn = (mode: TerrainMode, pitch: number): boolean =>
   mode === "auto" && pitch >= TERRAIN_PITCH;
 
+/** The colour relief is clear up to this height (metres) and solid at twice it. */
+const COAST_CLEAR_M = 10;
+
 const opaque = (hex: string) => hex.slice(0, 7);
 
 /**
- * The colour relief: the sea left clear (the bathymetry is approximate, and tinting by it showed blotches and coastal
- * halos), then on land each elevation band's key colour at its middle (the first at the coast), blended between them.
+ * The colour relief: the sea and the lowest land left clear (a coastal pixel blends sea and land heights, and
+ * tinting it drew a fringe into the water; the elevation bands below show the same colour there), then each
+ * elevation band's key colour at its middle (the first just above the coast), blended between them.
  */
 export function colorReliefRamp(): ExpressionSpecification {
   const land = ELEVATION_ZONES.flatMap((zone, i) => [
-    i === 0 ? 0.5 : (zone.elevationMin + Math.min(zone.elevationMax, 7000)) / 2,
+    i === 0 ? COAST_CLEAR_M * 2 : (zone.elevationMin + Math.min(zone.elevationMax, 7000)) / 2,
     opaque(zone.color),
   ]);
   return [
     "interpolate",
     ["linear"],
     ["elevation"],
-    0,
+    COAST_CLEAR_M,
     "rgba(0, 0, 0, 0)",
     ...land,
   ] as ExpressionSpecification;

@@ -4,12 +4,11 @@
  * Read-only historical view of the political layer: given a target time,
  * return the political FeatureCollection as it would have appeared at that
  * time (BorderHistory stamps each edit in real time, `changedAt` defaults to now(); clients show the
- * dates on the realm's clock), with each country's geometry replaced by the latest BorderHistory
- * snapshot whose `changedAt <= asOf` (or the current geometry if no such
- * snapshot exists).
+ * dates on the realm's clock). An outline edited after that time comes from the change log's record of what the
+ * edit replaced; edits older than the change log come from BorderHistory snapshots.
  *
- * Limitations: BorderHistory is edit-driven, not authored-era-driven. Countries
- * with no history rows show their current border at every date. Full bitemporal
+ * Limitations: history is edit-driven, not authored-era-driven. Countries
+ * with no recorded edits show their current border at every date. Full bitemporal
  * `validFrom`/`validTo` is a deferred follow-up.
  */
 import { z } from "zod";
@@ -53,14 +52,27 @@ export const borderHistoryProcedures = {
         return { type: "FeatureCollection" as const, features: [] };
       }
 
-      // The latest snapshot per country of this realm, which is all the merge uses
-      const history = await ctx.db.borderHistory.findMany({
-        where: { changedAt: { lte: asOf }, country: { realmId } },
-        distinct: ["countryId"],
-        orderBy: [{ countryId: "asc" }, { changedAt: "desc" }],
-        take: MAX_HISTORY_ROWS,
-        select: { countryId: true, geometry: true, changedAt: true },
-      });
+      const [history, replaced] = await Promise.all([
+        // The latest snapshot per country whose border changed again since (otherwise today's border still stands)
+        ctx.db.borderHistory.findMany({
+          where: {
+            changedAt: { lte: asOf },
+            country: { realmId, borderHistory: { some: { changedAt: { gt: asOf } } } },
+          },
+          distinct: ["countryId"],
+          orderBy: [{ countryId: "asc" }, { changedAt: "desc" }],
+          take: MAX_HISTORY_ROWS,
+          select: { countryId: true, geometry: true, changedAt: true },
+        }),
+        // The outline each feature's first later edit replaced, neighbours moved with a shared border included
+        ctx.db.$queryRaw<Array<{ featureId: string; geometry: unknown }>>`
+          SELECT DISTINCT ON (e.key) e.value->>'featureId' AS "featureId", e.value->'geometry' AS geometry
+          FROM map_change_log l, jsonb_each(l.before) e
+          WHERE l."realmId" = ${realmId} AND l."createdAt" > ${asOf}
+            AND e.key LIKE 'MapLayer:%' AND e.value->>'layerType' = 'political'
+          ORDER BY e.key, l."createdAt" ASC
+          LIMIT ${MAX_HISTORY_ROWS}`,
+      ]);
 
       const features = mergeBordersAsOf(
         politicalFC.features,
@@ -69,7 +81,8 @@ export const borderHistoryProcedures = {
           geometry: h.geometry,
           changedAt: h.changedAt,
         })),
-        asOf
+        asOf,
+        new Map(replaced.map((r) => [r.featureId, r.geometry]))
       );
 
       return { type: "FeatureCollection" as const, features };

@@ -99,10 +99,15 @@ export function useMapDataQueries({
   const { data: initialGeo, isLoading: isInitialGeoLoading } =
     api.geoCore.getCountryGeometry.useQuery(
       { countryId: initialCountryId! },
-      { enabled: !!initialCountryId, staleTime: 30 * 60_000 }
+      {
+        // Picking a nation puts it in the address, so it is already selected here
+        enabled: !!initialCountryId && selectedCountry?.countryId !== initialCountryId,
+        staleTime: 30 * 60_000,
+      }
     );
 
-  const isPreloading = isLoading || (!!initialCountryId && isInitialGeoLoading);
+  // A nation the address moves to later (Back, Forward) loads over the live map, not the loading screen
+  const isPreloading = isLoading || (!mapEngineReady && !!initialCountryId && isInitialGeoLoading);
 
   useEffect(() => {
     if (isPreloading || mapEngineReady) return;
@@ -123,16 +128,39 @@ export function useMapDataQueries({
 
   const topCountrySet = useMemo(() => new Set(topCountryNames ?? []), [topCountryNames]);
 
-  const deepLinkFiredKeyRef = useRef<string | null>(null);
-  const deepLinkKey = initialCountryId ? `${realm ?? "default"}:${initialCountryId}` : null;
+  // The nation the address names is selected once per address: on load, and on Back or Forward. When the address
+  // stops naming it (Back to before it was picked), it is deselected.
+  const addressed = useRef<{ key: string; countryId: string } | null>(null);
   useEffect(() => {
-    if (!initialCountryId || !initialGeo || !deepLinkKey) return;
-    if (deepLinkFiredKeyRef.current === deepLinkKey) return;
-    if (!mapRef.current) return;
-
-    deepLinkFiredKeyRef.current = deepLinkKey;
+    if (!initialCountryId) {
+      const previous = addressed.current;
+      addressed.current = null;
+      if (previous && selectedCountry?.countryId === previous.countryId) {
+        setSelectedCountry(null);
+        onCountrySelect?.(null);
+      }
+      return;
+    }
+    const key = `${realm ?? "default"}:${initialCountryId}`;
+    if (addressed.current?.key === key) return;
+    if (selectedCountry?.countryId === initialCountryId) {
+      addressed.current = { key, countryId: initialCountryId };
+      return;
+    }
+    // The camera can only fly once the map is up
+    if (!initialGeo || !mapEngineReady || !mapRef.current) return;
+    addressed.current = { key, countryId: initialCountryId };
     focusCountry(initialGeo, mapRef.current, setSelectedCountry, onCountrySelect);
-  }, [initialCountryId, initialGeo, deepLinkKey, onCountrySelect, mapRef, setSelectedCountry]);
+  }, [
+    realm,
+    initialCountryId,
+    initialGeo,
+    mapEngineReady,
+    selectedCountry,
+    onCountrySelect,
+    mapRef,
+    setSelectedCountry,
+  ]);
 
   const { data: selectedGeo } = api.geoCore.getCountryGeometry.useQuery(
     { countryId: selectedCountryId! },
@@ -161,67 +189,78 @@ export function useMapDataQueries({
     setSelectedCountry,
   ]);
 
-  const { data: gdpPerCapitaChoropleth } = useChoropleth(
+  const gdpPerCapita = useChoropleth(
     realm,
     "gdpPerCapita",
     Boolean(overlayVisibility.wealth || overlayVisibility.economicTier)
   );
-  const wealthData = overlayVisibility.wealth ? gdpPerCapitaChoropleth : undefined;
-  const economicTierData = overlayVisibility.economicTier ? gdpPerCapitaChoropleth : undefined;
-  const { data: populationData } = useChoropleth(realm, "population", overlayVisibility.population);
-  const { data: vitalityData } = useChoropleth(realm, "vitality", overlayVisibility.vitality);
-  const { data: healthData } = useChoropleth(realm, "health", overlayVisibility.health);
-  const { data: tradeBalanceData } = useChoropleth(
-    realm,
-    "tradeBalance",
-    overlayVisibility.tradeBalance
-  );
-  const { data: crisisData } = api.geoCore.getCrisisRiskMap.useQuery(
+  const population = useChoropleth(realm, "population", overlayVisibility.population);
+  const vitality = useChoropleth(realm, "vitality", overlayVisibility.vitality);
+  const health = useChoropleth(realm, "health", overlayVisibility.health);
+  const tradeBalance = useChoropleth(realm, "tradeBalance", overlayVisibility.tradeBalance);
+  const crises = api.geoCore.getCrisisRiskMap.useQuery(
     { realm },
     { ...cacheOpts, enabled: overlayVisibility.crises }
   );
-  const { data: diplomacyData } = api.geoCore.getGeopoliticalOverlay.useQuery(
+  const diplomacy = api.geoCore.getGeopoliticalOverlay.useQuery(
     { realm },
     { ...cacheOpts, enabled: overlayVisibility.diplomacy }
   );
-  const { data: transportData } = api.transport.getAllRoutesGeoJSON.useQuery(
+  const transport = api.transport.getAllRoutesGeoJSON.useQuery(
     { realm },
     { ...cacheOpts, enabled: overlayVisibility.transport }
   );
-  const { data: canonDensityData } = api.geoCore.getCanonDensity.useQuery(
+  const canonDensity = api.geoCore.getCanonDensity.useQuery(
     { realm },
     { ...cacheOpts, enabled: !!overlayVisibility.canonDensity }
   );
 
+  const overlayQueries = {
+    wealth: gdpPerCapita,
+    economicTier: gdpPerCapita,
+    population,
+    vitality,
+    health,
+    tradeBalance,
+    crises,
+    diplomacy,
+    transport,
+    canonDensity,
+  };
+  // The overlays that could not load, each with its retry
+  const overlayRetries: Record<string, () => void> = {};
+  for (const [id, query] of Object.entries(overlayQueries)) {
+    if (query.isError && !query.data) overlayRetries[id] = () => void query.refetch();
+  }
+
   const overlayData = useMemo(
     () => ({
-      wealth: wealthData ?? undefined,
-      population: populationData ?? undefined,
-      crises: crisisData ?? undefined,
-      diplomacy: diplomacyData
-        ? {
-            relations: diplomacyData.relations,
-            conflicts: diplomacyData.conflicts,
-          }
-        : undefined,
-      transport: transportData ?? undefined,
-      economicTier: economicTierData ?? undefined,
-      vitality: vitalityData ?? undefined,
-      health: healthData ?? undefined,
-      tradeBalance: tradeBalanceData ?? undefined,
-      canonDensity: canonDensityData ?? undefined,
+      wealth: overlayVisibility.wealth ? gdpPerCapita.data : undefined,
+      economicTier: overlayVisibility.economicTier ? gdpPerCapita.data : undefined,
+      population: population.data,
+      crises: crises.data,
+      diplomacy: diplomacy.data && {
+        relations: diplomacy.data.relations,
+        conflicts: diplomacy.data.conflicts,
+      },
+      transport: transport.data,
+      vitality: vitality.data,
+      health: health.data,
+      tradeBalance: tradeBalance.data,
+      canonDensity: canonDensity.data,
     }),
     [
-      wealthData,
-      populationData,
-      crisisData,
-      diplomacyData,
-      transportData,
-      economicTierData,
-      vitalityData,
-      healthData,
-      tradeBalanceData,
-      canonDensityData,
+      overlayVisibility.wealth,
+      overlayVisibility.economicTier,
+      gdpPerCapita.data,
+      population.data,
+      crises.data,
+      diplomacy.data,
+      transport.data,
+      vitality.data,
+      health.data,
+      tradeBalance.data,
+      canonDensity.data,
     ]
   );
 
@@ -234,6 +273,7 @@ export function useMapDataQueries({
     topCountrySet,
     isPreloading,
     overlayData,
+    overlayRetries,
     error,
     tileSource,
   };

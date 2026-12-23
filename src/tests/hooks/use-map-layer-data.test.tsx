@@ -348,6 +348,36 @@ describe("the map's overlays", () => {
   });
 });
 
+describe("country labels", () => {
+  it("fade again when the names to keep on the globe arrive after the labels", () => {
+    const labels: FeatureCollection = { type: "FeatureCollection", features: [] };
+    const layers = [{ type: "country_labels" as const, data: labels, visible: true }];
+    const map = new Proxy(
+      {},
+      {
+        get: (_t, name: string) =>
+          name === "getSource" || name === "getLayer" ? () => undefined : jest.fn(),
+      }
+    ) as unknown as MapLibreMap;
+    const { rerender } = renderHook(
+      ({ updateDistanceFade }: { updateDistanceFade: () => void }) =>
+        useWorldMapLayers({
+          isLoaded: true,
+          projectionMode: "globe",
+          updateDistanceFade,
+          labelFeaturesRef: { current: null },
+          map,
+          layers,
+          tileSource: undefined,
+        }),
+      { initialProps: { updateDistanceFade: jest.fn() } }
+    );
+    const withNames = jest.fn();
+    rerender({ updateDistanceFade: withNames });
+    expect(withNames).toHaveBeenCalled();
+  });
+});
+
 describe("a country's map embed", () => {
   it("downloads no layer until the country's realm is known, then draws the neighbours from that realm, not the viewer's", () => {
     const political: FeatureCollection = {

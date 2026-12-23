@@ -22,7 +22,6 @@ import { withBasePath } from "~/lib/base-path";
 import { siteMetadataBase } from "~/lib/site-metadata";
 import { headers } from "next/headers";
 import { isStandaloneRequest } from "~/lib/system/standalone-detection";
-import { MapPrefetcher } from "~/app/_components/MapPrefetcher";
 import { GlobalLinkTooltips } from "~/components/wiki-os/shared/GlobalLinkTooltipProvider";
 
 import { AbilityProvider } from "~/components/providers/AbilityProvider";
@@ -89,7 +88,6 @@ function AppContent({
                       <SystemContextMenuProvider>
                         <LazyGameProviders>
                           <WebGLErrorHandler />
-                          <MapPrefetcher />
                           <GlobalLinkTooltips />
                           <NavigationTransitionHandler />
                           <CuelumeSoundProvider />

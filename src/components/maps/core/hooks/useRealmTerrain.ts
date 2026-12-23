@@ -11,13 +11,13 @@ import {
 } from "~/lib/maps/terrain";
 
 /**
- * The colour relief reads the full elevation model; the hillshade and the 3D terrain read its land-only tiles (`land=1`: the sea floor at sea level), each through its own source as MapLibre renders
- * hillshade and terrain best from separate sources.
+ * The colour relief, hillshade and 3D terrain all read the elevation model's land-only tiles (`land=1`: the sea
+ * floor at sea level), so each tile downloads once. The terrain has its own source, as MapLibre renders hillshade
+ * and terrain best from separate sources.
  */
-const DEM_SOURCE = "realm-dem";
 const LAND_SOURCE = "realm-dem-land";
 const TERRAIN_SOURCE = "realm-dem-terrain";
-const SOURCES = [DEM_SOURCE, LAND_SOURCE, TERRAIN_SOURCE] as const;
+const SOURCES = [LAND_SOURCE, TERRAIN_SOURCE] as const;
 export const COLOR_RELIEF_LAYER = "realm-color-relief";
 export const HILLSHADE_LAYER = "realm-hillshade";
 const POLITICAL_FILL = "fill-political";
@@ -62,20 +62,20 @@ function dropTerrain(map: MapLibreMap): void {
   for (const id of SOURCES) if (map.getSource(id)) map.removeSource(id);
 }
 
-/** Point the DEM sources at `url` (and its land-only tiles), rebuilding them when it changed. */
+/** Point the DEM sources at the land-only tiles of `url`, rebuilding them when it changed. */
 function syncSources(map: MapLibreMap, url: string): void {
-  const current = map.getSource(DEM_SOURCE) as { tiles?: string[] } | undefined;
-  if (current && current.tiles?.[0] !== url) dropTerrain(map);
-  const spec = (tiles: string) => ({
+  const land = landUrl(url);
+  const current = map.getSource(LAND_SOURCE) as { tiles?: string[] } | undefined;
+  if (current && current.tiles?.[0] !== land) dropTerrain(map);
+  const spec = {
     type: "raster-dem" as const,
-    tiles: [tiles],
+    tiles: [land],
     tileSize: RASTER_TILE_SIZE,
     maxzoom: DEM_MAX_ZOOM,
     encoding: "terrarium" as const,
-  });
-  if (!map.getSource(DEM_SOURCE)) map.addSource(DEM_SOURCE, spec(url));
-  if (!map.getSource(LAND_SOURCE)) map.addSource(LAND_SOURCE, spec(landUrl(url)));
-  if (!map.getSource(TERRAIN_SOURCE)) map.addSource(TERRAIN_SOURCE, spec(landUrl(url)));
+  };
+  if (!map.getSource(LAND_SOURCE)) map.addSource(LAND_SOURCE, spec);
+  if (!map.getSource(TERRAIN_SOURCE)) map.addSource(TERRAIN_SOURCE, spec);
 }
 
 /** Add `id` (or move it into place only when out of order), or remove it when not shown. */
@@ -105,10 +105,7 @@ interface TerrainLayers {
 }
 
 /** The DEM's sources and its colour relief and hillshade layers as asked (all removed without a DEM). */
-function syncTerrainLayers(
-  map: MapLibreMap,
-  { demUrl, hillshade, colorRelief }: TerrainLayers
-) {
+function syncTerrainLayers(map: MapLibreMap, { demUrl, hillshade, colorRelief }: TerrainLayers) {
   try {
     if (!demUrl) {
       dropTerrain(map);
@@ -119,7 +116,7 @@ function syncTerrainLayers(
     const colorReliefLayer = {
       id: COLOR_RELIEF_LAYER,
       type: "color-relief" as const,
-      source: DEM_SOURCE,
+      source: LAND_SOURCE,
       paint: { "color-relief-color": ramp },
     };
     syncLayer(

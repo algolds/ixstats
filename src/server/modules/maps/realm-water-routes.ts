@@ -36,11 +36,10 @@ export async function notifyRealmFeatures(
   realmId: string,
   kind: "river" | "lake" | "route"
 ) {
-  await invalidateCache([
-    "geoCore.getAllMapFeatures",
-    "transport.getAllRoutesGeoJSON",
-  ]).catch(() => undefined);
-  await invalidateRealmMap(db, realmId).catch(() => undefined);
+  await invalidateCache(["geoCore.getAllMapFeatures", "transport.getAllRoutesGeoJSON"]).catch(
+    () => undefined
+  );
+  await invalidateRealmMap(db, realmId, { physical: false }).catch(() => undefined);
   if (!(await isDraftRealm(db, realmId).catch(() => false))) {
     broadcastMapUpdate(kind, undefined, realmId);
   }

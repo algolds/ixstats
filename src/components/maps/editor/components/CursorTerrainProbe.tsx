@@ -49,11 +49,10 @@ export function CursorTerrainProbe() {
 
   useEffect(() => {
     if (!data) return;
-    const elev = data.elevation as { elevationMeters?: number | null } | undefined;
     const clim = data.climate as { color?: string | null } | undefined;
     transientMapStore.setTerrainInfo({
       elevation: data.elevation?.zoneName ?? null,
-      elevationMeters: elev?.elevationMeters ?? null,
+      elevationMeters: data.elevationMetres,
       climate: data.climate?.climateName ?? null,
       biomeColor: clim?.color ?? null,
     });

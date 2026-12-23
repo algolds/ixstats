@@ -11,7 +11,12 @@ import { MAX_PNG_BASE64_LENGTH, MAX_PNG_BYTES, PngDecodeError } from "~/lib/maps
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateAllRealmMaps, invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { assertOwnCountry } from "../core/shared";
-import { withMapChange, type RowRef, nationLogContext, nationRealmId } from "~/server/modules/maps/map-change-log";
+import {
+  withMapChange,
+  type RowRef,
+  nationLogContext,
+  nationRealmId,
+} from "~/server/modules/maps/map-change-log";
 
 /** The nation's border on its own realm's live map (draft realms hold copies linked to the same nation). */
 async function liveCountryShape(db: PrismaClient, countryId: string) {
@@ -356,7 +361,7 @@ export const geoAdminProvincesRouter = createTRPCRouter({
         where: { id: input.countryId },
         select: { realmId: true },
       });
-      if (country) await invalidateRealmMap(ctx.db, country.realmId);
+      if (country) await invalidateRealmMap(ctx.db, country.realmId, { physical: false });
       else await invalidateAllRealmMaps(ctx.db);
       broadcastMapUpdate("bulk", input.countryId, country?.realmId);
 

@@ -182,7 +182,7 @@ export const geoEditorHistoryRouter = createTRPCRouter({
         ownedCountryId: v.isRealmEditor ? undefined : v.countryId,
       });
       if (result.ok) {
-        await invalidateRealmMap(ctx.db, v.realmId);
+        await invalidateRealmMap(ctx.db, v.realmId, { physical: result.physical });
         return result;
       }
       if (result.reason === "missing-power") {

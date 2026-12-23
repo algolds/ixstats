@@ -463,7 +463,7 @@ it("a city import skips the rows outside the country's border, keeps going after
   ]);
   // the change names its realm, so a viewer of another realm's map ignores it
   expect(broadcastMapUpdate).toHaveBeenCalledWith("bulk", "c1", "r_eurth");
-  expect(invalidateRealmMap).toHaveBeenCalledWith(db, "r_eurth");
+  expect(invalidateRealmMap).toHaveBeenCalledWith(db, "r_eurth", { physical: false });
   errorSpy.mockRestore();
 });
 
@@ -503,7 +503,9 @@ it("deleting a storyline keeps its pins, taken out of any storyline, in one tran
 
 describe("updateFeatureProperties input bounds", () => {
   const callUpdate = (db: MockPrismaProxy, input: Record<string, unknown>) =>
-    createCallerFactory(geoEditorLinkageAssignmentRouter)(ctx(db, adminUser)).updateFeatureProperties({
+    createCallerFactory(geoEditorLinkageAssignmentRouter)(
+      ctx(db, adminUser)
+    ).updateFeatureProperties({
       featureId: "F1",
       ...input,
     } as never);
@@ -513,20 +515,32 @@ describe("updateFeatureProperties input bounds", () => {
     ["wikiPageTitle over 255 chars", { wikiPageTitle: "W".repeat(256) }],
     ["property key over 64 chars", { properties: { ["k".repeat(65)]: "val" } }],
     ["property string value over 2000 chars", { properties: { note: "x".repeat(2001) } }],
-    ["more than 50 properties", {
-      properties: Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`k${i}`, i])),
-    }],
-    ["properties nested two levels deep", {
-      properties: { coverage: { inner: { tolerance: 0.01 } } },
-    }],
-    ["a property list over 200 entries", {
-      properties: { sourceKeys: Array.from({ length: 201 }, (_, i) => `k${i}`) },
-    }],
-    ["serialized properties over 20,000 bytes", {
-      properties: Object.fromEntries(
-        Array.from({ length: 15 }, (_, i) => [`key_${i}`, "v".repeat(1500)])
-      ),
-    }],
+    [
+      "more than 50 properties",
+      {
+        properties: Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`k${i}`, i])),
+      },
+    ],
+    [
+      "properties nested two levels deep",
+      {
+        properties: { coverage: { inner: { tolerance: 0.01 } } },
+      },
+    ],
+    [
+      "a property list over 200 entries",
+      {
+        properties: { sourceKeys: Array.from({ length: 201 }, (_, i) => `k${i}`) },
+      },
+    ],
+    [
+      "serialized properties over 20,000 bytes",
+      {
+        properties: Object.fromEntries(
+          Array.from({ length: 15 }, (_, i) => [`key_${i}`, "v".repeat(1500)])
+        ),
+      },
+    ],
   ])("refuses %s with BAD_REQUEST before touching the database", async (_label, input) => {
     const db = createMockPrisma();
     await expect(callUpdate(db, input)).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -535,7 +549,10 @@ describe("updateFeatureProperties input bounds", () => {
   });
 
   it.each([
-    ["a smoothed feature's nested coverage record", { coverage: { tolerance: 0.01, smooth: true, hash: "abc" } }],
+    [
+      "a smoothed feature's nested coverage record",
+      { coverage: { tolerance: 0.01, smooth: true, hash: "abc" } },
+    ],
     ["a map import's sourceKeys list", { source: "map-import", sourceKeys: ["a", "b"] }],
   ])("accepts %s and reaches the feature lookup", async (_label, properties) => {
     const db = createMockPrisma();

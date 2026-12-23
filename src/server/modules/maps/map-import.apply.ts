@@ -381,7 +381,7 @@ export async function applyMapImportPlan(
     select: { id: true },
   });
 
-  const adjacencyPairs = await refreshRealmMap(db, realm.id);
+  const adjacencyPairs = await refreshRealmMap(db, realm.id, { physical: false });
   return {
     written: writeResult.written.length,
     rejected: writeResult.rejected,
@@ -396,11 +396,12 @@ export async function applyMapImportPlan(
 /**
  * After a realm's political layer changed: rebuild its adjacency (PostGIS; null when skipped or failed), bump the
  * realm's map version (which drops its assembled layers and cached map responses) and tell open maps to refetch.
+ * `physical: false` when only the political layer changed: the terrain and water tiles keep their URLs.
  */
 export async function refreshRealmMap(
   db: PrismaClient,
   realmId: string,
-  options: { adjacency?: boolean } = {}
+  options: { adjacency?: boolean; physical?: boolean } = {}
 ): Promise<number | null> {
   let pairs: number | null = null;
   if (options.adjacency !== false) {
@@ -412,7 +413,7 @@ export async function refreshRealmMap(
     }
   }
   // The import is recorded by now: a failed bump is logged, it must not fail the import
-  await invalidateRealmMap(db, realmId).catch((error: Error) =>
+  await invalidateRealmMap(db, realmId, { physical: options.physical }).catch((error: Error) =>
     console.error("[map-import] Map version bump failed:", error)
   );
   broadcastMapUpdate("bulk", undefined, realmId);

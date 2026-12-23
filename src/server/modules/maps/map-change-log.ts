@@ -15,6 +15,7 @@ import { syncMeasuredFactsToCountry } from "./measured-facts";
 
 const { DbNull } = Prisma;
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { PHYSICAL_LAYERS } from "~/lib/maps/map-version";
 
 /** Interactive transactions over a realm's map (whole groups, shapes with their regions) outlast Prisma's 5 s default. */
 export const LONG_TX = { timeout: 60_000, maxWait: 10_000 } as const;
@@ -100,19 +101,25 @@ async function restoreRow(db: Db, { table, id }: RowRef, before: Prisma.JsonObje
   };
   switch (table) {
     case "MapLayer":
-      return before ? db.mapLayer.upsert(up<Prisma.MapLayerUncheckedCreateInput>(before)) : db.mapLayer.deleteMany(where);
+      return before
+        ? db.mapLayer.upsert(up<Prisma.MapLayerUncheckedCreateInput>(before))
+        : db.mapLayer.deleteMany(where);
     case "Subdivision":
       return before
         ? db.subdivision.upsert(up<Prisma.SubdivisionUncheckedCreateInput>(before))
         : db.subdivision.deleteMany(where);
     case "City":
-      return before ? db.city.upsert(up<Prisma.CityUncheckedCreateInput>(before)) : db.city.deleteMany(where);
+      return before
+        ? db.city.upsert(up<Prisma.CityUncheckedCreateInput>(before))
+        : db.city.deleteMany(where);
     case "PointOfInterest":
       return before
         ? db.pointOfInterest.upsert(up<Prisma.PointOfInterestUncheckedCreateInput>(before))
         : db.pointOfInterest.deleteMany(where);
     case "Peak":
-      return before ? db.peak.upsert(up<Prisma.PeakUncheckedCreateInput>(before)) : db.peak.deleteMany(where);
+      return before
+        ? db.peak.upsert(up<Prisma.PeakUncheckedCreateInput>(before))
+        : db.peak.deleteMany(where);
     case "NamedRiver":
       return before
         ? db.namedRiver.upsert(up<Prisma.NamedRiverUncheckedCreateInput>(before))
@@ -122,7 +129,9 @@ async function restoreRow(db: Db, { table, id }: RowRef, before: Prisma.JsonObje
         ? db.namedLake.upsert(up<Prisma.NamedLakeUncheckedCreateInput>(before))
         : db.namedLake.deleteMany(where);
     case "MapLabel":
-      return before ? db.mapLabel.upsert(up<Prisma.MapLabelUncheckedCreateInput>(before)) : db.mapLabel.deleteMany(where);
+      return before
+        ? db.mapLabel.upsert(up<Prisma.MapLabelUncheckedCreateInput>(before))
+        : db.mapLabel.deleteMany(where);
     case "StoryPin":
       return before
         ? db.storyPin.upsert(up<Prisma.StoryPinUncheckedCreateInput>(before))
@@ -192,13 +201,17 @@ async function deleteRefsGrouped(db: Db, refs: readonly RowRef[]): Promise<void>
     if (list) list.push(r.id);
     else byTable.set(r.table, [r.id]);
   }
-  await Promise.all([...byTable.entries()].map(([t, ids]) => deleteTableIds(db, t, [...new Set(ids)])));
+  await Promise.all(
+    [...byTable.entries()].map(([t, ids]) => deleteTableIds(db, t, [...new Set(ids)]))
+  );
 }
 
 async function upsertRefsChunked(db: Db, refs: readonly RowRef[], before: Snapshot): Promise<void> {
   for (let i = 0; i < refs.length; i += RESTORE_UPSERT_CHUNK) {
     await Promise.all(
-      refs.slice(i, i + RESTORE_UPSERT_CHUNK).map((ref) => restoreRow(db, ref, before[key(ref)] ?? null))
+      refs
+        .slice(i, i + RESTORE_UPSERT_CHUNK)
+        .map((ref) => restoreRow(db, ref, before[key(ref)] ?? null))
     );
   }
 }
@@ -210,7 +223,11 @@ async function upsertRefsChunked(db: Db, refs: readonly RowRef[], before: Snapsh
  *   2) MapLayer deletes (clears conflicting @@unique([realmId, layerType, featureId]) before MapLayer upserts)
  *   3) MapLayer upserts -> rank-1 Subdivision upserts -> rank-2 child upserts
  */
-async function restoreRowsBatched(db: Db, refs: readonly RowRef[], before: Snapshot): Promise<void> {
+async function restoreRowsBatched(
+  db: Db,
+  refs: readonly RowRef[],
+  before: Snapshot
+): Promise<void> {
   const rank2Deletes: RowRef[] = [];
   const rank1Deletes: RowRef[] = [];
   const mapLayerDeletes: RowRef[] = [];
@@ -245,7 +262,9 @@ function batchReader(
   table: LoggedTable
 ): ((ids: string[]) => Promise<Array<{ id: string }>>) | null {
   const fetch = <T extends { id: string }>(
-    delegate: { findMany?: (args: { where: { id: { in: string[] } }; take: number }) => Promise<T[]> } | undefined
+    delegate:
+      | { findMany?: (args: { where: { id: { in: string[] } }; take: number }) => Promise<T[]> }
+      | undefined
   ) =>
     typeof delegate?.findMany === "function"
       ? (ids: string[]) => delegate.findMany!({ where: { id: { in: ids } }, take: ids.length })
@@ -368,7 +387,13 @@ export function editedSince(entry: ChangeEntry, all: readonly ChangeEntry[]): Ch
   const mine = new Set(entry.features.map(key));
   return (
     all
-      .filter((e) => e.id !== entry.id && !e.revertedAt && !isUndoKind(e.kind ?? "") && e.createdAt > entry.createdAt)
+      .filter(
+        (e) =>
+          e.id !== entry.id &&
+          !e.revertedAt &&
+          !isUndoKind(e.kind ?? "") &&
+          e.createdAt > entry.createdAt
+      )
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .find((e) => e.features.some((f) => mine.has(key(f)))) ?? null
   );
@@ -413,7 +438,11 @@ const TABLES: ReadonlySet<string> = new Set<LoggedTable>([
 const asRefs = (features: Prisma.JsonValue): RowRef[] =>
   Array.isArray(features)
     ? features.flatMap((f) =>
-        f && typeof f === "object" && !Array.isArray(f) && typeof f.id === "string" && TABLES.has(String(f.table))
+        f &&
+        typeof f === "object" &&
+        !Array.isArray(f) &&
+        typeof f.id === "string" &&
+        TABLES.has(String(f.table))
           ? [{ table: f.table as LoggedTable, id: f.id }]
           : []
       )
@@ -422,10 +451,14 @@ const asSnapshot = (value: Prisma.JsonValue | null): Snapshot =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Snapshot) : {};
 
 export type RevertResult =
-  | { ok: true; bbox: [number, number, number, number] | null }
+  /** `physical`: a terrain, climate or water layer changed, so its tiles need new URLs. */
+  | { ok: true; bbox: [number, number, number, number] | null; physical: boolean }
   | { ok: false; reason: "edited-since"; entryId: string; byUserId: string }
   | { ok: false; reason: "missing-power"; power: MapOfficerPower }
-  | { ok: false; reason: "forbidden" | "already-reverted" | "identity" | "not-found" | "changed-outside" };
+  | {
+      ok: false;
+      reason: "forbidden" | "already-reverted" | "identity" | "not-found" | "changed-outside";
+    };
 
 const COASTLINE_LAYER_TYPES = new Set([
   "background",
@@ -476,10 +509,7 @@ function missingRevertPower(
   }
 ): MapOfficerPower | null {
   if (viewer.isFounder || !viewer.mapPowers) return null;
-  if (
-    !viewer.mapPowers.map_restore_checkpoint &&
-    kinds.some((k) => k === "checkpoint-restored")
-  ) {
+  if (!viewer.mapPowers.map_restore_checkpoint && kinds.some((k) => k === "checkpoint-restored")) {
     return "map_restore_checkpoint";
   }
   if (
@@ -537,7 +567,9 @@ const content = (row: Prisma.JsonObject | null | undefined) =>
 
 /** Rows that no longer look as the entry left them: changed by something the log never saw (a pipeline, a rebuild). */
 export function changedOutside(current: Snapshot, after: Snapshot): string[] {
-  return Object.keys(after).filter((k) => k in current && content(current[k]) !== content(after[k]));
+  return Object.keys(after).filter(
+    (k) => k in current && content(current[k]) !== content(after[k])
+  );
 }
 
 /** The nations whose rows of `table` a snapshot holds, so their Country records can be re-synced after a restore. */
@@ -555,15 +587,29 @@ function snapshotBBox(...snapshots: Snapshot[]): [number, number, number, number
   const geometries = snapshots.flatMap((snap) =>
     Object.values(snap).flatMap((row) => {
       const geometry = row?.geometry as { type?: string } | null | undefined;
-      if (geometry?.type) return [{ type: "Feature" as const, properties: {}, geometry: geometry as GeoJSON.Geometry }];
+      if (geometry?.type)
+        return [
+          { type: "Feature" as const, properties: {}, geometry: geometry as GeoJSON.Geometry },
+        ];
       const coords = row?.coordinates;
       return Array.isArray(coords) && coords.length === 2
-        ? [{ type: "Feature" as const, properties: {}, geometry: { type: "Point" as const, coordinates: coords as number[] } }]
+        ? [
+            {
+              type: "Feature" as const,
+              properties: {},
+              geometry: { type: "Point" as const, coordinates: coords as number[] },
+            },
+          ]
         : [];
     })
   );
   if (geometries.length === 0) return null;
-  return turfBBox({ type: "FeatureCollection", features: geometries }) as [number, number, number, number];
+  return turfBBox({ type: "FeatureCollection", features: geometries }) as [
+    number,
+    number,
+    number,
+    number,
+  ];
 }
 
 type LogRecord = NonNullable<Awaited<ReturnType<PrismaClient["mapChangeLog"]["findFirst"]>>>;
@@ -619,7 +665,12 @@ export async function revertMapChange(
     if (blocker) return { ok: false, reason: blocker };
   }
   const unit = combineUnit(
-    rows.map((r) => ({ createdAt: r.createdAt, features: asRefs(r.features), before: asSnapshot(r.before), after: asSnapshot(r.after) }))
+    rows.map((r) => ({
+      createdAt: r.createdAt,
+      features: asRefs(r.features),
+      before: asSnapshot(r.before),
+      after: asSnapshot(r.after),
+    }))
   );
   const allKinds = await resolveTargetKinds(db, viewer.realmId, row, rows);
   const missingPower = missingRevertPower(allKinds, unit, viewer);
@@ -628,7 +679,7 @@ export async function revertMapChange(
   const ids = rows.map((r) => r.id);
   const isRedo = row.kind === "revert";
 
-  let outcome: RevertResult = { ok: true, bbox: null };
+  let outcome: RevertResult = { ok: true, bbox: null, physical: false };
   let restoredCurrent: Snapshot = {};
 
   await db.$transaction(async (tx) => {
@@ -637,11 +688,29 @@ export async function revertMapChange(
         ? tx.mapChangeLog.findMany.bind(tx.mapChangeLog)
         : db.mapChangeLog.findMany.bind(db.mapChangeLog);
     const later = await logFindMany({
-      where: { realmId: viewer.realmId, createdAt: { gt: oldest }, revertedAt: null, id: { notIn: ids } },
-      select: { id: true, userId: true, kind: true, createdAt: true, revertedAt: true, features: true },
+      where: {
+        realmId: viewer.realmId,
+        createdAt: { gt: oldest },
+        revertedAt: null,
+        id: { notIn: ids },
+      },
+      select: {
+        id: true,
+        userId: true,
+        kind: true,
+        createdAt: true,
+        revertedAt: true,
+        features: true,
+      },
     });
     const since = editedSince(
-      { id: row.id, userId: row.userId, createdAt: oldest, revertedAt: null, features: unit.features },
+      {
+        id: row.id,
+        userId: row.userId,
+        createdAt: oldest,
+        revertedAt: null,
+        features: unit.features,
+      },
       later.map((l) => ({ ...l, features: asRefs(l.features) }))
     );
     if (since) {
@@ -672,7 +741,9 @@ export async function revertMapChange(
         userId: viewer.userId,
         countryId: row.countryId,
         kind: isRedo ? "redo" : "revert",
-        summary: isRedo ? row.summary.replace(/^Reverted: /, "Redone: ") : `Reverted: ${row.summary}`,
+        summary: isRedo
+          ? row.summary.replace(/^Reverted: /, "Redone: ")
+          : `Reverted: ${row.summary}`,
         revertOf: row.groupId ? `group:${row.groupId}` : row.id,
         features: unit.features.map((f) => ({ table: f.table, id: f.id })),
         before: current,
@@ -681,7 +752,11 @@ export async function revertMapChange(
     });
     if (isRedo) await relive(tx, viewer.realmId, row.revertOf);
     restoredCurrent = current;
-    outcome = { ok: true, bbox: snapshotBBox(unit.before, current) };
+    outcome = {
+      ok: true,
+      bbox: snapshotBBox(unit.before, current),
+      physical: snapshotHasLayerTypes([unit.before, current], PHYSICAL_LAYERS),
+    };
   }, LONG_TX);
 
   if (!outcome.ok) return outcome;
@@ -689,11 +764,16 @@ export async function revertMapChange(
   if (!inDraft) {
     const reshaped = nationsOf("MapLayer", unit.before, restoredCurrent);
     // Measured facts come from shapes and cities (capital, largest city)
-    const measured = [...new Set([...reshaped, ...nationsOf("City", unit.before, restoredCurrent)])];
+    const measured = [
+      ...new Set([...reshaped, ...nationsOf("City", unit.before, restoredCurrent)]),
+    ];
     await runInChunks(measured, 5, async (countryId) => {
       if (reshaped.has(countryId)) {
         await syncCountryGeometryFromMapLayer(db, countryId).catch((err) => {
-          console.error(`[map-change-log] syncCountryGeometryFromMapLayer failed for ${countryId}:`, err);
+          console.error(
+            `[map-change-log] syncCountryGeometryFromMapLayer failed for ${countryId}:`,
+            err
+          );
         });
       }
       await syncMeasuredFactsToCountry(db, countryId).catch((err) => {
@@ -715,7 +795,11 @@ export interface HistoryFilter {
 }
 
 /** A realm's log, newest first, collapsing grouped entries into one row, without revert/redo entries. */
-export async function listMapChanges(db: PrismaClient, filter: HistoryFilter, page: { cursor?: string; limit: number }) {
+export async function listMapChanges(
+  db: PrismaClient,
+  filter: HistoryFilter,
+  page: { cursor?: string; limit: number }
+) {
   const where: Prisma.MapChangeLogWhereInput = {
     realmId: filter.realmId,
     ...(filter.countryId ? { countryId: filter.countryId } : {}),
@@ -739,13 +823,27 @@ export async function listMapChanges(db: PrismaClient, filter: HistoryFilter, pa
   }
 }
 
-const historyRows = (db: PrismaClient, where: Prisma.MapChangeLogWhereInput, take: number, cursor?: string) =>
+const historyRows = (
+  db: PrismaClient,
+  where: Prisma.MapChangeLogWhereInput,
+  take: number,
+  cursor?: string
+) =>
   db.mapChangeLog.findMany({
     where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    select: { id: true, userId: true, countryId: true, kind: true, summary: true, groupId: true, createdAt: true, revertedAt: true },
+    select: {
+      id: true,
+      userId: true,
+      countryId: true,
+      kind: true,
+      summary: true,
+      groupId: true,
+      createdAt: true,
+      revertedAt: true,
+    },
   });
 
 /** Each group's newest entry the filter lets through: the one row the group shows as, on whichever page it falls. */
@@ -774,12 +872,30 @@ export async function undoState(db: PrismaClient, realmId: string, userId: strin
       where: { realmId, userId },
       orderBy: { createdAt: "desc" },
       take: 50,
-      select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
+      select: {
+        id: true,
+        userId: true,
+        kind: true,
+        groupId: true,
+        revertOf: true,
+        createdAt: true,
+        revertedAt: true,
+        summary: true,
+      },
     }),
     db.mapChangeLog.findFirst({
       where: { realmId, userId, revertedAt: null, kind: { notIn: ["revert", "redo", "identity"] } },
       orderBy: { createdAt: "desc" },
-      select: { id: true, userId: true, kind: true, groupId: true, revertOf: true, createdAt: true, revertedAt: true, summary: true },
+      select: {
+        id: true,
+        userId: true,
+        kind: true,
+        groupId: true,
+        revertOf: true,
+        createdAt: true,
+        revertedAt: true,
+        summary: true,
+      },
     }),
   ]);
   const combined =
@@ -794,7 +910,10 @@ export async function undoState(db: PrismaClient, realmId: string, userId: strin
 
 /** The realm and name of the nation a country-keyed edit belongs to, for its log entry. */
 export async function nationLogContext(db: Pick<PrismaClient, "country">, countryId: string) {
-  const country = await db.country.findUnique({ where: { id: countryId }, select: { realmId: true, name: true } });
+  const country = await db.country.findUnique({
+    where: { id: countryId },
+    select: { realmId: true, name: true },
+  });
   return { realmId: country?.realmId ?? DEFAULT_REALM_ID, name: country?.name ?? "the nation" };
 }
 

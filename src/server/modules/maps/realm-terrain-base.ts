@@ -159,6 +159,6 @@ export async function applyRealmTerrainBase(
     plan.entry.version,
     plan.previous ?? plan.entry.version,
   ]);
-  await invalidateRealmMap(db, realmId);
+  await invalidateRealmMap(db, realmId, { physical: false });
   return { tiles: result.tiles };
 }

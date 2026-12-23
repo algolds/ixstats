@@ -61,9 +61,7 @@ type ReliefDb = Pick<PrismaClient, "realm" | "mapLayer" | "$queryRaw">;
 
 /** Where the heights come from: a generated world's cells, stored bands, or preloaded band features. */
 export type ReliefSource =
-  | { cells: Float32Array }
-  | { bands: true }
-  | { features: readonly Feature<Geometry | null>[] };
+  { cells: Float32Array } | { bands: true } | { features: readonly Feature<Geometry | null>[] };
 
 export interface ReliefPlan {
   /** The settings entry the layer gets. */
@@ -181,7 +179,7 @@ export async function applyRealmRelief(
   if (!plan.changed) return { ...plan.entry, built: false, tiles: 0, skipped: 0 };
   const result = await buildRealmRaster(rasterInput(realmId, plan.image));
   await record(db, realmId, plan);
-  await invalidateRealmMap(db, realmId);
+  await invalidateRealmMap(db, realmId, { physical: false });
   return { ...plan.entry, built: result.built, tiles: result.tiles, skipped: result.skipped };
 }
 

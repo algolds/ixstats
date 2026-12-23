@@ -16,9 +16,9 @@ describe("terrainOn", () => {
   });
 });
 
-it("leaves the sea clear and ramps from sea level up through the elevation key, in rising order", () => {
+it("leaves the sea and the coastal edge clear and ramps up through the elevation key, in rising order", () => {
   const ramp: readonly unknown[] = colorReliefRamp();
-  expect(ramp.slice(3, 5)).toEqual([0, "rgba(0, 0, 0, 0)"]);
+  expect(ramp.slice(3, 5)).toEqual([10, "rgba(0, 0, 0, 0)"]);
   const stops = ramp.slice(3).filter((_, i) => i % 2 === 0) as number[];
   for (let i = 1; i < stops.length; i++) expect(stops[i]!).toBeGreaterThan(stops[i - 1]!);
   expect(ramp.at(-1)).toMatch(/^#[0-9a-f]{6}$/);

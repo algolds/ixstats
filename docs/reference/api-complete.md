@@ -106,7 +106,6 @@ Country reads are split across `list`, `economy`, `identity`, `management`, `wik
 api.countries.getSelectList.useQuery({ search?, limit?, realm? })
 api.countries.getAll.useQuery({ limit?, offset?, search?, continent?, economicTier?, realm? })
 api.countries.getMapSummary.useQuery({ countryId })
-api.countries.getBulkMapSummaries.useQuery({ countryIds })
 api.countries.getTopCountriesByImportance.useQuery({ limit?, realm? })
 api.countries.getTopCountriesByPopulation.useQuery({ limit?, realm? })
 api.countries.getRandomCountries.useQuery({ limit?, realm? })

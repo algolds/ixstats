@@ -5,7 +5,11 @@ import { Label } from "~/components/ui/label";
 import { OptionSelect } from "~/components/maps/shared/OptionSelect";
 import { api } from "~/trpc/react";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
-import type { CityFormData, POIFormData, SubdivisionFormData } from "~/hooks/map-editor/editor-types";
+import type {
+  CityFormData,
+  POIFormData,
+  SubdivisionFormData,
+} from "~/hooks/map-editor/editor-types";
 import {
   FEATURE_FIELDS,
   pickFieldValues,
@@ -31,12 +35,18 @@ const TITLES: Record<FormKind, string> = {
 /** The form being placed, as field values, with a setter that patches it. */
 function placementForm(editor: MapEditorInstance, kind: FormKind) {
   const forms = {
-    city: [editor.cityForm, (p: FieldValues) => editor.setCityForm((f) => ({ ...f, ...p }) as CityFormData)],
+    city: [
+      editor.cityForm,
+      (p: FieldValues) => editor.setCityForm((f) => ({ ...f, ...p }) as CityFormData),
+    ],
     subdivision: [
       editor.subdivisionForm,
       (p: FieldValues) => editor.setSubdivisionForm((f) => ({ ...f, ...p }) as SubdivisionFormData),
     ],
-    poi: [editor.poiForm, (p: FieldValues) => editor.setPOIForm((f) => ({ ...f, ...p }) as POIFormData)],
+    poi: [
+      editor.poiForm,
+      (p: FieldValues) => editor.setPOIForm((f) => ({ ...f, ...p }) as POIFormData),
+    ],
     peak: [editor.peakForm, (p: FieldValues) => editor.setPeakForm((f) => ({ ...f, ...p }))],
     river: [editor.riverForm, (p: FieldValues) => editor.setRiverForm((f) => ({ ...f, ...p }))],
     lake: [editor.lakeForm, (p: FieldValues) => editor.setLakeForm((f) => ({ ...f, ...p }))],
@@ -70,19 +80,25 @@ function TerrainSummary({ coords }: { coords: [number, number] }) {
     { staleTime: 5 * 60_000 }
   );
   if (isFetching) return <p className="text-label-secondary text-footnote">Reading the terrain…</p>;
-  const elevation = data?.elevation as { zoneName?: string | null; elevationMeters?: number | null } | null | undefined;
-  const climate = data?.climate as { climateName?: string | null } | null | undefined;
-  const metres = elevation?.elevationMeters;
+  const metres = data?.elevationMetres;
   const parts = [
-    elevation?.zoneName,
+    data?.elevation?.zoneName,
     typeof metres === "number" ? `${Math.round(metres).toLocaleString()} m` : null,
-    climate?.climateName,
+    data?.climate?.climateName,
   ].filter(Boolean);
-  return parts.length > 0 ? <p className="text-label-secondary text-footnote">{parts.join(" · ")}</p> : null;
+  return parts.length > 0 ? (
+    <p className="text-label-secondary text-footnote">{parts.join(" · ")}</p>
+  ) : null;
 }
 
 /** Placing a new feature: its fields, where it falls, and Add (nothing is saved until then). */
-export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance; kind: FormKind }) {
+export function PlacementInspector({
+  editor,
+  kind,
+}: {
+  editor: MapEditorInstance;
+  kind: FormKind;
+}) {
   const { form, patch } = placementForm(editor, kind);
   const coords = editor.pendingCoordinates;
   const blocker = placementBlocker(kind, form, {
@@ -98,7 +114,12 @@ export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance
 
   return (
     <div>
-      <InspectorHeader icon={<Icon className="h-4 w-4" />} title={TITLES[kind]} kind="Not saved yet" onClose={cancel} />
+      <InspectorHeader
+        icon={<Icon className="h-4 w-4" />}
+        title={TITLES[kind]}
+        kind="Not saved yet"
+        onClose={cancel}
+      />
       <div className="space-y-3 p-3">
         {coords && <TerrainSummary coords={coords} />}
         <FeatureFields
@@ -113,7 +134,9 @@ export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance
             <OptionSelect
               aria-label="Region"
               value={form.subdivisionId ?? ""}
-              onValueChange={(subdivisionId) => patch({ subdivisionId: subdivisionId || undefined })}
+              onValueChange={(subdivisionId) =>
+                patch({ subdivisionId: subdivisionId || undefined })
+              }
               options={[
                 { value: "", label: "None" },
                 ...regions.map((r) => ({ value: r.id, label: r.name || "Untitled" })),
@@ -136,7 +159,9 @@ export function PlacementInspector({ editor, kind }: { editor: MapEditorInstance
             placeholder="Search wiki articles…"
           />
         </div>
-        {editor.mutationError && <p className="text-destructive text-footnote">{editor.mutationError}</p>}
+        {editor.mutationError && (
+          <p className="text-destructive text-footnote">{editor.mutationError}</p>
+        )}
         <div className="flex items-center justify-end gap-2 pt-1">
           {blocker && <span className="text-label-secondary text-footnote mr-auto">{blocker}</span>}
           <Button variant="ghost" onClick={cancel}>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Minus, Plus } from "iconoir-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { Button } from "~/components/ui/button";
@@ -9,10 +10,19 @@ import { cn } from "~/lib/utils/cn";
 interface EditorZoomControlsProps {
   map: MapLibreMap | null;
   className?: string;
+  /** Extra classes for the zoom buttons (the viewer's touch size). */
+  buttonClassName?: string;
+  /** More buttons, under the zoom pair. */
+  children?: ReactNode;
 }
 
-/** Subtle Chrome zoom controls shared by the Map Editor and World Studio. */
-export function EditorZoomControls({ map, className }: EditorZoomControlsProps) {
+/** Subtle Chrome zoom controls shared by the viewer, the Map Editor and World Studio. */
+export function EditorZoomControls({
+  map,
+  className,
+  buttonClassName,
+  children,
+}: EditorZoomControlsProps) {
   return (
     <FacetMaterial
       layer="chrome"
@@ -31,7 +41,7 @@ export function EditorZoomControls({ map, className }: EditorZoomControlsProps) 
         disabled={!map}
         title="Zoom in"
         aria-label="Zoom in"
-        className="text-label-secondary hover:text-label"
+        className={cn("text-label-secondary hover:text-label", buttonClassName)}
       >
         <Plus aria-hidden />
       </Button>
@@ -44,10 +54,11 @@ export function EditorZoomControls({ map, className }: EditorZoomControlsProps) 
         disabled={!map}
         title="Zoom out"
         aria-label="Zoom out"
-        className="text-label-secondary hover:text-label"
+        className={cn("text-label-secondary hover:text-label", buttonClassName)}
       >
         <Minus aria-hidden />
       </Button>
+      {children}
     </FacetMaterial>
   );
 }

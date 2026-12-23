@@ -100,7 +100,7 @@ export const geoAdminCitiesRouter = createTRPCRouter({
       }
 
       // An import bumps the map version too: the detail queries (cities, subdivisions) key on it
-      await invalidateRealmMap(ctx.db, countryRecord.realmId);
+      await invalidateRealmMap(ctx.db, countryRecord.realmId, { physical: false });
       broadcastMapUpdate("bulk", input.countryId, countryRecord.realmId);
 
       return { created };

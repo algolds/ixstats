@@ -273,24 +273,6 @@ export const listProcedures = {
     }),
 
   /**
-   * Bulk map summaries — single DB query for all country stats.
-   * Used by MapPrefetcher for upfront warming instead of staggered individual calls.
-   */
-  getBulkMapSummaries: cachedStaticProcedure
-    .input(z.object({ countryIds: z.array(z.string()).max(200) }))
-    .query(async ({ ctx, input }) => {
-      const ids = input.countryIds.filter(Boolean);
-      const countries =
-        ids.length === 0
-          ? []
-          : await ctx.db.country.findMany({
-              where: { id: { in: ids } },
-              select: MAP_SUMMARY_SELECT,
-            });
-      return Object.fromEntries(countries.map((c) => [c.id, mapSummary(c)]));
-    }),
-
-  /**
    * Top countries by composite importance (population × GDP per capita).
    * Used by the world map to highlight prominent nations.
    */

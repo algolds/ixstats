@@ -555,7 +555,12 @@ function syncWorldLayer(
   if (!changed && isLabels && !labelFeaturesRef.current) {
     labelFeaturesRef.current = layer.data;
   }
-  if (!changed && (isLabels || source)) return;
+  if (!changed && isLabels) {
+    // The major nations can arrive after the names did: without this their names stay hidden until the camera moves
+    updateDistanceFade();
+    return;
+  }
+  if (!changed && source) return;
   loaded.set(layer.type, layer.data);
 
   if (isLabels) labelFeaturesRef.current = layer.data;

@@ -3,12 +3,13 @@
 /**
  * AnalyticsLegend — Legend showing the active analytics overlay's color scale and labels.
  * Rendered inside MapContainer's bottom-left stack when an overlay is active; auto-hides
- * when none are on, and says "Loading…" until the overlay's data has arrived.
+ * when none are on, says "Loading…" until the overlay's data has arrived, and offers a retry when it could not load.
  *
  * Legends are sourced from the overlay registry (`~/lib/maps/overlay-registry/) so a
  * new overlay's legend ships with its registry entry — no edits here required.
  */
 
+import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
 import { OVERLAY_LIST } from "~/lib/maps/overlay-registry";
 import type { OverlayLegend } from "~/lib/maps/overlay-types";
@@ -18,15 +19,22 @@ interface AnalyticsLegendProps {
   overlayVisibility: OverlayVisibility;
   /** Loaded overlay data keyed by overlay id; a missing entry means it is still loading. */
   overlayData?: Record<string, unknown>;
+  /** The retry of each overlay that could not load, keyed by overlay id. */
+  overlayRetries?: Record<string, () => void>;
 }
 
-export function AnalyticsLegend({ overlayVisibility, overlayData }: AnalyticsLegendProps) {
+export function AnalyticsLegend({
+  overlayVisibility,
+  overlayData,
+  overlayRetries,
+}: AnalyticsLegendProps) {
   // First visible overlay (in registry order) that declares a legend.
   const active = OVERLAY_LIST.find((o) => o.legend && overlayVisibility[o.id]);
   if (!active?.legend) return null;
 
   const legend: OverlayLegend = active.legend;
-  const isLoading = !!overlayData && active.renderProps && overlayData[active.id] == null;
+  const retry = overlayRetries?.[active.id];
+  const isLoading = !retry && !!overlayData && active.renderProps && overlayData[active.id] == null;
 
   return (
     <FacetMaterial
@@ -42,6 +50,20 @@ export function AnalyticsLegend({ overlayVisibility, overlayData }: AnalyticsLeg
         <h3 className="text-label text-footnote font-semibold">{legend.title}</h3>
         {isLoading && <span className="text-label-secondary text-footnote">Loading…</span>}
       </div>
+      {retry && (
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <span className="text-label-secondary text-footnote">Could not load</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={retry}
+            className="max-sm:min-h-11"
+          >
+            Try again
+          </Button>
+        </div>
+      )}
 
       {legend.type === "gradient" && (
         <div className="mt-2">

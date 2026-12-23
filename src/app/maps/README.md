@@ -26,7 +26,7 @@ The page reads the following query params via `useSearchParams`:
 
 | Param | Effect |
 |-------|--------|
-| `?country=<id>` | Auto-select country by database ID |
+| `?country=<id>` | Auto-select country by database ID. Follows the nation picked on the map; a link without `realm` opens in the nation's realm |
 | `?name=<name>` | Auto-select by country name (resolved via `api.countries.getByNameWithAtomic`) |
 | `?lat=X&lng=Y&zoom=Z` | Coordinate deep-link / initial view |
 | `?layer=<layer>` | Show a specific layer on load (with `political`) |
@@ -41,7 +41,7 @@ The page reads the following query params via `useSearchParams`:
 - **Map layers** — 11 layer types in `MAP_LAYER_TYPES`: `background`, `altitudes`, `climate`, `biomes`, `political`, `lakes`, `rivers`, `icecaps`, `cities`, `trade_routes`, `country_labels`. Per-layer config (color, z-index, default visibility) in `LAYER_CONFIGS`.
 - **Country interaction** — click for an info panel (economic data, wiki intro, neighbors, sovereignty), hover highlight, distance-fade labels, ocean/water-body labels.
 - **Tools** — search (⌘K / Ctrl+K; ↑/↓ + Enter pick a result), pin/point-info tool, point-to-point measure tool (M), keyboard navigation (WASD or arrows to pan, +/- zoom, R reset, P cycle projection, Esc close, ? shortcut list), projection toggle. Map shortcuts are ignored while typing, inside dialogs/sliders/menus, and whenever Ctrl/Cmd/Alt is held, so browser shortcuts (Ctrl+R, Ctrl+=, …) still work.
-- **Overlays** — choropleth (wealth, population, economic tier, vitality, health, trade balance, canon density), risk/crisis heatmap, geopolitical relations, transport/trade routes (see overlay components under `src/components/maps/overlays/`). The legend (bottom left) shows "Loading…" until the overlay's data arrives.
+- **Overlays** — choropleth (wealth, population, economic tier, vitality, health, trade balance, canon density), risk/crisis heatmap, geopolitical relations, transport/trade routes (see overlay components under `src/components/maps/overlays/`). The legend (bottom left) reads the ramp the overlay paints with, shows "Loading…" until the overlay's data arrives and "Try again" when it could not load.
 - **Historical timeline** — a "Timeline" pill (bottom right, shown when border history exists) expands into the scrubber that swaps the political layer for its state at a past IxTime.
 - **Story pins** — narrative pins layer (`api.geoFeatures.getAllStoryPins` / `getStoryPinFull` / `createStoryPin` / `updateStoryPin`).
 - **Border / territory editor** — admin + player editing of country geometry and features (cities, subdivisions, POIs), driven by the `geoEditor` / `geoFeatures` routers; the editor UI is `MapEditorOverlay` (`src/components/maps/editor/`), opened in place on `/maps` or at `/admin/maps/editor`.
@@ -67,7 +67,8 @@ The page itself only resolves URL params and renders `<MapContainer>` with `show
 | Top centre | Halo (`MapsHalo`): greeting, search, help & tour, notifications, settings (theme, projection, 3D terrain) |
 | Top left | Toolbar: Layers, Analytics, Labels, Measure, Pin, Edit Map / World Editor (panels close on Esc or a click outside) |
 | Right (desktop) | Country / feature panel (`w-96`); the timeline pill and credits move left of it while it is open |
-| Bottom (mobile) | Snap bottom sheet — peek → half → full; drag the handle or tap it (it is also a keyboard button) |
+| Right edge | Zoom, Go to my nation, and a compass while the map is turned or tilted (`MapViewControls`) |
+| Bottom (mobile) | Snap bottom sheet — peek → half → full; drag the handle or tap it (it is also a keyboard button), or close it with its button |
 | Bottom left | Analytics legend and the private-beta notice, stacked (the notice's dismissal is remembered per browser) |
 | Bottom right | Timeline pill, credits and keyboard-shortcut button, left of MapLibre's attribution |
 

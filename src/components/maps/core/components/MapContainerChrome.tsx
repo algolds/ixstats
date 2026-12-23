@@ -18,10 +18,9 @@ import type { useMapState } from "../hooks/useMapState";
 import type { useMapTour } from "../hooks/useMapTour";
 import { MapFailureOverlay } from "./MapNotices";
 
-const MapWelcomeModal = dynamic(
-  () => import("../MapWelcomeModal").then((m) => m.MapWelcomeModal),
-  { ssr: false }
-);
+const MapWelcomeModal = dynamic(() => import("../MapWelcomeModal").then((m) => m.MapWelcomeModal), {
+  ssr: false,
+});
 const TourHUD = dynamic(() => import("./TourHUD").then((m) => m.TourHUD), { ssr: false });
 
 const MapEditorOverlay = dynamic(() => import("~/components/maps/editor/MapEditorOverlay"), {
@@ -108,6 +107,8 @@ export interface MapToolbarsProps {
   pin: MapPin;
   mapRef: RefObject<IxWorldMapRef | null>;
   measureToolRef: RefObject<MeasureToolRef | null>;
+  onTogglePin: () => void;
+  onMeasuringChange: (active: boolean) => void;
   showControls: boolean;
   toolsVisible: boolean;
   tourIdle: boolean;
@@ -133,6 +134,8 @@ export function MapToolbars({
   pin,
   mapRef,
   measureToolRef,
+  onTogglePin,
+  onMeasuringChange,
   showControls,
   toolsVisible,
   tourIdle,
@@ -166,7 +169,7 @@ export function MapToolbars({
           isMeasuring={state.isMeasuring}
           onToggleMeasure={toggleMeasure}
           isPinActive={pin.isPinToolActive}
-          onTogglePin={pin.togglePinTool}
+          onTogglePin={onTogglePin}
           toolsVisible={toolsVisible}
           canEdit={editAllowed && hasCountry}
           onEditMap={onEditMap}
@@ -182,7 +185,7 @@ export function MapToolbars({
         <MeasureTool
           ref={measureToolRef}
           mapRef={mapRef}
-          onActiveChange={state.setIsMeasuring}
+          onActiveChange={onMeasuringChange}
           headless
           radiusKm={radiusKm}
         />

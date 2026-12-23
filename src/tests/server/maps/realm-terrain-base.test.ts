@@ -142,6 +142,6 @@ describe("planRealmTerrainBase and applyRealmTerrainBase", () => {
       "fedcba9876543210",
       "0123456789abcdef",
     ]);
-    expect(invalidateRealmMapMock).toHaveBeenCalledWith(db, "r1");
+    expect(invalidateRealmMapMock).toHaveBeenCalledWith(db, "r1", { physical: false });
   });
 });

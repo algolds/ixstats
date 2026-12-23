@@ -5,11 +5,7 @@
  */
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import {
-  createTRPCRouter,
-  publicProcedure,
-  rateLimitedMutationProcedure,
-} from "~/server/api/trpc";
+import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { parseRealmMapSettings, withRealmMapSettings } from "~/lib/maps/realm-map-settings";
 import {
@@ -77,14 +73,17 @@ export const geoEditorOutputRouter = createTRPCRouter({
         const existing = parsed.savedStyles ?? [];
         const nextList = [...existing.filter((s) => s.id !== input.style.id), input.style];
         if (nextList.length > 20) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "A realm can save at most 20 map styles" });
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "A realm can save at most 20 map styles",
+          });
         }
         return withRealmMapSettings(current, {
           savedStyles: nextList,
           ...(input.setAsDefault ? { defaultStyleId: input.style.id } : {}),
         });
       });
-      await invalidateRealmMap(ctx.db, realmId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
       const next = parseRealmMapSettings(updated);
       return {
         styles: resolveRealmStyles(next.savedStyles),
@@ -109,7 +108,7 @@ export const geoEditorOutputRouter = createTRPCRouter({
           defaultStyleId: resetDefault ?? null,
         });
       });
-      await invalidateRealmMap(ctx.db, realmId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
       const next = parseRealmMapSettings(updated);
       return {
         styles: resolveRealmStyles(next.savedStyles),
@@ -130,7 +129,7 @@ export const geoEditorOutputRouter = createTRPCRouter({
         }
         return withRealmMapSettings(current, { defaultStyleId: input.styleId });
       });
-      await invalidateRealmMap(ctx.db, realmId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
       const next = parseRealmMapSettings(updated);
       return { defaultStyleId: next.defaultStyleId ?? "political" };
     }),

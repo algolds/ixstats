@@ -389,6 +389,7 @@ describe("border history reads stay in the viewer's realm", () => {
         findFirst: jest.fn().mockResolvedValue(null),
       },
       realm: { findUnique: jest.fn().mockResolvedValue({ id: EURTH }) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
   }
   const viewerOfEurth = (db: ReturnType<typeof historyDb>) =>
@@ -407,7 +408,7 @@ describe("border history reads stay in the viewer's realm", () => {
         {
           type: "Feature",
           geometry: { type: "Point", coordinates: [0, 0] },
-          properties: { countryId: "c1" },
+          properties: { _id: "f1", _countryId: "c1" },
         },
       ],
     } as never);
@@ -415,10 +416,16 @@ describe("border history reads stay in the viewer's realm", () => {
 
   it("the world map as of a date reads one latest snapshot per country of the viewer's realm, bounded", async () => {
     const db = historyDb();
-    await viewerOfEurth(db).getWorldMapAsOf({ ixTime: 20_000 * IX_DAY_MS + 5_000 });
+    const outline = { type: "Point", coordinates: [9, 9] };
+    db.$queryRaw.mockResolvedValue([{ featureId: "f1", geometry: outline }]);
+    const world = await viewerOfEurth(db).getWorldMapAsOf({ ixTime: 20_000 * IX_DAY_MS + 5_000 });
+
+    // The outline a later edit replaced is what the map showed then; that read is realm-scoped too
+    expect(world.features[0]!.geometry).toEqual(outline);
+    expect(db.$queryRaw.mock.calls[0]).toContain(EURTH);
 
     const args = db.borderHistory.findMany.mock.calls[0]![0];
-    expect(args.where.country).toEqual({ realmId: EURTH });
+    expect(args.where.country).toMatchObject({ realmId: EURTH });
     expect(args.distinct).toEqual(["countryId"]);
     expect(args.take).toBeGreaterThan(0);
     expect(args.take).toBeLessThanOrEqual(5_000);

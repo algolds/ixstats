@@ -7,8 +7,7 @@
  * map version, so a repeat load finds them in the browser cache and a changed map is a new URL.
  */
 
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { api } from "~/trpc/react";
+import { useState, useMemo, useCallback } from "react";
 import { LAYER_CONFIGS, MAP_LAYER_TYPES, type MapLayerType } from "~/lib/maps/map-config";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import type { FeatureCollection } from "geojson";
@@ -33,8 +32,7 @@ const DEFAULT_VISIBLE: MapLayerType[] = [
 const ALL_PREFETCH_LAYERS: MapLayerType[] = [...DEFAULT_VISIBLE];
 
 /** The /maps bundle's layers: what the viewer needs as GeoJSON. Altitudes, rivers, lakes and climate
- * come from vector tiles (`~/lib/maps/decorative-tiles`). Shared with useMapDataBatched so
- * useMapPrefetch fills the exact bundle key /maps reads first. */
+ * come from vector tiles (`~/lib/maps/decorative-tiles`). */
 export const CRITICAL_LAYERS: MapLayerType[] = ["background", "political", "country_labels"];
 
 /** Query options for the map's POIs, capitals, cities and subdivisions - long cache, no refetching */
@@ -114,111 +112,4 @@ export function useMapData(
     visibleLayers,
     toggleLayer,
   };
-}
-
-/**
- * Eagerly prefetch essential map + country data into the React Query cache.
- * Mount via MapPrefetcher (only on map-related pages).
- *
- * After the political layer resolves, fires bulk requests for:
- * 1. Map summaries (single DB query, ~50ms)
- * 2. Rich wiki intros (1 API call/country, throttled chunks)
- *
- * Heavier data (page images, infoboxes, section previews) loads on-demand
- * when a country is clicked to avoid overwhelming the wiki API (~300+ calls).
- */
-export function useMapPrefetch() {
-  const utils = api.useUtils();
-  const warmedRef = useRef(false);
-
-  // The political layer /maps downloads first (same URL, same query key), so /maps reads this entry.
-  const { packed: worldMap } = useMapLayerData({
-    layers: ["political"],
-    enabled: !warmedRef.current,
-  });
-
-  // After political layer is available, warm ALL per-country data
-
-  useEffect(() => {
-    if (warmedRef.current || !worldMap) return;
-    warmedRef.current = true;
-
-    // Only properties are read here, so the packed geometry needs no decoding
-    const political = worldMap.political;
-    if (!political?.features) return;
-
-    // Extract unique countries from the political layer
-    const countries: Array<{ name: string; id: string | null }> = [];
-    const seen = new Set<string>();
-    for (const f of political.features) {
-      const name = f.properties?._displayName as string | undefined;
-      const id = f.properties?._countryId as string | null | undefined;
-      if (name && !seen.has(name)) {
-        seen.add(name);
-        countries.push({ name, id: id ?? null });
-      }
-    }
-
-    // The panel's intro query key: the id reads a country's own wiki page.
-    const wikiCountries = countries.map((c) => ({
-      countryName: c.name,
-      countryId: c.id ?? undefined,
-    }));
-    const countryIds = countries.filter((c) => c.id).map((c) => c.id!);
-    const wikiOpts = { staleTime: 24 * 60 * 60_000 }; // 24hr — wiki data is static, matches individual query staleTime
-
-    // Defer the warm-up until the browser is idle so it doesn't compete with the map's own
-    // first render (worker tiling, style load) for the network and main thread.
-    const warm = () => {
-      // 1. Bulk map summaries (single DB query)
-      void (async () => {
-        try {
-          const bulkSummaries = await utils.countries.getBulkMapSummaries.fetch(
-            { countryIds },
-            wikiOpts
-          );
-          if (bulkSummaries) {
-            for (const [id, summary] of Object.entries(bulkSummaries)) {
-              utils.countries.getMapSummary.setData({ countryId: id }, summary);
-            }
-          }
-        } catch {
-          /* summaries will load on click instead */
-        }
-      })();
-
-      // 2. Bulk rich wiki intros (map panel + /countries/[slug] page)
-      // Throttled: 20 countries per chunk with 500ms delay between chunks
-      // to stay well within nginx rate limit (burst=30).
-      void (async () => {
-        try {
-          for (let i = 0; i < wikiCountries.length; i += 20) {
-            if (i > 0) await new Promise((r) => setTimeout(r, 500));
-            const chunk = wikiCountries.slice(i, i + 20);
-            const bulk = await utils.countries.getBulkWikiRichIntros.fetch(
-              { countries: chunk },
-              wikiOpts
-            );
-            if (bulk) {
-              for (const key of chunk) {
-                const data = bulk[key.countryName];
-                if (data !== undefined) utils.countries.getWikiRichIntro.setData(key, data);
-              }
-            }
-          }
-        } catch {
-          /* rich intros will load on click instead */
-        }
-      })();
-    };
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      window.requestIdleCallback(warm, { timeout: 4000 });
-    } else {
-      setTimeout(warm, 1500);
-    }
-
-    // NOTE: Page images, infoboxes, and section previews load on-demand
-    // when a country is clicked. Bulk prefetching them caused 429 errors
-    // (300+ sequential wiki API calls overwhelming the rate limit).
-  }, [worldMap, utils]);
 }

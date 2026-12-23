@@ -215,7 +215,12 @@ export const countryProcedures = {
           },
           include: {
             country: {
-              select: { id: true, name: true, flag: true },
+              select: {
+                id: true,
+                name: true,
+                flag: true,
+                realm: { select: { id: true, slug: true } },
+              },
             },
           },
         });
@@ -229,7 +234,12 @@ export const countryProcedures = {
           },
           include: {
             country: {
-              select: { id: true, name: true, flag: true },
+              select: {
+                id: true,
+                name: true,
+                flag: true,
+                realm: { select: { id: true, slug: true } },
+              },
             },
           },
         });
@@ -244,7 +254,12 @@ export const countryProcedures = {
           },
           include: {
             country: {
-              select: { id: true, name: true, flag: true },
+              select: {
+                id: true,
+                name: true,
+                flag: true,
+                realm: { select: { id: true, slug: true } },
+              },
             },
           },
         });

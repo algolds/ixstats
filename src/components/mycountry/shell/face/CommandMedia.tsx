@@ -75,7 +75,11 @@ export function CommandMedia({ countryId, insetRight }: { countryId: string; ins
           </Link>
         </Button>
         <Button asChild variant="ghost" size="icon-sm" className="max-sm:size-11">
-          <Link href="/maps" aria-label="Open world maps" title="Open world maps">
+          <Link
+            href={`/maps?country=${countryId}`}
+            aria-label="Open on the world map"
+            title="Open on the world map"
+          >
             {/* The door into Maps wears the Maps tint; the button keeps MyCountry's focus ring. */}
             <MapIcon aria-hidden data-app="maps" className="text-tint" />
           </Link>

@@ -18,12 +18,13 @@
  * - Inner scroll lock at peek; at half/full the content scrolls, and a downward drag from the
  *   top of the scroll area (or any drag on the handle) moves the sheet instead
  *
- * Keyboard: the handle is a button that steps peek → half → full → peek; Escape (handled by the
- * map's keyboard controls) closes the panel.
+ * Keyboard: the handle is a button that steps peek → half → full → peek; the close button, or Escape (handled by
+ * the map's keyboard controls), closes the panel.
  */
 
 import { useRef, useCallback, useState, useEffect, useLayoutEffect } from "react";
-import { NavArrowUp as ChevronUp } from "iconoir-react";
+import { NavArrowUp as ChevronUp, Xmark } from "iconoir-react";
+import { Button } from "~/components/ui/button";
 
 type SnapPosition = "dismissed" | "peek" | "half" | "full";
 
@@ -298,6 +299,16 @@ export function SnapBottomSheet({
         >
           <span className="bg-fill-2 h-1 w-10 rounded-full" />
         </button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setSnap("dismissed")}
+          aria-label="Close details"
+          className="text-label-secondary absolute top-0 right-1 size-11"
+        >
+          <Xmark aria-hidden />
+        </Button>
 
         {/* Peek content — always visible */}
         {peekContent && (
@@ -316,8 +327,8 @@ export function SnapBottomSheet({
 
         {/* Scrollable content — kept mounted & un-collapsed (clipped below fold by translate3d) so scrollTop and upward drag reveal stay smooth */}
         <div
-          className={`min-h-0 flex-1 overflow-y-auto ${peekContent && snap === "peek" ? "pointer-events-none" : ""}`}
-          aria-hidden={Boolean(peekContent) && snap === "peek"}
+          className="min-h-0 flex-1 overflow-y-auto"
+          inert={Boolean(peekContent) && snap === "peek"}
           style={{ overscrollBehavior: "contain", paddingBottom: `${hiddenBelow}px` }}
         >
           {children}

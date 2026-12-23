@@ -5,6 +5,7 @@
 import { useEffect, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
+import type { ColorStops } from "~/lib/maps/choropleth-scales";
 import type { OverlayRow } from "~/lib/maps/overlay-types";
 import {
   setOrUpdateGeoJSONSource,
@@ -16,7 +17,6 @@ import {
   colorPoliticalFill,
   interpolateColor,
   restorePoliticalFill,
-  type ColorStops,
 } from "./political-fill";
 
 const CRISIS_SOURCE = "crisis-events-source";

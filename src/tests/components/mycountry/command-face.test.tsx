@@ -98,7 +98,10 @@ describe("the command face's territory stage", () => {
       "href",
       "/mycountry/map-editor"
     );
-    expect(screen.getByRole("link", { name: "Open world maps" })).toHaveAttribute("href", "/maps");
+    expect(screen.getByRole("link", { name: "Open on the world map" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/maps\?country=.+/)
+    );
   });
 });
 

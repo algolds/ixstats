@@ -59,7 +59,13 @@ const history = [
 const borderOn = (date: string) =>
   (
     mergeBordersAsOf(
-      [{ type: "Feature", geometry: square(0, 0, 2, 2), properties: { countryId: "A" } }],
+      [
+        {
+          type: "Feature",
+          geometry: square(0, 0, 2, 2),
+          properties: { _id: "a", _countryId: "A" },
+        },
+      ],
       history,
       new Date(date)
     )[0]!.geometry as Polygon
@@ -200,4 +206,21 @@ it.each([
   ],
 ] as const)("%s", (_behaviour, actual, expected) => {
   expect(actual()).toEqual(expected);
+});
+
+it("shows the outline a later edit replaced, over an older snapshot", () => {
+  const replaced = square(0, 0, 5, 5);
+  const [feature] = mergeBordersAsOf(
+    [
+      {
+        type: "Feature",
+        geometry: square(0, 0, 2, 2),
+        properties: { _id: "a", _countryId: "A" },
+      },
+    ],
+    history,
+    new Date("2026-06-01"),
+    new Map([["a", replaced]])
+  );
+  expect(feature!.geometry).toEqual(replaced);
 });

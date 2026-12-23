@@ -1,11 +1,9 @@
 /**
  * mergeBordersAsOf — pure "as-of" merge for political border history.
  *
- * For each country in the current political FeatureCollection, picks the latest
- * BorderHistory snapshot with `changedAt <= asOf`. If no such snapshot exists,
- * the country's current geometry is preserved unchanged. Features without a
- * `properties.countryId` are passed through (they are not country polygons and
- * have no history dimension).
+ * A feature the change log edited after `asOf` had the outline that edit replaced (`replacedLater`, by feature id).
+ * Otherwise the country's latest BorderHistory snapshot with `changedAt <= asOf` is used, and without one the
+ * current geometry is preserved. Features are the loader's: `_id` and `_countryId` in their properties.
  *
  * Read-only. Returns a new array; never mutates inputs.
  */
@@ -20,7 +18,8 @@ interface BorderHistoryRow {
 export function mergeBordersAsOf(
   currentFeatures: Feature[],
   history: BorderHistoryRow[],
-  asOf: Date
+  asOf: Date,
+  replacedLater: ReadonlyMap<string, unknown> = new Map()
 ): Feature[] {
   const asOfMs = asOf.getTime();
 
@@ -34,15 +33,9 @@ export function mergeBordersAsOf(
   }
 
   return currentFeatures.map((feature) => {
-    const countryId = (feature.properties as { countryId?: unknown } | null)?.countryId;
-    if (typeof countryId !== "string") return feature;
-
-    const snapshot = latestByCountry.get(countryId);
-    if (!snapshot) return feature;
-
-    return {
-      ...feature,
-      geometry: snapshot.geometry as Geometry,
-    };
+    const geometry =
+      replacedLater.get(String(feature.properties?._id)) ??
+      latestByCountry.get(String(feature.properties?._countryId))?.geometry;
+    return geometry ? { ...feature, geometry: geometry as Geometry } : feature;
   });
 }

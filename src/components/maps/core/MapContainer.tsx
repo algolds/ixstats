@@ -46,6 +46,7 @@ import { useRetryMapLayers } from "~/hooks/useMapLayerData";
 import { useMapTour } from "./hooks/useMapTour";
 import { MapLoadError } from "./components/MapNotices";
 import { MapInfoPanels } from "./components/MapInfoPanels";
+import { MapViewControls } from "./components/MapViewControls";
 import { MapStatusPills } from "./components/MapStatusPills";
 import { resolveMapInspectorContext } from "./components/resolve-map-inspector";
 import { MapEditors, MapOverlays, MapToolbars } from "./components/MapContainerChrome";
@@ -282,6 +283,7 @@ export function MapContainer({
     topCountrySet,
     isPreloading,
     overlayData,
+    overlayRetries,
     error,
     tileSource,
   } = useMapDataQueries({
@@ -408,9 +410,37 @@ export function MapContainer({
       duration: 1200,
     });
   const toggleMeasure = () => measureToolRef.current?.toggle();
+  // Pin and Measure both own the map's clicks, so starting one stops the other
+  const togglePin = () => {
+    if (!pin.isPinToolActive && state.isMeasuring) toggleMeasure();
+    pin.togglePinTool();
+  };
+  const handleMeasuringChange = (active: boolean) => {
+    if (active) pin.deactivatePinTool();
+    state.setIsMeasuring(active);
+  };
+  const goToMyNation = () => {
+    const own = mapLayersRef.current
+      .find((l) => l.type === "political")
+      ?.data?.features.find((f) => f.properties?._countryId === userCountryId)?.properties;
+    if (own) {
+      pin.deactivatePinTool();
+      state.handleNeighborClick({
+        featureId: String(own._id),
+        displayName: String(own._displayName ?? ""),
+        countryId: userCountryId,
+        centroidLng: own._centroidLng,
+        centroidLat: own._centroidLat,
+      });
+    } else if (userProfile?.country?.realmId !== realmDisplay?.realmId) {
+      router.push(`${pathname}?country=${userCountryId}`);
+    } else {
+      notify.info("Your nation has no territory on this map yet");
+    }
+  };
   // "What's here": the pin tool's readout for a point, read against the loaded layers
   const whatsHere = (lng: number, lat: number) => {
-    if (!pin.isPinToolActive) pin.togglePinTool();
+    if (!pin.isPinToolActive) togglePin();
     pin.dropPin(lng, lat, Object.fromEntries(mapLayersRef.current.map((l) => [l.type, l.data])));
   };
   const editAllowed = toolsVisible && !hideEditButtons && !isEditing && !state.isWorldEditing;
@@ -469,7 +499,8 @@ export function MapContainer({
           labelsVisible={state.labelsVisible}
           onToggleLabels={state.toggleLabels}
           onToggleMeasure={toggleMeasure}
-          onTogglePin={pin.togglePinTool}
+          onTogglePin={togglePin}
+          onGoToMyNation={userCountryId ? goToMyNation : undefined}
           onResetView={resetView}
           onOpenHelp={handleOpenWelcome}
           onSearchResult={state.handleSearchResult}
@@ -550,6 +581,8 @@ export function MapContainer({
         pin={pin}
         mapRef={mapRef}
         measureToolRef={measureToolRef}
+        onTogglePin={togglePin}
+        onMeasuringChange={handleMeasuringChange}
         showControls={showControls && !generatingWorld}
         toolsVisible={toolsVisible}
         tourIdle={tourIdle}
@@ -567,6 +600,14 @@ export function MapContainer({
         raster={rasterControls}
       />
 
+      {showControls && !generatingWorld && tourIdle && !anyEditing && mapInstance && (
+        <MapViewControls
+          map={mapInstance}
+          onGoToMyNation={toolsVisible && userCountryId ? goToMyNation : undefined}
+          sidePanelOpen={sidePanelOpen}
+        />
+      )}
+
       {/* Bottom-left stack: analytics legend and the scale with the cursor's coordinates; hidden while
           the editor chrome occupies the left edge (EditorCanvas portals RealmMapScale into the canvas). */}
       {!state.isEditing && !state.isWorldEditing && (
@@ -581,7 +622,11 @@ export function MapContainer({
               radiusKm={realmDisplay?.radiusKm ?? EARTH_RADIUS_KM}
             />
           )}
-          <AnalyticsLegend overlayVisibility={state.overlayVisibility} overlayData={overlayData} />
+          <AnalyticsLegend
+            overlayVisibility={state.overlayVisibility}
+            overlayData={overlayData}
+            overlayRetries={overlayRetries}
+          />
         </div>
       )}
 

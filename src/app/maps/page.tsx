@@ -9,7 +9,7 @@
  * - Country click for info popup
  * - Layer toggles (political, climate, altitude, hydrology, ice)
  * - Deep linking via URL params:
- *   ?country=<countryId>  — auto-select by database ID
+ *   ?country=<countryId>  — auto-select by database ID; follows the nation picked on the map
  *   ?name=<countryName>   — auto-select by country name (wiki-friendly)
  *   ?lat=X&lng=Y&zoom=Z   — coordinate deep-link (&pitch=P&bearing=B for a tilted 3D camera)
  *   ?layer=climate         — show a specific layer on load
@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState } from "react";
 import nextDynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { MapContainer } from "~/components/maps/core/MapContainer";
+import { useMapAddress } from "~/components/maps/core/hooks/useMapAddress";
 import { usePageTitle } from "~/hooks/usePageTitle";
 import { api } from "~/trpc/react";
 import { isStandaloneClient } from "~/lib/system/standalone-detection";
@@ -34,9 +35,7 @@ import { pickRealmStyle } from "~/lib/maps/realm-map-styles";
 
 const DraftPreviewBanner = nextDynamic(
   () =>
-    import("~/components/maps/editor/drafts/DraftPreviewBanner").then(
-      (m) => m.DraftPreviewBanner
-    ),
+    import("~/components/maps/editor/drafts/DraftPreviewBanner").then((m) => m.DraftPreviewBanner),
   { ssr: false }
 );
 
@@ -101,6 +100,7 @@ export default function WorldMapPage() {
   const embedControls = searchParams.get("controls") === "true";
 
   const realm = searchParams.get("realm") || undefined;
+  const onCountrySelect = useMapAddress(initialCountryId, realm);
   const previewToken = searchParams.get("preview") || undefined;
   // Seed the preview token synchronously before tRPC queries fire so initial draft-preview requests authenticate cleanly,
   // and clear it on unmount so preview tokens never leak across later non-preview map views.
@@ -168,6 +168,7 @@ export default function WorldMapPage() {
         realm={realm}
         hideEditButtons={!!previewToken}
         onMapReady={setMapInstance}
+        onCountrySelect={isEmbed ? undefined : onCountrySelect}
       />
     </div>
   );

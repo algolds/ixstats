@@ -3,19 +3,17 @@
 /**
  * useCountryPanelData - Fetches lightweight summary, neighbors,
  * sovereignty, wiki sections, and wiki images for the map info panel.
- * All data is pre-warmed on app init via useMapPrefetch, so queries
- * resolve instantly from cache on click.
+ * Hovering a nation on the map warms its queries (`prefetchCountry` in useMapState), so a click usually finds them.
  *
- * IMPORTANT: Wiki queries use `displayName` (from GeoJSON _displayName)
- * as the cache key, NOT summary.name. This ensures cache hits match
- * the keys seeded during bulk prefetch in useMapPrefetch.
+ * Wiki queries use `displayName` (from GeoJSON _displayName) as the cache key, not summary.name, so they start
+ * without waiting for the summary.
  */
 
 import { api } from "~/trpc/react";
 
-/** Shared cache options for data that's bulk-warmed on init */
-const WARMED_QUERY_OPTS = {
-  staleTime: 24 * 60 * 60_000, // 24 hours — static data, matches prefetch staleTime
+/** Wiki content changes rarely, and each read asks a wiki */
+const WIKI_QUERY_OPTS = {
+  staleTime: 24 * 60 * 60_000, // 24 hours
   gcTime: 48 * 60 * 60_000, // 48 hours — survive long after panel closes
 } as const;
 
@@ -41,7 +39,6 @@ export function useCountryPanelData(countryId: string | null, displayName?: stri
       { enabled: !!countryId, ...DB_QUERY_OPTS }
     );
 
-  // Use displayName directly for wiki queries — this matches the prefetch cache key.
   // Only fall back to summary.name if displayName wasn't provided.
   const wikiName = displayName ?? summary?.name ?? null;
 
@@ -50,12 +47,12 @@ export function useCountryPanelData(countryId: string | null, displayName?: stri
 
   const { data: wikiSections } = api.countries.getWikiSectionPreviews.useQuery(wikiInput, {
     enabled: !!wikiName,
-    ...WARMED_QUERY_OPTS,
+    ...WIKI_QUERY_OPTS,
   });
 
   const { data: wikiImages } = api.countries.getWikiPageImages.useQuery(wikiInput, {
     enabled: !!wikiName,
-    ...WARMED_QUERY_OPTS,
+    ...WIKI_QUERY_OPTS,
   });
 
   return {

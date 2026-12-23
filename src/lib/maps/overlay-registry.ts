@@ -33,6 +33,7 @@ import {
   FireFlame as Flame,
 } from "iconoir-react";
 import type { FeatureCollection } from "geojson";
+import { COLOR_SCALES, type ColorScale } from "./choropleth-scales";
 import type {
   OverlayLegend,
   OverlayPluginDefinition,
@@ -63,31 +64,27 @@ const TransportOverlay = lazy(() =>
   }))
 );
 
-// Legend constants (match AnalyticsLegend's original LEGENDS exactly)
+/** The legend of a fill overlay, read from the ramp the map paints with: labels at its start, middle and end. */
+function scaleLegend(
+  scale: ColorScale,
+  title: string,
+  [low, mid, high]: [string, string, string]
+): OverlayLegend {
+  const labels: Record<number, string> = { 0: low, 0.5: mid, 1: high };
+  return {
+    type: "gradient",
+    title,
+    stops: COLOR_SCALES[scale].map(([at, color]) => ({ color, label: labels[at] ?? "" })),
+  };
+}
 
-const WEALTH_LEGEND: OverlayLegend = {
-  type: "gradient",
-  title: "GDP per capita",
-  stops: [
-    { color: "#94a3b8", label: "Low" },
-    { color: "#6ee7b7", label: "" },
-    { color: "#34d399", label: "Mid" },
-    { color: "#fbbf24", label: "" },
-    { color: "#f59e0b", label: "High" },
-  ],
-};
+const WEALTH_LEGEND = scaleLegend("wealth", "GDP per capita", ["Low", "Mid", "High"]);
 
-const POPULATION_LEGEND: OverlayLegend = {
-  type: "gradient",
-  title: "Population density",
-  stops: [
-    { color: "#e0f2fe", label: "Sparse" },
-    { color: "#7dd3fc", label: "" },
-    { color: "#6366f1", label: "Mid" },
-    { color: "#a855f7", label: "" },
-    { color: "#ec4899", label: "Dense" },
-  ],
-};
+const POPULATION_LEGEND = scaleLegend("population", "Population density", [
+  "Sparse",
+  "Mid",
+  "Dense",
+]);
 
 const CRISES_LEGEND: OverlayLegend = {
   type: "gradient",
@@ -122,82 +119,34 @@ const TRANSPORT_LEGEND: OverlayLegend = {
 };
 
 // New overlays reuse the choropleth fill renderer with their own legend titles.
-const ECONOMIC_TIER_LEGEND: OverlayLegend = {
-  type: "gradient",
-  title: "Economic tier by GDP per capita",
-  stops: [
-    { color: "#94a3b8", label: "Low" },
-    { color: "#6ee7b7", label: "" },
-    { color: "#34d399", label: "Mid" },
-    { color: "#fbbf24", label: "" },
-    { color: "#f59e0b", label: "High" },
-  ],
-};
+const ECONOMIC_TIER_LEGEND = scaleLegend("wealth", "Economic tier by GDP per capita", [
+  "Low",
+  "Mid",
+  "High",
+]);
 
-const VITALITY_LEGEND: OverlayLegend = {
-  type: "gradient",
-  title: "Economic vitality",
-  stops: [
-    { color: "#94a3b8", label: "Low" },
-    { color: "#6ee7b7", label: "" },
-    { color: "#34d399", label: "Mid" },
-    { color: "#fbbf24", label: "" },
-    { color: "#f59e0b", label: "High" },
-  ],
-};
+const VITALITY_LEGEND = scaleLegend("wealth", "Economic vitality", ["Low", "Mid", "High"]);
 
-// Health legend: green-toned (distinct from WEALTH_LEGEND's slate→emerald→amber).
-// Green-only gradient so the two wealth-adjacent legends don't collide visually.
-const HEALTH_LEGEND: OverlayLegend = {
-  type: "gradient",
-  title: "National health index",
-  stops: [
-    { color: "#bbf7d0", label: "Low" },
-    { color: "#86efac", label: "" },
-    { color: "#4ade80", label: "Mid" },
-    { color: "#16a34a", label: "" },
-    { color: "#15803d", label: "High" },
-  ],
-};
+const HEALTH_LEGEND = scaleLegend("neutral", "National health index", ["Low", "Mid", "High"]);
 
-// MAINTENANCE: Trade balance is a signed metric (negative = deficit, positive =
-// surplus), so the ideal legend is diverging (red→neutral→green). The current
-// `choroplethRenderProps` helper only supports sequential scales
-// ("wealth" | "population" | "neutral"), so this v1 legend is a sequential
-// blue/slate gradient that reads as "balance magnitude". A follow-up plan should
-// extend the helper with a "diverging" scale option and update this legend.
-const TRADE_BALANCE_LEGEND: OverlayLegend = {
-  type: "gradient",
-  title: "Trade balance, surplus to deficit",
-  stops: [
-    { color: "#e0f2fe", label: "Surplus" },
-    { color: "#7dd3fc", label: "" },
-    { color: "#64748b", label: "Balanced" },
-    { color: "#94a3b8", label: "" },
-    { color: "#475569", label: "Deficit" },
-  ],
-};
+// The server ranks surplus low and deficit high, so the ramp runs from surplus to deficit.
+const TRADE_BALANCE_LEGEND = scaleLegend("neutral", "Trade balance, surplus to deficit", [
+  "Surplus",
+  "Mid",
+  "Deficit",
+]);
 
-const CANON_DENSITY_LEGEND: OverlayLegend = {
-  type: "gradient",
-  title: "Canon density",
-  stops: [
-    { color: "#fef9c3", label: "Quiet" },
-    { color: "#fde047", label: "" },
-    { color: "#f97316", label: "Active" },
-    { color: "#dc2626", label: "" },
-    { color: "#7f1d1d", label: "Story-Dense" },
-  ],
-};
+const CANON_DENSITY_LEGEND = scaleLegend("canon", "Canon density", [
+  "Quiet",
+  "Active",
+  "Story-dense",
+]);
 
 // Bridge the unified render context to each component's concrete prop shape so
 // IxWorldMap can render every overlay from one loop without rewriting components.
 
 /** ChoroplethOverlay-style fill: data is country rows (+ optional metadata). */
-function choroplethRenderProps(
-  colorScale: "wealth" | "population" | "neutral" | "canon",
-  layerId: string
-) {
+function choroplethRenderProps(colorScale: ColorScale, layerId: string) {
   return ({ map, data, visible }: OverlayRenderCtx) => {
     if (!data) return null;
     const d = data as { rows: OverlayRow[]; metadata?: { minVal: number; maxVal: number } };

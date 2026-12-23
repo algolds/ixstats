@@ -7,7 +7,11 @@ import {
   rateLimitedMutationProcedure,
 } from "~/server/api/trpc";
 import { realmScopeInput } from "~/lib/realms/realm-ids";
-import { editableMapRealmId, requireMapPowerRealmId, viewerRealmId } from "~/server/api/trpc/realm-scope";
+import {
+  editableMapRealmId,
+  requireMapPowerRealmId,
+  viewerRealmId,
+} from "~/server/api/trpc/realm-scope";
 import { realmMapAccess, type RealmActor } from "~/server/modules/realms";
 import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
@@ -210,13 +214,16 @@ async function applyBorderAdjust(
       await recordBorderAdjust(db, edit, mapLayer, targetRealmId, outline, actorId, reviewNote);
     }
   } finally {
-    await invalidateRealmMap(db, targetRealmId);
+    await invalidateRealmMap(db, targetRealmId, { physical: false });
   }
 }
 
 async function assertTargetOwnedByCountry(
   findFirst:
-    | ((args: { where: { id: string; countryId: string }; select: { id: true } }) => Promise<unknown>)
+    | ((args: {
+        where: { id: string; countryId: string };
+        select: { id: true };
+      }) => Promise<unknown>)
     | undefined,
   id: string,
   countryId: string,
@@ -467,7 +474,9 @@ async function approveEditRequest(
   }
   if (
     edit.countryId &&
-    (edit.editType === "border_adjust" || edit.editType === "subdivision" || edit.editType === "city")
+    (edit.editType === "border_adjust" ||
+      edit.editType === "subdivision" ||
+      edit.editType === "city")
   ) {
     const realmId = edit.realmId ?? DEFAULT_REALM_ID;
     const inDraft = await isDraftRealm(db, realmId).catch(() => false);

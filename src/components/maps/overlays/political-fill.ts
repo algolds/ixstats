@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, Map as MapLibreMap } from "maplibre-gl";
+import type { ColorStops } from "~/lib/maps/choropleth-scales";
 import { matchExpression } from "~/lib/maps/match-expression";
 
 export const POLITICAL_LAYER_ID = "fill-political";
@@ -17,8 +18,6 @@ export function applyPoliticalBaseFill(
     map.setPaintProperty(POLITICAL_LAYER_ID, "fill-color", fill);
   }
 }
-
-export type ColorStops = [number, string][];
 
 const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
 
@@ -51,9 +50,7 @@ export function colorPoliticalFill(map: MapLibreMap, colors: [id: string, color:
   if (colors.length === 0) return false;
   if (!overlayFillActive.has(map) && !savedBaseFill.has(map) && map.getLayer(POLITICAL_LAYER_ID)) {
     const current = map.getPaintProperty(POLITICAL_LAYER_ID, "fill-color") as
-      | ExpressionSpecification
-      | string
-      | undefined;
+      ExpressionSpecification | string | undefined;
     if (current) savedBaseFill.set(map, current);
   }
   overlayFillActive.add(map);

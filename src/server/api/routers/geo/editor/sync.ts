@@ -248,7 +248,7 @@ export const geoEditorSyncRouter = createTRPCRouter({
         const inDraft = await isDraftRealm(ctx.db, realmId).catch(() => false);
         if (!inDraft) await syncRealmFacts(ctx.db, realmId, false);
       }
-      await invalidateRealmMap(ctx.db, realmId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
       return { factsSource: nextSource };
     }),
 

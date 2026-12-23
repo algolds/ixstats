@@ -149,7 +149,7 @@ export const realmMapRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const realmId = await mutationRealmId(ctx, input.realm);
       await deleteWorldSlot(ctx.db, ctx.user, realmId, input.countryId).catch(mapError);
-      await invalidateRealmMap(ctx.db, realmId);
+      await invalidateRealmMap(ctx.db, realmId, { physical: false });
       return { deleted: true };
     }),
 });

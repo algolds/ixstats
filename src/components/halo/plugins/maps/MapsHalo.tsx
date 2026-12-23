@@ -63,6 +63,8 @@ export interface MapsHaloProps {
   onToggleMeasure: () => void;
   onTogglePin: () => void;
   onResetView: () => void;
+  /** Present when the viewer has a nation. */
+  onGoToMyNation?: () => void;
   onOpenHelp: () => void;
   onSearchResult: (result: MapSearchResult) => void;
   /** Present when the tour is offered (Ixnay's map). */
@@ -118,6 +120,16 @@ export function mapCommands(p: Omit<MapsHaloProps, "realm" | "onSearchResult">):
     ),
     cmd("help", "Map help", HelpCircle, p.onOpenHelp, ["help", "welcome", "guide"]),
   ];
+  if (p.onGoToMyNation)
+    commands.push(
+      cmd("my-nation", "Go to my nation", Position, p.onGoToMyNation, [
+        "my",
+        "nation",
+        "country",
+        "locate",
+        "home",
+      ])
+    );
   if (p.terrainOn !== undefined && p.onToggleTerrain) {
     commands.push(
       cmd(

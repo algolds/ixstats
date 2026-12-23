@@ -214,7 +214,8 @@ export async function autoMatchRealmWikiLinks(
   for (const entity of entities) {
     const existing = entity.wikiPageTitle?.trim() || null;
     if (existing) {
-      const canonical = index.byTitle.get(normTitle(existing)) ?? index.bySlug.get(normSlug(existing));
+      const canonical =
+        index.byTitle.get(normTitle(existing)) ?? index.bySlug.get(normSlug(existing));
       if (!canonical) {
         brokenLinks.push({
           kind: entity.kind,
@@ -270,7 +271,7 @@ export async function autoMatchRealmWikiLinks(
   }
 
   if (!dryRun && updated > 0) {
-    await invalidateRealmMap(db, realmId).catch(() => undefined);
+    await invalidateRealmMap(db, realmId, { physical: false }).catch(() => undefined);
   }
 
   return {
