@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode, SyntheticEvent } from "react";
+import type { ReactNode, Ref, SyntheticEvent } from "react";
 import { FacetMaterial } from "~/components/ui/facet";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { MAP_CARD_INSET, MAP_CARD_WIDTH } from "~/lib/maps/map-card-layout";
-import { SnapBottomSheet } from "./SnapBottomSheet";
+import { SnapBottomSheet, type SheetControls } from "./SnapBottomSheet";
 
 interface MapCardFrameProps {
   /** Names the card for assistive technology. */
@@ -12,7 +12,8 @@ interface MapCardFrameProps {
   onClose: () => void;
   /** On desktop these sit in a flex column of limited height: give the part that scrolls `min-h-0`. */
   children: ReactNode;
-  /** Phone sheet only. */
+  /** Phone sheet only, like the rest. */
+  controls?: Ref<SheetControls>;
   peekContent?: ReactNode;
   peekHeight?: number;
   initialSnap?: "peek" | "half" | "full";

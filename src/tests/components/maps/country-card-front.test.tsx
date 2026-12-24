@@ -204,6 +204,13 @@ describe("the front page", () => {
     expect(screen.getByText(/^1,200 km²/)).toBeInTheDocument();
   });
 
+  it("keeps the nation's own name capitalised in its government", () => {
+    mockData.summary = { ...SUMMARY, governmentType: "Imperium of Urcea" };
+    open(URCEA);
+
+    expect(screen.getByText("Imperium of Urcea")).toBeInTheDocument();
+  });
+
   it("doesn't cut the article's lead at an abbreviation", () => {
     mockData.intro = {
       ...INTRO,

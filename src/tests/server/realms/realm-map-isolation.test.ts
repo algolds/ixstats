@@ -183,6 +183,43 @@ describe("/maps shows only the viewed realm's map", () => {
     ).toEqual([EURTH, EURTH, EURTH, EURTH]);
   });
 
+  it("the map's detail names a load that failed, keeps the other, and answers in full once it works", async () => {
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const db = emptyDb();
+    const country = { name: "Gaul", slug: "gaul" };
+    db.city!.findMany!.mockRejectedValueOnce(new Error("db down"));
+    db.subdivision!.findMany!.mockResolvedValue([
+      {
+        id: "s1",
+        name: "North",
+        countryId: "c_eu",
+        country,
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [0, 0],
+              [9, 0],
+              [9, 9],
+              [0, 0],
+            ],
+          ],
+        },
+      },
+    ]);
+    const caller = geoCaller(ctxFor(db, eurthViewer()));
+
+    const partial = await caller.getMapBundleDetail({});
+    expect(partial.failedLoads).toEqual(["cities"]);
+    expect(partial.cities.features).toEqual([]);
+    expect(partial.subdivisions.features).toHaveLength(1);
+
+    const full = await caller.getMapBundleDetail({});
+    expect(full.failedLoads).toBeUndefined();
+    expect(db.city!.findMany).toHaveBeenCalledTimes(2);
+    logged.mockRestore();
+  });
+
   const listings: Array<[string, string[], (db: Db) => Promise<unknown>]> = [
     [
       "geoCore.getWorldMapAsOf",

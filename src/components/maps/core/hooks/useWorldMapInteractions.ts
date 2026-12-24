@@ -8,11 +8,11 @@ import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
 import { computeCountryLabelFade } from "../utils/label-fade";
 import { isRouteClick } from "~/components/maps/shared/map-interaction";
 import {
-  SELECTED_COUNTRY_LAYERS,
   clearAllHover,
   isPointOnGlobeOrMap,
   pickCountry,
   pickOverlayFeature,
+  placeSelectionLayers,
   updateHover,
   type HoverState,
 } from "../utils/world-map-hit-testing";
@@ -149,9 +149,7 @@ function syncSelectedCountry(
   selectedCountryId: string | null | undefined,
   prevRef: React.MutableRefObject<SelectedIdx>
 ) {
-  for (const layer of SELECTED_COUNTRY_LAYERS) {
-    if (!map.getLayer(layer.id) && map.getSource("source-political")) map.addLayer(layer);
-  }
+  placeSelectionLayers(map);
 
   const political = layers.find((l) => l.type === "political");
   if (!political || !map.getSource("source-political")) return;
@@ -425,7 +423,13 @@ export function useWorldMapInteractions({
 
   useEffect(() => {
     if (!map || !isLoaded) return;
-    syncSelectedCountry(map, layers, selectedCountryId, selectedIdxRef);
+    const sync = () => syncSelectedCountry(map, layers, selectedCountryId, selectedIdxRef);
+    sync();
+    // A new style comes without the highlight
+    map.on("style.load", sync);
+    return () => {
+      map.off("style.load", sync);
+    };
   }, [map, selectedCountryId, isLoaded, layers]);
 
   return { updateDistanceFade };

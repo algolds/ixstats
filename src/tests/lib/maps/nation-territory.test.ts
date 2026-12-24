@@ -66,6 +66,35 @@ describe("nationTerritory", () => {
     });
   });
 
+  describe("the capital", () => {
+    const capitals = (
+      named: string | null,
+      cities = [city("Seat", 1, { isCapital: true }), city("Old Town", 2)]
+    ) =>
+      nationTerritory(
+        { cities: collection(cities), subdivisions: collection([]) },
+        "urc",
+        named
+      ).cities.map(({ name, isCapital }) => (isCapital ? `${name}*` : name));
+
+    it("is the city the nation names, whatever case it's in, over the one the map marks", () => {
+      expect(capitals(" old town ")).toEqual(["Old Town*", "Seat"]);
+    });
+    it("is the city the map marks when the nation names none", () => {
+      expect(capitals(null)).toEqual(["Seat*", "Old Town"]);
+      expect(capitals("  ")).toEqual(["Seat*", "Old Town"]);
+    });
+    it("is no city when the one the nation names isn't on the map", () => {
+      expect(capitals("Atlantis")).toEqual(["Old Town", "Seat"]);
+    });
+    it("is one city when several match", () => {
+      const twins = [city("Seat", 9), city("Seat", 1, { isCapital: true })];
+      expect(capitals("Seat", twins)).toEqual(["Seat*", "Seat"]);
+      const marked = [city("A", 1, { isCapital: true }), city("B", 2, { isCapital: true })];
+      expect(capitals(null, marked)).toEqual(["A*", "B"]);
+    });
+  });
+
   it("places a province at the middle of its outline, also across the 180° line", () => {
     const islands: Geometry = {
       type: "MultiPolygon",

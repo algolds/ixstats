@@ -23,7 +23,8 @@ jest.mock("~/trpc/react", () => ({
     },
   },
 }));
-jest.mock("~/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
+let mockIsMobile = false;
+jest.mock("~/hooks/useIsMobile", () => ({ useIsMobile: () => mockIsMobile }));
 jest.mock("~/hooks/useUnifiedFlags", () => ({
   useFlag: () => ({ flagUrl: null, isLoading: false, isPlaceholder: true }),
 }));
@@ -116,6 +117,7 @@ const rows = (list: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsMobile = false;
   mockSummary = { data: SUMMARY, isPending: false, isError: false };
 });
 
@@ -165,6 +167,24 @@ describe("State page", () => {
     expect(rows("Main cities")).toEqual(["UrceopolisCapital900K", "Cana1.3M", "Hollow"]);
   });
 
+  it("labels the capital the nation names, not another the map marks", () => {
+    mockSummary.data = { ...SUMMARY, capitalCity: "cana" };
+    const { unmount } = open(features(CITIES, []));
+    expect(fact("Capital")).toHaveTextContent("Cana");
+    expect(rows("Main cities")).toEqual(["CanaCapital1.3M", "Urceopolis900K", "Hollow"]);
+    unmount();
+
+    mockSummary.data = { ...SUMMARY, capitalCity: "Atlantis" };
+    open(features(CITIES, []));
+    expect(rows("Main cities")).toEqual(["Cana1.3M", "Urceopolis900K", "Hollow"]);
+  });
+
+  it("keeps the nation's own name capitalised in its government", () => {
+    mockSummary.data = { ...SUMMARY, governmentType: "Imperium of Urcea" };
+    open(features([], []));
+    expect(fact("Government")).toHaveTextContent("Imperium of Urcea");
+  });
+
   it("flies to a chosen province or city and stays on State", () => {
     open(features(CITIES, [triangle("Harren")]));
 
@@ -173,6 +193,26 @@ describe("State page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Harren" }));
     expect(onFlyTo).toHaveBeenLastCalledWith(15, 5);
     expect(screen.getByRole("heading", { name: "State" })).toBeInTheDocument();
+  });
+
+  it("lowers a full phone sheet to half when a place is chosen, and leaves a lower one", () => {
+    mockIsMobile = true;
+    open(features(CITIES, []));
+    const handle = () => screen.getByRole("button", { name: /^(Show more|Collapse) details$/ });
+    const choose = () => fireEvent.click(screen.getByRole("button", { name: /^Cana/ }));
+    const isExpanded = () => handle().getAttribute("aria-expanded");
+
+    choose();
+    expect(isExpanded()).toBe("false");
+    fireEvent.click(handle());
+    fireEvent.click(handle());
+    expect(handle()).toHaveAccessibleName("Collapse details");
+
+    choose();
+    expect(handle()).toHaveAccessibleName("Show more details");
+    expect(isExpanded()).toBe("true");
+    choose();
+    expect(isExpanded()).toBe("true");
   });
 
   it("shows six of a long list, then all of it", () => {

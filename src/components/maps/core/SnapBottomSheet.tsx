@@ -22,13 +22,27 @@
  * the map's keyboard controls), closes the panel.
  */
 
-import { useRef, useCallback, useState, useEffect, useLayoutEffect } from "react";
+import {
+  useRef,
+  useCallback,
+  useState,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  type Ref,
+} from "react";
 import { NavArrowUp as ChevronUp, Xmark } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 
 type SnapPosition = "dismissed" | "peek" | "half" | "full";
 
+export interface SheetControls {
+  /** Lowers a full sheet to half, so the map above it can be seen. */
+  revealMap: () => void;
+}
+
 interface SnapBottomSheetProps {
+  controls?: Ref<SheetControls>;
   children: React.ReactNode;
   peekContent?: React.ReactNode;
   label?: string;
@@ -82,6 +96,7 @@ function getWindowHeight() {
 }
 
 export function SnapBottomSheet({
+  controls,
   children,
   peekContent,
   label = "Details",
@@ -94,6 +109,12 @@ export function SnapBottomSheet({
   const [snap, setSnap] = useState<SnapPosition>(initialSnap);
   const [windowHeight, setWindowHeight] = useState(getWindowHeight);
   const [hintVisible, setHintVisible] = useState(true);
+
+  useImperativeHandle(
+    controls,
+    () => ({ revealMap: () => setSnap((s) => (s === "full" ? "half" : s)) }),
+    []
+  );
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const hasEnteredRef = useRef(false);

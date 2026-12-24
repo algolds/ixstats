@@ -224,12 +224,16 @@ export function useMapDataBatched(
     : undefined;
 
   const overlayReady = markers !== undefined && detail !== undefined;
-  const overlayFailed = !overlayReady && (markersQuery.isError || detailQuery.isError);
+  // The server answers with what it could read, naming what it couldn't
+  const isPartial = detail?.failedLoads !== undefined;
+  const overlayFailed =
+    isPartial || (!overlayReady && (markersQuery.isError || detailQuery.isError));
   const overlayLoad: OverlayLoad = {
     loading: !overlayReady && !overlayFailed,
     error: overlayFailed,
     retry: () => {
-      for (const query of [markersQuery, detailQuery]) if (query.isError) void query.refetch();
+      if (markersQuery.isError) void markersQuery.refetch();
+      if (detailQuery.isError || isPartial) void detailQuery.refetch();
     },
   };
 

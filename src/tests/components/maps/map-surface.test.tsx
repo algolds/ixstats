@@ -8,7 +8,7 @@
  * src/tests/components/maps/coordinates-map-embed-popup.test.tsx,
  * src/tests/components/maps/deck-transport-overlay-projection.test.tsx
  */
-import { act, render, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 // deck.gl's MapboxOverlay reads the map's projection spec on add, on every setProps and on every
@@ -48,6 +48,9 @@ jest.mock("@deck.gl/layers", () => ({
   PathLayer: class {},
 }));
 
+import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
+import { useWorldMapInteractions } from "~/components/maps/core/hooks/useWorldMapInteractions";
+import standardStyle from "~/lib/map-styles/standard.json";
 import { MapKeyboardControls } from "~/components/maps/core/MapKeyboardControls";
 import {
   applyRealmMapStyle,
@@ -220,5 +223,112 @@ describe("live /maps saved style palette, font, and graticule grid", () => {
     expect(paint.get("fill-background:fill-color")).toBe("#e8e5da");
     expect(paint.get("country-name-labels:text-color")).toBe("#2c2c2c");
     expect(layout.get("graticule-lines:visibility")).toBe("visible");
+  });
+});
+
+describe("the selected nation's highlight", () => {
+  type Layer = { id: string; type: string };
+  const FILL = "selected-country-fill";
+  const OUTLINE = "selected-country-outline";
+  const layers = [
+    {
+      type: "political",
+      visible: true,
+      data: {
+        type: "FeatureCollection",
+        features: [{ type: "Feature", geometry: null, properties: { _countryId: "urc" } }],
+      },
+    },
+  ] as unknown as MapLayerData[];
+
+  function fakeMap(initial: Layer[]) {
+    let stack: Layer[] = [...initial];
+    let selected: object | undefined;
+    const listeners = new Map<string, Set<() => void>>();
+    const canvas = document.createElement("canvas");
+    const put = (layer: Layer, before?: string) => {
+      const at = before === undefined ? -1 : stack.findIndex(({ id }) => id === before);
+      stack.splice(at < 0 ? stack.length : at, 0, layer);
+    };
+    const map = {
+      on: (type: string, fn: () => void) =>
+        listeners.set(type, (listeners.get(type) ?? new Set()).add(fn)),
+      off: (type: string, fn: () => void) => listeners.get(type)?.delete(fn),
+      getCanvas: () => canvas,
+      getCanvasContainer: () => canvas,
+      getSource: () => ({}),
+      getLayer: (id: string) => stack.find((layer) => layer.id === id),
+      getLayersOrder: () => stack.map(({ id }) => id),
+      addLayer: put,
+      moveLayer: (id: string, before?: string) => {
+        const layer = stack.find((l) => l.id === id)!;
+        stack = stack.filter((l) => l !== layer);
+        put(layer, before);
+      },
+      setPaintProperty: () => {},
+      removeFeatureState: () => (selected = undefined),
+      setFeatureState: (_feature: object, state: object) => (selected = state),
+    } as unknown as MapLibreMap;
+    return {
+      map,
+      add: put,
+      isSelected: () => selected,
+      place: (id: string) => stack.findIndex((layer) => layer.id === id),
+      all: () => stack,
+      reload: () => {
+        stack = [...initial];
+        selected = undefined;
+        listeners.get("style.load")?.forEach((fn) => fn());
+      },
+    };
+  }
+  const select = (map: MapLibreMap) =>
+    renderHook(
+      ({ shown }: { shown: MapLayerData[] }) =>
+        useWorldMapInteractions({
+          map,
+          isLoaded: true,
+          layers: shown,
+          selectedCountryId: "urc",
+          labelFeaturesRef: { current: null },
+          tooltipPopupRef: { current: null },
+        }),
+      { initialProps: { shown: layers } }
+    );
+  const expectReadable = ({ place, all }: ReturnType<typeof fakeMap>) => {
+    expect(place(FILL)).toBeGreaterThan(place("fill-political"));
+    for (const [at, { id, type }] of all().entries()) {
+      if (type === "symbol" || id.startsWith("overlay-")) expect(at).toBeGreaterThan(place(FILL));
+      if (type === "fill") expect(at).toBeLessThan(place(OUTLINE));
+    }
+  };
+
+  it("lies under provinces, cities and names, with its outline over every fill, also after a style reload", () => {
+    const fake = fakeMap(standardStyle.layers);
+    select(fake.map);
+    expectReadable(fake);
+    expect(fake.isSelected()).toEqual({ selected: true });
+
+    fake.reload();
+    expectReadable(fake);
+    expect(fake.isSelected()).toEqual({ selected: true });
+  });
+
+  it("is put in place when the map's own layers come after it", () => {
+    const fake = fakeMap([{ id: "ocean-labels", type: "symbol" }]);
+    const { rerender } = select(fake.map);
+    fake.add({ id: "fill-political", type: "fill" });
+    fake.add({ id: "overlay-subdivisions-fill", type: "fill" });
+    fake.add({ id: "country-name-labels", type: "symbol" });
+
+    rerender({ shown: [...layers] });
+    expect(fake.all().map(({ id }) => id)).toEqual([
+      "ocean-labels",
+      "fill-political",
+      FILL,
+      "overlay-subdivisions-fill",
+      "country-name-labels",
+      OUTLINE,
+    ]);
   });
 });

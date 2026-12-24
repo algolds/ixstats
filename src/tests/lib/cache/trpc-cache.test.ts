@@ -49,6 +49,21 @@ describe("createCacheMiddlewareFactory (memory tier)", () => {
     expect(next).toHaveBeenCalledTimes(2);
   });
 
+  it("never caches an answer that is missing a part that failed to load", async () => {
+    const mw = createCacheMiddlewareFactory({ ttlSeconds: 60, namespace: "t1" });
+    const answers = [{ cities: [], failedLoads: ["cities"] }, { cities: ["Urceopolis"] }];
+    const next = jest.fn(async () => ({ ok: true, data: answers.shift() }));
+    const opts = { ctx, path: "geoCore.getMapBundleDetail", type: "query" as const, input: {} };
+
+    await mw({ ...opts, next });
+    await expect(mw({ ...opts, next })).resolves.toMatchObject({
+      data: { cities: ["Urceopolis"] },
+    });
+    await mw({ ...opts, next });
+
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
   it("keys a query by the viewer's realm, so one realm's listing is never served to another", async () => {
     const mw = createCacheMiddlewareFactory({ ttlSeconds: 60, namespace: "t1" });
     const next = jest.fn(async () => ({ ok: true, data: 1 }));

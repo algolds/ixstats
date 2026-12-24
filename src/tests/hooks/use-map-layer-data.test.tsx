@@ -21,7 +21,9 @@ type LayerCall = Parameters<LayerHooks["useMapLayerData"]>[0];
 let mockVersion: Version;
 type Answer = { isError?: boolean; refetch?: () => void };
 let mockMarkers: Answer & { data?: { features: object; capitals: object; realmId: string } };
-let mockDetail: Answer & { data?: { cities: object; subdivisions: object } };
+let mockDetail: Answer & {
+  data?: { cities: object; subdivisions: object; failedLoads?: string[] };
+};
 let mockMarkersInput: unknown;
 let mockDetailInput: unknown;
 let mockDetailEnabled: boolean | undefined;
@@ -340,6 +342,21 @@ describe("the map's overlays", () => {
     mockDetail = { data: detail, isError: false, refetch: refetchDetail };
     rerender({ zoom: 2, needsDetail: true });
     expect(result.current.overlayLoad).toMatchObject({ loading: false, error: false });
+
+    // An answer without its cities is a failure too, and what did load is still drawn
+    refetchDetail.mockClear();
+    mockDetail = {
+      data: { ...detail, failedLoads: ["cities"] },
+      isError: false,
+      refetch: refetchDetail,
+    };
+    rerender({ zoom: 2, needsDetail: true });
+    expect(result.current.overlayLoad).toMatchObject({ loading: false, error: true });
+    expect(result.current.overlayFeatures?.subdivisions.features).toHaveLength(1);
+    result.current.overlayLoad.retry();
+    expect(refetchDetail).toHaveBeenCalledTimes(1);
+    mockDetail = { data: detail, isError: false, refetch: refetchDetail };
+    rerender({ zoom: 2, needsDetail: true });
 
     // A later version that fails leaves the kept features on show
     mockVersion = { realmId: "r_eurth", version: 4 };

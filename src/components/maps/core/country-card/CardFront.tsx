@@ -14,7 +14,7 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
 import { Skeleton } from "~/components/ui/skeleton";
-import { sentenceCase } from "~/lib/format/sentence-case";
+import { sentenceCaseFor } from "~/lib/format/sentence-case";
 import type { CardAction, CardNation, CardPage } from "~/lib/maps/country-card-state";
 import { knownPlace } from "~/lib/maps/known-place";
 import { stripHtml } from "~/lib/utils/sanitize-html";
@@ -58,7 +58,7 @@ function useSummaries(nation: { countryId: string; displayName: string }) {
   const rows: Record<RowPage, Summary> = {
     article: intro.isPending ? undefined : stripHtml(intro.data?.paragraphs[0] ?? "") || null,
     economy: fact(facts?.gdpPerCapita && `${formatCurrency(facts.gdpPerCapita)} per person`),
-    state: fact(facts?.governmentType && sentenceCase(facts.governmentType)),
+    state: fact(facts?.governmentType && sentenceCaseFor(facts.governmentType, displayName)),
     relations: sovereignty.isPending
       ? undefined
       : relationsSummary(

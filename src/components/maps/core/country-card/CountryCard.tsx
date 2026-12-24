@@ -9,6 +9,7 @@ import {
 } from "~/lib/maps/country-card-state";
 import { MAP_CARD_PEEK } from "~/lib/maps/map-card-layout";
 import { MapCardFrame } from "../MapCardFrame";
+import type { SheetControls } from "../SnapBottomSheet";
 import { CardFront, cardRowId } from "./CardFront";
 import { CardPageHeader } from "./CardPageHeader";
 import { CARD_PAGES, type CardPageProps } from "./pages";
@@ -54,6 +55,7 @@ export function CountryCard({
   onBack,
   onClose,
   onEditMap,
+  onFlyTo,
   ...forPages
 }: {
   card: CardState;
@@ -63,6 +65,11 @@ export function CountryCard({
   onEditMap?: () => void;
 } & Omit<CardPageProps, "nation" | "view" | "dispatch">) {
   const root = useCardArrival(card);
+  const sheet = useRef<SheetControls>(null);
+  const showPlace = (lng: number, lat: number) => {
+    sheet.current?.revealMap();
+    onFlyTo(lng, lat);
+  };
   const { view } = card;
   if (!view) return null;
 
@@ -96,14 +103,25 @@ export function CountryCard({
           onClose={onClose}
         />
         <div className="p-4 sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain">
-          <entry.Page nation={nation} view={view} dispatch={dispatch} {...forPages} />
+          <entry.Page
+            nation={nation}
+            view={view}
+            dispatch={dispatch}
+            onFlyTo={showPlace}
+            {...forPages}
+          />
         </div>
       </>
     );
   };
 
   return (
-    <MapCardFrame label={`${displayName} details`} onClose={onClose} peekHeight={MAP_CARD_PEEK}>
+    <MapCardFrame
+      controls={sheet}
+      label={`${displayName} details`}
+      onClose={onClose}
+      peekHeight={MAP_CARD_PEEK}
+    >
       {/* Keyed so nothing carries over from the last nation or page */}
       <div ref={root} key={viewKey(view)} className="flex min-h-0 flex-col">
         {content()}
