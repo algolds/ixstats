@@ -27,6 +27,7 @@ export interface MapInfoPanelsProps {
   mapRef: RefObject<IxWorldMapRef | null>;
   overlayFeatures?: MapOverlayFeatures;
   overlayLoad: OverlayLoad;
+  mappedIds: ReadonlySet<string>;
   countryPanelOpen: boolean;
   featurePanelOpen: boolean;
   userCountryId: string | null;
@@ -40,6 +41,7 @@ export function MapInfoPanels({
   mapRef,
   overlayFeatures,
   overlayLoad,
+  mappedIds,
   countryPanelOpen,
   featurePanelOpen,
   userCountryId,
@@ -77,6 +79,7 @@ export function MapInfoPanels({
           dispatch={state.dispatchCard}
           overlayFeatures={overlayFeatures}
           overlayLoad={overlayLoad}
+          mappedIds={mappedIds}
           onFlyTo={state.flyToPlace}
           onVisit={state.visitNation}
           onBack={state.goBack}

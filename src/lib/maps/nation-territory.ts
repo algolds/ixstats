@@ -10,8 +10,8 @@ export interface TerritoryPlace {
   isCapital: boolean;
 }
 
-/** A city's point, or every corner of a province's outline. */
-function pointsOf({ geometry }: Feature): Position[] {
+/** A city's point, or every corner of an outline. */
+export function pointsOf({ geometry }: Feature): Position[] {
   switch (geometry.type) {
     case "Point":
       return [geometry.coordinates];

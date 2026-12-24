@@ -253,6 +253,28 @@ describe("useMapState with the country card", () => {
     expect(close.flyTo).toHaveBeenLastCalledWith(41, 31, 6, freeAreaOffset(false));
   });
 
+  it("leaves the camera to Relations, which fits its own group, and flies anywhere else", () => {
+    const { result, flyTo } = setup();
+    act(() => result.current.handleCountryClick(urcea));
+    act(() => result.current.dispatchCard({ type: "openPage", page: "relations" }));
+    flyTo.mockClear();
+
+    act(() => result.current.visitNation(burgundie));
+    act(() => result.current.goBack());
+    act(() => result.current.flyToNation(50, 35));
+    expect(flyTo).not.toHaveBeenCalled();
+
+    // Territory with no record has no Relations page to fit
+    act(() => result.current.visitNation({ ...nation("Carnland", 30, 25), countryId: null }));
+    expect(flyTo).toHaveBeenLastCalledWith(30, 25, 4, freeAreaOffset(false));
+    act(() => result.current.goBack());
+    expect(flyTo).toHaveBeenCalledTimes(1);
+
+    // The open nation again: nothing new to fit, so it is centred as before
+    act(() => result.current.handleCountryClick(urcea));
+    expect(flyTo).toHaveBeenCalledTimes(2);
+  });
+
   it("never zooms out to a nation picked in search", () => {
     const { result, flyTo } = setup({ zoom: 6 });
     act(() =>

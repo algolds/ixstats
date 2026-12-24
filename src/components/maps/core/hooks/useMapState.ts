@@ -11,7 +11,13 @@ import type {
   OverlayVisibility,
 } from "../IxWorldMap";
 import type { ProjectionMode } from "~/lib/maps/map-config";
-import { cardReducer, EMPTY_CARD, territoryCountryId } from "~/lib/maps/country-card-state";
+import {
+  cardReducer,
+  EMPTY_CARD,
+  territoryCountryId,
+  visiblePage,
+  type CardView,
+} from "~/lib/maps/country-card-state";
 import { freeAreaOffset } from "~/lib/maps/map-card-layout";
 import { buildDefaultVisibility, applyOverlayToggle } from "~/lib/maps/overlay-registry";
 import { toggleUnderTerritory } from "~/lib/maps/territory-overlays";
@@ -205,6 +211,15 @@ export function useMapState({
     map.flyTo(lng, lat, zoom, showPopup ? freeAreaOffset(isPhone) : undefined);
   };
   const flyToNation = (lng: number, lat: number) => flyToAtLeast(NATION_ZOOM, lng, lat);
+  /** Goes to the nation just opened, unless Relations opens with it: that page moves the camera to its own group. */
+  const flyToOpened = (next: CardView | null, lng: number, lat: number) => {
+    const isNew = next?.nation.featureId !== selectedCountry?.featureId;
+    if (!(next && isNew && visiblePage(next) === "relations")) flyToNation(lng, lat);
+  };
+  /** For a nation the address names, which has a record and so keeps the open page. */
+  const flyToAddressed = (lng: number, lat: number) => {
+    if (card.view?.page !== "relations") flyToNation(lng, lat);
+  };
   /** A province or city chosen in the card: one step closer than its nation. */
   const flyToPlace = (lng: number, lat: number) => flyToAtLeast(NATION_ZOOM + 1, lng, lat);
 
@@ -216,7 +231,8 @@ export function useMapState({
     setGeographyFilter(null);
     dispatchCard({ type, nation });
     onCountrySelect?.(nation);
-    flyToNation(centre.centroidLng, centre.centroidLat);
+    const next = cardReducer(card, { type, nation }).view;
+    flyToOpened(next, centre.centroidLng, centre.centroidLat);
   };
   /** From outside the card (map, search, "go to my nation"): Back starts over. */
   const selectNation = (target: NationTarget) => openNation("select", target);
@@ -238,11 +254,12 @@ export function useMapState({
   };
 
   const goBack = () => {
-    const nation = cardReducer(card, { type: "back" }).view?.nation ?? null;
+    const previous = cardReducer(card, { type: "back" }).view;
+    const nation = previous?.nation ?? null;
     dispatchCard({ type: "back" });
     if (nation?.featureId === selectedCountry?.featureId) return;
     onCountrySelect?.(nation);
-    if (nation) flyToNation(nation.centroidLng, nation.centroidLat);
+    if (nation) flyToOpened(previous, nation.centroidLng, nation.centroidLat);
   };
 
   // A city, place or route covers the open card; closing its panel shows the card again
@@ -394,7 +411,7 @@ export function useMapState({
     selectNation,
     visitNation,
     goBack,
-    flyToNation,
+    flyToNation: flyToAddressed,
     flyToPlace,
     selectedCountry,
     setSelectedCountry,
