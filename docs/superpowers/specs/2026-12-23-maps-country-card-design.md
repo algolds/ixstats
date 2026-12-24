@@ -179,7 +179,8 @@ Replace both with one server function that:
 
 Trialled on the local database: Urcea gives Burgundie 1,863 km, Carnland 1,280, Rhotia 1,235, Avonia 1,158 and Lapody 78.
 Measured from the other side, Burgundie gives Urcea 1,859 km. Oyashima, which crosses 180°, gives only Metzetta (1,244 km)
-and Thervala (985 km). Each took under 100 ms. Keep the `&&` index test that `spatial-index-prefilter.test.ts` requires.
+and Thervala (985 km). Each of these three took under 100 ms; the slowest nation timed, Caphiria, took 156 ms. Keep the
+`&&` index test that `spatial-index-prefilter.test.ts` requires.
 
 **Coastline** is the perimeter minus shared borders, so it corrects itself once borders are right.
 
@@ -234,4 +235,8 @@ These lie outside this card and need their own decision:
   modifiers that the Land page shows are 4% and 6% too high. No economy code reads them, so trade and costs in the game
   don't change. The new island rule doesn't change what that job stores.
 - National issues (`src/lib/national-issues/neighbors.ts`) and the stored adjacency list (`src/lib/maps/adjacency.ts`)
-  use the same overlap test as `getNeighbors`, so they can name neighbours across the 180° line.
+  use the overlap test `getNeighbors` had before, so they can name neighbours across the 180° line.
+- Some enclosed nations show a coastline. Coastline is the perimeter less the borders within 0.01°, so wider gaps
+  between outlines count as coast. In the local clone: Volonia about 370 km, Chakailan 94, Netansett 37 and Telokona 9.
+- Eileada borders itself in the local clone: the map has two active features with its outline, and only one is linked to
+  the nation. Removing the spare feature fixes it. Production wasn't checked.
