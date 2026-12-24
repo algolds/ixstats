@@ -75,10 +75,6 @@ interface WorldCells {
   temp: Float32Array;
   /** Precipitation in mm/year (float precision) */
   prec: Float32Array;
-  /** Prevailing wind direction in radians (0 = East, π/2 = North) */
-  windDir: Float32Array;
-  /** Relative wind strength (0-1, reduced behind mountains) */
-  windSpeed: Float32Array;
   /** Ocean current temperature influence in °C (positive = warming) */
   oceanCurrentInfluence: Float32Array;
   /** Trewartha biome ID (0-11) */
@@ -386,8 +382,6 @@ export function createEmptyWorldGraph(n: number, geometry?: MeshGeometry): World
     // Climate
     temp: new Float32Array(n),
     prec: new Float32Array(n),
-    windDir: new Float32Array(n),
-    windSpeed: new Float32Array(n).fill(1),
     oceanCurrentInfluence: new Float32Array(n),
     biome: new Uint8Array(n),
     aridity: new Float32Array(n),

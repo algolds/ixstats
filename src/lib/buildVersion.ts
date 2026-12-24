@@ -46,7 +46,7 @@ export const INTERNAL_VERSIONS = {
   engines: {
     mycountry: 4, // nation-scoped deterministic sim; v4: grounded (real-data) issue generator + intent↔issues resistance rhythm
     concord: 2, // living-world sim (time, diplomacy, crises, NPCs)
-    atlas: 5, // spatial foundation (worldgen, geo, maps) — powers IxWorld; v5: Copy-on-Write polygon snapping, TS 7.0 nominal types, zero-leak WebGL lifecycle, and Great-Circle distance primitives
+    atlas: 6, // spatial foundation (worldgen, geo, maps) — powers IxWorld; v6: twelve months of temperature and rain from winds and rain belts that move with the sun, so a seed makes a different climate than under v5; v5: Copy-on-Write polygon snapping, TS 7.0 nominal types, zero-leak WebGL lifecycle, and Great-Circle distance primitives
   },
 
   // UI / feature systems — independent, user-facing.

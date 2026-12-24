@@ -1,5 +1,5 @@
 /**
- * The climate stage scored against the real Earth: Earth's land and heights go in, twelve months come out of every
+ * The monthly climate scored against the real Earth: Earth's land and heights go in, twelve months come out of every
  * land cell, and the Köppen code they make is compared with the observed map by main group (A tropical, B dry,
  * C temperate, D continental, E polar), by two-letter class, by region and by strip of longitude.
  *
@@ -13,13 +13,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { classifyMonths } from "~/lib/worldgen/climate-rules";
-import { DEFAULT_PARAMS } from "~/lib/worldgen/v2/config";
+import { monthsAt, traceClimate } from "~/lib/worldgen/v2/climate-months";
+import { DEFAULT_PARAMS, TREWARTHA_BIOMES } from "~/lib/worldgen/v2/config";
 import { computeCoastalDistance } from "~/lib/worldgen/v2/helpers/flood-fill";
-import {
-  computeHydroClimate,
-  seasonalAmplitude,
-  traceUpwind,
-} from "~/lib/worldgen/v2/hydro-climate";
+import { computeHydroClimate } from "~/lib/worldgen/v2/hydro-climate";
 import { cellAreaKm2, cellLat, cellLng, createMesh } from "~/lib/worldgen/v2/mesh";
 import type { WorldGraph } from "~/lib/worldgen/v2/types";
 
@@ -74,7 +71,7 @@ function gridIndex(graph: WorldGraph, cell: number): number {
   return y * WIDTH + x;
 }
 
-/** The mesh with the Earth's land and heights, through the climate stage. */
+/** The mesh with the Earth's land and heights, as the climate stage gets them. */
 function earthGraph(): WorldGraph {
   const graph = createMesh(42, DEFAULT_PARAMS.cellCount, DEFAULT_PARAMS.lloydIterations);
   const { cells } = graph;
@@ -84,11 +81,13 @@ function earthGraph(): WorldGraph {
     cells.h[i] = height > 0 ? (height - 1) * METRES_PER_STEP : -3000;
   }
   computeCoastalDistance(graph);
-  computeHydroClimate(graph, { ...DEFAULT_PARAMS, hasRivers: false, hasLakes: false });
   return graph;
 }
 
 const graph = earthGraph();
+const inputs = traceClimate(graph);
+const modelMonths: MonthsOf = (cell, temps, rains) =>
+  monthsAt(graph, inputs, DEFAULT_PARAMS, cell, temps, rains);
 
 /** The land cells that have an observed code. */
 const scored = Array.from({ length: graph.cells.n }, (_, cell) => ({
@@ -143,59 +142,67 @@ function scoreEarth(monthsOf: MonthsOf): EarthScore {
   };
 }
 
-const { landKm } = traceUpwind(graph);
-
-/** The yearly mean and seasonal swing as a cosine year peaking in July (January in the south), rain spread evenly. */
-const todaysMonths: MonthsOf = (cell, temps, rains) => {
-  const lat = cellLat(graph, cell);
-  const swing = seasonalAmplitude(Math.abs(lat), landKm[cell]!) * (lat < 0 ? -1 : 1);
-  for (let month = 0; month < 12; month++) {
-    temps[month] = graph.cells.temp[cell]! + swing * Math.cos((2 * Math.PI * (month - 6)) / 12);
-    rains[month] = graph.cells.prec[cell]! / 12;
-  }
+/** The least each region may score, in percent. A mark is never lowered. */
+const MARKS: Record<string, number> = {
+  Arabia: 60,
+  Gobi: 45,
+  "Eastern US": 40,
+  "East China": 40,
+  India: 41,
+  "Western US": 27,
+  "Central Asia": 32,
+  Patagonia: 50,
+  "North-west Europe": 44,
+  Siberia: 94,
+  Sahara: 78,
+  Australia: 74,
+  Amazon: 97,
 };
 
-/** Today's model, in percent. */
-const TODAY = {
-  group: 67.9,
-  twoLetter: 40.0,
-  strips: [69.3, 66.3],
-  regions: {
-    Arabia: 24,
-    Gobi: 29,
-    "Eastern US": 14,
-    "East China": 25,
-    India: 41,
-    "Western US": 30,
-    "Central Asia": 35,
-    Patagonia: 53,
-    "North-west Europe": 47,
-    Siberia: 97,
-    Sahara: 81,
-    Australia: 77,
-    Amazon: 100,
-  },
-};
+describe("the monthly climate on the real Earth", () => {
+  const score = scoreEarth(modelMonths);
 
-const figures = (
-  score: Omit<EarthScore, "continentalAsPolar" | "strips"> & { strips: number[] }
-) => ({
-  "main group": score.group,
-  "two-letter class": score.twoLetter,
-  "first strips": score.strips[0]!,
-  "other strips": score.strips[1]!,
-  ...score.regions,
-});
+  it("puts 70% of the land in the observed main group and 50% in the two-letter class", () => {
+    expect(score.group).toBeGreaterThanOrEqual(0.7);
+    expect(score.twoLetter).toBeGreaterThanOrEqual(0.5);
+  });
 
-describe("the climate stage on the real Earth", () => {
-  const score = scoreEarth(todaysMonths);
-  const measured: Record<string, number> = figures(score);
+  // What the yearly model before this one scored on each set
+  it("does no worse on either set of strips than the model it replaced", () => {
+    const [first, others] = score.strips;
+    expect(first).toBeGreaterThanOrEqual(0.693);
+    expect(others).toBeGreaterThanOrEqual(0.663);
+  });
 
-  it.each(Object.entries(figures(TODAY)))("%s: %d%% right", (name, percent) => {
-    expect(measured[name]! * 100).toBeCloseTo(percent, 0);
+  it.each(Object.entries(MARKS))("%s: at least %d%% in the observed main group", (name, mark) => {
+    expect(score.regions[name]).toBeGreaterThanOrEqual(mark / 100);
   });
 
   it("gives continental land a summer warm enough for trees: under 4% of the land reads polar instead", () => {
     expect(score.continentalAsPolar).toBeLessThan(0.04);
+  });
+
+  it("is what the climate stage stores: the months' mean, their sum and their type, though filling raises the land", () => {
+    const { cells } = graph;
+    computeHydroClimate(graph, { ...DEFAULT_PARAMS, hasRivers: false, hasLakes: false });
+    expect(
+      inputs.heights.some((height, cell) => cells.isLand[cell] && cells.h[cell]! > height)
+    ).toBe(true);
+    const temps = new Float64Array(12);
+    const rains = new Float64Array(12);
+    const wrong: number[] = [];
+    for (let cell = 0; cell < cells.n; cell++) {
+      modelMonths(cell, temps, rains);
+      const mean = temps.reduce((sum, temp) => sum + temp, 0) / 12;
+      const rain = rains.reduce((sum, month) => sum + month, 0);
+      const stored =
+        Math.abs(cells.temp[cell]! - mean) < 1e-3 && Math.abs(cells.prec[cell]! - rain) < 1e-2;
+      // Ice sheets and highland are decided by the yearly mean and the height
+      const decided = !cells.isLand[cell] || mean < -14 || cells.h[cell]! >= 2300;
+      const code = classifyMonths("trewartha", temps, rains, cellLat(graph, cell) < 0);
+      const typed = decided || TREWARTHA_BIOMES[cells.biome[cell]!]!.code === code;
+      if (!stored || !typed) wrong.push(cell);
+    }
+    expect(wrong).toEqual([]);
   });
 });

@@ -254,9 +254,6 @@ const STAGES: Array<[string, (w: GeneratedWorld) => void, earthlikeOnly?: boolea
           (i) => cells.prec[i]! > 0 && cells.aridity[i]! >= 0 && cells.aridity[i]! <= 1
         )
       ).toBe(true);
-      expect(
-        range(cells.n).every((i) => cells.windDir[i]! >= 0 && cells.windDir[i]! <= 2 * Math.PI)
-      ).toBe(true);
       const land = range(cells.n).filter((i) => cells.isLand[i]);
       expect(new Set(land.map((i) => cells.biome[i])).size).toBeGreaterThan(3);
       expect(land.filter((i) => Math.abs(lat(w, i)) > 60).every((i) => cells.biome[i]! > 1)).toBe(
