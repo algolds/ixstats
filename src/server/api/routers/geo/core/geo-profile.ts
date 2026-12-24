@@ -197,7 +197,7 @@ export const geoProfileProcedures = {
           loadHydrography(ctx.db, input.countryId),
           loadNeighbours(ctx.db, input.countryId),
           loadSuperlatives(ctx.db, input.countryId),
-          // The modifiers the game applies: the stored row, not this fresh calculation
+          // The stored modifiers, for display only: no economy code reads them
           ctx.db.countryGeoProfile.findUnique({
             where: { countryId: input.countryId },
             select: { gdpModifier: true, tradeModifier: true, infraCostModifier: true },

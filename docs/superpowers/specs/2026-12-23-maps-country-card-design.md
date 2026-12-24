@@ -1,7 +1,6 @@
 # Maps country card, round 1
 
-Status: direction and build approach approved by the owner on 2026-12-23, who then asked for the implementation plan.
-Revised the same day after a builder review. No code is written.
+Status: built, pending the owner's review. Direction and build approach were approved by the owner on 2026-12-23.
 
 Mockups: https://claude.ai/artifact/LgvhuM5NvUoqgmj2FR6gMA (private to the owner; boards "C"). Where a mockup and this
 document differ, this document wins. In particular, Urcea has 5 land neighbours, not the 4 drawn.
@@ -107,8 +106,8 @@ A row replaces the card body with its page. The header shrinks to Back, small fl
 
 **Land.** The continent and region chips move here from Overview. Choosing one still filters the map, and the existing
 pill at the bottom of the map clears it **[call]**. This is the one map change that outlives its page, because the viewer
-asked for it by name. Geographic modifiers show the stored values, the ones the game applies, not a fresh calculation
-that could differ **[call]**.
+asked for it by name. Geographic modifiers show the stored values, not a fresh calculation that could
+differ. They are for display only: no economy code reads them **[call]**.
 
 Page data loads when the page opens, not when the nation is clicked. The hover prefetch stays limited to what the front
 page needs.
@@ -179,8 +178,8 @@ Replace both with one server function that:
 - returns feature id, nation id (or null), name, slug, flag, centroid and length.
 
 Trialled on the local database: Urcea gives Burgundie 1,863 km, Carnland 1,280, Rhotia 1,235, Avonia 1,158 and Lapody 78.
-Measured from the other side, Burgundie gives Urcea 1,859 km. Oyashima, which crosses 180°, gives only Metzetta and
-Thervala. Each took under 100 ms. Keep the `&&` index test that `spatial-index-prefilter.test.ts` requires.
+Measured from the other side, Burgundie gives Urcea 1,859 km. Oyashima, which crosses 180°, gives only Metzetta (1,244 km)
+and Thervala (985 km). Each took under 100 ms. Keep the `&&` index test that `spatial-index-prefilter.test.ts` requires.
 
 **Coastline** is the perimeter minus shared borders, so it corrects itself once borders are right.
 
@@ -228,10 +227,11 @@ whether highlights use feature state or a filtered layer.
 
 ## Found, not fixed here
 
-These touch gameplay and need their own decision:
+These lie outside this card and need their own decision:
 
 - The background job that stores each nation's geography (`profile-job.ts`) always passes 0 neighbours. Any nation with a
-  coast is therefore stored as an island, which adds 4% to trade and 6% to infrastructure costs. The new island rule
-  doesn't change what that job stores.
+  coast is therefore stored as an island. For one with land neighbours, the stored trade and infrastructure cost
+  modifiers that the Land page shows are 4% and 6% too high. No economy code reads them, so trade and costs in the game
+  don't change. The new island rule doesn't change what that job stores.
 - National issues (`src/lib/national-issues/neighbors.ts`) and the stored adjacency list (`src/lib/maps/adjacency.ts`)
   use the same overlap test as `getNeighbors`, so they can name neighbours across the 180° line.

@@ -511,6 +511,17 @@ The same script measures the world generator in two fresh child processes (`scri
 
 The output limit is 200 ms, not the spec's 150: the export alone measures 100 to 150 ms on a cold process. The per-stage lines replaced the old "slider change" line. Printed as `INFO` lines, with no limit: the worker's runner (`createWorldRunner`, called directly) end to end per message. First message 1,153 ms (`generateWorld` 948, layer stringify 17, relief preview 61, stats 0.6, buffer copies 1.5, and the remainder the cold start of the code after the generator); slider message 199 ms (median over one change reaching each stage after the mesh) and reroll message 694 ms (median of 5), of which the runner's own work after `generateWorld` is about 75 ms. Not seen: the structured clone of the posted result, the main thread's blob URLs and draft sources, and the browser's engine (the worker runs on V8, Bun on JavaScriptCore; in Node 20 the first generation took about 0.97 s). Running only these lines: the benchmark needs the database for the rest, so the whole of `bun run perf:atlas` runs. Timings move with the box's load: the cold first generation has the least headroom against its limit.
 
+## Country Card
+
+Picking a nation on `/maps` opens a floating card at the top right; on phones it is a bottom sheet.
+
+- **State.** One pure reducer, `cardReducer` (`src/lib/maps/country-card-state.ts`): the nation, the page, the relations group and the steps back. `useMapState` holds it and moves the camera. The browser's address records the nation, not the page.
+- **Frame.** `MapCardFrame` serves the country, city or place, route and pin panels: a Lens card on desktop, `SnapBottomSheet` on phones. Its width, inset and phone peek height, and the camera offsets that keep a nation clear of it, are in `src/lib/maps/map-card-layout.ts`.
+- **Pages.** `src/components/maps/core/country-card/`: `CountryCard` switches between `CardFront` and the pages registered in `pages.ts` (Article, Economy, State, Relations, Land). The front page reuses `PosterHeader` and `VitalityStrip` from the country actions sheet. Territory with no nation record gets `ShortCard`. A page loads its data when it opens.
+- **State on the map.** While the State page is open, `withTerritory` (`src/lib/maps/territory-overlays.ts`) shows that nation's provinces and cities over the viewer's own layer choice, which returns when the page closes. If the viewer turns either layer off, their choice wins.
+- **Relations on the map.** `useRelationRows` is the one source for the page's list and the map. `src/lib/maps/relation-groups.ts` holds the rows and colours (public alliances only), `useRelationHighlights` draws the layers `relation-fill` and `relation-outline` and removes them when the page closes, and `useRelationFit` fits each nation and group in view once.
+- **Land borders.** `loadLandBorders` (`src/server/modules/maps/land-borders.ts`) is the only border query of the card: `geoCore.getNeighbors` and `geoCore.getCountryGeoProfile` both use it. It compares unwrapped outlines within 0.01° and includes territory with no nation record. Coastline is the perimeter less those borders, and an island is a nation with a coast and no land neighbours.
+
 ## Map Layers & Stacking Order
 
 MapLibre GL JS renders vector GeoJSON layers. Hydrological layers strictly render **above** political boundaries for correct cartographic presentation:
