@@ -30,6 +30,7 @@ export const MAP_TRPC_KEYS: string[] = [
   "geoCore.getCountryGeometry",
   "geoCore.getCountryGeoProfile",
   "geoCore.getCountryLinkage",
+  "geoCore.getNeighbors",
   "geoCore.listCountries",
   "countryGeo.getCountryGeoBundle",
   "geoEditor.validateLinkage",

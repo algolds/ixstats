@@ -357,6 +357,25 @@ describe("Land", () => {
     expect(fishery.queryByRole("meter", { name: "Quality" })).not.toBeInTheDocument();
   });
 
+  it("says Not set for rain, and for the risks that follow climate, where climate data is missing", () => {
+    mockAnswers.profile = {
+      ...PROFILE,
+      climate: { ...PROFILE.climate, estAnnualPrecipMm: 0 },
+      crisisRisk: { ...PROFILE.crisisRisk, hurricane: 0.7, famine: 0.7 },
+    };
+    open("land");
+
+    expect(fact("Rain a year")).toHaveTextContent("Not set");
+    const risks = within(screen.getByRole("heading", { name: "Risks" }).closest("section")!);
+    expect(risks.getAllByRole("definition").map((dd) => dd.textContent)).toEqual([
+      "Low",
+      "Not set",
+      "Not set",
+    ]);
+    // Terrain alone decides it
+    expect(fact("Earthquake")).toHaveTextContent("Low");
+  });
+
   it("shows its own error, and Economy still works", () => {
     mockAnswers.profile = { error: { message: "Country has no usable map outline." } };
     const { rerender } = open("land");

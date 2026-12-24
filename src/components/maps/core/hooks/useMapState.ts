@@ -39,6 +39,7 @@ interface UseMapStateProps {
   pinPosition: any;
   dropPin: (lng: number, lat: number, layerDataMap: any) => void;
   clearPin: () => void;
+  deactivatePinTool: () => void;
 }
 
 const DEFAULT_COUNTRY_FILL = "#e8e5da";
@@ -129,6 +130,7 @@ export function useMapState({
   pinPosition,
   dropPin,
   clearPin,
+  deactivatePinTool,
 }: UseMapStateProps) {
   const notify = useNotify();
   const utils = api.useUtils();
@@ -344,6 +346,9 @@ export function useMapState({
       clearPin();
     } else if (selectedRouteId) {
       setSelectedRouteId(null);
+    } else if (isPinToolActive) {
+      // The tool hides the card and the feature panel, so they stay as they are
+      deactivatePinTool();
     } else if (selectedFeature) {
       setSelectedFeature(null);
     } else {

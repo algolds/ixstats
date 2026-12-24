@@ -16,8 +16,9 @@ const isOneOf = (property: string, ids: string[]): ExpressionSpecification => [
 ];
 
 /** Under the selected nation's own highlight, which lies under the provinces, cities and names. */
-function addHighlight(map: MapLibreMap, { countryIds, featureIds, color }: RelationHighlight) {
+function addHighlight(map: MapLibreMap, highlight: string) {
   if (!map.getSource(SOURCE) || map.getLayer(FILL)) return;
+  const { countryIds, featureIds, color } = JSON.parse(highlight) as RelationHighlight;
   placeSelectionLayers(map);
   const filter: ExpressionSpecification = [
     "any",
@@ -46,7 +47,8 @@ export function useRelationHighlights({
 }: {
   map: MapLibreMap | null;
   isLoaded: boolean;
-  highlight: RelationHighlight | null;
+  /** A `RelationHighlight` as JSON: the same nations are the same value, however often the map's parent renders. */
+  highlight: string | null;
 }) {
   useEffect(() => {
     if (!map || !isLoaded || !highlight) return;

@@ -75,7 +75,11 @@ describe("useRelationHighlights", () => {
   const show = (map: MapLibreMap) =>
     renderHook(
       ({ highlight }: { highlight: RelationHighlight | null }) =>
-        useRelationHighlights({ map, isLoaded: true, highlight }),
+        useRelationHighlights({
+          map,
+          isLoaded: true,
+          highlight: highlight && JSON.stringify(highlight),
+        }),
       { initialProps: { highlight: BORDERS as RelationHighlight | null } }
     );
 
@@ -108,6 +112,23 @@ describe("useRelationHighlights", () => {
       expect(JSON.stringify(layer.filter)).toContain('["c-bur"]');
       expect(JSON.stringify(layer.filter)).toContain('["f-carn"]');
       expect(JSON.stringify(layer.paint)).toContain("#1d6fe0");
+    }
+  });
+
+  it("leaves the layers alone while the group is the same, and follows a change", () => {
+    const fake = fakeMap();
+    const removeLayer = jest.spyOn(fake.map, "removeLayer");
+    const { rerender } = show(fake.map);
+    const [fill] = fake.relation();
+    rerender({ highlight: { ...BORDERS, countryIds: ["c-bur"], featureIds: ["f-carn"] } });
+    expect(removeLayer).not.toHaveBeenCalled();
+    expect(fake.relation()[0]).toBe(fill);
+
+    rerender({ highlight: { ...BORDERS, countryIds: ["c-lap"] } });
+    expect(fake.relation()).toHaveLength(2);
+    for (const { filter } of fake.relation()) {
+      expect(JSON.stringify(filter)).toContain('["c-lap"]');
+      expect(JSON.stringify(filter)).not.toContain("c-bur");
     }
   });
 

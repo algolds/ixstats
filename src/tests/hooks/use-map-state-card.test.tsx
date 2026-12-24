@@ -32,6 +32,8 @@ const city: SelectedFeature = {
 };
 
 function setup({ zoom = 2, showPopup = true } = {}) {
+  const clearPin = jest.fn();
+  const deactivatePinTool = jest.fn();
   const flyTo = jest.fn();
   const onCountrySelect = jest.fn();
   const mapRef = {
@@ -45,7 +47,7 @@ function setup({ zoom = 2, showPopup = true } = {}) {
     properties: { _id: "f-Lapody", _displayName: "Lapody", _centroidLng: 20, _centroidLat: 10 },
   };
   const { result, rerender } = renderHook(
-    ({ realm }: { realm: string }) =>
+    ({ realm, pinTool, pin }: { realm: string; pinTool?: boolean; pin?: object }) =>
       useMapState({
         realm,
         userCountryId: null,
@@ -53,14 +55,15 @@ function setup({ zoom = 2, showPopup = true } = {}) {
         onCountrySelect,
         mapRef,
         getMapLayers: () => [{ type: "political", data: { features: [lapody] } }],
-        isPinToolActive: false,
-        pinPosition: null,
+        isPinToolActive: pinTool ?? false,
+        pinPosition: pin ?? null,
         dropPin: jest.fn(),
-        clearPin: jest.fn(),
+        clearPin,
+        deactivatePinTool,
       }),
-    { initialProps: { realm: "ixnay" } }
+    { initialProps: { realm: "ixnay" } as { realm: string; pinTool?: boolean; pin?: object } }
   );
-  return { result, rerender, flyTo, onCountrySelect };
+  return { result, rerender, flyTo, onCountrySelect, clearPin, deactivatePinTool };
 }
 type State = ReturnType<typeof setup>["result"]["current"];
 
@@ -175,6 +178,20 @@ describe("useMapState with the country card", () => {
     expect(result.current.selectedCountry).toBeNull();
     expect(onCountrySelect).toHaveBeenLastCalledWith(null);
     expect(flyTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes up the pin, then turns the pin tool off on Escape, leaving the hidden card alone", () => {
+    const { result, rerender, clearPin, deactivatePinTool } = setup();
+    openState(result);
+    rerender({ realm: "ixnay", pinTool: true, pin: { lng: 1, lat: 2 } });
+    act(() => result.current.handleEscapePress());
+    expect(clearPin).toHaveBeenCalledTimes(1);
+    expect(deactivatePinTool).not.toHaveBeenCalled();
+
+    rerender({ realm: "ixnay", pinTool: true });
+    act(() => result.current.handleEscapePress());
+    expect(deactivatePinTool).toHaveBeenCalledTimes(1);
+    expect(at(result.current)).toEqual(["Urcea", "state"]);
   });
 
   it("clears the card when the realm changes", () => {

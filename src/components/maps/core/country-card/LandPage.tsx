@@ -64,11 +64,21 @@ function coastline({ coastlineKm, isIsland }: Profile["derived"]) {
   };
 }
 
-const mainRisks = ({ crisisRisk }: Profile) =>
-  (Object.keys(RISK_LABELS) as (keyof typeof RISK_LABELS)[])
-    .sort((a, b) => crisisRisk[b] - crisisRisk[a])
+/** Every climate zone has rain, so an estimate of 0 means the nation's climate data is missing. */
+const hasClimate = ({ climate }: Profile) => climate.estAnnualPrecipMm > 0;
+
+/** The highest risks. Without climate data only the earthquake risk, which follows terrain, is known; it comes first. */
+function mainRisks(profile: Profile) {
+  const { crisisRisk } = profile;
+  const isKnown = (risk: keyof typeof RISK_LABELS) => hasClimate(profile) || risk === "earthquake";
+  return (Object.keys(RISK_LABELS) as (keyof typeof RISK_LABELS)[])
+    .sort((a, b) => Number(isKnown(b)) - Number(isKnown(a)) || crisisRisk[b] - crisisRisk[a])
     .slice(0, RISKS_SHOWN)
-    .map((risk) => ({ label: RISK_LABELS[risk], value: riskLevel(crisisRisk[risk]) }));
+    .map((risk) => ({
+      label: RISK_LABELS[risk],
+      value: isKnown(risk) ? riskLevel(crisisRisk[risk]) : null,
+    }));
+}
 
 function LandProfile({ profile }: { profile: Profile }) {
   const { area, climate, elevation, hydro, derived, applied } = profile;
@@ -87,7 +97,10 @@ function LandProfile({ profile }: { profile: Profile }) {
         <Facts
           rows={[
             { label: "Mean temperature", value: `${climate.estMeanTempC}°C` },
-            { label: "Rain a year", value: `${whole(climate.estAnnualPrecipMm)} mm` },
+            {
+              label: "Rain a year",
+              value: hasClimate(profile) ? `${whole(climate.estAnnualPrecipMm)} mm` : null,
+            },
           ]}
         />
       </CardSection>
@@ -153,7 +166,7 @@ function ResourceList({ resources }: { resources: Resource[] }) {
   );
 }
 
-/** The Land page: where the nation lies, its shape, climate and heights, and what they do in the game. */
+/** The Land page: where the nation lies, its shape, climate, heights and risks, the stored modifiers and its resources. */
 export function LandPage({ nation: { countryId }, onGeographyFilter }: CardPageProps) {
   const summary = api.countries.getMapSummary.useQuery({ countryId }, RECENT);
   const profile = api.geoCore.getCountryGeoProfile.useQuery({ countryId }, RECENT);

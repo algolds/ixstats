@@ -26,7 +26,7 @@ import { OVERLAY_LIST } from "~/lib/maps/overlay-registry";
 import { forgetLoadedLayers, useWorldMapLayers } from "./hooks/useWorldMapLayers";
 import { useWorldMapInteractions } from "./hooks/useWorldMapInteractions";
 import { useWorldMapOverlayFeatures } from "./hooks/useWorldMapOverlayFeatures";
-import { useRelationHighlights, type RelationHighlight } from "./hooks/useRelationHighlights";
+import { useRelationHighlights } from "./hooks/useRelationHighlights";
 import { useWorldMapDataOverlays } from "./hooks/useWorldMapDataOverlays";
 import { useRealmMapLayers } from "./hooks/useRealmMapLayers";
 import { useRealmTerrain } from "./hooks/useRealmTerrain";
@@ -125,8 +125,8 @@ interface IxWorldMapProps {
   overlayVisibility?: OverlayVisibility;
   /** Subdivisions and cities show only this nation's features. */
   territoryFocusId?: string | null;
-  /** The nations of the card's open Relations group. */
-  relationHighlight?: RelationHighlight | null;
+  /** The nations of the card's open Relations group: a `RelationHighlight` as JSON, so memo sees equal ones as equal. */
+  relationHighlight?: string | null;
   onCountryClick?: (country: SelectedCountry | null) => void;
   onCountryHover?: (country: HoveredCountry | null) => void;
   onMapClick?: (lng: number, lat: number) => void;

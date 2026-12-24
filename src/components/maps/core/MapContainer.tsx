@@ -55,6 +55,7 @@ import { MapStatusPills } from "./components/MapStatusPills";
 import { resolveMapInspectorContext } from "./components/resolve-map-inspector";
 import { MapEditors, MapOverlays, MapToolbars } from "./components/MapContainerChrome";
 import { useRelationFit } from "./hooks/useRelationFit";
+import type { RelationHighlight } from "./hooks/useRelationHighlights";
 import { useRelationRows } from "./hooks/useRelationRows";
 import { useHistoricalMapLayers } from "./hooks/useHistoricalMapLayers";
 import { isIxnayView } from "~/lib/realms/realm-ids";
@@ -220,6 +221,7 @@ export function MapContainer({
     pinPosition: pin.pinPosition,
     dropPin: pin.dropPin,
     clearPin: pin.clearPin,
+    deactivatePinTool: pin.deactivatePinTool,
   });
   const { selectedCountry, setMapEngineReady, setProjectionMode, isEditing } = state;
 
@@ -373,7 +375,10 @@ export function MapContainer({
   });
   const relationHighlight =
     cardView && !anyEditing && relations.sections.length > 0
-      ? { ...relations.targets, color: RELATION_COLORS[cardView.group] }
+      ? JSON.stringify({
+          ...relations.targets,
+          color: RELATION_COLORS[cardView.group],
+        } satisfies RelationHighlight)
       : null;
 
   const handleWorldEditorUiChange = (next: {
