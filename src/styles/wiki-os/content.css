@@ -33,12 +33,13 @@
     isolation: isolate;
   }
 
-  /* The paint containment clips whatever passes the box's edge, so on a phone a table wider than the box scrolls
-     sideways inside its own box instead of being cut off. Only there, and only outer tables: a block table sizes its
+  /* On a phone a table wider than the article scrolls sideways inside its own box. Otherwise it widens the whole page,
+     or, in a sister page's box, is cut off at the edge. The two article classes together outrank the
+     `overflow: hidden` of sortable wikitables. Only on phones, and only outer tables: a block table sizes its
      cells to their content, which on a wide screen would shrink full-width tables, navboxes and centred tables.
      Infoboxes (the page's own, or the reader's .wikios-infobox) and notice boxes keep their layout. */
   @media (width < 48rem) {
-    .wikios-sister-article
+    :is(.wikios-article-body.wikios-article-content, .wikios-sister-article)
       table:not(.infobox, .wikios-infobox table, .ambox, .navbox, table table) {
       display: block;
       max-width: 100%;

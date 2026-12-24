@@ -35,6 +35,7 @@ capability integer. Each release entry below lists which components advanced and
 - **Maps:** the map draws fewer pixels on a phone, loads fewer relief tiles for the globe and leaves the editor's geometry code out. A country's small map is drawn once, when you reach it.
 - **Every page:** lighter fonts and less code up front, and the glass keeps its blur on touch screens without the costly bend. Charts load when you open one, and the validation library is about a quarter of its size.
 - **Wiki articles:** on a phone, a nation's map is a still picture until you tap it, so an article loads about half the code. On a computer, the map under the infobox shows again; it had been squeezed to no width.
+- **Wide wiki tables:** on a phone, a wide table scrolls sideways in place instead of stretching the whole page.
 
 ### Sidebar
 

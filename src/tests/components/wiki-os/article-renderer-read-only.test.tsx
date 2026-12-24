@@ -179,9 +179,10 @@ describe("ArticleRenderer for another wiki's page is read-only (ruling E-l)", ()
     const rule = /\.wikios-sister-article \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(rule).toMatch(/contain: layout paint;/);
     expect(rule).toMatch(/isolation: isolate;/);
-    // which clips: on a phone, a wide outer table (not an infobox, a notice or a navbox) scrolls inside its own box
+    // which clips: on a phone, a wide outer table (not an infobox, a notice or a navbox) scrolls inside its own box,
+    // on an IxWiki page too, where it would widen the whole page
     const table =
-      /@media \(width < 48rem\) \{\s*\.wikios-sister-article\s+table:not\(([^)]*)\) \{([^}]*)\}/.exec(
+      /@media \(width < 48rem\) \{\s*:is\(\.wikios-article-body\.wikios-article-content, \.wikios-sister-article\)\s+table:not\(([^)]*)\) \{([^}]*)\}/.exec(
         css
       );
     expect(table?.[1]).toBe(".infobox, .wikios-infobox table, .ambox, .navbox, table table");
