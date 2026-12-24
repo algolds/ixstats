@@ -31,6 +31,7 @@ type SnapPosition = "dismissed" | "peek" | "half" | "full";
 interface SnapBottomSheetProps {
   children: React.ReactNode;
   peekContent?: React.ReactNode;
+  label?: string;
   onClose: () => void;
   initialSnap?: "peek" | "half" | "full";
   peekHeight?: number;
@@ -83,6 +84,7 @@ function getWindowHeight() {
 export function SnapBottomSheet({
   children,
   peekContent,
+  label = "Details",
   onClose,
   initialSnap = "peek",
   peekHeight = 140,
@@ -278,7 +280,7 @@ export function SnapBottomSheet({
       <div
         ref={sheetRef}
         role="region"
-        aria-label="Details"
+        aria-label={label}
         className="bg-surface ring-separator rounded-t-card shadow-floating absolute inset-x-0 bottom-0 flex flex-col ring-1"
         style={{
           pointerEvents: "auto",

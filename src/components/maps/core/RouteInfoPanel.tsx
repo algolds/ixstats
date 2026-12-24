@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, memo, useMemo, type ComponentType, type ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import {
   Xmark as X,
   MapPin,
@@ -21,14 +21,12 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { OptionSelect } from "~/components/maps/shared/OptionSelect";
-import { FacetMaterial } from "~/components/ui/facet";
 import { Skeleton } from "~/components/ui/skeleton";
 import { getRouteFamily } from "~/lib/economy/transport-costs";
 import { calculateRouteTravelTime, KMH_PER_KNOT } from "~/lib/economy/travel-time";
 import { Card } from "~/components/ui/card";
 import { useNotify } from "~/hooks/useNotify";
-import { useIsMobile } from "~/hooks/useIsMobile";
-import { SnapBottomSheet } from "./SnapBottomSheet";
+import { MapCardFrame } from "./MapCardFrame";
 import {
   ROUTE_STATUSES,
   ROUTE_STATUS_OPTIONS,
@@ -435,7 +433,118 @@ function RouteActions({
   );
 }
 
-export const RouteInfoPanel = memo(function RouteInfoPanel({
+/** A loaded route: the header stays put and everything under it scrolls. */
+function RouteDetails({
+  route,
+  travelTime,
+  baseSpeed,
+  editor,
+  mayEditRoute,
+  onEditPath,
+  onClose,
+}: {
+  route: RouteData;
+  travelTime: TravelTime;
+  baseSpeed: number;
+  editor: RouteEditor;
+  mayEditRoute: boolean;
+  onEditPath?: () => void;
+  onClose: () => void;
+}) {
+  const props = (route.properties as RouteDisplayProperties | null) ?? {};
+  const modalFamily = getRouteFamily(route.routeType);
+  const note = intermodalNote(route, modalFamily);
+
+  return (
+    <>
+      <RouteHeader route={route} editor={editor} onClose={onClose} />
+      <div className="min-h-0 overflow-y-auto">
+        <RouteStats route={route} travelTime={travelTime} baseSpeed={baseSpeed} editor={editor} />
+
+        {travelTime.sea && (
+          <SeaTransitDetails sea={travelTime.sea} formattedTime={travelTime.formattedTime} />
+        )}
+
+        {Boolean(props.costBillion || props.maintenanceCost) && (
+          <div className="border-separator text-footnote space-y-2 border-t px-4 py-3">
+            {Boolean(props.costBillion) && (
+              <StatRow icon={Coins} label="Build cost">
+                <span className="font-medium tabular-nums">
+                  {Number(props.costBillion).toFixed(2)}B
+                </span>
+              </StatRow>
+            )}
+            {Boolean(props.maintenanceCost) && (
+              <StatRow label="Annual Maint.">
+                <span className="font-medium tabular-nums">
+                  {Number(props.maintenanceCost).toFixed(3)}B/yr
+                </span>
+              </StatRow>
+            )}
+          </div>
+        )}
+
+        <div className="border-separator text-footnote space-y-2 border-t px-4 py-2">
+          <StatRow label="Modal network">
+            <span className="text-label font-medium capitalize">{modalFamily} Logistics</span>
+          </StatRow>
+          {note && (
+            <Card variant="well" className="text-footnote px-3 py-2">
+              <span className="text-label font-semibold">{note.title}</span>
+              <p className="text-label-secondary text-footnote mt-0.5">{note.detail}</p>
+            </Card>
+          )}
+        </div>
+
+        {Boolean(route.stopsResolved?.length) && (
+          <div className="border-separator border-t px-4 py-3">
+            <h3 className="text-subhead text-label-secondary mb-2">
+              Stops ({route.stopsResolved.length})
+            </h3>
+            <div className="space-y-1">
+              {route.stopsResolved.map((stop, i) => (
+                <div key={i} className="text-footnote flex items-center gap-2">
+                  <MapPin className="text-label-secondary h-3 w-3 shrink-0" />
+                  <span className="flex-1 truncate">
+                    {stop.cityName ?? stop.name ?? `Stop ${i + 1}`}
+                  </span>
+                  {Boolean(stop.cityPopulation) && (
+                    <span className="text-label-secondary text-footnote tabular-nums">
+                      {Number(stop.cityPopulation).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mayEditRoute && (
+          <div className="border-separator flex items-center justify-between gap-1 border-t px-4 py-2">
+            <RouteActions route={route} editor={editor} onEditPath={onEditPath} />
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function RoutePeek({ route }: { route: RouteData }) {
+  const typeMeta = TYPE_META[route.routeType] ?? TYPE_META.road!;
+  return (
+    <div className="flex items-center gap-3">
+      <typeMeta.icon className="text-label-secondary h-5 w-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <h3 className="text-label text-headline truncate">
+          {route.name ?? `${typeMeta.label} Route`}
+        </h3>
+        <span className="text-label-secondary text-footnote">{typeMeta.label}</span>
+      </div>
+    </div>
+  );
+}
+
+export function RouteInfoPanel({
   routeId,
   onClose,
   canEdit,
@@ -443,7 +552,6 @@ export const RouteInfoPanel = memo(function RouteInfoPanel({
   isAdmin = false,
   onEditPath,
 }: RouteInfoPanelProps) {
-  const isMobile = useIsMobile();
   const {
     data: route,
     isLoading,
@@ -453,186 +561,63 @@ export const RouteInfoPanel = memo(function RouteInfoPanel({
 
   const baseSpeed = route ? routeBaseSpeed(route) : 0;
 
-  const seaPath = useMemo(
-    () => routeGeometryPath(route?.geometry as RouteGeometry | null | undefined),
-    [route?.geometry]
-  );
-
-  const travelTime = useMemo(
-    () =>
-      calculateRouteTravelTime({
-        lengthKm: route?.lengthKm ?? 0,
-        speedKmh: baseSpeed,
-        routeType: route?.routeType ?? "rail",
-        terrainDifficulty: route?.terrainDifficulty,
-        stopsCount: route?.stopsResolved?.length ?? 0,
-        seaPath,
-      }),
-    [
-      route?.lengthKm,
-      baseSpeed,
-      route?.routeType,
-      route?.terrainDifficulty,
-      route?.stopsResolved?.length,
-      seaPath,
-    ]
-  );
-
-  const wrapDesktop = (content: ReactNode) => (
-    <div
-      onMouseDown={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onTouchStart={(e) => e.stopPropagation()}
-      role="complementary"
-      aria-label="Route details"
-      className="absolute top-0 right-0 z-20 hidden h-full w-96 sm:block"
-    >
-      <FacetMaterial layer="chrome" className="flex h-full flex-col overflow-y-auto rounded-none">
-        {content}
-      </FacetMaterial>
-    </div>
-  );
-
-  if (isLoading) {
-    const skeleton = (
-      <div className="space-y-3 p-4" aria-busy="true">
-        <Skeleton className="h-5 w-2/3" />
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-5/6" />
-      </div>
-    );
-    return isMobile ? (
-      <SnapBottomSheet onClose={onClose} initialSnap="half">
-        {skeleton}
-      </SnapBottomSheet>
-    ) : (
-      wrapDesktop(skeleton)
-    );
-  }
-
-  if (error || !route) {
-    const empty = (
-      <div className="p-4">
-        <p className="text-label-secondary text-body">
-          {error ? "Could not load route details." : "Route not found."}
-        </p>
-        <Button variant="link" size="xs" onClick={onClose} className="mt-1 px-0">
-          Close
-        </Button>
-      </div>
-    );
-    return isMobile ? (
-      <SnapBottomSheet onClose={onClose} initialSnap="half">
-        {empty}
-      </SnapBottomSheet>
-    ) : (
-      wrapDesktop(empty)
-    );
-  }
+  const seaPath = routeGeometryPath(route?.geometry as RouteGeometry | null | undefined);
+  const travelTime = calculateRouteTravelTime({
+    lengthKm: route?.lengthKm ?? 0,
+    speedKmh: baseSpeed,
+    routeType: route?.routeType ?? "rail",
+    terrainDifficulty: route?.terrainDifficulty,
+    stopsCount: route?.stopsResolved?.length ?? 0,
+    seaPath,
+  });
 
   const mayEditRoute =
-    Boolean(route.countryId) &&
-    (canEdit ?? Boolean(isAdmin || (userCountryId && route.countryId === userCountryId)));
-  const props = (route.properties as RouteDisplayProperties | null) ?? {};
-  const modalFamily = getRouteFamily(route.routeType);
-  const note = intermodalNote(route, modalFamily);
-  const typeMeta = TYPE_META[route.routeType] ?? TYPE_META.road!;
+    Boolean(route?.countryId) &&
+    (canEdit ?? Boolean(isAdmin || (userCountryId && route?.countryId === userCountryId)));
 
-  const content = (
-    <>
-      <RouteHeader route={route} editor={editor} onClose={onClose} />
-      <RouteStats route={route} travelTime={travelTime} baseSpeed={baseSpeed} editor={editor} />
-
-      {travelTime.sea && (
-        <SeaTransitDetails sea={travelTime.sea} formattedTime={travelTime.formattedTime} />
-      )}
-
-      {Boolean(props.costBillion || props.maintenanceCost) && (
-        <div className="border-separator text-footnote space-y-2 border-t px-4 py-3">
-          {Boolean(props.costBillion) && (
-            <StatRow icon={Coins} label="Build cost">
-              <span className="font-medium tabular-nums">
-                {Number(props.costBillion).toFixed(2)}B
-              </span>
-            </StatRow>
-          )}
-          {Boolean(props.maintenanceCost) && (
-            <StatRow label="Annual Maint.">
-              <span className="font-medium tabular-nums">
-                {Number(props.maintenanceCost).toFixed(3)}B/yr
-              </span>
-            </StatRow>
-          )}
+  const renderBody = () => {
+    if (isLoading) {
+      return (
+        <div className="space-y-3 p-4" aria-busy="true">
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-5/6" />
         </div>
-      )}
-
-      <div className="border-separator text-footnote space-y-2 border-t px-4 py-2">
-        <StatRow label="Modal network">
-          <span className="text-label font-medium capitalize">{modalFamily} Logistics</span>
-        </StatRow>
-        {note && (
-          <Card variant="well" className="text-footnote px-3 py-2">
-            <span className="text-label font-semibold">{note.title}</span>
-            <p className="text-label-secondary text-footnote mt-0.5">{note.detail}</p>
-          </Card>
-        )}
-      </div>
-
-      {Boolean(route.stopsResolved?.length) && (
-        <div className="border-separator border-t px-4 py-3">
-          <h3 className="text-subhead text-label-secondary mb-2">
-            Stops ({route.stopsResolved.length})
-          </h3>
-          <div className="space-y-1">
-            {route.stopsResolved.map((stop, i) => (
-              <div key={i} className="text-footnote flex items-center gap-2">
-                <MapPin className="text-label-secondary h-3 w-3 shrink-0" />
-                <span className="flex-1 truncate">
-                  {stop.cityName ?? stop.name ?? `Stop ${i + 1}`}
-                </span>
-                {Boolean(stop.cityPopulation) && (
-                  <span className="text-label-secondary text-footnote tabular-nums">
-                    {Number(stop.cityPopulation).toLocaleString()}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
+      );
+    }
+    if (error || !route) {
+      return (
+        <div className="p-4">
+          <p className="text-label-secondary text-body">
+            {error ? "Could not load route details." : "Route not found."}
+          </p>
+          <Button variant="link" size="xs" onClick={onClose} className="mt-1 px-0">
+            Close
+          </Button>
         </div>
-      )}
-
-      {mayEditRoute && (
-        <div className="border-separator flex items-center justify-between gap-1 border-t px-4 py-2">
-          <RouteActions
-            route={route}
-            editor={editor}
-            onEditPath={onEditPath && (() => onEditPath(routeId))}
-          />
-        </div>
-      )}
-    </>
-  );
-
-  if (isMobile) {
+      );
+    }
     return (
-      <SnapBottomSheet
+      <RouteDetails
+        route={route}
+        travelTime={travelTime}
+        baseSpeed={baseSpeed}
+        editor={editor}
+        mayEditRoute={mayEditRoute}
+        onEditPath={onEditPath && (() => onEditPath(routeId))}
         onClose={onClose}
-        peekContent={
-          <div className="flex items-center gap-3">
-            <typeMeta.icon className="text-label-secondary h-5 w-5 shrink-0" aria-hidden />
-            <div className="min-w-0 flex-1">
-              <h3 className="text-label text-headline truncate">
-                {route.name ?? `${typeMeta.label} Route`}
-              </h3>
-              <span className="text-label-secondary text-footnote">{typeMeta.label}</span>
-            </div>
-          </div>
-        }
-      >
-        {content}
-      </SnapBottomSheet>
+      />
     );
-  }
+  };
 
-  return wrapDesktop(content);
-});
+  return (
+    <MapCardFrame
+      label="Route details"
+      onClose={onClose}
+      initialSnap={route ? "peek" : "half"}
+      peekContent={route && <RoutePeek route={route} />}
+    >
+      {renderBody()}
+    </MapCardFrame>
+  );
+}

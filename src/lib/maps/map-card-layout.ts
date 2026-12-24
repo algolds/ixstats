@@ -4,6 +4,8 @@ export const MAP_CARD_WIDTH = 368;
 export const MAP_CARD_INSET = 14;
 /** Height of the phone sheet at its lowest stop. */
 export const MAP_CARD_PEEK = 216;
+/** Moves a map control left of the card: its width and inset, plus 16. A literal so Tailwind sees it. */
+export const CLEAR_OF_MAP_CARD = "sm:right-[398px]";
 
 /** Space kept between a fitted shape and the edge of the free area. */
 const FIT_MARGIN = 50;

@@ -22,6 +22,7 @@ import { TimelineScrubber, type TimelineScrubberProps } from "../TimelineScrubbe
 import type { useMapState } from "../hooks/useMapState";
 import type { useMapTour } from "../hooks/useMapTour";
 import { MapFailureOverlay } from "./MapNotices";
+import { CLEAR_OF_MAP_CARD } from "~/lib/maps/map-card-layout";
 
 const MapWelcomeModal = dynamic(() => import("../MapWelcomeModal").then((m) => m.MapWelcomeModal), {
   ssr: false,
@@ -254,7 +255,7 @@ export function MapOverlays({
       {showControls && tourIdle && !state.isEditing && !state.isWorldEditing && (
         <TimelineScrubber
           {...historical}
-          className={sidePanelOpen ? "max-sm:hidden sm:right-[25rem]" : undefined}
+          className={sidePanelOpen ? `max-sm:hidden ${CLEAR_OF_MAP_CARD}` : undefined}
         />
       )}
 

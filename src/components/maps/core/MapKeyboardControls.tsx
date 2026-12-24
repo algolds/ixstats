@@ -26,6 +26,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import type { IxWorldMapRef } from "./IxWorldMap";
 import { MAP_DEFAULTS, type ProjectionMode } from "~/lib/maps/map-config";
 import { isOverlayKeyBlocked } from "~/components/maps/shared/overlay-primitives";
+import { CLEAR_OF_MAP_CARD } from "~/lib/maps/map-card-layout";
 
 interface MapKeyboardControlsProps {
   mapRef: React.RefObject<IxWorldMapRef | null>;
@@ -159,7 +160,7 @@ export function MapKeyboardControls({
           MapLibre's compact attribution button and moves clear of the desktop side panel when one is open. */}
       <div
         className={`absolute right-12 bottom-3 z-10 flex items-center gap-2 ${
-          sidePanelOpen ? "max-sm:hidden sm:right-[25rem]" : ""
+          sidePanelOpen ? `max-sm:hidden ${CLEAR_OF_MAP_CARD}` : ""
         }`}
       >
         <span className="text-label-secondary text-footnote max-w-[60vw] text-right leading-tight select-none">
@@ -193,7 +194,7 @@ export function MapKeyboardControls({
 
       {showHelp && (
         <div
-          className={`absolute right-12 bottom-12 z-20 w-56 ${sidePanelOpen ? "sm:right-[25rem]" : ""}`}
+          className={`absolute right-12 bottom-12 z-20 w-56 ${sidePanelOpen ? CLEAR_OF_MAP_CARD : ""}`}
         >
           <FacetMaterial
             layer="chrome"
