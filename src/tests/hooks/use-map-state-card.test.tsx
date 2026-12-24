@@ -228,7 +228,7 @@ describe("useMapState with the country card", () => {
     act(() => result.current.handleCountryClick(urcea));
     expect(flyTo).toHaveBeenLastCalledWith(40, 30, 4, freeAreaOffset(false));
     expect(freeAreaOffset(false)).toEqual([-191, 0]);
-    expect(freeAreaOffset(true)).toEqual([0, -108]);
+    expect(freeAreaOffset(true)).toEqual([0, -124]);
   });
 
   it("centres above the sheet on a phone, and in the middle where no card shows", () => {

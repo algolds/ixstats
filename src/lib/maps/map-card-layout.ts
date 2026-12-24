@@ -2,8 +2,8 @@
 
 export const MAP_CARD_WIDTH = 368;
 export const MAP_CARD_INSET = 14;
-/** Height of the phone sheet at its lowest stop. */
-export const MAP_CARD_PEEK = 216;
+/** Height of the phone sheet at its lowest stop: its handle, the poster and the figures. */
+export const MAP_CARD_PEEK = 248;
 /** Moves a map control left of the card: its width and inset, plus 16. A literal so Tailwind sees it. */
 export const CLEAR_OF_MAP_CARD = "sm:right-[398px]";
 
