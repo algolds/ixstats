@@ -1,0 +1,146 @@
+/**
+ * The drawn map is law: bends a model's twelve months the least needed to meet the climate zone drawn there, by
+ * blending them toward a textbook year of that zone. Pure.
+ */
+
+import { meetsRule, type ClimateSystem, type Months, type ZoneRule } from "./climate-rules";
+
+export interface FittedMonths {
+  temps: Float64Array;
+  rains: Float64Array;
+  temperatureBlend: number;
+  rainBlend: number;
+}
+
+/**
+ * A textbook year: mean °C, swing (°C either side of the mean), yearly rain in mm, and the summer share of the
+ * rain's own swing (-1 all in winter, 0 even, 1 all in summer).
+ */
+type Textbook = readonly [mean: number, swing: number, rain: number, summerShare: number];
+
+const TEXTBOOK: Record<ClimateSystem, Record<string, Textbook>> = {
+  trewartha: {
+    Ar: [26, 1, 2600, 0],
+    Aw: [25, 2.5, 1300, 0.95],
+    Bw: [24, 8, 60, 0],
+    Bs: [20, 9, 420, 0.2],
+    Cs: [16, 7, 600, -0.95],
+    Cf: [17, 8.5, 1200, 0],
+    Do: [10.5, 6.5, 950, 0],
+    Dc: [7, 15, 750, 0.2],
+    E: [-2, 16, 500, 0.2],
+    Ft: [-5, 10, 350, 0],
+    Fi: [-25, 12, 150, 0],
+  },
+  koppen: {
+    Af: [26, 1, 2600, 0],
+    Am: [26, 1.5, 2600, 0.9],
+    Aw: [25, 2.5, 1300, 0.95],
+    BWh: [25, 7, 60, 0],
+    BWk: [10, 14, 60, 0],
+    BSh: [24, 7, 420, 0.3],
+    BSk: [10, 13, 300, 0.2],
+    Csa: [16, 8, 650, -0.95],
+    Csb: [13, 5, 800, -0.95],
+    Csc: [7, 4.5, 800, -0.95],
+    Cwa: [19, 8, 1200, 0.98],
+    Cwb: [15, 4, 1100, 0.98],
+    Cwc: [7, 4.5, 900, 0.98],
+    Cfa: [16, 9, 1200, 0],
+    Cfb: [10.5, 6, 900, 0],
+    Cfc: [6, 5, 1000, 0],
+    Dsa: [9, 16, 600, -0.95],
+    Dsb: [5, 14, 600, -0.95],
+    Dsc: [-1, 14, 500, -0.95],
+    Dsd: [-14, 30, 400, -0.95],
+    Dwa: [8, 17, 700, 0.99],
+    Dwb: [3, 17, 600, 0.99],
+    Dwc: [-3, 17, 500, 0.99],
+    Dwd: [-13, 30, 300, 0.99],
+    Dfa: [8, 17, 800, 0.2],
+    Dfb: [4, 15, 700, 0.2],
+    Dfc: [-3, 16, 550, 0.2],
+    Dfd: [-14, 30, 350, 0.2],
+    ET: [-5, 10, 350, 0],
+    EF: [-25, 12, 150, 0],
+  },
+};
+
+/** Blends go in steps of 1/20. */
+const STEPS = 20;
+
+/** A cosine year peaking in mid July in the north and mid January in the south. */
+export function textbookYear(
+  rule: ZoneRule,
+  southern: boolean
+): { temps: Float64Array; rains: Float64Array } {
+  const table = TEXTBOOK[rule.system];
+  // A two-letter code ("BW") takes its first subtype's year
+  const code = Object.keys(table).find((known) => known.startsWith(rule.code))!;
+  const [mean, swing, rain, summerShare] = table[code]!;
+  const temps = new Float64Array(12);
+  const rains = new Float64Array(12);
+  for (let month = 0; month < 12; month++) {
+    const season = Math.cos((2 * Math.PI * (month - 6)) / 12) * (southern ? -1 : 1);
+    temps[month] = mean + swing * season;
+    rains[month] = (rain / 12) * (1 + summerShare * season);
+  }
+  return { temps, rains };
+}
+
+function blendInto(out: Float64Array, from: Months, to: Months, blend: number): void {
+  for (let month = 0; month < 12; month++) {
+    out[month] = from[month]! * (1 - blend) + to[month]! * blend;
+  }
+}
+
+/**
+ * The smallest blend toward the textbook year that meets the rule: the two blends in order of their sum, the
+ * smaller temperature blend first. A whole blend of both is the textbook year, so one always does.
+ */
+export function fitMonths(
+  rule: ZoneRule | null,
+  temps: Months,
+  rains: Months,
+  southern: boolean
+): FittedMonths {
+  const fitted = {
+    temps: Float64Array.from(temps),
+    rains: Float64Array.from(rains),
+    temperatureBlend: 0,
+    rainBlend: 0,
+  };
+  if (!rule) return fitted;
+  const goal = textbookYear(rule, southern);
+  for (let sum = 0; sum <= 2 * STEPS; sum++) {
+    for (let step = Math.max(0, sum - STEPS); step <= Math.min(sum, STEPS); step++) {
+      fitted.temperatureBlend = step / STEPS;
+      fitted.rainBlend = (sum - step) / STEPS;
+      blendInto(fitted.temps, temps, goal.temps, fitted.temperatureBlend);
+      blendInto(fitted.rains, rains, goal.rains, fitted.rainBlend);
+      if (meetsRule(rule, fitted.temps, fitted.rains, southern)) return fitted;
+    }
+  }
+  return fitted;
+}
+
+/** How far the model had to be bent, 0 to 2. */
+export const stretchOf = (f: FittedMonths): number => f.temperatureBlend + f.rainBlend;
+
+export type MisfitReason = "wetter" | "drier" | "warmer" | "colder" | "seasons";
+
+const total = (months: Months): number => Array.from(months).reduce((sum, v) => sum + v, 0);
+
+/** What the model is, compared with the drawn zone. */
+export function misfitReason(temps: Months, rains: Months, fitted: FittedMonths): MisfitReason {
+  if (fitted.rainBlend >= fitted.temperatureBlend) {
+    const drawn = total(fitted.rains);
+    const excess = total(rains) - drawn;
+    if (Math.abs(excess) > drawn * 0.1) return excess > 0 ? "wetter" : "drier";
+  }
+  if (fitted.temperatureBlend > 0) {
+    const excess = (total(temps) - total(fitted.temps)) / 12;
+    if (Math.abs(excess) > 1) return excess > 0 ? "warmer" : "colder";
+  }
+  return "seasons";
+}

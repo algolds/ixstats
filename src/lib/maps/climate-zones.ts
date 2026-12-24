@@ -2,6 +2,8 @@
  * A realm's climate key in use (`settings.map.climateKey`): the label a zone is shown with, and which zone a
  * climate feature is. Client-safe.
  */
+import type { GeoJsonProperties } from "geojson";
+import { resolveClimateFromColor, trewarthaCodeOf } from "./geo-climate-codes";
 import { normalizeHexColor } from "./import/colour";
 import type { ClimateKey, ClimateZone } from "./realm-map-settings";
 
@@ -21,4 +23,23 @@ export function climateZoneOf(
     key.zones.find((z) => normalizeHexColor(z.color) === fill) ??
     null
   );
+}
+
+/** "Tropical Wet (Ar)" → "Ar". */
+const codeInName = (name: string | null): string | null =>
+  name?.match(/\(([A-Za-z]+)\)$/)?.[1] ?? null;
+
+/** The Trewartha code of a climate feature: through the realm's climate key, else its own id or fill colour. */
+export function climateCodeOf(
+  key: ClimateKey | undefined,
+  properties: GeoJsonProperties
+): string | null {
+  if (key) {
+    const zone = climateZoneOf(key, properties);
+    return zone ? trewarthaCodeOf(zone.code) : null;
+  }
+  const id = properties?.climateId;
+  const fromId = typeof id === "string" ? trewarthaCodeOf(id) : null;
+  const fill = typeof properties?.fill === "string" ? properties.fill : null;
+  return fromId ?? (fill ? codeInName(resolveClimateFromColor(fill)) : null);
 }
