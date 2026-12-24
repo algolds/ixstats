@@ -7,7 +7,12 @@ import { useIsMobile } from "~/hooks/useIsMobile";
 import type { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
 import type { ClimateKey } from "~/lib/maps/realm-map-settings";
-import type { IxWorldMapRef, MapLayerData, SelectedCountry } from "../IxWorldMap";
+import type {
+  IxWorldMapRef,
+  MapLayerData,
+  SelectedCountry,
+  OverlayVisibility,
+} from "../IxWorldMap";
 import { MapControls, type RasterControls } from "../MapControls";
 import { MapLoadingScreen } from "../MapLoadingScreen";
 import type { MapContextHere } from "../MapContextMenu";
@@ -17,6 +22,7 @@ import { TimelineScrubber, type TimelineScrubberProps } from "../TimelineScrubbe
 import type { useMapState } from "../hooks/useMapState";
 import type { useMapTour } from "../hooks/useMapTour";
 import { MapFailureOverlay } from "./MapNotices";
+import { CLEAR_OF_MAP_CARD } from "~/lib/maps/map-card-layout";
 
 const MapWelcomeModal = dynamic(() => import("../MapWelcomeModal").then((m) => m.MapWelcomeModal), {
   ssr: false,
@@ -114,6 +120,8 @@ export interface MapToolbarsProps {
   tourIdle: boolean;
   visibleLayers: Set<MapLayerType>;
   onToggleLayer: (layer: MapLayerType) => void;
+  /** The overlays on the map now, those a country page shows included. */
+  overlayVisibility: OverlayVisibility;
   hasCountry: boolean;
   isAdmin: boolean;
   /** The viewer edits this realm's map (its founder or a map officer): offer the world editor. */
@@ -141,6 +149,7 @@ export function MapToolbars({
   tourIdle,
   visibleLayers,
   onToggleLayer,
+  overlayVisibility,
   hasCountry,
   isAdmin,
   canEditRealmMap,
@@ -162,7 +171,7 @@ export function MapToolbars({
           variant={isMobile ? "mobile" : "desktop"}
           visibleLayers={visibleLayers}
           onToggleLayer={onToggleLayer}
-          overlayVisibility={state.overlayVisibility}
+          overlayVisibility={overlayVisibility}
           onToggleOverlay={state.toggleOverlay}
           labelsVisible={state.labelsVisible}
           onToggleLabels={state.toggleLabels}
@@ -246,7 +255,7 @@ export function MapOverlays({
       {showControls && tourIdle && !state.isEditing && !state.isWorldEditing && (
         <TimelineScrubber
           {...historical}
-          className={sidePanelOpen ? "max-sm:hidden sm:right-[25rem]" : undefined}
+          className={sidePanelOpen ? `max-sm:hidden ${CLEAR_OF_MAP_CARD}` : undefined}
         />
       )}
 

@@ -285,14 +285,10 @@ function computeIsLandlocked(coastlineKm: number): boolean {
 
 /**
  * Determine if a country is an island nation.
- * Island = has coastline + no land neighbors (or very small land area with high coast-to-area ratio).
+ * Island = has coastline + no land neighbors.
  */
-function computeIsIsland(neighborCount: number, coastlineKm: number, landAreaKm2: number): boolean {
-  if (coastlineKm < 1) return false;
-  if (neighborCount === 0) return true;
-  // High coast-to-area ratio suggests island archipelago even with a neighbor
-  if (landAreaKm2 > 0 && coastlineKm / Math.sqrt(landAreaKm2) > 8) return true;
-  return false;
+function computeIsIsland(neighborCount: number, coastlineKm: number): boolean {
+  return coastlineKm >= 1 && neighborCount === 0;
 }
 
 /**
@@ -655,7 +651,7 @@ export function buildGeoProfile(raw: {
 }): GeoProfile {
   const arableLandPercent = computeArableLandPercent(raw.climateDistribution);
   const isLandlocked = computeIsLandlocked(raw.coastlineKm);
-  const isIsland = computeIsIsland(raw.neighborCount, raw.coastlineKm, raw.areaKm2);
+  const isIsland = computeIsIsland(raw.neighborCount, raw.coastlineKm);
   const climateDiversity = computeClimateDiversity(raw.climateDistribution);
   const terrainRoughness = computeTerrainRoughness(raw.elevationProfile);
   const meanElevation = computeMeanElevation(raw.elevationProfile);

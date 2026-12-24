@@ -208,9 +208,20 @@ const MIDDLEWARE_MARKER = "middlewareMarker";
 
 type CachedData = NonNullable<unknown>;
 
-/** tRPC's next() resolves to { ok: false, error } when the procedure throws. */
+/**
+ * tRPC's next() resolves to { ok: false, error } when the procedure throws. A procedure that answers without a part it
+ * couldn't load names that part in its data's `failedLoads`.
+ */
 function isFailedResult<T>(result: T): boolean {
-  return typeof result === "object" && result !== null && "ok" in result && result.ok === false;
+  if (typeof result !== "object" || result === null) return false;
+  if ("ok" in result && result.ok === false) return true;
+  const data = "data" in result ? result.data : null;
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    "failedLoads" in data &&
+    data.failedLoads !== undefined
+  );
 }
 
 /**

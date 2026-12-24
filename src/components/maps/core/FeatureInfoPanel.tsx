@@ -2,7 +2,6 @@
 
 import { CountryLink } from "~/components/shared/country-actions/CountryLink";
 import { Skeleton } from "~/components/ui/skeleton";
-import { memo } from "react";
 import {
   Xmark as X,
   MapPin,
@@ -15,12 +14,11 @@ import {
 } from "iconoir-react";
 import { api } from "~/trpc/react";
 import type { SelectedFeature } from "./IxWorldMap";
-import { SnapBottomSheet } from "./SnapBottomSheet";
+import { MapCardFrame } from "./MapCardFrame";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { formatPopulation } from "~/lib/utils/format-utils";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { FacetMaterial } from "~/components/ui/facet";
 import { Stat } from "~/components/ui/stat";
 import { Card } from "~/components/ui/card";
 import { WikiLinkButton } from "~/components/maps/shared/WikiLinkButton";
@@ -147,11 +145,7 @@ function StoryPinDetails({
   );
 }
 
-export const FeatureInfoPanel = memo(function FeatureInfoPanel({
-  feature,
-  onClose,
-  onOpenStoryModal,
-}: FeatureInfoPanelProps) {
+export function FeatureInfoPanel({ feature, onClose, onOpenStoryModal }: FeatureInfoPanelProps) {
   const isMobile = useIsMobile();
   const realm = useMapRealm();
 
@@ -169,14 +163,15 @@ export const FeatureInfoPanel = memo(function FeatureInfoPanel({
   const isCity = feature.featureType === "city" || feature.featureType === "capital";
   const isStoryPin = feature.featureType === "storyPin";
 
-  const panelContent = (
-    <>
+  return (
+    <MapCardFrame
+      label="Place details"
+      onClose={onClose}
+      peekContent={<FeaturePeekContent feature={feature} />}
+    >
       {!isMobile && <FeatureHeader feature={feature} onClose={onClose} />}
 
-      <div
-        className="overflow-y-auto p-4"
-        style={{ maxHeight: isMobile ? "100%" : "calc(100% - 56px)" }}
-      >
+      <div className="min-h-0 overflow-y-auto p-4">
         {wikiLoading && feature.wikiPageTitle && (
           <div className="mb-3 space-y-2">
             <Skeleton className="h-3 w-full rounded-xs" />
@@ -229,41 +224,6 @@ export const FeatureInfoPanel = memo(function FeatureInfoPanel({
           )}
         </div>
       </div>
-    </>
+    </MapCardFrame>
   );
-
-  return (
-    <>
-      {!isMobile && (
-        <div
-          onMouseDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          className="absolute top-0 right-0 z-20 hidden h-full w-96 sm:block"
-          style={{ animation: "slideInRight 0.25s ease-out" }}
-        >
-          <FacetMaterial layer="chrome" className="h-full rounded-none">
-            {panelContent}
-          </FacetMaterial>
-        </div>
-      )}
-
-      {isMobile && (
-        <SnapBottomSheet onClose={onClose} peekContent={<FeaturePeekContent feature={feature} />}>
-          {panelContent}
-        </SnapBottomSheet>
-      )}
-
-      <style jsx>{`
-        @keyframes slideInRight {
-          from {
-            transform: translateX(100%);
-          }
-          to {
-            transform: translateX(0);
-          }
-        }
-      `}</style>
-    </>
-  );
-});
+}

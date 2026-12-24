@@ -19,10 +19,14 @@ type LayerHooks = typeof import("~/hooks/useMapLayerData");
 type LayerCall = Parameters<LayerHooks["useMapLayerData"]>[0];
 
 let mockVersion: Version;
-let mockMarkers: { data?: { features: object; capitals: object; realmId: string } };
-let mockDetail: { data?: { cities: object; subdivisions: object } };
+type Answer = { isError?: boolean; refetch?: () => void };
+let mockMarkers: Answer & { data?: { features: object; capitals: object; realmId: string } };
+let mockDetail: Answer & {
+  data?: { cities: object; subdivisions: object; failedLoads?: string[] };
+};
 let mockMarkersInput: unknown;
 let mockDetailInput: unknown;
+let mockDetailEnabled: boolean | undefined;
 let mockBundle: { country: { realmSlug: string | null }; cities: [] } | undefined;
 const mockUtils = { realms: { map: { version: { invalidate: jest.fn() } } } };
 
@@ -47,8 +51,9 @@ jest.mock("~/trpc/react", () => ({
         },
       },
       getMapBundleDetail: {
-        useQuery: (input: unknown) => {
+        useQuery: (input: unknown, options: { enabled?: boolean }) => {
           mockDetailInput = input;
+          mockDetailEnabled = options.enabled;
           return mockDetail;
         },
       },
@@ -303,6 +308,61 @@ describe("the map's overlays", () => {
     rerender({ realm: "other" });
     expect(result.current.overlayFeatures).toBeUndefined();
     expect(result.current.capitalsGeoJson).toBeUndefined();
+  });
+
+  it("tell a card when cities and provinces are loading or failed, and ask again only for what failed", () => {
+    mockLayers.decoded = () => ({ layers: undefined, error: null, isPending: true });
+    const none = { type: "FeatureCollection", features: [] };
+    const markers = { features: { pois: none }, capitals: none, realmId: "r_eurth" };
+    const detail = { cities: none, subdivisions: packedSquare("sub") };
+    const refetchMarkers = jest.fn();
+    const refetchDetail = jest.fn();
+    mockVersion = { realmId: "r_eurth", version: 3 };
+    mockMarkers = { data: markers, isError: false, refetch: refetchMarkers };
+    mockDetail = { isError: false, refetch: refetchDetail };
+    const { result, rerender } = renderHook(
+      ({ zoom, needsDetail }: { zoom: number; needsDetail: boolean }) =>
+        useMapDataBatched(undefined, zoom, "eurth", needsDetail),
+      { wrapper, initialProps: { zoom: 2, needsDetail: false } }
+    );
+    expect(mockDetailEnabled).toBe(false);
+
+    // A card that lists them needs them at any zoom
+    rerender({ zoom: 2, needsDetail: true });
+    expect(mockDetailEnabled).toBe(true);
+    expect(result.current.overlayLoad).toMatchObject({ loading: true, error: false });
+
+    mockDetail = { isError: true, refetch: refetchDetail };
+    rerender({ zoom: 2, needsDetail: true });
+    expect(result.current.overlayLoad).toMatchObject({ loading: false, error: true });
+    result.current.overlayLoad.retry();
+    expect(refetchDetail).toHaveBeenCalledTimes(1);
+    expect(refetchMarkers).not.toHaveBeenCalled();
+
+    mockDetail = { data: detail, isError: false, refetch: refetchDetail };
+    rerender({ zoom: 2, needsDetail: true });
+    expect(result.current.overlayLoad).toMatchObject({ loading: false, error: false });
+
+    // An answer without its cities is a failure too, and what did load is still drawn
+    refetchDetail.mockClear();
+    mockDetail = {
+      data: { ...detail, failedLoads: ["cities"] },
+      isError: false,
+      refetch: refetchDetail,
+    };
+    rerender({ zoom: 2, needsDetail: true });
+    expect(result.current.overlayLoad).toMatchObject({ loading: false, error: true });
+    expect(result.current.overlayFeatures?.subdivisions.features).toHaveLength(1);
+    result.current.overlayLoad.retry();
+    expect(refetchDetail).toHaveBeenCalledTimes(1);
+    mockDetail = { data: detail, isError: false, refetch: refetchDetail };
+    rerender({ zoom: 2, needsDetail: true });
+
+    // A later version that fails leaves the kept features on show
+    mockVersion = { realmId: "r_eurth", version: 4 };
+    mockDetail = { isError: true, refetch: refetchDetail };
+    rerender({ zoom: 2, needsDetail: true });
+    expect(result.current.overlayLoad).toMatchObject({ loading: false, error: false });
   });
 
   it("ask for tiles only once the realm's map version is known, and for new ones only when it moves", () => {

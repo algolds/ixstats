@@ -303,7 +303,7 @@ viewer with the realm's data: the same vector style, colouring, panels and chrom
   borders and country names off) lasts only while a base map is shown.
 - **Political colours:** the same path as Ixnay (`getColorForFeature`: the feature's `properties.fill`, else a
   colour hashed from its id). A realm's source sync stores each nation's source colour as `fill`. Unclaimed nations
-  look like any other; the country panel says **Unclaimed**.
+  look like any other; the country card says **Unclaimed**.
 - **Credit line:** the realm's own (`settings.map.attribution`), else its source sync's, shown in the bottom-right
   credit block above "© 2026 Ixnay" (`MapKeyboardControls`), always (the art's licence asks for it).
 - **Scale bar and coordinates** (`RealmMapScale`): the scale bar measures the middle of the view with `haversineKm` at

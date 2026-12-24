@@ -26,6 +26,7 @@ import { OVERLAY_LIST } from "~/lib/maps/overlay-registry";
 import { forgetLoadedLayers, useWorldMapLayers } from "./hooks/useWorldMapLayers";
 import { useWorldMapInteractions } from "./hooks/useWorldMapInteractions";
 import { useWorldMapOverlayFeatures } from "./hooks/useWorldMapOverlayFeatures";
+import { useRelationHighlights } from "./hooks/useRelationHighlights";
 import { useWorldMapDataOverlays } from "./hooks/useWorldMapDataOverlays";
 import { useRealmMapLayers } from "./hooks/useRealmMapLayers";
 import { useRealmTerrain } from "./hooks/useRealmTerrain";
@@ -38,6 +39,7 @@ import { Card } from "~/components/ui/card";
 // MapLibre types imported dynamically since the module requires browser APIs
 type MapLibreMap = import("maplibre-gl").Map;
 type MapLibrePopup = import("maplibre-gl").Popup;
+type PaddingOptions = import("maplibre-gl").PaddingOptions;
 
 export interface SelectedCountry {
   featureId: string;
@@ -121,6 +123,10 @@ interface IxWorldMapProps {
   capitals?: CapitalsGeoJson;
   overlayFeatures?: MapOverlayFeatures;
   overlayVisibility?: OverlayVisibility;
+  /** Subdivisions and cities show only this nation's features. */
+  territoryFocusId?: string | null;
+  /** The nations of the card's open Relations group: a `RelationHighlight` as JSON, so memo sees equal ones as equal. */
+  relationHighlight?: string | null;
   onCountryClick?: (country: SelectedCountry | null) => void;
   onCountryHover?: (country: HoveredCountry | null) => void;
   onMapClick?: (lng: number, lat: number) => void;
@@ -168,8 +174,13 @@ interface IxWorldMapProps {
 }
 
 export interface IxWorldMapRef {
-  flyTo: (lng: number, lat: number, zoom?: number) => void;
-  fitBounds: (bounds: [[number, number], [number, number]], padding?: number) => void;
+  /** `offset`: where the point lands, in pixels from the map's centre. */
+  flyTo: (lng: number, lat: number, zoom?: number, offset?: [number, number]) => void;
+  fitBounds: (
+    bounds: [[number, number], [number, number]],
+    padding?: number | PaddingOptions,
+    maxZoom?: number
+  ) => void;
   getMap: () => MapLibreMap | null;
 }
 
@@ -180,6 +191,8 @@ const IxWorldMap = memo(
       capitals,
       overlayFeatures,
       overlayVisibility,
+      territoryFocusId,
+      relationHighlight = null,
       onCountryClick,
       onCountryHover,
       onMapClick,
@@ -224,11 +237,11 @@ const IxWorldMap = memo(
     const labelFeaturesRef = useRef<FeatureCollection | null>(null);
 
     useImperativeHandle(ref, () => ({
-      flyTo: (lng: number, lat: number, zoom = 4) => {
-        mapRef.current?.flyTo({ center: [lng, lat], zoom, duration: 1500 });
+      flyTo: (lng, lat, zoom = 4, offset = [0, 0]) => {
+        mapRef.current?.flyTo({ center: [lng, lat], zoom, offset, duration: 1500 });
       },
-      fitBounds: (bounds: [[number, number], [number, number]], padding = 50) => {
-        mapRef.current?.fitBounds(bounds, { padding, duration: 1500 });
+      fitBounds: (bounds, padding = 50, maxZoom = MAP_DEFAULTS.maxZoom) => {
+        mapRef.current?.fitBounds(bounds, { padding, maxZoom, duration: 1500 });
       },
       getMap: () => mapRef.current,
     }));
@@ -316,7 +329,10 @@ const IxWorldMap = memo(
       capitals,
       overlayFeatures,
       selectedCountryId,
+      territoryFocusId,
     });
+
+    useRelationHighlights({ map: mapInstance, isLoaded, highlight: relationHighlight });
 
     useWorldMapDataOverlays({
       map: mapInstance,

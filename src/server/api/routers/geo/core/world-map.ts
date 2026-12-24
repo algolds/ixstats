@@ -35,42 +35,45 @@ const toPoint = (coordinates: unknown) => {
   return { type: "Point" as const, coordinates: [at5(lng), at5(lat)] as [number, number] };
 };
 
-/** An overlay query's rows, or none when it fails, so overlays never take the base map down. */
-async function orNone<T>(query: Promise<T[]>, what: string): Promise<T[]> {
+/** What an overlay query answers, or null when it fails, so overlays never take the base map down. */
+async function orNull<T>(query: Promise<T>, what: string): Promise<T | null> {
   try {
     return await query;
   } catch (err) {
     console.error(`[geoCore] ${what} query failed; the map goes without them`, err);
-    return [];
+    return null;
   }
 }
+
+/** An overlay query's rows, or none when it fails. */
+const orNone = async <T>(query: Promise<T[]>, what: string): Promise<T[]> =>
+  (await orNull(query, what)) ?? [];
+
+const noFeatures = { type: "FeatureCollection" as const, features: [] };
 
 const countryRef = { country: { select: { name: true, slug: true } } } as const;
 
 type InRealm = { country: { realmId: string } };
 
-/** Approved cities in the realm (drawn from zoom 4). */
+/** Approved cities in the realm (drawn from zoom 4). Rejects when the query fails. */
 async function loadCities(db: PrismaClient, inRealm: InRealm) {
-  const cities = await orNone(
-    db.city.findMany({
-      where: { status: "approved", ...inRealm },
-      select: {
-        id: true,
-        name: true,
-        coordinates: true,
-        population: true,
-        type: true,
-        isNationalCapital: true,
-        isSubdivisionCapital: true,
-        wikiPageTitle: true,
-        wikiSource: true,
-        countryId: true,
-        ...countryRef,
-      },
-      take: 10_000,
-    }),
-    "cities"
-  );
+  const cities = await db.city.findMany({
+    where: { status: "approved", ...inRealm },
+    select: {
+      id: true,
+      name: true,
+      coordinates: true,
+      population: true,
+      type: true,
+      isNationalCapital: true,
+      isSubdivisionCapital: true,
+      wikiPageTitle: true,
+      wikiSource: true,
+      countryId: true,
+      ...countryRef,
+    },
+    take: 10_000,
+  });
   return {
     type: "FeatureCollection" as const,
     features: cities.filter(hasPoint).map((c) => ({
@@ -136,26 +139,23 @@ async function loadPois(db: PrismaClient, inRealm: InRealm) {
 }
 
 /** Approved subdivisions in the realm (drawn from zoom 4), at the political layer's LOD since
- * they are borders drawn inside it. */
+ * they are borders drawn inside it. Rejects when the query fails. */
 async function loadSubdivisions(db: PrismaClient, inRealm: InRealm, zoomBucket: ZoomBucket) {
-  const subdivisions = await orNone(
-    db.subdivision.findMany({
-      where: { status: "approved", ...inRealm },
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        level: true,
-        areaSqKm: true,
-        geometry: true,
-        color: true,
-        countryId: true,
-        ...countryRef,
-      },
-      take: 10_000,
-    }),
-    "subdivisions"
-  );
+  const subdivisions = await db.subdivision.findMany({
+    where: { status: "approved", ...inRealm },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      level: true,
+      areaSqKm: true,
+      geometry: true,
+      color: true,
+      countryId: true,
+      ...countryRef,
+    },
+    take: 10_000,
+  });
   return compressFeatureCollection(
     {
       type: "FeatureCollection" as const,
@@ -237,20 +237,27 @@ export const worldMapProcedures = {
       return { features: { pois }, capitals, realmId };
     }),
 
-  /** The zoom-4 overlays the first-load markers leave out: cities, and subdivisions (packed). */
+  /**
+   * The zoom-4 overlays the first-load markers leave out: cities, and subdivisions (packed). One that couldn't be read
+   * is empty and named in `failedLoads`, and that answer isn't cached (`isFailedResult`).
+   */
   getMapBundleDetail: cachedPublicProcedure.input(zoomInput).query(async ({ ctx, input }) => {
     const inRealm = { country: { realmId: await viewerRealmId(ctx, input?.realm) } };
     const zoomBucket = getZoomBucket(input?.zoom);
     const [cities, subdivisions] = await Promise.all([
-      loadCities(ctx.db, inRealm),
-      loadSubdivisions(ctx.db, inRealm, zoomBucket),
+      orNull(loadCities(ctx.db, inRealm), "cities"),
+      orNull(loadSubdivisions(ctx.db, inRealm, zoomBucket), "subdivisions"),
     ]);
+    const failed = [!cities && "cities", !subdivisions && "subdivisions"].filter(
+      (load) => load !== false
+    );
     return {
-      cities,
+      cities: cities ?? noFeatures,
       subdivisions: packFeatureCollection(
-        subdivisions,
+        subdivisions ?? noFeatures,
         getCompressionForLayer("political", zoomBucket).coordinatePrecision
       ),
+      failedLoads: failed.length > 0 ? failed : undefined,
     };
   }),
 
@@ -262,10 +269,10 @@ export const worldMapProcedures = {
     .query(async ({ ctx, input }) => {
       const inRealm = { country: { realmId: await viewerRealmId(ctx, input?.realm) } };
       const [cities, pois, subdivisions] = await Promise.all([
-        loadCities(ctx.db, inRealm),
+        orNull(loadCities(ctx.db, inRealm), "cities"),
         loadPois(ctx.db, inRealm),
-        loadSubdivisions(ctx.db, inRealm, 1),
+        orNull(loadSubdivisions(ctx.db, inRealm, 1), "subdivisions"),
       ]);
-      return { cities, pois, subdivisions };
+      return { cities: cities ?? noFeatures, pois, subdivisions: subdivisions ?? noFeatures };
     }),
 };

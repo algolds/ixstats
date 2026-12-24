@@ -6,6 +6,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { Button } from "~/components/ui/button";
 import { EditorZoomControls } from "~/components/maps/editor/components/EditorZoomControls";
 import { cn } from "~/lib/utils/cn";
+import { CLEAR_OF_MAP_CARD } from "~/lib/maps/map-card-layout";
 
 const BUTTON = "text-label-secondary hover:text-label max-sm:size-11";
 
@@ -68,7 +69,7 @@ export function MapViewControls({ map, onGoToMyNation, sidePanelOpen }: MapViewC
       buttonClassName="max-sm:size-11"
       className={cn(
         "absolute top-1/2 right-4 z-10 -translate-y-1/2",
-        sidePanelOpen && "max-sm:hidden sm:right-[25rem]"
+        sidePanelOpen && ["max-sm:hidden", CLEAR_OF_MAP_CARD]
       )}
     >
       {onGoToMyNation && (

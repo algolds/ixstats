@@ -26,6 +26,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import type { IxWorldMapRef } from "./IxWorldMap";
 import { MAP_DEFAULTS, type ProjectionMode } from "~/lib/maps/map-config";
 import { isOverlayKeyBlocked } from "~/components/maps/shared/overlay-primitives";
+import { CLEAR_OF_MAP_CARD } from "~/lib/maps/map-card-layout";
 
 interface MapKeyboardControlsProps {
   mapRef: React.RefObject<IxWorldMapRef | null>;
@@ -75,13 +76,21 @@ const PAN_STEPS: Record<string, [number, number]> = Object.fromEntries([
   ...keyed<[number, number]>(["d", "D", "ArrowRight"], [1, 0]),
 ]);
 
-type MapAction = (map: MapLibreMap, homeCenter: [number, number]) => void;
+type MapAction = (
+  map: MapLibreMap,
+  homeCenter: [number, number],
+  originalEvent: KeyboardEvent
+) => void;
 
 const MAP_ACTIONS: Record<string, MapAction> = Object.fromEntries([
   ...keyed<MapAction>(["+", "="], (map) => map.zoomIn({ duration: 200 })),
   ...keyed<MapAction>(["-", "_"], (map) => map.zoomOut({ duration: 200 })),
-  ...keyed<MapAction>(["r", "R"], (map, homeCenter) =>
-    map.flyTo({ center: homeCenter, zoom: MAP_DEFAULTS.zoom, pitch: 0, bearing: 0, duration: 1200 })
+  ...keyed<MapAction>(["r", "R"], (map, homeCenter, originalEvent) =>
+    // Named as the viewer's own move: with reduced motion it is a jump, which nothing else tells apart from a resize
+    map.flyTo(
+      { center: homeCenter, zoom: MAP_DEFAULTS.zoom, pitch: 0, bearing: 0, duration: 1200 },
+      { originalEvent }
+    )
   ),
 ]);
 
@@ -131,7 +140,7 @@ export function MapKeyboardControls({
         map.panBy([pan[0] * PAN_AMOUNT, pan[1] * PAN_AMOUNT], { duration: 200 });
       } else if (mapAction) {
         e.preventDefault();
-        mapAction(map, homeCenter);
+        mapAction(map, homeCenter, e);
       } else if (stateActions[e.key]) {
         e.preventDefault();
         stateActions[e.key]!();
@@ -159,7 +168,7 @@ export function MapKeyboardControls({
           MapLibre's compact attribution button and moves clear of the desktop side panel when one is open. */}
       <div
         className={`absolute right-12 bottom-3 z-10 flex items-center gap-2 ${
-          sidePanelOpen ? "max-sm:hidden sm:right-[25rem]" : ""
+          sidePanelOpen ? `max-sm:hidden ${CLEAR_OF_MAP_CARD}` : ""
         }`}
       >
         <span className="text-label-secondary text-footnote max-w-[60vw] text-right leading-tight select-none">
@@ -193,7 +202,7 @@ export function MapKeyboardControls({
 
       {showHelp && (
         <div
-          className={`absolute right-12 bottom-12 z-20 w-56 ${sidePanelOpen ? "sm:right-[25rem]" : ""}`}
+          className={`absolute right-12 bottom-12 z-20 w-56 ${sidePanelOpen ? CLEAR_OF_MAP_CARD : ""}`}
         >
           <FacetMaterial
             layer="chrome"

@@ -8,6 +8,7 @@ import {
   useDeferredValue,
   type ReactNode,
 } from "react";
+import type { Feature } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -28,6 +29,9 @@ import { useMapContextArea, type MapContextHere } from "./MapContextMenu";
 import { toggleTerrain, useTerrainPrefs } from "./hooks/useTerrainPrefs";
 import { RELIEF_LAYER_ID } from "~/lib/maps/raster-tiles";
 import { overlaysByCategory } from "~/lib/maps/overlay-registry";
+import { territoryCountryId, visiblePage } from "~/lib/maps/country-card-state";
+import { mappedIds, RELATION_COLORS } from "~/lib/maps/relation-groups";
+import { withTerritory } from "~/lib/maps/territory-overlays";
 import { AnalyticsLegend } from "./AnalyticsLegend";
 import type { MeasureToolRef } from "./MeasureTool";
 import { MapKeyboardControls } from "./MapKeyboardControls";
@@ -50,6 +54,9 @@ import { MapViewControls } from "./components/MapViewControls";
 import { MapStatusPills } from "./components/MapStatusPills";
 import { resolveMapInspectorContext } from "./components/resolve-map-inspector";
 import { MapEditors, MapOverlays, MapToolbars } from "./components/MapContainerChrome";
+import { useRelationFit } from "./hooks/useRelationFit";
+import type { RelationHighlight } from "./hooks/useRelationHighlights";
+import { useRelationRows } from "./hooks/useRelationRows";
 import { useHistoricalMapLayers } from "./hooks/useHistoricalMapLayers";
 import { isIxnayView } from "~/lib/realms/realm-ids";
 import {
@@ -116,6 +123,8 @@ function maskAnalyticsOverlays(
   for (const key of ANALYTICS_OVERLAY_KEYS) next[key] = false;
   return next;
 }
+
+const NO_FEATURES: Feature[] = [];
 
 const whenTrue = <T,>(condition: boolean, value: T) => (condition ? value : undefined);
 
@@ -204,6 +213,7 @@ export function MapContainer({
   const state = useMapState({
     realm,
     userCountryId,
+    showPopup,
     onCountrySelect,
     mapRef,
     getMapLayers,
@@ -211,6 +221,7 @@ export function MapContainer({
     pinPosition: pin.pinPosition,
     dropPin: pin.dropPin,
     clearPin: pin.clearPin,
+    deactivatePinTool: pin.deactivatePinTool,
   });
   const { selectedCountry, setMapEngineReady, setProjectionMode, isEditing } = state;
 
@@ -279,6 +290,7 @@ export function MapContainer({
     toggleLayer,
     visibleLayers,
     overlayFeatures,
+    overlayLoad,
     capitalsGeoJson,
     topCountrySet,
     isPreloading,
@@ -290,12 +302,14 @@ export function MapContainer({
     realm,
     initialLayers,
     currentZoom: state.currentZoom,
+    needsDetail: state.card.view !== null && visiblePage(state.card.view) === "state",
     initialCountryId,
     selectedCountryId,
     overlayVisibility: state.overlayVisibility,
     mapEngineReady: state.mapEngineReady,
     setMapLoadTimeout: state.setMapLoadTimeout,
     mapRef,
+    flyToNation: state.flyToNation,
     setSelectedCountry: state.setSelectedCountry,
     onCountrySelect,
     selectedCountry,
@@ -346,6 +360,27 @@ export function MapContainer({
     selectedCountryId: string | null;
     interactionMode: "select" | "drawing";
   }>({ selectedCountryId: null, interactionMode: "select" });
+  // The Relations page's open group, highlighted also while a city or route panel covers the card
+  const anyEditing = isEditing || state.isWorldEditing;
+  const cardView = state.card.view;
+  const relations = useRelationRows(cardView);
+  const political = mapLayers.find((l) => l.type === "political")?.data.features ?? NO_FEATURES;
+  useRelationFit({
+    view: cardView,
+    relations,
+    paused: anyEditing,
+    political,
+    map: mapInstance,
+    mapRef,
+  });
+  const relationHighlight =
+    cardView && !anyEditing && relations.sections.length > 0
+      ? JSON.stringify({
+          ...relations.targets,
+          color: RELATION_COLORS[cardView.group],
+        } satisfies RelationHighlight)
+      : null;
+
   const handleWorldEditorUiChange = (next: {
     selectedCountryId: string | null;
     interactionMode: "select" | "drawing";
@@ -425,7 +460,7 @@ export function MapContainer({
       ?.data?.features.find((f) => f.properties?._countryId === userCountryId)?.properties;
     if (own) {
       pin.deactivatePinTool();
-      state.handleNeighborClick({
+      state.selectNation({
         featureId: String(own._id),
         displayName: String(own._displayName ?? ""),
         countryId: userCountryId,
@@ -483,10 +518,12 @@ export function MapContainer({
 
   const tourIdle = tour.tourState === "idle";
   const mapReady = !isPreloading && state.mapEngineReady;
-  const anyEditing = isEditing || state.isWorldEditing;
-  const effectiveOverlayVisibility = maskAnalyticsOverlays(
-    state.overlayVisibility,
-    state.isWorldEditing
+  // The State page shows its nation's provinces and cities, also while a city or route panel covers the card.
+  // An editor gets the viewer's own layers back.
+  const territoryId = anyEditing ? null : territoryCountryId(state.card.view);
+  const effectiveOverlayVisibility = withTerritory(
+    maskAnalyticsOverlays(state.overlayVisibility, state.isWorldEditing),
+    territoryId !== null
   );
 
   return (
@@ -523,6 +560,8 @@ export function MapContainer({
           capitals={capitalsGeoJson}
           overlayFeatures={overlayFeatures}
           overlayVisibility={effectiveOverlayVisibility}
+          territoryFocusId={territoryId}
+          relationHighlight={relationHighlight}
           onCountryClick={
             tourIdle && !disableCountrySelect && !isEditing
               ? (country: SelectedCountry | null) => {
@@ -588,6 +627,7 @@ export function MapContainer({
         tourIdle={tourIdle}
         visibleLayers={effectiveVisibleLayers}
         onToggleLayer={effectiveToggleLayer}
+        overlayVisibility={effectiveOverlayVisibility}
         hasCountry={!!userCountryId}
         isAdmin={isAdmin}
         canEditRealmMap={!!realmDisplay?.canEdit}
@@ -663,6 +703,9 @@ export function MapContainer({
             state={state}
             pin={pin}
             mapRef={mapRef}
+            overlayFeatures={overlayFeatures}
+            overlayLoad={overlayLoad}
+            mappedIds={mappedIds(political)}
             countryPanelOpen={countryPanelOpen}
             featurePanelOpen={featurePanelOpen}
             userCountryId={userCountryId}

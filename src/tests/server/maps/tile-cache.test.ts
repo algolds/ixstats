@@ -45,8 +45,9 @@ import { runMapTilePrerender } from "~/server/modules/maps/tile-prerender";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 import { GEO_FEATURE_INVALIDATE_KEYS, clearTrpcMemoryCache } from "~/lib/cache/trpc-cache";
 import { worldMapProcedures } from "~/server/api/routers/geo/core/world-map";
+import { countryProcedures } from "~/server/api/routers/geo/core/country";
 import { borderHistoryProcedures } from "~/server/api/routers/geo/core/border-history";
-import { MAP_TRPC_KEYS } from "~/server/shared/map-invalidation";
+import { MAP_TRPC_KEYS, invalidateRealmMap } from "~/server/shared/map-invalidation";
 
 type TileCache = typeof import("~/server/modules/maps/tile-cache");
 
@@ -522,6 +523,33 @@ describe("the map bundle reads", () => {
 
     await caller(ctxFor(db)).getMapBundleMarkers({ version: 2 });
     expect(capitals).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads a nation's neighbours again after its realm's map changed", async () => {
+    const getNeighbors = countryProcedures.getNeighbors;
+    const borders = jest.fn().mockResolvedValue([]);
+    const db = {
+      country: {
+        findUnique: jest.fn().mockResolvedValue({ realmId: "default" }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      realm: { findUnique: jest.fn().mockResolvedValue(null) },
+      mapLayer: { findMany: jest.fn().mockResolvedValue([{ id: "layer-c1" }]) },
+      $queryRawUnsafe: borders,
+      $queryRaw: jest.fn().mockResolvedValue([{ mapVersion: 2 }]),
+    };
+    const { geoCore } = createCallerFactory(
+      createTRPCRouter({ geoCore: createTRPCRouter({ getNeighbors }) })
+    )(ctxFor(db));
+
+    await geoCore.getNeighbors({ countryId: "c1" });
+    const once = borders.mock.calls.length;
+    await geoCore.getNeighbors({ countryId: "c1" });
+    expect(borders).toHaveBeenCalledTimes(once);
+
+    await invalidateRealmMap(db as never, "default");
+    await geoCore.getNeighbors({ countryId: "c1" });
+    expect(borders).toHaveBeenCalledTimes(once * 2);
   });
 
   it("drops the cached map procedures on a map change by their exact paths, all of which exist", () => {

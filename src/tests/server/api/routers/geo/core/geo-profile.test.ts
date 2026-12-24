@@ -28,6 +28,7 @@ jest.mock("~/server/modules/maps/layer-loader", () => ({ loadLayerWithFallback: 
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 import { clearTrpcMemoryCache } from "~/lib/cache/trpc-cache";
 import { geoProfileProcedures } from "~/server/api/routers/geo/core/geo-profile";
+import { countryProcedures } from "~/server/api/routers/geo/core/country";
 import { overlayProcedures } from "~/server/api/routers/geo/core/overlays";
 import { adminOpsProcedures } from "~/server/api/routers/geo/core/admin-ops";
 import { borderHistoryProcedures } from "~/server/api/routers/geo/core/border-history";
@@ -72,12 +73,21 @@ describe("getCountryGeoProfile", () => {
     areaSqMi: null,
   });
 
+  const border = (lengthKm: number) => ({
+    featureId: "f-north",
+    countryId: "n1",
+    displayName: "North",
+    slug: "north",
+    flag: null,
+    centroidLng: 0,
+    centroidLat: 52,
+    lengthKm,
+  });
+
   /** Rows for each query the profile makes, keyed by what its SQL reads; the zone clips take the layer as $2. */
   function answer(sql: string, ...params: string[]): object[] {
     if (sql.includes("ST_Perimeter")) return [{ perimeter_km: 1000 }];
-    if (sql.includes("'political'")) {
-      return [{ id: "n1", name: "North", slug: "north", shared_border_km: 80.4 }];
-    }
+    if (sql.includes("'political'")) return [border(80.4)];
     if (sql.includes("'rivers'")) return [{ count: 3, total: 120.5 }];
     if (sql.includes("'lakes'")) return [{ count: 2, total: 40 }];
     return params[1] === "climate"
@@ -98,9 +108,14 @@ describe("getCountryGeoProfile", () => {
         ),
       },
       country: { findUnique: jest.fn(async () => row), findMany: jest.fn(async () => []) },
+      countryGeoProfile: {
+        findUnique: jest.fn(async (): Promise<object | null> => null),
+      },
       mapLayer: {
-        findMany: jest.fn(async (_args: { where: { layerType: string; realmId: string } }) => [
+        // The border loader asks for the nation's political regions; zone estimates for a layer's features
+        findMany: jest.fn(async ({ where }: { where: { layerType: string; realmId: string } }) => [
           {
+            id: `layer-${where.layerType}`,
             featureId: "f1",
             geometry: {
               type: "Polygon",
@@ -133,6 +148,12 @@ describe("getCountryGeoProfile", () => {
   const sqlOf = (db: ReturnType<typeof fakeDb>) =>
     db.$queryRawUnsafe.mock.calls.map(([sql]) => sql);
 
+  /** The `where` of each layer read made to estimate zones (not the border loader's political one). */
+  const zoneReads = (db: ReturnType<typeof fakeDb>) =>
+    db.mapLayer.findMany.mock.calls
+      .map(([args]) => args.where)
+      .filter((where) => where.layerType !== "political");
+
   it("reads only the realm's own layers and neighbours, and names its zones through the realm's Köppen key", async () => {
     const db = fakeDb(country(EURTH, [0, 49, 1, 51]));
     const profile = await profileOf(db);
@@ -150,11 +171,17 @@ describe("getCountryGeoProfile", () => {
     ]);
     const layerQueries = sqlOf(db).filter((sql) => sql.includes("map_layers"));
     expect(layerQueries).toHaveLength(5);
-    expect(layerQueries.filter((sql) => !sql.includes(`ml."worldId" = c."realmId"`))).toEqual([]);
-    expect(sqlOf(db).find((sql) => sql.includes("'political'"))).toContain(
-      `c2."realmId" = c."realmId"`
-    );
-    expect(db.mapLayer.findMany).not.toHaveBeenCalled();
+    // The border list joins on the realm of the nation's own map feature
+    expect(
+      layerQueries.filter(
+        (sql) =>
+          !sql.includes(`ml."worldId" = c."realmId"`) &&
+          !sql.includes(`ml."worldId" IS NOT DISTINCT FROM b.w`)
+      )
+    ).toEqual([]);
+    expect(db.mapLayer.findMany.mock.calls.map(([args]) => args.where)).toEqual([
+      expect.objectContaining({ layerType: "political", realmId: EURTH }),
+    ]);
   });
 
   it("estimates the zones of a country crossing the antimeridian from its realm's layer boxes, clipping the rest in PostGIS", async () => {
@@ -163,12 +190,48 @@ describe("getCountryGeoProfile", () => {
     const profile = await profileOf(db);
 
     expect(sqlOf(db)).toHaveLength(4);
-    expect(db.mapLayer.findMany.mock.calls.map(([args]) => args.where)).toEqual([
+    expect(zoneReads(db)).toEqual([
       { layerType: "climate", isActive: true, realmId: DEFAULT_REALM_ID },
       { layerType: "altitudes", isActive: true, realmId: DEFAULT_REALM_ID },
     ]);
     expect(profile.climate.zones.map((z) => z.areaSqKm)).toEqual([100]);
     expect(profile.hydro.riverCount).toBe(3);
+  });
+
+  /** Perimeter, the length of one land border (if any) and a large area. */
+  const measuredDb = (perimeter: number, borderKm: number | null) =>
+    fakeDb({ ...country(DEFAULT_REALM_ID, [7, -33, 45, -1]), landArea: 3411762 }, (sql, ...p) => {
+      if (sql.includes("ST_Perimeter")) return [{ perimeter_km: perimeter }];
+      if (sql.includes("'political'")) return borderKm === null ? [] : [border(borderKm)];
+      return answer(sql, ...p);
+    });
+
+  it("is not an island with a long coast and one land neighbour", async () => {
+    const profile = await profileOf(measuredDb(23500, 5614));
+    expect(profile.derived.isIsland).toBe(false);
+    expect(profile.derived.coastlineKm).toBe(17886);
+    expect(profile.neighbors).toEqual([
+      { featureId: "f-north", id: "n1", name: "North", slug: "north", sharedBorderKm: 5614 },
+    ]);
+  });
+
+  it("is an island with a coast and no land neighbour", async () => {
+    expect((await profileOf(measuredDb(23500, null))).derived.isIsland).toBe(true);
+  });
+
+  it("returns the stored modifiers as applied", async () => {
+    const db = fakeDb(country(DEFAULT_REALM_ID, [7, -33, 45, -1]));
+    db.countryGeoProfile.findUnique.mockResolvedValue({
+      gdpModifier: 1.02,
+      tradeModifier: 1.04,
+      infraCostModifier: 1.06,
+    });
+    expect((await profileOf(db)).applied?.tradeModifier).toBe(1.04);
+  });
+
+  it("returns applied null without a stored profile", async () => {
+    const db = fakeDb(country(DEFAULT_REALM_ID, [7, -33, 45, -1]));
+    expect((await profileOf(db)).applied).toBeNull();
   });
 
   it("a failed zone clip rejects: never estimated, never cached", async () => {
@@ -180,15 +243,48 @@ describe("getCountryGeoProfile", () => {
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
 
     await expect(profileOf(db)).rejects.toThrow("postgis down");
-    expect(db.mapLayer.findMany).not.toHaveBeenCalled();
+    expect(zoneReads(db)).toEqual([]);
 
     failing = false;
     expect((await profileOf(db)).hydro.riverCount).toBe(3);
-    // Built twice (the failure was not cached); the realm read check's own lookup selects `realm`
+    // Built twice (the failure was not cached); only the profile's own load selects the geometry
     const profileLoads = (db.country.findUnique.mock.calls as unknown[][]).filter(
-      ([args]) => !(args as { select?: { realm?: unknown } }).select?.realm
+      ([args]) => (args as { select?: { geometry?: boolean } }).select?.geometry
     );
     expect(profileLoads).toHaveLength(2);
+  });
+});
+
+describe("getNeighbors", () => {
+  const caller = createCallerFactory(createTRPCRouter(countryProcedures));
+  const halfEarth = { map: { radiusKm: 3185.5 } };
+  const neighborsOf = (query: () => Promise<object[]>) =>
+    caller(
+      anonymous({
+        // findMany: the realm guard's check of every country id in the input
+        country: {
+          findUnique: jest.fn(async () => ({ realmId: EURTH })),
+          findMany: jest.fn(async () => []),
+        },
+        realm: { findUnique: jest.fn(async () => ({ settings: halfEarth })) },
+        mapLayer: { findMany: jest.fn(async () => [{ id: "layer-c1" }]) },
+        $queryRawUnsafe: jest.fn(query),
+      })
+    ).getNeighbors({ countryId: "c1" });
+
+  it("scales lengths once to the realm's planet", async () => {
+    const borders = await neighborsOf(async () => [
+      { featureId: "f-n", countryId: "n1", displayName: "North", lengthKm: 100 },
+    ]);
+    expect(borders.map((b) => b.lengthKm)).toEqual([50]);
+  });
+
+  it("rejects when the border query fails", async () => {
+    await expect(
+      neighborsOf(async () => {
+        throw new Error("postgis down");
+      })
+    ).rejects.toThrow("postgis down");
   });
 });
 

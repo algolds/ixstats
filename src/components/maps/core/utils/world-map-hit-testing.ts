@@ -222,7 +222,10 @@ function syncCountryNameTooltip(
   const key = `country:${feature?.properties?._id ?? name}`;
   if (key !== hover.overlayKey) {
     hover.overlayKey = key;
-    popup?.setLngLat(e.lngLat).setHTML(`<strong>${escHtml(name)}</strong>`).addTo(map);
+    popup
+      ?.setLngLat(e.lngLat)
+      .setHTML(`<strong>${escHtml(name)}</strong>`)
+      .addTo(map);
   } else {
     popup?.setLngLat(e.lngLat);
   }
@@ -362,23 +365,50 @@ const whenSelected = (on: number, off: number): ExpressionSpecification => [
   off,
 ];
 
-export const SELECTED_COUNTRY_LAYERS: LayerSpecification[] = [
-  {
-    id: "selected-country-fill",
-    type: "fill",
-    source: POLITICAL_SOURCE,
-    paint: {
-      "fill-color": INTERACTION_COLORS.selected,
-      "fill-opacity": whenSelected(0.4, 0),
-    },
+const SELECTED_FILL: LayerSpecification = {
+  id: "selected-country-fill",
+  type: "fill",
+  source: POLITICAL_SOURCE,
+  paint: {
+    "fill-color": INTERACTION_COLORS.selected,
+    "fill-opacity": whenSelected(0.4, 0),
   },
-  {
-    id: "selected-country-outline",
-    type: "line",
-    source: POLITICAL_SOURCE,
-    paint: {
-      "line-color": INTERACTION_COLORS.selectedStroke,
-      "line-width": whenSelected(3, 0),
-    },
+};
+const SELECTED_OUTLINE: LayerSpecification = {
+  id: "selected-country-outline",
+  type: "line",
+  source: POLITICAL_SOURCE,
+  paint: {
+    "line-color": INTERACTION_COLORS.selectedStroke,
+    "line-width": whenSelected(3, 0),
   },
-];
+};
+
+/**
+ * Adds the selected nation's highlight, or puts it back in order: its fill over the nations but under provinces, cities
+ * and every name, its outline over the map's fills.
+ */
+export function placeSelectionLayers(map: MapLibreMap): void {
+  if (!map.getSource(POLITICAL_SOURCE)) return;
+  const own = [SELECTED_FILL.id, SELECTED_OUTLINE.id];
+  const order = map.getLayersOrder().filter((id) => !own.includes(id));
+  const aboveNations = order.slice(order.indexOf("fill-political") + 1);
+  const before = aboveNations.find(
+    (id) => id.startsWith("overlay-") || map.getLayer(id)?.type === "symbol"
+  );
+
+  if (!map.getLayer(SELECTED_FILL.id)) map.addLayer(SELECTED_FILL, before);
+  else if (nextLayer(map, SELECTED_FILL.id) !== before) map.moveLayer(SELECTED_FILL.id, before);
+
+  const isMapFill = (id: string) => id.startsWith("fill-") || id === SUBDIVISION_FILL;
+  const ids = map.getLayersOrder();
+  if (!map.getLayer(SELECTED_OUTLINE.id)) map.addLayer(SELECTED_OUTLINE);
+  else if (ids.slice(ids.indexOf(SELECTED_OUTLINE.id)).some(isMapFill)) {
+    map.moveLayer(SELECTED_OUTLINE.id);
+  }
+}
+
+function nextLayer(map: MapLibreMap, id: string): string | undefined {
+  const order = map.getLayersOrder();
+  return order[order.indexOf(id) + 1];
+}

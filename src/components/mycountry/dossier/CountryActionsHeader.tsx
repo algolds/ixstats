@@ -23,6 +23,8 @@ import {
 import { SheetDescription, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { FacetMaterial } from "~/components/ui/facet";
 import { badgeVariants } from "~/components/ui/badge";
+import { Card } from "~/components/ui/card";
+import { Skeleton } from "~/components/ui/skeleton";
 import type { APP_IDS } from "~/lib/design/tokens";
 
 export type IconType = React.ComponentType<{ className?: string }>;
@@ -135,6 +137,24 @@ function RealmIcon({
   return <RealmsLogomark aria-hidden className="size-3.5 shrink-0" />;
 }
 
+export interface PosterFlagSource {
+  /** Null while loading, and for a nation with none. */
+  url: string | null;
+  loading: boolean;
+}
+
+const POSTER_BOX = {
+  sheet: "-mx-6 px-6 pt-36 pb-4 md:-mt-6",
+  halo: "rounded-row px-4 pt-20 pb-3",
+  card: "px-4 pt-16 pb-3",
+} as const;
+
+const SHARP_FLAG_MASK = "[mask-image:linear-gradient(to_bottom,black_20%,transparent_55%)]";
+
+/** The card's poster is short, so its text starts on the flag: near-solid behind the text for AA over any flag. */
+const CARD_SCRIM =
+  "bg-[linear-gradient(to_bottom,transparent_1.25rem,color-mix(in_srgb,var(--color-surface-elevated)_90%,transparent)_3.75rem,color-mix(in_srgb,var(--color-surface-elevated)_90%,transparent)_7.75rem,transparent)]";
+
 /**
  * The poster: the flag fills the top of the sheet and fades into it behind the name, the realm pill,
  * the quick actions and the vitality strip, like a contact poster.
@@ -146,6 +166,8 @@ export function PosterHeader({
   enabled,
   onNavigate,
   size = "sheet",
+  region,
+  flag,
   titleBadge,
   corner,
   children,
@@ -155,22 +177,38 @@ export function PosterHeader({
   isOwnCountry: boolean;
   enabled: boolean;
   /** A link in the header closes the sheet as it navigates. */
-  onNavigate: () => void;
-  /** `sheet` bleeds to a Sheet's edges and titles the dialog; `halo` is a rounded panel inside Halo's island. */
-  size?: "sheet" | "halo";
+  onNavigate?: () => void;
+  /**
+   * `sheet` bleeds to a Sheet's edges and titles the dialog; `halo` is a rounded panel inside Halo's island; `card`
+   * fills the top of the map's country card, and is plain for a nation with no flag.
+   */
+  size?: keyof typeof POSTER_BOX;
+  /** Where the nation lies, after its realm and leader. */
+  region?: string | null;
+  /** The `card` size's flag, looked up by its caller; the other sizes find their own. */
+  flag?: PosterFlagSource;
   /** Badge rendered inline beside the country name (Halo shows MyCountry Premium). */
   titleBadge?: React.ReactNode;
   /** Controls pinned to the poster's top corner (Halo's Edit and Share; the sheet keeps its own corner). */
   corner?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { data: country } = api.countries.getByIdBasic.useQuery({ id: countryId }, { enabled });
+  const { data: country, isPending } = api.countries.getByIdBasic.useQuery(
+    { id: countryId },
+    { enabled }
+  );
   const leader = !isOwnCountry && country?.ownerHandle ? `@${country.ownerHandle}` : null;
 
   const inSheet = size === "sheet";
-  const hasMeta = Boolean(country?.realm || leader);
+  const inCard = size === "card";
+  const hasMeta = Boolean(country?.realm || leader || region);
   const meta = (
-    <div className="text-footnote text-label-secondary flex min-w-0 flex-wrap items-center gap-2">
+    <div
+      className={cn(
+        "text-footnote text-label-secondary flex min-w-0 items-center gap-2",
+        !inCard && "flex-wrap"
+      )}
+    >
       {/* A nation's realm is part of its identity, so it wears the ink like the passport's, not the Realms tint. */}
       {country?.realm && (
         <Link
@@ -187,33 +225,18 @@ export function PosterHeader({
         </Link>
       )}
       {leader && <span className="truncate">{leader}</span>}
+      {region && <span className="truncate">{region}</span>}
     </div>
   );
 
   return (
     // In a sheet it bleeds to the edges (the side sheet pads its top, the bottom sheet's grabber sits above). Clip, not
     // hidden: the blurred flag overhangs, and a hidden box still scrolls when focus brings a button into view.
-    <div
-      className={cn(
-        "relative shrink-0 space-y-4 overflow-clip",
-        inSheet ? "-mx-6 px-6 pt-36 pb-4 md:-mt-6" : "rounded-row px-4 pt-20 pb-3"
-      )}
-    >
-      {/* A blurred copy carries the flag's colours down behind the actions and the strip. */}
-      <PosterFlag
+    <div className={cn("relative shrink-0 space-y-4 overflow-clip", POSTER_BOX[size])}>
+      <PosterBackdrop
         name={name}
-        flagUrl={country?.flagUrl}
-        className="scale-125 [mask-image:linear-gradient(to_bottom,black_55%,transparent)] opacity-60 blur-2xl"
-      />
-      {/* The flag itself, sharp at the top, gone before the name. */}
-      <PosterFlag
-        name={name}
-        flagUrl={country?.flagUrl}
-        className="[mask-image:linear-gradient(to_bottom,black_20%,transparent_55%)]"
-      />
-      <div
-        aria-hidden
-        className="via-surface-elevated/60 absolute inset-0 bg-linear-to-b from-transparent from-20% via-50% to-transparent"
+        flag={flag ?? { url: country?.flagUrl ?? null, loading: isPending }}
+        inCard={inCard}
       />
       {corner && (
         <div className="z-raised absolute top-3 right-3 flex items-center gap-1.5">{corner}</div>
@@ -231,12 +254,17 @@ export function PosterHeader({
       ) : (
         <div data-content="entity" className="relative flex flex-col gap-1.5 text-left">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="text-title-2 text-label truncate font-semibold tracking-tight">
+            <h2
+              // The map card moves focus here
+              tabIndex={-1}
+              className="text-title-2 text-label truncate font-semibold tracking-tight outline-none"
+            >
               {name}
             </h2>
             {titleBadge}
           </div>
           {hasMeta && meta}
+          {inCard && isPending && <Skeleton className="h-5.5 w-48" />}
         </div>
       )}
       <div className="relative space-y-4">{children}</div>
@@ -244,20 +272,72 @@ export function PosterHeader({
   );
 }
 
+/** The flag behind the poster. The card's holds its place while loading, and is left out for a nation with none. */
+function PosterBackdrop({
+  name,
+  flag,
+  inCard,
+}: {
+  name: string;
+  flag: PosterFlagSource;
+  inCard: boolean;
+}) {
+  const flagUrl = flag.url;
+  if (inCard && !flagUrl) {
+    return flag.loading ? (
+      <Skeleton
+        data-poster-backdrop
+        className={cn("absolute inset-0 rounded-none", SHARP_FLAG_MASK)}
+      />
+    ) : null;
+  }
+  return (
+    <>
+      {/* A blurred copy carries the flag's colours down behind the actions and the strip. */}
+      <PosterFlag
+        name={name}
+        flagUrl={flagUrl}
+        showPlaceholder={!inCard}
+        className="scale-125 [mask-image:linear-gradient(to_bottom,black_55%,transparent)] opacity-60 blur-2xl"
+      />
+      {/* The flag itself, sharp at the top, gone before the name. */}
+      <PosterFlag
+        name={name}
+        flagUrl={flagUrl}
+        showPlaceholder={!inCard}
+        className={SHARP_FLAG_MASK}
+      />
+      <div
+        aria-hidden
+        data-poster-backdrop
+        className={cn(
+          "absolute inset-0",
+          inCard
+            ? CARD_SCRIM
+            : "via-surface-elevated/60 bg-linear-to-b from-transparent from-20% via-50% to-transparent"
+        )}
+      />
+    </>
+  );
+}
+
 /** One flag layer of the poster: decorative, full-bleed, cropped to fill. */
 function PosterFlag({
   name,
   flagUrl,
+  showPlaceholder,
   className,
 }: {
   name: string;
   flagUrl: string | null | undefined;
+  showPlaceholder: boolean;
   className: string;
 }) {
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0", className)}>
       <UnifiedCountryFlag
         showTooltip={false}
+        showPlaceholder={showPlaceholder}
         countryName={name}
         flagUrl={flagUrl}
         fitContainer
@@ -269,34 +349,43 @@ function PosterFlag({
   );
 }
 
-/** Vitality, population and GDP at a glance, as on the MyCountry hero; each opens its detail sheet. */
+/** Standing, population and GDP at a glance, as on the MyCountry hero; each opens its detail sheet. */
 export function VitalityStrip({
   countryId,
   enabled,
   onOpen,
+  surface = "lens",
 }: {
   countryId: string;
   enabled: boolean;
   onOpen: (modal: HeroModal) => void;
+  /** `solid` where the strip already sits on glass (the map's country card); it also holds its figures' places. */
+  surface?: "lens" | "solid";
 }) {
-  const { data: country } = api.countries.getByIdBasic.useQuery({ id: countryId }, { enabled });
-  const { data: rings } = api.countries.getActivityRingsData.useQuery(
+  const { data: country, isPending } = api.countries.getByIdBasic.useQuery(
+    { id: countryId },
+    { enabled }
+  );
+  const { data: rings, isPending: ringsPending } = api.countries.getActivityRingsData.useQuery(
     { countryId },
     { enabled, staleTime: 5 * 60_000 }
   );
   const standing = rings ? vitalityStanding(heroRings(rings)) : null;
 
-  return (
-    // The frosted Lens over the flag, as on the dashboard and profile hero panels: one surface with the poster.
-    <FacetMaterial
-      layer="lens"
-      data-content="data"
-      className="facet-lens-frosted rounded-row grid grid-cols-3 gap-1 p-1.5"
-    >
-      <StripFigure label="Vitality" title="Vitality breakdown" onClick={() => onOpen("vitality")}>
+  const solid = surface === "solid";
+  const layout = "rounded-row grid grid-cols-3 gap-1 p-1.5";
+
+  const figures = (
+    <>
+      <StripFigure
+        label="Standing"
+        title="Standing breakdown"
+        loading={solid && ringsPending}
+        onClick={() => onOpen("vitality")}
+      >
         {standing ? (
           <span className={cn("flex items-center gap-1.5", standing.color)}>
-            <HealthRing value={standing.score} size={14} color="currentColor" label="Vitality" />
+            <HealthRing value={standing.score} size={14} color="currentColor" label="Standing" />
             <span className="truncate">{standing.label}</span>
           </span>
         ) : (
@@ -306,17 +395,37 @@ export function VitalityStrip({
       <StripFigure
         label="Population"
         title="Population breakdown"
+        loading={solid && isPending}
         onClick={() => onOpen("population")}
       >
         <span className="text-label tabular-nums">
           {formatCompactNumber(country?.currentPopulation)}
         </span>
       </StripFigure>
-      <StripFigure label="GDP" title="GDP breakdown" onClick={() => onOpen("gdp")}>
+      <StripFigure
+        label="GDP"
+        title="GDP breakdown"
+        loading={solid && isPending}
+        onClick={() => onOpen("gdp")}
+      >
         <span className="text-success tabular-nums">
           {formatCompactCurrency(country?.currentTotalGdp)}
         </span>
       </StripFigure>
+    </>
+  );
+
+  if (solid) {
+    return (
+      <Card variant="well" content="data" className={layout}>
+        {figures}
+      </Card>
+    );
+  }
+  return (
+    // The frosted Lens over the flag, as on the dashboard and profile hero panels: one surface with the poster.
+    <FacetMaterial layer="lens" data-content="data" className={cn("facet-lens-frosted", layout)}>
+      {figures}
     </FacetMaterial>
   );
 }
@@ -324,11 +433,13 @@ export function VitalityStrip({
 function StripFigure({
   label,
   title,
+  loading,
   onClick,
   children,
 }: {
   label: string;
   title: string;
+  loading: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -343,7 +454,9 @@ function StripFigure({
       )}
     >
       <span className="text-caption text-label-secondary block">{label}</span>
-      <span className="text-footnote block">{children}</span>
+      <span className="text-footnote block">
+        {loading ? <Skeleton as="span" className="h-[1lh] w-14" /> : children}
+      </span>
     </button>
   );
 }

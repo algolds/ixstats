@@ -13,22 +13,9 @@ import {
 } from "~/lib/maps/geo-analytics";
 import { kmPerDegree, kmPerDegreeLng, scaleDistanceToRadius } from "~/lib/maps/planet";
 import { parseRealmMapSettings, realmRadiusKm } from "~/lib/maps/realm-map-settings";
+import { loadLandBorders, unwrappedGeom } from "~/server/modules/maps/land-borders";
 import { parseCentroidCoords } from "~/server/modules/maps/layer-geometry";
 import { buildClimateZones, buildElevationZones, countryZoneFills } from "./profile-zones";
-
-/**
- * Unwraps antimeridian-crossing country geometry into clean split pieces (matching tile-render.ts),
- * so PostGIS spatial intersections, borders, and perimeters stay consistent across ±180°.
- */
-const UNWRAPPED_COUNTRY_GEOM = `CASE
-  WHEN ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180 AND geometry IS NOT NULL
-    THEN ST_CollectionExtract(
-      (SELECT ST_Collect(CASE WHEN ST_XMax(d.geom) - ST_XMin(d.geom) > 180
-          THEN ST_WrapX(ST_ShiftLongitude(d.geom), 180, -360) ELSE d.geom END)
-        FROM ST_Dump(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326), 3)) d),
-      3)
-  ELSE geom_postgis
-END`;
 
 /**
  * $1 country: how many of the realm's rivers or lakes touch the country and their summed length/area inside it.
@@ -40,7 +27,7 @@ function clippedLayerSql(layerType: "rivers" | "lakes") {
   const [measure, perUnit] = layerType === "rivers" ? ["ST_Length", "1000"] : ["ST_Area", "1e6"];
   return `
     WITH c AS MATERIALIZED (
-      SELECT "realmId", (${UNWRAPPED_COUNTRY_GEOM}) AS geom FROM "Country"
+      SELECT "realmId", (${unwrappedGeom("co")}) AS geom FROM "Country" co
       WHERE id = $1 AND geom_postgis IS NOT NULL
     ),
     parts AS MATERIALIZED (SELECT ST_Subdivide(c.geom, 256) AS g FROM c WHERE c.geom IS NOT NULL),
@@ -85,44 +72,18 @@ async function loadHydrography(db: PrismaClient, countryId: string) {
   };
 }
 
-/**
- * $1 country: the other countries' political features of the same realm that touch it, each with the length of
- * border they share. The `&&` test lets the GiST index on `geom_postgis` prune the realm's features first.
- */
-const NEIGHBOURS_SQL = `
-  WITH c_raw AS MATERIALIZED (
-    SELECT id, "realmId", (${UNWRAPPED_COUNTRY_GEOM}) AS geom
-      FROM "Country"
-     WHERE id = $1 AND geom_postgis IS NOT NULL
-  ),
-  c AS MATERIALIZED (
-    SELECT id, "realmId", geom, ST_Boundary(geom) AS edge FROM c_raw WHERE geom IS NOT NULL
-  )
-  SELECT DISTINCT ON (c2.id)
-    c2.id, c2.name, c2.slug,
-    ST_Length(ST_Intersection(ST_Boundary(ml.geom_postgis), c.edge)::geography) / 1000 AS shared_border_km
-    FROM c
-    JOIN map_layers ml ON ml."layerType" = 'political' AND ml."isActive" = true
-     AND ml."worldId" = c."realmId" AND ml."countryId" IS NOT NULL AND ml."countryId" != c.id
-     AND ml.geom_postgis && c.geom
-    JOIN "Country" c2 ON c2.id = ml."countryId" AND c2."realmId" = c."realmId"
-   WHERE ST_Intersects(ml.geom_postgis, c.geom)
-   ORDER BY c2.id, shared_border_km DESC`;
-
 const PERIMETER_SQL = `
-  SELECT ST_Perimeter((${UNWRAPPED_COUNTRY_GEOM})::geography) / 1000 AS perimeter_km
-    FROM "Country" WHERE id = $1 AND geom_postgis IS NOT NULL`;
+  SELECT ST_Perimeter((${unwrappedGeom("co")})::geography) / 1000 AS perimeter_km
+    FROM "Country" co WHERE id = $1 AND geom_postgis IS NOT NULL`;
 
 /**
- * Neighbours and coastline via PostGIS: intersecting the stored `geom_postgis` shapes gives pixel-perfect
- * neighbour detection and accurate shared-border lengths. A failing query rejects, like the hydrography's; so does
- * a country with no `geom_postgis` (the trigger left it NULL for an invalid outline), which cannot be measured.
+ * Land borders (the realm's one list) and coastline, the perimeter less those borders. A failing query rejects,
+ * like the hydrography's; so does a country with no `geom_postgis` (the trigger left it NULL for an invalid
+ * outline), which cannot be measured.
  */
 async function loadNeighbours(db: PrismaClient, countryId: string) {
-  const [neighborRows, [perimeter]] = await Promise.all([
-    db.$queryRawUnsafe<
-      Array<{ id: string; name: string; slug: string | null; shared_border_km: number }>
-    >(NEIGHBOURS_SQL, countryId),
+  const [borders, [perimeter]] = await Promise.all([
+    loadLandBorders(db, countryId),
     db.$queryRawUnsafe<Array<{ perimeter_km: number }>>(PERIMETER_SQL, countryId),
   ]);
   if (!perimeter) {
@@ -131,15 +92,13 @@ async function loadNeighbours(db: PrismaClient, countryId: string) {
       message: "Country has no usable map outline. Re-save its map features to rebuild it.",
     });
   }
-  const neighbors = neighborRows
-    .filter((r) => Number(r.shared_border_km) > 0)
-    .map((r) => ({
-      id: r.id,
-      name: r.name,
-      slug: r.slug,
-      sharedBorderKm: Math.round(Number(r.shared_border_km)),
-    }))
-    .sort((a, b) => b.sharedBorderKm - a.sharedBorderKm);
+  const neighbors = borders.map((b) => ({
+    featureId: b.featureId,
+    id: b.countryId,
+    name: b.displayName,
+    slug: b.slug,
+    sharedBorderKm: Math.round(b.lengthKm),
+  }));
 
   const perimeterKm = Math.round(Number(perimeter.perimeter_km ?? 0));
   const sharedBorderKm = neighbors.reduce((sum, n) => sum + n.sharedBorderKm, 0);
@@ -231,13 +190,19 @@ export const geoProfileProcedures = {
       const onPlanet = (km: number) => scaleDistanceToRadius(km, radiusKm);
       // Everything below is independent: climate and altitude layers of the country's own realm (its zones named
       // by its climate key), hydrography, neighbours and perimeter, and the superlatives
-      const [climateFills, altitudeFills, hydro, measured, superlatives] = await Promise.all([
-        countryZoneFills(ctx.db, country, "climate", bbox),
-        countryZoneFills(ctx.db, country, "altitudes", bbox),
-        loadHydrography(ctx.db, input.countryId),
-        loadNeighbours(ctx.db, input.countryId),
-        loadSuperlatives(ctx.db, input.countryId),
-      ]);
+      const [climateFills, altitudeFills, hydro, measured, superlatives, applied] =
+        await Promise.all([
+          countryZoneFills(ctx.db, country, "climate", bbox),
+          countryZoneFills(ctx.db, country, "altitudes", bbox),
+          loadHydrography(ctx.db, input.countryId),
+          loadNeighbours(ctx.db, input.countryId),
+          loadSuperlatives(ctx.db, input.countryId),
+          // The stored modifiers, for display only: no economy code reads them
+          ctx.db.countryGeoProfile.findUnique({
+            where: { countryId: input.countryId },
+            select: { gdpModifier: true, tradeModifier: true, infraCostModifier: true },
+          }),
+        ]);
       const climateKey = parseRealmMapSettings(realm?.settings).climateKey ?? null;
 
       const areaKm2 = country.landArea ?? (country.areaSqMi ? country.areaSqMi / 0.386102 : 0);
@@ -317,6 +282,7 @@ export const geoProfileProcedures = {
         neighbors,
         superlatives,
         economic: computeEconomicGeoModifiers(profile),
+        applied,
         npcModifiers: computeNPCGeoModifiers(profile),
         crisisRisk: computeCrisisRiskFactors(profile),
       };

@@ -10,10 +10,21 @@ interface UseWorldMapOverlayFeaturesProps {
   capitals?: CapitalsGeoJson;
   overlayFeatures?: MapOverlayFeatures;
   selectedCountryId?: string | null;
+  /** Subdivisions and cities show only this nation's features, its cities whatever their size. */
+  territoryFocusId?: string | null;
 }
 
 const cityMinPopForZoom = (zoom: number): number =>
   zoom >= 6.0 ? 0 : zoom >= 4.5 ? 100000 : zoom >= 3.0 ? 250000 : 500000;
+
+const CITY_LAYERS = ["major", "medium", "minor"].flatMap((size) => [
+  `overlay-cities-${size}-circle`,
+  `overlay-cities-${size}-label`,
+]);
+/** The zoom a nation is flown to at least, so all of its cities show on arrival. */
+const TERRITORY_CITY_ZOOM = 4;
+/** The style specification's highest zoom: the same as a layer with no upper limit, which these are. */
+const NO_MAX_ZOOM = 24;
 
 export function useWorldMapOverlayFeatures({
   map,
@@ -21,6 +32,7 @@ export function useWorldMapOverlayFeatures({
   capitals,
   overlayFeatures,
   selectedCountryId,
+  territoryFocusId = null,
 }: UseWorldMapOverlayFeaturesProps) {
   useEffect(() => {
     if (!map || !isLoaded || !capitals) return;
@@ -48,32 +60,37 @@ export function useWorldMapOverlayFeatures({
   const lastCitiesRef = useRef<Feature[] | null>(null);
   const lastPoisRef = useRef<Feature[] | null>(null);
 
-  // Push subdivision polygons only when subdivision data changes (never on country click).
+  // Push subdivision polygons only when their data or the focused territory changes (never on country click).
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures?.subdivisions) return;
+    const all = overlayFeatures.subdivisions;
+    const shown =
+      territoryFocusId === null
+        ? all
+        : { ...all, features: all.features.filter((f) => matchesCountry(f, territoryFocusId)) };
     try {
       const existing = map.getSource("source-overlay-subdivisions");
       if (existing) {
-        (existing as GeoJSONSource).setData(
-          overlayFeatures.subdivisions as unknown as GeoJSON.GeoJSON
-        );
+        (existing as GeoJSONSource).setData(shown);
       }
     } catch (err) {
       console.warn("[useWorldMapOverlayFeatures] overlay subdivisions error:", err);
     }
-  }, [map, isLoaded, overlayFeatures?.subdivisions]);
+  }, [map, isLoaded, overlayFeatures?.subdivisions, territoryFocusId]);
 
-  // Cities depend only on zoom threshold and city data — never on country selection.
+  // Cities depend on zoom threshold, city data and the focused territory, never on country selection.
   useEffect(() => {
     if (!map || !isLoaded || !overlayFeatures) return;
 
     const rawCities = (overlayFeatures.cities?.features || []).filter(
-      (f) => !f.properties?.isCapital
+      (f) =>
+        !f.properties?.isCapital &&
+        (territoryFocusId === null || matchesCountry(f, territoryFocusId))
     );
     let lastMinPop = -1;
 
     const updateCities = () => {
-      const minPop = cityMinPopForZoom(map.getZoom());
+      const minPop = territoryFocusId === null ? cityMinPopForZoom(map.getZoom()) : 0;
       if (minPop === lastMinPop) return;
       lastMinPop = minPop;
       const cities =
@@ -102,7 +119,33 @@ export function useWorldMapOverlayFeatures({
     return () => {
       map.off("zoom", updateCities);
     };
-  }, [map, isLoaded, overlayFeatures?.cities]);
+  }, [map, isLoaded, overlayFeatures?.cities, territoryFocusId]);
+
+  // The style starts smaller cities at zooms this map barely reaches or never does. Only the focused nation's cities
+  // are on the map then, so all of them start at zoom 4, and each layer gets its own start back afterwards.
+  const hasTerritoryFocus = territoryFocusId !== null;
+  useEffect(() => {
+    if (!map || !isLoaded || !hasTerritoryFocus) return;
+
+    const ownMinZooms = new Map<string, number>();
+    const showFromTerritoryZoom = () => {
+      for (const id of CITY_LAYERS) {
+        const own = map.getLayer(id)?.minzoom ?? 0;
+        if (own <= TERRITORY_CITY_ZOOM) continue;
+        ownMinZooms.set(id, own);
+        map.setLayerZoomRange(id, TERRITORY_CITY_ZOOM, NO_MAX_ZOOM);
+      }
+    };
+
+    showFromTerritoryZoom();
+    map.on("style.load", showFromTerritoryZoom);
+    return () => {
+      map.off("style.load", showFromTerritoryZoom);
+      for (const [id, own] of ownMinZooms) {
+        if (map.getLayer(id)) map.setLayerZoomRange(id, own, NO_MAX_ZOOM);
+      }
+    };
+  }, [map, isLoaded, hasTerritoryFocus]);
 
   // POIs depend on zoom >= 4 or focused country when zoomed out; do not reset lastPoisRef on click
   // so clicking a country at zoom >= 4 (where all POIs are already shown) is a pure no-op.

@@ -2,21 +2,20 @@
 
 import type { RefObject } from "react";
 import dynamic from "next/dynamic";
+import type { OverlayLoad } from "~/hooks/useMapDataBatched";
 import type { useMapPinInfo } from "~/hooks/useMapPinInfo";
-import { CountryInfoPanel } from "../CountryInfoPanel";
+import { CountryCard } from "../country-card/CountryCard";
 import { FeatureInfoPanel } from "../FeatureInfoPanel";
-import type { IxWorldMapRef } from "../IxWorldMap";
+import type { IxWorldMapRef, MapOverlayFeatures } from "../IxWorldMap";
 import type { useMapState } from "../hooks/useMapState";
 import { resolveMapInspectorContext } from "./resolve-map-inspector";
 
-const StoryPinModal = dynamic(
-  () => import("../StoryPinModal").then((m) => m.StoryPinModal),
-  { ssr: false }
-);
-const RouteInfoPanel = dynamic(
-  () => import("../RouteInfoPanel").then((m) => m.RouteInfoPanel),
-  { ssr: false }
-);
+const StoryPinModal = dynamic(() => import("../StoryPinModal").then((m) => m.StoryPinModal), {
+  ssr: false,
+});
+const RouteInfoPanel = dynamic(() => import("../RouteInfoPanel").then((m) => m.RouteInfoPanel), {
+  ssr: false,
+});
 const MapPinInfoPanel = dynamic(() => import("../MapPinInfoPanel"), { ssr: false });
 
 type MapState = ReturnType<typeof useMapState>;
@@ -26,6 +25,9 @@ export interface MapInfoPanelsProps {
   state: MapState;
   pin: MapPin;
   mapRef: RefObject<IxWorldMapRef | null>;
+  overlayFeatures?: MapOverlayFeatures;
+  overlayLoad: OverlayLoad;
+  mappedIds: ReadonlySet<string>;
   countryPanelOpen: boolean;
   featurePanelOpen: boolean;
   userCountryId: string | null;
@@ -37,6 +39,9 @@ export function MapInfoPanels({
   state,
   pin,
   mapRef,
+  overlayFeatures,
+  overlayLoad,
+  mappedIds,
   countryPanelOpen,
   featurePanelOpen,
   userCountryId,
@@ -67,14 +72,20 @@ export function MapInfoPanels({
         />
       )}
 
-      {activeInspector === "country" && selectedCountry && (
-        <CountryInfoPanel
-          key={selectedCountry.featureId}
-          country={selectedCountry}
+      {/* Not keyed by nation: the card moves focus and steps back between nations itself */}
+      {activeInspector === "country" && (
+        <CountryCard
+          card={state.card}
+          dispatch={state.dispatchCard}
+          overlayFeatures={overlayFeatures}
+          overlayLoad={overlayLoad}
+          mappedIds={mappedIds}
+          onFlyTo={state.flyToPlace}
+          onVisit={state.visitNation}
+          onBack={state.goBack}
           onClose={state.handleClosePanel}
-          onNeighborClick={state.handleNeighborClick}
-          onGeographyFilter={state.setGeographyFilter}
           onEditMap={state.handleEditMap}
+          onGeographyFilter={state.setGeographyFilter}
         />
       )}
 
