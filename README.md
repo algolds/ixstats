@@ -183,7 +183,7 @@ IxStates follows an OS-inspired release model where all components read from a c
 | Capability Domain | Component / Layer | Version / Release | Channel / Granularity |
 | :--- | :--- | :---: | :--- |
 | **Platform** | **IxStates (Lobster Crosby)** | **1.5.9 "Lobster Crosby"** | **Release Candidate** |
-| **Apps** | IxWorld | v6 | Standalone & Embedded Maps Engine |
+| **Apps** | IxWorld | v7 | Standalone & Embedded Maps Engine |
 | | WikiOS | v1 | Headless Wiki & Canvas Architecture |
 | | IxVault | v3 | Wallet, Achievements, Cards & Store |
 | **Engines** | MyCountry Engine | v4 | Deterministic Nation Simulation |

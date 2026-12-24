@@ -25,6 +25,10 @@ capability integer. Each release entry below lists which components advanced and
 - **Getting around:** zoom buttons on the right edge, a compass that levels a turned map, and **Go to my nation** there and in Halo. MyCountry's map button opens on your nation.
 - **Links:** the address follows the nation you pick, so it can be shared and Back returns to the one before. A link to a nation opens in its own realm.
 - **Phones:** the details sheet has a close button.
+- **Country card (IxWorld 5):** picking a nation opens a short card beside the map instead of a tall tabbed panel. Its article, economy, state, relations and land each open as a page in the same card.
+- **Relations on the map:** open Relations and the map colours the nations concerned: land borders, embassies, public alliances, and domains with their sovereign.
+- **State on the map:** open State and the map shows the nation's regions and cities.
+- **Land borders:** every nation has one border list, measured from the map itself.
 - **Fixes:** country names always appear on the globe, the timeline shows past borders again, the editor shows elevation in metres, and starting Pin stops Measure (and the reverse).
 - **Analytics:** each legend shows the colours on the map, and a layer that cannot load says so and offers a retry.
 - **Faster:** relief downloads one set of tiles instead of two, the map no longer fetches every nation's details up front, and edits to cities, regions or settings keep the cached terrain tiles.
