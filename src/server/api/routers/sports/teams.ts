@@ -4,7 +4,7 @@
  * tRPC router for team directory, profiles, claims, and edits.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";

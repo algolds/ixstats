@@ -11,7 +11,7 @@
  * server at a host that is not allowlisted.
  */
 import type { Prisma } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { SISTER_READER_IDS, SISTER_WIKI_HOSTS, type SisterReaderId } from "~/lib/wiki-os/wiki-hosts";
 
 /** The wikis a realm can name: every sister wiki WikiOS reads. IxWiki is Ixnay's and is never crawled. */

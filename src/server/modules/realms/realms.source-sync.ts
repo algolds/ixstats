@@ -9,7 +9,7 @@
  */
 import { withIiwikiFeature } from "~/lib/wiki-os/iiwiki-switch";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { sourceAdapter, type SourceSnapshot } from "~/lib/realms/sources/adapters";
 import {
   continentMapSchema,

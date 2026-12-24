@@ -10,7 +10,7 @@
  * otherwise leave every other reader's sister content "busy". Cache hits are free.
  */
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, enforceRateLimit, publicProcedure } from "~/server/api/trpc";
 import { embedPart, isSisterEmbedTitle, SISTER_EMBED_MODES } from "~/lib/wiki-os/sister-embed";
 import { getSisterEmbed } from "~/lib/wiki-os/services/sister-embed-service";

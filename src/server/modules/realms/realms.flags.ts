@@ -17,7 +17,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { z } from "zod";
+import * as z from "zod";
 import { invalidateCache } from "~/lib/cache";
 import {
   downloadWikiImage,

@@ -39,6 +39,16 @@ describe("deleted barrel roots", () => {
   });
 });
 
+describe("zod", () => {
+  // `{ z }` is one object holding all of zod, which a bundler keeps whole (91 KB gzipped on every page). A namespace
+  // import keeps only what is used (about 24 KB), and one file left on the old form brings the rest back.
+  it("is imported as a namespace", () => {
+    const named = /import\s+(?:type\s+)?\{[^}]*\bz\b[^}]*\}\s*from\s+["']zod(?:\/[^"']*)?["']/;
+    expect(named.test('import { z } from "zod";')).toBe(true);
+    expect(sources.filter(({ text }) => named.test(text)).map(({ file }) => rel(file))).toEqual([]);
+  });
+});
+
 /** Modules that make a request to MediaWiki (or parse its HTML with jsdom): server-side only. */
 const MEDIAWIKI_MODULES =
   /wiki-os\/(?:upstream-guard|adapters\/mediawiki\/(?:parsoid|write-service|csrf-cache|attempt-scope)|templates\/(?:template-engine\.server|preview-service|template-data-reader|template-data-cache)|services\/(?:render-service|sister-render-service|sister-embed-service|inbound-mediawiki|auto-sync-service|mirror-[a-z-]+)|sister-embed-parts)/;
@@ -208,6 +218,10 @@ describe("the wiki route's static imports", () => {
     "src/components/vault/DailyBonusWidget.tsx",
     "src/components/vault/daily-reward/DailyRewardDialog.tsx",
     "src/components/shell/FeedbackModal.tsx",
+    "src/components/ui/chart.tsx",
+    "src/components/mycountry/shared/modals/VitalityBreakdownModal.tsx",
+    "src/components/maps/widgets/CountryMapEmbed.tsx",
+    "src/components/thinkpages/ReactionsDialog.tsx",
     "src/components/halo/plugins/wiki/views/WikiView.tsx",
     "src/components/halo/plugins/wiki/views/WikiProfileView.tsx",
     "src/components/halo/plugins/wiki/views/WikiNarratorView.tsx",
@@ -230,6 +244,20 @@ describe("the wiki route's static imports", () => {
   it.each(LAZY)("do not reach %s", (lazy) => {
     const file = path.join(ROOT, lazy);
     expect(graph.has(file) ? chain(file) : null).toBeNull();
+  });
+});
+
+describe("pages that show charts only when asked", () => {
+  it.each([
+    ["the country page", "src/components/country-profile/factbook/FactbookSheets.tsx"],
+    ["the country page's blocks", "src/components/country-profile/factbook/Blocks.tsx"],
+    ["the country hero", "src/components/shared/country-hero/CountryHeroCard.tsx"],
+    ["a post", "src/components/thinkpages/post/PostEmbeds.tsx"],
+    ["the composer", "src/components/thinkpages/GlassCanvasComposer.tsx"],
+  ])("%s does not reach the chart library", (_name, entry) => {
+    const { graph, chain } = staticImports([entry]);
+    const chart = path.join(SRC, "components/ui/chart.tsx");
+    expect(graph.has(chart) ? chain(chart) : null).toBeNull();
   });
 });
 

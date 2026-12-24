@@ -2,7 +2,7 @@
  * Where wiki links land: a source's link may name a redirect ("Salvia" -> "Sanctum Imperium Catholicum"), and only
  * the target can be one of the realm's indexed pages. Titles go 50 to a request (the API's limit).
  */
-import { z } from "zod";
+import * as z from "zod";
 import { Cache } from "~/lib/cache";
 import type { WikiQuery } from "~/lib/realms/lore-import";
 

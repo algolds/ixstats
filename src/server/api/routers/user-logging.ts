@@ -5,7 +5,7 @@
  * and behavior insights.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { ErrorLogger, FeedbackLogger } from "~/lib/logging";
 import { SYSTEM_OWNER_IDS } from "~/lib/auth/system-owner-constants";

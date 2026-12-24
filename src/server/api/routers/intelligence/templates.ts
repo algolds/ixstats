@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
 

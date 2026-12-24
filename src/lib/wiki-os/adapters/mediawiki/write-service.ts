@@ -7,7 +7,7 @@
  * and uploaded files (mirror-upload.ts, plan 411) all go out through these helpers.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { DEFAULT_USER_AGENT, wikiosConfig } from "~/lib/wiki-os/config";
 import { requestSignal } from "~/lib/wiki-os/adapters/mediawiki/attempt-scope";
 import {

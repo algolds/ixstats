@@ -13,12 +13,8 @@ import {
 import { api, type RouterOutputs } from "~/trpc/react";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  FACET_AXIS_TICK,
-} from "~/components/ui/chart";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "~/components/ui/chart";
+import { FACET_AXIS_TICK } from "~/lib/design/chart-colors";
 import { XAxis, YAxis, CartesianGrid, Area, Bar, Line, ComposedChart } from "recharts";
 import { useNationClockFor } from "~/hooks/useNationClock";
 import {

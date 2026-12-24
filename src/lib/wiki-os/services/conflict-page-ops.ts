@@ -6,7 +6,7 @@
  * WikiOS's moves are read from its own move log (`wiki_logs` rows with no MediaWiki log id, whose params carry the
  * titles), or from their mirror jobs while MediaWiki has not had them.
  */
-import { z } from "zod";
+import * as z from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "~/server/db";
 import { canonicalizeTitle } from "../core/title";

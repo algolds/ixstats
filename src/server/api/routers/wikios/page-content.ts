@@ -3,7 +3,7 @@
  *
  * Provides endpoints for WikiOS article rendering, editing, history, search,
  * template registry, watchlist, advanced search, and category tree.
- */ import { z } from "zod/v4";
+ */ import * as z from "zod/v4";
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
 import { TRPCError } from "@trpc/server";
 import {

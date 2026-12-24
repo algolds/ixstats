@@ -3,7 +3,7 @@
  * Admin-created prompts with user-submitted cultural dispatches per country.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { db } from "~/server/db";
 import { TRPCError } from "@trpc/server";

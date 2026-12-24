@@ -4,7 +4,7 @@
  * `loreContext` is the reader's view of a page's lore (public, on the wiki read rate limit, never throws on a lore failure); the rest are the
  * owner and steward actions on a pending tier change. The rules live in the services.
  */
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import {
   createTRPCRouter,
   lightMutationProcedure,

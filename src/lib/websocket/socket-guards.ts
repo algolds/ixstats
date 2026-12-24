@@ -1,5 +1,5 @@
 // Validation and rate limits for the client-originated realtime events (typing, read receipts).
-import { z } from "zod";
+import * as z from "zod";
 
 const ID = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 

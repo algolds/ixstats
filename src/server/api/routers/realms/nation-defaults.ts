@@ -2,7 +2,7 @@
  * realms.nationDefaults: a realm's nation growth table and applying it to its unclaimed nations (site admins,
  * /admin/realms "Nations"). Logic lives in ~/server/modules/realms/realms.nation-defaults.ts.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { invalidateCache } from "~/lib/cache";

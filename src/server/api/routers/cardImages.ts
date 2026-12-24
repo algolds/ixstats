@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import { assertCountryWriteAccess } from "~/server/shared/country-authorization";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";

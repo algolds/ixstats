@@ -3,7 +3,7 @@
  * badge and frame. Batched so a page of authors costs one call, not one per author.
  * Returns render data only; wallet, purchases and inventory never leave the server.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { loadPublicCosmetics, MAX_PUBLIC_COSMETICS_LOOKUP } from "~/lib/vault/public-cosmetics";
 

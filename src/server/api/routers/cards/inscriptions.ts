@@ -1,5 +1,5 @@
 /** Signing a copy and reporting an inscription (spec §2.2); the report queue is the admin's Compliance tab. */
-import { z } from "zod";
+import * as z from "zod";
 import { INSCRIPTION_MAX } from "~/lib/cards/inscription";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { inscribeCopy, reportInscription } from "~/server/modules/cards/inscriptions";

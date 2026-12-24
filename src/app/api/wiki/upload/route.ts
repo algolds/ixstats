@@ -24,7 +24,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { rateLimiter } from "~/lib/cache/rate-limiter";
 import { MAX_UPLOAD_BYTES, UPLOAD_EXTENSIONS } from "~/lib/wiki-os/config";
 import { UPLOAD_FIELD_LIMITS } from "~/lib/wiki-os/upload-api";

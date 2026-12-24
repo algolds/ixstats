@@ -18,7 +18,8 @@ import {
 import type { DepartmentChartItem, RevenueChartItem, BudgetTrendItem } from "./budgetTypes";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { Card } from "~/components/ui/card";
-import { FACET_AXIS_TICK, FacetChartTooltip } from "~/components/ui/chart";
+import { FacetChartTooltip } from "~/components/ui/chart";
+import { FACET_AXIS_TICK } from "~/lib/design/chart-colors";
 
 interface BudgetOverviewChartsProps {
   overviewChartMode: "allocation" | "trend";
@@ -133,12 +134,7 @@ export function BudgetOverviewCharts({
                   strokeDasharray="3 3"
                   stroke="var(--color-separator)"
                 />
-                <XAxis
-                  dataKey="year"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={FACET_AXIS_TICK}
-                />
+                <XAxis dataKey="year" axisLine={false} tickLine={false} tick={FACET_AXIS_TICK} />
                 <YAxis
                   axisLine={false}
                   tickLine={false}
@@ -148,9 +144,7 @@ export function BudgetOverviewCharts({
                 />
                 <Tooltip
                   cursor={{ stroke: "var(--color-separator)", strokeWidth: 1 }}
-                  content={
-                    <FacetChartTooltip valueFormatter={(value) => formatCurrency(value)} />
-                  }
+                  content={<FacetChartTooltip valueFormatter={(value) => formatCurrency(value)} />}
                 />
                 <Line
                   type="monotone"
@@ -184,12 +178,7 @@ export function BudgetOverviewCharts({
                   strokeDasharray="3 3"
                   stroke="var(--color-separator)"
                 />
-                <XAxis
-                  dataKey="name"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={FACET_AXIS_TICK}
-                />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={FACET_AXIS_TICK} />
                 <YAxis
                   axisLine={false}
                   tickLine={false}
@@ -199,9 +188,7 @@ export function BudgetOverviewCharts({
                 />
                 <Tooltip
                   cursor={{ fill: "var(--color-fill-4)" }}
-                  content={
-                    <FacetChartTooltip valueFormatter={(value) => formatCurrency(value)} />
-                  }
+                  content={<FacetChartTooltip valueFormatter={(value) => formatCurrency(value)} />}
                 />
                 <Bar dataKey="value" name="Revenue" radius={[6, 6, 0, 0]}>
                   {revenueChartData.map((entry, index) => (

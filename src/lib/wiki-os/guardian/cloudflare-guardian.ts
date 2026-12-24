@@ -5,7 +5,7 @@
  * rate-limited and rights-checked, so there is no CAPTCHA step: plan 416 removed the Turnstile one.)
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { appUrl } from "~/lib/app-url";
 import { mediaWikiOrigin } from "~/lib/wiki-os/config";
 import { canonicalizeTitle } from "~/lib/wiki-os/core/title";

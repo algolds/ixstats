@@ -3,7 +3,7 @@
  * target lists, a strike on an NPC nation, the combat odds and the declared terrain.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   publicProcedure,

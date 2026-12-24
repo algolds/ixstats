@@ -2,7 +2,7 @@
  * The realm map's History: the change log, newest first, and Revert. Realm map editors see and revert everything in
  * their realm; players see their own nation's entries and revert only their own.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

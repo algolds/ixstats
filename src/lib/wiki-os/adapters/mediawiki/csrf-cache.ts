@@ -6,7 +6,7 @@
  * as an IP edit, which the inbound sync cannot tell from a human's.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { DEFAULT_USER_AGENT, wikiosConfig } from "~/lib/wiki-os/config";
 import { normalizeWikiUsername } from "~/lib/wiki-os/adapters/mediawiki/account-proof";
 import { requestSignal } from "~/lib/wiki-os/adapters/mediawiki/attempt-scope";

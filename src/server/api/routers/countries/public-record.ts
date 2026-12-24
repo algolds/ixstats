@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { rarityRank } from "~/lib/cards/face/labels";
 import { CARD_FACE_SELECT, toCardFace } from "~/lib/cards/hub/faces";
 import { cleanLeadImage, extractMainTitles } from "~/lib/country/cover-topics";

@@ -3,7 +3,7 @@
  * and object pages, the signed-in portfolio and watchlist, and nation bonds. Thin: every rule lives in
  * src/lib/exchange (terminal.ts, bonds.ts, news.ts).
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

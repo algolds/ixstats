@@ -4,7 +4,7 @@
  * in extmetadata (.superpowers/sdd/435-cards-phase-2/spike-sources.md). Only a named licence (`LicenseShortName` or
  * `UsageTerms`) counts, never extmetadata merely having keys.
  */
-import { z } from "zod";
+import * as z from "zod";
 import type { WikiQuery } from "~/lib/realms/lore-import";
 import { createDiscoveryClient } from "~/lib/realms/sources/wiki-discovery-client";
 import {

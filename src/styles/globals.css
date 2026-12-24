@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source "../**/*.{ts,tsx,js,jsx}";
+@source not "../tests";
 
 /* Tokens: colour roles, app tints, type, radius, materials, elevation, z, motion. */
 @import "./facet/tokens.css";
@@ -34,9 +35,6 @@
     max-width: 1536px; /* screen-2xl */
   }
 }
-
-
-
 
 ::view-transition-old(root),
 ::view-transition-new(root) {

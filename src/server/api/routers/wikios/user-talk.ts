@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { assertTitleVisible } from "~/lib/wiki-os/permissions";
 import { getUserContribs, getBacklinks } from "~/lib/wiki-os/adapters/mediawiki/bridge";

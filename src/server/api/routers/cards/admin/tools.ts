@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { CardFinish } from "~/lib/cards/enums";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import {

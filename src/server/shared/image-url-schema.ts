@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /**
  * An image URL as the media repository picker (`MediaSearchModal`) hands it back.

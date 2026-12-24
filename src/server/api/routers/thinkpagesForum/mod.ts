@@ -7,7 +7,7 @@
  * Lists name the members they show through authorsOf only; who reported something reaches no moderator whose own
  * content it is (the module withholds it).
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

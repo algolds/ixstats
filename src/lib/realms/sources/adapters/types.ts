@@ -4,7 +4,7 @@
  * adapter validates with its schema; adapters never fetch, write or evaluate anything.
  */
 import type { MultiPolygon, Polygon } from "geojson";
-import type { z } from "zod";
+import type * as z from "zod";
 import type { AllianceType } from "../config";
 
 /** The figures a source nation carries, each of which the source may mark as from a less-trusted secondary source. */

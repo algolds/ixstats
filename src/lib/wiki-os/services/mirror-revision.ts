@@ -33,7 +33,7 @@
  * operator; there is no fallback for them.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { ConflictError } from "~/lib/app-error";
 import { namesOfUsers } from "~/lib/identity/wiki-names";
 import { db } from "~/server/db";

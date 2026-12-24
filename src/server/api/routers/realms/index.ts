@@ -1,7 +1,7 @@
 /** Realms router — realm admin, realm lookup and nation claims. Logic lives in ~/server/modules/realms. */
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import {

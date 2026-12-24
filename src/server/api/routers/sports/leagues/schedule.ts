@@ -2,7 +2,7 @@
  * Sports Leagues — Schedule, Matches & AI Commentary Router
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   publicProcedure,

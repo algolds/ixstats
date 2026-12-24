@@ -27,7 +27,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PrismaClient } from "@prisma/client";
-import type { z } from "zod";
+import type * as z from "zod";
 import { acquireJobLease, releaseJobLease } from "../../src/lib/system/job-lock";
 import { DEFAULT_ENV_FILES, loadEnvFiles } from "../lib/env-files";
 import { exitWithError, loadPageList } from "../lib/wikios-harness";

@@ -7,7 +7,7 @@
  * server-side and can never touch core stats (Editor-only). Weekly cooldown + cap.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import type { PrismaClient } from "@prisma/client";
 import {
   createTRPCRouter,

@@ -12,7 +12,7 @@ import type {
   PrismaClient,
 } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { EXCLUDE_RESTRICTED_ART } from "~/lib/cards/art-licence";
 import { assertCapacityTx, CapacityError, copyRoom } from "~/lib/cards/capacity";
 import { ADMIN_RARITY_LABEL } from "~/lib/cards/face/labels";

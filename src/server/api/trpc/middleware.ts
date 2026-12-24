@@ -3,7 +3,7 @@
  * Authentication, authorization, rate limiting, logging, caching, and validation.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { withIiwikiFeature, type IiwikiFeature } from "~/lib/wiki-os/iiwiki-switch";
 import { runInMapChangeGroup } from "~/server/modules/maps/map-change-group";
 import { t } from "./init";

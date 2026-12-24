@@ -6,7 +6,7 @@
  * `permissions.ts` first; the work itself lives in `PageManagementService` and `RightsAdminService`.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, lightMutationProcedure, publicProcedure } from "~/server/api/trpc";
 import {
   getWikiActorLabel,

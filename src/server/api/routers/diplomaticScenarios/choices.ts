@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { CulturalScenario } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";

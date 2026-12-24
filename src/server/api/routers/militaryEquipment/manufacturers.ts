@@ -1,7 +1,7 @@
 // src/server/api/routers/militaryEquipment.ts
 // Phase 6: Military Equipment Catalog Migration
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure, adminProcedure } from "~/server/api/trpc";
 import { adminAuditTrail } from "~/server/shared/admin-audit";

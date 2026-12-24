@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { namesOfUser } from "~/lib/identity/wiki-names";
 import { createTRPCRouter, lightMutationProcedure, protectedProcedure } from "~/server/api/trpc";
 import { forgetContextUser } from "~/server/api/trpc/context";

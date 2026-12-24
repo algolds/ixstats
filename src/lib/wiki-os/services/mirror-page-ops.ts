@@ -7,7 +7,7 @@
  * not a failure: that is checked against what MediaWiki has, not assumed from the error code.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { MediaWikiApiError, postMediaWikiAction } from "../adapters/mediawiki/write-service";
 import { classicTitleOf } from "./mirror-classic-location";
 import { classicPage } from "./mirror-history";

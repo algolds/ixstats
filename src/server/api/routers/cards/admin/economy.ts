@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { cardArticleSourceSchema, cardWikiSourceSchema } from "~/lib/cards/card-sources";
 import type { CardEconomyConfig } from "~/lib/cards/economy-config";

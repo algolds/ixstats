@@ -1,5 +1,5 @@
 import type { LorewardEntry } from "@prisma/client";
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { adminActor } from "~/server/shared/admin-actor";
 import { db } from "~/server/db";

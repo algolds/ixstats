@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { publicProcedure } from "~/server/api/trpc";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { OWNER_ONLY_COUNTRY_OMIT } from "./utils";

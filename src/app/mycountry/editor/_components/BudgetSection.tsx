@@ -14,7 +14,7 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import { FACET_CHART_COLORS } from "~/components/ui/chart";
+import { FACET_CHART_COLORS } from "~/lib/design/chart-colors";
 import {
   Dialog,
   DialogContent,

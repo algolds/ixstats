@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /** Ixnay — tenant 0. Client-safe; `~/server/modules/realms` re-exports it for the server. */
 export const DEFAULT_REALM_ID = "default";

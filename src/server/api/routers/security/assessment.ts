@@ -2,7 +2,7 @@
 // model's combat power (realm time D2a) against the nation's neighbours and rivals, threats from its conflicts, the hostile
 // foreign-policy actions against it and its active crises. Nothing is stored.
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { hasCountryWriteAccess } from "~/server/shared/country-authorization";
 import { assertDefenseVisible } from "~/server/shared/profile-visibility";

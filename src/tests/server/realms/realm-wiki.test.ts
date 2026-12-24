@@ -19,7 +19,7 @@ import {
   type FakeWiki,
 } from "~/tests/helpers/iiwiki-fixtures";
 import { createMockRouterContext } from "~/tests/helpers/router-context";
-import { z } from "zod";
+import * as z from "zod";
 import {
   createDiscoveryClient,
   DiscoveryStopped,

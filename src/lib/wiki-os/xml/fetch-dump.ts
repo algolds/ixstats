@@ -10,7 +10,7 @@
  * Everything goes out through `createExportWriter`, so the file is the same format WikiOS imports.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { DEFAULT_USER_AGENT } from "~/lib/wiki-os/config";
 import { isBlank, skipBlanks } from "../wikitext/blank";
 import { createExportWriter, type ExportSink, type ExportWriter } from "./export-writer";

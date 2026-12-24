@@ -3,7 +3,7 @@
  * Notes are pinned to a spot ([lng, lat]) and/or a nation, visible only to realm map admins,
  * and listed under "Needs attention" until resolved. Stored in `Realm.settings.map.notes`.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 export const MAX_MAP_NOTES_PER_REALM = 200;
 

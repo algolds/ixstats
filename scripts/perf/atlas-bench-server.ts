@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { NextRequest } from "next/server";
-import { z } from "zod";
+import * as z from "zod";
 import type { Feature, Geometry } from "geojson";
 import { GET as layerRoute } from "~/app/api/map-layers/[realm]/[version]/[layer]/route";
 import { GET as tileRoute } from "~/app/api/map-tiles/[realm]/[version]/[format]/[layer]/[z]/[x]/[y]/route";

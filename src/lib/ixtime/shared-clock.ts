@@ -9,7 +9,7 @@
  * the client bundle keeps using `IxTime` alone.
  */
 import type { PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { IxTime, type IxTimeClockState } from "./core";
 
 export const IXTIME_CLOCK_CONFIG_KEY = "ixtime_clock_state";

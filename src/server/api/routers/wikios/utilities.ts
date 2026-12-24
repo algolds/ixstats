@@ -5,7 +5,7 @@
  * dead-end checks, broken redirect sweeps, and governance audit logs.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import {
   adminProcedure,
   createTRPCRouter,

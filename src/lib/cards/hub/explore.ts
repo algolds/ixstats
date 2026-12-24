@@ -1,6 +1,6 @@
 import { CardRarity, CardType, Prisma } from "@prisma/client";
 import type { PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import {
   CategoryFilter,
   UNCATEGORISED,

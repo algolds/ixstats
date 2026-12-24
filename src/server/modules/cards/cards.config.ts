@@ -3,7 +3,7 @@
  * wiki, and the daily import of each article wiki. Read once per import run, so there is no cache.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { readConfigKeys, writeConfigKey } from "~/server/shared/config-kv";
 import {
   CARD_ARTICLE_SOURCES,

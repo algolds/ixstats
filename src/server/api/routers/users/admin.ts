@@ -1,7 +1,7 @@
 // src/server/api/routers/users.ts
 // Simplified users router with profile management and country linking
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 
 export const usersAdminRouter = createTRPCRouter({

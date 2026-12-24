@@ -4,7 +4,7 @@
  * Handles importing NS trading cards into IxCards system
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { nsApiClient } from "~/lib/nationstates/api-client";
 import { TRPCError } from "@trpc/server";

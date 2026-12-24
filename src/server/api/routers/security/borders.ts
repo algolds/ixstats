@@ -2,7 +2,7 @@
 // neighbour's threat comes from its combat strength against ours, the relation with it, and any
 // conflict or hostile action between us. Nothing is stored.
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { hasCountryWriteAccess } from "~/server/shared/country-authorization";
 import { assertDefenseVisible } from "~/server/shared/profile-visibility";

@@ -5,7 +5,7 @@
  * Exchange flag inside its transaction; money-moving ones take a client `requestId`.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

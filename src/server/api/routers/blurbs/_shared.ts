@@ -1,4 +1,4 @@
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 
 /** limit/cursor input shared by the paginated blurb queries. */
 export const cursorPageInput = {

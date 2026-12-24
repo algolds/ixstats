@@ -2,7 +2,7 @@
 // ❌ No duplicate interface definitions.
 // ✅ Zod schemas + z.infer derived types.
 
-import { z } from "zod";
+import * as z from "zod";
 
 // Discriminated unions (core enums)
 

@@ -12,7 +12,7 @@
  *   field mirrors it, so it follows the IxStats rule and is never a realm setting.
  */
 import type { Prisma } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { ECONOMIC_TIER_INFO, getEconomicTierFromGdpPerCapita } from "~/lib/tier-utils";
 import type { EconomicTier } from "~/types/ixstats";
 

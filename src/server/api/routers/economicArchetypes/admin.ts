@@ -2,7 +2,7 @@
 // Economic Archetypes API Router - Phase 3 Migration
 // Provides CRUD operations and analytics for economic archetype system
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import type { EconomicArchetype as PrismaArchetype } from "@prisma/client";

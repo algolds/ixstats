@@ -2,7 +2,7 @@
  * Generated hydrology: rivers and lakes read from the realm's stored drainage (worked out by the relief step), previewed
  * around a point and added in one History entry; and a rebuild of the relief that works the drainage out again.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

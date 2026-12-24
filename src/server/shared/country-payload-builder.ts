@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { imageUrlSchema } from "./image-url-schema";
 
 // Object values may be undefined: superjson preserves `undefined` keys from the client

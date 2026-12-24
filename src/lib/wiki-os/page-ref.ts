@@ -2,7 +2,7 @@
  * Pages WikiOS remembers across visits (recent articles, reading progress) keep the wiki they were read from, so
  * reopening one lands on that wiki's read view, not on the IxWiki page of the same title (ruling E-l″).
  */
-import { z } from "zod";
+import * as z from "zod";
 import { parseWikiSource, wikiReaderPath, type WikiSource } from "./config";
 
 /** A remembered page. Entries saved before sources were recorded have none, and are IxWiki pages. */

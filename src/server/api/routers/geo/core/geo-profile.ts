@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { PrismaClient } from "@prisma/client";
 import { cachedStaticProcedure } from "~/server/api/trpc";
 import { assertCountryRealmReadable } from "~/server/api/trpc/realm-scope";

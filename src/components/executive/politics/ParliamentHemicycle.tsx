@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { FACET_CHART_COLORS } from "~/components/ui/chart";
+import { FACET_CHART_COLORS } from "~/lib/design/chart-colors";
 
 interface SeatData {
   seatNumber: number;

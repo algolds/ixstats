@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /**
  * A realm's calendar (docs/specs/2026-10-25-realm-time-design.md §1): Gregorian, or month names and

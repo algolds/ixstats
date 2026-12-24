@@ -6,7 +6,7 @@ import { Bank, Coins, Globe, NavArrowRight } from "iconoir-react";
 import type { CountryProfileLayer } from "~/app/countries/[slug]/_hooks/useCountryProfileLayer";
 import { formatBig, formatPercent, formatRate } from "~/app/countries/[slug]/_utils/profileLayer";
 import { Badge } from "~/components/ui/badge";
-import { FACET_CHART_BG_CLASSES } from "~/components/ui/chart";
+import { FACET_CHART_BG_CLASSES } from "~/lib/design/chart-colors";
 import { EmptyState } from "~/components/ui/empty-state";
 import { FlagImage } from "~/components/ui/facet/identity/FlagImage";
 import { proxyCardArtwork } from "~/lib/cards/ns-image-proxy";

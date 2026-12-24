@@ -7,7 +7,7 @@
  * The stake is debited from the caller's Sovereign wallet (`PREDICTION_STAKE`) in the same
  * transaction that records the prediction, so a failed debit never leaves a free bet behind.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { exchangeService } from "~/lib/vault/exchange-service";

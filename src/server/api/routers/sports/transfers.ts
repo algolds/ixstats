@@ -10,7 +10,7 @@
  * also carries the bid's idempotency key (`TRANSFER_ACCEPT:<bidId>`, `TRANSFER_BID_REFUND:<bidId>`).
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

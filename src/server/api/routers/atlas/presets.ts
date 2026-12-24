@@ -2,7 +2,7 @@
  * Atlas, World presets: drafts, publishing and versions. Site admins only; the logic is in
  * ~/server/modules/maps/world-presets.ts. Founders read the published presets through `realms.map.worldPresets`.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { worldPresetParamsSchema } from "~/lib/maps/import/world-bundle";
 import { adminProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { atlasError } from "./errors";

@@ -2,7 +2,7 @@
  * Unified Messages Router — Messaging (Plan 163 Adapter)
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   readOnlyProcedure,

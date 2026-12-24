@@ -3,7 +3,7 @@
 import React from "react";
 import type { GovernmentDepartment, BudgetAllocation } from "~/types/government";
 import { Card } from "~/components/ui/card";
-import { FACET_CHART_COLORS } from "~/components/ui/chart";
+import { FACET_CHART_COLORS } from "~/lib/design/chart-colors";
 import { EmptyState } from "~/components/ui/empty-state";
 
 interface BudgetDepartmentItem {

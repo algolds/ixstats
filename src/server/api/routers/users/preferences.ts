@@ -1,6 +1,6 @@
 // Users preferences, privacy, blocking, and safety router
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

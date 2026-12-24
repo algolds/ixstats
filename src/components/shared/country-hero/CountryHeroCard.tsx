@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { api } from "~/trpc/react";
 import { cn } from "~/lib/utils/cn";
@@ -8,10 +9,6 @@ import { FacetMaterial } from "~/components/ui/facet";
 import { FlagWatermark } from "~/components/ui/facet/identity/FlagWatermark";
 import { usePanelInset } from "~/hooks/usePanelInset";
 import { createVitalityRingsFromCountry } from "~/components/mycountry/primitives";
-import { VitalityBreakdownModal } from "~/components/mycountry/shared/modals/VitalityBreakdownModal";
-import { GdpDetailsModal } from "~/components/mycountry/shared/modals/metric-details/GdpDetailsModal";
-import { PopulationDetailsModal } from "~/components/mycountry/shared/modals/metric-details/PopulationDetailsModal";
-import { GovernmentSpendingModal } from "~/components/mycountry/shared/modals/metric-details/GovernmentSpendingModal";
 import {
   HeroSnapshotPanels,
   heroRings,
@@ -20,10 +17,36 @@ import {
   type HeroSnapshotData,
 } from "./HeroSnapshotPanels";
 
+// Loaded when opened: their charts are about 150 KB, and this card reaches every wiki page through the country menu
+const VitalityBreakdownModal = dynamic(
+  () =>
+    import("~/components/mycountry/shared/modals/VitalityBreakdownModal").then(
+      (m) => m.VitalityBreakdownModal
+    ),
+  { ssr: false }
+);
 const DETAIL_MODALS = {
-  gdp: GdpDetailsModal,
-  population: PopulationDetailsModal,
-  government: GovernmentSpendingModal,
+  gdp: dynamic(
+    () =>
+      import("~/components/mycountry/shared/modals/metric-details/GdpDetailsModal").then(
+        (m) => m.GdpDetailsModal
+      ),
+    { ssr: false }
+  ),
+  population: dynamic(
+    () =>
+      import("~/components/mycountry/shared/modals/metric-details/PopulationDetailsModal").then(
+        (m) => m.PopulationDetailsModal
+      ),
+    { ssr: false }
+  ),
+  government: dynamic(
+    () =>
+      import("~/components/mycountry/shared/modals/metric-details/GovernmentSpendingModal").then(
+        (m) => m.GovernmentSpendingModal
+      ),
+    { ssr: false }
+  ),
 };
 
 const VITALITY_KEYS = [

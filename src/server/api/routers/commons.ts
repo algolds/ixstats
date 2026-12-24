@@ -4,7 +4,7 @@
  * category browsing, and autocomplete.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure, createRateLimitMiddleware } from "~/server/api/trpc";
 import { Cache } from "~/lib/cache/cache";

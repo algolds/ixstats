@@ -1,6 +1,6 @@
 /** Fixed-price listings and the merged Browse (spec §2.3 Market). */
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { CardFinish, CardRarity, CardType } from "~/lib/cards/enums";
 import { MAX_BULK_LISTINGS, MAX_LISTING_PRICE } from "~/lib/cards/market/fees";
 import { clearVaultCachesFor } from "~/lib/vault/vault-cache";

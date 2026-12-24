@@ -6,7 +6,7 @@
  * phase 4b).
  * Moderator actions live in `thinkpagesForumMod` (./mod.ts).
  */
-import { z } from "zod";
+import * as z from "zod";
 import { isAdvertCategory } from "~/lib/thinkpages-forum/adverts";
 import { postNumberOf } from "~/lib/thinkpages-forum/numbers";
 import { THREAD_SORTS } from "~/lib/thinkpages-forum/thread-sort";

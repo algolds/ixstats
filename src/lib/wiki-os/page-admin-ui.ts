@@ -2,7 +2,7 @@
 // Pure helpers for the WikiOS page-admin screens (move, delete, protect, block, user rights, log):
 // which actions to offer, expiry choices, and how a log entry reads. Client-safe: no server imports.
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import type { Prisma } from "@prisma/client";
 import { classicOwnsTitle } from "~/lib/wiki-os/namespace-policy";
 import type { Right } from "~/lib/wiki-os/rights";

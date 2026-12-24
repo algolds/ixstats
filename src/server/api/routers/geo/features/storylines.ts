@@ -8,7 +8,7 @@
  * `findFirst({ id, countryId })`. Storylines and story pins carry no `editableByOwner` lock, so
  * there is no `assertOwnerMayEdit` step.
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

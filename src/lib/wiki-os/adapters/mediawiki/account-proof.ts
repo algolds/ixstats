@@ -11,7 +11,7 @@ import {
   iiwikiSourceAllowed,
   type IiwikiFeature,
 } from "~/lib/wiki-os/iiwiki-switch";
-import { z } from "zod";
+import * as z from "zod";
 import { Cache } from "~/lib/cache";
 import { DEFAULT_USER_AGENT, getMediaWikiApiUrl, WIKI_SOURCES } from "~/lib/wiki-os/config";
 import { SISTER_READER_IDS } from "~/lib/wiki-os/wiki-hosts";

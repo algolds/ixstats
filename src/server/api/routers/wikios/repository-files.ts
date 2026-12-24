@@ -3,7 +3,7 @@
  * the forum's imported images and the signed-in user's own uploads.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter } from "~/server/api/trpc";
 import { assetUrl } from "~/lib/base-path";

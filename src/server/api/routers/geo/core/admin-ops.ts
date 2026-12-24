@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { adminProcedure } from "~/server/api/trpc";
 import { queueGeoProfileRecalculation } from "./profile-job";
 export const adminOpsProcedures = {

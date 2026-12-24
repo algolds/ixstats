@@ -3,7 +3,7 @@
  * copies down, fusing duplicates and crafting cards. Thin: every procedure validates, calls the workshop module and
  * returns.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { MAX_WORKSHOP_COPIES } from "~/lib/cards/dust";
 import { clearVaultCachesFor } from "~/lib/vault/vault-cache";
 import {

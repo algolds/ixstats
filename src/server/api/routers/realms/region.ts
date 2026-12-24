@@ -2,7 +2,7 @@
  * realms.region — the realm region page (/r/[realm]): overview, happenings, the Manage tab and its actions,
  * and leaving a realm. Logic lives in ~/server/modules/realms/realms.region*.ts.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

@@ -5,7 +5,7 @@
  *
  * Owner / privileged roles only: alerts reveal a nation's private metrics.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

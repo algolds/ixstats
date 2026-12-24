@@ -5,7 +5,7 @@
  * like vault.adminAdjustCredits. The on/off flag is `isExchangeEnabled` in vault.adminSaveVaultConfig.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import {

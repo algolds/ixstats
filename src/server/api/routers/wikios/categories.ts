@@ -6,7 +6,7 @@
  */
 
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, publicProcedure, createRateLimitMiddleware } from "~/server/api/trpc";
 import {
   getParentCategories,

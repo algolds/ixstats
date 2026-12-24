@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 const exists = z.object({
   data: z.object({ context: z.object({ threadId: z.string().min(1) }) }),

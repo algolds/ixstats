@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 
 /** Everything the dividend reads about one user for one UTC day. */
 export interface DividendInputs {

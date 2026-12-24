@@ -8,7 +8,7 @@
  *   - `buildBackfillReport` and `renderBackfillReport` are the dry run's report, from which the owner reads the
  *     review threshold and the classifier's gaps.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 import type { CardWikiSource } from "./card-sources";
 import { classifyLoreArticle, type CategoryClassification } from "./category-classifier";

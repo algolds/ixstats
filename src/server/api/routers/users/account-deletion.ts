@@ -2,7 +2,7 @@
  * Account deletion (Privacy 5.2): the pending request, asking for it and cancelling it during the 14-day grace.
  * The erasure itself runs from the account-erasure cron.
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

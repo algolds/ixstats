@@ -19,7 +19,7 @@
  * Not measured: the structured clone of the posted result, and the main thread's blob URLs and draft sources.
  */
 import { spawnSync } from "node:child_process";
-import { z } from "zod";
+import * as z from "zod";
 import { previewRelief } from "~/lib/worldgen/relief-preview";
 import { generateWorld, generateWorldStaged, MeshCache, StageCache } from "~/lib/worldgen/v2";
 import { STAGE_ORDER, type StageId } from "~/lib/worldgen/v2/stages";

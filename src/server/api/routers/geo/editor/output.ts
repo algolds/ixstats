@@ -3,7 +3,7 @@
  * Lists styles (merged with built-in Political / Physical / Regional presets), creates/updates custom styles,
  * deletes custom styles, and picks the realm's default view style on `/maps`.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { editableMapRealmId, realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";

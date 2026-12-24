@@ -1,6 +1,6 @@
 // Onoma — Etymology Web sub-router
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

@@ -3,7 +3,7 @@
  * Public endpoints for leaderboards, user stats, award history, and article badges.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { db } from "~/server/db";
 

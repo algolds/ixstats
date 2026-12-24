@@ -1,7 +1,7 @@
 /** @jest-environment node */
 /** Explore (spec §2.3): realm shelves first, then a filtered grid, every card with its art, the uncollected marked. */
 import type { Prisma } from "@prisma/client";
-import type { z } from "zod";
+import type * as z from "zod";
 import { createMockPrisma } from "~/tests/helpers/mock-db";
 import {
   ExploreQuerySchema,

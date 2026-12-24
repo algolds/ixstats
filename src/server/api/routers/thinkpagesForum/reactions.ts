@@ -5,7 +5,7 @@
  * reaction on a realm board message publishes its new counts to the board's room; neither is awaited and neither can
  * fail the write.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { isReactionType, REACTION_TYPE_MAX } from "~/lib/thinkpages-forum/reactions";
 import { createTRPCRouter, publicProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import {

@@ -6,7 +6,7 @@ const asArea = (g: Prisma.JsonValue | null): Area | null => {
   return type === "Polygon" || type === "MultiPolygon" ? (g as unknown as Area) : null;
 };
 import { withMapChange } from "~/server/modules/maps/map-change-log";
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import type { Prisma, PrismaClient } from "@prisma/client";

@@ -1,5 +1,5 @@
 /** Players' suggestions: free lore cards, and a lore card's category. */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

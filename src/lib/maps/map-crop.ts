@@ -1,6 +1,6 @@
 /**
  * The still map crop behind a Factbook block that has no fitting article image (owner ruling
- * 2026-11-09): pure framing and SVG path drawing in Plate Carrée, where x = longitude and
+ * 2026-11-09), and the still map of a wiki article on a phone: pure framing and SVG path drawing in Plate Carrée, where x = longitude and
  * y = −latitude. No tiles, no WebGL; the component draws these from the geo bundle it already has.
  */
 import type { Geometry, Position } from "geojson";
@@ -107,4 +107,18 @@ export function geometryPath(geometry: Geometry | null | undefined): string {
     return geometry.coordinates.flatMap((polygon) => polygon.map(ring)).join("");
   }
   return "";
+}
+
+/** The country outline from the geo bundle's JSON, whether stored bare or as a Feature. */
+export function asGeometry(value: unknown): Geometry | null {
+  if (!value || typeof value !== "object" || !("type" in value)) return null;
+  if (value.type === "Feature" && "geometry" in value) return asGeometry(value.geometry);
+  return value.type === "Polygon" || value.type === "MultiPolygon" ? (value as Geometry) : null;
+}
+
+/** A stored [minLng, minLat, maxLng, maxLat], or null. */
+export function asBox(value: unknown): [number, number, number, number] | null {
+  return Array.isArray(value) && value.length === 4 && value.every((n) => typeof n === "number")
+    ? [value[0], value[1], value[2], value[3]]
+    : null;
 }

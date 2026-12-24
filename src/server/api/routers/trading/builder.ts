@@ -4,7 +4,7 @@
  * the rules; this bounds the input, rate-limits the reads and injects identity (card modules do not read it).
  */
 import { CardFinish, CardRarity, CardType } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, readOnlyProcedure } from "~/server/api/trpc";
 import {
   findTradePartner,

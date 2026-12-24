@@ -3,7 +3,7 @@
  * Comprehensive type definitions for the tax management system
  */
 
-import { z } from "zod";
+import * as z from "zod";
 
 const TaxSystemInputSchema = z.object({
   taxSystemName: z.string().min(1, "Tax system name is required"),

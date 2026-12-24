@@ -3,7 +3,7 @@
  * by post. An admin dismisses the flags (the post stays) or removes the post; either way every
  * open flag on that post is resolved.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { deleteThinkpagesPost } from "~/server/shared/thinkpages-post-delete";

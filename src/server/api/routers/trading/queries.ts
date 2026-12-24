@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { getTradeDetails } from "~/server/modules/cards/trading/trade-queries";
 import {

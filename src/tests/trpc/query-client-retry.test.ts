@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import SuperJSON from "superjson";
-import { z } from "zod";
+import * as z from "zod";
 import { clientTransformer } from "~/trpc/client-transformer";
 
 describe("createQueryClient", () => {

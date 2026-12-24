@@ -4,7 +4,7 @@
  * tab's server side (the lock, the slot tools). Logic lives in ~/server/modules/realms/realms.map.ts and
  * realms.world-slots.ts.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

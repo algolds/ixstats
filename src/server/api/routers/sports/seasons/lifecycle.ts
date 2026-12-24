@@ -5,7 +5,7 @@
  * Manages leagues, teams, seasons, simulations, and historical records.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

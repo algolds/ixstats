@@ -1,5 +1,5 @@
 /** A signed-in player's takedown request for a card that is not from NationStates, filed into Compliance. */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { requestTakedown } from "~/server/modules/cards/cards.compliance";
 

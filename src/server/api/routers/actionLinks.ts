@@ -5,7 +5,7 @@
  * Backlinks (`discussions`, `discussionCounts`) read through the forum module's visibility rules.
  */
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

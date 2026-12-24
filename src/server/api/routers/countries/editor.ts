@@ -12,7 +12,7 @@
 
 import { ComponentType, type Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { globalCache, invalidateCache } from "~/lib/cache";
 import { rebaseNationalSize, SIZE_BEFORE_SELECT } from "~/lib/economy/national-size";
 import { getComponentGroup } from "~/lib/government/component-guide";

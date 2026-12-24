@@ -11,7 +11,7 @@ import {
   Healthcare as Stethoscope,
 } from "iconoir-react";
 import { useCountryEconomicData } from "~/hooks/useCountryEconomicData";
-import { FACET_CHART_COLORS } from "~/components/ui/chart";
+import { FACET_CHART_COLORS } from "~/lib/design/chart-colors";
 import { BaseMetricDetailsModal } from "./BaseMetricDetailsModal";
 import type { MetricModalTab } from "./types";
 import { MetricModalLayout } from "./MetricModalLayout";

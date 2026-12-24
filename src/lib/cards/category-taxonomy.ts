@@ -5,7 +5,7 @@
  * (`CategoryChoiceSchema`). A country is a Nation card, so Geography lists no country.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 
 import { LoreCategory } from "./category-enums";
 import { UNCATEGORISED_LABEL, getCategoryLabel } from "./category-theme";

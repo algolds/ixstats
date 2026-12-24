@@ -1,9 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { FeedPollWidget } from "~/components/shared/polls/FeedPollWidget";
-import { LiveDataCard } from "../LiveDataCard";
 import { PostInlineLinkPreview, getInlinePreviewLink } from "./PostInlineLinkPreview";
 import type { PostState } from "./postViewTypes";
+
+const LiveDataCard = dynamic(() => import("../LiveDataCard").then((m) => m.LiveDataCard), {
+  ssr: false,
+  loading: () => <div className="bg-surface-secondary rounded-row h-36 w-full" />,
+});
 
 interface PostEmbedsProps {
   post: any;

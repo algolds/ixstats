@@ -3,7 +3,7 @@
  * B2G treasury/faucet tenders, and Central Bank credit line draws and repayments.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

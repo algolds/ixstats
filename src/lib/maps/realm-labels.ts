@@ -4,7 +4,7 @@
  * and no `countryId`). They are drawn in Ixnay's ocean-label layer with its style, so each one has a kind and a
  * rank instead of a font of its own (`ocean-labels.ts`). Client-safe.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 export const REALM_LABEL_TYPES = ["ocean", "sea", "region", "continent"] as const;
 

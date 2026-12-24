@@ -5,7 +5,7 @@
  * claimed) — the same path as the full-season sim and the auto-advance cron.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";

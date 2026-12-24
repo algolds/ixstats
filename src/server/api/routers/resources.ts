@@ -6,7 +6,7 @@
  * Resources are placed based on climate zones, elevation, and hydrology.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 
 export const resourcesRouter = createTRPCRouter({

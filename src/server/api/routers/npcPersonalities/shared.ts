@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { NPCPersonality } from "@prisma/client";
 
 export const archetypeEnum = z.enum([

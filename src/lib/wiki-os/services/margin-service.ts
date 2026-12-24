@@ -6,7 +6,7 @@
 
 import { TRPCError } from "@trpc/server";
 import type { Prisma } from "@prisma/client";
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { db } from "~/server/db";
 import { isWikiAdmin, requireWikiUserIds, type WikiAuthContext } from "~/lib/wiki-os/auth";
 

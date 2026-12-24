@@ -3,7 +3,7 @@
  * table and staff overrides per source key. Client-safe (the admin panel and the founder's Manage section edit it).
  * Nothing here names a realm or a source: those values live in each realm's row, filled once from a preset.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 /** Where a source's files are read from. Only public GitHub repositories (raw.githubusercontent.com) today. */
 export const SOURCE_PROVIDERS = ["github"] as const;

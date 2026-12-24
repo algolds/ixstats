@@ -2,7 +2,7 @@
  * Realm-owned border-crossing rivers, lakes, and routes (Batch 3).
  * Edited by realm map admins only (`editableMapRealmId`); players keep their nation's own features.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import type { LineString, MultiPolygon, Polygon } from "geojson";
 import {

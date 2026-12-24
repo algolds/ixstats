@@ -4,7 +4,7 @@
 // disabled, with a short reason, and is never the selected one. Pure and client-safe: the IIWiki switch and the
 // breaker are read on the server (`getIiwikiAvailability`, `wikios.iiwikiAvailability`) and arrive here as data.
 
-import { z } from "zod";
+import * as z from "zod";
 import { WIKI_SOURCES, type WikiSource } from "./config";
 import type { IiwikiFeature, IiwikiSwitchState } from "./iiwiki-switch";
 import { SISTER_READER_IDS } from "./wiki-hosts";

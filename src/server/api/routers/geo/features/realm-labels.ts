@@ -4,7 +4,7 @@
  * The realm's map editors manage them (site admins anywhere; the founder and officers holding the Map power in
  * their own realm; Ixnay stays with site admins). Nations' own labels stay in `labels.ts`.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {

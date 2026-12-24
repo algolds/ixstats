@@ -6,7 +6,7 @@
  * Payloads are viewer-independent and persona-safe: no `byViewer`, `canEdit` or `hidden`, and a persona's message
  * carries no player id. A hidden message is never sent; a hide is a `removed` change.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { PERSONA_TYPES } from "./persona-type";
 import { isReactionType } from "./reactions";
 

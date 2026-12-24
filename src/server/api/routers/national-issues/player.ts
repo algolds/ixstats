@@ -10,7 +10,7 @@
  * - Admin template CRUD, preview, and diagnostics
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import type { PrismaClient } from "@prisma/client";
 import {
   createTRPCRouter,

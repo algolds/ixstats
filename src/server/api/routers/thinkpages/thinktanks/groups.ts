@@ -5,7 +5,7 @@
  * group settings, group feed posts, and invites.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import {

@@ -5,7 +5,7 @@
  */
 import type { Prisma, PrismaClient, SyncLog } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { CardType } from "~/lib/cards/enums";
 import { isJsonObject } from "~/lib/cards/ns-facts";
 import { nsApiClient } from "~/lib/nationstates/api-client";

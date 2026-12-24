@@ -6,7 +6,7 @@
  * Server only.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { mapImportApplySchema, type MapImportOptionsInput } from "~/lib/maps/import/options";

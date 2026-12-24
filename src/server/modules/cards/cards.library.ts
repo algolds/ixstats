@@ -6,7 +6,7 @@
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { EXCLUDE_RESTRICTED_ART } from "~/lib/cards/art-licence";
 import { cardWikiSourceSchema } from "~/lib/cards/card-sources";
 import { CategoryChoiceSchema, type CategoryChoice } from "~/lib/cards/category-taxonomy";

@@ -6,7 +6,7 @@
  * from its source preset or are typed in its admin panel. Only `land` is required: each other layer is traced when
  * its art is given. Client-safe.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { ClimateKeySchema } from "~/lib/maps/realm-map-settings";
 import { artKeySchema } from "~/lib/maps/realm-map-art";
 import { layerEngineOptionsSchema } from "./png/layer-engine-options";

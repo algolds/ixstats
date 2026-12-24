@@ -5,7 +5,7 @@
  * #thinkpages Discord channel. Merged into the top-level admin router, so the
  * public API paths are `api.admin.getThinkpagesDiscordFeedConfig` etc.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { DEFAULT_THINKPAGES_CHANNEL_ID, parseJsonStringArray } from "~/lib/discord/thinkpages-feed";
 

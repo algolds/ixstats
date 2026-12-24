@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 const GovernmentStructureInputSchema = z.object({
   governmentName: z.string().min(1, "Government name is required"),

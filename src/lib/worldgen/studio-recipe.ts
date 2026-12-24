@@ -5,7 +5,7 @@
  * guarded and a recipe that does not parse, or was made by another format or engine, is dropped.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { ATLAS_ENGINE_VERSION } from "~/lib/buildVersion";
 import { WORLD_PARAM_SHAPE } from "~/lib/maps/import/world-bundle";
 import type { StudioParams } from "./studio-fields";

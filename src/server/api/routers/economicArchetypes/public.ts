@@ -4,7 +4,7 @@
 // builder. The built-in archetypes seed an empty table on first read and are the fallback
 // when the table can't be read.
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import type { EconomicArchetype as PrismaArchetype, PrismaClient } from "@prisma/client";
 import type { EconomicArchetype } from "~/lib/economy/archetypes/types";

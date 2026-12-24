@@ -1,7 +1,7 @@
 /**
  * Input schemas shared by the messages routers.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 /** A path on this site: one slash, then not another slash or a backslash (browsers read `/\host` as `//host`). */
 const RELATIVE_PATH = /^\/(?![/\\])[^\s\\]*$/;

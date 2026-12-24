@@ -28,7 +28,8 @@ import { Badge } from "~/components/ui/badge";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Separator } from "~/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
-import { FACET_AXIS_TICK, FacetChartTooltip } from "~/components/ui/chart";
+import { FacetChartTooltip } from "~/components/ui/chart";
+import { FACET_AXIS_TICK } from "~/lib/design/chart-colors";
 import {
   Table,
   TableBody,
@@ -451,11 +452,7 @@ function ProjectionsTab({ data }: { data: YearProjection[] }) {
       <div className="h-[400px] w-full">
         <ResponsiveContainer>
           <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid
-              vertical={false}
-              strokeDasharray="3 3"
-              stroke="var(--color-separator)"
-            />
+            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--color-separator)" />
             <XAxis dataKey="year" axisLine={false} tickLine={false} tick={FACET_AXIS_TICK} />
             <YAxis
               yAxisId="left"

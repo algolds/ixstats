@@ -27,7 +27,7 @@
  */
 
 import { PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { canonicalizeTitle } from "../src/lib/wiki-os/core/title";
 import { normalizeWikiUsername } from "../src/lib/wiki-os/adapters/mediawiki/account-proof";
 import { WIKIOS_PROTECTIONS_MARKER_KEY } from "../src/lib/wiki-os/v1-switch";

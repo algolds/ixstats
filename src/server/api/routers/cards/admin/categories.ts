@@ -2,7 +2,7 @@
  * The category review queue (Curation): the classifier's low-confidence guesses and players' suggestions. Approve
  * sends the row's own category, change a new one, reject Uncategorised; all are the admin's (`setCardCategory`).
  */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { CategoryChoiceSchema } from "~/lib/cards/category-taxonomy";
 import { setCardCategory } from "~/server/modules/cards/cards.categories";

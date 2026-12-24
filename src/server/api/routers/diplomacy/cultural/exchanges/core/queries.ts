@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { isHiddenFromViewer } from "~/server/shared/profile-visibility";
 

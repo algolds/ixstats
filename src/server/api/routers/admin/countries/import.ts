@@ -1,7 +1,7 @@
 // src/server/api/routers/admin.ts
 // FIXED: Complete admin router with proper functionality
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { getEconomicConfigFromDB } from "~/lib/config-service";

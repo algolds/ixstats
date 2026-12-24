@@ -1,6 +1,6 @@
 /** NPC personality reads: every archetype, with filters. */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { archetypeEnum, parsePersonalityJSON } from "./shared";
 

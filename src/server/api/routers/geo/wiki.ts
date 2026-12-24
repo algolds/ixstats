@@ -7,7 +7,7 @@
  */
 
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
-import { z } from "zod";
+import * as z from "zod";
 import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, cachedPublicProcedure } from "~/server/api/trpc";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";

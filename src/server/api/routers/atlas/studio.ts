@@ -1,5 +1,5 @@
 /** Atlas, World Studio: realm measures for calibration, applying a world to any realm, a new realm from one. Site admins only. */
-import { z } from "zod";
+import * as z from "zod";
 import { adminProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { atlasError } from "./errors";
 import { isIxnaySlug } from "~/lib/realms/realm-ids";

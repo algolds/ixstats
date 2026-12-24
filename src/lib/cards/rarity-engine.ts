@@ -3,7 +3,7 @@
  * threshold table, is the rarity a card is imported at. The tables are tuned on the Economy tab (cards.config.ts);
  * after import a card's rarity only changes by an audited admin override. Pure and client-safe.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { CardRarity } from "~/lib/cards/enums";
 import type { CardWikiSource } from "~/lib/cards/card-sources";
 

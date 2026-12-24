@@ -4,7 +4,7 @@
  * the wizard polls `job`. Site admins and the realm's founder (canImportRealmMap). Logic lives in
  * ~/server/modules/maps/map-import.*.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

@@ -5,7 +5,7 @@
  * - Automatic Feature ↔ Wiki article link matching
  * - Whole-map GeoJSON export summary & granular officer power readout
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

@@ -4,7 +4,7 @@
  * clock (`~/server/modules/defense`), so no strength is typed here. Premium + per-procedure rate limit, the canonical
  * country-write check (owner, acting user or privileged role) and bounded inputs.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, premiumProcedure, premiumMutationProcedure } from "~/server/api/trpc";

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { getCurrentIxCardSeason } from "~/lib/cards/season";
 import { setCardSeason } from "~/server/modules/cards/cards.seasons";

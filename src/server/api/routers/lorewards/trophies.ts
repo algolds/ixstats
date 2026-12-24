@@ -2,7 +2,7 @@
  * Lorewards trophies: today's race, and a wiki user's wins, streak and trophy cards (public), plus the viewer's
  * own with what Loreward bonuses have paid them.
  */
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import {
   createTRPCRouter,
   protectedProcedure,

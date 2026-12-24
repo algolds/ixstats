@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { cachedPublicProcedure } from "~/server/api/trpc";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import type { LayerInfoItemDto } from "~/types/geo.dto";

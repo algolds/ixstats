@@ -6,7 +6,7 @@
  */
 import { CardRarity, CardType, PackType, type Prisma, type PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { LoreCategory } from "~/lib/cards/category-enums";
 import { ADMIN_RARITY_LABEL } from "~/lib/cards/face/labels";
 import {

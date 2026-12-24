@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { calculateEffectiveGrowthRate, CONFIG_CONSTANTS } from "~/lib/config-service";
 

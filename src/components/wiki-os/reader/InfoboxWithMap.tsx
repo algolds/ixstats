@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useHtmlMarkup } from "~/components/wiki-os/shared/useHtmlMarkup";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { CountryMapStill } from "~/components/maps/widgets/CountryMapStill";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { api } from "~/trpc/react";
 import { ixstatesLinkHref } from "~/lib/system/wikios-standalone";
 import { ARTICLE_STYLE_ROOT_CLASS } from "~/lib/utils/scope-template-styles";
@@ -18,6 +20,20 @@ const CountryMapEmbed = dynamic(
     loading: () => <div style={{ height: 200, background: "rgba(255,255,255,0.02)" }} />,
   }
 );
+
+/**
+ * The article's country map: live, but on a touch screen a still picture until it is tapped, so reading an article
+ * on a phone downloads no map code (owner ruling 2026-12-23; country pages stay live).
+ */
+function InfoboxCountryMap({ countryId }: { countryId: string }) {
+  const touch = useMediaQuery("(pointer: coarse)");
+  const [opened, setOpened] = useState(false);
+  const live = (
+    <CountryMapEmbed countryId={countryId} height="h-48" showNeighbors showCities interactive />
+  );
+  if (!touch || opened) return live;
+  return <CountryMapStill countryId={countryId} onOpen={() => setOpened(true)} fallback={live} />;
+}
 
 interface InfoboxWithMapProps {
   infoboxHtml: string;
@@ -67,13 +83,7 @@ export function InfoboxWithMap({ infoboxHtml, articleTitle, markupId }: InfoboxW
       />
       {matchedCountry && (
         <div className="wikios-infobox-map-embed">
-          <CountryMapEmbed
-            countryId={matchedCountry.id}
-            height="h-48"
-            showNeighbors
-            showCities
-            interactive
-          />
+          <InfoboxCountryMap key={matchedCountry.id} countryId={matchedCountry.id} />
           {measuredFacts && (
             <dl
               aria-label="Measured map facts"

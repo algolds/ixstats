@@ -7,7 +7,7 @@
  * - Author & country hydration for discussion threads
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, publicProcedure, lightMutationProcedure } from "~/server/api/trpc";
 import { requireWikiUserId } from "~/lib/wiki-os/auth";
 import { assertTitleVisible, requireNotBlocked } from "~/lib/wiki-os/permissions";

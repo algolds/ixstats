@@ -3,7 +3,7 @@
  * find its nations — from a curated roster category when the realm has one, else by the infobox heuristic.
  * Pure over an injected `query` so it is testable and proxy-agnostic.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 export type WikiQuery = <T>(params: Record<string, string>, schema: z.ZodType<T>) => Promise<T>;
 

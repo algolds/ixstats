@@ -4,7 +4,7 @@
  * them. Thin, as the rest of the forum router: validates, maps the signed-in user to the module's viewer and calls
  * ~/server/modules/thinkpages-forum.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { MENTION_NAME_MAX, MENTION_SUGGEST_MIN } from "~/lib/thinkpages-forum/mentions";
 import {
   createTRPCRouter,

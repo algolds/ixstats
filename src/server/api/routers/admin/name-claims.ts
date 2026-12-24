@@ -3,7 +3,7 @@
  * remove, the direct link of an old name to an account, and the legacy name search. Thin: the claims service decides,
  * `identity.name-search.ts` reads.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { WikiNameClaimStatus } from "@prisma/client";
 import { isSystemOwner } from "~/lib/auth";
 import { MAX_CLAIM_NAME_LENGTH } from "~/lib/identity/wiki-names";

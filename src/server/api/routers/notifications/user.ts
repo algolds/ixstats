@@ -1,7 +1,7 @@
 // src/server/api/routers/notifications.ts
 // UPDATED: Added rate limiting to all mutation endpoints (v1.1.1)
 
-import { z } from "zod";
+import * as z from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   createTRPCRouter,

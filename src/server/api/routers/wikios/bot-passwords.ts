@@ -7,7 +7,7 @@
  * this router validates input and maps refusals.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { TRPCError } from "@trpc/server";
 import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, lightMutationProcedure, readOnlyProcedure } from "~/server/api/trpc";

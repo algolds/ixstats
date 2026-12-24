@@ -1,5 +1,5 @@
 import { CardType } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { cardWikiSourceSchema } from "~/lib/cards/card-sources";
 import {

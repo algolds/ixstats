@@ -15,7 +15,8 @@ import {
 import { useCountryEconomicData } from "~/hooks/useCountryEconomicData";
 import { api } from "~/trpc/react";
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
-import { FACET_CHART_COLORS, FacetChartTooltip } from "~/components/ui/chart";
+import { FacetChartTooltip } from "~/components/ui/chart";
+import { FACET_CHART_COLORS } from "~/lib/design/chart-colors";
 import { BaseMetricDetailsModal } from "./BaseMetricDetailsModal";
 import { MetricModalLayout } from "./MetricModalLayout";
 import { money, moneyScale, percent, recorded } from "~/lib/format/recorded";

@@ -3,7 +3,7 @@
  * Stored inside `Realm.settings.map.savedStyles` with `defaultStyleId` selecting the realm's
  * default view on `/maps` (viewers can still toggle layers freely). Client-safe.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const STYLE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;

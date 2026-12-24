@@ -8,7 +8,7 @@
  * client-generated `requestId`, so a retried request is applied once.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   mergeRouters,

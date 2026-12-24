@@ -1,5 +1,5 @@
 /** A realm's founder (and site admins) set the category of the realm's lore cards, in Manage → Cards. */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

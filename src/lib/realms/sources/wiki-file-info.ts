@@ -4,7 +4,7 @@
  * infobox hints export, the original-file fetch and card art licences. Pure parsing plus one batched read through a
  * WikiQuery.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { withBasePath } from "~/lib/base-path";
 import { wikiFileHosts, type FileWiki } from "~/lib/wiki-os/media-hosts";
 import { SISTER_WIKI_HOSTS, type SisterWikiId } from "~/lib/wiki-os/wiki-hosts";

@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { adminProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { invalidateCache } from "~/lib/cache";
 import {

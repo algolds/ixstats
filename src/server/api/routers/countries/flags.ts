@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, cachedStaticProcedure } from "~/server/api/trpc";
 import { rateLimiter } from "~/lib/cache";
 import { serverFlagResolver } from "~/lib/flags/server";

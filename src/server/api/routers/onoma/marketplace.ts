@@ -1,6 +1,6 @@
 // Onoma — Conlang Marketplace sub-router
 
-import { z } from "zod";
+import * as z from "zod";
 import { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import {

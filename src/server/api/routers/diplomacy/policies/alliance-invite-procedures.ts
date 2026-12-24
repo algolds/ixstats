@@ -1,7 +1,7 @@
 /**
  * Alliance invite procedures (list, withdraw, respond), spread into the alliances router.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { protectedProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { ActivityHooks } from "~/lib/activity/hooks";
 import { TRPCError } from "@trpc/server";

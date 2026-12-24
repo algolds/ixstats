@@ -7,7 +7,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { CategoryChoiceSchema, isSubcategoryOf } from "~/lib/cards/category-taxonomy";
 
 export const CATEGORY_SUGGESTIONS_PER_DAY = 10;

@@ -1,10 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import type { Geometry } from "geojson";
 import type { CountryProfileLayer } from "~/app/countries/[slug]/_hooks/useCountryProfileLayer";
 import { countryTabHref } from "~/lib/country/country-routes";
-import { geometryPath, mapCropFrame, type MapCropKind } from "~/lib/maps/map-crop";
+import {
+  asBox,
+  asGeometry,
+  geometryPath,
+  mapCropFrame,
+  type MapCropKind,
+} from "~/lib/maps/map-crop";
 import { api } from "~/trpc/react";
 
 /** The cover box is `h-32` across a third of the grid: about 3:1. The SVG slices to fit. */
@@ -16,19 +21,6 @@ const LABEL: Record<MapCropKind, string> = {
   state: "Open the map at the capital",
   foreign: "Open the map with its neighbours",
 };
-
-/** The country outline from the geo bundle's JSON, whether stored bare or as a Feature. */
-function asGeometry(value: unknown): Geometry | null {
-  if (!value || typeof value !== "object" || !("type" in value)) return null;
-  if (value.type === "Feature" && "geometry" in value) return asGeometry(value.geometry);
-  return value.type === "Polygon" || value.type === "MultiPolygon" ? (value as Geometry) : null;
-}
-
-function asBox(value: unknown): [number, number, number, number] | null {
-  return Array.isArray(value) && value.length === 4 && value.every((n) => typeof n === "number")
-    ? [value[0], value[1], value[2], value[3]]
-    : null;
-}
 
 /**
  * MapCrop — a Factbook block's still map when it has no fitting article image: the country drawn

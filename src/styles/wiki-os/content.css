@@ -2322,6 +2322,8 @@
   /* IxWorld map embed inside infobox */
 
   .wikios-infobox-map-embed {
+    /* The article's own infobox table floats at full width: beside it this box would be 0 px wide */
+    clear: both;
     border-top: 1px solid var(--wikios-border);
     overflow: hidden;
   }

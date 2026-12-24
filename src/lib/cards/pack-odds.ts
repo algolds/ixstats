@@ -3,7 +3,7 @@
  * share. Odds are shown in the store, so they add up to 100. Client-safe.
  */
 import type { CardRarity, CardType } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { RARITY_LABEL } from "~/lib/cards/face/labels";
 
 /** Each rarity, lowest first, with its CardPack odds column. */

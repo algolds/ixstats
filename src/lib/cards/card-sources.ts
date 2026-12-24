@@ -3,7 +3,7 @@
  * which has files and no articles. One list for every card schema, label and link, so a sister wiki added to
  * wiki-hosts.ts is a card source too. Client-safe.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { commonsFileName } from "~/lib/cards/art-licence";
 import { canonicalizeTitle } from "~/lib/wiki-os/core/title";
 import { titleUrlPath, type WikiSource } from "~/lib/wiki-os/config";

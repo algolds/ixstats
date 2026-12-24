@@ -9,7 +9,7 @@
  * - Auction history and active listings
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import type { CardAuctionStatus } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import {

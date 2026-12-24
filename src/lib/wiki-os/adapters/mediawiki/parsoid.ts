@@ -6,7 +6,7 @@
  * wikitext compiler when MediaWiki is unreachable.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { parseWikitextToHtml } from "~/lib/wiki-os/transformers/wikitext-parser";
 import {
   DEFAULT_USER_AGENT,

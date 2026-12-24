@@ -5,7 +5,7 @@
  * Manages leagues, teams, seasons, simulations, and historical records.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { getSeasonStandings } from "~/server/modules/sports/standings";

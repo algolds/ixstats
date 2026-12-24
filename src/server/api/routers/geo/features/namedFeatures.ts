@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
 import { withMapChange, nationRealmId } from "~/server/modules/maps/map-change-log";
 import { invalidateCache } from "~/lib/cache";

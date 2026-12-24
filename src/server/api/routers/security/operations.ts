@@ -5,7 +5,7 @@
  * GDP maintenance drag calculations, and mission recall.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure, premiumMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { isHiddenFromViewer } from "~/server/shared/profile-visibility";

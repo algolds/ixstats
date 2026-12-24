@@ -3,7 +3,7 @@
  * release that changes the built-in style still reaches the maps. Layers the built-in style lacks are ignored,
  * because the map code addresses its layers by id.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 const properties = z.record(z.string(), z.json());
 const layerEditSchema = z.object({

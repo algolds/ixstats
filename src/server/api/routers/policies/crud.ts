@@ -1,7 +1,7 @@
 // src/server/api/routers/policies.ts
 // Policy management and tracking system
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

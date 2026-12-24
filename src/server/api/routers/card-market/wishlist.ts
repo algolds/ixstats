@@ -1,5 +1,5 @@
 /** The signed-in player's wishlist (spec §2.3 Wishlist). */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

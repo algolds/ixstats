@@ -6,7 +6,7 @@
  */
 
 import { ComponentType, type Country, type PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { rateLimitedMutationProcedure, readOnlyProcedure } from "~/server/api/trpc";
 import { forgetContextUser } from "~/server/api/trpc/context";

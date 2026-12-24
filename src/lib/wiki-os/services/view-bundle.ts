@@ -3,7 +3,7 @@
 // in-process fallback view.
 
 import { createHash } from "node:crypto";
-import { z } from "zod";
+import * as z from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "~/server/db";
 import {

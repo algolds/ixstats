@@ -3,7 +3,7 @@
  * Enforces finite WGS84 bounds (`[-180, 180] × [-90, 90]`) and structural/vertex caps so
  * malformed or oversized payloads are rejected before PostGIS or turf touches them.
  */
-import { z } from "zod";
+import * as z from "zod";
 
 const MAX_RING_VERTICES = 20_000;
 const MAX_RINGS_PER_POLYGON = 500;

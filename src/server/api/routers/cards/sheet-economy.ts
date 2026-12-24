@@ -1,5 +1,5 @@
 /** The card sheet's economy half: the viewer's copies' values and actions, fusion, crafting and the wishlist state. */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { getSheetEconomy } from "~/server/modules/cards/sheet-economy";
 import { displayNameOf } from "./_passport";

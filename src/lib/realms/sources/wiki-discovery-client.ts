@@ -14,7 +14,7 @@ import {
   iiwikiSourceAllowed,
   type IiwikiFeature,
 } from "~/lib/wiki-os/iiwiki-switch";
-import type { z } from "zod";
+import type * as z from "zod";
 import { DEFAULT_USER_AGENT, getMediaWikiApiUrl, type WikiSource } from "~/lib/wiki-os/config";
 import { SISTER_WIKI_HOSTS, sisterWikiApiUrl, type SisterWikiId } from "~/lib/wiki-os/wiki-hosts";
 import type { RealmWikiSource } from "~/lib/realms/realm-wiki-settings";

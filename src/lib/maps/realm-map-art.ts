@@ -5,7 +5,7 @@
  * SHA-256 in MAP_IMPORT_DIR). Steps name art by its key, so one image (a geography map) can feed several layers.
  * Client-safe.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { repoPathSchema } from "~/lib/realms/sources/config";
 
 /** An art key: lower case letters, digits and hyphens, as raster layer ids are. */

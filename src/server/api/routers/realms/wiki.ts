@@ -3,7 +3,7 @@
  * world map from it, and the per-nation infobox hints for the map import (site admins and the realm's founder).
  * Logic lives in ~/server/modules/realms/realms.wiki.ts.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { MAX_TITLE_LENGTH, REALM_WIKI_SOURCES } from "~/lib/realms/realm-wiki-settings";

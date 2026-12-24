@@ -7,7 +7,7 @@
  * The JavaScript files are read with the literal-only reader, never evaluated.
  */
 import type { Feature, MultiPolygon, Polygon, Position } from "geojson";
-import { z } from "zod";
+import * as z from "zod";
 import { ALLIANCE_TYPES, repoPathSchema, sourceKeySchema, type AllianceType } from "../config";
 import { isLiteralObject, readBoundLiteral, type LiteralValue } from "../js-literal";
 import type {

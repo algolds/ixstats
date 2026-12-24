@@ -2,7 +2,7 @@
  * The owner's National budget edits (owner decision 1). Thin: input checks and the write-access
  * check here, the rules in server/modules/government/government.budget.
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

@@ -4,7 +4,7 @@
  * - Soft-lock visibility while reshaping a nation
  * - Realm-admin-only pinned Map Notes (listed under Needs attention until resolved)
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

@@ -32,7 +32,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import dotenv from "dotenv";
-import { z } from "zod";
+import * as z from "zod";
 import { serializePlateToWikitext } from "../../src/components/wiki-os/editor/plate/wiki-wikitext";
 import {
   astToPlateNodes,

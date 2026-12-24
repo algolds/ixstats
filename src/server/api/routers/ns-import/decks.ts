@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { Card, Prisma, PrismaClient } from "@prisma/client";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { nsApiClient } from "~/lib/nationstates/api-client";

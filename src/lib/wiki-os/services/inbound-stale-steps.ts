@@ -13,7 +13,7 @@
  * A recent change is never stale: a revision older than WikiOS's head is filed as history (inbound-decision.ts).
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { db } from "~/server/db";
 import { canonicalizeTitle } from "~/lib/wiki-os/core/title";
 

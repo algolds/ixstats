@@ -5,7 +5,7 @@
  * Provides validateCityImport (query) and commitCityImport (mutation).
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { lookupCityPoints, upsertCity } from "~/lib/country-geo";

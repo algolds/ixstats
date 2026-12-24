@@ -6,7 +6,7 @@
  * MediaWiki is the export mirror.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { DEFAULT_USER_AGENT, mediaWikiApiUrl } from "../config";
 import { mwSha1Base36, sha1HexToBase36 } from "../xml/sha1";
 

@@ -3,7 +3,7 @@
  * pieces, the owner's curation and the lore team. Thin: validates, injects identity (lore modules do not read it) and
  * calls ~/server/modules/lore, which checks access on every write.
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   publicProcedure,

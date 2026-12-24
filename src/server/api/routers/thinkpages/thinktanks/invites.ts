@@ -4,7 +4,7 @@
  * `inviteToThinktank` (groups.ts); accepting one joins through the same path as joinThinktank.
  */
 import { randomBytes } from "node:crypto";
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure, lightMutationProcedure } from "~/server/api/trpc";
 import { resolveDisplayName } from "~/server/shared/display-names";

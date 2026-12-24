@@ -7,7 +7,7 @@
  * - Move / rotate / scale a selected area (continent or group of nations)
  * - Generate terrain in a drawn area blending into surrounding relief
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

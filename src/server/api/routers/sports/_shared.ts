@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { getVaultConfig } from "~/lib/vault/vault-perks";
 
 /** Most clubs a league holds: the largest league a charter founds. */

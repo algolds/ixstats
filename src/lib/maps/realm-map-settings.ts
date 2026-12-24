@@ -23,7 +23,7 @@
  * Other keys stored under `map` (the wiki map's `source` and `file`, written by `withRealmWikiMap`) are not read
  * here and are never dropped when the settings are saved.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { EARTH_RADIUS_KM } from "./planet";
 import { SavedStylesListSchema } from "./realm-map-styles";
 import { MapNotesListSchema } from "./map-notes";

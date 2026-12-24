@@ -11,7 +11,7 @@
  * with no recorded edits show their current border at every date. Full bitemporal
  * `validFrom`/`validTo` is a deferred follow-up.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { cachedPublicProcedure } from "~/server/api/trpc";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { mergeBordersAsOf } from "~/lib/maps/border-history-asof";

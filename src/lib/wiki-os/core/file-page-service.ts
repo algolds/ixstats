@@ -4,7 +4,7 @@
  * page shows below the file (plan 411): the upload history and the pages that use the file.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { db } from "~/server/db";
 import { getImageUrl } from "../transformers/image-url";
 import { archivedTitlesAmong } from "./archived-titles";

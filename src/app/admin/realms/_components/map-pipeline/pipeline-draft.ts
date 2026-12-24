@@ -3,7 +3,7 @@
  * as rows (so a key can be renamed while typing), and validation that puts each problem at the field it belongs to.
  * Pure: no React.
  */
-import type { z } from "zod";
+import type * as z from "zod";
 import {
   MAP_PIPELINE_STEP_LABELS,
   MAP_PIPELINE_STEPS,

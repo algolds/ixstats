@@ -8,7 +8,7 @@
  * SERVER-ONLY: it reads the database; `template-registry.ts` (client-safe) holds the types.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { db } from "~/server/db";
 import { canonicalizeTitle } from "~/lib/wiki-os/core/title";
 import {

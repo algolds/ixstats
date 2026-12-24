@@ -4,7 +4,7 @@
  * pages. Thin: input validation, then the domain service in `~/lib/wiki-os/core`.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { CATEGORY_PAGE_SIZE, CategoryService } from "~/lib/wiki-os/core/category-service";

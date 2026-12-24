@@ -1,7 +1,7 @@
 // src/server/api/routers/activities.ts
 // Activities router for live activity feed system
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";

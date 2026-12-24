@@ -15,7 +15,7 @@
  * from the lore index (`addRosterNations`, `useWikiInfobox`). Discovery is an interactive, rate-limited read
  * whose answer may be partial, so it is a standalone service the realm's wiki panel calls step by step.
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   crawlRealmCategory,
   detectNationTitles,

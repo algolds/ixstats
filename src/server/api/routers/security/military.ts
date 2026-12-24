@@ -3,7 +3,7 @@
  * realm clock on read; the owner also gets each branch's derived state, everyone else the public order of battle.
  * Assets arrive only through procurement (`security.orderProcurement`); here a player renames, marks or scraps them.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure, premiumMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { isHiddenFromViewer } from "~/server/shared/profile-visibility";

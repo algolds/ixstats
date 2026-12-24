@@ -10,7 +10,7 @@
  */
 
 import type { Prisma } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { db } from "~/server/db";
 import { withJobLock } from "~/lib/system/job-lock";
 import { PageOperationError } from "~/lib/wiki-os/core/page-operation-error";

@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { JSDOM } from "jsdom";
-import { z } from "zod";
+import * as z from "zod";
 
 /** Minimum spacing between two requests to the same host. One request per second is at most 60/min. */
 const MIN_INTERVAL_MS = 1000;

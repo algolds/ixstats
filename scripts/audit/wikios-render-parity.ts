@@ -37,7 +37,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { z } from "zod";
+import * as z from "zod";
 import {
   DEFAULT_SETTLE_MS,
   DEFAULT_SETTLE_TRIES,

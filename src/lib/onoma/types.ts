@@ -1,6 +1,6 @@
 // Onoma Lab — Shared TypeScript Types
 
-import { z } from "zod";
+import * as z from "zod";
 
 // Strict Conlang Marketplace & Syntax Schemas
 const LexiconDefinitionSchema = z.object({

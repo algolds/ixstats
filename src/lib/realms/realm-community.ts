@@ -2,7 +2,7 @@
  * Realm community links: what founders and officers with the
  * `appearance` power set and how it is validated. Client-safe. (The realm's date is its clock: realm-clock.ts.)
  */
-import { z } from "zod";
+import * as z from "zod";
 
 /** What a community link points at; each kind has its own icon on the realm page. */
 export const REALM_LINK_KINDS = ["forum", "discord", "wiki", "map", "website", "other"] as const;

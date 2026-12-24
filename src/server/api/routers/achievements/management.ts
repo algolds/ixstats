@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { adminProcedure, createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { achievementService } from "~/lib/achievements/service";
 

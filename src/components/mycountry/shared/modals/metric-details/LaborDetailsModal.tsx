@@ -13,7 +13,8 @@ import {
 } from "iconoir-react";
 import { useCountryEconomicData } from "~/hooks/useCountryEconomicData";
 import { XAxis, YAxis, CartesianGrid, BarChart, Bar, ResponsiveContainer, Tooltip } from "recharts";
-import { FACET_AXIS_TICK, FacetChartTooltip } from "~/components/ui/chart";
+import { FacetChartTooltip } from "~/components/ui/chart";
+import { FACET_AXIS_TICK } from "~/lib/design/chart-colors";
 import { BaseMetricDetailsModal } from "./BaseMetricDetailsModal";
 import { MetricModalLayout } from "./MetricModalLayout";
 import { money, percent, recorded } from "~/lib/format/recorded";

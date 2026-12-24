@@ -36,7 +36,7 @@ jest.mock("~/lib/achievements/queue", () => ({ queueAchievementCheck: jest.fn() 
 
 import type { PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { appRouter } from "~/server/api/root";
 import {
   adminProcedure,

@@ -15,7 +15,7 @@
  * @module routers/historical
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 
 export const historicalCoreRouter = createTRPCRouter({

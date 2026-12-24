@@ -1,7 +1,7 @@
 // src/server/api/routers/card-packs.ts
 // Card pack router for IxCards system
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

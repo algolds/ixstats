@@ -3,7 +3,7 @@
  * except `iiwikiAvailability`: what every wiki picker needs to grey IIWiki out (on, switched off or resting per
  * feature). It reads the switch's own 15 s cache and the in-memory breaker, so it costs no request and no query.
  */
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { adminProcedure, createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { IIWIKI_FEATURE_IDS, type IiwikiFeature } from "~/lib/wiki-os/iiwiki-switch";
 import {

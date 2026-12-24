@@ -3,7 +3,7 @@
  * the realm's founder), plus the public attribution line its map shows. Logic lives in
  * ~/server/modules/realms/realms.source-sync.ts.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import type { RealmClock } from "~/lib/realms/realm-clock";
 import { readNationGrowthTable, type NationGrowthTable } from "~/lib/realms/nation-growth-defaults";
 

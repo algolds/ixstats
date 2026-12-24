@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import {
   createTRPCRouter,

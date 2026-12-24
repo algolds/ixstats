@@ -1,5 +1,5 @@
 /** Free-form showcases (spec §2.2 Collections): the caller's own to edit, others' through the passport switch. */
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   protectedProcedure,

@@ -3,7 +3,7 @@
  * Admin-created prompts with user-submitted cultural dispatches per country.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { imageUrlSchema } from "~/server/shared/image-url-schema";
 import {
   createTRPCRouter,

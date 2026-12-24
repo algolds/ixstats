@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { LORE_TOKEN_ITEM_IDS } from "~/lib/vault/lore-token-refunds";
 import { invalidateVaultConfigCache, readVaultConfig } from "~/lib/vault/vault-perks";

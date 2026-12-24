@@ -1,7 +1,8 @@
 "use client";
 
 import { XAxis, YAxis, CartesianGrid, Tooltip, Area, Line, ComposedChart, Bar } from "recharts";
-import { FACET_AXIS_TICK, FacetChartTooltip } from "~/components/ui/chart";
+import { FacetChartTooltip } from "~/components/ui/chart";
+import { FACET_AXIS_TICK } from "~/lib/design/chart-colors";
 import { formatPopulation } from "~/lib/utils/format-utils";
 import { formatRealmMonth, realmYear } from "~/lib/realms/nation-time";
 import type { RealmCalendar } from "~/lib/realms/realm-clock";

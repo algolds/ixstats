@@ -6,7 +6,7 @@
  * `--preset <id>` in the scripts). Loading copies the values; from then on the realm's config is the only source of
  * truth, and editing a preset never changes a realm that already loaded it.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { realmMapPipelineSchema } from "~/lib/maps/realm-map-pipeline";
 import { realmWikiSettingsSchema } from "~/lib/realms/realm-wiki-settings";
 import {

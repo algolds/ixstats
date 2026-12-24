@@ -6,7 +6,7 @@
  */
 
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { wikiCacheService } from "~/lib/wiki-os/adapters/ixstates/cache-service";
 

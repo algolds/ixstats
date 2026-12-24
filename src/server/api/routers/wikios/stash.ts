@@ -5,7 +5,7 @@
  * template registry, watchlist, advanced search, and category tree.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

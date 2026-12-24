@@ -2,7 +2,7 @@
  * The growth fields an admin edits on one country (/admin/countries inspector), with their allowed ranges.
  * Rates are decimals (0.01 = 1% a year); localGrowthFactor multiplies GDP per capita growth.
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   ADJUSTED_GDP_GROWTH_RANGE,
   nationGrowthSchema,

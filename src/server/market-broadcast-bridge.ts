@@ -7,7 +7,7 @@
  * that hosts a market socket subscribes and re-emits it. Without Redis the event goes to the
  * local socket, if this process has one, as before.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { getSharedRedis } from "~/lib/cache/redis-client";
 import {
   createBroadcastSubscriber,

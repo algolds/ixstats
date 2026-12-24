@@ -2,7 +2,7 @@
 // FIXED: Core economic data management router matching Prisma schema exactly
 // SECURITY: All mutation endpoints validate country ownership
 
-import { z } from "zod";
+import * as z from "zod";
 import { assertCountryWriteAccess } from "~/server/shared/country-authorization";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import {

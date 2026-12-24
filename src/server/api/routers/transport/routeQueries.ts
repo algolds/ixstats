@@ -5,7 +5,7 @@
  * network statistics, and stop resolution.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import type { Geometry } from "geojson";
 import type { Prisma } from "@prisma/client";
 import {

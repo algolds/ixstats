@@ -1,5 +1,5 @@
 /** The per-card mute (spec §2.3 Notifications): the signed-in player gets no notices about a card they muted. */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

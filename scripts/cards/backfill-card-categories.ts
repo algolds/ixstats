@@ -30,7 +30,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname } from "path";
 import { PrismaClient, type Prisma } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import {
   abandonedRows,
   buildBackfillReport,

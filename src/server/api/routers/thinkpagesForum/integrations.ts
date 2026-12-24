@@ -3,7 +3,7 @@
  * into `thinkpagesForum`: the newest board messages for Home's "Your realm" panel and for a realm's overview. Thin:
  * validates and calls ~/server/modules/thinkpages-forum. Both are queries and write nothing.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedPublicProcedure, readOnlyProcedure } from "~/server/api/trpc";
 import { realmBoardPreview, realmPanel } from "~/server/modules/thinkpages-forum";
 import { memberOf, realm } from "./viewer";

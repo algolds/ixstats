@@ -3,7 +3,7 @@
  * wizard. Every option has a default, so `{}` is a valid request. Pure, client-safe.
  */
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
-import { z } from "zod";
+import * as z from "zod";
 import { mapGeoreferenceSchema } from "~/lib/maps/realm-map-settings";
 
 /** "world" is a gzip world bundle from the browser generator: applied through the map editor's World tab, not the import wizard. */

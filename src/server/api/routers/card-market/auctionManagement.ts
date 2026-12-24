@@ -9,7 +9,7 @@
  * - Auction history and active listings
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { auctionService } from "~/lib/economy/auction-service";

@@ -3,7 +3,7 @@
  * withdraw it. The trade service holds the rules; these bound the input, name players for its notices by the identity
  * rule, and clear the vault caches the trade changed.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { MAX_TRADE_CARDS_PER_SIDE, MAX_TRADE_CREDITS } from "~/lib/cards/trade/trade-table";
 import { clearVaultCachesFor } from "~/lib/vault/vault-cache";

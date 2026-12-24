@@ -1,6 +1,6 @@
 /** The card sheet (spec §2.3 Detail sheet), and the wiki excerpt its About section reads. */
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
-import { z } from "zod";
+import * as z from "zod";
 import { cardArticleSourceSchema } from "~/lib/cards/card-sources";
 import { parseSheetFrom } from "~/lib/cards/face/sheet-link";
 import { loadCardSheet } from "~/lib/cards/hub/sheet";

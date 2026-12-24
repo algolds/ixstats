@@ -17,7 +17,7 @@
  */
 
 import type { Country, EconomicArchetype } from "@prisma/client";
-import type { z } from "zod";
+import type * as z from "zod";
 import {
   governmentEffectiveness,
   newComponentEffectiveness,

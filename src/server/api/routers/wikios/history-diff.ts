@@ -5,7 +5,7 @@
  * page protection, logs, and recent changes synchronization.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { ThrottledError } from "~/lib/wiki-os/services/outbound-limiter";

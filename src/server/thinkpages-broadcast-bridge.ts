@@ -9,7 +9,7 @@
  * removed) through evictFromRoom.
  */
 import { Redis } from "ioredis";
-import { z } from "zod";
+import * as z from "zod";
 import { getEnabledRedisUrl, getSharedRedis } from "~/lib/cache/redis-client";
 import { boardLiveEventSchema, type BoardLiveEvent } from "~/lib/thinkpages-forum/board-live";
 import type {

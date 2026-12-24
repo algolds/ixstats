@@ -7,7 +7,7 @@
  * - Admin template CRUD, preview, and diagnostics
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { NationalIssuesEngine } from "~/lib/national-issues";
 import {

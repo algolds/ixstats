@@ -5,7 +5,7 @@
  * stadium upgrades, ticket prices, live matches, and club overviews.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   createTRPCRouter,

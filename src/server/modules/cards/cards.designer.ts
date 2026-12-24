@@ -5,7 +5,7 @@
  */
 import { SpecialCardKind, type Prisma, type PrismaClient } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { RECRUITER_ACHIEVEMENT_IDS } from "~/lib/achievements/scope";
 import { ALL_DEFINITIONS } from "~/lib/achievements/sets";
 import { lacksRarityReason } from "~/lib/cards/curation-limits";

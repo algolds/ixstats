@@ -17,7 +17,7 @@
  */
 
 import type { Prisma } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { db } from "~/server/db";
 import { MediaAssetService } from "../core/media-asset-service";
 import { sha1Base36ToHex } from "../core/file-hash";

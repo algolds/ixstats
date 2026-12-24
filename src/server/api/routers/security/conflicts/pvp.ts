@@ -3,7 +3,7 @@
  * withdrawal, and the sealed battle's conclusion.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import {
   createTRPCRouter,
   lightMutationProcedure,

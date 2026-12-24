@@ -5,7 +5,7 @@
  * landed, and whether a classic editor saved after a revision.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { db } from "~/server/db";
 import { getMediaWikiAction } from "../adapters/mediawiki/write-service";
 import { isMirrorAccount } from "../adapters/mediawiki/csrf-cache";

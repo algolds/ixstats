@@ -2,7 +2,7 @@
 // the threats a nation faces are derived on read from conflicts, hostile actions and crises
 // (`~/lib/military/threat-picture`).
 
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { computeInternalStability } from "~/lib/statecraft/stability-store";

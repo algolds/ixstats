@@ -4,7 +4,7 @@
  * objects (Maps do not serialize), and the shared input bounds. No raw user row leaves through here.
  */
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import * as z from "zod";
 import { AppError } from "~/lib/app-error";
 import { requireWikiUserId, requireWikiUserIds, type WikiAuthContext } from "~/lib/wiki-os/auth";
 import { MAX_PAGE } from "~/lib/thinkpages-forum/paging";

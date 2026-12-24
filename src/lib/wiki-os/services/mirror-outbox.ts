@@ -11,7 +11,7 @@
  * This module holds no MediaWiki code and imports no worker at load time, so the repositories can use it.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import type { Prisma } from "@prisma/client";
 import { canonicalizeTitle } from "../core/title";
 

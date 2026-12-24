@@ -8,7 +8,7 @@
  * import's dry run checks them in PostGIS.
  */
 import type { Feature, FeatureCollection, Position } from "geojson";
-import { z } from "zod";
+import * as z from "zod";
 import type { WorldGenParams, WorldPresetParams } from "~/lib/worldgen/v2/types";
 
 export const WORLD_BUNDLE_VERSION = 1;

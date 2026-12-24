@@ -5,7 +5,7 @@
  * route generation using terrain-aware pathfinding.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import type { PrismaClient, Prisma } from "@prisma/client";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
 import { assertCountryResourceWriteAccess } from "~/server/shared/country-authorization";

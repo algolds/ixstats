@@ -3,7 +3,7 @@
  * `~/server/modules/defense`. Writes are premium with the canonical country-write check; reads serve the owner the
  * derived defense and everyone else the public order of battle (D3 adds intelligence estimates).
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import type { PrismaClient } from "@prisma/client";
 import {

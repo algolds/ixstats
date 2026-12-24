@@ -12,7 +12,7 @@ import { iiwikiAllows } from "~/lib/wiki-os/iiwiki-switch";
 import { isIiwikiUrl } from "~/lib/wiki-os/wiki-hosts";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { z } from "zod";
+import * as z from "zod";
 import { fetchFromAllowedHost, readCapped } from "~/app/api/mediawiki/_media-response";
 import type { WikiQuery } from "~/lib/realms/lore-import";
 import { asFileTitle } from "~/lib/realms/sources/wiki-file-info";

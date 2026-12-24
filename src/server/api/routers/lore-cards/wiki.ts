@@ -1,5 +1,5 @@
 import { iiwikiFeatureMiddleware } from "~/server/api/trpc/middleware";
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { wikiLoreCardGenerator } from "~/lib/cards/lore-card-generator";
 import { cardArticleSourceSchema } from "~/lib/cards/card-sources";

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { PrismaClient, Role, User } from "@prisma/client";
 import {
   adminProcedure,

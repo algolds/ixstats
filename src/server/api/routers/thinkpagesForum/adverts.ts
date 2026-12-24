@@ -3,7 +3,7 @@
  * caller may advertise, a realm's advert, creating it and locking it. Merged into `thinkpagesForum`. Thin: validates,
  * maps the caller to the module's actor, maps ForumError to TRPCError.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { MAX_POST_WIKITEXT } from "~/lib/thinkpages-forum/wikitext-guards";
 import {
   createTRPCRouter,

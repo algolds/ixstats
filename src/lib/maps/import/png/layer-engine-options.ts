@@ -3,7 +3,7 @@
  * small a region may be, and how traced edges are simplified and smoothed. Client-safe (a realm's map pipeline
  * config, edited in its admin panel, carries the settings that differ from these defaults).
  */
-import { z } from "zod";
+import * as z from "zod";
 
 const pixels = z.number().int().min(0).max(10_000_000);
 

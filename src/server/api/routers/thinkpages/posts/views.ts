@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, lightMutationProcedure } from "~/server/api/trpc";
 import { recordPostView } from "~/lib/thinkpages/post-views";
 

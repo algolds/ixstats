@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { motion } from "motion/react";
 import {
   Trash as Trash2,
@@ -28,9 +29,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { ReactionsDialog } from "../ReactionsDialog";
 import type { PostState } from "./postViewTypes";
 import { assetUrl } from "~/lib/base-path";
+
+const ReactionsDialog = dynamic(() => import("../ReactionsDialog").then((m) => m.ReactionsDialog), {
+  ssr: false,
+});
 
 interface PostModalsProps {
   post: any;
@@ -124,13 +128,15 @@ export function PostModals({ post, state, onAccountClick }: PostModalsProps) {
         </DialogContent>
       </Dialog>
 
-      <ReactionsDialog
-        postId={post.id}
-        isOpen={showReactionsDialog}
-        onClose={() => setShowReactionsDialog(false)}
-        onAccountClick={onAccountClick}
-        discordMsgId={post.content?.match(/\[DiscordMsg:(\d+)\]/)?.[1] ?? null}
-      />
+      {showReactionsDialog && (
+        <ReactionsDialog
+          postId={post.id}
+          isOpen
+          onClose={() => setShowReactionsDialog(false)}
+          onAccountClick={onAccountClick}
+          discordMsgId={post.content?.match(/\[DiscordMsg:(\d+)\]/)?.[1] ?? null}
+        />
+      )}
 
       {/* Lightbox — instant presentation: the shared-element (layoutId) motion is the transition */}
       <Dialog open={!!lightboxMedia} onOpenChange={(open) => !open && setLightboxMedia(null)}>

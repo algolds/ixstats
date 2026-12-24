@@ -15,7 +15,7 @@
  * - `coverage`: smoothing for the realm's borders as one coverage (the `repair` step, and the source sync after it
  *   writes borders): ST_CoverageSimplify's tolerance in degrees (about one source pixel) and rounds of corner cutting.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { realmLabelSeedFileSchema } from "./realm-labels";
 import { artKeySchema, artSourceSchema } from "./realm-map-art";
 import { MAP_DEFAULTS } from "./map-config";

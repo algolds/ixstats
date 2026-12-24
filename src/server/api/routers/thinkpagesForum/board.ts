@@ -6,7 +6,7 @@
  * write then runs the notice hook and publishes to the realm's live room through the ThinkPages broadcaster, without
  * waiting for either and without either ever failing the write.
  */
-import { z } from "zod";
+import * as z from "zod";
 import {
   BOARD_MAX_PAGE_SIZE,
   BOARD_PAGE_SIZE,

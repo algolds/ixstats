@@ -11,7 +11,7 @@ jest.mock("~/server/db", () => ({
   },
 }));
 
-import { z } from "zod";
+import * as z from "zod";
 import { newsGenerator } from "~/lib/diplomacy/news-generator";
 import {
   createCallerFactory,

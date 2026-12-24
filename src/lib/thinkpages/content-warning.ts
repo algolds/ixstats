@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /** The longest content warning a ThinkPages post may carry, shared by the composer and the post mutations. */
 export const CONTENT_WARNING_MAX_LENGTH = 100;

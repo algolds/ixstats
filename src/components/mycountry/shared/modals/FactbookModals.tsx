@@ -1,15 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React from "react";
 import { useFactbookMetrics } from "~/components/mycountry/shared/headers/FactbookMetricsProvider";
-import {
-  GdpDetailsModal,
-  PopulationDetailsModal,
-  LaborDetailsModal,
-  GovernmentSpendingModal,
-  DebtAnalysisModal,
-  DemographicsHealthModal,
-} from "~/components/mycountry/shared/modals/metric-details";
 
 type MetricModalComponent = React.ComponentType<{
   isOpen: boolean;
@@ -17,6 +10,50 @@ type MetricModalComponent = React.ComponentType<{
   countryId: string;
   countryName?: string;
 }>;
+
+// Loaded when opened: their charts are about 150 KB
+const GdpDetailsModal = dynamic(
+  () =>
+    import("~/components/mycountry/shared/modals/metric-details/GdpDetailsModal").then(
+      (m) => m.GdpDetailsModal
+    ),
+  { ssr: false }
+);
+const PopulationDetailsModal = dynamic(
+  () =>
+    import("~/components/mycountry/shared/modals/metric-details/PopulationDetailsModal").then(
+      (m) => m.PopulationDetailsModal
+    ),
+  { ssr: false }
+);
+const LaborDetailsModal = dynamic(
+  () =>
+    import("~/components/mycountry/shared/modals/metric-details/LaborDetailsModal").then(
+      (m) => m.LaborDetailsModal
+    ),
+  { ssr: false }
+);
+const GovernmentSpendingModal = dynamic(
+  () =>
+    import("~/components/mycountry/shared/modals/metric-details/GovernmentSpendingModal").then(
+      (m) => m.GovernmentSpendingModal
+    ),
+  { ssr: false }
+);
+const DebtAnalysisModal = dynamic(
+  () =>
+    import("~/components/mycountry/shared/modals/metric-details/DebtAnalysisModal").then(
+      (m) => m.DebtAnalysisModal
+    ),
+  { ssr: false }
+);
+const DemographicsHealthModal = dynamic(
+  () =>
+    import("~/components/mycountry/shared/modals/metric-details/DemographicsHealthModal").then(
+      (m) => m.DemographicsHealthModal
+    ),
+  { ssr: false }
+);
 
 /** The detail modal each metric type opens. */
 const METRIC_MODALS: Record<string, MetricModalComponent> = {

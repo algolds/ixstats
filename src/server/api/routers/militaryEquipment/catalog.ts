@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { createTRPCRouter, adminProcedure, publicProcedure } from "~/server/api/trpc";

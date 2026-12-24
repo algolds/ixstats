@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import type { PrismaClient } from "@prisma/client";
 import { AppError } from "~/lib/app-error";

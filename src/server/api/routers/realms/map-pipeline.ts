@@ -5,7 +5,7 @@
  * Map power; Ixnay stays with site admins). Logic lives in ~/server/modules/maps/realm-map-pipeline.*.ts; the
  * runbook is docs/systems/realm-maps.md.
  */
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   createTRPCRouter,

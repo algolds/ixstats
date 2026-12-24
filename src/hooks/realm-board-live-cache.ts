@@ -5,7 +5,7 @@
  * message the poll fetched and the socket repeats, or a socket that reconnects, never duplicates or loses one.
  */
 import type { QueryKey } from "@tanstack/react-query";
-import { z } from "zod";
+import * as z from "zod";
 import {
   removeBoardMessage,
   upsertBoardMessage,

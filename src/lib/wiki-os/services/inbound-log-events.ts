@@ -15,7 +15,7 @@
  * inbound-sync lock.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { ConflictError } from "~/lib/app-error";
 import { db } from "~/server/db";
 import { normalizeWikiUsername } from "~/lib/wiki-os/adapters/mediawiki/account-proof";

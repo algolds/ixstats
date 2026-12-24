@@ -1,7 +1,7 @@
 // src/server/api/routers/diplomaticScenarios.ts
 // Phase 7B: Diplomatic Scenarios Router - Dynamic scenario generation and choice tracking
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 

@@ -15,7 +15,6 @@ import { Input } from "~/components/ui/input";
 import { CONTENT_WARNING_MAX_LENGTH } from "~/lib/thinkpages/content-warning";
 import { springSmooth } from "~/lib/design/motion";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
-import { LiveDataCard } from "./LiveDataCard";
 import { GlassPlateEditor } from "./GlassPlateEditor";
 
 import { useGlassCanvasComposer } from "./composer/useGlassCanvasComposer";
@@ -26,6 +25,11 @@ import { ComposerPollModal } from "./composer/ComposerPollModal";
 import { usePostAsYourself, isPersonalAccount } from "./composer/usePostAsYourself";
 import { Card } from "~/components/ui/card";
 import { assetUrl } from "~/lib/base-path";
+
+const LiveDataCard = dynamic(() => import("./LiveDataCard").then((m) => m.LiveDataCard), {
+  ssr: false,
+  loading: () => <div className="bg-surface-secondary rounded-row h-36 w-full" />,
+});
 
 const MediaSearchModal = dynamic(
   () =>

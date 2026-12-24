@@ -5,7 +5,7 @@
  * every access is guarded and a recipe that does not parse is as good as none.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { ATLAS_ENGINE_VERSION } from "~/lib/buildVersion";
 import { clampControls, type WorldControls } from "./world-controls";
 

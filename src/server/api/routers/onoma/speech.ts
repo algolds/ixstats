@@ -1,6 +1,6 @@
 // Onoma Lab — Speech, Kokoro Natural Voice & Brand Config tRPC Router
 
-import { z } from "zod";
+import * as z from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   cachedStaticProcedure,

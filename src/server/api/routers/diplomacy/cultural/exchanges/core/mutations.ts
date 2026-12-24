@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { z } from "zod";
+import * as z from "zod";
 import { createTRPCRouter, rateLimitedMutationProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { exchangeEndsAt } from "~/lib/diplomacy/cultural-exchange-lifecycle";

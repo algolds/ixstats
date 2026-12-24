@@ -1,6 +1,6 @@
 /** Admin writes and usage statistics for NPC personalities (audit-logged). */
 
-import { z } from "zod";
+import * as z from "zod";
 import type { PrismaClient } from "@prisma/client";
 import { createTRPCRouter, adminProcedure } from "~/server/api/trpc";
 import { logAdminAction } from "~/server/shared/admin-audit";

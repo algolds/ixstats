@@ -17,7 +17,7 @@
  * (inbound-dead-letters.ts) and the mark moves past it, so one bad step cannot stall the sync.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 import { db } from "~/server/db";
 import { withJobLock } from "~/lib/system/job-lock";
 import {

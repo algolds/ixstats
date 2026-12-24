@@ -5,7 +5,7 @@
  * template registry, watchlist, advanced search, and category tree.
  */
 
-import { z } from "zod/v4";
+import * as z from "zod/v4";
 import { createTRPCRouter, publicProcedure, readOnlyProcedure } from "~/server/api/trpc";
 import { categorizeTemplate, isNoiseTemplate } from "~/lib/wiki-os/templates/template-registry";
 import { templateDataFor } from "~/lib/wiki-os/templates/template-data-cache";
