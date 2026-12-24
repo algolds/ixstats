@@ -72,7 +72,7 @@ export function MapInfoPanels({
           key={selectedCountry.featureId}
           country={selectedCountry}
           onClose={state.handleClosePanel}
-          onNeighborClick={state.handleNeighborClick}
+          onNeighborClick={state.visitNation}
           onGeographyFilter={state.setGeographyFilter}
           onEditMap={state.handleEditMap}
         />

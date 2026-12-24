@@ -17,10 +17,10 @@ const useChoropleth = (realm: string | undefined, metric: ChoroplethMetric, enab
 
 type CountryGeo = NonNullable<RouterOutputs["geoCore"]["getCountryGeometry"]>;
 
-/** Select a country from its fetched geometry and fly the camera to its bounds (or centroid). */
+/** Select a country from its fetched geometry and centre it by its bounds (or centroid). */
 function focusCountry(
   geo: CountryGeo,
-  map: IxWorldMapRef,
+  flyToNation: (lng: number, lat: number) => void,
   setSelectedCountry: (country: SelectedCountry | null) => void,
   onCountrySelect?: (country: SelectedCountry | null) => void
 ) {
@@ -36,8 +36,8 @@ function focusCountry(
   onCountrySelect?.(country);
 
   const { bbox, centroid } = geo;
-  if (bbox) map.flyTo((bbox.minLng + bbox.maxLng) / 2, (bbox.minLat + bbox.maxLat) / 2, 4);
-  else if (centroid) map.flyTo(centroid.lng, centroid.lat, 4);
+  if (bbox) flyToNation((bbox.minLng + bbox.maxLng) / 2, (bbox.minLat + bbox.maxLat) / 2);
+  else if (centroid) flyToNation(centroid.lng, centroid.lat);
 }
 
 interface UseMapDataQueriesProps {
@@ -50,7 +50,8 @@ interface UseMapDataQueriesProps {
   overlayVisibility: Record<string, boolean>;
   mapEngineReady: boolean;
   setMapLoadTimeout: (timeout: boolean) => void;
-  mapRef: React.RefObject<any>;
+  mapRef: React.RefObject<IxWorldMapRef | null>;
+  flyToNation: (lng: number, lat: number) => void;
   setSelectedCountry: (country: SelectedCountry | null) => void;
   onCountrySelect?: (country: SelectedCountry | null) => void;
   selectedCountry: SelectedCountry | null;
@@ -66,6 +67,7 @@ export function useMapDataQueries({
   mapEngineReady,
   setMapLoadTimeout,
   mapRef,
+  flyToNation,
   setSelectedCountry,
   onCountrySelect,
   selectedCountry,
@@ -150,7 +152,7 @@ export function useMapDataQueries({
     // The camera can only fly once the map is up
     if (!initialGeo || !mapEngineReady || !mapRef.current) return;
     addressed.current = { key, countryId: initialCountryId };
-    focusCountry(initialGeo, mapRef.current, setSelectedCountry, onCountrySelect);
+    focusCountry(initialGeo, flyToNation, setSelectedCountry, onCountrySelect);
   }, [
     realm,
     initialCountryId,
@@ -159,6 +161,7 @@ export function useMapDataQueries({
     selectedCountry,
     onCountrySelect,
     mapRef,
+    flyToNation,
     setSelectedCountry,
   ]);
 
@@ -179,13 +182,14 @@ export function useMapDataQueries({
     if (!selectedCountryId || !selectedGeo || !mapRef.current) return;
     if (selectedCountry?.countryId === selectedCountryId) return;
 
-    focusCountry(selectedGeo, mapRef.current, setSelectedCountry, onCountrySelect);
+    focusCountry(selectedGeo, flyToNation, setSelectedCountry, onCountrySelect);
   }, [
     selectedCountryId,
     selectedGeo,
     onCountrySelect,
     selectedCountry,
     mapRef,
+    flyToNation,
     setSelectedCountry,
   ]);
 

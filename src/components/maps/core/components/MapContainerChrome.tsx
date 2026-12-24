@@ -7,7 +7,12 @@ import { useIsMobile } from "~/hooks/useIsMobile";
 import type { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
 import type { ClimateKey } from "~/lib/maps/realm-map-settings";
-import type { IxWorldMapRef, MapLayerData, SelectedCountry } from "../IxWorldMap";
+import type {
+  IxWorldMapRef,
+  MapLayerData,
+  SelectedCountry,
+  OverlayVisibility,
+} from "../IxWorldMap";
 import { MapControls, type RasterControls } from "../MapControls";
 import { MapLoadingScreen } from "../MapLoadingScreen";
 import type { MapContextHere } from "../MapContextMenu";
@@ -114,6 +119,8 @@ export interface MapToolbarsProps {
   tourIdle: boolean;
   visibleLayers: Set<MapLayerType>;
   onToggleLayer: (layer: MapLayerType) => void;
+  /** The overlays on the map now, those a country page shows included. */
+  overlayVisibility: OverlayVisibility;
   hasCountry: boolean;
   isAdmin: boolean;
   /** The viewer edits this realm's map (its founder or a map officer): offer the world editor. */
@@ -141,6 +148,7 @@ export function MapToolbars({
   tourIdle,
   visibleLayers,
   onToggleLayer,
+  overlayVisibility,
   hasCountry,
   isAdmin,
   canEditRealmMap,
@@ -162,7 +170,7 @@ export function MapToolbars({
           variant={isMobile ? "mobile" : "desktop"}
           visibleLayers={visibleLayers}
           onToggleLayer={onToggleLayer}
-          overlayVisibility={state.overlayVisibility}
+          overlayVisibility={overlayVisibility}
           onToggleOverlay={state.toggleOverlay}
           labelsVisible={state.labelsVisible}
           onToggleLabels={state.toggleLabels}

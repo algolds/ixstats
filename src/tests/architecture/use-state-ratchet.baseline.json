@@ -66,7 +66,7 @@
   "src/components/executive/PolicyCreatorSheet.tsx": 12,
   "src/components/executive/politics/BillsPanel.tsx": 7,
   "src/components/halo/plugins/wiki/views/WikiView.tsx": 6,
-  "src/components/maps/core/hooks/useMapState.ts": 16,
+  "src/components/maps/core/hooks/useMapState.ts": 15,
   "src/components/maps/editor/panels/StorylinesPanel.tsx": 9,
   "src/components/maps/editor/properties/TransportPropertyForm.tsx": 9,
   "src/components/maps/editor/toolbars/options/ScatterToolOptions.tsx": 7,

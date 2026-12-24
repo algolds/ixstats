@@ -1,5 +1,6 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { api } from "~/trpc/react";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { useNotify } from "~/hooks/useNotify";
 import type {
   SelectedCountry,
@@ -10,13 +11,18 @@ import type {
   OverlayVisibility,
 } from "../IxWorldMap";
 import type { ProjectionMode } from "~/lib/maps/map-config";
+import { cardReducer, EMPTY_CARD, territoryCountryId } from "~/lib/maps/country-card-state";
+import { freeAreaOffset } from "~/lib/maps/map-card-layout";
 import { buildDefaultVisibility, applyOverlayToggle } from "~/lib/maps/overlay-registry";
+import { toggleUnderTerritory } from "~/lib/maps/territory-overlays";
 
 interface UseMapStateProps {
   realm?: string;
   userCountryId: string | null;
+  /** False where no panel opens (embeds): nations centre in the whole map. */
+  showPopup?: boolean;
   onCountrySelect?: (country: SelectedCountry | null) => void;
-  mapRef: React.RefObject<any>;
+  mapRef: React.RefObject<IxWorldMapRef | null>;
   /**
    * Returns the loaded map layers at call time. A getter (backed by a ref in MapContainer)
    * because the layers are fetched after this hook runs; passing them by value handed the
@@ -32,25 +38,56 @@ interface UseMapStateProps {
 const DEFAULT_COUNTRY_FILL = "#e8e5da";
 
 const SEARCH_RESULT_ZOOM: Record<string, number> = {
-  country: 4,
   subdivision: 6,
   coordinates: 6,
 };
 
-const toSelectedCountry = (
-  featureId: string,
-  displayName: string,
-  countryId: string | null,
-  centroidLng: number,
-  centroidLat: number
-): SelectedCountry => ({
-  featureId,
-  displayName,
-  fillColor: DEFAULT_COUNTRY_FILL,
-  centroidLng,
-  centroidLat,
-  countryId,
-});
+type NationTarget = NeighborTarget & { fillColor?: string };
+type Centre = Pick<SelectedCountry, "centroidLng" | "centroidLat">;
+
+/** 0,0 stands for a nation whose place on the map isn't known. */
+const isPlaced = ({ centroidLng, centroidLat }: Partial<Centre>) =>
+  Boolean(centroidLng || centroidLat);
+
+/** The target's centre, read from the loaded map when the target doesn't carry it. */
+function centreOf(
+  target: NationTarget,
+  layers: ReturnType<UseMapStateProps["getMapLayers"]>
+): Centre {
+  if (isPlaced(target)) {
+    return { centroidLng: target.centroidLng ?? 0, centroidLat: target.centroidLat ?? 0 };
+  }
+  const match = layers
+    .find((l) => l.type === "political")
+    ?.data?.features.find(
+      (f: { properties?: Record<string, string | number | null> }) =>
+        f.properties?._id === target.featureId ||
+        (target.countryId && f.properties?._countryId === target.countryId) ||
+        f.properties?._displayName === target.displayName
+    );
+  return {
+    centroidLng: match?.properties?._centroidLng ?? 0,
+    centroidLat: match?.properties?._centroidLat ?? 0,
+  };
+}
+
+/**
+ * The nation a target names. A nation can have several map features, and some callers know only its id, while
+ * the card tells nations apart by feature: the open nation is therefore returned as it is, filled in where it
+ * lacked something, so choosing it again isn't a move to a new nation.
+ */
+function resolveNation(
+  target: NationTarget,
+  centre: Centre,
+  open: SelectedCountry | null
+): SelectedCountry {
+  const { countryId, displayName, fillColor = DEFAULT_COUNTRY_FILL } = target;
+  const featureId = target.featureId || countryId || displayName;
+  const isOpen =
+    open?.featureId === featureId || (countryId !== null && open?.countryId === countryId);
+  if (!open || !isOpen) return { featureId, displayName, countryId, fillColor, ...centre };
+  return { ...open, countryId: open.countryId ?? countryId, ...(isPlaced(open) ? {} : centre) };
+}
 
 /** Warm the query cache for a hovered country so its panel opens instantly. */
 function prefetchCountry(utils: ReturnType<typeof api.useUtils>, country: HoveredCountry) {
@@ -67,14 +104,10 @@ function prefetchCountry(utils: ReturnType<typeof api.useUtils>, country: Hovere
   void utils.geoSovereignty.getCountrySovereignty.prefetch({ countryId }, opts);
 }
 
-/** Fly to a country, zooming in to at least level 4 but never out. */
-const flyToCountry = (map: IxWorldMapRef, lng: number, lat: number) => {
-  map.flyTo(lng, lat, Math.max(map.getMap()?.getZoom() ?? 1.8, 4));
-};
-
 export function useMapState({
   realm,
   userCountryId,
+  showPopup = true,
   onCountrySelect,
   mapRef,
   getMapLayers,
@@ -85,6 +118,7 @@ export function useMapState({
 }: UseMapStateProps) {
   const notify = useNotify();
   const utils = api.useUtils();
+  const isPhone = useIsMobile();
   const hoverDebounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -93,7 +127,8 @@ export function useMapState({
     };
   }, []);
 
-  const [selectedCountry, setSelectedCountry] = useState<SelectedCountry | null>(null);
+  const [card, dispatchCard] = useReducer(cardReducer, EMPTY_CARD);
+  const selectedCountry = card.view?.nation ?? null;
   const [selectedFeature, setSelectedFeature] = useState<SelectedFeature | null>(null);
   const [isMeasuring, setIsMeasuring] = useState(false);
   const [mapEngineReady, setMapEngineReady] = useState(false);
@@ -104,11 +139,10 @@ export function useMapState({
   const webglError = loadProblem?.kind === "webgl" ? loadProblem.message : null;
   const mapLoadTimeout = loadProblem?.kind === "timeout";
   const setWebglError = (message: string) => setLoadProblem({ kind: "webgl", message });
-  const setMapLoadTimeout = useCallback(
-    (timeout: boolean) =>
-      setLoadProblem((prev) => (prev?.kind === "webgl" ? prev : timeout ? { kind: "timeout" } : null)),
-    []
-  );
+  const setMapLoadTimeout = (timeout: boolean) =>
+    setLoadProblem((prev) =>
+      prev?.kind === "webgl" ? prev : timeout ? { kind: "timeout" } : null
+    );
 
   const [geographyFilter, setGeographyFilter] = useState<{
     type: "continent" | "region";
@@ -127,11 +161,18 @@ export function useMapState({
   );
 
   const [labelsVisible, setLabelsVisible] = useState(true);
-  const toggleLabels = useCallback(() => setLabelsVisible((v) => !v), []);
+  const toggleLabels = () => setLabelsVisible((v) => !v);
 
-  const toggleOverlay = useCallback((key: keyof OverlayVisibility) => {
-    setOverlayVisibility((prev) => applyOverlayToggle(prev, key as string));
-  }, []);
+  // "Hide all" toggles several layers in one gesture, so each step builds on the last one's result
+  const toggleOverlay = (key: string) => {
+    if (territoryCountryId(card.view) === null) {
+      setOverlayVisibility((prev) => applyOverlayToggle(prev, key));
+      return;
+    }
+    setOverlayVisibility((prev) => toggleUnderTerritory(prev, key).vis);
+    if (toggleUnderTerritory(overlayVisibility, key).takesLayers)
+      dispatchCard({ type: "takeLayers" });
+  };
 
   useEffect(() => {
     const onWebglError = (e: Event) =>
@@ -147,102 +188,109 @@ export function useMapState({
     };
   }, []);
 
-  const measuringRef = useRef(false);
-  // oxlint-disable-next-line
-  measuringRef.current = isMeasuring;
-  const pinToolRef = useRef(false);
-  // oxlint-disable-next-line
-  pinToolRef.current = isPinToolActive;
+  /** Centre a nation in the area the card leaves free, zooming in to at least level 4 but never out. */
+  const flyToNation = (lng: number, lat: number) => {
+    const map = mapRef.current;
+    if (!map || !isPlaced({ centroidLng: lng, centroidLat: lat })) return;
+    const zoom = Math.max(map.getMap()?.getZoom() ?? 1.8, 4);
+    map.flyTo(lng, lat, zoom, showPopup ? freeAreaOffset(isPhone) : undefined);
+  };
 
-  const handleFeatureClick = useCallback(
-    (feature: SelectedFeature | null) => {
-      if (measuringRef.current || pinToolRef.current) return;
-      setSelectedFeature(feature);
-      if (feature) {
-        setSelectedRouteId(null);
-        setSelectedCountry(null);
-        onCountrySelect?.(null);
-        mapRef.current?.flyTo(feature.coordinates[0], feature.coordinates[1], 8);
-      }
-    },
-    [mapRef, onCountrySelect]
-  );
+  const openNation = (type: "select" | "visit", target: NationTarget) => {
+    const centre = centreOf(target, getMapLayers());
+    const nation = resolveNation(target, centre, selectedCountry);
+    setSelectedRouteId(null);
+    setSelectedFeature(null);
+    setGeographyFilter(null);
+    dispatchCard({ type, nation });
+    onCountrySelect?.(nation);
+    flyToNation(centre.centroidLng, centre.centroidLat);
+  };
+  /** From outside the card (map, search, "go to my nation"): Back starts over. */
+  const selectNation = (target: NationTarget) => openNation("select", target);
+  /** From inside the card: Back returns to the nation before. */
+  const visitNation = (target: NeighborTarget) => openNation("visit", target);
 
-  const handleRouteClick = useCallback(
-    (routeId: string | null) => {
-      if (measuringRef.current || pinToolRef.current) return;
-      setSelectedRouteId(routeId);
-      if (routeId) {
-        setSelectedFeature(null);
-        setSelectedCountry(null);
-        onCountrySelect?.(null);
-      }
-    },
-    [onCountrySelect]
-  );
+  const setSelectedCountry = (country: SelectedCountry | null) => {
+    if (!country) {
+      dispatchCard({ type: "close" });
+      return;
+    }
+    const centre = centreOf(country, getMapLayers());
+    dispatchCard({ type: "select", nation: resolveNation(country, centre, selectedCountry) });
+  };
 
-  const handleCountryClick = useCallback(
-    (country: SelectedCountry | null) => {
-      if (measuringRef.current) return;
-      if (pinToolRef.current) return;
+  const handleClosePanel = () => {
+    dispatchCard({ type: "close" });
+    onCountrySelect?.(null);
+  };
 
+  const goBack = () => {
+    const nation = cardReducer(card, { type: "back" }).view?.nation ?? null;
+    dispatchCard({ type: "back" });
+    if (nation?.featureId === selectedCountry?.featureId) return;
+    onCountrySelect?.(nation);
+    if (nation) flyToNation(nation.centroidLng, nation.centroidLat);
+  };
+
+  // A city, place or route covers the open card; closing its panel shows the card again
+  const handleFeatureClick = (feature: SelectedFeature | null) => {
+    if (isMeasuring || isPinToolActive) return;
+    setSelectedFeature(feature);
+    if (feature) {
       setSelectedRouteId(null);
-      setSelectedFeature(null);
-      setSelectedCountry(country);
-      setGeographyFilter(null);
-      onCountrySelect?.(country);
+      mapRef.current?.flyTo(feature.coordinates[0], feature.coordinates[1], 8);
+    }
+  };
 
-      if (country && mapRef.current) {
-        flyToCountry(mapRef.current, country.centroidLng, country.centroidLat);
-      }
-    },
-    [onCountrySelect, mapRef]
-  );
+  const handleRouteClick = (routeId: string | null) => {
+    if (isMeasuring || isPinToolActive) return;
+    setSelectedRouteId(routeId);
+    if (routeId) setSelectedFeature(null);
+  };
+
+  const handleCountryClick = (country: SelectedCountry | null) => {
+    if (isMeasuring || isPinToolActive) return;
+    if (country) {
+      selectNation(country);
+      return;
+    }
+    setSelectedRouteId(null);
+    setSelectedFeature(null);
+    setGeographyFilter(null);
+    handleClosePanel();
+  };
 
   // Hover only warms the query cache. It deliberately does not store the hovered country in
   // React state: that re-rendered the whole map container (every panel and control) each
   // time the pointer crossed a border.
-  const handleCountryHover = useCallback(
-    (country: HoveredCountry | null) => {
-      if (hoverDebounceRef.current) {
-        clearTimeout(hoverDebounceRef.current);
-        hoverDebounceRef.current = undefined;
-      }
-      if (!country) return;
-      hoverDebounceRef.current = setTimeout(() => prefetchCountry(utils, country), 200);
-    },
-    [utils]
-  );
+  const handleCountryHover = (country: HoveredCountry | null) => {
+    if (hoverDebounceRef.current) {
+      clearTimeout(hoverDebounceRef.current);
+      hoverDebounceRef.current = undefined;
+    }
+    if (!country) return;
+    hoverDebounceRef.current = setTimeout(() => prefetchCountry(utils, country), 200);
+  };
 
-  const handleMapClick = useCallback(
-    (lng: number, lat: number) => {
-      if (pinToolRef.current) {
-        const layerDataMap: Record<string, any> = {};
-        for (const ml of getMapLayers()) layerDataMap[ml.type] = ml.data;
-        dropPin(lng, lat, layerDataMap);
-      }
-    },
-    [dropPin, getMapLayers]
-  );
+  const handleMapClick = (lng: number, lat: number) => {
+    if (!isPinToolActive) return;
+    dropPin(lng, lat, Object.fromEntries(getMapLayers().map((l) => [l.type, l.data])));
+  };
 
-  const handleClosePanel = useCallback(() => {
-    setSelectedCountry(null);
-    onCountrySelect?.(null);
-  }, [onCountrySelect]);
-
-  const handleEditMap = useCallback(() => {
+  const handleEditMap = () => {
     if (selectedCountry?.countryId) {
       setEditingCountryId(selectedCountry.countryId);
       setIsEditing(true);
     }
-  }, [selectedCountry]);
+  };
 
-  const handleExitEditor = useCallback(() => {
+  const handleExitEditor = () => {
     setIsEditing(false);
     setEditingCountryId(null);
-  }, []);
+  };
 
-  const handleOpenMyEditor = useCallback(() => {
+  const handleOpenMyEditor = () => {
     if (userCountryId) {
       setEditingCountryId(userCountryId);
       setIsEditing(true);
@@ -252,42 +300,33 @@ export function useMapState({
         "Create or claim one from MyCountry first."
       );
     }
-  }, [userCountryId, notify]);
+  };
 
-  const handleOpenWorldEditor = useCallback(() => {
-    setSelectedCountry(null);
+  const handleOpenWorldEditor = () => {
+    dispatchCard({ type: "close" });
     setSelectedFeature(null);
     setSelectedRouteId(null);
     setStoryPinModalId(null);
     setIsWorldEditing(true);
-  }, []);
+  };
 
-  const handleEscapePress = useCallback(() => {
+  const handleEscapePress = () => {
     if (isPinToolActive && pinPosition) {
       clearPin();
     } else if (selectedRouteId) {
       setSelectedRouteId(null);
     } else if (selectedFeature) {
       setSelectedFeature(null);
-    } else if (selectedCountry) {
-      setSelectedCountry(null);
-      onCountrySelect?.(null);
+    } else {
+      goBack();
     }
-  }, [
-    isPinToolActive,
-    pinPosition,
-    clearPin,
-    selectedRouteId,
-    selectedFeature,
-    selectedCountry,
-    onCountrySelect,
-  ]);
+  };
 
   // Reset selections & filters immediately on realm switch so open panels don't flash under the new realm.
   const [prevRealm, setPrevRealm] = useState(realm);
   if (prevRealm !== realm) {
     setPrevRealm(realm);
-    setSelectedCountry(null);
+    dispatchCard({ type: "close" });
     setSelectedFeature(null);
     setSelectedRouteId(null);
     setStoryPinModalId(null);
@@ -300,96 +339,50 @@ export function useMapState({
     onCountrySelect?.(null);
   }, [realm, onCountrySelect]);
 
-  const handleSearchResult = useCallback(
-    (result: {
-      type: string;
-      id: string;
-      name: string;
-      countryId: string | null;
-      centroidLng: number;
-      centroidLat: number;
-    }) => {
-      const zoom = SEARCH_RESULT_ZOOM[result.type] ?? 8;
-      mapRef.current?.flyTo(result.centroidLng, result.centroidLat, zoom);
+  const handleSearchResult = (result: {
+    type: string;
+    id: string;
+    name: string;
+    countryId: string | null;
+    centroidLng: number;
+    centroidLat: number;
+  }) => {
+    if (result.type === "country") {
+      selectNation({ ...result, featureId: result.id, displayName: result.name });
+      return;
+    }
+    const zoom = SEARCH_RESULT_ZOOM[result.type] ?? 8;
+    mapRef.current?.flyTo(result.centroidLng, result.centroidLat, zoom);
+    if (result.type !== "city" && result.type !== "poi") return;
 
-      if (result.type === "country") {
-        const country = toSelectedCountry(
-          result.id,
-          result.name,
-          result.countryId,
-          result.centroidLng,
-          result.centroidLat
-        );
-        setSelectedRouteId(null);
-        setSelectedFeature(null);
-        setSelectedCountry(country);
-        onCountrySelect?.(country);
-      } else if (result.type === "city" || result.type === "poi") {
-        setSelectedRouteId(null);
-        setSelectedCountry(null);
-        onCountrySelect?.(null);
-        const polFeature = result.countryId
-          ? getMapLayers()
-              .find((l) => l.type === "political")
-              ?.data?.features.find(
-                (f: { properties?: { _countryId?: string; countryId?: string } }) =>
-                  (f.properties?._countryId ?? f.properties?.countryId) === result.countryId
-              )
-          : undefined;
-        const countryName =
-          (polFeature?.properties?._displayName as string | undefined) ?? "";
-        const countrySlug =
-          (polFeature?.properties?._countrySlug as string | undefined) ?? "";
-        setSelectedFeature({
-          id: result.id,
-          name: result.name,
-          featureType: result.type === "city" ? "city" : "poi",
-          countryName,
-          countryId: result.countryId ?? "",
-          countrySlug,
-          coordinates: [result.centroidLng, result.centroidLat],
-        });
-      }
-    },
-    [onCountrySelect, mapRef, getMapLayers]
-  );
-
-  const handleNeighborClick = useCallback(
-    (neighbor: NeighborTarget) => {
-      let lng = neighbor.centroidLng ?? 0;
-      let lat = neighbor.centroidLat ?? 0;
-
-      if (lng === 0 && lat === 0) {
-        const match = getMapLayers()
+    setSelectedRouteId(null);
+    handleClosePanel();
+    const polFeature = result.countryId
+      ? getMapLayers()
           .find((l) => l.type === "political")
           ?.data?.features.find(
-            (f: any) =>
-              f.properties?._id === neighbor.featureId ||
-              f.properties?._displayName === neighbor.displayName
-          );
-        lng = match?.properties?._centroidLng ?? 0;
-        lat = match?.properties?._centroidLat ?? 0;
-      }
-
-      const country = toSelectedCountry(
-        neighbor.featureId,
-        neighbor.displayName,
-        neighbor.countryId,
-        lng,
-        lat
-      );
-      setSelectedRouteId(null);
-      setSelectedFeature(null);
-      setSelectedCountry(country);
-      setGeographyFilter(null);
-      onCountrySelect?.(country);
-
-      if (mapRef.current && (lng !== 0 || lat !== 0)) flyToCountry(mapRef.current, lng, lat);
-    },
-    [onCountrySelect, getMapLayers, mapRef]
-  );
+            (f: { properties?: { _countryId?: string; countryId?: string } }) =>
+              (f.properties?._countryId ?? f.properties?.countryId) === result.countryId
+          )
+      : undefined;
+    setSelectedFeature({
+      id: result.id,
+      name: result.name,
+      featureType: result.type,
+      countryName: polFeature?.properties?._displayName ?? "",
+      countryId: result.countryId ?? "",
+      countrySlug: polFeature?.properties?._countrySlug ?? "",
+      coordinates: [result.centroidLng, result.centroidLat],
+    });
+  };
 
   return {
+    card,
+    dispatchCard,
+    selectNation,
+    visitNation,
+    goBack,
+    flyToNation,
     selectedCountry,
     setSelectedCountry,
     selectedFeature,
@@ -431,6 +424,5 @@ export function useMapState({
     handleOpenWorldEditor,
     handleEscapePress,
     handleSearchResult,
-    handleNeighborClick,
   };
 }

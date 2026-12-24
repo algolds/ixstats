@@ -28,6 +28,8 @@ import { useMapContextArea, type MapContextHere } from "./MapContextMenu";
 import { toggleTerrain, useTerrainPrefs } from "./hooks/useTerrainPrefs";
 import { RELIEF_LAYER_ID } from "~/lib/maps/raster-tiles";
 import { overlaysByCategory } from "~/lib/maps/overlay-registry";
+import { territoryCountryId } from "~/lib/maps/country-card-state";
+import { withTerritory } from "~/lib/maps/territory-overlays";
 import { AnalyticsLegend } from "./AnalyticsLegend";
 import type { MeasureToolRef } from "./MeasureTool";
 import { MapKeyboardControls } from "./MapKeyboardControls";
@@ -204,6 +206,7 @@ export function MapContainer({
   const state = useMapState({
     realm,
     userCountryId,
+    showPopup,
     onCountrySelect,
     mapRef,
     getMapLayers,
@@ -296,6 +299,7 @@ export function MapContainer({
     mapEngineReady: state.mapEngineReady,
     setMapLoadTimeout: state.setMapLoadTimeout,
     mapRef,
+    flyToNation: state.flyToNation,
     setSelectedCountry: state.setSelectedCountry,
     onCountrySelect,
     selectedCountry,
@@ -425,7 +429,7 @@ export function MapContainer({
       ?.data?.features.find((f) => f.properties?._countryId === userCountryId)?.properties;
     if (own) {
       pin.deactivatePinTool();
-      state.handleNeighborClick({
+      state.selectNation({
         featureId: String(own._id),
         displayName: String(own._displayName ?? ""),
         countryId: userCountryId,
@@ -484,9 +488,12 @@ export function MapContainer({
   const tourIdle = tour.tourState === "idle";
   const mapReady = !isPreloading && state.mapEngineReady;
   const anyEditing = isEditing || state.isWorldEditing;
-  const effectiveOverlayVisibility = maskAnalyticsOverlays(
-    state.overlayVisibility,
-    state.isWorldEditing
+  // The State page shows its nation's provinces and cities, also while a city or route panel covers the card.
+  // An editor gets the viewer's own layers back.
+  const territoryId = anyEditing ? null : territoryCountryId(state.card.view);
+  const effectiveOverlayVisibility = withTerritory(
+    maskAnalyticsOverlays(state.overlayVisibility, state.isWorldEditing),
+    territoryId !== null
   );
 
   return (
@@ -523,6 +530,7 @@ export function MapContainer({
           capitals={capitalsGeoJson}
           overlayFeatures={overlayFeatures}
           overlayVisibility={effectiveOverlayVisibility}
+          territoryFocusId={territoryId}
           onCountryClick={
             tourIdle && !disableCountrySelect && !isEditing
               ? (country: SelectedCountry | null) => {
@@ -588,6 +596,7 @@ export function MapContainer({
         tourIdle={tourIdle}
         visibleLayers={effectiveVisibleLayers}
         onToggleLayer={effectiveToggleLayer}
+        overlayVisibility={effectiveOverlayVisibility}
         hasCountry={!!userCountryId}
         isAdmin={isAdmin}
         canEditRealmMap={!!realmDisplay?.canEdit}
