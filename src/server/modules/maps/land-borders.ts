@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 
-/** A shorter shared edge is a corner touch or a tracing sliver, not a land border. */
+/** A shorter total is dropped as tracing noise. It does not catch every corner touch: one can measure about 2 km. */
 const MIN_BORDER_KM = 1;
 
 export interface LandBorder {
@@ -32,21 +32,32 @@ export function unwrappedGeom(alias: string): string {
 END`;
 }
 
+/** Polygons only, so ST_Boundary and the overlays accept an invalid outline once repaired. */
+const repaired = (geom: string) => `ST_CollectionExtract(ST_MakeValid(${geom}), 3)`;
+
 /**
- * $1 = map_layers.id: the other political features of the same world within 0.01° of it, each with the length of its
- * own boundary inside that buffer. Outlines traced one by one overlap or gap by slivers, so an exact shared edge
- * cannot be measured. The `&&` test lets the GiST index on `geom_postgis` prune the world's features first.
+ * $1 = the nation's map_layers ids (text[]): the other political features of the same world within 0.01° of any of
+ * them, each with the length of its own boundary inside the regions' joined buffer. Outlines traced one by one overlap
+ * or gap by slivers, so an exact shared edge cannot be measured. One expanded box per region keeps the `&&` test
+ * selective, so the GiST index on `geom_postgis` prunes the world's features first.
  */
 export const LAND_BORDERS_SQL = `
   WITH s AS MATERIALIZED (
-    SELECT ml.id, ml."worldId" w, ml.geom_postgis raw, (${unwrappedGeom("ml")}) g FROM map_layers ml WHERE ml.id = $1
+    SELECT ml.id, ml."worldId" w, ml.geom_postgis raw, ${repaired(`(${unwrappedGeom("ml")})`)} g
+      FROM map_layers ml WHERE ml.id = ANY($1::text[])
   ),
-  b AS MATERIALIZED (SELECT id, w, ST_Expand(raw, 0.01) box, ST_Buffer(g, 0.01) buf FROM s),
+  b AS MATERIALIZED (SELECT w, ST_Expand(raw, 0.01) box, ST_Buffer(g, 0.01) buf FROM s),
+  f AS MATERIALIZED (SELECT ST_Union(buf) buf FROM b),
+  cand AS MATERIALIZED (
+    SELECT DISTINCT ml.id
+      FROM b
+      JOIN map_layers ml ON ml."worldId" IS NOT DISTINCT FROM b.w AND ml.geom_postgis && b.box
+     WHERE ml."layerType" = 'political' AND ml."isActive" AND ml.id <> ALL($1::text[])
+  ),
   o AS MATERIALIZED (
-    SELECT ml."featureId", ml."displayName", ml."countryId", ml.centroid, (${unwrappedGeom("ml")}) g
-      FROM map_layers ml
-      JOIN b ON ml."worldId" IS NOT DISTINCT FROM b.w AND ml.id <> b.id AND ml.geom_postgis && b.box
-     WHERE ml."layerType" = 'political' AND ml."isActive"
+    SELECT ml."featureId", ml."displayName", ml."countryId", ml.centroid,
+           ${repaired(`(${unwrappedGeom("ml")})`)} g
+      FROM cand JOIN map_layers ml ON ml.id = cand.id
   )
   SELECT o."featureId", o."displayName", o."countryId", c.slug, c.flag,
          CASE WHEN jsonb_typeof(o.centroid::jsonb) = 'array'
@@ -55,9 +66,21 @@ export const LAND_BORDERS_SQL = `
          CASE WHEN jsonb_typeof(o.centroid::jsonb) = 'array'
               THEN (o.centroid::jsonb ->> 1)::float
               ELSE (o.centroid::jsonb -> 'coordinates' ->> 1)::float END AS "centroidLat",
-         ST_Length(ST_Intersection(ST_Boundary(ST_MakeValid(o.g)), b.buf)::geography) / 1000 AS "lengthKm"
-    FROM b JOIN o ON ST_Intersects(o.g, b.buf)
+         ST_Length(ST_Intersection(ST_Boundary(o.g), f.buf)::geography) / 1000 AS "lengthKm"
+    FROM f JOIN o ON ST_Intersects(o.g, f.buf)
     LEFT JOIN "Country" c ON c.id = o."countryId"`;
+
+/** One entry per neighbouring nation, placed at its region with the longest border. Unrecorded territory stays apart. */
+function mergeByNation(regions: LandBorder[]): LandBorder[] {
+  const merged = new Map<string, LandBorder>();
+  for (const region of [...regions].sort((a, b) => b.lengthKm - a.lengthKm)) {
+    const key = region.countryId ?? `feature:${region.featureId}`;
+    const kept = merged.get(key);
+    if (kept) kept.lengthKm += region.lengthKm;
+    else merged.set(key, { ...region });
+  }
+  return [...merged.values()];
+}
 
 /** The nation's land borders, longest first; empty when it is not on its realm's map. A failing query rejects. */
 export async function loadLandBorders(db: PrismaClient, countryId: string): Promise<LandBorder[]> {
@@ -66,7 +89,7 @@ export async function loadLandBorders(db: PrismaClient, countryId: string): Prom
     where: { id: countryId },
     select: { realmId: true },
   });
-  const layer = await db.mapLayer.findFirst({
+  const regions = await db.mapLayer.findMany({
     where: {
       layerType: "political",
       countryId,
@@ -75,23 +98,26 @@ export async function loadLandBorders(db: PrismaClient, countryId: string): Prom
     },
     select: { id: true },
   });
-  if (!layer) return [];
+  if (regions.length === 0) return [];
 
   const rows = await db.$queryRawUnsafe<
     Array<Omit<LandBorder, "displayName"> & { displayName: string | null }>
-  >(LAND_BORDERS_SQL, layer.id);
+  >(
+    LAND_BORDERS_SQL,
+    regions.map((r) => r.id)
+  );
 
-  return rows
-    .map((r) => ({
-      featureId: r.featureId,
-      countryId: r.countryId,
-      displayName: r.displayName || featureIdToDisplayName(r.featureId),
-      slug: r.slug,
-      flag: normalizeFlagUrl(r.flag),
-      centroidLng: Number(r.centroidLng) || 0,
-      centroidLat: Number(r.centroidLat) || 0,
-      lengthKm: Number(r.lengthKm),
-    }))
+  const borders = rows.map((r) => ({
+    featureId: r.featureId,
+    countryId: r.countryId,
+    displayName: r.displayName || featureIdToDisplayName(r.featureId),
+    slug: r.slug,
+    flag: normalizeFlagUrl(r.flag),
+    centroidLng: Number(r.centroidLng) || 0,
+    centroidLat: Number(r.centroidLat) || 0,
+    lengthKm: Number(r.lengthKm),
+  }));
+  return mergeByNation(borders)
     .filter((r) => r.lengthKm >= MIN_BORDER_KM)
     .sort((a, b) => b.lengthKm - a.lengthKm);
 }

@@ -28,6 +28,7 @@ jest.mock("~/server/modules/maps/layer-loader", () => ({ loadLayerWithFallback: 
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 import { clearTrpcMemoryCache } from "~/lib/cache/trpc-cache";
 import { geoProfileProcedures } from "~/server/api/routers/geo/core/geo-profile";
+import { countryProcedures } from "~/server/api/routers/geo/core/country";
 import { overlayProcedures } from "~/server/api/routers/geo/core/overlays";
 import { adminOpsProcedures } from "~/server/api/routers/geo/core/admin-ops";
 import { borderHistoryProcedures } from "~/server/api/routers/geo/core/border-history";
@@ -111,9 +112,10 @@ describe("getCountryGeoProfile", () => {
         findUnique: jest.fn(async (): Promise<object | null> => null),
       },
       mapLayer: {
-        findFirst: jest.fn(async () => ({ id: "layer-c1" })),
-        findMany: jest.fn(async (_args: { where: { layerType: string; realmId: string } }) => [
+        // The border loader asks for the nation's political regions; zone estimates for a layer's features
+        findMany: jest.fn(async ({ where }: { where: { layerType: string; realmId: string } }) => [
           {
+            id: `layer-${where.layerType}`,
             featureId: "f1",
             geometry: {
               type: "Polygon",
@@ -146,6 +148,12 @@ describe("getCountryGeoProfile", () => {
   const sqlOf = (db: ReturnType<typeof fakeDb>) =>
     db.$queryRawUnsafe.mock.calls.map(([sql]) => sql);
 
+  /** The `where` of each layer read made to estimate zones (not the border loader's political one). */
+  const zoneReads = (db: ReturnType<typeof fakeDb>) =>
+    db.mapLayer.findMany.mock.calls
+      .map(([args]) => args.where)
+      .filter((where) => where.layerType !== "political");
+
   it("reads only the realm's own layers and neighbours, and names its zones through the realm's Köppen key", async () => {
     const db = fakeDb(country(EURTH, [0, 49, 1, 51]));
     const profile = await profileOf(db);
@@ -171,10 +179,9 @@ describe("getCountryGeoProfile", () => {
           !sql.includes(`ml."worldId" IS NOT DISTINCT FROM b.w`)
       )
     ).toEqual([]);
-    expect(db.mapLayer.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ realmId: EURTH }) })
-    );
-    expect(db.mapLayer.findMany).not.toHaveBeenCalled();
+    expect(db.mapLayer.findMany.mock.calls.map(([args]) => args.where)).toEqual([
+      expect.objectContaining({ layerType: "political", realmId: EURTH }),
+    ]);
   });
 
   it("estimates the zones of a country crossing the antimeridian from its realm's layer boxes, clipping the rest in PostGIS", async () => {
@@ -183,7 +190,7 @@ describe("getCountryGeoProfile", () => {
     const profile = await profileOf(db);
 
     expect(sqlOf(db)).toHaveLength(4);
-    expect(db.mapLayer.findMany.mock.calls.map(([args]) => args.where)).toEqual([
+    expect(zoneReads(db)).toEqual([
       { layerType: "climate", isActive: true, realmId: DEFAULT_REALM_ID },
       { layerType: "altitudes", isActive: true, realmId: DEFAULT_REALM_ID },
     ]);
@@ -236,7 +243,7 @@ describe("getCountryGeoProfile", () => {
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
 
     await expect(profileOf(db)).rejects.toThrow("postgis down");
-    expect(db.mapLayer.findMany).not.toHaveBeenCalled();
+    expect(zoneReads(db)).toEqual([]);
 
     failing = false;
     expect((await profileOf(db)).hydro.riverCount).toBe(3);
@@ -245,6 +252,39 @@ describe("getCountryGeoProfile", () => {
       ([args]) => (args as { select?: { geometry?: boolean } }).select?.geometry
     );
     expect(profileLoads).toHaveLength(2);
+  });
+});
+
+describe("getNeighbors", () => {
+  const caller = createCallerFactory(createTRPCRouter(countryProcedures));
+  const halfEarth = { map: { radiusKm: 3185.5 } };
+  const neighborsOf = (query: () => Promise<object[]>) =>
+    caller(
+      anonymous({
+        // findMany: the realm guard's check of every country id in the input
+        country: {
+          findUnique: jest.fn(async () => ({ realmId: EURTH })),
+          findMany: jest.fn(async () => []),
+        },
+        realm: { findUnique: jest.fn(async () => ({ settings: halfEarth })) },
+        mapLayer: { findMany: jest.fn(async () => [{ id: "layer-c1" }]) },
+        $queryRawUnsafe: jest.fn(query),
+      })
+    ).getNeighbors({ countryId: "c1" });
+
+  it("scales lengths once to the realm's planet", async () => {
+    const borders = await neighborsOf(async () => [
+      { featureId: "f-n", countryId: "n1", displayName: "North", lengthKm: 100 },
+    ]);
+    expect(borders.map((b) => b.lengthKm)).toEqual([50]);
+  });
+
+  it("rejects when the border query fails", async () => {
+    await expect(
+      neighborsOf(async () => {
+        throw new Error("postgis down");
+      })
+    ).rejects.toThrow("postgis down");
   });
 });
 
