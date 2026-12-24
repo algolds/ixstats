@@ -73,8 +73,8 @@ function centreOf(
 
 /**
  * The nation a target names. A nation can have several map features, and some callers know only its id, while
- * the card tells nations apart by feature: the open nation is therefore returned as it is, filled in where it
- * lacked something, so choosing it again isn't a move to a new nation.
+ * the card tells nations apart by feature: the open nation therefore keeps its feature and place, and takes what
+ * the target knows better, so choosing it again isn't a move to a new nation.
  */
 function resolveNation(
   target: NationTarget,
@@ -86,7 +86,13 @@ function resolveNation(
   const isOpen =
     open?.featureId === featureId || (countryId !== null && open?.countryId === countryId);
   if (!open || !isOpen) return { featureId, displayName, countryId, fillColor, ...centre };
-  return { ...open, countryId: open.countryId ?? countryId, ...(isPlaced(open) ? {} : centre) };
+  return {
+    ...open,
+    displayName: displayName || open.displayName,
+    countryId: open.countryId ?? countryId,
+    fillColor: fillColor === DEFAULT_COUNTRY_FILL ? open.fillColor : fillColor,
+    ...(isPlaced(open) ? {} : centre),
+  };
 }
 
 /** Warm the query cache for a hovered country so its panel opens instantly. */
@@ -163,15 +169,16 @@ export function useMapState({
   const [labelsVisible, setLabelsVisible] = useState(true);
   const toggleLabels = () => setLabelsVisible((v) => !v);
 
-  // "Hide all" toggles several layers in one gesture, so each step builds on the last one's result
+  // "Hide all" toggles several layers before the next render, so each toggle starts from the last one's result
+  const latestOverlays = useRef(overlayVisibility);
   const toggleOverlay = (key: string) => {
-    if (territoryCountryId(card.view) === null) {
-      setOverlayVisibility((prev) => applyOverlayToggle(prev, key));
-      return;
-    }
-    setOverlayVisibility((prev) => toggleUnderTerritory(prev, key).vis);
-    if (toggleUnderTerritory(overlayVisibility, key).takesLayers)
-      dispatchCard({ type: "takeLayers" });
+    const { vis, takesLayers } =
+      territoryCountryId(card.view) === null
+        ? { vis: applyOverlayToggle(latestOverlays.current, key), takesLayers: false }
+        : toggleUnderTerritory(latestOverlays.current, key);
+    latestOverlays.current = vis;
+    setOverlayVisibility(vis);
+    if (takesLayers) dispatchCard({ type: "takeLayers" });
   };
 
   useEffect(() => {

@@ -112,8 +112,26 @@ describe("cardReducer", () => {
     expect(territoryCountryId(s.view)).toBeNull();
     s = run(s, back, openPage("state"));
     expect(territoryCountryId(s.view)).toBe("c-urc");
-    s = run(s, takeLayers, select(burgundie));
+    s = run(s, select(burgundie));
     expect(territoryCountryId(s.view)).toBe("c-bur");
+  });
+
+  it("leaves the viewer's layers alone on the next nation too, until State is opened again", () => {
+    const taken = run(EMPTY_CARD, select(urcea), openPage("state"), takeLayers);
+    for (const move of [select(burgundie), visit(burgundie)]) {
+      const moved = run(taken, move);
+      expect(at(moved)).toEqual(["Burgundie", "state", "borders"]);
+      expect(territoryCountryId(moved.view)).toBeNull();
+      expect(territoryCountryId(run(moved, openPage("state")).view)).toBe("c-bur");
+    }
+  });
+
+  it("picks an alliance without a step back, and drops it when the group changes", () => {
+    const open = run(EMPTY_CARD, select(urcea), openPage("relations"), setGroup("alliances"));
+    const picked = run(open, pickAlliance("a-1"));
+    expect(picked.view?.allianceId).toBe("a-1");
+    expect(picked.history).toBe(open.history);
+    expect(run(picked, setGroup("borders")).view?.allianceId).toBeNull();
   });
 
   it("closes, and ignores other actions with no card open", () => {

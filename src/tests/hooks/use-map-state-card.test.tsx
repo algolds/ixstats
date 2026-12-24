@@ -99,6 +99,27 @@ describe("useMapState with the country card", () => {
     expect(shown(result.current).cities).toBe(false);
   });
 
+  it("keeps Cities off when another nation is clicked with State still open", () => {
+    const { result } = setup();
+    openState(result);
+    act(() => result.current.toggleOverlay("cities"));
+    act(() => result.current.handleCountryClick(burgundie));
+    expect(at(result.current)).toEqual(["Burgundie", "state"]);
+    expect(shown(result.current).cities).toBe(false);
+  });
+
+  it("takes the colour and name a map click knows, and keeps them on a later address match", () => {
+    const { result } = setup();
+    const fromAddress = { ...urcea, displayName: "urcea", fillColor: "#e8e5da" };
+    act(() => result.current.setSelectedCountry(fromAddress));
+    act(() => result.current.dispatchCard({ type: "openPage", page: "economy" }));
+    act(() => result.current.handleCountryClick(urcea));
+    expect(result.current.selectedCountry).toEqual(urcea);
+    expect(result.current.card.history).toHaveLength(1);
+    act(() => result.current.setSelectedCountry({ ...urcea, fillColor: "#e8e5da" }));
+    expect(result.current.selectedCountry).toEqual(urcea);
+  });
+
   it("turns several layers off in one gesture on State", () => {
     const { result } = setup();
     openState(result);
@@ -283,7 +304,7 @@ describe("useMapState with the country card", () => {
       expect(result.current.selectedCountry).toMatchObject({
         featureId: burgundie.featureId,
         countryId: burgundie.countryId,
-        displayName: "Burgundie",
+        fillColor: burgundie.fillColor,
         centroidLng: 50,
         centroidLat: 35,
       });

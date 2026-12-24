@@ -17,7 +17,7 @@ export interface CardView {
   page: CardPage;
   group: RelationsGroup;
   allianceId: string | null;
-  /** False once the viewer changes a territory layer while the card is open. */
+  /** False once the viewer changes a territory layer, on every nation after it too, until State is opened again. */
   showsTerritory: boolean;
 }
 
@@ -76,7 +76,7 @@ function goTo(state: CardState, nation: CardNation, remember: boolean): CardStat
       page: view?.page ?? "front",
       group: view?.group ?? "borders",
       allianceId: null,
-      showsTerritory: true,
+      showsTerritory: view?.showsTerritory ?? true,
     },
     history: remember && view ? [...state.history, view] : [],
   };
