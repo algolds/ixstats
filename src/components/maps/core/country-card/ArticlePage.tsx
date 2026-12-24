@@ -99,20 +99,23 @@ export function ArticlePage({ nation: { countryId, displayName } }: CardPageProp
     >
       {article ? (
         <div className="space-y-5">
-          <div className="text-label space-y-3 text-[0.96875rem] leading-[1.65]">
-            {article.paragraphs.slice(0, PARAGRAPHS_SHOWN).map((paragraph) => (
-              <WikiHtmlContent
-                key={paragraph}
-                as="p"
-                redLinks="text"
-                html={sanitizeWikiContent(paragraph)}
-              />
-            ))}
-          </div>
+          {/* A stub has an article but no lead */}
+          {article.paragraphs.length > 0 && (
+            <div className="text-label space-y-3 text-[0.96875rem] leading-[1.65]">
+              {article.paragraphs.slice(0, PARAGRAPHS_SHOWN).map((paragraph) => (
+                <WikiHtmlContent
+                  key={paragraph}
+                  as="p"
+                  redLinks="text"
+                  html={sanitizeWikiContent(paragraph)}
+                />
+              ))}
+            </div>
+          )}
           <WikiLinkButton url={article.wikiUrl} size="lg" className="no-wiki-tooltip w-full">
             Read the article
           </WikiLinkButton>
-          {(pictures.isPending || pictures.isError || pictures.data) && (
+          {(pictures.isPending || pictures.isError || (pictures.data?.length ?? 0) > 0) && (
             <CardSection title="Pictures">
               <PageState
                 loading={pictures.isPending}

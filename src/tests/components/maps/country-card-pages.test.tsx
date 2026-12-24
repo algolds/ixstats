@@ -185,6 +185,26 @@ describe("Article", () => {
     expect(screen.getByRole("dialog", { name: "Old Town.jpg" })).toBeInTheDocument();
   });
 
+  it("shows the rest of an article that has no lead", () => {
+    mockAnswers.intro = { paragraphs: [], wikiUrl: "/wiki/Urcea" };
+    open("article");
+
+    expect(screen.queryByText(/No wiki article/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read the article" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Old Town.jpg" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /History/ })).toBeInTheDocument();
+  });
+
+  it("has no Pictures or Sections part for an article with neither", () => {
+    Object.assign(mockAnswers, { sections: [], images: [] });
+    open("article");
+
+    expect(screen.getByRole("link", { name: "Read the article" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Pictures" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sections" })).not.toBeInTheDocument();
+    expect(screen.getByRole("complementary")).toHaveTextContent(/Read the article$/);
+  });
+
   it("says when there is no article", () => {
     Object.assign(mockAnswers, { intro: null, sections: null, images: null });
     open("article");
@@ -231,10 +251,12 @@ describe("Economy", () => {
     open("economy");
 
     expect(fact("GDP")).toHaveTextContent("$21.5T");
-    expect(fact("GDP per person")).toHaveTextContent("$63.0K");
+    const [figure, rank] = screen.getAllByText("GDP per person", { selector: "dt" });
+    expect(figure!.nextElementSibling).toHaveTextContent("$63.0K");
+    expect(rank!.nextElementSibling).toHaveTextContent("#3 of 180");
     expect(fact("Growth")).toHaveTextContent("+2.4%");
     expect(fact("Economic tier")).toHaveTextContent("Not set");
-    expect(fact("GDP per capita")).toHaveTextContent("#3 of 180");
+    expect(screen.queryByText(/per capita/i)).not.toBeInTheDocument();
     expect(fact("Debt to GDP")).toHaveTextContent("#40 of 121");
   });
 
@@ -262,7 +284,7 @@ describe("Economy", () => {
 });
 
 describe("Land", () => {
-  it("shows the modifiers the game applies", () => {
+  it("shows the stored modifiers", () => {
     open("land");
 
     expect(fact("GDP")).toHaveTextContent("×1.00");
@@ -270,7 +292,7 @@ describe("Land", () => {
     expect(fact("Infrastructure cost")).toHaveTextContent("×1.06");
   });
 
-  it("says Not set when the game has stored no modifiers", () => {
+  it("says Not set when no modifiers are stored", () => {
     mockAnswers.profile = { ...PROFILE, applied: null };
     open("land");
 

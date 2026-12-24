@@ -8,12 +8,13 @@
 import type { PrismaClient } from "@prisma/client";
 import {
   getArticleIntro,
-  getPageSections,
   getPageImages as wikiBridgePageImages,
 } from "~/lib/wiki-os/adapters/mediawiki/bridge";
 import { getBatchWikitext } from "~/lib/wiki-os/adapters/mediawiki/bridge/batch-reader";
 import { getArticleWikitextShadow } from "~/lib/wiki-os/adapters/mediawiki/article-store";
 import { parseRedirect } from "~/lib/wiki-os/core/redirect";
+import { cleanWikiMarkup } from "~/lib/wiki-os/transformers/wikitext-parser";
+import { matchHeading } from "~/lib/wiki-os/wikitext/line-patterns";
 import { parseWikiSource, wikiReaderPath, type WikiSource } from "~/lib/wiki-os/config";
 
 /** Common icon/template image filenames to exclude from media galleries. */
@@ -202,66 +203,6 @@ export async function fetchWikiIntro(
   };
 }
 
-interface WikiSectionEntry {
-  level: number;
-  line: string;
-  number: string;
-  anchor: string;
-}
-
-/** Table-of-contents sections of a country's wiki page, and the page they came from. */
-async function findWikiSections(
-  name: string,
-  page: WikiPageRef | undefined
-): Promise<{ value: WikiSectionEntry[]; page: WikiPageRef } | null> {
-  return firstFound(pageCandidates(name, page), "sections", async ({ title, wiki }) => {
-    const sections = await getPageSections(title, wiki);
-    if (!sections || sections.length === 0) return null;
-    return sections.map((s, i) => ({
-      level: s.level,
-      line: s.title,
-      number: String(i + 1),
-      anchor: s.title.replace(/\s+/g, "_"),
-    }));
-  });
-}
-
-/** Fetch table-of-contents sections from a country's wiki page. */
-export async function fetchWikiSections(
-  name: string,
-  page: WikiPageRef | undefined
-): Promise<WikiSectionEntry[] | null> {
-  return (await findWikiSections(name, page))?.value ?? null;
-}
-
-/**
- * Fetch images from a country's wiki page with thumbnail URLs: a page's images are looked up on the wiki the page
- * belongs to, as its intro and sections are.
- */
-export async function fetchWikiPageImages(
-  name: string,
-  page: WikiPageRef | undefined
-): Promise<Array<{
-  title: string;
-  url: string;
-  thumbUrl: string;
-  width: number;
-  height: number;
-}> | null> {
-  const found = await firstFound(
-    pageCandidates(name, page),
-    "page images",
-    async ({ title, wiki }) => {
-      const images = await wikiBridgePageImages(title, {
-        excludePatterns: EXCLUDED_IMAGE_PATTERNS,
-        wiki,
-      });
-      return images && images.length > 0 ? images : null;
-    }
-  );
-  return found?.value ?? null;
-}
-
 /** A page's wikitext and the title it was read under, following one redirect to the page it names. */
 async function readArticle(
   title: string,
@@ -272,6 +213,110 @@ async function readArticle(
   if (!target) return article ? { title, wikitext: article.wikitext } : null;
   const resolved = await getArticleWikitextShadow(target.title, wiki);
   return resolved ? { title: target.title, wikitext: resolved.wikitext } : null;
+}
+
+interface FoundArticle extends WikiPageRef {
+  wikitext: string;
+}
+
+/**
+ * A country's article, which its lead, sections and pictures all come from: once a wiki has the article, no other
+ * wiki is asked. Null means there is none; rejects when a wiki could not answer and no other has it (`firstFound`).
+ */
+async function findArticle(
+  name: string,
+  page: WikiPageRef | undefined
+): Promise<FoundArticle | null> {
+  const found = await firstFound(pageCandidates(name, page), "article", ({ title, wiki }) =>
+    readArticle(title, wiki)
+  );
+  return found && { ...found.value, wiki: found.page.wiki };
+}
+
+interface WikiSectionEntry {
+  level: number;
+  line: string;
+  number: string;
+  anchor: string;
+}
+
+/** The article's sections in order, each with its own text (up to the next heading of any level). */
+function articleSections(wikitext: string): Array<{ entry: WikiSectionEntry; body: string }> {
+  const sections: Array<{ entry: WikiSectionEntry; lines: string[] }> = [];
+  for (const line of wikitext.split("\n")) {
+    const heading = matchHeading(line, 2, true);
+    if (!heading) {
+      sections.at(-1)?.lines.push(line);
+      continue;
+    }
+    const entry = {
+      level: heading.level,
+      line: heading.title,
+      number: String(sections.length + 1),
+      anchor: heading.title.replace(/\s+/g, "_"),
+    };
+    sections.push({ entry, lines: [] });
+  }
+  return sections.map(({ entry, lines }) => ({ entry, body: lines.join("\n") }));
+}
+
+/** The table of contents of a country's article: empty when it has no headings, null when there is no article. */
+export async function fetchWikiSections(
+  name: string,
+  page: WikiPageRef | undefined
+): Promise<WikiSectionEntry[] | null> {
+  const article = await findArticle(name, page);
+  return article && articleSections(article.wikitext).map(({ entry }) => entry);
+}
+
+/** How many of an article's level-2 sections get a preview. */
+const PREVIEWED_SECTIONS = 10;
+
+/** A note above a section's text that points to another article: `cleanWikiMarkup` would keep it. */
+const ARTICLE_NOTES = /\{\{\s*(?:main|main article|see also|further)\s*\|[^{}]*\}\}/gi;
+
+/** A section's opening text as plain text of up to 200 characters, or undefined when it says next to nothing. */
+function sectionPreview(body: string): string | undefined {
+  const text = cleanWikiMarkup(body.replace(ARTICLE_NOTES, ""), 200);
+  return text.length > 20 ? text : undefined;
+}
+
+/** `fetchWikiSections`, with previews of the first level-2 sections. */
+export async function fetchWikiSectionPreviews(
+  name: string,
+  page: WikiPageRef | undefined
+): Promise<Array<WikiSectionEntry & { preview?: string }> | null> {
+  const article = await findArticle(name, page);
+  if (!article) return null;
+  const sections = articleSections(article.wikitext);
+  const previewed = new Set(
+    sections.filter(({ entry }) => entry.level === 2).slice(0, PREVIEWED_SECTIONS)
+  );
+  return sections.map((section) => ({
+    ...section.entry,
+    preview: previewed.has(section) ? sectionPreview(section.body) : undefined,
+  }));
+}
+
+/** The pictures of a country's article with thumbnail URLs: empty when it has none, null when there is no article. */
+export async function fetchWikiPageImages(
+  name: string,
+  page: WikiPageRef | undefined
+): Promise<Array<{
+  title: string;
+  url: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+}> | null> {
+  // A country's own page is on one wiki, so only a name has to be placed first
+  const from = page ?? (await findArticle(name, undefined));
+  if (!from) return null;
+  const images = await wikiBridgePageImages(from.title, {
+    excludePatterns: EXCLUDED_IMAGE_PATTERNS,
+    wiki: from.wiki,
+  });
+  return images ?? [];
 }
 
 /** The lead's paragraphs as HTML; its wiki links open `wiki`'s pages in the reader. */
@@ -312,27 +357,20 @@ function richIntroParagraphs(wikitext: string, wiki: WikiSource): string[] {
 }
 
 /**
- * Fetch raw wikitext intro, clean it, and convert wiki markup to HTML paragraphs. A country's own page is
- * read on its own wiki; without one, its name is looked up on IxWiki and then on iiwiki. Rejects when a wiki
- * could not answer and none has the page (see `firstFound`).
+ * The lead of a country's article as HTML paragraphs, with the article's address. An article without a lead (a
+ * stub, or only an infobox before the first heading) has no paragraphs; null means there is no article.
  */
 export async function fetchWikiRichIntro(
   name: string,
   page: WikiPageRef | undefined
 ): Promise<{ paragraphs: string[]; wikiUrl: string } | null> {
-  const found = await firstFound(
-    pageCandidates(name, page),
-    "rich intro",
-    async ({ title, wiki }) => {
-      const article = await readArticle(title, wiki);
-      if (!article) return null;
-      const paragraphs = richIntroParagraphs(article.wikitext, wiki);
-      return paragraphs.length > 0
-        ? { paragraphs, wikiUrl: wikiReaderPath(article.title, wiki) }
-        : null;
-    }
-  );
-  return found?.value ?? null;
+  const article = await findArticle(name, page);
+  if (!article) return null;
+  const { title, wiki, wikitext } = article;
+  return {
+    paragraphs: richIntroParagraphs(wikitext, wiki),
+    wikiUrl: wikiReaderPath(title, wiki),
+  };
 }
 
 /**
@@ -399,67 +437,4 @@ export async function fetchBulkWikiRichIntros(
   );
 
   return results;
-}
-
-/** A level-2 section's opening text as a plain-text preview of up to 200 characters, or undefined. */
-function sectionPreview(
-  wikitext: string,
-  headings: Array<{ title: string; start: number }>,
-  line: string
-): string | undefined {
-  const hIdx = headings.findIndex((h) => h.title === line);
-  if (hIdx < 0) return undefined;
-
-  const start = headings[hIdx]!.start;
-  const end = hIdx + 1 < headings.length ? headings[hIdx + 1]!.start - 10 : start + 1000;
-  const cleaned = wikitext
-    .substring(start, Math.min(end, start + 1000))
-    .replace(/\{\{[^}]*\}\}/g, "")
-    // Galleries, then a picture and its caption, whose own links nest one deep; the cut may have taken the end
-    .replace(/<gallery[\s\S]*?(?:<\/gallery>|$)/gi, "")
-    .replace(/\[\[(?:File|Image):(?:[^[\]]|\[\[[^\]]*\]\])*(?:\]\]|$)/gi, "")
-    .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1")
-    .replace(/<ref[^>]*>.*?<\/ref>/gi, "")
-    .replace(/<ref[^>]*\/>/gi, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/^==+[^=]+=+\s*/gm, "")
-    .replace(/\n+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (cleaned.length <= 20) return undefined;
-  return cleaned.slice(0, 200) + (cleaned.length > 200 ? "..." : "");
-}
-
-/**
- * Fetch wiki sections with plain-text previews for level-2 headers, from the page the sections came from.
- */
-export async function fetchWikiSectionPreviews(
-  name: string,
-  page: WikiPageRef | undefined
-): Promise<Array<WikiSectionEntry & { preview?: string }> | null> {
-  const found = await findWikiSections(name, page);
-  if (!found) return null;
-  const results = found.value.map((s) => ({ ...s, preview: undefined as string | undefined }));
-
-  try {
-    const article = await getArticleWikitextShadow(found.page.title, found.page.wiki);
-    if (!article) return results;
-
-    const wikitext = article.wikitext;
-    const headingPattern = /^(={2,6})\s*(.+?)\s*\1$/gm;
-    const headings: Array<{ title: string; start: number }> = [];
-    let m;
-    while ((m = headingPattern.exec(wikitext)) !== null) {
-      headings.push({ title: m[2]!.trim(), start: m.index + m[0].length });
-    }
-
-    const level2 = results.filter((s) => s.level === 2).slice(0, 10);
-    for (const section of level2) {
-      section.preview = sectionPreview(wikitext, headings, section.line);
-    }
-    return results;
-  } catch (err) {
-    console.error(`[Wiki] Error fetching section previews for ${name}:`, err);
-    return results;
-  }
 }

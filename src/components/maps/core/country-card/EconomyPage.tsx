@@ -15,9 +15,11 @@ const money = (amount: number | null) => (amount === null ? null : formatCurrenc
 const growth = (rate: number | null) =>
   rate === null ? null : `${rate > 0 ? "+" : ""}${formatPercent(rate * 100)}`;
 
-/** "GDP per Capita" to "GDP per capita". */
+/** "GDP Growth" to "GDP growth", and GDP per capita by the name the figures above give it. */
 const rankingLabel = (category: string) =>
-  category.replace(/ [A-Z][a-z]+/g, (word) => word.toLowerCase());
+  category === "GDP per Capita"
+    ? "GDP per person"
+    : category.replace(/ [A-Z][a-z]+/g, (word) => word.toLowerCase());
 
 const economyRows = (facts: RouterOutputs["countries"]["getMapSummary"]) => [
   { label: "GDP", value: money(facts.totalGdp) },
