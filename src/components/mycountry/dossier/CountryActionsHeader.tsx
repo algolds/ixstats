@@ -137,6 +137,12 @@ function RealmIcon({
   return <RealmsLogomark aria-hidden className="size-3.5 shrink-0" />;
 }
 
+export interface PosterFlagSource {
+  /** Null while loading, and for a nation with none. */
+  url: string | null;
+  loading: boolean;
+}
+
 const POSTER_BOX = {
   sheet: "-mx-6 px-6 pt-36 pb-4 md:-mt-6",
   halo: "rounded-row px-4 pt-20 pb-3",
@@ -161,6 +167,7 @@ export function PosterHeader({
   onNavigate,
   size = "sheet",
   region,
+  flag,
   titleBadge,
   corner,
   children,
@@ -178,6 +185,8 @@ export function PosterHeader({
   size?: keyof typeof POSTER_BOX;
   /** Where the nation lies, after its realm and leader. */
   region?: string | null;
+  /** The `card` size's flag, looked up by its caller; the other sizes find their own. */
+  flag?: PosterFlagSource;
   /** Badge rendered inline beside the country name (Halo shows MyCountry Premium). */
   titleBadge?: React.ReactNode;
   /** Controls pinned to the poster's top corner (Halo's Edit and Share; the sheet keeps its own corner). */
@@ -224,17 +233,13 @@ export function PosterHeader({
     // In a sheet it bleeds to the edges (the side sheet pads its top, the bottom sheet's grabber sits above). Clip, not
     // hidden: the blurred flag overhangs, and a hidden box still scrolls when focus brings a button into view.
     <div className={cn("relative shrink-0 space-y-4 overflow-clip", POSTER_BOX[size])}>
-      <PosterBackdrop name={name} flagUrl={country?.flagUrl} loading={isPending} inCard={inCard} />
+      <PosterBackdrop
+        name={name}
+        flag={flag ?? { url: country?.flagUrl ?? null, loading: isPending }}
+        inCard={inCard}
+      />
       {corner && (
-        <div
-          className={cn(
-            "z-raised absolute top-3 right-3 flex items-center gap-1.5",
-            // Room for two 44px touch targets
-            inCard && "pointer-coarse:gap-4"
-          )}
-        >
-          {corner}
-        </div>
+        <div className="z-raised absolute top-3 right-3 flex items-center gap-1.5">{corner}</div>
       )}
       {inSheet ? (
         <SheetHeader data-content="entity" className="relative gap-1.5 text-left">
@@ -270,18 +275,20 @@ export function PosterHeader({
 /** The flag behind the poster. The card's holds its place while loading, and is left out for a nation with none. */
 function PosterBackdrop({
   name,
-  flagUrl,
-  loading,
+  flag,
   inCard,
 }: {
   name: string;
-  flagUrl: string | null | undefined;
-  loading: boolean;
+  flag: PosterFlagSource;
   inCard: boolean;
 }) {
+  const flagUrl = flag.url;
   if (inCard && !flagUrl) {
-    return loading ? (
-      <Skeleton className={cn("absolute inset-0 rounded-none", SHARP_FLAG_MASK)} />
+    return flag.loading ? (
+      <Skeleton
+        data-poster-backdrop
+        className={cn("absolute inset-0 rounded-none", SHARP_FLAG_MASK)}
+      />
     ) : null;
   }
   return (
@@ -302,6 +309,7 @@ function PosterBackdrop({
       />
       <div
         aria-hidden
+        data-poster-backdrop
         className={cn(
           "absolute inset-0",
           inCard
@@ -371,7 +379,7 @@ export function VitalityStrip({
     <>
       <StripFigure
         label="Standing"
-        title="Vitality breakdown"
+        title="Standing breakdown"
         loading={solid && ringsPending}
         onClick={() => onOpen("vitality")}
       >

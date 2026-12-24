@@ -20,6 +20,7 @@ import { stripHtml } from "~/lib/utils/sanitize-html";
 import { formatCurrency } from "~/lib/utils/format-utils";
 import { formatArea } from "../utils/measure-helpers";
 import { CARD_PAGES } from "./pages";
+import { useCardFlag } from "./useCardFlag";
 
 type RowPage = Exclude<CardPage, "front">;
 /** A row's line under its title: `undefined` while it loads, null when there is nothing to say. */
@@ -35,12 +36,6 @@ const ON_FLAG = "bg-surface-elevated/85 hover:bg-surface-elevated rounded-full";
 
 const knownPlace = (place: string | null | undefined) =>
   place && place.toLowerCase() !== "unknown" ? place : null;
-
-function firstSentence(html: string | undefined): string | null {
-  if (!html) return null;
-  const [first] = new Intl.Segmenter("en", { granularity: "sentence" }).segment(stripHtml(html));
-  return first?.segment.trim() ?? null;
-}
 
 function relationsSummary(sovereign: { name: string } | null, domains: number): string | null {
   if (sovereign) return `Under ${sovereign.name}`;
@@ -63,7 +58,7 @@ function useSummaries(nation: { countryId: string; displayName: string }) {
   const fact = (text: string | false | 0 | null | undefined): Summary =>
     summary.isPending ? undefined : text || null;
   const rows: Record<RowPage, Summary> = {
-    article: intro.isPending ? undefined : firstSentence(intro.data?.paragraphs[0]),
+    article: intro.isPending ? undefined : stripHtml(intro.data?.paragraphs[0] ?? "") || null,
     economy: fact(facts?.gdpPerCapita && `${formatCurrency(facts.gdpPerCapita)} per person`),
     state: fact(facts?.governmentType && sentenceCase(facts.governmentType)),
     relations: sovereignty.isPending
@@ -144,11 +139,40 @@ export function CardFront({
     { enabled: detail === "vitality", staleTime: 5 * 60_000 }
   );
   const { rows, unclaimed } = useSummaries({ countryId, displayName });
+  const flag = useCardFlag(countryId, displayName);
   const isOwn = profile?.countryId === countryId;
   const slugOrId = country?.slug ?? countryId;
 
   return (
-    <div className="relative min-h-0 overflow-y-auto overscroll-contain">
+    // The rows scroll under the poster; in a short window, or on the phone sheet, everything does but the buttons
+    <div className="flex flex-col overscroll-contain sm:min-h-0 sm:[@media(max-height:30rem)]:overflow-y-auto">
+      <div className="z-raised sticky top-0 h-0 shrink-0">
+        {onBack && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onBack}
+            aria-label="Back"
+            className={`${ON_FLAG} text-label-secondary absolute top-3 left-3 size-7 px-0`}
+          >
+            <NavArrowLeft aria-hidden />
+          </Button>
+        )}
+        {/* The wider gap leaves room for two 44px touch targets */}
+        <div className="absolute top-3 right-3 flex items-center gap-1.5 pointer-coarse:gap-4">
+          <ShareCountryButton name={displayName} slugOrId={slugOrId} className={ON_FLAG} />
+          {/* The phone sheet has its own Close */}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            aria-label="Close details"
+            className={`${ON_FLAG} text-label-secondary size-7 px-0 max-sm:hidden`}
+          >
+            <Xmark aria-hidden />
+          </Button>
+        </div>
+      </div>
       <PosterHeader
         size="card"
         countryId={countryId}
@@ -156,38 +180,13 @@ export function CardFront({
         isOwnCountry={isOwn}
         enabled
         region={knownPlace(country?.region) ?? knownPlace(country?.continent)}
-        titleBadge={unclaimed && <Badge>Unclaimed</Badge>}
-        corner={
-          <>
-            <ShareCountryButton name={displayName} slugOrId={slugOrId} className={ON_FLAG} />
-            {/* The phone sheet has its own Close */}
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={onClose}
-              aria-label="Close details"
-              className={`${ON_FLAG} text-label-secondary size-7 px-0 max-sm:hidden`}
-            >
-              <Xmark aria-hidden />
-            </Button>
-          </>
-        }
+        flag={flag}
+        titleBadge={unclaimed && <Badge className="text-label">Unclaimed</Badge>}
       >
         <VitalityStrip countryId={countryId} enabled surface="solid" onOpen={setDetail} />
       </PosterHeader>
-      {onBack && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onBack}
-          aria-label="Back"
-          className={`${ON_FLAG} text-label-secondary absolute top-3 left-3 size-7 px-0`}
-        >
-          <NavArrowLeft aria-hidden />
-        </Button>
-      )}
 
-      <div className="space-y-3 px-4 pb-4">
+      <div className="space-y-3 px-4 pb-4 sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain sm:[@media(max-height:30rem)]:shrink-0 sm:[@media(max-height:30rem)]:overflow-visible">
         <PageRows summaries={rows} onOpen={(page) => dispatch({ type: "openPage", page })} />
         <div className="grid grid-cols-2 gap-2">
           <Button asChild size="lg">

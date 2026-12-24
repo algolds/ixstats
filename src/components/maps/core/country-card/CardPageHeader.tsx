@@ -1,17 +1,17 @@
 "use client";
 
 import { NavArrowLeft, Xmark } from "iconoir-react";
-import { api } from "~/trpc/react";
 import { UnifiedCountryFlag } from "~/components/shared/flags/UnifiedCountryFlag";
 import { Button } from "~/components/ui/button";
+import { useCardFlag } from "./useCardFlag";
 
 function HeaderFlag({ id, name }: { id: string; name: string }) {
-  const { data } = api.countries.getByIdBasic.useQuery({ id });
-  if (!data?.flagUrl) return null;
+  const { url } = useCardFlag(id, name);
+  if (!url) return null;
   return (
     <UnifiedCountryFlag
       countryName={name}
-      flagUrl={data.flagUrl}
+      flagUrl={url}
       size="sm"
       showPlaceholder={false}
       showTooltip={false}
@@ -19,7 +19,10 @@ function HeaderFlag({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** The card's plain header: Back, the nation's flag, a title and Close. */
+/**
+ * The card's plain header: Back, the nation's flag, a title and Close. On the phone sheet it sticks 1px high, so no line
+ * of the page shows above it.
+ */
 export function CardPageHeader({
   title,
   country,
@@ -33,7 +36,7 @@ export function CardPageHeader({
   onClose: () => void;
 }) {
   return (
-    <header className="border-separator flex min-h-14 shrink-0 items-center gap-2 border-b px-4 py-2">
+    <header className="border-separator max-sm:bg-surface max-sm:z-raised flex min-h-14 shrink-0 items-center gap-2 border-b px-4 py-2 max-sm:sticky max-sm:-top-px">
       {onBack && (
         <Button
           type="button"

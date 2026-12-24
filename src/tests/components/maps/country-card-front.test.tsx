@@ -4,6 +4,7 @@ import { useReducer, type Dispatch } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Page as PageIcon } from "iconoir-react";
 import { CountryCard } from "~/components/maps/core/country-card/CountryCard";
+import { MapRealmProvider } from "~/components/maps/core/MapRealmContext";
 import { PageState } from "~/components/maps/core/country-card/PageState";
 import { CARD_PAGES } from "~/components/maps/core/country-card/pages";
 import {
@@ -71,8 +72,15 @@ jest.mock("~/trpc/react", () => {
 jest.mock("~/context/auth-context", () => ({ useUser: () => ({ user: { id: "u1" } }) }));
 jest.mock("~/hooks/useNotify", () => ({ useNotify: () => ({}) }));
 jest.mock("~/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
+/** What looking a flag up by name finds. */
+const NO_FLAG = { flagUrl: "/images/flags/placeholder.svg", isLoading: false, isPlaceholder: true };
+let mockLookup = NO_FLAG;
+const mockUseFlag = jest.fn();
 jest.mock("~/hooks/useUnifiedFlags", () => ({
-  useFlag: () => ({ flagUrl: null, isLoading: false }),
+  useFlag: (name?: string, realm?: string) => {
+    if (name) mockUseFlag(name, realm);
+    return name ? mockLookup : { flagUrl: null, isLoading: false, isPlaceholder: true };
+  },
 }));
 jest.mock("~/components/shared/country-actions/CountryActionsProvider", () => ({
   useOpenCountryActions: () => mockOpenCountryActions,
@@ -103,7 +111,7 @@ function Harness({ open }: { open: CardNation }) {
   );
   dispatch = send;
   return (
-    <>
+    <MapRealmProvider value="eurth">
       <button type="button">Map</button>
       <CountryCard
         card={card}
@@ -113,7 +121,7 @@ function Harness({ open }: { open: CardNation }) {
         onClose={() => send({ type: "close" })}
         onEditMap={onEditMap}
       />
-    </>
+    </MapRealmProvider>
   );
 }
 const open = (which: CardNation) => render(<Harness open={which} />);
@@ -121,6 +129,7 @@ const heading = (name: string) => screen.getByRole("heading", { level: 2, name }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLookup = NO_FLAG;
   mockData = {
     country: COUNTRY,
     summary: SUMMARY,
@@ -162,6 +171,7 @@ describe("the front page", () => {
     expect(screen.getByRole("button", { name: /^Standing/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Population/ })).toHaveTextContent("341M");
     expect(screen.getByRole("button", { name: /^GDP/ })).toHaveTextContent("$21.5T");
+    expect(screen.getByTitle("Standing breakdown")).toBeInTheDocument();
     expect(screen.queryByText("Vitality")).not.toBeInTheDocument();
     expect(screen.queryByText("Unclaimed")).not.toBeInTheDocument();
   });
@@ -184,11 +194,21 @@ describe("the front page", () => {
   it("summarises each page", () => {
     open(URCEA);
 
-    expect(screen.getByText("Urcea is a country in Levantia.")).toBeInTheDocument();
+    expect(screen.getByText("Urcea is a country in Levantia. It is large.")).toBeInTheDocument();
     expect(screen.getByText("$63.0K per person")).toBeInTheDocument();
     expect(screen.getByText("Federal republic")).toBeInTheDocument();
     expect(screen.getByText("2 domains")).toBeInTheDocument();
     expect(screen.getByText(/^1,200 km²/)).toBeInTheDocument();
+  });
+
+  it("doesn't cut the article's lead at an abbreviation", () => {
+    mockData.intro = {
+      ...INTRO,
+      paragraphs: ["<p>St. George, officially the Isle, is small.</p>"],
+    };
+    open(URCEA);
+
+    expect(screen.getByText("St. George, officially the Isle, is small.")).toBeInTheDocument();
   });
 
   it("names the sovereign of a subject nation", () => {
@@ -255,13 +275,51 @@ describe("the front page", () => {
     expect(screen.getByText("Unclaimed")).toBeInTheDocument();
   });
 
-  it("falls back to a plain header when the nation has no flag", () => {
-    mockData.country = { ...COUNTRY, flagUrl: null };
-    const { container } = open(URCEA);
+  describe("the flag", () => {
+    const FOUND = { flagUrl: "/flags/found.svg", isLoading: false, isPlaceholder: false };
+    const flags = (container: HTMLElement) =>
+      [...container.querySelectorAll('img[src*="/flags/"]')].map((img) => img.getAttribute("src"));
 
-    expect(heading("Urcea")).toBeInTheDocument();
-    expect(container.querySelector('img[src*="flags"]')).toBeNull();
-    expect(screen.queryByText("UR")).not.toBeInTheDocument();
+    it("is the record's own, with no lookup by name", () => {
+      mockLookup = FOUND;
+      const { container } = open(URCEA);
+
+      expect(new Set(flags(container))).toEqual(new Set(["/flags/urcea.svg"]));
+      expect(mockUseFlag).not.toHaveBeenCalled();
+    });
+
+    it("is found by name in the map's realm when the record has none, on the front and on a page", () => {
+      mockData.country = { ...COUNTRY, flagUrl: null };
+      mockLookup = FOUND;
+      const { container } = open(URCEA);
+
+      expect(new Set(flags(container))).toEqual(new Set(["/flags/found.svg"]));
+      expect(mockUseFlag).toHaveBeenLastCalledWith("Urcea", "eurth");
+
+      fireEvent.click(screen.getByRole("button", { name: /^Economy/ }));
+      expect(flags(container)).toEqual(["/flags/found.svg"]);
+    });
+
+    it("gives way to a plain header when the lookup finds none either", () => {
+      mockData.country = { ...COUNTRY, flagUrl: null };
+      const { container } = open(URCEA);
+
+      expect(heading("Urcea")).toBeInTheDocument();
+      expect(flags(container)).toEqual([]);
+      expect(container.querySelector("[data-poster-backdrop]")).toBeNull();
+      expect(screen.queryByText("UR")).not.toBeInTheDocument();
+    });
+
+    it("holds its place while it is looked up", () => {
+      mockData.country = { ...COUNTRY, flagUrl: null };
+      mockLookup = { ...NO_FLAG, isLoading: true };
+      const { container } = open(URCEA);
+
+      expect(container.querySelector("[data-poster-backdrop]")).toHaveAttribute(
+        "data-slot",
+        "skeleton"
+      );
+    });
   });
 });
 
@@ -319,6 +377,30 @@ describe("moving around", () => {
 
     expect(screen.getByText("Burgundie economy")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Map" })).toHaveFocus();
+  });
+
+  it("keeps Close out of the rows' scroll area, and a page's header at the top of the phone sheet", () => {
+    open(URCEA);
+    const rows = screen.getByRole("list").closest('[class*="overflow-y-auto"]');
+    expect(rows).not.toBeNull();
+    expect(rows).not.toContainElement(screen.getByRole("button", { name: "Close details" }));
+    expect(rows).not.toContainElement(heading("Urcea"));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Land/ }));
+    expect(heading("Land").closest("header")).toHaveClass("max-sm:sticky");
+  });
+
+  it("starts what it opens at the top, but keeps its place within a page", () => {
+    open(URCEA);
+    // The phone sheet scrolls the card's parent
+    const scroller = screen.getByRole("complementary");
+    scroller.scrollTop = 200;
+    act(() => dispatch({ type: "openPage", page: "relations" }));
+    expect(scroller.scrollTop).toBe(0);
+
+    scroller.scrollTop = 200;
+    act(() => dispatch({ type: "setGroup", group: "domains" }));
+    expect(scroller.scrollTop).toBe(200);
   });
 
   it("closes", () => {
