@@ -3,7 +3,13 @@
  * blending them toward a textbook year of that zone. Pure.
  */
 
-import { meetsRule, type ClimateSystem, type Months, type ZoneRule } from "./climate-rules";
+import {
+  KOPPEN_CODES,
+  meetsRule,
+  TREWARTHA_CODES,
+  type Months,
+  type ZoneRule,
+} from "./climate-rules";
 
 export interface FittedMonths {
   temps: Float64Array;
@@ -18,7 +24,10 @@ export interface FittedMonths {
  */
 type Textbook = readonly [mean: number, swing: number, rain: number, summerShare: number];
 
-const TEXTBOOK: Record<ClimateSystem, Record<string, Textbook>> = {
+const TEXTBOOK: {
+  trewartha: Record<(typeof TREWARTHA_CODES)[number], Textbook>;
+  koppen: Record<(typeof KOPPEN_CODES)[number], Textbook>;
+} = {
   trewartha: {
     Ar: [26, 1, 2600, 0],
     Aw: [25, 2.5, 1300, 0.95],
@@ -69,15 +78,35 @@ const TEXTBOOK: Record<ClimateSystem, Record<string, Textbook>> = {
 /** Blends go in steps of 1/20. */
 const STEPS = 20;
 
+function total(months: Months): number {
+  let sum = 0;
+  for (let month = 0; month < 12; month++) sum += months[month]!;
+  return sum;
+}
+
+/**
+ * The textbook year of the rule's code. A two-letter code ("BS") stands for its subtypes: the one whose mean is
+ * nearest the model's, else the first.
+ */
+function textbookOf({ system, code }: ZoneRule, mean?: number): Textbook {
+  const table: Record<string, Textbook> = TEXTBOOK[system];
+  const codes: readonly string[] = system === "trewartha" ? TREWARTHA_CODES : KOPPEN_CODES;
+  let best: Textbook | undefined;
+  for (const known of codes) {
+    if (!known.startsWith(code)) continue;
+    const year = table[known]!;
+    if (!best || (mean !== undefined && Math.abs(year[0] - mean) < Math.abs(best[0] - mean))) {
+      best = year;
+    }
+  }
+  return best!;
+}
+
 /** A cosine year peaking in mid July in the north and mid January in the south. */
-export function textbookYear(
-  rule: ZoneRule,
+function cosineYear(
+  [mean, swing, rain, summerShare]: Textbook,
   southern: boolean
 ): { temps: Float64Array; rains: Float64Array } {
-  const table = TEXTBOOK[rule.system];
-  // A two-letter code ("BW") takes its first subtype's year
-  const code = Object.keys(table).find((known) => known.startsWith(rule.code))!;
-  const [mean, swing, rain, summerShare] = table[code]!;
   const temps = new Float64Array(12);
   const rains = new Float64Array(12);
   for (let month = 0; month < 12; month++) {
@@ -87,6 +116,11 @@ export function textbookYear(
   }
   return { temps, rains };
 }
+
+export const textbookYear = (
+  rule: ZoneRule,
+  southern: boolean
+): { temps: Float64Array; rains: Float64Array } => cosineYear(textbookOf(rule), southern);
 
 function blendInto(out: Float64Array, from: Months, to: Months, blend: number): void {
   for (let month = 0; month < 12; month++) {
@@ -105,13 +139,13 @@ export function fitMonths(
   southern: boolean
 ): FittedMonths {
   const fitted = {
-    temps: Float64Array.from(temps),
-    rains: Float64Array.from(rains),
+    temps: new Float64Array(temps),
+    rains: new Float64Array(rains),
     temperatureBlend: 0,
     rainBlend: 0,
   };
   if (!rule) return fitted;
-  const goal = textbookYear(rule, southern);
+  const goal = cosineYear(textbookOf(rule, total(temps) / 12), southern);
   for (let sum = 0; sum <= 2 * STEPS; sum++) {
     for (let step = Math.max(0, sum - STEPS); step <= Math.min(sum, STEPS); step++) {
       fitted.temperatureBlend = step / STEPS;
@@ -128,8 +162,6 @@ export function fitMonths(
 export const stretchOf = (f: FittedMonths): number => f.temperatureBlend + f.rainBlend;
 
 export type MisfitReason = "wetter" | "drier" | "warmer" | "colder" | "seasons";
-
-const total = (months: Months): number => Array.from(months).reduce((sum, v) => sum + v, 0);
 
 /** What the model is, compared with the drawn zone. */
 export function misfitReason(temps: Months, rains: Months, fitted: FittedMonths): MisfitReason {

@@ -16,43 +16,109 @@ export interface ZoneRule {
 /** Twelve values, January first. */
 export type Months = ArrayLike<number>;
 
-const TREWARTHA_CODES = ["Ar", "Aw", "Bw", "Bs", "Cs", "Cf", "Do", "Dc", "E", "Ft", "Fi"];
+export const TREWARTHA_CODES = [
+  "Ar",
+  "Aw",
+  "Bw",
+  "Bs",
+  "Cs",
+  "Cf",
+  "Do",
+  "Dc",
+  "E",
+  "Ft",
+  "Fi",
+] as const;
 /** The codes only Trewartha has: a climate key using any of them is a Trewartha key. */
 const TREWARTHA_ONLY = ["Ar", "Bw", "Bs", "Do", "Dc", "Ft", "Fi"];
-const KOPPEN_CODES = [
-  ..."Af Am Aw BWh BWk BSh BSk Csa Csb Csc Cwa Cwb Cwc Cfa Cfb Cfc".split(" "),
-  ..."Dsa Dsb Dsc Dsd Dwa Dwb Dwc Dwd Dfa Dfb Dfc Dfd ET EF".split(" "),
-];
+export const KOPPEN_CODES = [
+  "Af",
+  "Am",
+  "Aw",
+  "BWh",
+  "BWk",
+  "BSh",
+  "BSk",
+  "Csa",
+  "Csb",
+  "Csc",
+  "Cwa",
+  "Cwb",
+  "Cwc",
+  "Cfa",
+  "Cfb",
+  "Cfc",
+  "Dsa",
+  "Dsb",
+  "Dsc",
+  "Dsd",
+  "Dwa",
+  "Dwb",
+  "Dwc",
+  "Dwd",
+  "Dfa",
+  "Dfb",
+  "Dfc",
+  "Dfd",
+  "ET",
+  "EF",
+] as const;
 
-/** What the rules read off a year. Summer is April to September in the north, October to March in the south. */
-function yearStats(temps: Months, rains: Months, southern: boolean) {
-  const summer: number[] = [];
-  const winter: number[] = [];
-  const t = Array.from(temps);
-  const r = Array.from(rains);
-  r.forEach((rain, month) => {
+/**
+ * What the rules read off a year. One record, refilled on every read: fitting reads hundreds of candidate
+ * years a pixel, over tens of thousands of pixels.
+ */
+const stats = {
+  mean: 0,
+  warmest: 0,
+  coldest: 0,
+  warmMonths: 0,
+  annual: 0,
+  summerShare: 0,
+  winterShare: 0,
+  driest: 0,
+  dryMonths: 0,
+  summerDriest: 0,
+  summerWettest: 0,
+  winterDriest: 0,
+  winterWettest: 0,
+};
+
+/** Summer is April to September in the north, October to March in the south. */
+function yearStats(temps: Months, rains: Months, southern: boolean): typeof stats {
+  let heat = 0;
+  let summer = 0;
+  let winter = 0;
+  stats.warmest = stats.summerWettest = stats.winterWettest = -Infinity;
+  stats.coldest = stats.driest = stats.summerDriest = stats.winterDriest = Infinity;
+  stats.warmMonths = stats.dryMonths = stats.annual = 0;
+  for (let month = 0; month < 12; month++) {
+    const temp = temps[month]!;
+    const rain = rains[month]!;
+    heat += temp;
+    stats.warmest = Math.max(stats.warmest, temp);
+    stats.coldest = Math.min(stats.coldest, temp);
+    if (temp >= 10) stats.warmMonths++;
+    stats.annual += rain;
+    stats.driest = Math.min(stats.driest, rain);
+    if (rain < 60) stats.dryMonths++;
     const northSummer = month >= 3 && month <= 8;
-    (northSummer === southern ? winter : summer).push(rain);
-  });
-  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-  const annual = sum(r);
-  return {
-    mean: sum(t) / 12,
-    warmest: Math.max(...t),
-    coldest: Math.min(...t),
-    warmMonths: t.filter((value) => value >= 10).length,
-    annual,
-    summerShare: annual > 0 ? sum(summer) / annual : 0,
-    winterShare: annual > 0 ? sum(winter) / annual : 0,
-    driest: Math.min(...r),
-    dryMonths: r.filter((value) => value < 60).length,
-    summerDriest: Math.min(...summer),
-    summerWettest: Math.max(...summer),
-    winterDriest: Math.min(...winter),
-    winterWettest: Math.max(...winter),
-  };
+    if (northSummer === southern) {
+      winter += rain;
+      stats.winterDriest = Math.min(stats.winterDriest, rain);
+      stats.winterWettest = Math.max(stats.winterWettest, rain);
+    } else {
+      summer += rain;
+      stats.summerDriest = Math.min(stats.summerDriest, rain);
+      stats.summerWettest = Math.max(stats.summerWettest, rain);
+    }
+  }
+  stats.mean = heat / 12;
+  stats.summerShare = stats.annual > 0 ? summer / stats.annual : 0;
+  stats.winterShare = stats.annual > 0 ? winter / stats.annual : 0;
+  return stats;
 }
-type YearStats = ReturnType<typeof yearStats>;
+type YearStats = typeof stats;
 
 function trewartha(y: YearStats): string {
   if (y.warmest <= 0) return "Fi";
@@ -69,7 +135,8 @@ function trewartha(y: YearStats): string {
 function koppen(y: YearStats): string {
   if (y.warmest <= 0) return "EF";
   if (y.warmest < 10) return "ET";
-  const offset = y.summerShare >= 0.7 ? 280 : y.summerShare <= 0.3 ? 0 : 140;
+  // A rainless year has no rainy season, so it takes the middle offset
+  const offset = y.annual === 0 ? 140 : y.summerShare >= 0.7 ? 280 : y.summerShare <= 0.3 ? 0 : 140;
   const dryBelow = 20 * Math.max(0, y.mean) + offset;
   if (y.annual < dryBelow) {
     return `${y.annual < dryBelow / 2 ? "BW" : "BS"}${y.mean >= 18 ? "h" : "k"}`;
@@ -105,8 +172,8 @@ export function classifyMonths(
   rains: Months,
   southern: boolean
 ): string {
-  const stats = yearStats(temps, rains, southern);
-  return system === "trewartha" ? trewartha(stats) : koppen(stats);
+  const year = yearStats(temps, rains, southern);
+  return system === "trewartha" ? trewartha(year) : koppen(year);
 }
 
 /** The classified code equals the rule's, or starts with it ("BW" is met by "BWh"). */
@@ -132,7 +199,7 @@ function drawnCode(key: ClimateKey | undefined, properties: GeoJsonProperties): 
 /** H (highland) has no rule of its own; a two-letter Köppen code stands for its subtypes. */
 const hasRule = (system: ClimateSystem, code: string): boolean =>
   system === "trewartha"
-    ? TREWARTHA_CODES.includes(code)
+    ? (TREWARTHA_CODES as readonly string[]).includes(code)
     : code.length >= 2 && KOPPEN_CODES.some((known) => known.startsWith(code));
 
 /** null for H, for a code neither system knows, and for no code. */
