@@ -45,6 +45,8 @@ interface UseMapDataQueriesProps {
   realm?: string;
   initialLayers?: MapLayerType[];
   currentZoom?: number;
+  /** Load cities and subdivisions at any zoom (the card's State page lists them). */
+  needsDetail: boolean;
   initialCountryId?: string;
   selectedCountryId?: string | null;
   overlayVisibility: Record<string, boolean>;
@@ -61,6 +63,7 @@ export function useMapDataQueries({
   realm,
   initialLayers,
   currentZoom,
+  needsDetail,
   initialCountryId,
   selectedCountryId,
   overlayVisibility,
@@ -79,8 +82,9 @@ export function useMapDataQueries({
     isLoading,
     error,
     overlayFeatures: batchedOverlayFeatures,
+    overlayLoad,
     capitalsGeoJson: batchedCapitalsGeoJson,
-  } = useMapDataBatched(initialLayers, currentZoom, realm);
+  } = useMapDataBatched(initialLayers, currentZoom, realm, needsDetail);
   // The realm and physical version the decorative vector tiles are fetched at (a physical map edit is a new URL)
   const tileSource = tileSourceOf(useRealmMapVersion(realm).mapVersion);
 
@@ -273,6 +277,7 @@ export function useMapDataQueries({
     toggleLayer,
     visibleLayers,
     overlayFeatures,
+    overlayLoad,
     capitalsGeoJson: batchedCapitalsGeoJson,
     topCountrySet,
     isPreloading,

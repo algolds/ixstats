@@ -28,7 +28,7 @@ import { useMapContextArea, type MapContextHere } from "./MapContextMenu";
 import { toggleTerrain, useTerrainPrefs } from "./hooks/useTerrainPrefs";
 import { RELIEF_LAYER_ID } from "~/lib/maps/raster-tiles";
 import { overlaysByCategory } from "~/lib/maps/overlay-registry";
-import { territoryCountryId } from "~/lib/maps/country-card-state";
+import { territoryCountryId, visiblePage } from "~/lib/maps/country-card-state";
 import { withTerritory } from "~/lib/maps/territory-overlays";
 import { AnalyticsLegend } from "./AnalyticsLegend";
 import type { MeasureToolRef } from "./MeasureTool";
@@ -282,6 +282,7 @@ export function MapContainer({
     toggleLayer,
     visibleLayers,
     overlayFeatures,
+    overlayLoad,
     capitalsGeoJson,
     topCountrySet,
     isPreloading,
@@ -293,6 +294,7 @@ export function MapContainer({
     realm,
     initialLayers,
     currentZoom: state.currentZoom,
+    needsDetail: state.card.view !== null && visiblePage(state.card.view) === "state",
     initialCountryId,
     selectedCountryId,
     overlayVisibility: state.overlayVisibility,
@@ -672,6 +674,8 @@ export function MapContainer({
             state={state}
             pin={pin}
             mapRef={mapRef}
+            overlayFeatures={overlayFeatures}
+            overlayLoad={overlayLoad}
             countryPanelOpen={countryPanelOpen}
             featurePanelOpen={featurePanelOpen}
             userCountryId={userCountryId}

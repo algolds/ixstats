@@ -241,6 +241,18 @@ describe("useMapState with the country card", () => {
     expect(embed.flyTo).toHaveBeenLastCalledWith(40, 30, 4, undefined);
   });
 
+  it("flies to a province or city one step closer, never out, with the card still on State", () => {
+    const { result, flyTo } = setup();
+    openState(result);
+    act(() => result.current.flyToPlace(41, 31));
+    expect(flyTo).toHaveBeenLastCalledWith(41, 31, 5, freeAreaOffset(false));
+    expect(at(result.current)).toEqual(["Urcea", "state"]);
+
+    const close = setup({ zoom: 6 });
+    act(() => close.result.current.flyToPlace(41, 31));
+    expect(close.flyTo).toHaveBeenLastCalledWith(41, 31, 6, freeAreaOffset(false));
+  });
+
   it("never zooms out to a nation picked in search", () => {
     const { result, flyTo } = setup({ zoom: 6 });
     act(() =>

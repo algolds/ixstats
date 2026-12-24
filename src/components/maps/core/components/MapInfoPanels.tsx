@@ -2,10 +2,11 @@
 
 import type { RefObject } from "react";
 import dynamic from "next/dynamic";
+import type { OverlayLoad } from "~/hooks/useMapDataBatched";
 import type { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import { CountryCard } from "../country-card/CountryCard";
 import { FeatureInfoPanel } from "../FeatureInfoPanel";
-import type { IxWorldMapRef } from "../IxWorldMap";
+import type { IxWorldMapRef, MapOverlayFeatures } from "../IxWorldMap";
 import type { useMapState } from "../hooks/useMapState";
 import { resolveMapInspectorContext } from "./resolve-map-inspector";
 
@@ -24,6 +25,8 @@ export interface MapInfoPanelsProps {
   state: MapState;
   pin: MapPin;
   mapRef: RefObject<IxWorldMapRef | null>;
+  overlayFeatures?: MapOverlayFeatures;
+  overlayLoad: OverlayLoad;
   countryPanelOpen: boolean;
   featurePanelOpen: boolean;
   userCountryId: string | null;
@@ -35,6 +38,8 @@ export function MapInfoPanels({
   state,
   pin,
   mapRef,
+  overlayFeatures,
+  overlayLoad,
   countryPanelOpen,
   featurePanelOpen,
   userCountryId,
@@ -70,6 +75,9 @@ export function MapInfoPanels({
         <CountryCard
           card={state.card}
           dispatch={state.dispatchCard}
+          overlayFeatures={overlayFeatures}
+          overlayLoad={overlayLoad}
+          onFlyTo={state.flyToPlace}
           onVisit={state.visitNation}
           onBack={state.goBack}
           onClose={state.handleClosePanel}

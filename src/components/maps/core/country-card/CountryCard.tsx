@@ -8,11 +8,10 @@ import {
   type CardView,
 } from "~/lib/maps/country-card-state";
 import { MAP_CARD_PEEK } from "~/lib/maps/map-card-layout";
-import type { NeighborTarget } from "../IxWorldMap";
 import { MapCardFrame } from "../MapCardFrame";
 import { CardFront, cardRowId } from "./CardFront";
 import { CardPageHeader } from "./CardPageHeader";
-import { CARD_PAGES, type GeographyFilter } from "./pages";
+import { CARD_PAGES, type CardPageProps } from "./pages";
 import { ShortCard } from "./ShortCard";
 
 /** What the card shows: another key is another nation or page. */
@@ -52,20 +51,17 @@ function useCardArrival(card: CardState) {
 export function CountryCard({
   card,
   dispatch,
-  onVisit,
   onBack,
   onClose,
   onEditMap,
-  onGeographyFilter,
+  ...forPages
 }: {
   card: CardState;
   dispatch: Dispatch<CardAction>;
-  onVisit: (target: NeighborTarget) => void;
   onBack: () => void;
   onClose: () => void;
   onEditMap?: () => void;
-  onGeographyFilter: (filter: GeographyFilter) => void;
-}) {
+} & Omit<CardPageProps, "nation" | "view" | "dispatch">) {
   const root = useCardArrival(card);
   const { view } = card;
   if (!view) return null;
@@ -100,13 +96,7 @@ export function CountryCard({
           onClose={onClose}
         />
         <div className="p-4 sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain">
-          <entry.Page
-            nation={nation}
-            view={view}
-            dispatch={dispatch}
-            onVisit={onVisit}
-            onGeographyFilter={onGeographyFilter}
-          />
+          <entry.Page nation={nation} view={view} dispatch={dispatch} {...forPages} />
         </div>
       </>
     );

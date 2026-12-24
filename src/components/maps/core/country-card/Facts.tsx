@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button } from "~/components/ui/button";
 
 /** A titled part of a card page. */
 export function CardSection({ title, children }: { title: string; children: ReactNode }) {
@@ -23,5 +24,21 @@ export function Facts({ rows }: { rows: { label: string; value: ReactNode }[] })
         </div>
       ))}
     </dl>
+  );
+}
+
+/** A place as a fact's value; choosing it shows it on the map. */
+export function PlaceChip({ name, onChoose }: { name: string; onChoose: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      title={`Show ${name} on the map`}
+      className="rounded-full"
+      onClick={onChoose}
+    >
+      {name}
+    </Button>
   );
 }

@@ -37,6 +37,9 @@ interface UseMapStateProps {
 
 const DEFAULT_COUNTRY_FILL = "#e8e5da";
 
+/** The zoom a nation is flown to at least. */
+const NATION_ZOOM = 4;
+
 const SEARCH_RESULT_ZOOM: Record<string, number> = {
   subdivision: 6,
   coordinates: 6,
@@ -194,13 +197,16 @@ export function useMapState({
     };
   }, []);
 
-  /** Centre a nation in the area the card leaves free, zooming in to at least level 4 but never out. */
-  const flyToNation = (lng: number, lat: number) => {
+  /** Centre a point in the area the card leaves free, zooming in to at least `minZoom` but never out. */
+  const flyToAtLeast = (minZoom: number, lng: number, lat: number) => {
     const map = mapRef.current;
     if (!map || !isPlaced({ centroidLng: lng, centroidLat: lat })) return;
-    const zoom = Math.max(map.getMap()?.getZoom() ?? 1.8, 4);
+    const zoom = Math.max(map.getMap()?.getZoom() ?? 1.8, minZoom);
     map.flyTo(lng, lat, zoom, showPopup ? freeAreaOffset(isPhone) : undefined);
   };
+  const flyToNation = (lng: number, lat: number) => flyToAtLeast(NATION_ZOOM, lng, lat);
+  /** A province or city chosen in the card: one step closer than its nation. */
+  const flyToPlace = (lng: number, lat: number) => flyToAtLeast(NATION_ZOOM + 1, lng, lat);
 
   const openNation = (type: "select" | "visit", target: NationTarget) => {
     const centre = centreOf(target, getMapLayers());
@@ -389,6 +395,7 @@ export function useMapState({
     visitNation,
     goBack,
     flyToNation,
+    flyToPlace,
     selectedCountry,
     setSelectedCountry,
     selectedFeature,

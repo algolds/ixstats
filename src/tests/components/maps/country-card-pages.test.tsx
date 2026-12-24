@@ -116,6 +116,8 @@ const card = (state: CardState) => (
   <CountryCard
     card={state}
     dispatch={() => {}}
+    overlayLoad={{ loading: false, error: false, retry: () => {} }}
+    onFlyTo={() => {}}
     onVisit={() => {}}
     onBack={() => {}}
     onClose={() => {}}

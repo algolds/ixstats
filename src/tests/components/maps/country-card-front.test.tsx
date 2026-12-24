@@ -116,6 +116,8 @@ function Harness({ open }: { open: CardNation }) {
       <CountryCard
         card={card}
         dispatch={send}
+        overlayLoad={{ loading: false, error: false, retry: () => {} }}
+        onFlyTo={() => {}}
         onVisit={() => {}}
         onBack={() => send({ type: "back" })}
         onClose={() => send({ type: "close" })}

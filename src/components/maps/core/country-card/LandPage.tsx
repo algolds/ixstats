@@ -1,13 +1,12 @@
 "use client";
 
 import { api, type RouterOutputs } from "~/trpc/react";
-import { Button } from "~/components/ui/button";
 import { climateZoneLabel } from "~/lib/maps/climate-zones";
 import { ELEVATION_ZONES } from "~/lib/maps/geo-analytics";
 import { knownPlace } from "~/lib/maps/known-place";
 import { CLIMATE_COLORS, CLIMATE_TYPES } from "~/lib/worldgen/climate-system";
 import { formatArea } from "../utils/measure-helpers";
-import { CardSection, Facts } from "./Facts";
+import { CardSection, Facts, PlaceChip } from "./Facts";
 import { PageState } from "./PageState";
 import type { CardPageProps, GeographyFilter } from "./pages";
 import { ZoneShares } from "./ZoneShares";
@@ -70,28 +69,6 @@ const mainRisks = ({ crisisRisk }: Profile) =>
     .sort((a, b) => crisisRisk[b] - crisisRisk[a])
     .slice(0, RISKS_SHOWN)
     .map((risk) => ({ label: RISK_LABELS[risk], value: riskLevel(crisisRisk[risk]) }));
-
-/** A continent or region that filters the map to itself. */
-function PlaceChip({
-  filter,
-  onFilter,
-}: {
-  filter: GeographyFilter;
-  onFilter: (filter: GeographyFilter) => void;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      title={`Show ${filter.value} on the map`}
-      className="rounded-full"
-      onClick={() => onFilter(filter)}
-    >
-      {filter.value}
-    </Button>
-  );
-}
 
 function LandProfile({ profile }: { profile: Profile }) {
   const { area, climate, elevation, hydro, derived, applied } = profile;
@@ -183,7 +160,7 @@ export function LandPage({ nation: { countryId }, onGeographyFilter }: CardPageP
   const resources = api.resources.getCountryResources.useQuery({ countryId }, RECENT);
   const chip = (type: GeographyFilter["type"], place: string | null | undefined) => {
     const value = knownPlace(place);
-    return value && <PlaceChip filter={{ type, value }} onFilter={onGeographyFilter} />;
+    return value && <PlaceChip name={value} onChoose={() => onGeographyFilter({ type, value })} />;
   };
 
   return (

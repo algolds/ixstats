@@ -97,8 +97,23 @@ function toMapLayers(
     .sort((a, b) => (LAYER_CONFIGS[a.type]?.zIndex ?? 0) - (LAYER_CONFIGS[b.type]?.zIndex ?? 0));
 }
 
-/** @param realm realm slug the map shows (`?realm=`); undefined = the viewer's realm */
-export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number, realm?: string) {
+/** Whether the overlay features, cities and subdivisions included, are there yet; `retry` asks again for what failed. */
+export interface OverlayLoad {
+  loading: boolean;
+  error: boolean;
+  retry: () => void;
+}
+
+/**
+ * @param realm realm slug the map shows (`?realm=`); undefined = the viewer's realm
+ * @param needsDetail load cities and subdivisions at any zoom
+ */
+export function useMapDataBatched(
+  initialLayers?: MapLayerType[],
+  zoom?: number,
+  realm?: string,
+  needsDetail = false
+) {
   const baseKey = (initialLayers ?? DEFAULT_VISIBLE).join(",");
   const baseLayers = useMemo(
     () => new Set<MapLayerType>(initialLayers ?? DEFAULT_VISIBLE),
@@ -159,11 +174,11 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
     if (version !== undefined) dropStaleOverlayQueries(queryClient, realm, version);
   }, [queryClient, realm, version]);
 
-  const { data: markersAtVersion } = api.geoCore.getMapBundleMarkers.useQuery(
+  const markersQuery = api.geoCore.getMapBundleMarkers.useQuery(
     { realm, version },
     { ...MAP_QUERY_OPTIONS, enabled: version !== undefined }
   );
-  const markers = useKeptForRealm(markersAtVersion, realmId);
+  const markers = useKeptForRealm(markersQuery.data, realmId);
 
   // Cities and subdivisions draw from zoom 4: fetch them once the viewer first passes zoom 3 in
   // the current realm, so they are there in time and the globe view never downloads them.
@@ -172,7 +187,9 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
     want: (zoom ?? 0) >= DETAIL_FETCH_ZOOM,
   });
   const wantDetail =
-    (detailRealm.realm === realm && detailRealm.want) || (zoom ?? 0) >= DETAIL_FETCH_ZOOM;
+    needsDetail ||
+    (detailRealm.realm === realm && detailRealm.want) ||
+    (zoom ?? 0) >= DETAIL_FETCH_ZOOM;
   useEffect(() => {
     if (detailRealm.realm !== realm) {
       setDetailRealm({ realm, want: (zoom ?? 0) >= DETAIL_FETCH_ZOOM });
@@ -180,11 +197,11 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
       setDetailRealm({ realm, want: true });
     }
   }, [realm, zoom, detailRealm]);
-  const { data: detailAtVersion } = api.geoCore.getMapBundleDetail.useQuery(
+  const detailQuery = api.geoCore.getMapBundleDetail.useQuery(
     { realm, version },
     { ...MAP_QUERY_OPTIONS, enabled: wantDetail && version !== undefined }
   );
-  const detail = useKeptForRealm(detailAtVersion, realmId);
+  const detail = useKeptForRealm(detailQuery.data, realmId);
 
   // Both arrive packed and are decoded once per answer (useDecodedMapLayers), so a visibility toggle never decodes
   // again; merge both phases into a single world map record
@@ -205,6 +222,16 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
         subdivisions: detail ? unpackLayers({ s: detail.subdivisions }).s! : EMPTY_COLLECTION,
       } as unknown as MapOverlayFeatures)
     : undefined;
+
+  const overlayReady = markers !== undefined && detail !== undefined;
+  const overlayFailed = !overlayReady && (markersQuery.isError || detailQuery.isError);
+  const overlayLoad: OverlayLoad = {
+    loading: !overlayReady && !overlayFailed,
+    error: overlayFailed,
+    retry: () => {
+      for (const query of [markersQuery, detailQuery]) if (query.isError) void query.refetch();
+    },
+  };
 
   // Extract capitals
   const capitalsGeoJson: CapitalsGeoJson | undefined = markers?.capitals
@@ -233,6 +260,7 @@ export function useMapDataBatched(initialLayers?: MapLayerType[], zoom?: number,
     isLoading,
     error: critical.error,
     overlayFeatures,
+    overlayLoad,
     capitalsGeoJson,
   };
 }
