@@ -16,6 +16,8 @@ const TITLE_TEXT: Record<CardFaceSize, string> = {
   M: "text-subhead",
   L: "text-title-3",
 };
+/** Pixels to ask of the art at each size: about twice its CSS width. */
+const ART_WIDTH: Record<CardFaceSize, number> = { S: 320, M: 640, L: 640 };
 const GEM_SIZE: Record<CardFaceSize, string> = { S: "size-3", M: "size-3", L: "size-4" };
 const PRESSABLE = cn("facet-press cursor-pointer", focusRing);
 
@@ -107,7 +109,10 @@ function FaceBody({
 }) {
   // The URL that failed, not a flag, so a face handed new art tries it.
   const [failedArt, setFailedArt] = useState<string | null>(null);
-  const art = face.artwork && face.artwork !== failedArt ? proxyCardArtwork(face.artwork) : null;
+  const art =
+    face.artwork && face.artwork !== failedArt
+      ? proxyCardArtwork(face.artwork, ART_WIDTH[size])
+      : null;
   return (
     <span aria-hidden="true" className="absolute inset-0 block">
       {art ? (

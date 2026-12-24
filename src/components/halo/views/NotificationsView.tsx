@@ -206,14 +206,9 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
         leading={<BellRing className="text-yellow h-4 w-4 shrink-0" />}
         title={
           <span className="inline-flex items-center gap-2">
-            <PreText className="text-inherit" whiteSpace="nowrap">
-              Notifications
-            </PreText>
+            <PreText className="text-inherit">Notifications</PreText>
             {totalUnreadCount > 0 && (
-              <PreText
-                className="bg-yellow text-caption text-on-yellow min-w-[18px] rounded-full px-2 py-0.5 text-center font-semibold"
-                whiteSpace="nowrap"
-              >
+              <PreText className="bg-yellow text-caption text-on-yellow min-w-[18px] rounded-full px-2 py-0.5 text-center font-semibold">
                 {String(totalUnreadCount)}
               </PreText>
             )}
@@ -232,9 +227,7 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
                 title="Mark all notifications as read"
               >
                 <CheckCircle aria-hidden className="text-green" />
-                <PreText className="text-inherit" whiteSpace="nowrap">
-                  Read all
-                </PreText>
+                <PreText className="text-inherit">Read all</PreText>
               </Button>
             )}
             <Button
@@ -293,11 +286,11 @@ export function NotificationsView({ onClose }: NotificationsViewProps) {
                       >
                         <ChevronRight className="text-label-tertiary h-3 w-3" />
                       </motion.div>
-                      <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
+                      <PreText className="text-label-secondary text-footnote">
                         {group.label}
                       </PreText>
                     </div>
-                    <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
+                    <PreText className="text-label-secondary text-footnote">
                       {String(group.items.length)}
                     </PreText>
                   </button>

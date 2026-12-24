@@ -8,13 +8,18 @@
  */
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { cn } from "~/lib/utils/cn";
 import { focusRing } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { BUILD_VERSION, PLATFORM_VERSION } from "~/lib/buildVersion";
-import { FeedbackModal } from "./FeedbackModal";
+
+/** Loaded when someone opens it: this shell is on every page. */
+const FeedbackModal = dynamic(() => import("./FeedbackModal").then((m) => m.FeedbackModal), {
+  ssr: false,
+});
 
 const linkClassName = cn(
   focusRing,

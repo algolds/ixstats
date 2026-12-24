@@ -156,41 +156,27 @@ describe("the standalone Lorewards view", () => {
   });
 });
 
-describe("the wiki route's static imports", () => {
-  const ENTRIES = [
-    "src/app/layout.tsx",
-    "src/app/(wiki-os)/layout.tsx",
-    "src/app/(wiki-os)/wiki/layout.tsx",
-    "src/app/(wiki-os)/wiki/[...slug]/page.tsx",
-  ];
-  /** Not on the route's critical path: each is loaded on demand (a `next/dynamic(() => import())` is not followed). */
-  const LAZY = [
-    "src/components/vault/DailyBonusWidget.tsx",
-    "src/components/halo/plugins/wiki/views/WikiView.tsx",
-    "src/components/halo/plugins/wiki/views/WikiProfileView.tsx",
-    "src/components/halo/plugins/wiki/views/WikiNarratorView.tsx",
-    "src/components/halo/plugins/wiki/components/WikiNarratorPlayer.tsx",
-  ];
-  const STATIC_IMPORT =
-    /(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/g;
+const STATIC_IMPORT =
+  /(?:^|\n)\s*(?:import|export)\s+(?!type\b|\{\s*type\s+\w+\s*\}\s)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/g;
 
-  function resolve(from: string, specifier: string): string | null {
-    let base: string;
-    if (specifier.startsWith("~/")) base = path.join(SRC, specifier.slice(2));
-    else if (specifier.startsWith(".")) base = path.resolve(path.dirname(from), specifier);
-    else return null;
-    const candidates = [
-      `${base}.ts`,
-      `${base}.tsx`,
-      path.join(base, "index.ts"),
-      path.join(base, "index.tsx"),
-      base,
-    ];
-    return candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile()) ?? null;
-  }
+function resolve(from: string, specifier: string): string | null {
+  let base: string;
+  if (specifier.startsWith("~/")) base = path.join(SRC, specifier.slice(2));
+  else if (specifier.startsWith(".")) base = path.resolve(path.dirname(from), specifier);
+  else return null;
+  const candidates = [
+    `${base}.ts`,
+    `${base}.tsx`,
+    path.join(base, "index.ts"),
+    path.join(base, "index.tsx"),
+    base,
+  ];
+  return candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile()) ?? null;
+}
 
-  /** Every file the entries import statically, directly or not, and the first importer that reached it. */
-  const graph = new Map<string, string | null>(ENTRIES.map((e) => [path.join(ROOT, e), null]));
+/** Every file the entries import statically, directly or not, and the chain of imports that first reached each. */
+function staticImports(entries: readonly string[]) {
+  const graph = new Map<string, string | null>(entries.map((e) => [path.join(ROOT, e), null]));
   const queue = [...graph.keys()];
   while (queue.length > 0) {
     const file = queue.shift()!;
@@ -207,6 +193,27 @@ describe("the wiki route's static imports", () => {
     for (let at: string | null | undefined = file; at; at = graph.get(at)) steps.push(rel(at));
     return steps.reverse().join(" -> ");
   };
+  return { graph, chain };
+}
+
+describe("the wiki route's static imports", () => {
+  const ENTRIES = [
+    "src/app/layout.tsx",
+    "src/app/(wiki-os)/layout.tsx",
+    "src/app/(wiki-os)/wiki/layout.tsx",
+    "src/app/(wiki-os)/wiki/[...slug]/page.tsx",
+  ];
+  /** Not on the route's critical path: each is loaded on demand (a `next/dynamic(() => import())` is not followed). */
+  const LAZY = [
+    "src/components/vault/DailyBonusWidget.tsx",
+    "src/components/vault/daily-reward/DailyRewardDialog.tsx",
+    "src/components/shell/FeedbackModal.tsx",
+    "src/components/halo/plugins/wiki/views/WikiView.tsx",
+    "src/components/halo/plugins/wiki/views/WikiProfileView.tsx",
+    "src/components/halo/plugins/wiki/views/WikiNarratorView.tsx",
+    "src/components/halo/plugins/wiki/components/WikiNarratorPlayer.tsx",
+  ];
+  const { graph, chain } = staticImports(ENTRIES);
 
   it("cover the route (the walk is not vacuous)", () => {
     expect(graph.size).toBeGreaterThan(500);
@@ -222,6 +229,32 @@ describe("the wiki route's static imports", () => {
 
   it.each(LAZY)("do not reach %s", (lazy) => {
     const file = path.join(ROOT, lazy);
+    expect(graph.has(file) ? chain(file) : null).toBeNull();
+  });
+});
+
+describe("the map viewer's static imports", () => {
+  const { graph, chain } = staticImports([
+    "src/components/maps/core/MapContainer.tsx",
+    "src/components/maps/core/IxWorldMap.tsx",
+  ]);
+
+  it("cover the viewer (the walk is not vacuous)", () => {
+    expect(graph.has(path.join(SRC, "components/maps/core/hooks/useWorldMapLayers.ts"))).toBe(true);
+    expect(graph.has(path.join(SRC, "components/maps/editor/hooks/overlay-primitives.ts"))).toBe(
+      true
+    );
+  });
+
+  // About 1 MB of polygon clipping and buffering that only editing needs, once pulled in through two shared helpers
+  it.each([
+    "src/lib/maps/editor/drawing/sketch.ts",
+    "src/lib/maps/border-editor.ts",
+    "src/lib/maps/map-editor-geom.ts",
+    "src/components/maps/editor/utils/map-helpers.ts",
+  ])("do not reach the editor's geometry (%s)", (lazy) => {
+    const file = path.join(ROOT, lazy);
+    expect(fs.existsSync(file)).toBe(true);
     expect(graph.has(file) ? chain(file) : null).toBeNull();
   });
 });

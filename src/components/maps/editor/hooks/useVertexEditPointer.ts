@@ -4,7 +4,7 @@ import type { Polygon, MultiPolygon, Position } from "geojson";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { moveVertex, addVertex, removeVertex } from "~/lib/maps/border-editor";
-import { unwrapNear } from "~/lib/maps/editor/drawing/sketch";
+import { unwrapNear } from "~/lib/maps/planet";
 import type { VertexRef } from "~/lib/maps/border-editor";
 import {
   buildTopologyIndex,
@@ -14,7 +14,7 @@ import {
   type TopologyRef,
 } from "~/lib/maps/topology-engine";
 import { getSnapEnabled, getSnapTolerance } from "~/lib/maps/editor-prefs";
-import { getFeatureCoords, updateSnapGuide } from "../utils/map-helpers";
+import { updateSnapGuide } from "../utils/map-helpers";
 import {
   exceedsHysteresis,
   axisLock,
@@ -24,7 +24,13 @@ import {
 } from "./drag-utils";
 import { calculateSnapTarget } from "./vertex-edit-geometry";
 import { coalesceToFrame } from "~/lib/frame-coalesce";
-import { canvasPoint, createListeners, createLongPress, queryNear } from "./map-interaction";
+import {
+  canvasPoint,
+  createListeners,
+  createLongPress,
+  getFeatureCoords,
+  queryNear,
+} from "./map-interaction";
 
 const VERTEX_LAYER = "editor-vedit-vertices-layer";
 const MIDPOINT_LAYER = "editor-vedit-midpoints-layer";

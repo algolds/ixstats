@@ -153,7 +153,7 @@ function ExecutiveOpportunityHeroComponent({
               <div className="absolute inset-y-0 right-0 w-full sm:w-[62%] lg:w-[56%]">
                 {/* oxlint-disable-next-line nextjs/no-img-element -- dynamic country/category editorial art */}
                 <img
-                  src={proxyCardArtwork(activeCandidate)}
+                  src={proxyCardArtwork(activeCandidate, 960)}
                   alt=""
                   decoding="async"
                   onError={() => handleImageError(activeCandidate)}

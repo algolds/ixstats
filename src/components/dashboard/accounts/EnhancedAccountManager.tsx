@@ -201,9 +201,7 @@ function AccountCard({
       </div>
 
       {account.bio && (
-        <PreText className="text-footnote text-label-secondary mt-2 line-clamp-2">
-          {account.bio}
-        </PreText>
+        <p className="text-footnote text-label-secondary mt-2 line-clamp-2">{account.bio}</p>
       )}
     </Reorder.Item>
   );
@@ -402,9 +400,7 @@ export function EnhancedAccountManager({
             {accounts.length}/{maxAccounts}
           </Badge>
         </div>
-        <PreText className="text-body text-label-secondary">
-          Manage your Thinkpages personas
-        </PreText>
+        <p className="text-body text-label-secondary">Manage your Thinkpages personas</p>
       </CardHeader>
 
       <CardContent className="space-y-4 px-4 pb-4 sm:space-y-5 md:px-5 md:pb-5">

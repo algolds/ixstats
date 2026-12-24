@@ -41,10 +41,21 @@ beforeEach(() => {
 
 describe("useCountryPanelData", () => {
   it("asks for the section previews and images of the country itself, so its own wiki is read", () => {
-    renderHook(() => useCountryPanelData("c-afr", "Afropa"));
+    renderHook(() => useCountryPanelData("c-afr", "Afropa", true));
 
     for (const path of ["countries.getWikiSectionPreviews", "countries.getWikiPageImages"]) {
       expect(inputsOf(path)).toContainEqual({ countryName: "Afropa", countryId: "c-afr" });
+    }
+  });
+});
+
+describe("useCountryPanelData before the Wiki tab opens", () => {
+  it("asks no wiki for the sections and images only that tab shows", () => {
+    renderHook(() => useCountryPanelData("c-afr", "Afropa", false));
+
+    for (const path of ["countries.getWikiSectionPreviews", "countries.getWikiPageImages"]) {
+      const calls = trpc.calls.filter((c) => c.path === path);
+      expect(calls.map((c) => c.options?.enabled)).toEqual([false]);
     }
   });
 });

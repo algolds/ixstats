@@ -13,7 +13,7 @@ import { union as turfUnion } from "@turf/union";
 import { ELEVATION_ZONES } from "~/lib/maps/elevation-config";
 import { cleanPolygonGeometry } from "~/lib/maps/map-editor-geom";
 import { generateContinentPatch } from "~/lib/worldgen/continent-patch";
-import { unwrapNear } from "./drawing/sketch";
+import { unwrapNear } from "~/lib/maps/planet";
 import {
   asFeature,
   bboxesOverlap,
@@ -311,7 +311,7 @@ export function applyCoastlineEdit(
 }
 
 function wrapLongitude(lng: number): number {
-  let wrapped = (((lng + 180) % 360) + 360) % 360 - 180;
+  let wrapped = ((((lng + 180) % 360) + 360) % 360) - 180;
   if (wrapped === -180 && lng > 0) wrapped = 180;
   return Math.round(wrapped * 1e6) / 1e6;
 }
@@ -359,9 +359,11 @@ export function computeSelectionPivot(
   if (items.length === 0) return null;
   const stats = longitudeStats(items);
   if (stats.span > 180) return [stats.circularLng, stats.meanLat];
-  const shapes = items.map(
-    ({ geometry }): Feature<Polygonal> => ({ type: "Feature", properties: {}, geometry })
-  );
+  const shapes = items.map(({ geometry }): Feature<Polygonal> => ({
+    type: "Feature",
+    properties: {},
+    geometry,
+  }));
   const c = turfCentroid(featureCollection(shapes)).geometry.coordinates;
   return [c[0] ?? 0, c[1] ?? 0];
 }

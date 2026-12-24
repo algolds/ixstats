@@ -61,7 +61,7 @@ describe("SidebarVaultCard single-line well & AppSidebar context menu", () => {
     jest.mocked(useAuth).mockReturnValue({ userId: "user-1" } as never);
   });
 
-  it("renders a single-line facet-well strip with credits, +today delta, inline Claim pill, and a Popover breakdown without duplicate Vault links", () => {
+  it("renders a single-line facet-well strip with credits, +today delta, inline Claim pill, and a Popover breakdown without duplicate Vault links", async () => {
     jest.mocked(api.vault.getBalance.useQuery).mockReturnValue({
       data: { credits: 14250, canClaimDailyBonus: true },
       isLoading: false,
@@ -93,7 +93,7 @@ describe("SidebarVaultCard single-line well & AppSidebar context menu", () => {
     const claimPill = screen.getByRole("button", { name: "Claim daily reward" });
     expect(claimPill).toHaveClass("facet-gold");
     fireEvent.click(claimPill);
-    expect(screen.getByTestId("daily-reward-dialog")).toBeInTheDocument();
+    expect(await screen.findByTestId("daily-reward-dialog")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Show earnings and progress" }));
     expect(screen.getByText("Today's earnings")).toBeInTheDocument();

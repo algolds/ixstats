@@ -279,10 +279,7 @@ export function SearchView({
                     {/* Title + description */}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <PreText
-                          className="text-label text-body group-hover:text-tint block truncate font-medium transition-colors"
-                          whiteSpace="nowrap"
-                        >
+                        <PreText className="text-label text-body group-hover:text-tint block truncate font-medium transition-colors">
                           {result.title}
                         </PreText>
                         <Badge variant={badgeVariant} data-app={categoryApp}>
@@ -290,10 +287,7 @@ export function SearchView({
                         </Badge>
                       </div>
                       {result.description && (
-                        <PreText
-                          className="text-label-secondary text-footnote block truncate"
-                          whiteSpace="nowrap"
-                        >
+                        <PreText className="text-label-secondary text-footnote block truncate">
                           {result.description}
                         </PreText>
                       )}

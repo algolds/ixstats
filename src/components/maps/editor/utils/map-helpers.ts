@@ -175,12 +175,6 @@ export function routeVertices(geometry: Geometry | null | undefined): [number, n
   return [];
 }
 
-export function getFeatureCoords(geometry: Geometry): Position | undefined {
-  if (geometry.type === "Point") return geometry.coordinates;
-  if (geometry.type === "MultiPoint") return geometry.coordinates[0];
-  return undefined;
-}
-
 export interface BoundingBox {
   minLng: number;
   minLat: number;

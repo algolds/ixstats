@@ -59,7 +59,7 @@ export function SnapshotBlock({
   onMore: () => void;
   children: React.ReactNode;
 }) {
-  const resolvedCover = cover?.url ? proxyCardArtwork(cover.url) : null;
+  const resolvedCover = cover?.url ? proxyCardArtwork(cover.url, 640) : null;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showCover = Boolean(resolvedCover && failedUrl !== resolvedCover);
   const isVectorCover = Boolean(resolvedCover && /\.svg(?:$|\?)/i.test(resolvedCover));

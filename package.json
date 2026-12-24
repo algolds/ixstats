@@ -142,7 +142,6 @@
     "websocket:server": "bun src/server/websocket-server.ts"
   },
   "dependencies": {
-    "@chenglou/pretext": "^1.0.0",
     "@clerk/backend": "^3.41.0",
     "@clerk/nextjs": "^7.15.3",
     "@codemirror/autocomplete": "^6.20.4",

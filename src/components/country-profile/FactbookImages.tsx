@@ -63,7 +63,7 @@ export function FactbookImages({
                 {shown && (
                   // oxlint-disable-next-line nextjs/no-img-element -- remote cover image
                   <img
-                    src={proxyCardArtwork(shown)}
+                    src={proxyCardArtwork(shown, 160)}
                     alt=""
                     loading="lazy"
                     className="size-full object-cover"

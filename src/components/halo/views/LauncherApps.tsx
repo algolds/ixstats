@@ -72,9 +72,7 @@ export function LauncherApps({ apps, onOpen }: LauncherAppsProps) {
               >
                 <Icon className="size-4" />
               </div>
-              <PreText className="text-caption font-medium" whiteSpace="nowrap">
-                {item.label}
-              </PreText>
+              <PreText className="text-caption font-medium">{item.label}</PreText>
               {active && (
                 <div aria-hidden="true" className="bg-tint ml-auto size-1.5 rounded-full" />
               )}

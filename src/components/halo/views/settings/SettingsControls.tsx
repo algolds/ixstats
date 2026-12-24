@@ -45,7 +45,7 @@ export function ToggleSwitch({ enabled, onToggle }: { enabled: boolean; onToggle
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="text-subhead text-label-secondary px-1 pt-2 pb-1">
-      {typeof children === "string" ? <PreText whiteSpace="nowrap">{children}</PreText> : children}
+      {typeof children === "string" ? <PreText>{children}</PreText> : children}
     </div>
   );
 }

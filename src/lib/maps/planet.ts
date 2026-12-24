@@ -39,6 +39,12 @@ export function kmPerDegreeLat(radiusKm: number = EARTH_RADIUS_KM): number {
  * Approximate area (km²) inside one closed ring: the shoelace formula over degrees, scaled by the km per degree at
  * the ring's mean latitude. Unsigned: the ring's direction does not matter.
  */
+/** `lng` moved by whole turns to lie within 180° of `prev`, so a line crosses the seam without a jump. */
+export function unwrapNear(lng: number, prev: number | undefined): number {
+  if (prev === undefined) return lng;
+  return lng - 360 * Math.round((lng - prev) / 360);
+}
+
 /**
  * The ring with each vertex's lng moved by whole turns next to the one before, so an outline stored across ±180°
  * (179.9 → -179.9 inside one ring) is continuous. A ring that winds round a pole does not close once unwrapped and is
@@ -48,7 +54,7 @@ export function unwrapRingLng(ring: Position[]): Position[] {
   let prev: number | undefined;
   let jumped = false;
   const out = ring.map((p) => {
-    const lng = prev === undefined ? p[0]! : p[0]! - 360 * Math.round((p[0]! - prev) / 360);
+    const lng = unwrapNear(p[0]!, prev);
     prev = lng;
     if (lng === p[0]) return p;
     jumped = true;

@@ -13,7 +13,8 @@ import {
   splitAtSeam,
   type Polygonal,
 } from "~/lib/maps/editor/building-geom";
-import { pointInRing, unwrapNear, type Pt, type ScreenPt } from "./sketch";
+import { unwrapNear } from "~/lib/maps/planet";
+import { pointInRing, type Pt, type ScreenPt } from "./sketch";
 
 export interface TransformValues {
   translateLng: number;

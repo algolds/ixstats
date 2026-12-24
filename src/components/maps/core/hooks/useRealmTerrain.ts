@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { DEM_MAX_ZOOM } from "~/lib/maps/dem";
+import { isTouchScreen } from "~/lib/maps/pixel-ratio";
 import { RASTER_TILE_SIZE } from "~/lib/maps/raster-tiles";
 import {
   colorReliefRamp,
@@ -70,7 +71,9 @@ function syncSources(map: MapLibreMap, url: string): void {
   const spec = {
     type: "raster-dem" as const,
     tiles: [land],
-    tileSize: RASTER_TILE_SIZE,
+    // Touch screens draw each tile twice as wide, one zoom level coarser: under half the tiles, and on a phone the
+    // shading looks the same
+    tileSize: isTouchScreen() ? RASTER_TILE_SIZE * 2 : RASTER_TILE_SIZE,
     maxzoom: DEM_MAX_ZOOM,
     encoding: "terrarium" as const,
   };

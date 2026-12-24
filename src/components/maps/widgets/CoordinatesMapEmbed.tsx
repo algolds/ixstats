@@ -20,6 +20,7 @@ import {
   toCarrierLngLat,
 } from "~/lib/maps/flat-projection";
 import { addGeoLayers, type LayerDef } from "~/components/maps/shared/geo-layers";
+import { mapPixelRatio } from "~/lib/maps/pixel-ratio";
 import { useEmbedInRange } from "~/components/maps/widgets/hooks/useEmbedInRange";
 import { useWikiContext } from "~/components/wiki-os/shared/WikiContext";
 import { IXNAY_SLUG } from "~/lib/realms/realm-ids";
@@ -286,6 +287,7 @@ export function CoordinatesMapEmbed({
         dragRotate: false,
         touchPitch: false,
         attributionControl: false,
+        pixelRatio: mapPixelRatio(),
         interactive: interactiveVal,
         // Touch: one finger scrolls the page, two pan the map.
         cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,

@@ -26,6 +26,7 @@
 import { buildBaseStyle, type ProjectionMode } from "./map-config";
 import { applyFlatMode } from "./flat-map-adapter";
 import { loadMaplibre } from "~/lib/maps/load-maplibre";
+import { mapPixelRatio } from "~/lib/maps/pixel-ratio";
 import type { Map as MapLibreMap, Popup as MapLibrePopup, StyleSpecification } from "maplibre-gl";
 
 type MapLibreModule = typeof import("maplibre-gl");
@@ -152,6 +153,7 @@ function ensureRole(role: MapRole, opts: AcquireOpts): RoleState {
       maxZoom: opts.maxZoom,
       attributionControl: false,
       dragRotate: false,
+      pixelRatio: mapPixelRatio(),
     });
     // Installed now (off) so every source is tracked before the world surface may switch to flat
     applyFlatMode(map, false, maplibregl);

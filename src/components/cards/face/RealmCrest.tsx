@@ -47,7 +47,7 @@ export function RealmCrest({ realm, size = "sm", muted = false, className }: Rea
   if (crest && crest !== failedCrest) {
     return (
       <img
-        src={proxyCardArtwork(crest)}
+        src={proxyCardArtwork(crest, 160)}
         // Community hosts behind hotlink protection (eurth.org) answer 403 to another site's referrer.
         referrerPolicy="no-referrer"
         alt=""

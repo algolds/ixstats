@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { AnimatePresence, motion, useTransform, type MotionValue } from "motion/react";
 import { api } from "~/trpc/react";
-import { useCardSheetOpen } from "~/hooks/useCardSheet";
 import { useCardsRefresh } from "~/hooks/useCardsRefresh";
 import { usePointerParallax } from "~/hooks/usePointerParallax";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
@@ -16,13 +15,7 @@ import { levelMultiplier, streakMultiplier } from "~/lib/vault/daily-roll";
 import { vaultNotify } from "~/lib/vault/vault-notifications";
 import { DailyChoiceStage } from "./DailyChoiceStage";
 import { DailyClaimedTodayStage, DailyRevealStage } from "./DailyRevealStage";
-import {
-  MONOGRAM_LAYERS,
-  hasAutoOpenedToday,
-  markAutoOpenedToday,
-  type ClaimChoice,
-  type ClaimResult,
-} from "./daily-reward-utils";
+import { MONOGRAM_LAYERS, type ClaimChoice, type ClaimResult } from "./daily-reward-utils";
 
 interface ClaimSession {
   claiming: ClaimChoice | null;
@@ -75,7 +68,7 @@ function StageAtmosphere({
         <>
           <img
             alt=""
-            src={proxyCardArtwork(artwork)}
+            src={proxyCardArtwork(artwork, 320)}
             className="h-full w-full scale-110 object-cover opacity-30 blur-2xl"
           />
           <div className="bg-surface/45 absolute inset-0" />
@@ -86,15 +79,11 @@ function StageAtmosphere({
 }
 
 export function DailyRewardDialog({
-  userId,
   isOpen,
   setIsOpen,
-  autoOpen,
 }: {
-  userId: string;
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
-  autoOpen: boolean;
 }) {
   const utils = api.useUtils();
   const refreshCards = useCardsRefresh();
@@ -110,15 +99,6 @@ export function DailyRewardDialog({
   const streak = balanceData?.loginStreak ?? 0;
   const claimStreak = balanceData?.claimStreak ?? streak;
   const totalBoost = streakMultiplier(claimStreak) * levelMultiplier(balanceData?.vaultLevel ?? 1);
-
-  const sheetOpen = useCardSheetOpen();
-
-  // Auto-open at most once per user per UTC day. Chromeless routes opt out and do not spend it.
-  useEffect(() => {
-    if (!autoOpen || sheetOpen || !canClaim || hasAutoOpenedToday(userId)) return;
-    markAutoOpenedToday(userId);
-    setIsOpen(true);
-  }, [autoOpen, sheetOpen, userId, canClaim, setIsOpen]);
 
   const refreshVault = () => {
     void utils.vault.getBalance.invalidate();

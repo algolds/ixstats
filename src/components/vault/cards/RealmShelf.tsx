@@ -49,7 +49,7 @@ function Banner({ url }: { url: string | null }) {
   if (!url || url === failed) return null;
   return (
     <img
-      src={proxyCardArtwork(url)}
+      src={proxyCardArtwork(url, 640)}
       alt=""
       loading="lazy"
       onError={() => setFailed(url)}

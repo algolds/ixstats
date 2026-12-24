@@ -63,10 +63,10 @@ function LivePill({ match }: { match: LiveActivityMatch }) {
   return (
     <span className="flex items-center gap-2">
       <Radio className="text-red h-3 w-3 shrink-0" />
-      <PreText className="text-label text-caption font-semibold tabular-nums" whiteSpace="nowrap">
+      <PreText className="text-label text-caption font-semibold tabular-nums">
         {shortFor(match.homeTeam)} {state.homeScore}–{state.awayScore} {shortFor(match.awayTeam)}
       </PreText>
-      <PreText className="text-label-secondary text-footnote tabular-nums" whiteSpace="nowrap">
+      <PreText className="text-label-secondary text-footnote tabular-nums">
         {state.isFinal ? "FT" : `${state.minute}'`}
       </PreText>
     </span>

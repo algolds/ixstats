@@ -406,6 +406,9 @@ The public viewer (`/maps`, `MapContainer` → `IxWorldMap`, hooks in `src/compo
 - **Cache invalidation.** `useMapLiveSync` coalesces bursts of `map_data_changed` SSE events into one invalidation (750 ms trailing).
 - **Panel data loads on demand.** Hovering a nation for 200 ms warms its panel queries (`prefetchCountry` in `useMapState`); a click loads whatever is missing. Nothing is fetched for every nation up front.
 - **Relief.** The colour relief, hillshade and 3D terrain share the DEM's land-only tiles (`land=1`), so each tile downloads once. The colour relief is clear up to 10 m, where the elevation bands below it show the same colour, so no fringe is drawn into the sea.
+- **Phones.** On a touch screen the canvas is drawn at no more than 2 device pixels per CSS pixel (`mapPixelRatio`, `src/lib/maps/pixel-ratio.ts`) and the relief takes tiles one zoom level coarser: panning cost is pixels, not JavaScript.
+- **No editor geometry in the viewer.** The viewer shares small helpers with the editor (`shared/overlay-primitives`, `shared/map-interaction`); they must not import the editor's polygon libraries. `client-server-entrypoints.test.ts` walks the imports.
+- **Country embeds** (`CountryMapEmbed`) build one map when they come within 200 px of the viewport and put the neighbours into it when that layer arrives. The country panel asks for wiki sections and pictures only on its Wiki tab.
 - **The address follows the selection** (`useMapAddress`). Picking a nation sets `?country=` as a new history entry, closing it clears the param in place, and Back returns to the nation before. A `country` link without `realm` gets the realm of its nation when the viewer's map would open on another one.
 
 ## Map Delivery (Atlas Release 0)

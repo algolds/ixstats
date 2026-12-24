@@ -16,11 +16,10 @@ import {
   sketchLine,
   sketchStats,
   snapAngle,
-  unwrapNear,
   type Pt,
   type ScreenLayout,
 } from "~/lib/maps/editor/drawing/sketch";
-import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
+import { EARTH_RADIUS_KM, unwrapNear } from "~/lib/maps/planet";
 
 const square: Pt[] = [
   [0, 0],
@@ -119,12 +118,13 @@ describe("readouts", () => {
       [0, 10],
     ];
     expect(sketchStats(bowTie, "polygon", EARTH_RADIUS_KM).crossing).toBe(true);
+    expect(sketchStats([...square, square[0]!], "polygon", EARTH_RADIUS_KM).crossing).toBe(false);
     expect(
-      sketchStats([...square, square[0]!], "polygon", EARTH_RADIUS_KM).crossing
-    ).toBe(false);
-    expect(
-      sketchStats([square[0]!, square[1]!, square[1]!, square[2]!, square[3]!], "polygon", EARTH_RADIUS_KM)
-        .crossing
+      sketchStats(
+        [square[0]!, square[1]!, square[1]!, square[2]!, square[3]!],
+        "polygon",
+        EARTH_RADIUS_KM
+      ).crossing
     ).toBe(false);
   });
 });

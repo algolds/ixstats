@@ -1,39 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCountryMapEmbed } from "~/hooks/useCountryMapEmbed";
 
-interface UseCountryMapEmbedStateProps {
-  countryId: string;
-  highlightCountryIds?: string[];
-  highlightCountryNames?: string[];
-}
-
-export function useCountryMapEmbedState({
-  countryId,
-  highlightCountryIds,
-  highlightCountryNames,
-}: UseCountryMapEmbedStateProps) {
+export function useCountryMapEmbedState(countryId: string) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<any | null>(null);
-  const neighborGeoRef = useRef<any | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
   const query = useCountryMapEmbed(countryId);
-
-  const highlightCountryIdsStr = JSON.stringify(highlightCountryIds);
-  const highlightIdsMemo = useMemo(
-    () => new Set(highlightCountryIds || []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [highlightCountryIdsStr]
-  );
-
-  const highlightCountryNamesStr = JSON.stringify(highlightCountryNames);
-  const highlightNamesMemo = useMemo(
-    () => new Set(highlightCountryNames || []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [highlightCountryNamesStr]
-  );
 
   // Resize map when container dimensions change
   useEffect(() => {
@@ -45,14 +21,5 @@ export function useCountryMapEmbedState({
     return () => observer.disconnect();
   }, [mapReady]);
 
-  return {
-    containerRef,
-    mapRef,
-    neighborGeoRef,
-    mapReady,
-    setMapReady,
-    highlightIdsMemo,
-    highlightNamesMemo,
-    ...query,
-  };
+  return { containerRef, mapRef, mapReady, setMapReady, ...query };
 }

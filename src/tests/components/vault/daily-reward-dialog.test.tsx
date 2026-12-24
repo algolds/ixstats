@@ -120,7 +120,7 @@ describe("DailyRewardProvider & DailyRewardDialog", () => {
     }) as never);
   });
 
-  it("auto-opens with live IxCredits and Card pull choices and zero streak counters", () => {
+  it("auto-opens with live IxCredits and Card pull choices and zero streak counters", async () => {
     jest.mocked(api.vault.getBalance.useQuery).mockReturnValue({
       data: {
         credits: 2450,
@@ -138,7 +138,8 @@ describe("DailyRewardProvider & DailyRewardDialog", () => {
       </DailyRewardProvider>
     );
 
-    expect(screen.getByRole("heading", { name: "Daily reward" })).toBeVisible();
+    // The dialog is downloaded when it first opens
+    expect(await screen.findByRole("heading", { name: "Daily reward" })).toBeVisible();
     expect(document.querySelector("[data-slot='daily-choice-credits']")).toBeInTheDocument();
     expect(document.querySelector("[data-slot='daily-choice-card']")).toBeInTheDocument();
     expect(screen.getByText("2,450")).toBeInTheDocument();
@@ -260,7 +261,7 @@ describe("DailyRewardProvider & DailyRewardDialog", () => {
     expect(screen.queryByText(/streak/i)).not.toBeInTheDocument();
   });
 
-  it("shows Claimed for today without a streak counter when opened after claiming", () => {
+  it("shows Claimed for today without a streak counter when opened after claiming", async () => {
     jest.mocked(api.vault.getBalance.useQuery).mockReturnValue({
       data: {
         credits: 1500,
@@ -280,8 +281,8 @@ describe("DailyRewardProvider & DailyRewardDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open reward modal" }));
 
+    expect(await screen.findByRole("heading", { name: "Claimed for today" })).toBeInTheDocument();
     expect(document.querySelector("[data-slot='daily-already-claimed']")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Claimed for today" })).toBeInTheDocument();
     expect(screen.queryByText(/streak/i)).not.toBeInTheDocument();
   });
 

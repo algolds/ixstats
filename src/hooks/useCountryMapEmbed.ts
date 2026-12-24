@@ -40,7 +40,8 @@ export function useCountryMapEmbed(countryId: string | null | undefined) {
     enabled: enabled && !!bundle,
   });
 
-  return useMemo(() => {
+  // Kept apart from the neighbours, which arrive later: the map is built from these once
+  const country = useMemo(() => {
     const cities = bundle?.cities ?? [];
     const capital = (cities as any[]).find((c: any) => c.isNationalCapital) ?? null;
     const rawBBox = bundle?.boundingBox as number[] | null;
@@ -48,16 +49,6 @@ export function useCountryMapEmbed(countryId: string | null | undefined) {
       rawBBox && rawBBox.length === 4
         ? { minLng: rawBBox[0], minLat: rawBBox[1], maxLng: rawBBox[2], maxLat: rawBBox[3] }
         : null;
-
-    // Derived neighbor feature collection for greyed-out neighbor rendering
-    const worldPolitical =
-      worldMap?.political ??
-      (bundle?.neighbors?.length
-        ? ({
-            type: "FeatureCollection",
-            features: bundle.neighbors,
-          } as unknown as import("geojson").FeatureCollection)
-        : undefined);
 
     return {
       geometry: (bundle?.geometry as GeoJSON.Geometry) ?? null,
@@ -74,14 +65,23 @@ export function useCountryMapEmbed(countryId: string | null | undefined) {
       pois: bundle?.pois ?? [],
       subdivisions: (bundle?.subdivisions ?? []) as EmbedSubdivision[],
 
-      neighbors: bundle?.neighbors ?? [],
-
-      // World political layer for greyed-out neighbor rendering
-      worldPolitical,
-
-      // State
-      isLoading: bundleLoading,
       hasGeometry: !!bundle?.geometry,
     };
-  }, [bundle, worldMap, bundleLoading]);
+  }, [bundle]);
+
+  // The bundle's own neighbours until the world layer is in
+  const political = worldMap?.political;
+  const worldPolitical = useMemo(
+    () =>
+      political ??
+      (bundle?.neighbors?.length
+        ? ({
+            type: "FeatureCollection",
+            features: bundle.neighbors,
+          } as unknown as import("geojson").FeatureCollection)
+        : undefined),
+    [bundle, political]
+  );
+
+  return { ...country, worldPolitical, isLoading: bundleLoading };
 }

@@ -80,13 +80,10 @@ export function WikiWorkspaceTab({
                 )}
               >
                 <div className="flex min-w-0 flex-1 flex-col pr-2">
-                  <PreText
-                    className="text-callout truncate font-medium text-inherit"
-                    whiteSpace="nowrap"
-                  >
+                  <PreText className="text-callout truncate font-medium text-inherit">
                     {draft.title}
                   </PreText>
-                  <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
+                  <PreText className="text-label-secondary text-footnote">
                     {draft.type === "visual"
                       ? "Visual editor (Canvas) draft"
                       : "Source editor draft"}
@@ -121,13 +118,10 @@ export function WikiWorkspaceTab({
                 )}
               >
                 <div className="flex min-w-0 flex-1 flex-col pr-2">
-                  <PreText
-                    className="text-callout truncate font-medium text-inherit"
-                    whiteSpace="nowrap"
-                  >
+                  <PreText className="text-callout truncate font-medium text-inherit">
                     {session.title}
                   </PreText>
-                  <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
+                  <PreText className="text-label-secondary text-footnote">
                     {`Last read ${timeAgo(session.updatedAt)}`}
                   </PreText>
                 </div>
@@ -210,7 +204,7 @@ function IxWikiPageActions({
 function SectionHeader({ label }: { label: string }) {
   return (
     <div className="text-label-secondary text-subhead px-2">
-      <PreText whiteSpace="nowrap">{label}</PreText>
+      <PreText>{label}</PreText>
     </div>
   );
 }
@@ -245,14 +239,10 @@ export function CollapsibleSection({
         <span className="flex items-center gap-1">
           {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           {icon}
-          <PreText className="inline-block text-inherit" whiteSpace="nowrap">
-            {label}
-          </PreText>
+          <PreText className="inline-block text-inherit">{label}</PreText>
         </span>
         {count !== undefined && (
-          <PreText className="text-label-secondary inline-block shrink-0" whiteSpace="nowrap">
-            {String(count)}
-          </PreText>
+          <PreText className="text-label-secondary inline-block shrink-0">{String(count)}</PreText>
         )}
       </button>
       {open && children}
@@ -283,15 +273,10 @@ function QuickAction({
     >
       <span className="flex items-center gap-2">
         <span className="text-label-secondary [&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>
-        <PreText className="text-inherit" whiteSpace="nowrap">
-          {label}
-        </PreText>
+        <PreText className="text-inherit">{label}</PreText>
       </span>
       {shortcut && (
-        <PreText
-          className="bg-fill-4 text-label-secondary rounded-control-sm text-footnote shrink-0 px-2 py-0.5"
-          whiteSpace="nowrap"
-        >
+        <PreText className="bg-fill-4 text-label-secondary rounded-control-sm text-footnote shrink-0 px-2 py-0.5">
           {shortcut}
         </PreText>
       )}

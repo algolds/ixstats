@@ -84,13 +84,11 @@ export function WikiSearchDropdown({
       {searchQuery.length >= 2 && (
         <HaloWell className="space-y-1 p-2">
           <div className="text-label-secondary text-subhead flex items-center justify-between px-2 py-0.5">
-            <PreText className="text-inherit" whiteSpace="nowrap">
+            <PreText className="text-inherit">
               {`Results${searchData?.totalHits ? ` (${searchData.totalHits})` : ""}`}
             </PreText>
             {isSearching && (
-              <PreText className="text-label-secondary text-footnote" whiteSpace="nowrap">
-                Searching…
-              </PreText>
+              <PreText className="text-label-secondary text-footnote">Searching…</PreText>
             )}
           </div>
           {searchResults.length > 0 ? (
@@ -106,9 +104,7 @@ export function WikiSearchDropdown({
                 )}
               >
                 <span className="text-body flex items-center gap-2">
-                  <PreText className="truncate font-medium text-inherit" whiteSpace="nowrap">
-                    {result.title}
-                  </PreText>
+                  <PreText className="truncate font-medium text-inherit">{result.title}</PreText>
                 </span>
                 {result.snippet && (
                   <span className="text-label-secondary text-footnote mt-0.5 line-clamp-1 pl-[22px]">
@@ -118,9 +114,7 @@ export function WikiSearchDropdown({
               </button>
             ))
           ) : !isSearching ? (
-            <PreText className="text-label-secondary text-footnote px-2 py-1" whiteSpace="nowrap">
-              No results
-            </PreText>
+            <PreText className="text-label-secondary text-footnote px-2 py-1">No results</PreText>
           ) : null}
         </HaloWell>
       )}

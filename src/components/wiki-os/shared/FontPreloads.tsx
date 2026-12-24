@@ -21,13 +21,13 @@ const WEIGHTS = [500, 600, 700, 800] as const;
 
 /** The URL of a Schibsted Grotesk weight, as the stylesheet asks for it. */
 export const schibstedFontHref = (weight: number): string =>
-  `${getBasePath()}/fonts/Schibsted%20Grotesk-${weight}.ttf`;
+  `${getBasePath()}/fonts/schibsted-${weight}.woff2`;
 
 export function FontPreloads() {
   for (const weight of WEIGHTS) {
     preload(schibstedFontHref(weight), {
       as: "font",
-      type: "font/ttf",
+      type: "font/woff2",
       crossOrigin: "anonymous",
     });
   }

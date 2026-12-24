@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
-import { haversineKm } from "~/lib/maps/planet";
+import { haversineKm, unwrapNear } from "~/lib/maps/planet";
 import { coalesceToFrame } from "~/lib/frame-coalesce";
 import {
   centerOf,
@@ -17,7 +17,6 @@ import {
   sketchStats,
   snapAngle,
   translate,
-  unwrapNear,
   type Hit,
   type Pt,
   type ScreenLayout,

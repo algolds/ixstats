@@ -29,6 +29,12 @@ capability integer. Each release entry below lists which components advanced and
 - **Analytics:** each legend shows the colours on the map, and a layer that cannot load says so and offers a retry.
 - **Faster:** relief downloads one set of tiles instead of two, the map no longer fetches every nation's details up front, and edits to cities, regions or settings keep the cached terrain tiles.
 
+### Faster on phones
+
+- **Country pages:** pictures arrive near the size they are shown instead of full size. One nation's page went from 13 MB of pictures to under 1 MB.
+- **Maps:** the map draws fewer pixels on a phone, loads fewer relief tiles for the globe and leaves the editor's geometry code out. A country's small map is drawn once, when you reach it.
+- **Every page:** lighter fonts and less code up front, and the glass keeps its blur on touch screens without the costly bend.
+
 ### Sidebar
 
 - **Collapse and expand:** one continuous motion. The list folds into the icon rail without the icons jumping, the open app's sections close, and the account row, wallet and toggle move with it. Settings and Admin fade between their own list and the rail.

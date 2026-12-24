@@ -9,7 +9,7 @@ import { Badge } from "~/components/ui/badge";
 import { FACET_CHART_BG_CLASSES } from "~/components/ui/chart";
 import { EmptyState } from "~/components/ui/empty-state";
 import { FlagImage } from "~/components/ui/facet/identity/FlagImage";
-import { assetUrl } from "~/lib/base-path";
+import { proxyCardArtwork } from "~/lib/cards/ns-image-proxy";
 import { formatRealmDate } from "~/lib/realms/realm-clock";
 import { electionDisplayName } from "~/lib/realms/realm-year";
 import { cn } from "~/lib/utils/cn";
@@ -333,7 +333,8 @@ export function StateBlock({ layer, onMore }: BlockProps) {
   const offices = stateLeaders(state, identity);
   const system = g?.type ?? identity.governmentType;
   const departments = g?.departments ?? [];
-  const portraitUrl = assetUrl(layer.media?.leaderPortraitUrl);
+  const portrait = layer.media?.leaderPortraitUrl;
+  const portraitUrl = portrait ? proxyCardArtwork(portrait, 160) : null;
   const [failedPortrait, setFailedPortrait] = useState<string | null>(null);
   const showPortrait = Boolean(portraitUrl && failedPortrait !== portraitUrl);
   const next = e?.upcomingName

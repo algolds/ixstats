@@ -8,6 +8,8 @@
  *   - `wiki/File:<name>` / `wiki/Image:<name>` / `wiki/Special:Redirect/file/<name>` (rewritten to Special:FilePath)
  *   - a bare image file name (rewritten to Special:FilePath)
  *   - `thumb.php?f=<name>&width=<n>` (only `f` and a numeric `width`/`w` are forwarded)
+ * A picture wider than the width asked for is shrunk here (`_resize.ts`), so a thumbnail the wiki does not make never
+ * costs the reader the whole file.
  * Other than those, only a numeric `width` query parameter is forwarded, and every success response
  * goes through `imageOnlyResponse` (`image/*` only, 15 MB cap, nosniff).
  */
@@ -51,6 +53,8 @@ interface MediaTarget {
   query: string;
   /** The file the request is for: a thumb.php `f`, or the last path segment. */
   fileName: string;
+  /** The width asked for, by parameter or by a thumbnail's name (`300px-Foo.png`). */
+  width?: number;
 }
 
 /** The first of `names` whose value is a plain number of at most four digits. */
@@ -64,18 +68,35 @@ function numericParam(params: URLSearchParams, ...names: string[]): string | nul
 
 function pathTarget(path: string[], params: URLSearchParams): MediaTarget {
   const width = numericParam(params, "width");
-  return { path, query: width ? `?width=${width}` : "", fileName: path[path.length - 1] ?? "" };
+  const fileName = path[path.length - 1] ?? "";
+  const asked = width ?? /^(\d{1,4})px-/.exec(fileName)?.[1];
+  return {
+    path,
+    query: width ? `?width=${width}` : "",
+    fileName,
+    width: asked ? Number(asked) : undefined,
+  };
 }
 
 /** `thumb.php?f=<name>[&width=<n>|&w=<n>]`: nothing but the file name and a numeric width is forwarded. */
 function thumbTarget(params: URLSearchParams): MediaTarget | null {
   const file = params.get("f")?.trim();
-  if (!file || file.length > MAX_FILE_NAME_LENGTH || isUnsafeSegment(file) || /[\x00-\x1F]/.test(file)) {
+  if (
+    !file ||
+    file.length > MAX_FILE_NAME_LENGTH ||
+    isUnsafeSegment(file) ||
+    /[\x00-\x1F]/.test(file)
+  ) {
     return null;
   }
   const width = numericParam(params, "width", "w");
   const query = `?f=${encodeURIComponent(file)}${width ? `&width=${width}` : ""}`;
-  return { path: ["thumb.php"], query, fileName: file };
+  return {
+    path: ["thumb.php"],
+    query,
+    fileName: file,
+    width: width ? Number(width) : undefined,
+  };
 }
 
 /**
@@ -98,7 +119,11 @@ function resolveMediaTarget(segments: string[], params: URLSearchParams): MediaT
 }
 
 /** The `wiki/...` shapes: Special:FilePath as-is; File:, Image: and Special:Redirect/file/ rewritten to it. */
-function wikiPageTarget(second: string, rest: string[], params: URLSearchParams): MediaTarget | null {
+function wikiPageTarget(
+  second: string,
+  rest: string[],
+  params: URLSearchParams
+): MediaTarget | null {
   const namespace = second.toLowerCase();
   if (namespace === "special:filepath") {
     return rest.length > 0 ? pathTarget(["wiki", second, ...rest], params) : null;
@@ -118,13 +143,17 @@ function wikiPageTarget(second: string, rest: string[], params: URLSearchParams)
 function registerAssetOnce(filename: string, originBaseUrl: string): void {
   void MediaAssetService.findAsset(filename)
     .then(async (existing) => {
-      if (!existing) await MediaAssetService.registerAsset({ filename, originBaseUrl }).catch(() => null);
+      if (!existing)
+        await MediaAssetService.registerAsset({ filename, originBaseUrl }).catch(() => null);
     })
     .catch(() => null);
 }
 
 /** Try MediaWiki's canonical Special:FilePath (local uploads, InstantCommons), then the Commons MD5 shard. */
-async function fetchImageFallback(baseUrl: string, cleanFilename: string): Promise<Response | null> {
+async function fetchImageFallback(
+  baseUrl: string,
+  cleanFilename: string
+): Promise<Response | null> {
   const headers = { "User-Agent": FALLBACK_USER_AGENT, Accept: "image/*,*/*" };
   const filePathRes = await fetchFromAllowedHost(
     `${baseUrl}/wiki/Special:FilePath/${encodeURIComponent(cleanFilename)}`,
@@ -183,7 +212,11 @@ export async function GET(
       return new NextResponse(null, { status: response?.status || 404, headers: corsHeaders });
     }
 
-    const result = await imageOnlyResponse(response, { headers: request.headers, fileName: target.fileName });
+    const result = await imageOnlyResponse(response, {
+      headers: request.headers,
+      fileName: target.fileName,
+      width: target.width,
+    });
     // Register in `wiki_assets` only for files that really answered with an image.
     if (result.status === 200 && isImageFile && cleanFilename) {
       registerAssetOnce(cleanFilename, baseUrl);

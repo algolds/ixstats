@@ -6,15 +6,27 @@ import { mediaWikiHostPattern } from "~/lib/wiki-os/config";
 /** An absolute URL on the wiki's own host; group 1 is the path. */
 const IXWIKI_URL = new RegExp(`^https?:\\/\\/${mediaWikiHostPattern()}\\/(.+)$`, "i");
 
+/** Served by IxWiki's media proxy, which can shrink a picture. */
+const IXWIKI_PROXY = "/api/mediawiki/ixwiki/";
+
 /**
- * Converts a card artwork URL to use our proxy endpoint if needed.
+ * Converts a card artwork URL to use our proxy endpoint if needed, asking for a copy about `width` pixels wide where
+ * the proxy can shrink it (IxWiki's files, whose originals run to many megabytes). Give the CSS width times two.
+ */
+export function proxyCardArtwork(artworkUrl: string | null | undefined, width?: number): string {
+  const url = proxiedArtwork(artworkUrl);
+  return width && url.includes(IXWIKI_PROXY) && !url.includes("?") ? `${url}?width=${width}` : url;
+}
+
+/**
+ * The proxied URL of the original.
  * Supports:
  * 1. NationStates images (proxied via /api/proxy-ns-image)
  * 2. Wiki images (ixwiki, iiwiki, althistory, AltHistory's Fandom CDN and Commons uploads, through their media
  *    proxies; the CDN and Commons files by name, which the proxy resolves with `imageinfo`)
  * 3. Relative URLs (returns as-is, prepended with basePath)
  */
-export function proxyCardArtwork(artworkUrl: string | null | undefined): string {
+function proxiedArtwork(artworkUrl: string | null | undefined): string {
   // Return placeholder if no URL provided
   if (!artworkUrl) {
     return "/images/cards/lore-placeholder.svg";

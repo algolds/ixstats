@@ -221,6 +221,11 @@
 @utility facet-lens {
   background-color: color-mix(in srgb, var(--color-surface) var(--lens-frost, 40%), transparent);
   backdrop-filter: var(--lens-refraction, url(#facet-lens)) var(--lens-diffuse,);
+  /* The refraction is redrawn whenever its backdrop moves, which a phone cannot keep up with: touch
+     devices get the frost alone (the empty value leaves only --lens-diffuse), as iPhones always did. */
+  @media (pointer: coarse) {
+    --lens-refraction: ;
+  }
   border: 1px solid var(--glass-hairline);
   box-shadow:
     inset 0 1px 0 0 rgb(255 255 255 / calc(0.55 * var(--shadow-strength, 1))),

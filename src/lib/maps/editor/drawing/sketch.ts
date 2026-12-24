@@ -22,12 +22,6 @@ export type SnapHit = { point: Pt; label: string };
 /** Fewest points a finished sketch has. */
 export const minPoints = (kind: SketchKind) => (kind === "polygon" ? 3 : 2);
 
-/** `lng` moved by whole turns to lie within 180° of `prev`, so a sketch crosses the seam without a jump. */
-export function unwrapNear(lng: number, prev: number | undefined): number {
-  if (prev === undefined) return lng;
-  return lng - 360 * Math.round((lng - prev) / 360);
-}
-
 export const insertAt = (points: readonly Pt[], index: number, p: Pt): Pt[] => [
   ...points.slice(0, index),
   p,

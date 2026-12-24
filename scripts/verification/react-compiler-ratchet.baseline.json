@@ -85,8 +85,6 @@
   "src/components/maps/vexel/ExportDialog.tsx": 1,
   "src/components/maps/widgets/CoordinatesMapEmbed.tsx": 1,
   "src/components/maps/widgets/CountryMapEmbed.tsx": 1,
-  "src/components/maps/widgets/hooks/useCountryMapEmbedLayers.ts": 1,
-  "src/components/maps/widgets/hooks/useCountryMapEmbedState.ts": 2,
   "src/components/media/MediaContext.tsx": 1,
   "src/components/messages/MessagesAddParticipantsModal.tsx": 1,
   "src/components/messages/MessagesNewConversationModal.tsx": 1,

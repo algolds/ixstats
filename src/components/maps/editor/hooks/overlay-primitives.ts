@@ -2,7 +2,8 @@
 
 import type { Feature } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { unwrapNear, type Pt, type ScreenPt } from "~/lib/maps/editor/drawing/sketch";
+import type { Pt, ScreenPt } from "~/lib/maps/editor/drawing/sketch";
+import { unwrapNear } from "~/lib/maps/planet";
 import { isEditorConfirmOpen } from "../components/EditorConfirmDialog";
 import { isKeyboardInputTarget, isOverlayElementFocused } from "./drag-utils";
 

@@ -90,9 +90,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
       <div className="space-y-3 p-3">
         <SettingsHeader onClose={onClose} isOnWikiPage={isOnWikiPage} />
         <HaloWell className="py-6 text-center">
-          <PreText className="text-label-secondary text-body" whiteSpace="nowrap">
-            Loading…
-          </PreText>
+          <PreText className="text-label-secondary text-body">Loading…</PreText>
         </HaloWell>
       </div>
     );
@@ -315,9 +313,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
                     className="text-label-secondary hover:text-destructive hover:bg-destructive/10"
                   >
                     <LogOut aria-hidden />
-                    <PreText className="text-inherit" whiteSpace="nowrap">
-                      Sign out
-                    </PreText>
+                    <PreText className="text-inherit">Sign out</PreText>
                   </Button>
                 </SignOutButton>
               </div>

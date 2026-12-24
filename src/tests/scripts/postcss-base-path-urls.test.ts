@@ -83,7 +83,7 @@ describe("the reader's font preloads", () => {
   it("ask for the URLs the processed stylesheet loads, under the base path and without one", () => {
     for (const basePath of [BASE, ""]) {
       const href = hrefUnder(basePath, 500);
-      expect(href).toBe(`${basePath}/fonts/Schibsted%20Grotesk-500.ttf`);
+      expect(href).toBe(`${basePath}/fonts/schibsted-500.woff2`);
       expect(fontUrls(run(TYPOGRAPHY, basePath)).map((url) => encodeURI(url ?? ""))).toContain(
         href
       );

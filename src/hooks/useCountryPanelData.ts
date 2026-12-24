@@ -22,7 +22,12 @@ const DB_QUERY_OPTS = {
   gcTime: 60 * 60_000, // 1 hour
 } as const;
 
-export function useCountryPanelData(countryId: string | null, displayName?: string | null) {
+/** `wikiTab`: the Wiki tab is open. Only it shows the page's sections and pictures, and each read asks a wiki. */
+export function useCountryPanelData(
+  countryId: string | null,
+  displayName: string | null | undefined,
+  wikiTab: boolean
+) {
   const { data: summary, isLoading: summaryLoading } = api.countries.getMapSummary.useQuery(
     { countryId: countryId! },
     { enabled: !!countryId, ...DB_QUERY_OPTS }
@@ -46,12 +51,12 @@ export function useCountryPanelData(countryId: string | null, displayName?: stri
   const wikiInput = { countryName: wikiName!, countryId: countryId ?? undefined };
 
   const { data: wikiSections } = api.countries.getWikiSectionPreviews.useQuery(wikiInput, {
-    enabled: !!wikiName,
+    enabled: wikiTab && !!wikiName,
     ...WIKI_QUERY_OPTS,
   });
 
   const { data: wikiImages } = api.countries.getWikiPageImages.useQuery(wikiInput, {
-    enabled: !!wikiName,
+    enabled: wikiTab && !!wikiName,
     ...WIKI_QUERY_OPTS,
   });
 

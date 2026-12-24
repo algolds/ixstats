@@ -1,5 +1,12 @@
 import type { Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
-import { getFeatureCoords } from "../utils/map-helpers";
+import type { Geometry, Position } from "geojson";
+
+/** The position of a point feature (a multi-point's first). */
+export function getFeatureCoords(geometry: Geometry): Position | undefined {
+  if (geometry.type === "Point") return geometry.coordinates;
+  if (geometry.type === "MultiPoint") return geometry.coordinates[0];
+  return undefined;
+}
 
 export type EditorMouseEvent = MapLayerMouseEvent & { routeClicked?: boolean };
 type MouseListener = (e: EditorMouseEvent) => void;

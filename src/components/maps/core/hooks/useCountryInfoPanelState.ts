@@ -28,8 +28,9 @@ export function useCountryInfoPanelState({
   country,
   onNeighborClick,
 }: UseCountryInfoPanelStateProps) {
+  const [activeTab, setActiveTab] = useState<"overview" | "info" | "geography">("overview");
   const { summary, neighbors, sovereignty, wikiSections, wikiImages, isLoading } =
-    useCountryPanelData(country.countryId, country.displayName);
+    useCountryPanelData(country.countryId, country.displayName, activeTab === "info");
 
   const displayName = summary?.name ?? country.displayName;
   const wikiName = country.displayName;
@@ -58,16 +59,12 @@ export function useCountryInfoPanelState({
     );
   }, [userProfile?.countryId, country.countryId]);
 
-  const [activeTab, setActiveTab] = useState<"overview" | "info" | "geography">("overview");
   const [activeModal, setActiveModal] = useState<"gdp" | "population" | null>(null);
   const [introExpanded, setIntroExpanded] = useState(false);
   const [sectionsExpanded, setSectionsExpanded] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   const hasGeoTab = !!country.countryId;
-  const hasInfoTab = useMemo(() => {
-    return !!(wikiRichIntro || wikiSections || wikiImages);
-  }, [wikiRichIntro, wikiSections, wikiImages]);
 
   const handleNeighborClick = useCallback(
     (neighbor: NeighborTarget) => {
@@ -99,7 +96,6 @@ export function useCountryInfoPanelState({
     lightboxSrc,
     setLightboxSrc,
     hasGeoTab,
-    hasInfoTab,
     handleNeighborClick,
   };
 }

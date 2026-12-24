@@ -10,6 +10,7 @@ import { iiwikiAllows, type IiwikiFeature } from "~/lib/wiki-os/iiwiki-switch";
 import { isAllowedMediaUrl } from "~/lib/wiki-os/media-hosts";
 import { sisterIdForUrl } from "~/lib/wiki-os/upstream-guard";
 import { MEDIA_CORS_HEADERS } from "./_config";
+import { shrinkImage } from "./_resize";
 
 /** Largest image body the proxies will relay (Content-Length checked first, then while streaming). */
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
@@ -119,6 +120,8 @@ export interface ImageRequest {
   headers: Headers;
   /** The requested file, used to name an SVG download. */
   fileName?: string;
+  /** The width asked for: a larger picture is sent shrunk to about this, as WebP. */
+  width?: number;
   /** Replaces the daily revalidation: for a file that may be replaced in minutes (a staged WikiOS upload). */
   cacheControl?: string;
 }
@@ -189,8 +192,9 @@ export async function imageOnlyResponse(
   const body = await readCapped(res);
   if (!body) return reject(413);
 
-  return new NextResponse(body, {
+  const shrunk = await shrinkImage(body, contentType, request.width);
+  return new NextResponse(shrunk ?? body, {
     status: 200,
-    headers: imageResponseHeaders(contentType, request),
+    headers: imageResponseHeaders(shrunk ? "image/webp" : contentType, request),
   });
 }

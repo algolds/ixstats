@@ -1,7 +1,7 @@
 import type { MultiPolygon, Polygon } from "geojson";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { wrapLng } from "~/lib/maps/border-editor";
-import { unwrapNear } from "~/lib/maps/editor/drawing/sketch";
+import { unwrapNear } from "~/lib/maps/planet";
 import { rebaseNationalSize, SIZE_BEFORE_SELECT } from "~/lib/economy/national-size";
 import { realmFactsSource } from "~/lib/maps/realm-map-settings";
 
@@ -137,7 +137,8 @@ export function combineRegions(regions: LinkedRegion[]) {
     .map((r) => ({ c: asPair(r.centroid), w: r.areaSqKm ?? 0 }))
     .filter((r): r is { c: [number, number]; w: number } => r.c !== null);
   const weight = centred.reduce((sum, r) => sum + r.w, 0);
-  const near = centred.reduce((a, b) => (b.w > a.w ? b : a), centred[0] ?? { c: [0, 0], w: 0 }).c[0];
+  const near = centred.reduce((a, b) => (b.w > a.w ? b : a), centred[0] ?? { c: [0, 0], w: 0 })
+    .c[0];
   const centroid =
     centred.length === 0
       ? null
@@ -206,7 +207,9 @@ export async function syncCountryGeometryFromMapLayer(
       data: {
         ...(geometry && { geometry: geometry as unknown as Prisma.InputJsonValue }),
         ...(mapLayer.centroid != null && { centroid: mapLayer.centroid as Prisma.InputJsonValue }),
-        ...(mapLayer.boundingBox != null && { boundingBox: mapLayer.boundingBox as Prisma.InputJsonValue }),
+        ...(mapLayer.boundingBox != null && {
+          boundingBox: mapLayer.boundingBox as Prisma.InputJsonValue,
+        }),
         ...(syncLandArea &&
           mapLayer.areaSqKm != null && {
             landArea: mapLayer.areaSqKm,

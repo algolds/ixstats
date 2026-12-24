@@ -37,8 +37,6 @@ beforeEach(() => {
     isLoading: false,
     hasGeometry: true,
     bbox: { minLng: 10, minLat: 40, maxLng: 20, maxLat: 44 },
-    highlightIdsMemo: new Set<string>(),
-    highlightNamesMemo: new Set<string>(),
     worldPolitical: null,
     subdivisions: [
       {
@@ -113,7 +111,6 @@ describe("CountryMapEmbed focus", () => {
     // The user's own opening fit settles at zoom 5, then the user zooms in to 8: all tiers show.
     populateEmbedMap(fakeMap as unknown as MapLibreMap, {
       state: mockState as never,
-      countryId: "c1",
       showNeighbors: false,
       showCities: true,
       showSubdivisions: false,

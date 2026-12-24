@@ -21,12 +21,6 @@ import { toCarrierLngLat } from "~/lib/maps/flat-projection";
 import { useCountryMapEmbedState } from "~/components/maps/widgets/hooks/useCountryMapEmbedState";
 import { useCountryMapEmbedLayers } from "~/components/maps/widgets/hooks/useCountryMapEmbedLayers";
 
-/** A clicked map feature, identified by kind + record id. */
-interface CountryMapFeature {
-  kind: "city" | "subdivision";
-  id: string;
-}
-
 interface CountryMapEmbedProps {
   countryId: string;
   height?: string;
@@ -35,15 +29,9 @@ interface CountryMapEmbedProps {
   showCities?: boolean;
   showSubdivisions?: boolean;
   interactive?: boolean;
-  onCountryClick?: () => void;
-  onNeighborClick?: (countryId: string) => void;
-  /** Fired when a city/subdivision feature is clicked. Enables click-to-manage. */
-  onFeatureClick?: (feature: CountryMapFeature) => void;
   boundsPadding?: number;
   /** Pixels of the map's right side covered by a floating panel. */
   insetRight?: number;
-  highlightCountryIds?: string[];
-  highlightCountryNames?: string[];
   /** Fly the map to one subdivision (fit its bounds) or one point, once the map is ready. */
   focus?: MapFocus | null;
   /** Shown instead of the "No map data available" note when the country has no territory yet. */
@@ -61,21 +49,12 @@ export function CountryMapEmbed({
   showCities = true,
   showSubdivisions = false,
   interactive = true,
-  onCountryClick,
-  onNeighborClick,
-  onFeatureClick,
   boundsPadding = 40,
   insetRight,
-  highlightCountryIds,
-  highlightCountryNames,
   focus,
   emptyFallback,
 }: CountryMapEmbedProps) {
-  const state = useCountryMapEmbedState({
-    countryId,
-    highlightCountryIds,
-    highlightCountryNames,
-  });
+  const state = useCountryMapEmbedState(countryId);
 
   useCountryMapEmbedLayers({
     state,
@@ -84,9 +63,6 @@ export function CountryMapEmbed({
     showCities,
     showSubdivisions,
     interactive,
-    onCountryClick,
-    onNeighborClick,
-    onFeatureClick,
     boundsPadding,
   });
 

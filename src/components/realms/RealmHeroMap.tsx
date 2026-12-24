@@ -18,6 +18,7 @@ import type { CardRealmBadge } from "~/lib/cards/face/types";
 import { clampFlatCenterLat, toCarrierGeoJSON } from "~/lib/maps/flat-projection";
 import { loadMaplibre } from "~/lib/maps/load-maplibre";
 import { MAP_SYMBOL_FONTS } from "~/lib/maps/map-config";
+import { mapPixelRatio } from "~/lib/maps/pixel-ratio";
 import {
   NPC_FILL,
   coverView,
@@ -317,6 +318,7 @@ async function mountHeroMap(opts: MountOptions): Promise<MapLibreMap | null> {
     minZoom: Math.max(0, view.zoom - 1),
     maxZoom: Math.max(MAX_ZOOM, view.zoom + 2),
     attributionControl: false,
+    pixelRatio: mapPixelRatio(),
     cooperativeGestures: true,
     dragRotate: false,
     pitchWithRotate: false,

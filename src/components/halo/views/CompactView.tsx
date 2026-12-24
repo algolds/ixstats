@@ -117,7 +117,7 @@ export function CompactView({
             >
               <Bell className="text-yellow h-3 w-3" />
               <span className="text-label text-caption max-w-[200px] truncate whitespace-nowrap">
-                <PreText whiteSpace="nowrap">{peekText}</PreText>
+                <PreText>{peekText}</PreText>
               </span>
             </motion.div>
           ) : (
@@ -177,7 +177,7 @@ export function CompactView({
                     <ProfileCircle aria-hidden className="text-label-secondary size-4" />
                   )}
                   <span className="sr-only sm:hidden">Account</span>
-                  <PreText className="hidden text-inherit sm:inline" whiteSpace="nowrap">
+                  <PreText className="hidden text-inherit sm:inline">
                     {`${greeting}${user?.firstName ? `, ${user.firstName}` : ""}`}
                   </PreText>
                 </button>

@@ -4,7 +4,6 @@ import type { EditorMode } from "~/hooks/useMapEditor";
 import {
   getGeoJSONSource,
   updateSnapGuide,
-  getFeatureCoords,
   EMPTY_FC,
   collection,
   lineFeature,
@@ -20,6 +19,7 @@ import {
   type ScreenPoint,
 } from "./drag-utils";
 import {
+  getFeatureCoords,
   canvasPoint,
   createListeners,
   createLongPress,

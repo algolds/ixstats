@@ -1,15 +1,22 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useAuth } from "@clerk/nextjs";
 import { api } from "~/trpc/react";
 import { focusRing } from "~/components/ui/button";
 import { cn } from "~/lib/utils/cn";
-import { DailyRewardDialog } from "./daily-reward/DailyRewardDialog";
+import { useCardSheetOpen } from "~/hooks/useCardSheet";
+import { hasAutoOpenedToday, markAutoOpenedToday } from "./daily-reward/daily-reward-utils";
+
+/** Loaded when it first opens: it brings the card faces, and this provider is on every page. */
+const DailyRewardDialog = dynamic(
+  () => import("./daily-reward/DailyRewardDialog").then((m) => m.DailyRewardDialog),
+  { ssr: false }
+);
 
 interface DailyRewardContextValue {
   open: () => void;
-  isOpen: boolean;
 }
 
 const DailyRewardContext = createContext<DailyRewardContextValue | null>(null);
@@ -26,6 +33,21 @@ export function useDailyReward(): { open: () => void } {
   return { open };
 }
 
+/** Opens the dialog at most once per user per UTC day. Chromeless routes leave it out and do not spend it. */
+function DailyRewardAutoOpen({ userId, open }: { userId: string; open: () => void }) {
+  const { data: balanceData } = api.vault.getBalance.useQuery(undefined);
+  const canClaim = balanceData?.canClaimDailyBonus ?? false;
+  const sheetOpen = useCardSheetOpen();
+
+  useEffect(() => {
+    if (sheetOpen || !canClaim || hasAutoOpenedToday(userId)) return;
+    markAutoOpenedToday(userId);
+    open();
+  }, [sheetOpen, userId, canClaim, open]);
+
+  return null;
+}
+
 export function DailyRewardProvider({
   children,
   autoOpen = true,
@@ -35,21 +57,15 @@ export function DailyRewardProvider({
   autoOpen?: boolean;
 }) {
   const { userId } = useAuth();
-  const [isOpen, setIsOpen] = useState(false);
-  const open = useCallback(() => setIsOpen(true), []);
-  const value = useMemo(() => ({ open, isOpen }), [open, isOpen]);
+  // Null until it first opens, and kept after that so it can animate out
+  const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const open = () => setIsOpen(true);
 
   return (
-    <DailyRewardContext.Provider value={value}>
+    <DailyRewardContext.Provider value={{ open }}>
       {children}
-      {userId && (
-        <DailyRewardDialog
-          userId={userId}
-          isOpen={isOpen}
-          setIsOpen={setIsOpen}
-          autoOpen={autoOpen}
-        />
-      )}
+      {userId && autoOpen && <DailyRewardAutoOpen userId={userId} open={open} />}
+      {userId && isOpen !== null && <DailyRewardDialog isOpen={isOpen} setIsOpen={setIsOpen} />}
     </DailyRewardContext.Provider>
   );
 }

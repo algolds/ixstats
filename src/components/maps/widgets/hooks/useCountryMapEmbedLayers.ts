@@ -1,110 +1,125 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
+import { useEffect } from "react";
+import type { StyleSpecification } from "maplibre-gl";
 import { buildBaseStyle } from "~/lib/maps/map-config";
 import { loadMaplibre } from "~/lib/maps/load-maplibre";
+import { mapPixelRatio } from "~/lib/maps/pixel-ratio";
 import { toCarrierLngLat } from "~/lib/maps/flat-projection";
-import { populateEmbedMap, type EmbedLayerOptions } from "../embed-map-layers";
+import { populateEmbedMap, setEmbedNeighbors, type EmbedLayerOptions } from "../embed-map-layers";
+import type { useCountryMapEmbedState } from "./useCountryMapEmbedState";
 
-interface UseCountryMapEmbedLayersProps extends Partial<EmbedLayerOptions> {
-  state: EmbedLayerOptions["state"];
+interface UseCountryMapEmbedLayersProps extends Omit<EmbedLayerOptions, "state"> {
+  state: ReturnType<typeof useCountryMapEmbedState>;
   countryId: string;
-  interactive?: boolean;
+  interactive: boolean;
 }
 
+/** The embed builds its map once it is this close to the viewport. */
+const BUILD_MARGIN = "200px";
+
+/**
+ * The embed's own MapLibre map: built from the country's bundle when it comes near the viewport, with the neighbours
+ * put in when they arrive.
+ */
 export function useCountryMapEmbedLayers({
   state,
   countryId,
-  showNeighbors = true,
-  showCities = true,
-  showSubdivisions = false,
-  interactive = true,
-  onCountryClick,
-  onNeighborClick,
-  onFeatureClick,
-  boundsPadding = 40,
+  showNeighbors,
+  showCities,
+  showSubdivisions,
+  interactive,
+  boundsPadding,
 }: UseCountryMapEmbedLayersProps) {
-  const { mapRef, setMapReady } = state;
+  const { containerRef, mapRef, mapReady, setMapReady, worldPolitical } = state;
+  const { geometry, centroid, bbox, displayName, featureId, fillColor } = state;
+  const { cities, capital, subdivisions } = state;
 
-  /** `isCancelled` turns true when the effect that started this run is cleaned up, at whatever stage the run is. */
-  const initMap = useCallback(
-    async (isCancelled: () => boolean) => {
-      if (!state.containerRef.current || !state.geometry) return;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!geometry || !container) return;
+    let cancelled = false;
 
-      // Flat in Plate Carrée, drawn through Mercator (flat-projection.ts); the layers convert their own data
-      const initialCenter = state.centroid
-        ? toCarrierLngLat(state.centroid.lng, state.centroid.lat)
-        : toCarrierLngLat(10, 5);
-
+    const build = async () => {
       const maplibregl = await loadMaplibre();
-      if (isCancelled() || !state.containerRef.current) return;
+      if (cancelled) return;
 
-      // Each embed owns its own standalone MapLibre instance. The ref holds it from here on, so the
-      // effect's cleanup removes it whether or not it has loaded.
+      // The ref holds the map from here on, so the cleanup removes it whether or not it has loaded.
       const map = new maplibregl.Map({
-        container: state.containerRef.current,
-        style: buildBaseStyle("mercator") as any,
-        center: initialCenter,
+        container,
+        style: buildBaseStyle("mercator") as StyleSpecification,
+        // Flat in Plate Carrée, drawn through Mercator (flat-projection.ts); the layers convert their own data
+        center: centroid ? toCarrierLngLat(centroid.lng, centroid.lat) : toCarrierLngLat(10, 5),
         zoom: 3,
         attributionControl: false,
         dragRotate: false,
         interactive,
+        pixelRatio: mapPixelRatio(),
       });
       mapRef.current = map;
 
       map.on("load", () => {
-        if (isCancelled()) return;
+        if (cancelled) return;
         populateEmbedMap(map, {
-          state,
-          countryId,
+          state: {
+            geometry,
+            bbox,
+            displayName,
+            featureId,
+            fillColor,
+            cities,
+            capital,
+            subdivisions,
+          },
           showNeighbors,
           showCities,
           showSubdivisions,
           boundsPadding,
-          onCountryClick,
-          onNeighborClick,
-          onFeatureClick,
         });
         setMapReady(true);
       });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      state.geometry,
-      state.centroid,
-      state.bbox,
-      state.featureId,
-      state.displayName,
-      state.fillColor,
-      state.neighbors,
-      state.cities,
-      state.capital,
-      state.subdivisions,
-      state.worldPolitical,
-      showNeighbors,
-      showCities,
-      showSubdivisions,
-      interactive,
-      onCountryClick,
-      onNeighborClick,
-      onFeatureClick,
-      boundsPadding,
-      countryId,
-      mapRef,
-      setMapReady,
-    ]
-  );
+    };
 
-  useEffect(() => {
-    if (!state.geometry) return;
-    let cancelled = false;
-    const timer = setTimeout(() => void initMap(() => cancelled), 50);
+    const nearby = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        nearby.disconnect();
+        void build();
+      },
+      { rootMargin: BUILD_MARGIN }
+    );
+    nearby.observe(container);
+
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      nearby.disconnect();
       mapRef.current?.remove();
       mapRef.current = null;
       setMapReady(false);
     };
-  }, [initMap, state.geometry, mapRef, setMapReady]);
+  }, [
+    containerRef,
+    mapRef,
+    setMapReady,
+    geometry,
+    centroid,
+    bbox,
+    displayName,
+    featureId,
+    fillColor,
+    cities,
+    capital,
+    subdivisions,
+    showNeighbors,
+    showCities,
+    showSubdivisions,
+    interactive,
+    boundsPadding,
+  ]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || !worldPolitical) return;
+    setEmbedNeighbors(map, worldPolitical, countryId, { featureId, displayName });
+  }, [mapRef, mapReady, worldPolitical, countryId, featureId, displayName]);
 }

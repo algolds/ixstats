@@ -24,7 +24,11 @@ import { proxyCardArtwork } from "~/lib/cards/ns-image-proxy";
 import { cardSheetHref } from "~/lib/cards/face/sheet-link";
 import { CARD_HUB_PATHS } from "~/lib/cards/hub-routes";
 import { countryTabHref } from "~/lib/country/country-routes";
-import { classifyArticleTopic, cleanSummary, type ArticleTopic } from "~/lib/country/article-topics";
+import {
+  classifyArticleTopic,
+  cleanSummary,
+  type ArticleTopic,
+} from "~/lib/country/article-topics";
 import { stripHtml } from "~/lib/utils/sanitize-html";
 
 const TOPIC_BADGES: Record<ArticleTopic, { label: string; icon: React.ReactNode }> = {
@@ -40,7 +44,7 @@ const TOPIC_BADGES: Record<ArticleTopic, { label: string; icon: React.ReactNode 
 };
 
 function ArticleSpotlightTile({ article }: { article: ProfileMediaArticle }) {
-  const resolvedUrl = article.imageUrl ? proxyCardArtwork(article.imageUrl) : null;
+  const resolvedUrl = article.imageUrl ? proxyCardArtwork(article.imageUrl, 640) : null;
   const [failed, setFailed] = useState<string | null>(null);
   const showImage = Boolean(resolvedUrl && failed !== resolvedUrl);
   const isVector = Boolean(resolvedUrl && /\.svg(?:$|\?)/i.test(resolvedUrl));

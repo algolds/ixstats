@@ -9,6 +9,7 @@
  */
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { useUser } from "~/context/auth-context";
@@ -35,13 +36,17 @@ import {
 import { useNavExpanded } from "~/lib/navigation/use-nav-expanded";
 import { AccountMenu } from "./AccountMenu";
 import { AppSidebar } from "./AppSidebar";
-import { FeedbackModal } from "./FeedbackModal";
 import { SidebarVaultCard } from "./SidebarVaultCard";
 import { TabBar } from "./TabBar";
 import { ShellHalo } from "./ShellHalo";
 import { useForumNavFlags } from "./use-forum-nav-flags";
 import { useNavBadges } from "./use-nav-badges";
 import { useHydrated } from "~/hooks/useHydrated";
+
+/** Loaded when someone opens it: this shell is on every page. */
+const FeedbackModal = dynamic(() => import("./FeedbackModal").then((m) => m.FeedbackModal), {
+  ssr: false,
+});
 
 export function FacetShell() {
   const pathname = stripBasePath(usePathname() || "/");
