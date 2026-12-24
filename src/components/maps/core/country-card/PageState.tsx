@@ -7,6 +7,7 @@ export function PageState({
   loading,
   error,
   subject,
+  message,
   onRetry,
   children,
 }: {
@@ -14,6 +15,8 @@ export function PageState({
   error: boolean;
   /** What the page shows, in a sentence's middle: "relations". */
   subject: string;
+  /** What to say of a failure that has a better explanation. */
+  message?: string;
   onRetry: () => void;
   children: ReactNode;
 }) {
@@ -29,7 +32,7 @@ export function PageState({
   if (error) {
     return (
       <div role="alert" className="flex flex-col items-start gap-3">
-        <p className="text-body text-label-secondary">Couldn&apos;t load {subject}.</p>
+        <p className="text-body text-label-secondary">{message ?? `Couldn't load ${subject}.`}</p>
         <Button type="button" variant="outline" onClick={onRetry}>
           Try again
         </Button>

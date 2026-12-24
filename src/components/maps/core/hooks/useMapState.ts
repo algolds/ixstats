@@ -95,7 +95,7 @@ function resolveNation(
   };
 }
 
-/** Warm the query cache for a hovered country so its panel opens instantly. */
+/** Warm the query cache for a hovered country so its card opens instantly. */
 function prefetchCountry(utils: ReturnType<typeof api.useUtils>, country: HoveredCountry) {
   const { displayName, countryId } = country;
   if (!displayName) return;
@@ -106,7 +106,6 @@ function prefetchCountry(utils: ReturnType<typeof api.useUtils>, country: Hovere
   if (!countryId) return;
   const opts = { staleTime: 10 * 60_000 };
   void utils.countries.getMapSummary.prefetch({ countryId }, opts);
-  void utils.geoCore.getNeighbors.prefetch({ countryId }, opts);
   void utils.geoSovereignty.getCountrySovereignty.prefetch({ countryId }, opts);
 }
 

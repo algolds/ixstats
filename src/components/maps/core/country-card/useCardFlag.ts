@@ -9,7 +9,7 @@ export function useCardFlag(countryId: string, name: string): PosterFlagSource {
   const stored = country?.flagUrl ?? null;
   const found = useFlag(isPending || stored ? undefined : name, useMapRealm());
   return {
-    url: stored ?? (found.isPlaceholder ? null : found.flagUrl),
+    url: stored || (found.isPlaceholder ? null : found.flagUrl),
     loading: isPending || found.isLoading,
   };
 }

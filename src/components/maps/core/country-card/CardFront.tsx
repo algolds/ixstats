@@ -16,6 +16,7 @@ import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-lis
 import { Skeleton } from "~/components/ui/skeleton";
 import { sentenceCase } from "~/lib/format/sentence-case";
 import type { CardAction, CardNation, CardPage } from "~/lib/maps/country-card-state";
+import { knownPlace } from "~/lib/maps/known-place";
 import { stripHtml } from "~/lib/utils/sanitize-html";
 import { formatCurrency } from "~/lib/utils/format-utils";
 import { formatArea } from "../utils/measure-helpers";
@@ -33,9 +34,6 @@ export const cardRowId = (page: CardPage) => `country-card-row-${page}`;
 
 /** Solid enough to read over any flag. */
 const ON_FLAG = "bg-surface-elevated/85 hover:bg-surface-elevated rounded-full";
-
-const knownPlace = (place: string | null | undefined) =>
-  place && place.toLowerCase() !== "unknown" ? place : null;
 
 function relationsSummary(sovereign: { name: string } | null, domains: number): string | null {
   if (sovereign) return `Under ${sovereign.name}`;

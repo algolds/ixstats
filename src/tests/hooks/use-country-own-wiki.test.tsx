@@ -1,7 +1,7 @@
 /**
- * A nation of another wiki (an Eurth nation on IIWiki) reads its own wiki page everywhere the country is shown: the
- * map's info panel (`useCountryPanelData`) and the country profile's infobox (`useCountryProfileLayer`; its Lore tab
- * is tested in lore-reader.test.tsx). The profile names its sovereign by their passport handle, then their forum name,
+ * A nation of another wiki (an Eurth nation on IIWiki) reads its own wiki page in the country profile's infobox
+ * (`useCountryProfileLayer`; its Lore tab is tested in lore-reader.test.tsx, the map's card in
+ * country-card-pages.test.tsx). The profile names its sovereign by their passport handle, then their forum name,
  * never an old wiki name.
  */
 import { renderHook } from "@testing-library/react";
@@ -26,7 +26,6 @@ jest.mock("~/trpc/react", () => {
   return { api, calls };
 });
 
-import { useCountryPanelData } from "~/hooks/useCountryPanelData";
 import { useCountryProfileLayer } from "~/app/countries/[slug]/_hooks/useCountryProfileLayer";
 import type { CountryWithEconomicData } from "~/types/ixstats";
 
@@ -37,27 +36,6 @@ const inputsOf = (path: string) => trpc.calls.filter((c) => c.path === path).map
 
 beforeEach(() => {
   trpc.calls.length = 0;
-});
-
-describe("useCountryPanelData", () => {
-  it("asks for the section previews and images of the country itself, so its own wiki is read", () => {
-    renderHook(() => useCountryPanelData("c-afr", "Afropa", true));
-
-    for (const path of ["countries.getWikiSectionPreviews", "countries.getWikiPageImages"]) {
-      expect(inputsOf(path)).toContainEqual({ countryName: "Afropa", countryId: "c-afr" });
-    }
-  });
-});
-
-describe("useCountryPanelData before the Wiki tab opens", () => {
-  it("asks no wiki for the sections and images only that tab shows", () => {
-    renderHook(() => useCountryPanelData("c-afr", "Afropa", false));
-
-    for (const path of ["countries.getWikiSectionPreviews", "countries.getWikiPageImages"]) {
-      const calls = trpc.calls.filter((c) => c.path === path);
-      expect(calls.map((c) => c.options?.enabled)).toEqual([false]);
-    }
-  });
 });
 
 describe("useCountryProfileLayer", () => {

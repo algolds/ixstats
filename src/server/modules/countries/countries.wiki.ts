@@ -162,20 +162,26 @@ function pageCandidates(name: string, page: WikiPageRef | undefined): WikiPageRe
   return page ? [page] : NAME_LOOKUP_WIKIS.map((wiki) => ({ title: name, wiki }));
 }
 
-/** The first candidate page `read` finds something on, with that page; a read that throws is logged and skipped. */
+/**
+ * The first candidate page `read` finds something on, with that page. Null means every wiki answered that it has
+ * nothing. When one could not answer and no other has the page, its failure (the last one) is thrown.
+ */
 async function firstFound<T>(
   candidates: WikiPageRef[],
   what: string,
   read: (page: WikiPageRef) => Promise<T | null>
 ): Promise<{ value: T; page: WikiPageRef } | null> {
+  let failure: Error | null = null;
   for (const page of candidates) {
     try {
       const value = await read(page);
       if (value !== null) return { value, page };
     } catch (err) {
       console.error(`[Wiki] Error fetching ${what} for ${page.title} from ${page.wiki}:`, err);
+      failure = err instanceof Error ? err : new Error(String(err));
     }
   }
+  if (failure) throw failure;
   return null;
 }
 
@@ -307,7 +313,8 @@ function richIntroParagraphs(wikitext: string, wiki: WikiSource): string[] {
 
 /**
  * Fetch raw wikitext intro, clean it, and convert wiki markup to HTML paragraphs. A country's own page is
- * read on its own wiki; without one, its name is looked up on IxWiki and then on iiwiki.
+ * read on its own wiki; without one, its name is looked up on IxWiki and then on iiwiki. Rejects when a wiki
+ * could not answer and none has the page (see `firstFound`).
  */
 export async function fetchWikiRichIntro(
   name: string,
@@ -341,6 +348,9 @@ export async function fetchBulkWikiRichIntros(
   const results: Record<string, { paragraphs: string[]; wikiUrl: string } | null> = {};
   const sisterBatchByWiki = new Map<WikiSource, Set<string>>();
   const pendingSisterCountries: Array<{ name: string; page: WikiPageRef }> = [];
+  // One wiki that can't answer must not fail the other countries (`firstFound` has logged it)
+  const introOrNull = (name: string, page: WikiPageRef) =>
+    fetchWikiRichIntro(name, page).catch(() => null);
 
   await Promise.all(
     countries.map(async ({ name, id }) => {
@@ -358,7 +368,7 @@ export async function fetchBulkWikiRichIntros(
 
       // Try IxWiki first (local PostgreSQL lookup)
       const ixTitle = own?.title ?? name;
-      const ixIntro = await fetchWikiRichIntro(name, { title: ixTitle, wiki: "ixwiki" });
+      const ixIntro = await introOrNull(name, { title: ixTitle, wiki: "ixwiki" });
       if (ixIntro || own?.wiki === "ixwiki") {
         results[name] = ixIntro;
         return;
@@ -384,7 +394,7 @@ export async function fetchBulkWikiRichIntros(
 
   await Promise.all(
     pendingSisterCountries.map(async ({ name, page }) => {
-      results[name] = await fetchWikiRichIntro(name, page);
+      results[name] = await introOrNull(name, page);
     })
   );
 
@@ -405,6 +415,9 @@ function sectionPreview(
   const cleaned = wikitext
     .substring(start, Math.min(end, start + 1000))
     .replace(/\{\{[^}]*\}\}/g, "")
+    // Galleries, then a picture and its caption, whose own links nest one deep; the cut may have taken the end
+    .replace(/<gallery[\s\S]*?(?:<\/gallery>|$)/gi, "")
+    .replace(/\[\[(?:File|Image):(?:[^[\]]|\[\[[^\]]*\]\])*(?:\]\]|$)/gi, "")
     .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1")
     .replace(/<ref[^>]*>.*?<\/ref>/gi, "")
     .replace(/<ref[^>]*\/>/gi, "")

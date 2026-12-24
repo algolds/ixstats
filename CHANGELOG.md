@@ -3952,19 +3952,19 @@ We modularized `CountryInfoPanel.tsx` (~818 lines) into isolated subcomponents, 
 
 ##### 1. Extracted State Hook
 
-- **[useCountryInfoPanelState.ts](src/components/maps/core/hooks/useCountryInfoPanelState.ts)**: Encapsulates all panel states (tab selections, detail modal triggers, lightbox sources, expanded article flags) and coordinates queries for country profile details and ownership status checks.
+- **`useCountryInfoPanelState.ts`**: Encapsulates all panel states (tab selections, detail modal triggers, lightbox sources, expanded article flags) and coordinates queries for country profile details and ownership status checks.
 
 ##### 2. Extracted Subcomponents
 
-- **[StatCard.tsx](src/components/maps/core/components/StatCard.tsx)**: Reusable KPI card that handles custom hover effects, icons, and click actions.
+- **`StatCard.tsx`**: Reusable KPI card that handles custom hover effects, icons, and click actions.
 - **[ImageLightbox.tsx](src/components/maps/core/components/ImageLightbox.tsx)**: Direct fullscreen media overlay showing maps and gallery items with Escape key listeners.
-- **[CountryOverviewTab.tsx](src/components/maps/core/components/CountryOverviewTab.tsx)**: Encapsulates rendering of general statistics, leaders, sovereignty relationships, neighbor buttons, and full profile routing buttons.
-- **[CountryInfoTab.tsx](src/components/maps/core/components/CountryInfoTab.tsx)**: Displays WikiOS article introductions, structured tables of contents, and media galleries.
-- **[UnclaimedTerritoryView.tsx](src/components/maps/core/components/UnclaimedTerritoryView.tsx)**: Renders details for coordinates that do not belong to claimed nations.
+- **`CountryOverviewTab.tsx`**: Encapsulates rendering of general statistics, leaders, sovereignty relationships, neighbor buttons, and full profile routing buttons.
+- **`CountryInfoTab.tsx`**: Displays WikiOS article introductions, structured tables of contents, and media galleries.
+- **`UnclaimedTerritoryView.tsx`**: Renders details for coordinates that do not belong to claimed nations.
 
 ##### 3. Refactored Coordinator
 
-- Refactored [CountryInfoPanel.tsx](src/components/maps/core/CountryInfoPanel.tsx) to hook state and dynamically coordinate overview, info, and geography sections.
+- Refactored `CountryInfoPanel.tsx` to hook state and dynamically coordinate overview, info, and geography sections.
 
 ---
 

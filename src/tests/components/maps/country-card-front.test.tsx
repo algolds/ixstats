@@ -120,6 +120,7 @@ function Harness({ open }: { open: CardNation }) {
         onBack={() => send({ type: "back" })}
         onClose={() => send({ type: "close" })}
         onEditMap={onEditMap}
+        onGeographyFilter={() => {}}
       />
     </MapRealmProvider>
   );
@@ -288,17 +289,20 @@ describe("the front page", () => {
       expect(mockUseFlag).not.toHaveBeenCalled();
     });
 
-    it("is found by name in the map's realm when the record has none, on the front and on a page", () => {
-      mockData.country = { ...COUNTRY, flagUrl: null };
-      mockLookup = FOUND;
-      const { container } = open(URCEA);
+    it.each([null, ""])(
+      "is found by name in the map's realm when the record has %j, on the front and on a page",
+      (flagUrl) => {
+        mockData.country = { ...COUNTRY, flagUrl };
+        mockLookup = FOUND;
+        const { container } = open(URCEA);
 
-      expect(new Set(flags(container))).toEqual(new Set(["/flags/found.svg"]));
-      expect(mockUseFlag).toHaveBeenLastCalledWith("Urcea", "eurth");
+        expect(new Set(flags(container))).toEqual(new Set(["/flags/found.svg"]));
+        expect(mockUseFlag).toHaveBeenLastCalledWith("Urcea", "eurth");
 
-      fireEvent.click(screen.getByRole("button", { name: /^Economy/ }));
-      expect(flags(container)).toEqual(["/flags/found.svg"]);
-    });
+        fireEvent.click(screen.getByRole("button", { name: /^Economy/ }));
+        expect(flags(container)).toEqual(["/flags/found.svg"]);
+      }
+    );
 
     it("gives way to a plain header when the lookup finds none either", () => {
       mockData.country = { ...COUNTRY, flagUrl: null };

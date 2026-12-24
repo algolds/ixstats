@@ -22,6 +22,10 @@ jest.mock("~/lib/wiki-os/adapters/mediawiki/bridge", () => ({
   getPageSections: jest.fn(),
   getPageImages: jest.fn(),
 }));
+jest.mock("~/lib/wiki-os/adapters/mediawiki/bridge/batch-reader", () => ({
+  __esModule: true,
+  getBatchWikitext: jest.fn(),
+}));
 jest.mock("~/lib/wiki-os/adapters/mediawiki/article-store", () => ({
   __esModule: true,
   getArticleWikitextShadow: jest.fn(),
@@ -33,6 +37,7 @@ import { db as mockedDb } from "~/server/db";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 import { clearTrpcMemoryCache } from "~/lib/cache/trpc-cache";
 import { getArticleWikitextShadow } from "~/lib/wiki-os/adapters/mediawiki/article-store";
+import { WikiUnavailableError } from "~/lib/wiki-os/upstream-guard";
 import {
   getArticleIntro,
   getPageImages,
@@ -218,6 +223,76 @@ describe("countries.getWikiRichIntro", () => {
       ["Urcea", "iiwiki"],
     ]);
   });
+
+  describe("when a wiki can't be reached", () => {
+    const outage = new WikiUnavailableError("IIWiki", "unreachable");
+    const article = {
+      wikitext: LEAD,
+      revid: null,
+      timestamp: "",
+      fromShadow: false,
+      stale: false,
+    };
+    /** What each wiki answers: an article, nothing, or an outage. */
+    const answers = (by: Record<string, typeof article | Error | null>) =>
+      jest.mocked(getArticleWikitextShadow).mockImplementation(async (_title, wiki = "ixwiki") => {
+        const answer = by[wiki] ?? null;
+        if (answer instanceof Error) throw answer;
+        return answer;
+      });
+    let logged: jest.SpyInstance;
+
+    beforeEach(() => {
+      clearTrpcMemoryCache();
+      logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    });
+    afterEach(() => logged.mockRestore());
+
+    it("rejects as an outage for a country's own page, and asks again next time", async () => {
+      findMany.mockResolvedValue([{ id: "c-tag", wikiSource: "iiwiki", wikiPageTitle: "Tag" }]);
+      const tag = { countryName: "Tag", countryId: "c-tag" };
+      answers({ iiwiki: outage });
+      await expect(intro(tag)).rejects.toMatchObject({
+        cause: { trpcCode: "SERVICE_UNAVAILABLE" },
+      });
+
+      answers({ iiwiki: article });
+      await expect(intro(tag)).resolves.toMatchObject({ wikiUrl: "/wiki/Tag?source=iiwiki" });
+    });
+
+    it("rejects for a name IxWiki doesn't have while IIWiki is down", async () => {
+      answers({ ixwiki: null, iiwiki: outage });
+      await expect(intro({ countryName: "Tag" })).rejects.toThrow(outage.message);
+    });
+
+    it("resolves to null when both wikis answer with nothing", async () => {
+      answers({});
+      await expect(intro({ countryName: "Tag" })).resolves.toBeNull();
+    });
+
+    it("takes a later wiki's article over an earlier failure", async () => {
+      answers({ ixwiki: new Error("no connection"), iiwiki: article });
+      await expect(intro({ countryName: "Tag" })).resolves.toMatchObject({
+        wikiUrl: "/wiki/Tag?source=iiwiki",
+      });
+    });
+
+    it("leaves a bulk read's other countries standing", async () => {
+      jest.mocked(getArticleWikitextShadow).mockImplementation(async (title, wiki) => {
+        if (title === "Urcea") return article;
+        if (wiki === "iiwiki") throw outage;
+        return null;
+      });
+      const caller = createCallerFactory(createTRPCRouter(wikiProcedures))(
+        visitorOn({ country: published(findMany) })
+      );
+      await expect(
+        caller.getBulkWikiRichIntros({
+          countries: [{ countryName: "Urcea" }, { countryName: "Tag" }],
+        })
+      ).resolves.toMatchObject({ Urcea: { wikiUrl: "/wiki/Urcea" }, Tag: null });
+    });
+  });
 });
 
 describe("countries' wiki readers of a nation with its own wiki (an Eurth nation on IIWiki)", () => {
@@ -278,6 +353,23 @@ describe("countries' wiki readers of a nation with its own wiki (an Eurth nation
     expect(sectionWikis().every(([, wiki]) => wiki === "iiwiki")).toBe(true);
     expect(jest.mocked(getArticleWikitextShadow).mock.calls.map(([t, w]) => [t, w])).toEqual([
       ["Afropa", "iiwiki"],
+    ]);
+  });
+
+  it("leaves pictures and their captions out of a section's preview", async () => {
+    jest.mocked(getArticleWikitextShadow).mockResolvedValue({
+      wikitext:
+        "== History ==\n[[File:Lake.jpg|thumb|left|250px|Magnag, near [[Cape|the Cape]].]]\n<gallery>\nFile:Hill.jpg|A hill.\n</gallery>\nAfropa was founded by [[Settler|settlers]] long ago.",
+      revid: null,
+      timestamp: "",
+      fromShadow: false,
+      stale: false,
+    });
+
+    await expect(
+      readers().getWikiSectionPreviews({ countryName: "Afropa", countryId: "c-afr" })
+    ).resolves.toEqual([
+      expect.objectContaining({ preview: "Afropa was founded by settlers long ago." }),
     ]);
   });
 
