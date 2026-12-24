@@ -6,6 +6,7 @@ export interface ViewArea {
   canvas: { width: number; height: number };
   /** Pixels at each side of the canvas to keep the points out of. */
   padding: { top: number; right: number; bottom: number; left: number };
+  maxZoom: number;
 }
 interface Camera {
   centre: Point;
@@ -50,6 +51,12 @@ function edgesOf(points: Point[]): Point[] {
   return [west, lng, east].flatMap((x) => [south, lat, north].map((y): Point => [x, y]));
 }
 
+/** MapLibre keeps the ground scale of Mercator at the centre's latitude. */
+const zoomOf = (radius: number, lat: number) =>
+  Math.log2((2 * Math.PI * radius * Math.cos(rad(lat))) / TILE);
+const radiusAt = (zoom: number, lat: number) =>
+  (TILE * 2 ** zoom) / (2 * Math.PI * Math.cos(rad(lat)));
+
 /** At most 30° a step, so a turn never overshoots the globe. */
 const turnFor = (pixels: number, radius: number) =>
   deg(Math.asin(Math.max(-0.5, Math.min(0.5, pixels / radius))));
@@ -61,7 +68,11 @@ const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
  * Turns and sizes the globe, step by step, until the points fill the free area. The globe itself stays in the middle
  * of the canvas, so a free area to one side turns it. Null when the points can't all be seen at once.
  */
-function cameraFor(points: Point[], start: Point, { canvas, padding }: ViewArea): Camera | null {
+function cameraFor(
+  points: Point[],
+  start: Point,
+  { canvas, padding, maxZoom }: ViewArea
+): Camera | null {
   const eye = EYE * canvas.height;
   const smallest = SMALLEST * canvas.height;
   const width = canvas.width - padding.left - padding.right;
@@ -83,7 +94,9 @@ function cameraFor(points: Point[], start: Point, { canvas, padding }: ViewArea)
 
     limit = Math.min(...seen.map(({ facing }) => horizon(facing, eye)));
     const grow = Math.min(2, width / spread(xs), height / spread(ys));
-    radius = Math.max(smallest, Math.min(radius * grow, limit));
+    // The turn depends on the size, so the largest zoom counts here and not afterwards
+    const largest = Math.min(limit, radiusAt(maxZoom, lat));
+    radius = Math.max(smallest, Math.min(radius * grow, largest));
   }
   return radius <= limit ? { centre: [lng, lat], radius } : null;
 }
@@ -105,7 +118,5 @@ export function globeView(
   while (!camera && nearest.pop()) camera = cameraFor([...home, ...nearest], start, area);
 
   const { centre, radius } = camera ?? { centre: start, radius: SMALLEST * area.canvas.height };
-  // MapLibre keeps the ground scale of Mercator at the centre's latitude
-  const zoom = Math.log2((2 * Math.PI * radius * Math.cos(rad(centre[1]))) / TILE);
-  return { lng: centre[0], lat: centre[1], zoom };
+  return { lng: centre[0], lat: centre[1], zoom: zoomOf(radius, centre[1]) };
 }

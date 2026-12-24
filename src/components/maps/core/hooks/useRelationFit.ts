@@ -11,6 +11,7 @@ import { pointsToFit, type RelationTargets } from "~/lib/maps/relation-groups";
 import type { IxWorldMapRef } from "../IxWorldMap";
 
 const MAX_FIT_ZOOM = 6;
+const FIT_DURATION = 1500;
 
 function fitGroup(
   camera: IxWorldMapRef,
@@ -25,10 +26,23 @@ function fitGroup(
     return;
   }
   const { clientWidth: width, clientHeight: height } = map.getContainer();
-  const view = globeView(outline, centres, { canvas: { width, height }, padding });
+  const view = globeView(outline, centres, {
+    canvas: { width, height },
+    padding,
+    maxZoom: MAX_FIT_ZOOM,
+  });
   if (!view) return;
-  camera.flyTo(view.lng, view.lat, Math.min(view.zoom, MAX_FIT_ZOOM));
+  // The free area was worked out with north up
+  map.flyTo({
+    center: [view.lng, view.lat],
+    zoom: view.zoom,
+    bearing: 0,
+    duration: FIT_DURATION,
+  });
 }
+
+/** How far the open group has come: a failed load shows the nation alone, and the group once its rows arrive. */
+type FitStage = "waiting" | "nation" | "done";
 
 /**
  * Brings the open Relations group into view, once for each nation and group and only when its rows are there. A viewer
@@ -36,14 +50,14 @@ function fitGroup(
  */
 export function useRelationFit({
   view,
-  relations: { loading, targets },
+  relations: { loading, error, targets },
   paused,
   political,
   map,
   mapRef,
 }: {
   view: CardView | null;
-  relations: { loading: boolean; targets: RelationTargets };
+  relations: { loading: boolean; error: boolean; targets: RelationTargets };
   /** An editor has the map. */
   paused: boolean;
   political: Feature[];
@@ -51,13 +65,13 @@ export function useRelationFit({
   mapRef: RefObject<IxWorldMapRef | null>;
 }) {
   const isPhone = useIsMobile();
-  const fit = useRef<{ key: string | null; done: boolean }>({ key: null, done: true });
+  const fit = useRef<{ key: string | null; stage: FitStage }>({ key: null, stage: "done" });
 
   useEffect(() => {
     if (!map) return;
-    // Only the viewer's own moves carry the event that caused them
+    // Any move the fit didn't start is the viewer's. A resize reports one too, but the map isn't moving then.
     const onMove = ({ originalEvent }: { originalEvent?: object }) => {
-      if (originalEvent) fit.current.done = true;
+      if (originalEvent || map.isMoving()) fit.current.stage = "done";
     };
     map.on("movestart", onMove);
     return () => {
@@ -68,9 +82,12 @@ export function useRelationFit({
   useEffect(() => {
     const shown = view && visiblePage(view) === "relations" ? view : null;
     const key = shown && `${shown.nation.featureId}:${shown.group}`;
-    if (fit.current.key !== key) fit.current = { key, done: false };
-    if (!shown || fit.current.done || loading || paused || !map || !mapRef.current) return;
-    fit.current.done = true;
+    if (fit.current.key !== key) fit.current = { key, stage: "waiting" };
+    if (!shown || loading || paused || !map || !mapRef.current) return;
+    const { stage } = fit.current;
+    if (stage === "done" || (error && stage === "nation")) return;
     fitGroup(mapRef.current, map, pointsToFit(shown.nation, targets, political), isPhone);
-  }, [view, loading, targets, paused, political, map, mapRef, isPhone]);
+    // After the fit's own move has started
+    fit.current.stage = error ? "nation" : "done";
+  }, [view, loading, error, targets, paused, political, map, mapRef, isPhone]);
 }

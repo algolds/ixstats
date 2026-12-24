@@ -216,7 +216,11 @@ describe("Relations page", () => {
     const south = rowOf(/^South pact/);
 
     expect(marked()).toEqual([true, true]);
+    expect(south).toHaveAccessibleName("South pact (show only its members on the map)");
+    const hasMapIcon = () => south.querySelector("[data-slot=alliance-cue]") !== null;
+    expect(hasMapIcon()).toBe(true);
     fireEvent.click(south);
+    expect(hasMapIcon()).toBe(false);
     expect(south).toHaveAttribute("aria-pressed", "true");
     expect(marked()).toEqual([false, true]);
     fireEvent.click(south);

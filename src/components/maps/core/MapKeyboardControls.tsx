@@ -76,13 +76,21 @@ const PAN_STEPS: Record<string, [number, number]> = Object.fromEntries([
   ...keyed<[number, number]>(["d", "D", "ArrowRight"], [1, 0]),
 ]);
 
-type MapAction = (map: MapLibreMap, homeCenter: [number, number]) => void;
+type MapAction = (
+  map: MapLibreMap,
+  homeCenter: [number, number],
+  originalEvent: KeyboardEvent
+) => void;
 
 const MAP_ACTIONS: Record<string, MapAction> = Object.fromEntries([
   ...keyed<MapAction>(["+", "="], (map) => map.zoomIn({ duration: 200 })),
   ...keyed<MapAction>(["-", "_"], (map) => map.zoomOut({ duration: 200 })),
-  ...keyed<MapAction>(["r", "R"], (map, homeCenter) =>
-    map.flyTo({ center: homeCenter, zoom: MAP_DEFAULTS.zoom, pitch: 0, bearing: 0, duration: 1200 })
+  ...keyed<MapAction>(["r", "R"], (map, homeCenter, originalEvent) =>
+    // Named as the viewer's own move: with reduced motion it is a jump, which nothing else tells apart from a resize
+    map.flyTo(
+      { center: homeCenter, zoom: MAP_DEFAULTS.zoom, pitch: 0, bearing: 0, duration: 1200 },
+      { originalEvent }
+    )
   ),
 ]);
 
@@ -132,7 +140,7 @@ export function MapKeyboardControls({
         map.panBy([pan[0] * PAN_AMOUNT, pan[1] * PAN_AMOUNT], { duration: 200 });
       } else if (mapAction) {
         e.preventDefault();
-        mapAction(map, homeCenter);
+        mapAction(map, homeCenter, e);
       } else if (stateActions[e.key]) {
         e.preventDefault();
         stateActions[e.key]!();

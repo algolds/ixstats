@@ -1,5 +1,6 @@
 "use client";
 
+import { Map as MapIcon } from "iconoir-react";
 import { UnifiedCountryFlag } from "~/components/shared/flags/UnifiedCountryFlag";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
 import { SegmentedControl } from "~/components/ui/segmented-control";
@@ -53,6 +54,15 @@ function RowLead({ row, group }: { row: RelationRow; group: RelationsGroup | nul
   );
 }
 
+/** Says that an alliance can be shown on its own; its row's check takes the same place once it is. */
+const AllianceCue = () => (
+  <MapIcon
+    aria-hidden
+    data-slot="alliance-cue"
+    className="text-label-secondary -mr-7 size-4 shrink-0"
+  />
+);
+
 /** The Relations page: one group of nations at a time, which the map highlights in the group's colour. */
 export function RelationsPage({ view, dispatch, onVisit, mappedIds }: CardPageProps) {
   const { group, allianceId } = view;
@@ -86,8 +96,14 @@ export function RelationsPage({ view, dispatch, onVisit, mappedIds }: CardPagePr
     return (
       <FacetListSection key={key} aria-label={title}>
         <FacetRow
-          title={title}
+          title={
+            <>
+              {title}
+              <span className="sr-only">(show only its members on the map)</span>
+            </>
+          }
           subtitle={rows.length === 0 && "No other members"}
+          trailing={!isChosen && <AllianceCue />}
           accessory="check"
           selected={isChosen}
           onClick={() => dispatch({ type: "pickAlliance", allianceId: isChosen ? null : key })}

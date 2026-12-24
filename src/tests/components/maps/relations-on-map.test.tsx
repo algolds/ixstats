@@ -33,7 +33,10 @@ function fakeMap() {
     stack.splice(at < 0 ? stack.length : at, 0, layer);
   };
   const fire = (type: string, event = {}) => listeners.get(type)?.forEach((fn) => fn(event));
+  let isMoving = false;
   const map = {
+    isMoving: () => isMoving,
+    flyTo: jest.fn(),
     on: (type: string, fn: Listener) =>
       listeners.set(type, (listeners.get(type) ?? new Set()).add(fn)),
     off: (type: string, fn: Listener) => listeners.get(type)?.delete(fn),
@@ -52,6 +55,12 @@ function fakeMap() {
   return {
     map,
     fire,
+    /** A camera move with an animation, as the zoom keys make; it carries no event of the viewer's. */
+    ease: () => {
+      isMoving = true;
+      fire("movestart");
+      isMoving = false;
+    },
     layers: () => stack,
     relation: () => stack.filter(({ id }) => id.startsWith("relation-")),
     reload: () => {
@@ -141,25 +150,28 @@ describe("useRelationFit", () => {
   });
   const found = (...names: string[]) => ({
     loading: false,
+    error: false,
     targets: { countryIds: names.map((n) => `c-${n}`), featureIds: [] },
   });
   const LOADING = { ...found(), loading: true };
+  const FAILED = { ...found(), error: true };
   interface Props {
     view: CardView | null;
     relations: ReturnType<typeof found>;
     paused?: boolean;
   }
   const follow = (first: Props) => {
-    const fitBounds = jest.fn();
-    const flyTo = jest.fn();
     const fake = fakeMap();
-    const mapRef = { current: { flyTo, fitBounds, getMap: () => fake.map } };
+    // Its own moves start before the call returns, as MapLibre's do
+    const fitBounds = jest.fn(fake.ease);
+    const flyTo = jest.spyOn(fake.map, "flyTo");
+    const mapRef = { current: { flyTo: jest.fn(), fitBounds, getMap: () => fake.map } };
     const { rerender } = renderHook(
       ({ paused = false, ...props }: Props) =>
         useRelationFit({ ...props, paused, map: fake.map, mapRef, political }),
       { initialProps: first }
     );
-    return { fitBounds, flyTo, rerender, fire: fake.fire };
+    return { fitBounds, flyTo, rerender, fire: fake.fire, ease: fake.ease };
   };
 
   beforeEach(() => {
@@ -201,11 +213,62 @@ describe("useRelationFit", () => {
 
   it("leaves the camera to a viewer who moved the map first", () => {
     const { fitBounds, rerender, fire } = follow({ view: at("urc"), relations: LOADING });
-    fire("movestart", {});
     fire("movestart", { originalEvent: {} });
     rerender({ view: at("urc"), relations: found("bur") });
     expect(fitBounds).not.toHaveBeenCalled();
     rerender({ view: at("bur"), relations: found("urc") });
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the camera to a viewer who zoomed with the keyboard while the rows loaded", () => {
+    const { fitBounds, rerender, ease } = follow({ view: at("urc"), relations: LOADING });
+    ease();
+    rerender({ view: at("urc"), relations: found("bur") });
+    expect(fitBounds).not.toHaveBeenCalled();
+  });
+
+  it("still fits after the window changed size, which MapLibre also reports as a move", () => {
+    const { fitBounds, rerender, fire } = follow({ view: at("urc"), relations: LOADING });
+    fire("movestart");
+    rerender({ view: at("urc"), relations: found("bur") });
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the nation when its rows fail, and the whole group once they arrive", () => {
+    const { fitBounds, rerender } = follow({ view: at("urc"), relations: LOADING });
+    rerender({ view: at("urc"), relations: FAILED });
+    expect(fitBounds.mock.calls).toEqual([
+      [
+        [
+          [10, 10],
+          [10, 10],
+        ],
+        freeAreaPadding(false),
+        6,
+      ],
+    ]);
+    // Try again, which fails once more
+    rerender({ view: at("urc"), relations: LOADING });
+    rerender({ view: at("urc"), relations: FAILED });
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+
+    rerender({ view: at("urc"), relations: LOADING });
+    rerender({ view: at("urc"), relations: found("bur") });
+    expect(fitBounds).toHaveBeenCalledTimes(2);
+    expect(fitBounds).toHaveBeenLastCalledWith(
+      [
+        [10, 10],
+        [30, 20],
+      ],
+      expect.anything(),
+      6
+    );
+  });
+
+  it("does not come back to the group when the viewer moved after a failure", () => {
+    const { fitBounds, rerender, ease } = follow({ view: at("urc"), relations: FAILED });
+    ease();
+    rerender({ view: at("urc"), relations: found("bur") });
     expect(fitBounds).toHaveBeenCalledTimes(1);
   });
 
@@ -227,7 +290,9 @@ describe("useRelationFit", () => {
     const { fitBounds, flyTo } = follow({ view: at("oya"), relations: found("met") });
     expect(flyTo).toHaveBeenCalledTimes(1);
     // East of the group's middle: the card covers the right of the map
-    const [lng, , zoom] = flyTo.mock.calls[0];
+    const { center, zoom, bearing } = flyTo.mock.calls[0]![0];
+    const [lng] = center as [number, number];
+    expect(bearing).toBe(0);
     expect(lng).toBeGreaterThan(182.5);
     expect(lng).toBeLessThan(200);
     expect(zoom).toBeLessThanOrEqual(6);
