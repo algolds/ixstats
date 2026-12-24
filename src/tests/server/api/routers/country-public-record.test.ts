@@ -374,6 +374,11 @@ describe("countries' wiki readers of a nation with its own wiki (an Eurth nation
       "Afropa was founded long ago.",
     ],
     [
+      "the markers of lists, indents and terms",
+      "* Afropa was founded long ago.\n** It grew.\n# It prospered.\n:; It rests.",
+      "Afropa was founded long ago. It grew. It prospered. It rests.",
+    ],
+    [
       "the next heading",
       "Afropa was founded long ago.\n== Government and Politics ==\nIt is ruled.",
       "Afropa was founded long ago.",

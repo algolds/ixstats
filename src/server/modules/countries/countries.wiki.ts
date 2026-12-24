@@ -275,9 +275,13 @@ const PREVIEWED_SECTIONS = 10;
 /** A note above a section's text that points to another article: `cleanWikiMarkup` would keep it. */
 const ARTICLE_NOTES = /\{\{\s*(?:main|main article|see also|further)\s*\|[^{}]*\}\}/gi;
 
+/** The marks that make a line a list item, an indent or a term. */
+const LINE_MARKERS = /^[*#:;]+[ \t]*/gm;
+
 /** A section's opening text as plain text of up to 200 characters, or undefined when it says next to nothing. */
 function sectionPreview(body: string): string | undefined {
-  const text = cleanWikiMarkup(body.replace(ARTICLE_NOTES, ""), 200);
+  const prose = body.replace(ARTICLE_NOTES, "").replace(LINE_MARKERS, "");
+  const text = cleanWikiMarkup(prose, 200);
   return text.length > 20 ? text : undefined;
 }
 
@@ -298,7 +302,10 @@ export async function fetchWikiSectionPreviews(
   }));
 }
 
-/** The pictures of a country's article with thumbnail URLs: empty when it has none, null when there is no article. */
+/**
+ * The pictures of a country's article with thumbnail URLs: empty when it has none. Null when no wiki has an article by
+ * that name; a nation with its own page gets an empty list even if that page is missing.
+ */
 export async function fetchWikiPageImages(
   name: string,
   page: WikiPageRef | undefined
