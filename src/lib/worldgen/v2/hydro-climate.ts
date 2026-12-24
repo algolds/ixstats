@@ -179,7 +179,7 @@ function stepUpwind(
 }
 
 /** Walk each land cell against the wind until the ocean, recording land distance and barriers. */
-function traceUpwind(graph: WorldGraph): UpwindTrace {
+export function traceUpwind(graph: WorldGraph): UpwindTrace {
   const { cells } = graph;
   const n = cells.n;
   const landKm = new Float32Array(n);
@@ -616,11 +616,12 @@ function generateLakes(graph: WorldGraph, params: WorldGenParams, depths: Float3
 
 /**
  * Half the annual temperature range (°C): ~1.5 at the equator, growing poleward, and up to
- * 2.5× larger deep inside continents than on windward coasts.
+ * 2.5× larger deep inside continents than on windward coasts. The slope is fitted to the real Earth
+ * (earth-climate.test.ts scores 0.33-0.37 alike; 0.25 left the boreal forests with tundra summers).
  */
-function seasonalAmplitude(absLat: number, landKm: number): number {
+export function seasonalAmplitude(absLat: number, landKm: number): number {
   const continentality = Math.min(1, landKm / 2000);
-  return 1.5 + 0.25 * absLat * (0.4 + 0.6 * continentality);
+  return 1.5 + 0.33 * absLat * (0.4 + 0.6 * continentality);
 }
 
 /** Months (0-12) with a mean above `threshold`, for a sinusoidal year of the given mean and amplitude. */
