@@ -336,8 +336,8 @@ export function GeoProfileContent({ countryId }: GeoProfileContentProps) {
           <SectionHeading icon={MapPin}>Borders ({profile.neighbors.length})</SectionHeading>
           <div className="mt-1 flex flex-wrap gap-1">
             {profile.neighbors.map(
-              (n: { id: string; name: string; slug: string | null; sharedBorderKm: number }) => (
-                <Badge key={n.id} variant="default">
+              (n: { featureId: string; name: string; sharedBorderKm: number }) => (
+                <Badge key={n.featureId} variant="default">
                   {n.name}
                   {n.sharedBorderKm > 0 && (
                     <span className="text-label-secondary">

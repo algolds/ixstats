@@ -7,8 +7,11 @@ import {
 } from "~/server/api/trpc/realm-scope";
 import { TRPCError } from "@trpc/server";
 import type { Geometry } from "geojson";
+import { loadLandBorders } from "~/server/modules/maps/land-borders";
 import { parseCentroidCoords } from "~/server/modules/maps/layer-geometry";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
+import { scaleDistanceToRadius } from "~/lib/maps/planet";
+import { realmRadiusKm } from "~/lib/maps/realm-map-settings";
 import { truncateGeometry } from "~/lib/maps/geojson-compress";
 
 /** Public/editor-safe field projections omitting internal Clerk IDs (`submittedBy`, `reviewedBy`) and moderation notes. */
@@ -439,70 +442,17 @@ export const countryProcedures = {
       };
     }),
 
-  /**
-   * Get shared vertices for a specific feature (used by border editor).
-   */
+  /** The nation's land borders, lengths on its realm's planet. */
   getNeighbors: cachedPublicProcedure
     .input(z.object({ countryId: z.string() }))
     .query(async ({ ctx, input }) => {
       const realmId = await assertCountryRealmReadable(ctx, input.countryId);
-      // Get the country's live map feature (scoped by its own realmId so hidden map_draft copies never match)
-      const mapLayer = await ctx.db.mapLayer.findFirst({
-        where: {
-          layerType: "political",
-          countryId: input.countryId,
-          ...(realmId ? { realmId } : {}),
-          isActive: true,
-        },
-        select: { id: true },
-      });
-
-      if (!mapLayer) {
-        return [];
-      }
-
-      // Neighbours share an edge. ST_Intersects, not ST_Touches: shapes traced one by one (realm maps) overlap by
-      // rounding slivers along a shared border, and ST_Touches is false for any overlap.
-      // Handles both [lng, lat] array centroids and GeoJSON { type: "Point", coordinates: [lng, lat] }.
-      try {
-        const neighbors = await ctx.db.$queryRawUnsafe<
-          Array<{
-            featureId: string;
-            displayName: string | null;
-            countryId: string | null;
-            centroidLng: number | null;
-            centroidLat: number | null;
-          }>
-        >(
-          `SELECT ml2."featureId", ml2."displayName", ml2."countryId",
-                  CASE WHEN jsonb_typeof(ml2.centroid::jsonb) = 'array'
-                       THEN (ml2.centroid::jsonb ->> 0)::float
-                       ELSE (ml2.centroid::jsonb -> 'coordinates' ->> 0)::float END AS "centroidLng",
-                  CASE WHEN jsonb_typeof(ml2.centroid::jsonb) = 'array'
-                       THEN (ml2.centroid::jsonb ->> 1)::float
-                       ELSE (ml2.centroid::jsonb -> 'coordinates' ->> 1)::float END AS "centroidLat"
-           FROM map_layers ml1
-           JOIN map_layers ml2 ON ml2."layerType" = 'political'
-             AND ml2."isActive" = true
-             AND ml2."worldId" IS NOT DISTINCT FROM ml1."worldId"
-             AND ml2.id != ml1.id
-             AND ml1.geom_postgis IS NOT NULL
-             AND ml2.geom_postgis IS NOT NULL
-             AND ST_Intersects(ml1.geom_postgis, ml2.geom_postgis)
-           WHERE ml1.id = $1`,
-          mapLayer.id
-        );
-
-        return neighbors.map((n) => ({
-          featureId: n.featureId,
-          displayName: n.displayName || featureIdToDisplayName(n.featureId),
-          countryId: n.countryId,
-          centroidLng: Number(n.centroidLng) || 0,
-          centroidLat: Number(n.centroidLat) || 0,
-        }));
-      } catch {
-        // PostGIS query failed
-        return [];
-      }
+      if (!realmId) return [];
+      const [borders, realm] = await Promise.all([
+        loadLandBorders(ctx.db, input.countryId),
+        ctx.db.realm.findUnique({ where: { id: realmId }, select: { settings: true } }),
+      ]);
+      const radiusKm = realmRadiusKm(realm?.settings);
+      return borders.map((b) => ({ ...b, lengthKm: scaleDistanceToRadius(b.lengthKm, radiusKm) }));
     }),
 };
