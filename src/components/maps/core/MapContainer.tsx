@@ -11,14 +11,8 @@ import {
 import type { Feature } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useIsAdmin } from "~/hooks/usePermissions";
-import {
-  mapQueryWithEditor,
-  mapQueryWithoutWorldGenerator,
-  wantsRealmMapEditor,
-  wantsRealmWorldEditor,
-} from "~/lib/maps/realm-world-editor";
 import { useNotify } from "~/hooks/useNotify";
 import { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import { useMapLiveSync } from "~/hooks/useMapLiveSync";
@@ -36,7 +30,7 @@ import { AnalyticsLegend } from "./AnalyticsLegend";
 import type { MeasureToolRef } from "./MeasureTool";
 import { MapKeyboardControls } from "./MapKeyboardControls";
 import { MapRealmProvider } from "./MapRealmContext";
-import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
+import type { MapLayerType } from "~/lib/maps/map-config";
 import { MAP_DEFAULTS, mapHomeCenter } from "~/lib/maps/map-config";
 import type { RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import type { SelectedCountry, IxWorldMapRef, MapLayerData } from "./IxWorldMap";
@@ -48,6 +42,7 @@ import { useMapDataQueries } from "./hooks/useMapDataQueries";
 import { getZoomBand } from "~/hooks/useMapDataBatched";
 import { useRetryMapLayers } from "~/hooks/useMapLayerData";
 import { useMapTour } from "./hooks/useMapTour";
+import { useWorldEditorSession } from "./hooks/useWorldEditorSession";
 import { MapLoadError } from "./components/MapNotices";
 import { MapInfoPanels } from "./components/MapInfoPanels";
 import { MapViewControls } from "./components/MapViewControls";
@@ -225,65 +220,17 @@ export function MapContainer({
   });
   const { selectedCountry, setMapEngineReady, setProjectionMode, isEditing } = state;
 
-  // `?edit` (or the legacy `?editor=labels` / `?editor=world`, from links): open the world editor once the map is up.
-  const searchParams = useSearchParams();
-  const openEditorFromLink = wantsRealmMapEditor(searchParams);
-  // `?generate` (or the legacy `?editor=world`): the Generate world page runs over the live map instead
-  const generatingWorld = wantsRealmWorldEditor(searchParams);
   const mayEditRealmMap = isAdmin || !!realmDisplay?.canEdit;
-  const openedEditor = useRef(false);
-  const { mapEngineReady, setIsWorldEditing } = state;
-  // The world editor opens flat; closing it gives the map back the projection it had.
-  const projectionBeforeEditor = useRef<ProjectionMode | null>(null);
-  const openWorldEditorState = () => {
-    pin.deactivatePinTool();
-    state.setIsMeasuring(false);
-    if (projectionBeforeEditor.current === null) {
-      projectionBeforeEditor.current = state.projectionMode;
-    }
-    setProjectionMode("mercator");
-    const map = mapRef.current?.getMap();
-    if (map && (map.getPitch() > 0 || map.getBearing() !== 0)) {
-      map.jumpTo({ pitch: 0, bearing: 0 });
-    }
-    state.handleOpenWorldEditor();
-  };
-  const openEditorFromLinkEvent = useEffectEvent(() => {
-    openWorldEditorState();
-  });
-  useEffect(() => {
-    if (!openEditorFromLink) {
-      openedEditor.current = false;
-      return;
-    }
-    if (openedEditor.current || !mayEditRealmMap || !mapEngineReady) return;
-    openedEditor.current = true;
-    openEditorFromLinkEvent();
-  }, [openEditorFromLink, mayEditRealmMap, mapEngineReady]);
-
-  // The address carries `edit` while the world editor is open, so it can be shared and reloaded.
   const router = useRouter();
   const pathname = usePathname();
-  const setEditorAddress = (open: boolean) => {
-    const query = mapQueryWithEditor(searchParams.toString(), open);
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
-  const openWorldEditor = () => {
-    openedEditor.current = true;
-    openWorldEditorState();
-    setEditorAddress(true);
-  };
-  const closeWorldEditor = () => {
-    setIsWorldEditing(false);
-    setProjectionMode(projectionBeforeEditor.current ?? "dynamic");
-    projectionBeforeEditor.current = null;
-    setWorldEditorUi({ selectedCountryId: null, interactionMode: "select" });
-    setEditorAddress(false);
-  };
-  const exitWorldGenerator = () => {
-    const query = mapQueryWithoutWorldGenerator(searchParams.toString());
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
+  const {
+    generatingWorld,
+    openWorldEditor,
+    closeWorldEditor,
+    exitWorldGenerator,
+    worldEditorUi,
+    handleWorldEditorUiChange,
+  } = useWorldEditorSession({ state, pin, mapRef, mayEditRealmMap, router, pathname });
 
   const {
     mapLayers,
@@ -356,10 +303,6 @@ export function MapContainer({
 
   // The world map's instance, for the editors and the scale: state, so a render reads it (set when the map is ready)
   const [mapInstance, setMapInstance] = useState<MapLibreMap | null>(null);
-  const [worldEditorUi, setWorldEditorUi] = useState<{
-    selectedCountryId: string | null;
-    interactionMode: "select" | "drawing";
-  }>({ selectedCountryId: null, interactionMode: "select" });
   // The Relations page's open group, highlighted also while a city or route panel covers the card
   const anyEditing = isEditing || state.isWorldEditing;
   const cardView = state.card.view;
@@ -380,18 +323,6 @@ export function MapContainer({
           color: RELATION_COLORS[cardView.group],
         } satisfies RelationHighlight)
       : null;
-
-  const handleWorldEditorUiChange = (next: {
-    selectedCountryId: string | null;
-    interactionMode: "select" | "drawing";
-  }) => {
-    setWorldEditorUi((prev) =>
-      prev.selectedCountryId === next.selectedCountryId &&
-      prev.interactionMode === next.interactionMode
-        ? prev
-        : next
-    );
-  };
 
   // Stable callbacks for the memoised IxWorldMap (the compiler keeps them): a new function each
   // render re-rendered the map component (and re-ran all four of its layer hooks).

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import { MapSettingsPopover } from "~/components/maps/core/components/MapSettingsPopover";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
@@ -16,6 +16,7 @@ import { useGeoJsonTransfer } from "./components/useGeoJsonTransfer";
 import { useMapEditorOverlayState } from "./hooks/useMapEditorOverlayState";
 import { useEditorKeyboardShortcuts } from "./hooks/useEditorKeyboardShortcuts";
 import { useBorderEditorLayers } from "./hooks/useBorderEditorLayers";
+import { useWorldMapBridge } from "./hooks/useWorldMapBridge";
 import { EditorLoadingScreen } from "./utils/editor-overlay-helpers";
 import { EditorShell, type PhonePanel } from "./shell/EditorShell";
 import { EditorTopBar } from "./shell/EditorTopBar";
@@ -38,8 +39,7 @@ import { useEditorSync } from "./sync/EditorSyncHost";
 import { useEditorCollab } from "./collab/EditorCollabHost";
 import { featureSections, splitNations } from "~/lib/maps/editor/outline-model";
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
-import type { MapContextHere } from "~/components/maps/core/MapContextMenu";
-import { WorldContextItems, type NationAction } from "./WorldContextItems";
+import type { NationAction } from "./WorldContextItems";
 import {
   countryTitle,
   DISCARD_SHAPE,
@@ -298,22 +298,6 @@ export default function MapEditorOverlay({
     }
   };
 
-  const mapClickPaused =
-    activeEditorMode === "border_edit" ||
-    building.isSketching ||
-    shownLabel?.kind === "new" ||
-    editor.mode !== "view";
-  const selectedWorldMapId =
-    state.mapSelectedCountry?.countryId || state.mapSelectedCountry?.featureId || null;
-  const worldInteractionMode: "select" | "drawing" = mapClickPaused ? "drawing" : "select";
-  useEffect(() => {
-    if (!isWorldMode || !onWorldEditorUiChange) return;
-    onWorldEditorUiChange({
-      selectedCountryId: selectedWorldMapId,
-      interactionMode: worldInteractionMode,
-    });
-  }, [isWorldMode, onWorldEditorUiChange, selectedWorldMapId, worldInteractionMode]);
-
   /** Back to the realm's nations (the outline's Back), with the same draft guard as picking another nation. */
   const leaveNation = async () => {
     if (
@@ -326,21 +310,6 @@ export default function MapEditorOverlay({
     state.handleMapSelect(null);
   };
 
-  const forwardWorldCountryClick = useEffectEvent((country: SelectedCountry | null) => {
-    if (mapClickPaused) return;
-    if (country) void pickNationFromMap(country);
-    else void leaveNation();
-  });
-
-  useEffect(() => {
-    if (!worldCountryClickRef) return;
-    const forward = (country: SelectedCountry | null) => forwardWorldCountryClick(country);
-    worldCountryClickRef.current = forward;
-    return () => {
-      if (worldCountryClickRef.current === forward) worldCountryClickRef.current = null;
-    };
-  }, [worldCountryClickRef]);
-
   /** Selects the nation, then has its inspector open the asked-for control (a right-click's nation items) */
   const nationAction = async (country: SelectedCountry, action: NationAction) => {
     if (!(await pickNationFromMap(country))) return;
@@ -350,31 +319,19 @@ export default function MapEditorOverlay({
     });
   };
 
-  // Re-registered every render, like the menu's own area, so the items always see current powers and state
-  useEffect(() => {
-    if (!worldContextItemsRef) return;
-    const items = (here: MapContextHere) =>
-      mapClickPaused ? null : (
-        <WorldContextItems
-          here={here}
-          actions={{
-            canEdit: !!display?.canEdit,
-            canCoastline: Boolean(display?.mapPowers?.map_coastline),
-            canDeleteShape: Boolean(display?.mapPowers?.map_delete_shape),
-            onSelectNation: (country) => void pickNationFromMap(country),
-            onNationAction: (country, action) => void nationAction(country, action),
-            onSketch: building.startSketch,
-            onQuickArea: building.startQuickArea,
-            onGenerateHydrology: (center) =>
-              focusLabel({ kind: "hydrology", center, n: Date.now() }),
-            onRecomputeDrainage: building.recomputeDrainage,
-          }}
-        />
-      );
-    worldContextItemsRef.current = items;
-    return () => {
-      if (worldContextItemsRef.current === items) worldContextItemsRef.current = null;
-    };
+  useWorldMapBridge({
+    isWorldMode,
+    worldCountryClickRef,
+    worldContextItemsRef,
+    onWorldEditorUiChange,
+    state,
+    shownLabel,
+    display,
+    building,
+    pickNation: pickNationFromMap,
+    leaveNation,
+    nationAction,
+    focusLabel,
   });
 
   /** Confirms if another co-editor currently holds a soft-lock before entering shape editing. */

@@ -24,7 +24,8 @@ import {
   type RowRef,
 } from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
-import { polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
+import { recalculateAreaSqKm } from "~/server/modules/maps/layer-area";
+import { polygonalAreaSqKm } from "~/lib/maps/planet";
 import type { MultiPolygon, Polygon } from "geojson";
 import { TRPCError } from "@trpc/server";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
@@ -72,32 +73,6 @@ async function applyCrud(
   if (edit.operation === "update" && edit.targetId) await handlers.update(edit.targetId);
   else if (edit.operation === "delete" && edit.targetId) await handlers.remove(edit.targetId);
   return [];
-}
-
-/** Area of a map layer in km² scaled to the realm's configured planet radius. */
-async function recalculateAreaSqKm(
-  db: PrismaClient,
-  layerId: string,
-  realmId: string,
-  geometry: Polygon | MultiPolygon
-): Promise<number | null> {
-  const radiusKm = await realmRadiusKmById(db, realmId);
-  try {
-    if (typeof db.$queryRawUnsafe === "function") {
-      const rows = await db.$queryRawUnsafe<Array<{ area_sq_km: number }>>(
-        `SELECT ST_Area(geom_postgis::geography) / 1000000 as area_sq_km
-                 FROM map_layers WHERE id = $1 AND geom_postgis IS NOT NULL`,
-        layerId
-      );
-      if (rows[0]?.area_sq_km != null && Number.isFinite(rows[0].area_sq_km)) {
-        return scaleAreaToRadius(rows[0].area_sq_km, radiusKm);
-      }
-    }
-  } catch (areaErr) {
-    console.error("[geo.approveEdit] Area recalculation failed:", areaErr);
-  }
-  const fallback = polygonalAreaSqKm(geometry, radiusKm);
-  return fallback > 0 ? fallback : null;
 }
 
 /** The Country-side work after an approved border edit's geometry is stored: area, cached outline, history, activity. */

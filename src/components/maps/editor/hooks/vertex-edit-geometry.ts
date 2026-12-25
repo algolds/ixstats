@@ -3,11 +3,11 @@ import type { EditorFeature } from "~/hooks/useMapEditor";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import {
   getAllRings,
-  clampToGeometry,
   snapPointToGeometries,
   snapToNeighborBorders,
   wrapLng,
 } from "~/lib/maps/border-editor";
+import { clampToGeometry } from "~/lib/maps/clamp-to-geometry";
 import { unwrapNear } from "~/lib/maps/planet";
 import {
   findNearestBorderRing,

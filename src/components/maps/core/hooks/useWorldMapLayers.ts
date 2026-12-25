@@ -9,18 +9,14 @@ import type {
 import type { FeatureCollection } from "geojson";
 import type { MapLayerData } from "../IxWorldMap";
 import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
-import {
-  LAYER_CONFIGS,
-  MAP_SYMBOL_FONTS,
-  MAP_LAYER_TYPES,
-  IXNAY_PRIME_MERIDIAN_LNG,
-} from "~/lib/maps/map-config";
+import { LAYER_CONFIGS, MAP_SYMBOL_FONTS, MAP_LAYER_TYPES } from "~/lib/maps/map-config";
 import type { TileSource } from "~/lib/maps/decorative-tiles";
 import type { OceanLabelFeature } from "~/lib/maps/ocean-labels";
 import { editedStyle } from "~/lib/map-styles/style-edits";
 import type { MapStyleFont, RealmMapStyle } from "~/lib/maps/realm-map-styles";
 import { applySmoothProjection } from "../utils/projectionTransition";
 import { useDecorativeTiles } from "./useDecorativeTiles";
+import { syncGraticuleAndOceanLabels } from "../utils/graticule";
 import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
 import { applyPoliticalBaseFill } from "../../overlays/political-fill";
 
@@ -68,13 +64,6 @@ const RIVER_LINE_OPACITY: ExpressionSpecification = [
 
 const lineOpacity = (type: MapLayerType): DataDrivenPropertyValueSpecification<number> =>
   type === "rivers" ? RIVER_LINE_OPACITY : 0.9;
-
-const graticuleLine = (id: number, label: string, coordinates: number[][]) => ({
-  type: "Feature" as const,
-  id,
-  properties: { label },
-  geometry: { type: "LineString" as const, coordinates },
-});
 
 /** Symbol layer for country names on `source-country-labels` (distance-faded via `_distFade`). */
 function addCountryLabelLayer(map: MapLibreMap) {
@@ -220,72 +209,6 @@ export function applyRealmMapStyle(
       ? activeStyle.showGrid
       : editedStyle("graticule-lines", "layout", "visibility", "visible") === "visible";
     map.setLayoutProperty("graticule-lines", "visibility", showGraticule ? "visible" : "none");
-  }
-}
-
-/** Graticule lines (Ixnay's prime meridian only on Ixnay, plus 30° grid when a style enables `showGrid`) and ocean labels. */
-function syncGraticuleAndOceanLabels(
-  map: MapLibreMap,
-  oceanLabels: OceanLabelFeature[],
-  showPrimeMeridian: boolean,
-  showFullGrid = false
-) {
-  const features = [
-    graticuleLine(1, "Equator", [
-      [-180, 0],
-      [180, 0],
-    ]),
-    ...(showPrimeMeridian
-      ? [
-          graticuleLine(2, "Prime Meridian", [
-            [IXNAY_PRIME_MERIDIAN_LNG, -90],
-            [IXNAY_PRIME_MERIDIAN_LNG, 90],
-          ]),
-        ]
-      : []),
-  ];
-  if (showFullGrid) {
-    let nextId = 10;
-    for (const lat of [-60, -30, 30, 60]) {
-      features.push(
-        graticuleLine(nextId++, `${Math.abs(lat)}°${lat > 0 ? "N" : "S"}`, [
-          [-180, lat],
-          [180, lat],
-        ])
-      );
-    }
-    for (let lng = -150; lng <= 180; lng += 30) {
-      features.push(
-        graticuleLine(nextId++, `${Math.abs(lng)}°`, [
-          [lng, -85],
-          [lng, 85],
-        ])
-      );
-    }
-  }
-  const graticuleData = { type: "FeatureCollection" as const, features };
-
-  const oceanLabelsData = { type: "FeatureCollection" as const, features: oceanLabels };
-
-  const graticuleSource = map.getSource("graticule") as GeoJSONSource | undefined;
-  if (graticuleSource) {
-    graticuleSource.setData(graticuleData);
-  } else {
-    map.addSource("graticule", { type: "geojson", data: graticuleData, generateId: true });
-    map.addLayer({
-      id: "graticule-lines",
-      type: "line",
-      source: "graticule",
-      paint: { "line-color": "rgba(0,0,0,0.12)", "line-width": 0.8, "line-dasharray": [6, 4] },
-    });
-  }
-
-  // The base style carries the `ocean-labels` layer and its look (src/lib/map-styles/standard.json)
-  const oceanSource = map.getSource("source-ocean-labels") as GeoJSONSource | undefined;
-  if (oceanSource) {
-    oceanSource.setData(oceanLabelsData);
-  } else {
-    map.addSource("source-ocean-labels", { type: "geojson", data: oceanLabelsData });
   }
 }
 
