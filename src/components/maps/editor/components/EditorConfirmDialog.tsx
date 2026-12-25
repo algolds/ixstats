@@ -33,6 +33,8 @@ interface EditorConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Start on Cancel, so that Enter keeps things as they are: for what no undo brings back. */
+  focusCancel?: boolean;
 }
 
 interface PendingConfirm extends EditorConfirmOptions {
@@ -109,11 +111,11 @@ export function EditorConfirmHost() {
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => settle(false)}>
+            <AlertDialogCancel autoFocus={current.focusCancel} onClick={() => settle(false)}>
               {current.cancelLabel ?? "Cancel"}
             </AlertDialogCancel>
             <AlertDialogAction
-              autoFocus
+              autoFocus={!current.focusCancel}
               className={
                 current.destructive ? buttonVariants({ variant: "destructive" }) : undefined
               }
