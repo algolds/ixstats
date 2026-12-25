@@ -127,7 +127,7 @@ describe("a nation's outline and metrics from its linked regions", () => {
     await syncCountryGeometryFromMapLayer(db as never, "c1");
     const { data } = db.country.update.mock.calls[0][0];
     expect(data.centroid).toEqual([178, 1]);
-    // West of its east edge: a box across the seam (nationFitBounds reads it so)
+    // West of its east edge: a box across the seam
     expect(data.boundingBox).toEqual([174, 0, -175, 3]);
   });
 

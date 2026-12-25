@@ -9,6 +9,7 @@ import { TRPCError } from "@trpc/server";
 import type { Geometry } from "geojson";
 import { loadLandBorders } from "~/server/modules/maps/land-borders";
 import { parseCentroidCoords } from "~/server/modules/maps/layer-geometry";
+import { frameBox } from "~/lib/maps/editor/frame-box";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { scaleDistanceToRadius } from "~/lib/maps/planet";
 import { realmRadiusKm } from "~/lib/maps/realm-map-settings";
@@ -273,7 +274,7 @@ export const countryProcedures = {
 
       const parsedCoords = parseCentroidCoords(mapLayer.centroid);
       const parsedCentroid = parsedCoords ? { lng: parsedCoords[0], lat: parsedCoords[1] } : null;
-      const bbox = mapLayer.boundingBox as number[] | null;
+      const bbox = frameBox([mapLayer.geometry as object | null]);
 
       return {
         featureId: mapLayer.featureId,

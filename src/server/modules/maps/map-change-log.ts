@@ -5,7 +5,6 @@
  */
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
-import { bbox as turfBBox } from "@turf/bbox";
 import type { MapOfficerPower } from "~/lib/realms/realm-region";
 import { currentMapChangeGroup } from "./map-change-group";
 import { combineUnit, isUndoKind, undoTargets } from "./map-change-undo";
@@ -15,6 +14,7 @@ import { syncMeasuredFactsToCountry } from "./measured-facts";
 
 const { DbNull } = Prisma;
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { frameBox } from "~/lib/maps/editor/frame-box";
 import { PHYSICAL_LAYERS } from "~/lib/maps/map-version";
 
 /** Interactive transactions over a realm's map (whole groups, shapes with their regions) outlast Prisma's 5 s default. */
@@ -583,33 +583,19 @@ const nationsOf = (table: LoggedTable, ...snapshots: Snapshot[]) =>
   );
 
 /** Where a set of snapshots lies on the map (shapes and points), so the editor can fly to an undone change. */
-function snapshotBBox(...snapshots: Snapshot[]): [number, number, number, number] | null {
-  const geometries = snapshots.flatMap((snap) =>
-    Object.values(snap).flatMap((row) => {
-      const geometry = row?.geometry as { type?: string } | null | undefined;
-      if (geometry?.type)
-        return [
-          { type: "Feature" as const, properties: {}, geometry: geometry as GeoJSON.Geometry },
-        ];
-      const coords = row?.coordinates;
-      return Array.isArray(coords) && coords.length === 2
-        ? [
-            {
-              type: "Feature" as const,
-              properties: {},
-              geometry: { type: "Point" as const, coordinates: coords as number[] },
-            },
-          ]
-        : [];
-    })
+function snapshotBBox(...snapshots: Snapshot[]) {
+  return frameBox(
+    snapshots.flatMap((snap) =>
+      Object.values(snap).flatMap((row): GeoJSON.Geometry[] => {
+        const geometry = row?.geometry as GeoJSON.Geometry | null | undefined;
+        if (geometry?.type) return [geometry];
+        const coords = row?.coordinates;
+        return Array.isArray(coords) && coords.length === 2
+          ? [{ type: "Point", coordinates: coords as number[] }]
+          : [];
+      })
+    )
   );
-  if (geometries.length === 0) return null;
-  return turfBBox({ type: "FeatureCollection", features: geometries }) as [
-    number,
-    number,
-    number,
-    number,
-  ];
 }
 
 type LogRecord = NonNullable<Awaited<ReturnType<PrismaClient["mapChangeLog"]["findFirst"]>>>;

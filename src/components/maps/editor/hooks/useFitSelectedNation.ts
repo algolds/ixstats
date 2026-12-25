@@ -2,8 +2,6 @@
 
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { Prisma } from "@prisma/client";
-import { nationFitBounds } from "~/lib/maps/editor/nation-bounds";
 
 /**
  * Fits the world editor's map to each nation as it is selected (map click, outline or search), once per selection:
@@ -12,14 +10,15 @@ import { nationFitBounds } from "~/lib/maps/editor/nation-bounds";
 export function useFitSelectedNation(
   map: MapLibreMap | null,
   selected: { featureId: string; centroidLng: number; centroidLat: number } | null,
-  details: { featureId: string; boundingBox: Prisma.JsonValue } | null | undefined
+  details:
+    { featureId: string; boundingBox: [number, number, number, number] | null } | null | undefined
 ) {
   const fitted = useRef<string | null>(null);
   const featureId = selected?.featureId ?? null;
   const detailsFor = details?.featureId ?? null;
 
   const fit = useEffectEvent((target: MapLibreMap) => {
-    const bounds = nationFitBounds(details?.boundingBox);
+    const bounds = details?.boundingBox;
     if (bounds) target.fitBounds(bounds, { padding: 80, maxZoom: 8, duration: 600 });
     else if (selected)
       target.easeTo({ center: [selected.centroidLng, selected.centroidLat], duration: 600 });

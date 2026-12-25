@@ -11,7 +11,9 @@
 import { useMemo, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { calculateNegativeSpaceGaps } from "~/lib/maps/map-editor-geom";
+import { asFeature } from "~/lib/maps/editor/building-geom-ops";
 import { asChangeGroup } from "~/lib/maps/editor/change-group";
+import { toPolygonal } from "~/lib/maps/polygonal-geometry";
 import { snapToLayerFeatures } from "~/components/maps/editor/utils/map-helpers";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import type { EditorFeature, FeatureType, HistoryData } from "./editor-types";
@@ -88,7 +90,7 @@ interface UseMapEditorBulkOpsProps {
   countryId?: string;
   /** Raw country features query result (for the gap computation). */
   features: { subdivisions?: unknown[] } | null | undefined;
-  countryGeo: unknown;
+  countryGeo: { geometry: Parameters<typeof toPolygonal>[0] } | null | undefined;
   allFeatures: EditorFeature[];
   selectedIds: Set<string>;
   selectedFeature: EditorFeature | null;
@@ -157,9 +159,10 @@ export function useMapEditorBulkOps({
 
   // Gaps & empty regions (computed only while the overlay is on)
   const gapFeatures = useMemo<FeatureCollection | null>(() => {
-    if (!showGaps || !countryGeo || !features?.subdivisions) return null;
+    const border = toPolygonal(countryGeo?.geometry);
+    if (!showGaps || !border || !features?.subdivisions) return null;
     try {
-      return calculateNegativeSpaceGaps(countryGeo, features.subdivisions);
+      return calculateNegativeSpaceGaps(asFeature(border), features.subdivisions);
     } catch {
       return null;
     }

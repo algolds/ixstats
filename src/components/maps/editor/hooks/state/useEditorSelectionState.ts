@@ -10,6 +10,7 @@ import type {
   EditorContextMenuData,
 } from "~/components/maps/editor/types/editor-state";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
+import { frameBox } from "~/lib/maps/editor/frame-box";
 import { routeVertices } from "~/components/maps/editor/utils/map-helpers";
 
 interface UseEditorSelectionStateProps {
@@ -19,31 +20,15 @@ interface UseEditorSelectionStateProps {
   transportRouteData?: FeatureCollection | null;
 }
 
-type Bounds = { minLng: number; minLat: number; maxLng: number; maxLat: number };
-
-const emptyBounds = (): Bounds => ({
-  minLng: Infinity,
-  minLat: Infinity,
-  maxLng: -Infinity,
-  maxLat: -Infinity,
-});
-
-function extendBounds(b: Bounds, lng: number, lat: number) {
-  b.minLng = Math.min(b.minLng, lng);
-  b.maxLng = Math.max(b.maxLng, lng);
-  b.minLat = Math.min(b.minLat, lat);
-  b.maxLat = Math.max(b.maxLat, lat);
-}
-
 /** Frames a route: tiny routes fly in, others fit their bounds. */
 function frameRoute(
   mapRef: UseEditorSelectionStateProps["mapRef"],
   coords: [number, number][],
   editorMap?: MapLibreMap | null
 ) {
-  const bounds = emptyBounds();
-  for (const [lng, lat] of coords) extendBounds(bounds, lng, lat);
-  const { minLng, minLat, maxLng, maxLat } = bounds;
+  const box = frameBox([{ type: "LineString", coordinates: coords }]);
+  if (!box) return;
+  const [minLng, minLat, maxLng, maxLat] = box;
 
   const map = editorMap ?? mapRef.current?.getMap();
   if (!map) {
@@ -130,22 +115,17 @@ export function useEditorSelectionState({
       if (feature.coordinates) {
         const nextZoom = Math.max(map?.getZoom() ?? 0, 8);
         if (ref) ref.flyTo(feature.coordinates[0], feature.coordinates[1], nextZoom);
-        else map?.flyTo({ center: [feature.coordinates[0], feature.coordinates[1]], zoom: nextZoom, duration: 700 });
+        else
+          map?.flyTo({
+            center: [feature.coordinates[0], feature.coordinates[1]],
+            zoom: nextZoom,
+            duration: 700,
+          });
         return;
       }
-      if (!feature.geometry) return;
-      const bounds = emptyBounds();
-      const visit = (c: unknown): void => {
-        if (!Array.isArray(c)) return;
-        if (typeof c[0] === "number" && typeof c[1] === "number") {
-          extendBounds(bounds, c[0], c[1]);
-        } else {
-          for (const inner of c) visit(inner);
-        }
-      };
-      visit((feature.geometry as { coordinates?: unknown }).coordinates);
-      const { minLng, minLat, maxLng, maxLat } = bounds;
-      if (!Number.isFinite(minLng)) return;
+      const box = feature.geometry && frameBox([feature.geometry]);
+      if (!box) return;
+      const [minLng, minLat, maxLng, maxLat] = box;
       if (map) {
         map.fitBounds(
           [

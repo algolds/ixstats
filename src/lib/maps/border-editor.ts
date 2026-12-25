@@ -596,6 +596,17 @@ function visitSnapCandidates(
   }
 }
 
+const continuousBorders = new WeakMap<Polygon | MultiPolygon, Polygon | MultiPolygon>();
+
+function continuousBorder(geometry: Polygon | MultiPolygon): Polygon | MultiPolygon {
+  let border = continuousBorders.get(geometry);
+  if (!border) {
+    border = continuousCopy(geometry);
+    continuousBorders.set(geometry, border);
+  }
+  return border;
+}
+
 /**
  * Snap a point to the nearest vertex or edge across a collection of geometries.
  * Prioritizes vertex snapping globally over line projection snapping.
@@ -605,16 +616,23 @@ export function snapPointToGeometries(
   geometries: (Polygon | MultiPolygon)[],
   tolerance: number = 0.015
 ): Position {
-  const nearby = geometries.filter((geom) => isNearGeometry(point, geom, tolerance));
+  // Each border continuous across ±180°, and the point on its turn of the globe: a ring that jumps there would be a
+  // line round the world to snap to, and the map counts on past 180 on the far side
+  const nearby = geometries.flatMap((geom) => {
+    const border = continuousBorder(geom);
+    const at: Position = [lngNearShape(point[0]!, border), point[1]!];
+    return isNearGeometry(at, border, tolerance) ? [{ border, at }] : [];
+  });
 
   const closest = (mode: "vertex" | "segment"): Position | null => {
     let bestDist = Infinity;
     let bestPos: Position | null = null;
-    for (const geom of nearby) {
-      visitSnapCandidates(point, getAllRings(geom), mode, (position, d) => {
+    for (const { border, at } of nearby) {
+      const turn = point[0]! - at[0]!;
+      visitSnapCandidates(at, getAllRings(border), mode, (position, d) => {
         if (d < bestDist && d <= tolerance) {
           bestDist = d;
-          bestPos = position;
+          bestPos = turn === 0 ? position : [position[0]! + turn, position[1]!];
         }
       });
     }

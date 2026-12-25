@@ -29,7 +29,7 @@ import { useWorldContextLayers } from "./useWorldContextLayers";
 import { useDecorativeTiles } from "~/components/maps/core/hooks/useDecorativeTiles";
 import { useRealmMapVersion } from "~/hooks/useRealmMapVersion";
 import { tileSourceOf } from "~/lib/maps/decorative-tiles";
-import { unwrapSeamRings } from "~/lib/maps/border-editor";
+import { unwrapSeamRings, wrapLng } from "~/lib/maps/border-editor";
 
 interface UseMapLayersProps {
   map: MapLibreMap | null;
@@ -187,7 +187,7 @@ function buildGridLines(bbox: UseMapLayersProps["countryBbox"], zoomBucket: numb
           [lng, minLat],
           [lng, maxLat],
         ],
-        { label: `${Math.abs(lng)}°${lng >= 0 ? "E" : "W"}` }
+        { label: `${Math.abs(wrapLng(lng))}°${wrapLng(lng) >= 0 ? "E" : "W"}` }
       )
     );
   }

@@ -7,9 +7,9 @@
  */
 
 import type { PrismaClient } from "@prisma/client";
-import type { Geometry, MultiPolygon, Polygon } from "geojson";
-import { wrapGeometryLng } from "~/lib/maps/border-editor";
-import { ringCrossesAntimeridian, splitCollectionAtAntimeridian } from "~/lib/maps/map-utils";
+import type { Geometry } from "geojson";
+import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
+import { toPolygonal } from "~/lib/maps/polygonal-geometry";
 import {
   areaRowsSql,
   holdsPoint,
@@ -125,30 +125,6 @@ export async function getTerrainAtPoint(
 }
 
 /**
- * A drawn area as PostGIS can read it: one written past ±180°, or as a ring that jumps from 179 to -179 (which planar
- * geometry takes the long way round the world), becomes its pieces either side of the seam. Any other area is
- * returned as it is.
- */
-function splitAtSeam(geometry: Geometry): Geometry {
-  if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon") return geometry;
-  const inRange = wrapGeometryLng(geometry);
-  const rings = inRange.type === "Polygon" ? inRange.coordinates : inRange.coordinates.flat();
-  if (!rings.some(ringCrossesAntimeridian)) return inRange;
-  const { features } = splitCollectionAtAntimeridian({
-    type: "FeatureCollection",
-    features: [{ type: "Feature", properties: {}, geometry: inRange }],
-  });
-  return {
-    type: "MultiPolygon",
-    // A polygon comes back as one feature per piece, a multipolygon as one feature holding them all
-    coordinates: features.flatMap(({ geometry: part }) => {
-      const pieces = part as Polygon | MultiPolygon;
-      return pieces.type === "Polygon" ? [pieces.coordinates] : pieces.coordinates;
-    }),
-  };
-}
-
-/**
  * Get terrain breakdown for an area (which elevation zones it spans) from the
  * layers of `realmId` only. Returns zones ordered by percentage of area covered.
  */
@@ -158,7 +134,9 @@ export async function getTerrainForArea(
   realmId: string
 ): Promise<TerrainAreaResult> {
   try {
-    const geojsonStr = JSON.stringify(splitAtSeam(geometry));
+    // PostGIS reads the area as planar: one across 180° goes in as its pieces either side of it
+    const area = toPolygonal(geometry);
+    const geojsonStr = JSON.stringify(area ? splitAtSeam(area) : geometry);
 
     // Get altitude zones that intersect this area with approximate % coverage
     const results = await db.$queryRawUnsafe<
