@@ -1,8 +1,14 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { Polygon } from "geojson";
 import { applyGeographyFilter } from "~/components/maps/core/hooks/useWorldMapInteractions";
-import { politicalFillOpacity } from "~/components/maps/core/hooks/useWorldMapLayers";
-import { LAYER_CONFIGS } from "~/lib/maps/map-config";
+import {
+  politicalFillOpacity,
+  useWorldMapLayers,
+  type MapLook,
+} from "~/components/maps/core/hooks/useWorldMapLayers";
+import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
+import { SHARED_WORLD_LAYER_BINDINGS } from "~/components/maps/editor/hooks/useSharedWorldLayerSync";
+import { LAYER_CONFIGS, type MapLayerType } from "~/lib/maps/map-config";
 import { collectTraceFeatures, spliceTracedVertices } from "~/lib/maps/border-trace-splice";
 import { slotEnabled, variantsFor, type SlotContext } from "~/lib/maps/editor/tool-slots";
 import { createFakeMapLibre } from "~/tests/helpers/fake-maplibre";
@@ -250,5 +256,88 @@ describe("World Editor UI & rendering audit regressions", () => {
       "brush",
       "trace",
     ]);
+  });
+});
+
+describe("the map's layer switches while the World Editor is open", () => {
+  // Everything the editor's Layers panel switches itself, plus the political fill it leaves to the map's look
+  const editorOwned = [
+    "fill-political",
+    ...Object.values(SHARED_WORLD_LAYER_BINDINGS).flatMap((b) => b.visibilityLayers),
+  ];
+  const mapLayers = (on: MapLayerType[]): MapLayerData[] =>
+    (["climate", "political", "rivers", "lakes", "country_labels"] as const).map((type) => ({
+      type,
+      data: { type: "FeatureCollection", features: [] },
+      visible: on.includes(type),
+    }));
+  const mountMap = (worldEditorActive: boolean, on: MapLayerType[]) => {
+    const fake = createFakeMapLibre({
+      layers: ["fill-climate", ...editorOwned].map((id) => ({ id })),
+    });
+    // The map already holds these sources, so nothing is added over the layers above
+    for (const { type } of mapLayers(on)) {
+      const source = type === "country_labels" ? "source-country-labels" : `source-${type}`;
+      fake.map.addSource(source, {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
+    // What the editor's own switches left: hidden, at their own opacity
+    for (const id of editorOwned) {
+      const layer = fake.layers.get(id)!;
+      layer.layout.visibility = "none";
+      layer.paint = { "fill-opacity": 0.3, "line-opacity": 0.3, "text-opacity": 0.3 };
+    }
+    const hook = renderHook(
+      ({ layers, look }: { layers: MapLayerData[]; look: MapLook }) =>
+        useWorldMapLayers({
+          look,
+          map: fake.map,
+          isLoaded: true,
+          layers,
+          projectionMode: "globe",
+          updateDistanceFade: () => {},
+          labelFeaturesRef: { current: null },
+          worldEditorActive,
+        }),
+      { initialProps: { layers: mapLayers(on), look: "standard" as MapLook } }
+    );
+    const visibility = (id: string) => fake.layers.get(id)!.layout.visibility;
+    const show = (next: MapLayerType[], look: MapLook = "standard") =>
+      hook.rerender({ layers: mapLayers(next), look });
+    return { fake, visibility, show };
+  };
+
+  it("shows and hides the climate zones as the map's switch says", () => {
+    const { visibility, show } = mountMap(true, []);
+    expect(visibility("fill-climate")).toBe("none");
+    show(["climate"]);
+    expect(visibility("fill-climate")).toBe("visible");
+    show([]);
+    expect(visibility("fill-climate")).toBe("none");
+  });
+
+  it("leaves what the editor's panel switches as the editor set it, also after the layers or base map change", () => {
+    const { fake, visibility, show } = mountMap(true, ["political", "rivers"]);
+    show(["political", "rivers", "lakes", "country_labels", "climate"]);
+    show(["political", "rivers", "lakes", "country_labels", "climate"], "art");
+    for (const id of editorOwned) {
+      expect([id, visibility(id)]).toEqual([id, "none"]);
+      expect(fake.layers.get(id)!.paint).toMatchObject({
+        "fill-opacity": 0.3,
+        "line-opacity": 0.3,
+        "text-opacity": 0.3,
+      });
+    }
+  });
+
+  it("switches rivers, borders and country names from the map's layers once the editor is closed", () => {
+    const { visibility } = mountMap(false, ["political", "rivers", "country_labels"]);
+    expect(visibility("fill-rivers")).toBe("visible");
+    expect(visibility("stroke-political")).toBe("visible");
+    expect(visibility("country-name-labels")).toBe("visible");
+    expect(visibility("fill-lakes")).toBe("none");
+    expect(visibility("fill-climate")).toBe("none");
   });
 });

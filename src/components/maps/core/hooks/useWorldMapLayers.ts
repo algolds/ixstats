@@ -477,6 +477,18 @@ function applyPoliticalVisibility(map: MapLibreMap, isVisible: boolean, look: Ma
 }
 
 /**
+ * The layer types the World Editor's Layers panel switches itself (`SHARED_WORLD_LAYER_BINDINGS`), with the political
+ * fill and country names it works over: left as they are while it is open. The rest, climate zones among them, follow
+ * the map's visible layers, which is what the editor's switch for them changes.
+ */
+const EDITOR_SWITCHED: ReadonlySet<MapLayerType> = new Set([
+  "political",
+  "rivers",
+  "lakes",
+  "country_labels",
+]);
+
+/**
  * Show/hide every known layer. Hidden layers are switched off with `visibility: none` rather
  * than opacity 0: MapLibre still tiles, builds buckets for and draws a layer at opacity 0, so
  * hidden climate, biomes, ice caps etc. used to cost worker and GPU time on every pan/zoom.
@@ -486,7 +498,8 @@ function applyLayerVisibility(
   map: MapLibreMap,
   layers: MapLayerData[],
   labelsVisible: boolean,
-  look: MapLook
+  look: MapLook,
+  editorOpen: boolean
 ) {
   const politicalVisible = layers.some((l) => l.type === "political" && l.visible);
   const setVisibility = (id: string, visible: boolean) =>
@@ -495,6 +508,7 @@ function applyLayerVisibility(
   for (const type of MAP_LAYER_TYPES) {
     const config = LAYER_CONFIGS[type];
     if (type === "country_labels" || type === "political" || !config) continue;
+    if (editorOpen && EDITOR_SWITCHED.has(type)) continue;
     const replaced = look === "terrain" && TERRAIN_REPLACES.has(type);
     const isVisible = !replaced && !!layers.find((l) => l.type === type)?.visible;
     const fillLayerId = `fill-${type}`;
@@ -526,6 +540,7 @@ function applyLayerVisibility(
       setVisibility(strokeLayerId, isVisible);
     }
   }
+  if (editorOpen) return;
   applyPoliticalVisibility(map, politicalVisible, look);
 
   if (map.getLayer("country-name-labels")) {
@@ -605,7 +620,7 @@ interface UseWorldMapLayersProps {
   look?: MapLook;
   /** Optional realm saved style whose palette, label font, and graticule setting override the defaults. */
   activeStyle?: RealmMapStyle | null;
-  /** True while the World Editor owns shared layer visibility/opacity via `useSharedWorldLayerSync`. */
+  /** True while the World Editor is open: the layers it switches itself (`useSharedWorldLayerSync`) are left to it. */
   worldEditorActive?: boolean;
 }
 
@@ -659,9 +674,7 @@ export function useWorldMapLayers({
       }
     }
 
-    if (!worldEditorActive) {
-      applyLayerVisibility(map, layers, labelsVisible, look);
-    }
+    applyLayerVisibility(map, layers, labelsVisible, look, worldEditorActive);
   }, [
     map,
     isLoaded,
