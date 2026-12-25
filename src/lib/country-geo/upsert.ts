@@ -1,10 +1,9 @@
-import { groundHeights } from "./base-layer-query";
+import type { HeightAt } from "./base-layer-query";
 import { geometryAreaSqKm } from "~/lib/maps/geo-math";
 import {
   normalizeFeatureWikiCreate,
   normalizeFeatureWikiUpdate,
 } from "~/lib/maps/wiki-link-fields";
-import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import {
   lngLatOf,
   resolveSubdivisionId,
@@ -139,6 +138,7 @@ async function createCity(db: any, countryId: string, data: any, autoElevation?:
 
 /**
  * Upsert a City and handle all cascading changes (NationalIdentity, largestCity, subdivisions, etc.)
+ * `heightAt` reads the country's realm's terrain (`groundReader`), for a new city given no elevation.
  * `lookup` is what an import batch already found out about the city's point (lookupCityPoints): a point it found
  * inside the border skips the per-city border, subdivision and water queries.
  */
@@ -146,6 +146,7 @@ export async function upsertCity(
   db: any,
   countryId: string,
   data: any,
+  heightAt: HeightAt,
   lookup?: CityPointLookup
 ): Promise<any> {
   if (!data.id && data.name) {
@@ -169,17 +170,10 @@ export async function upsertCity(
   await resolveSubdivisionId(db, countryId, data, batch?.subdivisionId);
 
   // A new city takes its height from the terrain; one the caller gave wins, 0 included
-  let autoElevation: number | null = null;
-  if (!data.id && data.elevation === undefined && data.coordinates) {
-    // Scope to the country's realm so another realm's heights can't answer
-    const realmRow = await db.country.findUnique({
-      where: { id: countryId },
-      select: { realmId: true },
-    });
-    [autoElevation = null] = await groundHeights(db, realmRow?.realmId ?? DEFAULT_REALM_ID, [
-      lngLatOf(data.coordinates),
-    ]);
-  }
+  const autoElevation =
+    isNew && data.elevation === undefined && data.coordinates
+      ? await heightAt(lngLatOf(data.coordinates))
+      : null;
 
   const { city, oldSubdivisionId } = data.id
     ? await updateExistingCity(db, countryId, data)

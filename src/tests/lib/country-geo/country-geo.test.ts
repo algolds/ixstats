@@ -16,6 +16,10 @@
  * src/tests/lib/country-geo/sync.test.ts, src/tests/lib/country-geo/upsert-city.test.ts,
  * src/tests/lib/maps/geographic-resources.test.ts
  */
+// No elevation model: a city's height comes from the bands
+jest.mock("~/server/modules/maps/realm-dem", () => ({
+  realmDemReader: jest.fn().mockResolvedValue(async () => null),
+}));
 jest.mock("~/lib/maps/geo-validation", () => ({
   ...jest.requireActual<typeof import("~/lib/maps/geo-validation")>("~/lib/maps/geo-validation"),
   snapPointToCountryBorder: jest.fn(async (_db: object, _id: string, lng: number, lat: number) => [
@@ -37,6 +41,7 @@ import {
   upsertNamedRiver,
   upsertPeak,
 } from "~/lib/country-geo";
+import { groundReader } from "~/server/modules/maps/ground-height";
 import { Prisma } from "@prisma/client";
 import { refreshGeographicResources } from "~/lib/maps/geographic-resources";
 import { snapPointToCountryBorder, validatePointContainment } from "~/lib/maps/geo-validation";
@@ -426,6 +431,9 @@ describe("getCountryGeoBundle", () => {
 });
 
 describe("upsertCity", () => {
+  /** The realm's terrain, as the routers hand it to upsertCity. */
+  const heightsOf = (db: object) => groundReader(db as never, "r_eurth");
+
   /** Answers each raw query by what it asks for: the covering subdivision, the terrain, the climate, the water. */
   function rawAnswer(sql: string) {
     if (sql.includes("'altitudes'")) {
@@ -466,7 +474,7 @@ describe("upsertCity", () => {
 
   it("a new city is checked against the border, placed in its subdivision, given its elevation from the country's realm, and its water access has no NaN", async () => {
     const db = cityDb();
-    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] });
+    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] }, heightsOf(db));
 
     expect(snapPointToCountryBorder).toHaveBeenCalledWith(db, "k1", 1, 2);
     expect(validatePointContainment).toHaveBeenCalledWith(db, "k1", 1, 2, "City");
@@ -518,7 +526,7 @@ describe("upsertCity", () => {
         ? [band("low", 100, null), band("peaks", 4000, acrossTheLine)]
         : rawAnswer(sql)
     );
-    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] });
+    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] }, heightsOf(db));
     expect(db.city.create.mock.calls[0][0].data.elevation).toBe(150);
   });
 
@@ -566,7 +574,9 @@ describe("upsertCity", () => {
     };
     const refusal = { message: "That region is not part of this nation." };
     const foreign = { coordinates: [1, 2], subdivisionId: "sub-foreign" };
-    await expect(upsertCity(db, "k1", { name: "Port", ...foreign })).rejects.toMatchObject(refusal);
+    await expect(
+      upsertCity(db, "k1", { name: "Port", ...foreign }, heightsOf(db))
+    ).rejects.toMatchObject(refusal);
     await expect(upsertPeak(db, "k1", { name: "Mount", ...foreign })).rejects.toMatchObject(
       refusal
     );
@@ -574,7 +584,8 @@ describe("upsertCity", () => {
     expect(db.peak.create).not.toHaveBeenCalled();
     expect(db.subdivision.updateMany).not.toHaveBeenCalled();
 
-    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2], subdivisionId: "sub-own" });
+    const own = { name: "Port", coordinates: [1, 2], subdivisionId: "sub-own" };
+    await upsertCity(db, "k1", own, heightsOf(db));
     expect(db.city.create.mock.calls[0][0].data.subdivisionId).toBe("sub-own");
   });
 

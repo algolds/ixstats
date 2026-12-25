@@ -536,16 +536,6 @@ function demReader(layers: readonly RealmRasterLayer[] | undefined, realmId: str
   };
 }
 
-/** The height at one point of a DEM (`demReader`). */
-export function demElevationAt(
-  layers: readonly RealmRasterLayer[] | undefined,
-  realmId: string,
-  lng: number,
-  lat: number
-): Promise<DemHeight | null> {
-  return demReader(layers, realmId)(lng, lat);
-}
-
 /** A realm's `demReader`, reading its raster layers from its settings (or a pre-fetched settings JSON). */
 export async function realmDemReader(
   db: Pick<PrismaClient, "realm">,

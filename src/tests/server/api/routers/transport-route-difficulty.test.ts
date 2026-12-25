@@ -25,8 +25,9 @@ const model = (metres: (lng: number, lat: number) => number) => {
 };
 const noModel = () => reader.mockResolvedValue(async () => null);
 
-function fakeDb(bands: (lng: number) => object[] = () => []) {
+function fakeDb(bands: (lng: number) => object[] = () => [], bandRows = 0) {
   return {
+    mapLayer: { count: jest.fn().mockResolvedValue(bandRows) },
     country: { findUnique: jest.fn().mockResolvedValue({ realmId: "r_eurth" }) },
     countryGeoProfile: { findUnique: jest.fn().mockResolvedValue({ terrainRoughness: 0.7 }) },
     $queryRawUnsafe: jest.fn(async (_sql: string, lng: number) => bands(lng)),
@@ -91,9 +92,21 @@ describe("route difficulty", () => {
     expect(await difficulty(road, fakeDb(bands))).toBe(0.49);
   });
 
-  it("takes the nation's roughness when no height can be read", async () => {
+  it("is 0 for a ferry on a realm with bands and no model", async () => {
+    noModel();
+    expect(await difficulty(road, fakeDb(undefined, 3))).toBe(0);
+  });
+
+  it("takes the nation's roughness on a realm with neither model nor bands", async () => {
     noModel();
     expect(await difficulty(road)).toBe(0.7);
+  });
+
+  it("takes the nation's roughness when the terrain can't be read", async () => {
+    noModel();
+    const db = fakeDb(undefined, 3);
+    db.$queryRawUnsafe.mockRejectedValue(new Error("statement timeout"));
+    expect(await difficulty(road, db)).toBe(0.7);
   });
 });
 

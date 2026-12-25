@@ -23,7 +23,7 @@ import {
   normalizeTerrainDifficulty,
   samplePolylinePoints,
 } from "~/lib/maps/geo-math";
-import { groundHeights } from "~/lib/country-geo/base-layer-query";
+import { groundHeights, hasAltitudeBands } from "~/server/modules/maps/ground-height";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 
@@ -521,9 +521,10 @@ export const transportRouteMutationsRouter = createTRPCRouter({
 /**
  * Compute accurate route length and terrain difficulty from GeoJSON LineString coordinates.
  * lengthKm uses the IxEarth-calibrated polylineLengthKm haversine.
- * terrainDifficulty samples 20 points evenly along the line (`groundHeights`, so the sea counts as 0 m),
+ * terrainDifficulty samples 20 points evenly along the line (`groundHeights`, so the sea counts as 0 m, also on a
+ * realm that has bands but no elevation model),
  * then normalizes cumulative elevation gain to 0-1.
- * Falls back to countryGeoProfile.terrainRoughness where no height can be read.
+ * Falls back to countryGeoProfile.terrainRoughness where the terrain can't be read or the realm draws none.
  */
 export async function computeRouteLengthAndDifficulty(
   db: PrismaClient | Prisma.TransactionClient,
@@ -545,8 +546,9 @@ export async function computeRouteLengthAndDifficulty(
     try {
       // Sample the route's own realm only; another realm's terrain must not set difficulty
       const realmId = countryId ? await countryRealmId(db, countryId) : DEFAULT_REALM_ID;
-      const heights = await groundHeights(db as PrismaClient, realmId, samplePoints);
-      if (heights.some((height) => height !== null)) {
+      const client = db as PrismaClient;
+      const heights = await groundHeights(client, realmId, samplePoints);
+      if (heights.some((height) => height !== null) || (await hasAltitudeBands(client, realmId))) {
         terrainDifficulty = normalizeTerrainDifficulty(heights.map((height) => height ?? 0));
       }
     } catch {

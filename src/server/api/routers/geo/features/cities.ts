@@ -12,7 +12,7 @@ import {
 
 import { assertOwnSubdivision } from "~/lib/country-geo/spatial";
 import { syncGeographicDemographics } from "~/lib/country-geo/sync";
-import { groundHeights } from "~/lib/country-geo/base-layer-query";
+import { groundReader } from "~/server/modules/maps/ground-height";
 import {
   normalizeFeatureWikiCreate,
   normalizeFeatureWikiUpdate,
@@ -65,7 +65,7 @@ export const geoFeaturesCitiesRouter = createTRPCRouter({
 
       // A new national capital clears the current one(s): those cities are logged too
       const { realmId } = await nationLogContext(ctx.db, input.countryId);
-      const [elevation] = await groundHeights(ctx.db, realmId, [input.coordinates]);
+      const elevation = await groundReader(ctx.db, realmId)(input.coordinates);
       const clearedCapitals: RowRef[] = input.isNationalCapital
         ? (
             await ctx.db.city.findMany({

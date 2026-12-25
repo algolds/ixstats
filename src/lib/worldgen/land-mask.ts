@@ -217,22 +217,33 @@ export function bandZone(feature: Feature<Geometry | null>): number | null {
   return typeof fill === "string" ? (getZoneByColor(fill)?.sortOrder ?? null) : null;
 }
 
-const finite = (value: unknown): number | undefined =>
+/** The stored properties that give a band limits of its own; its zone is read by `bandZone`. */
+interface BandProperties {
+  elevationMin?: number | string;
+  elevationMax?: number | string;
+}
+
+const finite = (value: number | string | undefined): number | undefined =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
-/** A band's metres: its own stored limits, else its zone's (`ELEVATION_ZONES`); null for a band with neither. */
+/**
+ * A band's metres: its own stored limits, else its zone's (`ELEVATION_ZONES`), whose name comes with them; null for a
+ * band with neither.
+ */
 export function bandRange(
-  properties: Record<string, unknown>
-): { min: number; max: number } | null {
+  properties: BandProperties
+): { min: number; max: number; zoneName?: string } | null {
   const zone = bandZone({ type: "Feature", geometry: null, properties });
   const canonical = zone === null ? undefined : ELEVATION_ZONES[zone];
   const min = finite(properties.elevationMin) ?? canonical?.elevationMin;
   const max = finite(properties.elevationMax) ?? canonical?.elevationMax;
-  return min === undefined || max === undefined ? null : { min, max };
+  return min === undefined || max === undefined
+    ? null
+    : { min, max, zoneName: canonical?.zoneName };
 }
 
 /** The highest of the altitude bands over one spot; bands overlap, and their rows come in no order of height. */
-export function highestBand<T extends { properties: Record<string, unknown> }>(
+export function highestBand<T extends { properties: BandProperties }>(
   bands: readonly T[]
 ): T | undefined {
   return bands.reduce<T | undefined>((best, band) => {

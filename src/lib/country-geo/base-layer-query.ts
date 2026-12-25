@@ -16,7 +16,9 @@ import {
   type Candidate,
 } from "~/lib/maps/wide-shapes";
 import { bandRange, highestBand } from "~/lib/worldgen/land-mask";
-import { realmDemReader } from "~/server/modules/maps/realm-dem";
+
+/** The ground's metres at a [lng, lat] of one realm, null where unknown (`~/server/modules/maps/ground-height`). */
+export type HeightAt = (point: [number, number]) => Promise<number | null>;
 
 interface TerrainPointResult {
   elevationZone: {
@@ -27,6 +29,8 @@ interface TerrainPointResult {
     elevationMax: number | null;
     color: string;
   } | null;
+  /** A band at the point, the highest or not, says the land there lies below sea level. */
+  belowSeaBand: boolean;
   climateZone: {
     climateId: string;
     climateName: string;
@@ -48,12 +52,63 @@ interface TerrainAreaResult {
 }
 
 /**
- * Get terrain info at a specific point (elevation zone + climate zone) from the
- * layers of `realmId` only: realms share a coordinate space, so another realm's
- * layers would answer for the same point. When several altitude bands overlap
- * the point, the highest (most specific) band wins, so the result is
- * deterministic rather than whichever row the database returns first.
+ * Terrain info at a specific point (elevation zone + climate zone) from the layers of `realmId` only: realms share a
+ * coordinate space, so another realm's layers would answer for the same point. When several altitude bands overlap the
+ * point, the highest (most specific) band wins, so the result is deterministic rather than whichever row the database
+ * returns first. Rejects when the layers can't be read.
  */
+export async function readTerrainAtPoint(
+  db: PrismaClient,
+  lng: number,
+  lat: number,
+  realmId: string
+): Promise<TerrainPointResult> {
+  const candidates = await db.$queryRawUnsafe<
+    Array<
+      { layerType: string; featureId?: string; properties: Record<string, unknown> } & Candidate
+    >
+  >(
+    `${pointRowsSql(
+      `SELECT "layerType", "featureId", properties, ${WIDE_GEOMETRY} FROM map_layers`,
+      `"isActive" = true AND geom_postgis IS NOT NULL
+       AND "layerType" IN ('altitudes', 'climate') AND "worldId" = $3`,
+      1,
+      2
+    )}
+     ORDER BY "featureId"`,
+    lng,
+    lat,
+    realmId
+  );
+  const results = candidates.filter((row) => holdsPoint(row, lng, lat));
+
+  const bands = results.filter((r) => r.layerType === "altitudes");
+  const altResult = highestBand(bands);
+  const climResult = results.find((r) => r.layerType === "climate");
+  const range = altResult ? bandRange(altResult.properties) : null;
+
+  return {
+    elevationZone: altResult
+      ? {
+          zoneId: (altResult.properties.zoneId as string) ?? "",
+          zoneName: (altResult.properties.zoneName as string) || (range?.zoneName ?? ""),
+          elevationMin: range?.min ?? null,
+          elevationMax: range?.max ?? null,
+          color: (altResult.properties.fill as string) ?? "",
+        }
+      : null,
+    belowSeaBand: bands.some((band) => (bandRange(band.properties)?.min ?? 0) < 0),
+    climateZone: climResult
+      ? {
+          climateId: (climResult.properties.climateId as string) ?? "",
+          climateName: (climResult.properties.climateName as string) ?? "",
+          color: (climResult.properties.fill as string) ?? "",
+        }
+      : null,
+  };
+}
+
+/** `readTerrainAtPoint`, with a failed read answering as a point where nothing is drawn. */
 export async function getTerrainAtPoint(
   db: PrismaClient,
   lng: number,
@@ -61,74 +116,10 @@ export async function getTerrainAtPoint(
   realmId: string
 ): Promise<TerrainPointResult> {
   try {
-    const candidates = await db.$queryRawUnsafe<
-      Array<
-        { layerType: string; featureId?: string; properties: Record<string, unknown> } & Candidate
-      >
-    >(
-      `${pointRowsSql(
-        `SELECT "layerType", "featureId", properties, ${WIDE_GEOMETRY} FROM map_layers`,
-        `"isActive" = true AND geom_postgis IS NOT NULL
-         AND "layerType" IN ('altitudes', 'climate') AND "worldId" = $3`,
-        1,
-        2
-      )}
-       ORDER BY "featureId"`,
-      lng,
-      lat,
-      realmId
-    );
-    const results = candidates.filter((row) => holdsPoint(row, lng, lat));
-
-    const altResult = highestBand(results.filter((r) => r.layerType === "altitudes"));
-    const climResult = results.find((r) => r.layerType === "climate");
-    const range = altResult ? bandRange(altResult.properties) : null;
-
-    return {
-      elevationZone: altResult
-        ? {
-            zoneId: (altResult.properties.zoneId as string) ?? "",
-            zoneName: (altResult.properties.zoneName as string) ?? "",
-            elevationMin: range?.min ?? null,
-            elevationMax: range?.max ?? null,
-            color: (altResult.properties.fill as string) ?? "",
-          }
-        : null,
-      climateZone: climResult
-        ? {
-            climateId: (climResult.properties.climateId as string) ?? "",
-            climateName: (climResult.properties.climateName as string) ?? "",
-            color: (climResult.properties.fill as string) ?? "",
-          }
-        : null,
-    };
+    return await readTerrainAtPoint(db, lng, lat, realmId);
   } catch {
-    return { elevationZone: null, climateZone: null };
+    return { elevationZone: null, climateZone: null, belowSeaBand: false };
   }
-}
-
-/**
- * The ground's height at each point of a realm: what "What's here" shows (the elevation model), else the middle of the
- * highest altitude band, else null. The sea bed isn't ground, so below sea level reads 0 unless a band there says the
- * land itself lies that low.
- */
-export async function groundHeights(
-  db: PrismaClient,
-  realmId: string,
-  points: readonly [number, number][]
-): Promise<(number | null)[]> {
-  const model = await realmDemReader(db, realmId).catch(() => null);
-  return Promise.all(
-    points.map(async ([lng, lat]) => {
-      const height = await model?.(lng, lat).catch(() => null);
-      if (height && !height.belowSea) return height.metres;
-      const zone = (await getTerrainAtPoint(db, lng, lat, realmId)).elevationZone;
-      const min = zone?.elevationMin ?? null;
-      const max = zone?.elevationMax ?? null;
-      if (height) return min !== null && min < 0 ? height.metres : 0;
-      return min === null || max === null ? null : Math.round((min + max) / 2);
-    })
-  );
 }
 
 /**

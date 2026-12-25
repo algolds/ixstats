@@ -9,12 +9,12 @@ import { invalidateCache } from "~/lib/cache";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import {
   getTerrainAtPoint,
-  groundHeights,
   getCountryGeoBundle,
   upsertSubdivision,
   updateGeoRollupMode,
   rebaseNationalFromGeography,
 } from "~/lib/country-geo";
+import { groundReader } from "~/server/modules/maps/ground-height";
 import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
 import { nationLogContext, withMapChange } from "~/server/modules/maps/map-change-log";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
@@ -58,16 +58,16 @@ export const countryGeoRouter = createTRPCRouter({
 
   /**
    * The terrain at a point: the highest altitude band there, and `height`, the metres a new city placed there would be
-   * saved with (`groundHeights`). Null where the realm knows neither.
+   * saved with (`groundReader`). Null where the realm knows neither.
    */
   sampleTerrainAt: cachedPublicProcedure
     .input(z.object({ lng: z.number(), lat: z.number(), ...realmScopeInput.shape }))
     .query(async ({ ctx, input }) => {
       // The viewed realm's terrain only: realms share coordinates
       const realmId = await viewerRealmId(ctx, input.realm);
-      const [{ elevationZone }, [height = null]] = await Promise.all([
+      const [{ elevationZone }, height] = await Promise.all([
         getTerrainAtPoint(ctx.db, input.lng, input.lat, realmId),
-        groundHeights(ctx.db, realmId, [[input.lng, input.lat]]),
+        groundReader(ctx.db, realmId)([input.lng, input.lat]),
       ]);
       if (!elevationZone && height === null) return null;
       return { ...elevationZone, height };

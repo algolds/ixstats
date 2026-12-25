@@ -9,6 +9,7 @@ import * as z from "zod";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { lookupCityPoints, upsertCity } from "~/lib/country-geo";
+import { groundReader } from "~/server/modules/maps/ground-height";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { assertOwnCountry } from "../core/shared";
@@ -61,6 +62,8 @@ export const geoAdminCitiesRouter = createTRPCRouter({
         input.cities.map((row) => [row.lng, row.lat])
       );
 
+      // One reader for the batch: the realm's settings are read once and each elevation tile once
+      const heightAt = groundReader(ctx.db, countryRecord.realmId);
       let created = 0;
       for (const [i, row] of input.cities.entries()) {
         const lookup = lookups[i];
@@ -87,6 +90,7 @@ export const geoAdminCitiesRouter = createTRPCRouter({
               elevation: row.elevation,
               foundedYear: row.foundedYear,
             },
+            heightAt,
             lookup
           );
           created++;

@@ -17,12 +17,7 @@ import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
-import {
-  nationLogContext,
-  withMapChange,
-  type LoggedTable,
-  type RowRef,
-} from "~/server/modules/maps/map-change-log";
+import { withMapChange, type LoggedTable, type RowRef } from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
 import { polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
 import type { MultiPolygon, Polygon } from "geojson";
@@ -32,7 +27,7 @@ import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { ActivityGenerator } from "~/lib/activity";
 import { notifyMapRequestReviewed } from "~/server/modules/maps/request-notifications";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
-import { groundHeights } from "~/lib/country-geo/base-layer-query";
+import { groundReader } from "~/server/modules/maps/ground-height";
 import { lngLatOf } from "~/lib/country-geo/spatial";
 import { validateGeometryValid } from "~/lib/maps/geo-validation";
 
@@ -290,7 +285,19 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
   });
 }
 
-function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
+/** A queued new city's height; undefined for any other city edit or one without a place. */
+async function newCityElevation(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
+  if (edit.operation !== "create" || !p.coordinates) return undefined;
+  const heightAt = groundReader(db, edit.realmId ?? DEFAULT_REALM_ID);
+  return heightAt(lngLatOf(p.coordinates as [number, number]));
+}
+
+function applyCityEdit(
+  db: PrismaClient,
+  edit: MapEditRequest,
+  p: Proposed,
+  elevation: number | null | undefined
+) {
   const fields = {
     name: p.name as string | undefined,
     coordinates: p.coordinates as Prisma.InputJsonValue,
@@ -299,10 +306,6 @@ function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
   };
   return applyCrud(edit, {
     create: async () => {
-      const { realmId } = await nationLogContext(db, edit.countryId);
-      const [elevation] = p.coordinates
-        ? await groundHeights(db, realmId, [lngLatOf(p.coordinates as [number, number])])
-        : [];
       const created = await db.city.create({
         data: {
           ...fields,
@@ -547,7 +550,9 @@ async function applyApproval(
     return runAtomic((txDb) => applySubdivisionEdit(txDb, edit, proposed));
   }
   if (edit.editType === "city") {
-    return runAtomic((txDb) => applyCityEdit(txDb, edit, proposed));
+    // Read before the transaction, where a failed raw query would abort it and block the approval
+    const elevation = await newCityElevation(db, edit, proposed);
+    return runAtomic((txDb) => applyCityEdit(txDb, edit, proposed, elevation));
   }
   if (edit.editType === "poi") {
     return runAtomic((txDb) => applyPoiEdit(txDb, edit, proposed));

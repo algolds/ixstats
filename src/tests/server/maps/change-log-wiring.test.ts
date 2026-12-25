@@ -6,8 +6,8 @@
 // `jest` is the injected global on purpose: @swc/jest only hoists jest.mock() on the global.
 jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
 jest.mock("~/server/db", () => ({ db: {} }));
-jest.mock("~/lib/country-geo/base-layer-query", () => ({
-  groundHeights: jest.fn().mockResolvedValue([420]),
+jest.mock("~/server/modules/maps/ground-height", () => ({
+  groundReader: () => async () => 420,
 }));
 jest.mock("~/lib/cache", () => ({
   ...jest.requireActual("~/lib/cache"),

@@ -19,7 +19,8 @@ jest.mock("~/lib/maps/geo-validation", () => ({
 import { createCallerFactory } from "~/server/api/trpc";
 import { countryGeoRouter } from "~/server/api/routers/countryGeo";
 import { upsertCity } from "~/lib/country-geo/upsert";
-import { groundHeights } from "~/lib/country-geo/base-layer-query";
+import { getTerrainAtPoint } from "~/lib/country-geo/base-layer-query";
+import { groundHeights, groundReader } from "~/server/modules/maps/ground-height";
 import { realmDemReader } from "~/server/modules/maps/realm-dem";
 
 const reader = realmDemReader as jest.Mock;
@@ -60,7 +61,8 @@ function fakeDb(bands: object[] = []) {
 }
 
 async function saved(db: ReturnType<typeof fakeDb>, extra: object = {}) {
-  await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2], ...extra });
+  const data = { name: "Port", coordinates: [1, 2], ...extra };
+  await upsertCity(db, "k1", data, groundReader(db as never, "r_eurth"));
   return db.city.create.mock.calls[0][0].data.elevation;
 }
 
@@ -79,6 +81,12 @@ describe("a new city's height", () => {
       [band({ elevationMin: -400, elevationMax: 0 })],
       -300,
     ],
+    [
+      "the depth where any band there, not only the highest, lies low",
+      -300,
+      [band({ elevationMin: -400, elevationMax: 0 }), band({ elevationMin: 0, elevationMax: 99 })],
+      -300,
+    ],
   ])("is %s", async (_case, metres, bands, expected) => {
     model(metres as number | undefined);
     expect(await saved(fakeDb(bands as object[]))).toBe(expected);
@@ -93,7 +101,8 @@ describe("a new city's height", () => {
     model(1234);
     const db = fakeDb();
     db.city.findFirst.mockResolvedValue({ id: "c1", elevation: 7 });
-    await upsertCity(db, "k1", { id: "c1", name: "Port", coordinates: [1, 2] });
+    const data = { id: "c1", name: "Port", coordinates: [1, 2] };
+    await upsertCity(db, "k1", data, groundReader(db as never, "r_eurth"));
     expect(db.city.update.mock.calls[0][0].data).not.toHaveProperty("elevation");
     expect(db.city.create).not.toHaveBeenCalled();
   });
@@ -114,6 +123,11 @@ describe("a new city's height", () => {
     expect(sample?.height).toBe(await saved(fakeDb([MOUNTAIN])));
     expect(sample).toMatchObject({ elevationMin: 2000, elevationMax: 2999 });
   });
+});
+
+it("names a band's zone when the row only has a subgroup, as Ixnay's do", async () => {
+  const sample = await getTerrainAtPoint(fakeDb([MOUNTAIN]) as never, 1, 2, "r_eurth");
+  expect(sample.elevationZone?.zoneName).toBe("Mid Mountains");
 });
 
 describe("groundHeights", () => {
