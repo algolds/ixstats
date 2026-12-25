@@ -1,6 +1,6 @@
 /**
- * The drawn map is law: bends a model's twelve months the least needed to meet the climate zone drawn there, by
- * blending them toward a textbook year of that zone. Pure.
+ * The drawn map is law: bends a model's twelve months to meet the climate zone drawn there, by blending them toward a
+ * textbook year of that zone: the temperature the least needed, the rain twice as far. Pure.
  */
 
 import {
@@ -14,7 +14,9 @@ import {
 export interface FittedMonths {
   temps: Float64Array;
   rains: Float64Array;
+  /** The smallest blends that meet the rule, which say how far the model and the zone disagree. */
   temperatureBlend: number;
+  /** `rains` may be blended twice this far. */
   rainBlend: number;
 }
 
@@ -129,8 +131,26 @@ function blendInto(out: Float64Array, from: Months, to: Months, blend: number): 
 }
 
 /**
- * The smallest blend toward the textbook year that meets the rule: the two blends in order of their sum, the
- * smaller temperature blend first. A whole blend of both is the textbook year, so one always does.
+ * The smallest blend stops at the zone's driest or wettest edge, so humid places read far too dry: take the rain
+ * twice as far, unless that leaves the zone.
+ */
+function bendRainFurther(
+  rule: ZoneRule,
+  fitted: FittedMonths,
+  rains: Months,
+  goal: Months,
+  southern: boolean
+): void {
+  if (fitted.rainBlend === 0) return;
+  const further = new Float64Array(12);
+  blendInto(further, rains, goal, Math.min(1, 2 * fitted.rainBlend));
+  if (meetsRule(rule, fitted.temps, further, southern)) fitted.rains = further;
+}
+
+/**
+ * Finds the smallest blends toward the textbook year that meet the rule (the two in order of their sum, the smaller
+ * temperature blend first; a whole blend of both is the textbook year, so one always does), then bends the rain
+ * further.
  */
 export function fitMonths(
   rule: ZoneRule | null,
@@ -152,13 +172,16 @@ export function fitMonths(
       fitted.rainBlend = (sum - step) / STEPS;
       blendInto(fitted.temps, temps, goal.temps, fitted.temperatureBlend);
       blendInto(fitted.rains, rains, goal.rains, fitted.rainBlend);
-      if (meetsRule(rule, fitted.temps, fitted.rains, southern)) return fitted;
+      if (meetsRule(rule, fitted.temps, fitted.rains, southern)) {
+        bendRainFurther(rule, fitted, rains, goal.rains, southern);
+        return fitted;
+      }
     }
   }
   return fitted;
 }
 
-/** How far the model had to be bent, 0 to 2. */
+/** How far the model had to be bent to meet the rule, 0 to 2. */
 export const stretchOf = (f: FittedMonths): number => f.temperatureBlend + f.rainBlend;
 
 export type MisfitReason = "wetter" | "drier" | "warmer" | "colder" | "seasons";

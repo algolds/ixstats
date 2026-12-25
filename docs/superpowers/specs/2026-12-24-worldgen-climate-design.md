@@ -107,12 +107,19 @@ Each zone code has a textbook year: a typical yearly mean, swing, rain total and
 rules. To fit a place:
 
 1. If the model's months already meet the drawn zone's rules, keep them.
-2. Otherwise blend temperature and rain, separately, toward the textbook year, and take the smallest blend that meets
+2. Otherwise blend temperature and rain, separately, toward the textbook year, and find the smallest blend that meets
    the rules.
+3. Take the temperature at that blend. Take the rain twice as far (at most the textbook year's), unless the zone's rules
+   then fail, in which case keep the smallest blend's rain.
+
+**Changed by the owner on 2026-12-24** for rain only; before, both stopped at the smallest blend. The smallest blend
+stops at the drawn zone's driest (or wettest) edge, so humid nations read far too dry (Yonderre, mostly Cf: 481 mm). On
+the real Earth, with observed zones as the drawn map, going twice as far lowers the yearly rain error from 289 to
+270 mm. Temperature gets worse if bent further, so it is left alone.
 
 A full blend is the textbook year, so a fit always exists. A zone with no rule (H, or a key's own invented code) keeps
-the model's months. The size of the blend, 0 to 1 for temperature plus 0 to 1 for rain, is the **stretch**: how badly
-the drawn zone and the model disagree.
+the model's months. The size of the smallest blend, 0 to 1 for temperature plus 0 to 1 for rain, is the **stretch**:
+how badly the drawn zone and the model disagree. The extra rain does not count toward it.
 
 In the trial every drawn cell on both realms fitted, in 0.3 to 0.4 s per world:
 

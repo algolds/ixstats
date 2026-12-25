@@ -263,6 +263,52 @@ describe("fitMonths", () => {
     expect([...fitted.rains]).toEqual(rains);
   });
 
+  const blend = (from: ArrayLike<number>, to: ArrayLike<number>, by: number) =>
+    Array.from(from, (v, m) => v * (1 - by) + to[m]! * by);
+
+  it("bends the rain twice as far as the smallest blend, and reports the smallest", () => {
+    const rule: ZoneRule = { system: "trewartha", code: "Cf" };
+    const goal = textbookYear(rule, false);
+    const fitted = fitMonths(rule, goal.temps, even(5), false);
+    // 0.4 is the least that gets this year out of the steppe
+    expect(fitted).toMatchObject({ temperatureBlend: 0, rainBlend: 0.4 });
+    expect(stretchOf(fitted)).toBe(0.4);
+    expect(meetsRule(rule, goal.temps, blend(even(5), goal.rains, 0.35), false)).toBe(false);
+    expect([...fitted.rains]).toEqual(blend(even(5), goal.rains, 0.8));
+    expect(meetsRule(rule, fitted.temps, fitted.rains, false)).toBe(true);
+  });
+
+  it("keeps the smallest blend's rain where twice as far would leave the zone", () => {
+    // A cool steppe: its dry line is so low that the textbook's rain soon crosses it
+    const rule: ZoneRule = { system: "trewartha", code: "Bs" };
+    const goal = textbookYear(rule, false);
+    const temps = halves(-5, 15);
+    const fitted = fitMonths(rule, temps, even(0), false);
+    expect(fitted).toMatchObject({ temperatureBlend: 0, rainBlend: 0.3 });
+    expect(meetsRule(rule, temps, blend(even(0), goal.rains, 0.6), false)).toBe(false);
+    expect([...fitted.rains]).toEqual(blend(even(0), goal.rains, 0.3));
+    expect(meetsRule(rule, fitted.temps, fitted.rains, false)).toBe(true);
+  });
+
+  it("goes no further than the textbook's rain", () => {
+    const rule: ZoneRule = { system: "trewartha", code: "Bw" };
+    const goal = textbookYear(rule, false);
+    const fitted = fitMonths(rule, goal.temps, even(200), false);
+    expect(fitted.rainBlend).toBeGreaterThan(0.5);
+    expect([...fitted.rains]).toEqual([...goal.rains]);
+  });
+
+  it("bends the temperature no further than the smallest blend", () => {
+    const rule: ZoneRule = { system: "trewartha", code: "Cf" };
+    const goal = textbookYear(rule, false);
+    const cold = Array.from(goal.temps, (t) => t - 12);
+    const fitted = fitMonths(rule, cold, even(5), false);
+    expect(fitted.temperatureBlend).toBeGreaterThan(0);
+    expect(fitted.rainBlend).toBeGreaterThan(0);
+    expect([...fitted.temps]).toEqual(blend(cold, goal.temps, fitted.temperatureBlend));
+    expect([...fitted.rains]).toEqual(blend(even(5), goal.rains, 2 * fitted.rainBlend));
+  });
+
   it("returns the months unchanged where no rule is drawn", () => {
     const year = textbookYear({ system: "trewartha", code: "Cf" }, false);
     const fitted = fitMonths(null, year.temps, year.rains, false);
