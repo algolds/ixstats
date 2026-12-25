@@ -36,7 +36,7 @@ The matrix below is generated from the **internal** registry (`INTERNAL_VERSIONS
 | | IxVault | v3 | Wallet, Achievements, Cards & Store |
 | **Engines** | MyCountry Engine | v4 | Deterministic Nation Simulation |
 | | Concord Engine | v2 | Living World Simulation & Events |
-| | Atlas Engine | v5 | Spatial Math & Geometry Pipeline |
+| | Atlas Engine | v6 | Spatial Math & Geometry Pipeline |
 | **Systems** | MyCountry UI | v6 | 4-Tier Command Architecture |
 | | Nation Builder | v4 | Statecraft & Tax Builder Subsystems |
 | | ThinkPages | v3 | Social Knowledge & Feed Components |
@@ -135,7 +135,7 @@ Hooks in `src/hooks` and `src/app/**/hooks` coordinate client state (e.g., `useM
 
 ### tRPC Routers
 
-**<!-- BEGIN_DOCS:COUNT:routers -->77<!-- END_DOCS:COUNT:routers --> routers registered in `appRouter` / <!-- BEGIN_DOCS:COUNT:procedures -->1,180<!-- END_DOCS:COUNT:procedures --> procedures** (catalog: [`api-complete.md`](../reference/api-complete.md)) (most are domain-split into subdirectories via `mergeRouters`; some remain flat; a few are 3rd-level deep splits). Architecture guard (`bun run audit:arch`) enforces a ≤700-line per-file ceiling (ratcheted) and blocks new cross-router imports — see [`ts-graph-isolation.md`](../architecture/ts-graph-isolation.md) for the rationale.
+**<!-- BEGIN_DOCS:COUNT:routers -->77<!-- END_DOCS:COUNT:routers --> routers registered in `appRouter` / <!-- BEGIN_DOCS:COUNT:procedures -->1,181<!-- END_DOCS:COUNT:procedures --> procedures** (catalog: [`api-complete.md`](../reference/api-complete.md)) (most are domain-split into subdirectories via `mergeRouters`; some remain flat; a few are 3rd-level deep splits). Architecture guard (`bun run audit:arch`) enforces a ≤700-line per-file ceiling (ratcheted) and blocks new cross-router imports — see [`ts-graph-isolation.md`](../architecture/ts-graph-isolation.md) for the rationale.
 
 Key groups (current top-level entries, `src/server/api/root.ts` `appRouter`):
 

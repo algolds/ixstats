@@ -226,7 +226,10 @@ function outsideBorder(regions: readonly Region[], outline: Area): AttentionItem
     }));
 }
 
-function strayCities(features: readonly EditorFeature[], regions: readonly Region[]): AttentionItem[] {
+function strayCities(
+  features: readonly EditorFeature[],
+  regions: readonly Region[]
+): AttentionItem[] {
   if (regions.length === 0) return [];
   return features
     .filter((f) => f.type === "city" && f.coordinates)

@@ -1,6 +1,7 @@
 # Worldgen climate, step 1: monthly temperature and rain
 
-Status: approved by the owner on 2026-12-24. Not built yet.
+Status: approved by the owner on 2026-12-24. Built on `feat/worldgen-climate` (2026-12-25); not deployed. Where the code and this text differ, the code and
+[maps.md](../../systems/maps.md#realm-climate) are right.
 
 Items marked **[call]** were chosen by the designer, not the owner. "Trial" means a throwaway prototype run on
 2026-12-24 against the real Earth and the stored Ixnay and Eurth maps; none of its code is in the repo.

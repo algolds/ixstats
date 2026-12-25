@@ -1,9 +1,9 @@
 # 🗺️ Atlas — Spatial Geography & Cartographic Studio
 
-**Last updated:** 2026-10-12
+**Last updated:** 2026-12-25
 
-**Parent App Suite:** Atlas (`INTERNAL_VERSIONS.apps.ixworld` = 3, public v1; `IXWORLD_VERSION` reads the public registry; `IxWorld` is the in-code app name)  
-**Engine:** Atlas Spatial Engine (`ATLAS_ENGINE_VERSION = 5`)  
+**Parent App Suite:** Atlas (`INTERNAL_VERSIONS.apps.ixworld` = 7, public v5; `IXWORLD_VERSION` reads the public registry; `IxWorld` is the in-code app name)  
+**Engine:** Atlas Spatial Engine (`ATLAS_ENGINE_VERSION = 6`)  
 **Subsystems:** Interactive World Map, Vector Map Editor Studio, Spatial Geographic Analyzer, Atlas admin and World Studio  
 **Primary Action:** `MAP` | **Domain Accent:** Chart shallows (`data-app="maps"`, `#05667a` / `#69cee6`)  
 **Routes:** `/maps` (players edit their own nation in place; `?realm=<slug>&editor=world` opens the World tab), `/mycountry/map-editor` (the same country editor, full-screen), `/admin/maps/editor` (world editor), `/admin/maps` (Atlas, the admin home for every realm's map), `/admin/maps/realms/<slug>` (a realm's page), `/admin/maps/studio` (World Studio), `maps.ixwiki.com` (the main app's `/maps` page: nginx sends it and its requests to `ixstats-web` on :3550, every other path 301s to beta.ixwiki.com) | **Status:** see [SYSTEM_STATUS.md](SYSTEM_STATUS.md) (interactive map and worldgen ✅ Live; map editor 🟡 Partial)  
@@ -49,7 +49,7 @@ The **Ultra-Fidelity Unified Physical Geography (UPG v2)** vector engine (`src/l
 2. **Tectonic Plate Simulation**: Continental/oceanic crust assignment, 2-D linear plate velocity vectors (`tectonics.ts`; no Euler poles), and convergent/divergent/transform boundary classification.
 3. **Coastal Hypsometric Damping**: Exponentially dampens coastal land elevation within 8 cells of water (`coastDist <= 8`, `coastlines.ts`), preventing glacial peaks on shorelines:
    $$H_{\text{final}} = H_{\text{raw}} \cdot (1.0 - 0.85 \cdot e^{-0.35 \cdot \text{coastDist}})$$
-4. **Unified Hydrology & Biomes**: Coriolis wind simulation, rain shadow calculation, priority-queue depression filling, steepest-descent river tracing, and 12 Trewartha climate biomes.
+4. **Unified Hydrology & Biomes**: twelve months of temperature and rain from winds and rain belts that move with the sun (rain shadows, ocean currents, monsoons), priority-queue depression filling, steepest-descent river tracing, and 12 Trewartha climate biomes read from the months.
 5. **Vector Synthesis & Export (`export.ts`)**: Merges cell polygons into rings, then Douglas-Peucker decimation → Catmull-Rom spline subdivision (tangent tension 0.35, `SPLINE_TENSION` in `helpers/chaikin.ts`, so small regions do not swell; 2 passes for polygons, 3 for river lines) → harmonic noise perturbation, across all 7 vector layers with shared topology inside the generator. After import the layers are independent rows and `SharedVertex` is not read back.
 6. **Status:** Live as the World tab of the world editor and as [World Studio](#atlas-and-world-studio) (both below). The engine runs in a browser Web Worker, never on a web request. `countryCountRange` sets the nation count (its middle, capped by the land available); the capital count follows from it, and the town count from the land (one per 50 land cells, 40 to 300). Worldgen biomes are not stored per cell: the 12 Trewartha biomes reach the database as the `climate` layer, and the bbox-estimated profile still derives agriculture from the layers. Engine internals, generate to fit and the derived baseline: [`src/lib/worldgen/README.md`](../../src/lib/worldgen/README.md).
 
@@ -69,6 +69,40 @@ The **Ultra-Fidelity Unified Physical Geography (UPG v2)** vector engine (`src/l
 ### Relief (hillshade)
 
 The raster layer `relief` (kind `overlay`: over elevation and climate, under the political fill), built by `src/server/modules/maps/realm-relief.ts` from generator cells (a generated world) or from a realm's stored altitude bands, z0 to 5 in lossy WebP, fully transparent tiles skipped, versioned by a hash of the picture (about 500 to 740 tiles, 3 MB). The `/api/map-rasters` route answers a missing relief tile with one cached transparent tile. It is built after a world apply (a failure leaves the world applied and the tab offers **Rebuild relief**, which reuses the world's own cells), by the `relief` step of the realm map pipeline, or by `bun scripts/realms/build-realm-map.ts --realm <slug> --steps relief --apply`, none of which needs a stored pipeline. A **Relief** row in the editor's Layers panel and the `/maps` layer toggles show it (on by default, off while a painted base map is shown unless chosen). Any realm with stored altitude bands (Ixnay among them) can have its relief built from them; the step reports a realm with none as skipped.
+
+### Realm climate
+
+Every realm with land can have twelve months of temperature and rain for each place, generated or hand drawn. **The drawn climate map is law**: nothing here changes a climate zone, and the values shown are bent to agree with the zone drawn at the place. The model, the fitting rules and the Earth score are in [`src/lib/worldgen/README.md`](../../src/lib/worldgen/README.md#monthly-climate).
+
+**Stored.** The `climate` pipeline step (`realm-climate.ts`) writes one file per realm and version, `<MAP_RASTER_DIR>/<realmId>/_climate/<version>.bin` (a 0.5° grid, 720 × 360, 25 int16 a pixel: 12 temperatures, 12 rains, the height; about 13 MB), and records `settings.map.climate` (version, warmth, rainfall). It keeps the current and the previous version, reads the map's layers and writes none. Heights come from the realm's elevation model; a realm with none is flat at sea level. A pixel is land where the background, a political shape or an altitude band covers any of it, so every drawn island has a climate. The warmth and rainfall that bend the model least are searched for; the stored pair stays unless another is clearly better, so a small map edit does not move every temperature. The months are the model's own and are fitted to the drawn zone when read, so editing a zone takes effect without a run.
+
+**When it runs.** By hand in **Admin, Realms, Map pipeline** (step **Climate**, directly after **Relief**), or `bun scripts/realms/build-realm-map.ts --realm <slug> --steps climate --apply`. It also runs after a generated world is applied (and with **Rebuild relief**) and is queued with `relief` after a terrain edit. A failure leaves the map and the previous climate, and the job says so; after a failed relief step no climate is built from the old heights.
+
+**What shows it.**
+
+- **What's here** (`geoCore.getPointInfo`): mean temperature with the coldest and warmest month, rain a year with the wettest month, and a chart of the year (`ClimateChart.tsx`, with a text equivalent). Corrected to the point's height, rounded on the server (whole °C, rain to 10 mm), always worded "about". No rows at sea or without a climate file; if the file can't be read the panel says the climate could not load.
+- **Country card**, Land page: "Mean temperature" and "Rain a year", the area-weighted mean over the nation's land pixels, or the nearest land of a nation too small to hold one. The rough formula this replaced is gone: without a climate file the rows are left out.
+- **Climate check** (the world editor's outline, `geoEditor.climateCheck`, for people with the `map_coastline` power): up to 50 places where the drawn zone had to bend the model far, largest first, with **wetter/drier/warmer/colder than drawn** or **seasons**, and a button that flies there. Nothing is fixed automatically.
+- **Legend.** The climate legend shows the colours the realm's map actually draws, on `/maps` and in the editor while **Climate zones** is on; the editor fades the nation colours so the zones can be read. On the Terrain base map the zones are hidden, as before.
+
+**Deploying it (owner).**
+
+1. No SQL. Deploy as usual.
+2. In **Admin, Realms, Map pipeline**, run the **Climate** step for Ixnay, then for Eurth. Until then the temperature and rain rows are missing.
+3. Both factory presets changed: republish **Ixnay** and **Eurth** in World Studio (the database keeps the old values until then). World Studio drafts saved in a browser by the old engine are dropped.
+4. Re-rate the stored transport routes (below), if wanted.
+5. Optional, generated realms only: run the admin geography recalculation so nations' stored profiles (arable land, dominant climate) include every climate zone. The Land page is right without it. It can move issue events and crisis risk that read those profiles. Ixnay and Eurth don't need it.
+
+### Route difficulty
+
+A land route's difficulty (0 to 1) is what the harder direction climbs along 20 points of the line, read from the elevation model, else the altitude bands (`route-difficulty.ts`). The sea counts as 0 m, so a ferry is flat. A road rates the same both ways, and drawn routes and generated networks are rated alike; sea and air routes keep the generator's fixed values. Where the terrain can't be read, the nation's terrain roughness stands in.
+
+**Re-rating stored routes** (one-off, `scripts/migrations/rerate-transport-routes.ts`; details in [`scripts/README.md`](../../scripts/README.md)):
+
+1. Export `MAP_RASTER_DIR` with the value the web process uses.
+2. Dry run: `bun run db:rerate-transport-routes` (on production add `-- --production`). It prints what each nation's difficulty, cost and upkeep would become.
+3. Apply: `bun run db:rerate-transport-routes -- --apply`. Keep the backup file it names.
+4. To undo: `bun run db:rerate-transport-routes -- --restore <file>`.
 
 ### Constrained terrain synthesis
 
@@ -162,13 +196,13 @@ A top bar (Back to Atlas, preset picker, seed with reroll, draft status), a para
 
 | Stage | Reads | Target | Measured (one run) |
 | :-- | :-- | :--: | :--: |
-| mesh | `seed`, `cellCount`, `lloydIterations` | 1000 ms | 593 ms |
-| land | `seed`, `plateCount`, `continentCount`, `continentLatitudeRange`, `continentSizeVariance`, `islandShare`, `polarLand`, `oceanPercentage`, `terrainRoughness`, `coastlineComplexity`, `hypsometry`, the land mask | 600 ms | 307 ms |
-| climate | `temperatureOffset`, `precipitationScale`, `riverDensity`, `lakeCoverage`, `hasRivers`, `hasLakes` | 250 ms | 139 ms |
-| nations | `seed`, `countryCountRange`, `useMarkovNaming`, keep-borders | 250 ms | 76 ms |
-| output | `hasIcecaps`, `developmentLevel` | 200 ms | 64 ms |
+| mesh | `seed`, `cellCount`, `lloydIterations` | 1000 ms | 646 ms |
+| land | `seed`, `plateCount`, `continentCount`, `continentLatitudeRange`, `continentSizeVariance`, `islandShare`, `polarLand`, `oceanPercentage`, `terrainRoughness`, `coastlineComplexity`, `hypsometry`, the land mask | 600 ms | 273 ms |
+| climate | `temperatureOffset`, `precipitationScale`, `riverDensity`, `lakeCoverage`, `hasRivers`, `hasLakes` | 400 ms | 167 ms |
+| nations | `seed`, `countryCountRange`, `useMarkovNaming`, keep-borders | 250 ms | 55 ms |
+| output | `hasIcecaps`, `developmentLevel` | 200 ms | 37 ms |
 
-The rail lists `developmentLevel` under Nations; the generator reads it only after export, so it restarts at output. Snapshots hold one copy per stage at most: 17 bytes per cell for land, 56 for climate, and the finished graph (60) for nations, so at 66,626 cells 1.1, 3.7 and 4.0 MB. The worker also keeps one rasterised land mask per `maskKey` (`<realm slug>:<mapVersion>`); without it every request on Ixnay would pay 166 ms to rasterise again.
+The rail lists `developmentLevel` under Nations; the generator reads it only after export, so it restarts at output. Snapshots hold one copy per stage at most: 17 bytes per cell for land, 48 for climate, and the finished graph (52) for nations, so at 66,626 cells 1.1, 3.2 and 3.5 MB. The worker also keeps one rasterised land mask per `maskKey` (`<realm slug>:<mapVersion>`); without it every request on Ixnay would pay 166 ms to rasterise again.
 
 ### Presets
 
@@ -497,19 +531,19 @@ and fails on one) and renders tiles into a temporary folder it removes, never `M
 
 ### Release A and Studio acceptance (world generator, `bun run perf:atlas`)
 
-The same script measures the world generator in two fresh child processes (`scripts/perf/atlas-bench-worldgen.ts`): the Eurth preset at the default size (66,626 cells), seed 7, under Bun. One run on 2026-10-12, after the Studio work, all 21 targets of the script passing:
+The same script measures the world generator in two fresh child processes (`scripts/perf/atlas-bench-worldgen.ts`): the Eurth preset at the default size (66,626 cells), seed 7, under Bun. One run on 2026-12-25, with the monthly climate (the limits for first generation, reroll and the climate restart were raised for it):
 
 | Target | Limit | Measured (one run) |
 | :--- | :---: | :--- |
-| `generateWorld`, first generation in a cold process | 1000 ms | 874 ms |
-| `generateWorld`, reroll to a new seed (new mesh), median of 5 | 900 ms | 687 ms (648 to 709) |
-| Restart at mesh (change of seed on the stage cache), median of 5 | 1000 ms | 593 ms (561 to 638) |
-| Restart at land (`oceanPercentage`), median of 5 | 600 ms | 307 ms (288 to 316) |
-| Restart at climate (`temperatureOffset`), median of 5 | 250 ms | 139 ms (130 to 147) |
-| Restart at nations (`countryCountRange`), median of 5 | 250 ms | 76 ms (76 to 87) |
-| Restart at output (`hasIcecaps`), median of 5 | 200 ms | 64 ms (57 to 71) |
+| `generateWorld`, first generation in a cold process | 1300 ms | 820 ms |
+| `generateWorld`, reroll to a new seed (new mesh), median of 5 | 1200 ms | 640 ms (616 to 694) |
+| Restart at mesh (change of seed on the stage cache), median of 5 | 1000 ms | 646 ms (606 to 664) |
+| Restart at land (`oceanPercentage`), median of 5 | 600 ms | 273 ms (257 to 283) |
+| Restart at climate (`temperatureOffset`), median of 5 | 400 ms | 167 ms (152 to 171) |
+| Restart at nations (`countryCountRange`), median of 5 | 250 ms | 55 ms (54 to 59) |
+| Restart at output (`hasIcecaps`), median of 5 | 200 ms | 37 ms (36 to 43) |
 
-The output limit is 200 ms, not the spec's 150: the export alone measures 100 to 150 ms on a cold process. The per-stage lines replaced the old "slider change" line. Printed as `INFO` lines, with no limit: the worker's runner (`createWorldRunner`, called directly) end to end per message. First message 1,153 ms (`generateWorld` 948, layer stringify 17, relief preview 61, stats 0.6, buffer copies 1.5, and the remainder the cold start of the code after the generator); slider message 199 ms (median over one change reaching each stage after the mesh) and reroll message 694 ms (median of 5), of which the runner's own work after `generateWorld` is about 75 ms. Not seen: the structured clone of the posted result, the main thread's blob URLs and draft sources, and the browser's engine (the worker runs on V8, Bun on JavaScriptCore; in Node 20 the first generation took about 0.97 s). Running only these lines: the benchmark needs the database for the rest, so the whole of `bun run perf:atlas` runs. Timings move with the box's load: the cold first generation has the least headroom against its limit.
+The output limit is 200 ms, not the spec's 150: the export alone measures 100 to 150 ms on a cold process. The per-stage lines replaced the old "slider change" line. The `INFO` figures below are from the 2026-10-12 run. Printed as `INFO` lines, with no limit: the worker's runner (`createWorldRunner`, called directly) end to end per message. First message 1,153 ms (`generateWorld` 948, layer stringify 17, relief preview 61, stats 0.6, buffer copies 1.5, and the remainder the cold start of the code after the generator); slider message 199 ms (median over one change reaching each stage after the mesh) and reroll message 694 ms (median of 5), of which the runner's own work after `generateWorld` is about 75 ms. Not seen: the structured clone of the posted result, the main thread's blob URLs and draft sources, and the browser's engine (the worker runs on V8, Bun on JavaScriptCore; in Node 20 the first generation took about 0.97 s). Running only these lines: the benchmark needs the database for the rest, so the whole of `bun run perf:atlas` runs. Timings move with the box's load: the cold first generation has the least headroom against its limit.
 
 ## Country Card
 
