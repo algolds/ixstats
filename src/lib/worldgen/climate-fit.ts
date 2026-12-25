@@ -1,6 +1,6 @@
 /**
  * The drawn map is law: bends a model's twelve months to meet the climate zone drawn there, by blending them toward a
- * textbook year of that zone: the temperature the least needed, the rain twice as far. Pure.
+ * textbook year of that zone: the temperature the least needed, the rain at least 60% of the way. Pure.
  */
 
 import {
@@ -16,7 +16,7 @@ export interface FittedMonths {
   rains: Float64Array;
   /** The smallest blends that meet the rule, which say how far the model and the zone disagree. */
   temperatureBlend: number;
-  /** `rains` may be blended twice this far. */
+  /** `rains` is usually blended further than this: see `bendRain`. */
   rainBlend: number;
 }
 
@@ -79,6 +79,8 @@ const TEXTBOOK: {
 
 /** Blends go in steps of 1/20. */
 const STEPS = 20;
+/** Rain goes at least 60% of the way to the textbook year. */
+const LEAST_RAIN_STEPS = 12;
 
 function total(months: Months): number {
   let sum = 0;
@@ -131,26 +133,29 @@ function blendInto(out: Float64Array, from: Months, to: Months, blend: number): 
 }
 
 /**
- * The smallest blend stops at the zone's driest or wettest edge, so humid places read far too dry: take the rain
- * twice as far, unless that leaves the zone.
+ * The smallest blend stops at the zone's driest or wettest edge, where humid places read far too dry, so the rain goes
+ * on to the first step from 60% that meets the rule. Where none does, the smallest blend's rain stays.
  */
-function bendRainFurther(
+function bendRain(
   rule: ZoneRule,
   fitted: FittedMonths,
   rains: Months,
   goal: Months,
   southern: boolean
 ): void {
-  if (fitted.rainBlend === 0) return;
   const further = new Float64Array(12);
-  blendInto(further, rains, goal, Math.min(1, 2 * fitted.rainBlend));
-  if (meetsRule(rule, fitted.temps, further, southern)) fitted.rains = further;
+  const least = Math.max(LEAST_RAIN_STEPS, Math.round(fitted.rainBlend * STEPS));
+  for (let step = least; step <= STEPS; step++) {
+    blendInto(further, rains, goal, step / STEPS);
+    if (!meetsRule(rule, fitted.temps, further, southern)) continue;
+    fitted.rains = further;
+    return;
+  }
 }
 
 /**
  * Finds the smallest blends toward the textbook year that meet the rule (the two in order of their sum, the smaller
- * temperature blend first; a whole blend of both is the textbook year, so one always does), then bends the rain
- * further.
+ * temperature blend first; a whole blend of both is the textbook year, so one always does), then bends the rain.
  */
 export function fitMonths(
   rule: ZoneRule | null,
@@ -173,7 +178,7 @@ export function fitMonths(
       blendInto(fitted.temps, temps, goal.temps, fitted.temperatureBlend);
       blendInto(fitted.rains, rains, goal.rains, fitted.rainBlend);
       if (meetsRule(rule, fitted.temps, fitted.rains, southern)) {
-        bendRainFurther(rule, fitted, rains, goal.rains, southern);
+        bendRain(rule, fitted, rains, goal.rains, southern);
         return fitted;
       }
     }
@@ -186,14 +191,49 @@ export const stretchOf = (f: FittedMonths): number => f.temperatureBlend + f.rai
 
 export type MisfitReason = "wetter" | "drier" | "warmer" | "colder" | "seasons";
 
-/** What the model is, compared with the drawn zone. */
-export function misfitReason(temps: Months, rains: Months, fitted: FittedMonths): MisfitReason {
-  if (fitted.rainBlend >= fitted.temperatureBlend) {
-    const drawn = total(fitted.rains);
-    const excess = total(rains) - drawn;
-    if (Math.abs(excess) > drawn * 0.1) return excess > 0 ? "wetter" : "drier";
+/** Under this yearly rain, in mm, a year has no timing to speak of. */
+const RAIN_WITH_SEASONS = 10;
+
+/** The textbook's monthly shape at the model's own yearly rain meets the rule: only the timing is wrong. */
+function rainIsOnlyMistimed(
+  rule: ZoneRule,
+  temps: Months,
+  rains: Months,
+  southern: boolean,
+  fittedTemps: Months
+): boolean {
+  const own = total(rains);
+  if (own < RAIN_WITH_SEASONS) return false;
+  const goal = cosineYear(textbookOf(rule, total(temps) / 12), southern).rains;
+  const scale = own / total(goal);
+  return meetsRule(
+    rule,
+    fittedTemps,
+    goal.map((rain) => rain * scale),
+    southern
+  );
+}
+
+/** Why the drawn zone and the model disagree, judged by the smallest blends. */
+export function misfitReason(
+  rule: ZoneRule,
+  temps: Months,
+  rains: Months,
+  southern: boolean,
+  fitted: FittedMonths
+): MisfitReason {
+  const { temperatureBlend, rainBlend } = fitted;
+  if (rainBlend > 0 && rainIsOnlyMistimed(rule, temps, rains, southern, fitted.temps)) {
+    return "seasons";
   }
-  if (fitted.temperatureBlend > 0) {
+  const own = total(rains);
+  // Rain that met the zone as it was is not at fault. Otherwise the gap is measured to the fitted rain, as the
+  // smallest blend's stops at the zone's edge and hides most of it
+  const drawn = total(fitted.rains);
+  if (rainBlend > 0 && (rainBlend >= temperatureBlend || own < drawn / 2 || own > drawn * 2)) {
+    return own > drawn ? "wetter" : "drier";
+  }
+  if (temperatureBlend > 0) {
     const excess = (total(temps) - total(fitted.temps)) / 12;
     if (Math.abs(excess) > 1) return excess > 0 ? "warmer" : "colder";
   }

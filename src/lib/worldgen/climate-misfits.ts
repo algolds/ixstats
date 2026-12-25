@@ -50,9 +50,10 @@ function misfitAt(grid: ClimateGrid, zones: DrawnZones, cell: number): Misfit | 
   if (!rule || grid[from + 24] === CLIMATE_SEA) return null;
   const temps = Array.from(grid.subarray(from, from + 12), (tenths) => tenths / 10);
   const rains = grid.subarray(from + 12, from + 24);
-  const fitted = fitMonths(rule, temps, rains, placeOf(cell).lat < 0);
+  const southern = placeOf(cell).lat < 0;
+  const fitted = fitMonths(rule, temps, rains, southern);
   if (Math.round(stretchOf(fitted) * 20) <= LISTED_ABOVE_STEPS) return null;
-  return { code: rule.code, reason: misfitReason(temps, rains, fitted) };
+  return { code: rule.code, reason: misfitReason(rule, temps, rains, southern, fitted) };
 }
 
 /** The cells sharing an edge with one: east and west wrap at 180°, and there is no row past a pole. */

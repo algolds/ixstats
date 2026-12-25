@@ -106,20 +106,23 @@ fixed 1,700 mm line between Ar and Aw. The current ice-sheet rule (Fi on a very 
 Each zone code has a textbook year: a typical yearly mean, swing, rain total and wet season, which meets the zone's own
 rules. To fit a place:
 
-1. If the model's months already meet the drawn zone's rules, keep them.
-2. Otherwise blend temperature and rain, separately, toward the textbook year, and find the smallest blend that meets
-   the rules.
-3. Take the temperature at that blend. Take the rain twice as far (at most the textbook year's), unless the zone's rules
-   then fail, in which case keep the smallest blend's rain.
+1. Blend temperature and rain, separately, toward the textbook year, and find the smallest blend that meets the zone's
+   rules (none, if the model's months already meet them).
+2. Take the temperature at that blend.
+3. Blend the rain by its smallest blend or 60%, whichever is larger, for every place with a rule, those already meeting
+   it included. If the rules fail there, go on in steps of 1/20 to the first blend that meets them. Where none up to the
+   textbook year does (a cool steppe, whose dry line the textbook's rain is past), keep the smallest blend's rain.
 
-**Changed by the owner on 2026-12-24** for rain only; before, both stopped at the smallest blend. The smallest blend
-stops at the drawn zone's driest (or wettest) edge, so humid nations read far too dry (Yonderre, mostly Cf: 481 mm). On
-the real Earth, with observed zones as the drawn map, going twice as far lowers the yearly rain error from 289 to
-270 mm. Temperature gets worse if bent further, so it is left alone.
+**Changed by the owner on 2026-12-24** for rain only. The smallest blend stops at the drawn zone's driest (or wettest)
+edge, so humid nations read far too dry (Yonderre, mostly Cf: 481 mm). Going twice as far as the smallest blend was
+tried first and dropped the same day: it reversed the order inside a zone (with Cf drawn, a model year with no rain
+ended up far wetter than one of 480 mm). The 60% floor keeps wetter ground wetter, to within one blend step. On the real
+Earth, with observed zones as the drawn map, the yearly rain error is 289 mm for the smallest blend, 270 twice as far
+and 224 with the floor. Temperature gets worse if bent further, so it is left alone.
 
 A full blend is the textbook year, so a fit always exists. A zone with no rule (H, or a key's own invented code) keeps
 the model's months. The size of the smallest blend, 0 to 1 for temperature plus 0 to 1 for rain, is the **stretch**:
-how badly the drawn zone and the model disagree. The extra rain does not count toward it.
+how badly the drawn zone and the model disagree. The rain added by the floor does not count toward it.
 
 In the trial every drawn cell on both realms fitted, in 0.3 to 0.4 s per world:
 
@@ -195,6 +198,10 @@ Colder than drawn    Cf humid        95,000 km²   Show
 
 - It lists places with a stretch above 0.8 **[call]**. Neighbouring cells with the same zone and reason are one entry,
   largest first, at most 50.
+- Each entry says why, judged by the smallest blends, first match wins: **seasons** when rain had to bend but the
+  textbook's monthly shape at the model's own yearly rain would meet the rule; **wetter or drier** when rain had to bend
+  at least as much as temperature, or had to bend and the model's yearly rain is under half or over twice the fitted
+  rain; **warmer or colder** when the yearly mean moved by more than 1 °C; otherwise **seasons**.
 - "Show" moves the map there. Nothing is fixed automatically and nothing blocks saving.
 - It is recalculated by the climate step, and after a climate zone edit.
 

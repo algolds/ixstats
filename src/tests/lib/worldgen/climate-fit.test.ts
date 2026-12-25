@@ -254,59 +254,77 @@ describe("fitMonths", () => {
     expect(classifyMonths("koppen", hot.temps, hot.rains, false)).toBe("BSh");
   });
 
-  it("leaves months that already fit untouched", () => {
-    const temps = [1.3, 2.7, 6.1, 10.2, 14.4, 17.9, 19.6, 19.1, 15.8, 11.3, 6.2, 2.4];
-    const rains = [70, 61, 63, 55, 62, 66, 71, 74, 68, 77, 80, 79];
-    const fitted = fitMonths({ system: "trewartha", code: "Do" }, temps, rains, false);
-    expect(fitted).toMatchObject({ temperatureBlend: 0, rainBlend: 0 });
-    expect([...fitted.temps]).toEqual(temps);
-    expect([...fitted.rains]).toEqual(rains);
-  });
-
   const blend = (from: ArrayLike<number>, to: ArrayLike<number>, by: number) =>
     Array.from(from, (v, m) => v * (1 - by) + to[m]! * by);
+  const yearly = (months: ArrayLike<number>) => Array.from(months).reduce((sum, v) => sum + v, 0);
+  const trewartha = (code: string): ZoneRule => ({ system: "trewartha", code });
+  const textbook = (code: string) => textbookYear(trewartha(code), false);
 
-  it("bends the rain twice as far as the smallest blend, and reports the smallest", () => {
-    const rule: ZoneRule = { system: "trewartha", code: "Cf" };
-    const goal = textbookYear(rule, false);
-    const fitted = fitMonths(rule, goal.temps, even(5), false);
-    // 0.4 is the least that gets this year out of the steppe
-    expect(fitted).toMatchObject({ temperatureBlend: 0, rainBlend: 0.4 });
-    expect(stretchOf(fitted)).toBe(0.4);
-    expect(meetsRule(rule, goal.temps, blend(even(5), goal.rains, 0.35), false)).toBe(false);
-    expect([...fitted.rains]).toEqual(blend(even(5), goal.rains, 0.8));
-    expect(meetsRule(rule, fitted.temps, fitted.rains, false)).toBe(true);
+  it.each(["Cf", "Do", "Aw", "Bs", "Bw"])(
+    "keeps wetter and drier ground in order inside a %s zone",
+    (code) => {
+      const goal = textbook(code);
+      let before = { model: 0, fitted: 0 };
+      for (let model = 0; model <= 1500; model += 20) {
+        const fitted = yearly(
+          fitMonths(trewartha(code), goal.temps, even(model / 12), false).rains
+        );
+        // A year bent only to the zone's edge is rounded up to the next step of 1/20, so it may
+        // overshoot the edge by less than one step of its distance from the textbook year
+        const step = Math.abs(yearly(goal.rains) - before.model) / 20;
+        if (model > 0) expect(fitted).toBeGreaterThanOrEqual(before.fitted - step);
+        before = { model, fitted };
+      }
+    }
+  );
+
+  it("takes the rain 60% of the way even where the months already fit", () => {
+    const temps = [1.3, 2.7, 6.1, 10.2, 14.4, 17.9, 19.6, 19.1, 15.8, 11.3, 6.2, 2.4];
+    const rains = [70, 61, 63, 55, 62, 66, 71, 74, 68, 77, 80, 79];
+    const fitted = fitMonths(trewartha("Do"), temps, rains, false);
+    expect(fitted).toMatchObject({ temperatureBlend: 0, rainBlend: 0 });
+    expect(stretchOf(fitted)).toBe(0);
+    expect([...fitted.temps]).toEqual(temps);
+    expect([...fitted.rains]).toEqual(blend(rains, textbook("Do").rains, 0.6));
   });
 
-  it("keeps the smallest blend's rain where twice as far would leave the zone", () => {
-    // A cool steppe: its dry line is so low that the textbook's rain soon crosses it
-    const rule: ZoneRule = { system: "trewartha", code: "Bs" };
-    const goal = textbookYear(rule, false);
-    const temps = halves(-5, 15);
-    const fitted = fitMonths(rule, temps, even(0), false);
-    expect(fitted).toMatchObject({ temperatureBlend: 0, rainBlend: 0.3 });
-    expect(meetsRule(rule, temps, blend(even(0), goal.rains, 0.6), false)).toBe(false);
-    expect([...fitted.rains]).toEqual(blend(even(0), goal.rains, 0.3));
-    expect(meetsRule(rule, fitted.temps, fitted.rains, false)).toBe(true);
+  it("uses a smallest rain blend above 60% as it is", () => {
+    const goal = textbook("Bw");
+    const fitted = fitMonths(trewartha("Bw"), goal.temps, even(200), false);
+    expect(fitted.rainBlend).toBeGreaterThan(0.6);
+    expect([...fitted.rains]).toEqual(blend(even(200), goal.rains, fitted.rainBlend));
   });
 
-  it("goes no further than the textbook's rain", () => {
-    const rule: ZoneRule = { system: "trewartha", code: "Bw" };
-    const goal = textbookYear(rule, false);
-    const fitted = fitMonths(rule, goal.temps, even(200), false);
-    expect(fitted.rainBlend).toBeGreaterThan(0.5);
-    expect([...fitted.rains]).toEqual([...goal.rains]);
+  it("goes on to the first step past 60% that meets the rule", () => {
+    const rule = trewartha("Aw");
+    const goal = textbook("Aw");
+    // Warm enough already, with 900 mm that falls in winter: at 60% the two seasons cancel out
+    const temps = textbook("Ar").temps.map((t) => t - 6);
+    const rains = textbook("Cs").rains.map((r) => r * 1.5);
+    const fitted = fitMonths(rule, temps, rains, false);
+    expect(meetsRule(rule, temps, blend(rains, goal.rains, 0.6), false)).toBe(false);
+    expect(meetsRule(rule, temps, blend(rains, goal.rains, 0.65), false)).toBe(false);
+    expect([...fitted.rains]).toEqual(blend(rains, goal.rains, 0.7));
+    expect(stretchOf(fitted)).toBe(0);
+  });
+
+  it("keeps the smallest blend's rain where no step from 60% on meets the rule", () => {
+    // A cool steppe: its dry line is so low that even the textbook's rain is past it
+    const rule = trewartha("Bs");
+    const goal = textbook("Bs");
+    const temps = textbook("Cs").temps.map((t) => t - 6);
+    const fitted = fitMonths(rule, temps, even(25), false);
+    expect(fitted).toMatchObject({ temperatureBlend: 0, rainBlend: 0 });
+    expect(meetsRule(rule, temps, goal.rains, false)).toBe(false);
+    expect([...fitted.rains]).toEqual(even(25));
   });
 
   it("bends the temperature no further than the smallest blend", () => {
-    const rule: ZoneRule = { system: "trewartha", code: "Cf" };
-    const goal = textbookYear(rule, false);
+    const goal = textbook("Cf");
     const cold = Array.from(goal.temps, (t) => t - 12);
-    const fitted = fitMonths(rule, cold, even(5), false);
+    const fitted = fitMonths(trewartha("Cf"), cold, even(5), false);
     expect(fitted.temperatureBlend).toBeGreaterThan(0);
-    expect(fitted.rainBlend).toBeGreaterThan(0);
     expect([...fitted.temps]).toEqual(blend(cold, goal.temps, fitted.temperatureBlend));
-    expect([...fitted.rains]).toEqual(blend(even(5), goal.rains, 2 * fitted.rainBlend));
   });
 
   it("returns the months unchanged where no rule is drawn", () => {
@@ -346,66 +364,75 @@ describe("zoneRuleOf", () => {
 });
 
 describe("misfitReason", () => {
-  const reason = (code: string, temps: ArrayLike<number>, rains: ArrayLike<number>) =>
-    misfitReason(temps, rains, fitMonths({ system: "trewartha", code }, temps, rains, false));
-  const year = (code: string) => textbookYear({ system: "trewartha", code }, false);
+  const rule = (code: string): ZoneRule => ({ system: "trewartha", code });
+  const year = (code: string, southern = false) => textbookYear(rule(code), southern);
+  const reason = (
+    code: string,
+    temps: ArrayLike<number>,
+    rains: ArrayLike<number>,
+    southern = false
+  ) =>
+    misfitReason(rule(code), temps, rains, southern, fitMonths(rule(code), temps, rains, southern));
+  const shifted = (temps: ArrayLike<number>, by: number) => Array.from(temps, (t) => t + by);
 
-  it("names why a place was listed", () => {
+  it("says wetter or drier where the yearly rain is wrong", () => {
     const desert = year("Bw");
     const jungle = year("Ar");
     expect(reason("Bw", desert.temps, jungle.rains)).toBe("wetter");
     expect(reason("Ar", jungle.temps, desert.rains)).toBe("drier");
-    const oceanic = year("Do");
-    expect(
-      reason(
-        "Do",
-        oceanic.temps.map((t) => t + 9),
-        oceanic.rains
-      )
-    ).toBe("warmer");
-    expect(
-      reason(
-        "Do",
-        oceanic.temps.map((t) => t - 9),
-        oceanic.rains
-      )
-    ).toBe("colder");
-    // The right yearly rain in the wrong half of the year
-    const dry = year("Cs");
-    expect(
-      reason("Cs", dry.temps, textbookYear({ system: "trewartha", code: "Cs" }, true).rains)
-    ).toBe("seasons");
   });
 
+  it("says warmer or colder where the temperature is wrong", () => {
+    const oceanic = year("Do");
+    expect(reason("Do", shifted(oceanic.temps, 9), oceanic.rains)).toBe("warmer");
+    expect(reason("Do", shifted(oceanic.temps, -9), oceanic.rains)).toBe("colder");
+  });
+
+  it("says seasons where the yearly rain would do in the right months", () => {
+    // 750 mm where the zone's textbook has 600, but in summer instead of winter, in either hemisphere
+    for (const southern of [false, true]) {
+      const rains = year("Cs", !southern).rains.map((r) => r * 1.25);
+      expect(reason("Cs", year("Cs", southern).temps, rains, southern)).toBe("seasons");
+    }
+  });
+
+  it("says drier, not warmer, where the rain is under half of what the zone needs", () => {
+    // A hot place with 72 mm drawn as oceanic: the temperature has to bend more than the rain
+    expect(reason("Do", shifted(year("Do").temps, 9.5), even(6))).toBe("drier");
+  });
+
+  it("does not blame the rain where it met the zone as it was", () => {
+    // A tundra takes any rain: 96 mm is under half of the fitted rain, but only the warmth is wrong
+    expect(reason("Ft", shifted(year("Ft").temps, 12), even(8))).toBe("warmer");
+  });
+
+  /** A fit made by hand, to reach each limit exactly. */
   const listed = (
-    rains: number,
+    code: string,
     temps: number,
+    rains: number,
     blends: { temperatureBlend: number; rainBlend: number }
   ) =>
-    misfitReason(even(temps), even(rains), {
+    misfitReason(rule(code), even(temps), even(rains), false, {
       temps: Float64Array.from(even(10)),
       rains: Float64Array.from(even(100)),
       ...blends,
     });
 
-  it("counts rain only past 10% of the drawn zone's", () => {
-    const rainBent = { temperatureBlend: 0, rainBlend: 0.5 };
-    expect(listed(110, 10, rainBent)).toBe("seasons");
-    expect(listed(111, 10, rainBent)).toBe("wetter");
-    expect(listed(90, 10, rainBent)).toBe("seasons");
-    expect(listed(89, 10, rainBent)).toBe("drier");
+  it("finds no timing in a year of under 10 mm", () => {
+    expect(listed("Bw", 10, 0.5, { temperatureBlend: 0, rainBlend: 0.5 })).toBe("drier");
   });
 
   it("counts temperature only past 1 °C", () => {
     const heatBent = { temperatureBlend: 0.5, rainBlend: 0 };
-    expect(listed(100, 11, heatBent)).toBe("seasons");
-    expect(listed(100, 11.1, heatBent)).toBe("warmer");
-    expect(listed(100, 9, heatBent)).toBe("seasons");
-    expect(listed(100, 8.9, heatBent)).toBe("colder");
+    expect(listed("Cf", 11, 100, heatBent)).toBe("seasons");
+    expect(listed("Cf", 11.1, 100, heatBent)).toBe("warmer");
+    expect(listed("Cf", 9, 100, heatBent)).toBe("seasons");
+    expect(listed("Cf", 8.9, 100, heatBent)).toBe("colder");
   });
 
   it("names the rain first when both blends are equal", () => {
-    expect(listed(200, 20, { temperatureBlend: 0.2, rainBlend: 0.2 })).toBe("wetter");
-    expect(listed(200, 20, { temperatureBlend: 0.25, rainBlend: 0.2 })).toBe("warmer");
+    expect(listed("Bw", 20, 200, { temperatureBlend: 0.2, rainBlend: 0.2 })).toBe("wetter");
+    expect(listed("Bw", 20, 200, { temperatureBlend: 0.25, rainBlend: 0.2 })).toBe("warmer");
   });
 });
