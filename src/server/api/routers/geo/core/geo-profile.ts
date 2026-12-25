@@ -251,7 +251,7 @@ export const geoProfileProcedures = {
       const ewSpanKm = bbox ? ewDeg * kmPerDegreeLng(centroidLat, radiusKm) : 0;
 
       return {
-        ...(climateFailed && { failedLoads: ["climate"] }),
+        failedLoads: climateFailed ? ["climate"] : undefined,
         countryId: country.id,
         countryName: country.name,
         area: {

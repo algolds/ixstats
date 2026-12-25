@@ -502,7 +502,13 @@ describe("upsertCity", () => {
     const band = (featureId: string, elevationMin: number, wideGeometry: object | null) => ({
       layerType: "altitudes",
       featureId,
-      properties: { elevationMin, elevationMax: elevationMin + 100 },
+      properties: {
+        zoneId: featureId,
+        zoneName: featureId,
+        elevationMin,
+        elevationMax: elevationMin + 100,
+        fill: "#000000",
+      },
       wideGeometry,
     });
     const db = cityDb();
@@ -529,7 +535,9 @@ describe("upsertCity", () => {
     const refusal = { message: "That region is not part of this nation." };
     const foreign = { coordinates: [1, 2], subdivisionId: "sub-foreign" };
     await expect(upsertCity(db, "k1", { name: "Port", ...foreign })).rejects.toMatchObject(refusal);
-    await expect(upsertPeak(db, "k1", { name: "Mount", ...foreign })).rejects.toMatchObject(refusal);
+    await expect(upsertPeak(db, "k1", { name: "Mount", ...foreign })).rejects.toMatchObject(
+      refusal
+    );
     expect(db.city.create).not.toHaveBeenCalled();
     expect(db.peak.create).not.toHaveBeenCalled();
     expect(db.subdivision.updateMany).not.toHaveBeenCalled();
