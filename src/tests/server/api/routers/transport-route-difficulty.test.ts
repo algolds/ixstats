@@ -10,7 +10,7 @@ jest.mock("~/server/modules/maps/realm-dem", () => ({ realmDemReader: jest.fn() 
 
 import { computeRouteLengthAndDifficulty } from "~/server/api/routers/transport/routeMutations";
 import { realmDemReader } from "~/server/modules/maps/realm-dem";
-import { samplePolylinePoints } from "~/lib/maps/geo-math";
+import { normalizeTerrainDifficulty, samplePolylinePoints } from "~/lib/maps/geo-math";
 
 const reader = realmDemReader as jest.Mock;
 const read = jest.fn();
@@ -107,6 +107,40 @@ describe("route difficulty", () => {
     const db = fakeDb(undefined, 3);
     db.$queryRawUnsafe.mockRejectedValue(new Error("statement timeout"));
     expect(await difficulty(road, db)).toBe(0.7);
+  });
+});
+
+describe("both directions", () => {
+  const reversed = <T>(list: T[]) => [...list].reverse();
+
+  it.each([
+    ["uphill", [0, 1000, 2500], 0.5],
+    ["a pass, the larger side", [0, 2000, 500], 0.4],
+    ["flat", [700, 700, 700], 0],
+    ["past 5,000 m", [6000, 0], 1],
+  ])("rates %s the same as its reverse", (_name, heights, rated) => {
+    expect(normalizeTerrainDifficulty(heights)).toBe(rated);
+    expect(normalizeTerrainDifficulty(reversed(heights))).toBe(rated);
+  });
+
+  it("samples the same points, in reverse, of a bent line across 180°", () => {
+    const line: [number, number][] = [
+      [177.3, -4.1],
+      [179.6, 1.7],
+      [-176.2, 3.9],
+    ];
+    const there = samplePolylinePoints(line, 20);
+    const back = reversed(samplePolylinePoints(reversed(line), 20));
+    back.forEach(([lng, lat], i) => {
+      expect(lng).toBeCloseTo(there[i]![0], 8);
+      expect(lat).toBeCloseTo(there[i]![1], 8);
+    });
+  });
+
+  it("rates a road drawn downhill like the same road drawn uphill", async () => {
+    model((lng) => (lng < 5 ? 2000 : 0));
+    expect(await difficulty(road)).toBe(0.4);
+    expect(await difficulty(reversed(road))).toBe(0.4);
   });
 });
 

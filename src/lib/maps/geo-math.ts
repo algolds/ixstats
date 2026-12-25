@@ -201,24 +201,24 @@ export function compassDirection(deg: number): string {
  * score suitable for the TransportRoute.terrainDifficulty field.
  *
  * Algorithm:
- *   - Compute cumulative elevation gain (sum of positive changes only).
- *   - Normalize: 0 m gain → 0.0, ≥ 5 000 m gain → 1.0.
+ *   - Add up the climbs and the drops apart; the larger is what the harder direction climbs.
+ *   - Normalize: 0 m → 0.0, ≥ 5 000 m → 1.0.
  *
- * Pure function — no side effects. Exported for unit testing.
+ * A line and its reverse rate the same. Pure function — no side effects. Exported for unit testing.
  *
  * @param elevations  Elevation values in meters sampled along the route.
  *                    Must have at least 2 entries; returns 0 for empty/single arrays.
  * @returns           Difficulty score in [0, 1].
  */
 export function normalizeTerrainDifficulty(elevations: number[]): number {
-  if (elevations.length < 2) return 0;
-  let totalAscent = 0;
+  let ascent = 0;
+  let descent = 0;
   for (let i = 1; i < elevations.length; i++) {
     const delta = (elevations[i] ?? 0) - (elevations[i - 1] ?? 0);
-    if (delta > 0) totalAscent += delta;
+    if (delta > 0) ascent += delta;
+    else descent -= delta;
   }
-  // 5 000 m cumulative gain ≡ 1.0 difficulty (matches transport-generator heuristic)
-  return Math.min(1, totalAscent / 5000);
+  return Math.min(1, Math.max(ascent, descent) / 5000);
 }
 
 /**

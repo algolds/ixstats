@@ -523,7 +523,7 @@ export const transportRouteMutationsRouter = createTRPCRouter({
  * lengthKm uses the IxEarth-calibrated polylineLengthKm haversine.
  * terrainDifficulty samples 20 points evenly along the line (`groundHeights`, so the sea counts as 0 m, also on a
  * realm that has bands but no elevation model),
- * then normalizes cumulative elevation gain to 0-1.
+ * then normalizes what the harder direction climbs to 0-1.
  * Falls back to countryGeoProfile.terrainRoughness where the terrain can't be read or the realm draws none.
  */
 export async function computeRouteLengthAndDifficulty(
