@@ -202,7 +202,8 @@ Colder than drawn    Cf humid        95,000 km²   Show
 
 - It lists places with a stretch above 0.8 **[call]**. Cells with the same zone and reason that share an edge or a corner are one entry,
   largest first, at most 50.
-- Each entry says why, judged by the smallest blends, never by the rain the floor added. Rain is at fault when it had
+- Each entry says why, judged by the smallest blends, never by the rain the floor added. A yearly mean temperature over
+  10 °C off, bent at least as much as the rain, says **warmer or colder** first. Otherwise rain is at fault when it had
   to bend and also bent at least as much as temperature, or the model's yearly rain is under half or over twice the
   yearly rain at its smallest blend, or the yearly mean temperature moved by 1 °C or less. Then the entry says
   **seasons** if the textbook's monthly shape at the model's own yearly rain would meet the rule, else **wetter or

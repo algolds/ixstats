@@ -626,8 +626,8 @@ describe("the places where a drawn zone looks unlikely", () => {
     const found = await climateMisfits(db, "m_two");
     expect(found.total).toBe(2);
     expect(found.places.map((place) => [place.code, place.reason, place.areaKm2])).toEqual([
-      ["Ar", "drier", 37_000],
-      ["Ar", "drier", 12_000],
+      ["Ar", "colder", 37_000],
+      ["Ar", "colder", 12_000],
     ]);
     expect(found.places[0]!.lng).toBeGreaterThan(30);
     expect(found.places[0]!.lng).toBeLessThan(33);

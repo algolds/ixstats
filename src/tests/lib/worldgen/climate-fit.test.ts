@@ -458,6 +458,12 @@ describe("misfitReason", () => {
     });
   });
 
+  it("names the temperature, not the rain, where it is over 10 °C off", () => {
+    // An ice cap's 120 mm, about 39 °C too cold for the rainforest drawn there
+    const temps = shifted(year("Ar").temps, -39);
+    expect(reason("Ar", temps, even(10))).toBe("colder");
+  });
+
   /** A fit made by hand, to reach each limit exactly. */
   const listed = (
     code: string,
@@ -481,6 +487,14 @@ describe("misfitReason", () => {
     expect(listed("Cf", 11.1, 100, heatBent)).toBe("warmer");
     expect(listed("Cf", 9, 100, heatBent)).toBe("seasons");
     expect(listed("Cf", 8.9, 100, heatBent)).toBe("colder");
+  });
+
+  it("lets the temperature outrank the rain only past 10 °C and an equal blend", () => {
+    const even50 = { temperatureBlend: 0.5, rainBlend: 0.5 };
+    expect(listed("Bw", 20, 200, even50)).toBe("wetter");
+    expect(listed("Bw", 20.1, 200, even50)).toBe("warmer");
+    expect(listed("Bw", -0.1, 200, even50)).toBe("colder");
+    expect(listed("Bw", 30, 200, { temperatureBlend: 0.4, rainBlend: 0.5 })).toBe("wetter");
   });
 
   it("blames the rain where the temperature moved no more than 1 °C", () => {
