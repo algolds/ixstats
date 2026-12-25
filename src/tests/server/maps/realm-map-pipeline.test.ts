@@ -68,6 +68,7 @@ import { measureRealm } from "~/server/modules/maps/realm-calibration";
 import { realmLabelSeedFileSchema } from "~/lib/maps/realm-labels";
 import { seedRealmLabels } from "~/server/modules/maps/realm-labels";
 import type { PrismaClient } from "@prisma/client";
+import { runMapPipelineJob } from "~/server/modules/maps/realm-map-pipeline.job";
 import { runReliefStep } from "~/server/modules/maps/realm-map-pipeline.relief";
 import { applyRealmDem, planRealmDem } from "~/server/modules/maps/realm-dem";
 import { ensureRealmDrainage } from "~/server/modules/maps/realm-drainage";
@@ -669,6 +670,35 @@ describe("the climate step", () => {
       status: "skipped",
       summary: "No land to work out a climate for",
     });
+    expect(applyRealmClimate).not.toHaveBeenCalled();
+  });
+
+  it("is left alone when the relief step of the same run failed", async () => {
+    const db = setup();
+    db.mapLayer.rows.push({
+      realmId: "r1",
+      layerType: "altitudes",
+      isActive: true,
+      geometry: { type: "Polygon", coordinates: [] },
+      properties: {},
+    });
+    jest.mocked(planRealmRelief).mockRejectedValueOnce(new Error("sharp ran out of memory"));
+    jest.mocked(planRealmClimate).mockResolvedValue(plan(true));
+    const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const options = { steps: ["relief", "climate"], dryRun: false };
+    const job = { id: "j1", realmId: "r1", options, requestedBy: "script:test" };
+    const progress = { write: jest.fn(), isCancelled: () => false };
+    const { steps } = await runMapPipelineJob(db as never, job, progress);
+    logged.mockRestore();
+
+    expect(steps.map(({ step, status }) => [step, status])).toEqual([
+      ["relief", "failed"],
+      ["climate", "skipped"],
+    ]);
+    expect(steps[1]!.summary).toBe(
+      "The relief step failed, so the climate was left as it was instead of worked out from old heights"
+    );
+    expect(planRealmClimate).not.toHaveBeenCalled();
     expect(applyRealmClimate).not.toHaveBeenCalled();
   });
 });
