@@ -17,11 +17,13 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { FacetMaterial } from "~/components/ui/facet";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { cn } from "~/lib/utils/cn";
-import { LAYER_CONFIGS, getClimateLegend, type MapLayerType } from "~/lib/maps/map-config";
+import { LAYER_CONFIGS, type MapLayerType } from "~/lib/maps/map-config";
+import type { DrawnClimateColors } from "~/lib/maps/climate-zones";
 import type { ClimateKey, RealmRasterLayer } from "~/lib/maps/realm-map-settings";
 import { overlaysByCategory } from "~/lib/maps/overlay-registry";
-import { rasterLegendPath } from "~/lib/maps/raster-tiles";
+import { rasterLegendPath, TERRAIN_LAYER_ID } from "~/lib/maps/raster-tiles";
 import { withBasePath } from "~/lib/base-path";
+import { ClimateLegendRows } from "./ClimateLegend";
 import type { OverlayVisibility } from "./IxWorldMap";
 import type { RasterSelection } from "./hooks/useRealmMapDisplay";
 
@@ -62,8 +64,10 @@ interface MapControlsProps {
   variant?: "desktop" | "mobile" | "auto";
   /** The vector layer types the realm has (`display.layerTypes`); undefined offers every switch (Ixnay). */
   layerTypes?: readonly string[];
-  /** The realm's climate classification for the climate legend; null or undefined: Ixnay's Trewartha key. */
+  /** The realm's climate classification for the climate legend; null or undefined: Trewartha types. */
   climateKey?: ClimateKey | null;
+  /** The colours a realm without a key draws its Trewartha zones in. */
+  climateColors?: DrawnClimateColors | null;
   /** The realm's raster art switches, when it has any. */
   raster?: RasterControls;
 }
@@ -75,16 +79,6 @@ function toggleableLayers(layerTypes: readonly string[] | undefined): MapLayerTy
   return TOGGLEABLE_LAYERS.filter(
     (layer) => layer === "political" || !layerTypes || layerTypes.includes(layer)
   );
-}
-
-/** The climate legend: the realm's own classification when it has one, else Ixnay's Trewartha key. */
-function climateLegend(climateKey: ClimateKey | null | undefined) {
-  if (!climateKey) return getClimateLegend();
-  return climateKey.zones.map((z) => ({
-    code: z.code,
-    label: `${z.code}: ${z.name}`,
-    color: z.color,
-  }));
 }
 
 /** The base map choice meaning "no base map" (not a valid layer id). */
@@ -122,6 +116,7 @@ export function MapControls({
   onOpenWorldEditor,
   layerTypes,
   climateKey,
+  climateColors,
   raster,
 }: MapControlsProps) {
   const [openPanel, setOpenPanel] = useState<PanelId>(null);
@@ -249,6 +244,7 @@ export function MapControls({
           onToggleOverlay={onToggleOverlay}
           layerTypes={layerTypes}
           climateKey={climateKey}
+          climateColors={climateColors}
           raster={raster}
         />
       )}
@@ -276,6 +272,7 @@ type LayersPanelProps = Pick<
   | "onToggleOverlay"
   | "layerTypes"
   | "climateKey"
+  | "climateColors"
   | "raster"
 >;
 
@@ -286,6 +283,7 @@ function LayersPanel({
   onToggleOverlay,
   layerTypes,
   climateKey,
+  climateColors,
   raster,
 }: LayersPanelProps) {
   const bases = raster?.layers.filter((l) => l.kind === "base") ?? [];
@@ -335,19 +333,10 @@ function LayersPanel({
 
       {raster && <RasterKeys raster={raster} />}
 
-      {visibleLayers.has("climate") && (
+      {/* The Terrain base map draws no climate zones */}
+      {visibleLayers.has("climate") && raster?.selection.base !== TERRAIN_LAYER_ID && (
         <PanelSection title="Climate zones">
-          <div className="max-h-40 overflow-y-auto">
-            {climateLegend(climateKey).map((entry) => (
-              <div key={entry.code} className="flex items-center gap-2 py-0.5">
-                <span
-                  className="border-separator inline-block h-2.5 w-2.5 shrink-0 rounded-xs border"
-                  style={{ backgroundColor: entry.color }}
-                />
-                <span className="text-label text-footnote">{entry.label}</span>
-              </div>
-            ))}
-          </div>
+          <ClimateLegendRows climateKey={climateKey} climateColors={climateColors} />
         </PanelSection>
       )}
     </DropdownPanel>

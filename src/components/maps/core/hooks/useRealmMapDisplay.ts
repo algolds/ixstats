@@ -166,13 +166,17 @@ export function useRealmRasterSelection(display: ReturnType<typeof useRealmMapDi
   };
 }
 
-/** The relief overlay's switch (the editor's Layers panel row): whether the realm has relief, whether it is shown. */
+/**
+ * The raster state the editor's Layers panel reads: the relief overlay's switch (whether the realm has relief, whether
+ * it is shown) and whether the Terrain base map is on.
+ */
 export function useRealmRelief(display: ReturnType<typeof useRealmMapDisplay>) {
-  const { layers, selection, toggleOverlay } = useRealmRasterSelection(display);
+  const { layers, selection, terrainStyle, toggleOverlay } = useRealmRasterSelection(display);
   const toggle = useCallback(() => toggleOverlay(RELIEF_LAYER_ID), [toggleOverlay]);
   return {
     available: layers.some((l) => l.id === RELIEF_LAYER_ID),
     shown: selection.overlays.includes(RELIEF_LAYER_ID),
+    terrain: terrainStyle,
     toggle,
   };
 }

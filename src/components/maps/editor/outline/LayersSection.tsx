@@ -3,6 +3,7 @@
 import { Eye, EyeClosed, Lock, LockSlash } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { Slider } from "~/components/ui/slider";
+import { ClimateLegendRows } from "~/components/maps/core/ClimateLegend";
 import {
   useRealmMapDisplay,
   useRealmRelief,
@@ -16,7 +17,8 @@ import { OutlineSection } from "./OutlineSection";
 /** Show, lock and fade each map layer; plus clearing ruler guides when there are any. */
 export function LayersSection({ state }: { state: MapEditorOverlayReturnState }) {
   const { layerStates, setLayerStates, editorVisibleLayers, toggleEditorLayer, editor } = state;
-  const relief = useRealmRelief(useRealmMapDisplay());
+  const display = useRealmMapDisplay();
+  const relief = useRealmRelief(display);
   const update = (
     id: string,
     patch: (layer: LayerStateRecord | undefined) => Partial<LayerStateRecord>
@@ -33,6 +35,8 @@ export function LayersSection({ state }: { state: MapEditorOverlayReturnState })
         {buildLayers(layerStates, editorVisibleLayers, relief).map((layer) => {
           const Icon = layer.icon;
           const lockable = !isMapSwitchedLayer(layer.id);
+          // The Terrain base map draws no climate zones
+          const legend = layer.id === "climate" && layer.visible && !relief.terrain && display;
           return (
             <li key={layer.id} className="rounded-row px-2 py-1">
               <div className="flex items-center gap-2">
@@ -73,6 +77,14 @@ export function LayersSection({ state }: { state: MapEditorOverlayReturnState })
                   }
                   className="mt-1 py-2 pl-6"
                 />
+              )}
+              {legend && (
+                <div className="pl-6">
+                  <ClimateLegendRows
+                    climateKey={legend.climateKey}
+                    climateColors={legend.climateColors}
+                  />
+                </div>
               )}
             </li>
           );

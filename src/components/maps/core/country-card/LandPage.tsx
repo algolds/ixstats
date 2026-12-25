@@ -2,11 +2,16 @@
 
 import { api, type RouterOutputs } from "~/trpc/react";
 import { rainAmount } from "~/lib/maps/climate-readout";
-import { climateZoneLabel } from "~/lib/maps/climate-zones";
+import {
+  climateZoneColor,
+  climateZoneLabel,
+  type DrawnClimateColors,
+} from "~/lib/maps/climate-zones";
 import { CLIMATE_CODE_TO_NAME } from "~/lib/maps/geo-climate-codes";
 import { ELEVATION_ZONES } from "~/lib/maps/geo-analytics";
 import { knownPlace } from "~/lib/maps/known-place";
-import { CLIMATE_COLORS, CLIMATE_TYPES } from "~/lib/worldgen/climate-system";
+import { CLIMATE_TYPES } from "~/lib/worldgen/climate-system";
+import { useRealmMapDisplay } from "../hooks/useRealmMapDisplay";
 import { formatArea } from "../utils/measure-helpers";
 import { CardSection, Facts, PlaceChip } from "./Facts";
 import { PageState } from "./PageState";
@@ -37,17 +42,20 @@ const modifier = (value: number | undefined) =>
 const riskLevel = (score: number) => (score >= 0.6 ? "High" : score >= 0.3 ? "Medium" : "Low");
 
 /** Ixnay's zones are Trewartha types, such as "Temperate Oceanic (Do)". */
-function climateColor(type: string): string {
+function climateColor(type: string, drawn: DrawnClimateColors | null | undefined): string {
   const code = CLIMATE_TYPES.find((c) => type.endsWith(`(${c})`));
-  return code ? CLIMATE_COLORS[code] : UNKNOWN_ZONE;
+  return code ? climateZoneColor(code, drawn) : UNKNOWN_ZONE;
 }
 
-/** A realm's own climate key names and colours its zones. */
-const climateShares = ({ zones }: Profile["climate"]) =>
+/** A realm's own climate key names and colours its zones; without one they take the colours its map draws. */
+const climateShares = (
+  { zones }: Profile["climate"],
+  drawn: DrawnClimateColors | null | undefined
+) =>
   zones.map(({ type, code, name, color, percentArea }) => ({
     label: code && name ? climateZoneLabel({ code, name }) : type,
     percentArea,
-    color: color ?? climateColor(type),
+    color: color ?? climateColor(type, drawn),
   }));
 
 const elevationShares = ({ zones }: Profile["elevation"]) =>
@@ -96,6 +104,7 @@ function mainRisks(profile: Profile) {
 
 function LandProfile({ profile }: { profile: Profile }) {
   const { area, climate, elevation, hydro, derived, applied } = profile;
+  const drawn = useRealmMapDisplay()?.climateColors;
   return (
     <>
       <Facts
@@ -107,7 +116,7 @@ function LandProfile({ profile }: { profile: Profile }) {
         ]}
       />
       <CardSection title="Climate">
-        {climate.zones.length > 0 && <ZoneShares zones={climateShares(climate)} />}
+        {climate.zones.length > 0 && <ZoneShares zones={climateShares(climate, drawn)} />}
         <Facts rows={yearRows(climate)} />
       </CardSection>
       <CardSection title="Elevation">

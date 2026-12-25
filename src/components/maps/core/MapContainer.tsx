@@ -637,6 +637,7 @@ export function MapContainer({
         radiusKm={realmDisplay?.radiusKm}
         layerTypes={realmDisplay?.isIxnay ? undefined : realmDisplay?.layerTypes}
         climateKey={realmDisplay?.climateKey}
+        climateColors={realmDisplay?.climateColors}
         raster={rasterControls}
       />
 

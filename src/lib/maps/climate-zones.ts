@@ -3,6 +3,7 @@
  * climate feature is. Client-safe.
  */
 import type { GeoJsonProperties } from "geojson";
+import { CLIMATE_COLORS, type IxWorldClimate } from "~/lib/worldgen/climate-system";
 import { resolveClimateFromColor, trewarthaCodeOf } from "./geo-climate-codes";
 import { normalizeHexColor } from "./import/colour";
 import type { ClimateKey, ClimateZone } from "./realm-map-settings";
@@ -43,3 +44,12 @@ export function climateCodeOf(
   const fill = typeof properties?.fill === "string" ? properties.fill : null;
   return fromId ?? (fill ? codeInName(resolveClimateFromColor(fill)) : null);
 }
+
+/** Per Trewartha code, the colour a realm without its own climate key draws that zone in. */
+export type DrawnClimateColors = Partial<Record<string, string>>;
+
+/** The colour of Trewartha zone `code`: the one the realm's map draws it in, else the preset one. */
+export const climateZoneColor = (
+  code: IxWorldClimate,
+  drawn: DrawnClimateColors | null | undefined
+): string => drawn?.[code] ?? CLIMATE_COLORS[code];

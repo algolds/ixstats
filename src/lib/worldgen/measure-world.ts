@@ -10,7 +10,7 @@
  */
 
 import type { Feature, Geometry, Position } from "geojson";
-import { climateZoneOf } from "~/lib/maps/climate-zones";
+import { climateZoneOf, type DrawnClimateColors } from "~/lib/maps/climate-zones";
 import { normalizeHexColor } from "~/lib/maps/import/colour";
 import { resolveClimateFromColor, trewarthaCodeOf } from "~/lib/maps/geo-analytics";
 import { EARTH_RADIUS_KM, haversineKm, sphericalRingAreaSqKm } from "~/lib/maps/planet";
@@ -163,6 +163,26 @@ function trewarthaCodeOfClimate(
   const fill = typeof properties.fill === "string" ? properties.fill : null;
   const named = fill ? resolveClimateFromColor(normalizeHexColor(fill).slice(0, 7)) : null;
   return named ? (/\((\w+)\)$/.exec(named)?.[1] ?? null) : null;
+}
+
+/**
+ * The colour a realm's climate rows draw each Trewartha type in: of a type's fills, the one on most rows. The legend of
+ * a realm without its own climate key reads it, as its rows (Ixnay's among them) need not be in the preset colours.
+ */
+export function drawnClimateColors(rows: readonly { properties: unknown }[]): DrawnClimateColors {
+  const counts = new Map<string, { code: string; fill: string; rows: number }>();
+  for (const row of rows) {
+    const properties = row.properties as Feature["properties"];
+    const code = trewarthaCodeOfClimate(properties, undefined);
+    const fill = properties?.fill;
+    if (!code || typeof fill !== "string") continue;
+    const entry = counts.get(`${code} ${fill}`) ?? { code, fill, rows: 0 };
+    entry.rows++;
+    counts.set(`${code} ${fill}`, entry);
+  }
+  // Fewest first, so a type's most drawn fill is the one kept
+  const byRows = [...counts.values()].sort((a, b) => a.rows - b.rows);
+  return Object.fromEntries(byRows.map(({ code, fill }) => [code, fill]));
 }
 
 function polygonsOf(geometry: Geometry | null | undefined): Ring[][] {

@@ -85,6 +85,8 @@ jest.mock("~/trpc/react", () => {
       geoCore: { getCountryGeoProfile: query("profile") },
       mycountry: { getRankings: query("rankings") },
       resources: { getCountryResources: query("resources") },
+      // The Land page reads the realm's drawn climate colours; none here
+      realms: { map: { display: { useQuery: () => ({ data: undefined }) } } },
     },
   };
 });
