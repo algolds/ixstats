@@ -9,6 +9,7 @@ import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { centroid as turfCentroid } from "@turf/centroid";
 import { pointOnFeature } from "@turf/point-on-feature";
 import { polygonalAreaSqKm } from "~/lib/maps/planet";
+import { mapPipelineOptionsSchema, type MapPipelineStep } from "~/lib/maps/realm-map-pipeline";
 import { continuousCopy, wrapLng } from "~/lib/maps/border-editor";
 import {
   cachedBBox,
@@ -364,25 +365,39 @@ export async function fetchMapLayersInEnvelope(
   });
 }
 
-/** Queues a background relief/terrain rebuild job if none is already queued for this realm. */
+/** The pipeline steps a terrain edit needs run again. */
+const TERRAIN_STEPS: readonly MapPipelineStep[] = ["relief", "climate"];
+
+/** Whether a queued pipeline job will rebuild the terrain: a real run (not a dry one) of every terrain step. */
+function rebuildsTerrain(options: Prisma.JsonValue): boolean {
+  const parsed = mapPipelineOptionsSchema.safeParse(options);
+  return (
+    parsed.success &&
+    !parsed.data.dryRun &&
+    TERRAIN_STEPS.every((step) => parsed.data.steps.includes(step))
+  );
+}
+
+/** Queues a background relief/terrain rebuild job unless a queued one of this realm already covers it. */
 export async function queueTerrainRebuild(
   db: PrismaClient,
   realmId: string,
   userId: string
 ): Promise<{ queued: boolean; jobId: string | null }> {
   // Only dedupe against `queued` jobs: if a job is already `running`, queue a fresh pass so this edit is not missed.
-  const active = await db.mapImportJob.findFirst({
-    where: { realmId, kind: MAP_PIPELINE_KIND, status: "queued" },
-    select: { id: true },
+  const waiting = await db.mapImportJob.findMany({
+    where: { realmId, kind: MAP_PIPELINE_KIND, status: "queued", dryRun: false },
+    select: { id: true, options: true },
   });
-  if (active) return { queued: true, jobId: active.id };
+  const covering = waiting.find((job) => rebuildsTerrain(job.options));
+  if (covering) return { queued: true, jobId: covering.id };
 
   const job = await db.mapImportJob.create({
     data: {
       realmId,
       kind: MAP_PIPELINE_KIND,
       dryRun: false,
-      options: { steps: ["relief", "climate"], dryRun: false } as Prisma.InputJsonValue,
+      options: { steps: [...TERRAIN_STEPS], dryRun: false } as Prisma.InputJsonValue,
       requestedBy: userId,
       stage: "Terrain updating",
     },

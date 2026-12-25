@@ -27,6 +27,7 @@ import {
   generateTerrainInArea,
   getTerrainUpdateStatus,
   inspectNationShapeDeletion,
+  queueTerrainRebuild,
   transformSelectedNations,
 } from "~/server/modules/maps/map-building";
 import {
@@ -200,6 +201,8 @@ function makeFakeDb() {
     mapImportJob: {
       findFirst: async ({ where }: { where: Record<string, unknown> }) =>
         jobs.find((j) => matches(j, where)) ?? null,
+      findMany: async ({ where }: { where: Record<string, unknown> }) =>
+        jobs.filter((j) => matches(j, where)),
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const row = { id: idOf("job"), status: "queued", progress: 0, ...data };
         jobs.push(row);
@@ -662,5 +665,70 @@ describe("building tools refuse a map that changed under them", () => {
     // The other editor's shape stands and nothing was logged
     expect(fake[table].get(id)?.geometry).toEqual(rect(3, 3, 9, 9));
     expect(fake.logs).toHaveLength(0);
+  });
+});
+
+describe("a terrain edit and the jobs already queued", () => {
+  const terrainRun = { steps: ["relief", "climate"], dryRun: false };
+  const queued = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    realmId: "r_1",
+    kind: "map-pipeline",
+    status: "queued",
+    dryRun: false,
+    options: terrainRun,
+    ...over,
+  });
+  const after = async (...waiting: Array<Record<string, unknown>>) => {
+    const { db, jobs } = makeFakeDb();
+    jobs.push(...waiting);
+    const result = await queueTerrainRebuild(db, "r_1", "u_admin");
+    return { result, added: jobs.slice(waiting.length) };
+  };
+
+  it.each([
+    ["a dry run of every step", { dryRun: true, options: { ...terrainRun, dryRun: true } }],
+    ["a run whose options alone say dry", { options: { ...terrainRun, dryRun: true } }],
+    ["a run whose row alone says dry", { dryRun: true }],
+    ["a labels-only run", { options: { steps: ["labels"], dryRun: false } }],
+    ["a relief-only run", { options: { steps: ["relief"], dryRun: false } }],
+    ["a climate-only run", { options: { steps: ["climate"], dryRun: false } }],
+    [
+      "options that do not parse",
+      { options: { ...terrainRun, steps: ["relief", "climate", "x"] } },
+    ],
+    ["no options", { options: null }],
+    ["a run already running", { status: "running" }],
+    ["another realm's run", { realmId: "r_2" }],
+    ["another kind of job", { kind: "world" }],
+  ])("queues its own job beside %s", async (_case, over) => {
+    const { result, added } = await after(queued("waiting", over));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ dryRun: false, options: terrainRun });
+    expect(result).toEqual({ queued: true, jobId: added[0]!.id });
+  });
+
+  it.each([
+    ["a queued relief and climate run", terrainRun],
+    [
+      "a queued run of every step",
+      {
+        steps: ["repair", "physical", "rasters", "relief", "climate", "labels", "flags", "areas"],
+        dryRun: false,
+      },
+    ],
+  ])("relies on %s", async (_case, options) => {
+    const { result, added } = await after(queued("waiting", { options }));
+    expect(added).toHaveLength(0);
+    expect(result).toEqual({ queued: true, jobId: "waiting" });
+  });
+
+  it("looks past a queued job that does not cover it to one that does", async () => {
+    const { result, added } = await after(
+      queued("labels", { options: { steps: ["labels"], dryRun: false } }),
+      queued("terrain")
+    );
+    expect(added).toHaveLength(0);
+    expect(result).toEqual({ queued: true, jobId: "terrain" });
   });
 });
