@@ -71,12 +71,18 @@ export async function readClimatePixel(
   }
 }
 
+/** Null for a missing file or a wrong size only: any other read error is passing, and is thrown. */
 export async function readClimateFile(
   realmId: string,
   version: string
 ): Promise<ClimateGrid | null> {
   const file = climateFile(realmId, version);
-  const bytes = file && (await readFile(file).catch(() => null));
+  const bytes =
+    file &&
+    (await readFile(file).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    }));
   return bytes && bytes.length === FILE_BYTES ? int16Of(bytes) : null;
 }
 

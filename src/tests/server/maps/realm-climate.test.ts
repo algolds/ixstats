@@ -111,6 +111,11 @@ describe("the climate file", () => {
     }
   });
 
+  it("throws a read error that is not a missing file", async () => {
+    mkdirSync(file(), { recursive: true });
+    await expect(readClimateFile(REALM, VERSION)).rejects.toMatchObject({ code: "EISDIR" });
+  });
+
   it("never leaves the realm's folder", async () => {
     await expect(saveClimateFile("../x", VERSION, grid)).rejects.toThrow("Not a valid");
     await expect(saveClimateFile(REALM, "../../x", grid)).rejects.toThrow("Not a valid");

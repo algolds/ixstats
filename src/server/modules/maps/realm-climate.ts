@@ -224,8 +224,8 @@ const lostFiles = new Set<string>();
  * A country's mean temperature and yearly rain from the realm's stored months, each land pixel bent to the zone drawn
  * there and weighted by its area (the cosine of its latitude). No height correction: a pixel's months are already at
  * its own height. Null without a climate run, without land to read, and while the recorded file is missing or damaged
- * (it stays so until a climate run, which clears the caches). Throws when the database cannot be read, so that the
- * caller does not keep an answer without a climate.
+ * (it stays so until a climate run, which clears the caches). Throws when the database or the file cannot be read, so
+ * that the caller does not keep an answer without a climate.
  */
 export async function countryClimate(
   db: Pick<PrismaClient, "realm" | "mapLayer">,
