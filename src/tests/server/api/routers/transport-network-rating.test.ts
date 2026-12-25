@@ -1,0 +1,143 @@
+/**
+ * @jest-environment node
+ *
+ * A generated network's land routes are rated by the ground under the geometry that is saved, like a drawn route;
+ * sea and air routes keep their fixed values. One terrain reader serves the whole network, and it has read before
+ * anything is deleted.
+ */
+jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
+jest.mock("~/server/db", () => ({ db: {} }));
+jest.mock("~/server/modules/maps/realm-dem", () => ({ realmDemReader: jest.fn() }));
+jest.mock("~/server/shared/geo-resource-sync", () => ({ syncResourcePoolModifiers: jest.fn() }));
+
+import { transportRouteMutationsRouter } from "~/server/api/routers/transport/routeMutations";
+import { realmDemReader } from "~/server/modules/maps/realm-dem";
+import { calculateRouteCosts } from "~/lib/economy/transport-costs";
+import { CALLER_COUNTRY, createIdorContext } from "~/tests/helpers/country-idor-context";
+
+const reader = realmDemReader as jest.Mock;
+
+/** An elevation model whose ground is `metres(lng)`. */
+const model = (metres: (lng: number) => number) =>
+  reader.mockResolvedValue(async (lng: number) => ({
+    metres: metres(lng),
+    approximate: false,
+    belowSea: false,
+  }));
+const noModel = () => reader.mockResolvedValue(async () => null);
+/** A 2,500 m ridge across lng 5, between the two cities. */
+const ridge = (lng: number) => (Math.abs(lng - 5) < 1 ? 2500 : 0);
+
+interface SavedRoute {
+  routeType: string;
+  terrainDifficulty: number;
+  lengthKm: number;
+  properties: { costBillion: number; maintenanceCost: number };
+}
+
+function fakeDb() {
+  return {
+    transportRoute: {
+      create: jest.fn(async (_args: { data: SavedRoute }) => ({ id: "route_new" })),
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    transportHub: {
+      create: jest.fn().mockResolvedValue({}),
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    pointOfInterest: { findMany: jest.fn().mockResolvedValue([]) },
+    mapLayer: { count: jest.fn().mockResolvedValue(0) },
+    countryGeoProfile: { findUnique: jest.fn().mockResolvedValue({ terrainRoughness: 0.7 }) },
+    $queryRawUnsafe: jest.fn().mockResolvedValue([]),
+  };
+}
+
+async function generate(routeTypes: string[], db = fakeDb()) {
+  const ctx = createIdorContext(db);
+  const city = (id: string, lng: number, isNationalCapital: boolean) => ({
+    id,
+    name: id,
+    coordinates: [lng, 0],
+    population: 2_000_000,
+    isNationalCapital,
+  });
+  ctx.db.country.findUnique = jest.fn().mockResolvedValue({
+    id: CALLER_COUNTRY,
+    name: "Testland",
+    realmId: "r_eurth",
+    coastlineKm: 100,
+    geometry: {
+      type: "LineString",
+      coordinates: [
+        [0, 0],
+        [1, 0],
+      ],
+    },
+    cities: [city("A", 0, true), city("B", 1, false), city("C", 10, false)],
+  });
+  await transportRouteMutationsRouter.createCaller(ctx).generateRoutes({
+    countryId: CALLER_COUNTRY,
+    routeTypes: routeTypes as ["rail"],
+    clearExisting: true,
+  });
+  return db.transportRoute.create.mock.calls.map(([args]) => args.data);
+}
+
+const LAND = ["rail", "highway", "pipeline"];
+/** The route over the ridge: the second spanning-tree edge, B to C. */
+const overRidge = (routes: SavedRoute[]) => routes.find((r) => r.lengthKm > 500)!;
+
+beforeEach(() => reader.mockReset());
+
+describe("generated network difficulty", () => {
+  it("costs a land route over a ridge more than the same route on a plain", async () => {
+    model(() => 100);
+    const plain = overRidge(await generate(LAND));
+    model(ridge);
+    const mountain = overRidge(await generate(LAND));
+
+    expect(plain.terrainDifficulty).toBe(0);
+    expect(mountain.terrainDifficulty).toBe(0.5);
+    expect(mountain.lengthKm).toBe(plain.lengthKm);
+    expect(mountain.properties.costBillion).toBeGreaterThan(plain.properties.costBillion);
+    expect(mountain.properties).toMatchObject(calculateRouteCosts(mountain));
+  });
+
+  it("keeps the fixed values of sea and air routes, whatever the ground", async () => {
+    model(ridge);
+    const routes = await generate(["shipping_lane", "military_naval", "ferry", "air_corridor"]);
+
+    const rated = Object.fromEntries(routes.map((r) => [r.routeType, r.terrainDifficulty]));
+    expect(rated).toEqual({
+      shipping_lane: 0.1,
+      military_naval: 0.1,
+      ferry: 0.05,
+      air_corridor: 0,
+    });
+  });
+
+  it("takes the nation's roughness where the realm has no terrain", async () => {
+    noModel();
+    const routes = await generate(LAND);
+
+    expect(routes.map((r) => r.terrainDifficulty)).toEqual(routes.map(() => 0.7));
+  });
+
+  it("makes one terrain reader for the whole network", async () => {
+    model(ridge);
+    await generate(LAND);
+
+    expect(reader).toHaveBeenCalledTimes(1);
+  });
+
+  it("has read the terrain, and survived its failure, before it deletes the old network", async () => {
+    noModel();
+    const db = fakeDb();
+    db.$queryRawUnsafe.mockRejectedValue(new Error("statement timeout"));
+    const routes = await generate(LAND, db);
+
+    expect(routes[0]!.terrainDifficulty).toBe(0.7);
+    const deleted = db.transportRoute.deleteMany.mock.invocationCallOrder[0]!;
+    expect(Math.max(...db.$queryRawUnsafe.mock.invocationCallOrder)).toBeLessThan(deleted);
+  });
+});

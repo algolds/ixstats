@@ -27,13 +27,14 @@ export function groundReader(db: PrismaClient, realmId: string): HeightAt {
   return (point) => read(point).catch(() => null);
 }
 
-/** Heights along a line. Rejects when the bands can't be read, so that a failure never rates as flat ground. */
-export function groundHeights(
-  db: PrismaClient,
-  realmId: string,
-  points: readonly [number, number][]
-): Promise<(number | null)[]> {
-  return Promise.all(points.map(strictReader(db, realmId)));
+/**
+ * Heights along lines of one realm, its settings read once and each tile once however many lines. A line rejects when
+ * the bands can't be read, so that a failure never rates as flat ground.
+ */
+export function groundHeightsReader(db: PrismaClient, realmId: string) {
+  const read = strictReader(db, realmId);
+  return (points: readonly [number, number][]): Promise<(number | null)[]> =>
+    Promise.all(points.map(read));
 }
 
 /** Whether the realm draws any altitude band: without a model or bands there is no terrain to rate. */

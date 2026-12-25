@@ -20,7 +20,7 @@ import { createCallerFactory } from "~/server/api/trpc";
 import { countryGeoRouter } from "~/server/api/routers/countryGeo";
 import { upsertCity } from "~/lib/country-geo/upsert";
 import { getTerrainAtPoint } from "~/lib/country-geo/base-layer-query";
-import { groundHeights, groundReader } from "~/server/modules/maps/ground-height";
+import { groundHeightsReader, groundReader } from "~/server/modules/maps/ground-height";
 import { realmDemReader } from "~/server/modules/maps/realm-dem";
 
 const reader = realmDemReader as jest.Mock;
@@ -130,12 +130,15 @@ it("names a band's zone when the row only has a subgroup, as Ixnay's do", async 
   expect(sample.elevationZone?.zoneName).toBe("Mid Mountains");
 });
 
-describe("groundHeights", () => {
+describe("groundHeightsReader", () => {
   it("reads the realm's model once for however many points", async () => {
     model(5);
     reader.mockClear();
     expect(
-      await groundHeights(fakeDb() as never, "r_eurth", [
+      await groundHeightsReader(
+        fakeDb() as never,
+        "r_eurth"
+      )([
         [1, 2],
         [3, 4],
       ])

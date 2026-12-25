@@ -2,7 +2,7 @@
  * routeMutations.ts — tRPC mutations for transport infrastructure.
  *
  * Provides CRUD for transport routes and hubs, plus procedural
- * route generation using terrain-aware pathfinding.
+ * route generation, its land routes rated by the ground they cross.
  */
 
 import * as z from "zod/v4";
@@ -14,16 +14,13 @@ import {
   generateTransportNetwork,
   estimateCoastalCities,
   type CityNode,
+  type GeneratedRoute,
   type RouteType,
 } from "~/lib/economy/transport-generator";
 import { calculateRouteCosts } from "~/lib/economy/transport-costs";
 import { syncResourcePoolModifiers } from "~/server/shared/geo-resource-sync";
-import {
-  polylineLengthKm,
-  normalizeTerrainDifficulty,
-  samplePolylinePoints,
-} from "~/lib/maps/geo-math";
-import { groundHeights, hasAltitudeBands } from "~/server/modules/maps/ground-height";
+import { polylineLengthKm } from "~/lib/maps/geo-math";
+import { routeDifficultyReader } from "~/server/modules/maps/route-difficulty";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 
@@ -98,7 +95,6 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         select: {
           id: true,
           name: true,
-          boundingBox: true,
           coastlineKm: true,
           realmId: true,
           cities: {
@@ -117,8 +113,6 @@ export const transportRouteMutationsRouter = createTRPCRouter({
       if (!country) throw new Error("Country not found");
       if (country.cities.length < 2) throw new Error("Need at least 2 cities to generate routes");
 
-      const bbox = country.boundingBox as [number, number, number, number] | null;
-      if (!bbox) throw new Error("Country has no bounding box");
       // Routes and hubs live in their owner's realm, not Ixnay by default.
       const realmId = country.realmId ?? DEFAULT_REALM_ID;
 
@@ -168,17 +162,19 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         }
       }
 
+      // Generate and rate before anything is cleared: a failure must not leave the nation without its old network
+      const generated = await rateByGround(
+        ctx.db,
+        realmId,
+        input.countryId,
+        generateTransportNetwork({ cities: cityNodes }, input.routeTypes as RouteType[])
+      );
+
       // Clear existing routes if requested
       if (input.clearExisting) {
         await ctx.db.transportRoute.deleteMany({ where: { countryId: input.countryId } });
         await ctx.db.transportHub.deleteMany({ where: { countryId: input.countryId } });
       }
-
-      // Generate routes
-      const generated = generateTransportNetwork(
-        { cities: cityNodes, countryBbox: bbox },
-        input.routeTypes as RouteType[]
-      );
 
       // Save to database
       let created = 0;
@@ -519,12 +515,32 @@ export const transportRouteMutationsRouter = createTRPCRouter({
 });
 
 /**
+ * Land routes rated by the ground under the geometry that is saved, like a drawn route; sea and air routes keep the
+ * generator's values.
+ */
+async function rateByGround(
+  db: PrismaClient,
+  realmId: string,
+  countryId: string,
+  routes: GeneratedRoute[]
+) {
+  const rate = routeDifficultyReader(db, realmId);
+  const fallback = await getFallbackDifficulty(db, countryId);
+  const rated: (GeneratedRoute & { terrainDifficulty: number })[] = [];
+  // One route at a time: without an elevation model each is 20 band queries
+  for (const route of routes) {
+    const terrainDifficulty =
+      route.terrainDifficulty ?? (await rate(route.geometry.coordinates)) ?? fallback;
+    rated.push({ ...route, terrainDifficulty });
+  }
+  return rated;
+}
+
+/**
  * Compute accurate route length and terrain difficulty from GeoJSON LineString coordinates.
  * lengthKm uses the IxEarth-calibrated polylineLengthKm haversine.
- * terrainDifficulty samples 20 points evenly along the line (`groundHeights`, so the sea counts as 0 m, also on a
- * realm that has bands but no elevation model),
- * then normalizes what the harder direction climbs to 0-1.
- * Falls back to countryGeoProfile.terrainRoughness where the terrain can't be read or the realm draws none.
+ * terrainDifficulty is `routeDifficultyReader`'s, on the route's own realm only (another realm's terrain must not set
+ * it). Falls back to countryGeoProfile.terrainRoughness where the terrain can't be read or the realm draws none.
  */
 export async function computeRouteLengthAndDifficulty(
   db: PrismaClient | Prisma.TransactionClient,
@@ -537,25 +553,10 @@ export async function computeRouteLengthAndDifficulty(
 
   const lengthKm = Math.round(polylineLengthKm(points) * 10) / 10;
 
-  // Sample terrain at 20 points evenly along the line
-  const SAMPLE_COUNT = 20;
-  const samplePoints = samplePolylinePoints(points, SAMPLE_COUNT);
-
-  let terrainDifficulty: number | null = null;
-  if (samplePoints.length >= 2) {
-    try {
-      // Sample the route's own realm only; another realm's terrain must not set difficulty
-      const realmId = countryId ? await countryRealmId(db, countryId) : DEFAULT_REALM_ID;
-      const client = db as PrismaClient;
-      const heights = await groundHeights(client, realmId, samplePoints);
-      if (heights.some((height) => height !== null) || (await hasAltitudeBands(client, realmId))) {
-        terrainDifficulty = normalizeTerrainDifficulty(heights.map((height) => height ?? 0));
-      }
-    } catch {
-      // Terrain data unavailable: the country profile's roughness answers below
-    }
-  }
-  terrainDifficulty ??= await getFallbackDifficulty(db, countryId);
+  const realmId = countryId ? await countryRealmId(db, countryId) : DEFAULT_REALM_ID;
+  const terrainDifficulty =
+    (await routeDifficultyReader(db as PrismaClient, realmId)(points)) ??
+    (await getFallbackDifficulty(db, countryId));
 
   return { lengthKm, terrainDifficulty };
 }
