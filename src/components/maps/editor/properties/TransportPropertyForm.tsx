@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { NetworkLeft, PathArrow as RouteIcon, MapPin, Xmark as X } from "iconoir-react";
 import { api } from "~/trpc/react";
+import { confirmReplaceRoutes } from "../components/EditorConfirmDialog";
 import { RouteFilterList } from "./transport/RouteFilterList";
 import { RouteWaypointList } from "./transport/RouteWaypointList";
 import {
@@ -161,8 +162,9 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
     }
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!countryId) return;
+    if (clearExisting && !(await confirmReplaceRoutes(routes.length, selectedTypes))) return;
     setGenerateNotice(null);
     generateRoutes.mutate({ countryId, routeTypes: selectedTypes, clearExisting });
   };

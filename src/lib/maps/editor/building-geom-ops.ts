@@ -29,7 +29,8 @@ export type LinearGeom = LineString | MultiLineString;
 const polygonsOf = (g: Polygonal): Position[][][] =>
   g.type === "Polygon" ? [g.coordinates] : g.coordinates;
 
-const goesRound = (ring: Position[]) =>
+/** An edge drawn the whole way from one side of the map to the other: a band round a pole, not a crossing. */
+export const goesRound = (ring: Position[]) =>
   ring.some((p, i) => i > 0 && Math.abs(p[0]! - ring[i - 1]![0]!) === 360);
 
 /** One polygon's parts either side of ±180°; the polygon itself when it does not cross. */

@@ -1,4 +1,7 @@
-/** A generated route between cities either side of ±180° takes the short way, in the form a drawn route is stored in. */
+/**
+ * A generated route between cities either side of ±180° takes the short way, in the form a drawn route is stored in;
+ * a nation needs no capital to get a network.
+ */
 import { generateTransportNetwork, type CityNode } from "~/lib/economy/transport-generator";
 import { samplePolylinePoints } from "~/lib/maps/geo-math";
 
@@ -57,4 +60,17 @@ it.each([
 it("leaves a route that stays in range as it was", () => {
   const [line] = lines(10, 11);
   expect(line!.at(-1)).toEqual([11, 10]);
+});
+
+it("joins every city of a nation without a capital, from the largest on", () => {
+  const cities = [0, 1, 2].map((i) => ({
+    ...city(`c${i}`, i),
+    population: 1000 * (i + 1),
+    isCapital: false,
+  }));
+  const roads = generateTransportNetwork({ cities }, ["road"]).map((r) => r.geometry.coordinates);
+  expect(roads.map((line) => [line[0]![0], line.at(-1)![0]])).toEqual([
+    [2, 1],
+    [1, 0],
+  ]);
 });

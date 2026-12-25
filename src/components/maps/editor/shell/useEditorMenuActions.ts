@@ -5,7 +5,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { api } from "~/trpc/react";
 import { useNotify } from "~/hooks/useNotify";
 import { describeQueuedGeoProfiles } from "~/lib/maps/geo-profile-queue";
-import { confirmEditorAction } from "../components/EditorConfirmDialog";
+import { confirmReplaceRoutes } from "../components/EditorConfirmDialog";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
 import type { EditorMapRef } from "../EditorMap";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
@@ -58,19 +58,6 @@ function useSaveDefaultView(
   };
 }
 
-/** Asks before a generated network takes the place of the nation's own: its delete is in no history. */
-function confirmReplaceRoutes({ allFeatures }: MapEditorOverlayReturnState["editor"]) {
-  const count = allFeatures.filter((f) => f.type === "route").length;
-  const now = count > 0 ? ` (${count} ${count === 1 ? "route" : "routes"} now)` : "";
-  return confirmEditorAction({
-    title: "Replace this nation's routes?",
-    description: `All of its routes and hubs are deleted, hand-drawn ones too${now}. A new rail and highway network between its cities takes their place. This can't be undone.`,
-    confirmLabel: "Replace routes",
-    destructive: true,
-    focusCancel: true,
-  });
-}
-
 /** Site-admin actions on the active nation; empty without one. */
 function useAdminActions(state: MapEditorOverlayReturnState): MenuAction[] {
   const notify = useNotify();
@@ -94,11 +81,13 @@ function useAdminActions(state: MapEditorOverlayReturnState): MenuAction[] {
       label: "Generate transport…",
       disabled: generateTransport.isPending,
       onSelect: async () => {
-        if (!(await confirmReplaceRoutes(editor))) return;
+        const routeTypes = ["rail", "highway"] as const;
+        const routes = editor.allFeatures.filter((f) => f.type === "route").length;
+        if (!(await confirmReplaceRoutes(routes, routeTypes))) return;
         run("Could not generate transport", async () => {
           const r = await generateTransport.mutateAsync({
             countryId,
-            routeTypes: ["rail", "highway"],
+            routeTypes: [...routeTypes],
             clearExisting: true,
           });
           return `Generated ${r.routesCreated} routes (${r.totalLengthKm} km)`;

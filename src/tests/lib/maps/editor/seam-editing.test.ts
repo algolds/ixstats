@@ -8,6 +8,7 @@ import { useMapEditorBulkOps } from "~/hooks/map-editor/useMapEditorBulkOps";
 import { snapPointToGeometries } from "~/lib/maps/border-editor";
 import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
 import { frameBox } from "~/lib/maps/editor/frame-box";
+import { shapeIssues } from "~/lib/maps/editor/shape-issues";
 import { generateProvinces } from "~/lib/maps/province-generator";
 import { polygonPlanarArea } from "~/lib/maps/ring-assembly";
 
@@ -44,6 +45,23 @@ describe("the box a shape is shown in", () => {
     const wide = [box(-100, 0, 0, 1), box(0, 0, 100, 1), box(140, 0, 160, 1)];
     expect(frameBox(wide)).toEqual([-100, 0, 160, 1]);
     expect(frameBox([])).toBeNull();
+  });
+});
+
+describe("the box of a band round a pole", () => {
+  it.each([
+    ["drawn as a box", box(-180, -90, 180, -70)],
+    ["with points along one side", { type: "Polygon", coordinates: [[[-180, 70], [0, 70], [180, 70], [180, 90], [-180, 90], [-180, 70]]] }], // prettier-ignore
+  ] as const)("is as wide as the map, %s", (_form, band) => {
+    const [west, , east] = frameBox([band])!;
+    expect([west, east]).toEqual([-180, 180]);
+  });
+});
+
+describe("where a draft's problem is shown", () => {
+  it("is over the short side for pieces either side of 180°", () => {
+    const [overlap] = shapeIssues(PARTS, [{ featureId: "n", name: "Next", geometry: PARTS }]);
+    expect(overlap).toMatchObject({ kind: "overlap", bbox: [170, 0, 182, 10] });
   });
 });
 

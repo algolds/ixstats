@@ -1,5 +1,6 @@
 import type { Geometry, Position } from "geojson";
 import { wrapLng } from "~/lib/maps/border-editor";
+import { goesRound } from "~/lib/maps/editor/building-geom-ops";
 import { unwrapRingLng } from "~/lib/maps/planet";
 
 type Box = [west: number, south: number, east: number, north: number];
@@ -35,6 +36,8 @@ function partBox(part: Position[]): Box {
     box[2] = Math.max(box[2], lng!);
     box[3] = Math.max(box[3], lat!);
   }
+  // A band round a pole drawn as a box folds up when read as a crossing
+  if (box[0] === box[2] && goesRound(part)) return [-180, box[1], 180, box[3]];
   const west = wrapLng(box[0]);
   return [west, box[1], west === box[0] ? box[2] : box[2] + west - box[0], box[3]];
 }

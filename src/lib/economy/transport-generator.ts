@@ -81,12 +81,10 @@ function buildMST(cities: CityNode[]): Edge[] {
   if (cities.length <= 1) return [];
 
   const n = cities.length;
-  const inTree = new Set<number>();
   const edges: Edge[] = [];
 
-  // Start from capital (or largest city)
-  const startIdx = cities.findIndex((c) => c.isCapital) ?? 0;
-  inTree.add(startIdx);
+  // Start from the first city: the capital, or the largest without one
+  const inTree = new Set([0]);
 
   while (inTree.size < n) {
     let bestEdge: Edge | null = null;

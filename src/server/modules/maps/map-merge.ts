@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { bbox as turfBBox } from "@turf/bbox";
+import { frameBox } from "~/lib/maps/editor/frame-box";
 import type {
   RealmMapSnapshot,
   SnapshotLabelRow,
@@ -108,13 +108,8 @@ function pointGeometry(coords: Prisma.JsonValue | null | undefined): Geometry | 
 }
 
 function bboxOf(...geoms: Array<Geometry | null>): BBox4 | null {
-  const features: Feature[] = geoms
-    .filter((g): g is Geometry => g !== null)
-    .map((geometry) => ({ type: "Feature", properties: {}, geometry }));
-  if (features.length === 0) return null;
   try {
-    const b = turfBBox({ type: "FeatureCollection", features });
-    return [b[0], b[1], b[2], b[3]];
+    return frameBox(geoms);
   } catch {
     return null;
   }
