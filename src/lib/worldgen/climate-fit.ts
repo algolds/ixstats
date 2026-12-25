@@ -90,7 +90,7 @@ function total(months: Months): number {
 
 /**
  * The textbook year of the rule's code. A two-letter code ("BS") stands for its subtypes: the one whose mean is
- * nearest the model's, else the first.
+ * nearest the model's, else the first. So the rain can step inside such a zone; no realm draws these codes.
  */
 function textbookOf({ system, code }: ZoneRule, mean?: number): Textbook {
   const table: Record<string, Textbook> = TEXTBOOK[system];
@@ -133,8 +133,9 @@ function blendInto(out: Float64Array, from: Months, to: Months, blend: number): 
 }
 
 /**
- * The smallest blend stops at the zone's driest or wettest edge, where humid places read far too dry, so the rain goes
- * on to the first step from 60% that meets the rule. Where none does, the smallest blend's rain stays.
+ * The smallest blend stops at the zone's driest or wettest edge, where humid places read far too dry. So the rain takes
+ * the first step from 60% up that meets the rule, or, with none, the nearest below that does: down to the smallest
+ * blend, which `fitted.rains` already holds.
  */
 function bendRain(
   rule: ZoneRule,
@@ -143,14 +144,17 @@ function bendRain(
   goal: Months,
   southern: boolean
 ): void {
+  const smallest = Math.round(fitted.rainBlend * STEPS);
+  const start = Math.max(LEAST_RAIN_STEPS, smallest);
   const further = new Float64Array(12);
-  const least = Math.max(LEAST_RAIN_STEPS, Math.round(fitted.rainBlend * STEPS));
-  for (let step = least; step <= STEPS; step++) {
+  const takes = (step: number): boolean => {
     blendInto(further, rains, goal, step / STEPS);
-    if (!meetsRule(rule, fitted.temps, further, southern)) continue;
-    fitted.rains = further;
-    return;
-  }
+    const met = meetsRule(rule, fitted.temps, further, southern);
+    if (met) fitted.rains = further;
+    return met;
+  };
+  for (let step = start; step <= STEPS; step++) if (takes(step)) return;
+  for (let step = start - 1; step > smallest; step--) if (takes(step)) return;
 }
 
 /**
@@ -197,14 +201,13 @@ const RAIN_WITH_SEASONS = 10;
 /** The textbook's monthly shape at the model's own yearly rain meets the rule: only the timing is wrong. */
 function rainIsOnlyMistimed(
   rule: ZoneRule,
-  temps: Months,
   rains: Months,
+  goal: Float64Array,
   southern: boolean,
   fittedTemps: Months
 ): boolean {
   const own = total(rains);
   if (own < RAIN_WITH_SEASONS) return false;
-  const goal = cosineYear(textbookOf(rule, total(temps) / 12), southern).rains;
   const scale = own / total(goal);
   return meetsRule(
     rule,
@@ -223,19 +226,19 @@ export function misfitReason(
   fitted: FittedMonths
 ): MisfitReason {
   const { temperatureBlend, rainBlend } = fitted;
-  if (rainBlend > 0 && rainIsOnlyMistimed(rule, temps, rains, southern, fitted.temps)) {
-    return "seasons";
-  }
   const own = total(rains);
-  // Rain that met the zone as it was is not at fault. Otherwise the gap is measured to the fitted rain, as the
-  // smallest blend's stops at the zone's edge and hides most of it
-  const drawn = total(fitted.rains);
-  if (rainBlend > 0 && (rainBlend >= temperatureBlend || own < drawn / 2 || own > drawn * 2)) {
-    return own > drawn ? "wetter" : "drier";
+  const goal = cosineYear(textbookOf(rule, total(temps) / 12), southern).rains;
+  // The yearly rain at the smallest blend
+  const needed = own + (total(goal) - own) * rainBlend;
+  const warmer = (total(temps) - total(fitted.temps)) / 12;
+  const moved = Math.abs(warmer) > 1;
+  const rainAtFault =
+    rainBlend > 0 &&
+    (rainBlend >= temperatureBlend || own < needed / 2 || own > needed * 2 || !moved);
+  if (rainAtFault) {
+    if (rainIsOnlyMistimed(rule, rains, goal, southern, fitted.temps)) return "seasons";
+    return own > needed ? "wetter" : "drier";
   }
-  if (temperatureBlend > 0) {
-    const excess = (total(temps) - total(fitted.temps)) / 12;
-    if (Math.abs(excess) > 1) return excess > 0 ? "warmer" : "colder";
-  }
+  if (moved) return warmer > 0 ? "warmer" : "colder";
   return "seasons";
 }
