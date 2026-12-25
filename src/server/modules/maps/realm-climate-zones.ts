@@ -13,6 +13,8 @@ import { NO_VALUE, rasterizeValues } from "~/lib/worldgen/land-mask";
 type ZonesDb = Pick<PrismaClient, "realm" | "mapLayer">;
 
 const MAX_CACHED_REALMS = 8;
+/** Past the database guard's 1000 rows without a `take`. */
+const FEATURE_LIMIT = 50_000;
 const cache = new Map<string, { key: string; zones: DrawnZones }>();
 
 function drawZones(features: Feature<Geometry | null>[], key: ClimateKey | undefined): DrawnZones {
@@ -36,7 +38,8 @@ function drawZones(features: Feature<Geometry | null>[], key: ClimateKey | undef
 
 /**
  * Cached by the realm's physical map version, which every write to a climate feature moves, and by its climate key,
- * which can change without a map write.
+ * which can change without a map write. Throws past the feature limit: part of a map would read wrong without
+ * saying so.
  */
 export async function realmDrawnZones(db: ZonesDb, realmId: string): Promise<DrawnZones> {
   const realm = await db.realm.findUnique({
@@ -53,8 +56,11 @@ export async function realmDrawnZones(db: ZonesDb, realmId: string): Promise<Dra
     select: { geometry: true, properties: true },
     // The order decides which feature paints a pixel two of them cover
     orderBy: { featureId: "asc" },
-    take: 50_000,
+    take: FEATURE_LIMIT + 1,
   });
+  if (rows.length > FEATURE_LIMIT) {
+    throw new Error(`This realm's map has more than ${FEATURE_LIMIT} climate features.`);
+  }
   const zones = drawZones(
     rows.map((row) => ({
       type: "Feature" as const,

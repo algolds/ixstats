@@ -1,10 +1,11 @@
 /**
  * A realm's climate run: twelve months of temperature and rain for its land, worked out from its heights, stored in
- * one file and recorded in `settings.map.climate`. It reads the map's layers and writes none of them; a point's
- * months are read back from the file and bent to the zone drawn there. Server only.
+ * one file and recorded in `settings.map.climate`. It reads the map's layers and writes none of them; the months of a
+ * point or a country are read back from the file and bent to the zones drawn there. Server only.
  */
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Geometry } from "geojson";
 import type { ClimateReading } from "~/lib/maps/climate-readout";
 import { DEM_LAYER_ID } from "~/lib/maps/dem";
 import {
@@ -15,20 +16,31 @@ import {
 import { fitMonths } from "~/lib/worldgen/climate-fit";
 import {
   buildClimateGrid,
+  CLIMATE_GRID,
   CLIMATE_SEA,
   climatePixelAt,
   nearbyPixels,
   type ClimateGrid,
 } from "~/lib/worldgen/climate-grid";
 import type { ZoneRule } from "~/lib/worldgen/climate-rules";
-import { rasterizeLandMask, sampleLandMask, type LandMask } from "~/lib/worldgen/land-mask";
+import {
+  rasterizeLandMask,
+  rasterizeValues,
+  sampleLandMask,
+  type LandMask,
+} from "~/lib/worldgen/land-mask";
 import type { HeightGrid } from "~/lib/worldgen/relief";
 import type { ClimateSettings } from "~/lib/worldgen/v2/climate-months";
 import { CLIMATE_CONSTANTS } from "~/lib/worldgen/v2/config";
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { loadMeasuredLayers } from "./realm-calibration";
-import { pruneClimateFiles, readClimatePixel, saveClimateFile } from "./realm-climate-store";
+import {
+  pruneClimateFiles,
+  readClimateFile,
+  readClimatePixel,
+  saveClimateFile,
+} from "./realm-climate-store";
 import { realmDrawnZones } from "./realm-climate-zones";
 import { readDemGrid } from "./realm-dem";
 
@@ -175,4 +187,81 @@ export async function realmClimateAt(
     meanTemperature: Math.round(sum(temps) / 12),
     annualRain: toTens(sum(rains)),
   };
+}
+
+/** Where a pixel's values start in the grid. */
+const valuesAt = (pixel: number): number => pixel * CLIMATE_GRID.values;
+const isLand = (grid: ClimateGrid, pixel: number): boolean =>
+  grid[valuesAt(pixel) + 24] !== CLIMATE_SEA;
+
+/**
+ * The land pixels a country is read from: those whose centre lies in its shape, else the one at its centroid or the
+ * nearest land within two of it; none without land there either.
+ */
+function countryPixels(
+  grid: ClimateGrid,
+  geometry: Geometry,
+  [lng, lat]: [number, number]
+): number[] {
+  const { width } = CLIMATE_GRID;
+  const shape = { type: "Feature" as const, properties: {}, geometry };
+  const inside = rasterizeValues({ type: "FeatureCollection", features: [shape] }, width, () => 1);
+  const own: number[] = [];
+  inside.forEach((value, pixel) => {
+    if (value === 1 && isLand(grid, pixel)) own.push(pixel);
+  });
+  if (own.length > 0) return own;
+  const near = nearbyPixels(...climatePixelAt(lng, lat))
+    .map(([x, y]) => y * width + x)
+    .find((pixel) => isLand(grid, pixel));
+  return near === undefined ? [] : [near];
+}
+
+/**
+ * A country's mean temperature and yearly rain from the realm's stored months, each land pixel bent to the zone drawn
+ * there and weighted by its area (the cosine of its latitude). No height correction: a pixel's months are already at
+ * its own height. Null without a climate run or land to read, and whenever a read fails.
+ */
+export async function countryClimate(
+  db: Pick<PrismaClient, "realm" | "mapLayer">,
+  realmId: string,
+  settings: RealmMapSettings,
+  geometry: Geometry,
+  centroid: [number, number]
+): Promise<{ meanTemperature: number; annualRain: number } | null> {
+  const version = settings.climate?.version;
+  if (!version) return null;
+  try {
+    const grid = await readClimateFile(realmId, version);
+    if (!grid) return null;
+    const pixels = countryPixels(grid, geometry, centroid);
+    if (pixels.length === 0) return null;
+    const zones = await realmDrawnZones(db, realmId);
+    const { width, height } = CLIMATE_GRID;
+    let weights = 0;
+    let temperature = 0;
+    let rain = 0;
+    for (const pixel of pixels) {
+      const lat = 90 - ((Math.floor(pixel / width) + 0.5) * 180) / height;
+      const from = valuesAt(pixel);
+      const fitted = fitMonths(
+        zones.rules[zones.grid[pixel]! - 1] ?? null,
+        Array.from(grid.subarray(from, from + 12), (tenths) => tenths / 10),
+        grid.subarray(from + 12, from + 24),
+        lat < 0
+      );
+      const weight = Math.cos((lat * Math.PI) / 180);
+      weights += weight;
+      temperature += (weight * sum(fitted.temps)) / 12;
+      rain += weight * sum(fitted.rains);
+    }
+    // + 0: a mean just below zero rounds to -0, which the card would print
+    return {
+      meanTemperature: Math.round(temperature / weights) + 0,
+      annualRain: toTens(rain / weights),
+    };
+  } catch (error) {
+    console.warn(`[realm-climate] no climate for a country of realm ${realmId}:`, error);
+    return null;
+  }
 }

@@ -64,8 +64,17 @@ function coastline({ coastlineKm, isIsland }: Profile["derived"]) {
   };
 }
 
-/** Every climate zone has rain, so an estimate of 0 means the nation's climate data is missing. */
-const hasClimate = ({ climate }: Profile) => climate.estAnnualPrecipMm > 0;
+/** No climate zone in the nation means its climate data is missing. */
+const hasClimate = ({ climate }: Profile) => climate.zones.length > 0;
+
+/** The year from the realm's climate map; a realm without one has no rows. */
+const yearRows = ({ meanTemperature, annualRain }: Profile["climate"]) =>
+  meanTemperature == null || annualRain == null
+    ? []
+    : [
+        { label: "Mean temperature", value: `about ${whole(meanTemperature)} °C` },
+        { label: "Rain a year", value: `about ${whole(annualRain)} mm` },
+      ];
 
 /** The highest risks. Without climate data only the earthquake risk, which follows terrain, is known; it comes first. */
 function mainRisks(profile: Profile) {
@@ -94,15 +103,7 @@ function LandProfile({ profile }: { profile: Profile }) {
       />
       <CardSection title="Climate">
         {climate.zones.length > 0 && <ZoneShares zones={climateShares(climate)} />}
-        <Facts
-          rows={[
-            { label: "Mean temperature", value: `${climate.estMeanTempC}°C` },
-            {
-              label: "Rain a year",
-              value: hasClimate(profile) ? `${whole(climate.estAnnualPrecipMm)} mm` : null,
-            },
-          ]}
-        />
+        <Facts rows={yearRows(climate)} />
       </CardSection>
       <CardSection title="Elevation">
         {elevation.zones.length > 0 && <ZoneShares zones={elevationShares(elevation)} />}

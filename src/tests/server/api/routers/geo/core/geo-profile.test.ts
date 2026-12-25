@@ -24,6 +24,7 @@ jest.mock("~/lib/maps/geographic-resources", () => ({
   refreshGeographicResources: jest.fn(),
 }));
 jest.mock("~/server/modules/maps/layer-loader", () => ({ loadLayerWithFallback: jest.fn() }));
+jest.mock("~/server/modules/maps/realm-climate", () => ({ countryClimate: jest.fn() }));
 
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 import { clearTrpcMemoryCache } from "~/lib/cache/trpc-cache";
@@ -35,12 +36,14 @@ import { borderHistoryProcedures } from "~/server/api/routers/geo/core/border-hi
 import { runGeoProfileRecalculation } from "~/server/api/routers/geo/core/profile-job";
 import { refreshGeographicResources } from "~/lib/maps/geographic-resources";
 import { loadLayerWithFallback } from "~/server/modules/maps/layer-loader";
+import { countryClimate } from "~/server/modules/maps/realm-climate";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import type { ClimateKey } from "~/lib/maps/realm-map-settings";
 import { createMockRouterContext } from "~/tests/helpers/router-context";
 
 const EURTH = "r_eurth";
 const refresh = jest.mocked(refreshGeographicResources);
+const climate = jest.mocked(countryClimate);
 
 const anonymous = (db: object) =>
   ({ db, user: null, auth: null, rateLimitIdentifier: "test", headers: new Headers() }) as never;
@@ -49,6 +52,8 @@ beforeEach(() => {
   clearTrpcMemoryCache();
   refresh.mockReset();
   refresh.mockResolvedValue(1);
+  climate.mockReset();
+  climate.mockResolvedValue(null);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -153,6 +158,35 @@ describe("getCountryGeoProfile", () => {
     db.mapLayer.findMany.mock.calls
       .map(([args]) => args.where)
       .filter((where) => where.layerType !== "political");
+
+  it("takes mean temperature and rain from the realm's climate map, and changes nothing else", async () => {
+    const row = country(EURTH, [0, 49, 1, 51]);
+    const without = await profileOf(fakeDb(row));
+    expect(without.climate).toMatchObject({ meanTemperature: null, annualRain: null });
+
+    clearTrpcMemoryCache();
+    climate.mockResolvedValue({ meanTemperature: 14, annualRain: 1100 });
+    const db = fakeDb(row);
+    const profile = await profileOf(db);
+    expect(climate).toHaveBeenLastCalledWith(
+      db,
+      EURTH,
+      expect.objectContaining({ climateKey: KOPPEN }),
+      row.geometry,
+      row.centroid
+    );
+    expect(profile).toEqual({
+      ...without,
+      climate: { ...without.climate, meanTemperature: 14, annualRain: 1100 },
+    });
+    expect(Object.keys(profile.climate).sort()).toEqual([
+      "annualRain",
+      "diversityIndex",
+      "dominant",
+      "meanTemperature",
+      "zones",
+    ]);
+  });
 
   it("reads only the realm's own layers and neighbours, and names its zones through the realm's Köppen key", async () => {
     const db = fakeDb(country(EURTH, [0, 49, 1, 51]));

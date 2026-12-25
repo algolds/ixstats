@@ -75,13 +75,10 @@ interface CrisisRiskFactors {
   famine: number;
 }
 
-/** Climate metadata — agriculture factors, temperature, precipitation per Trewartha zone */
+/** Climate metadata: agriculture factors per Trewartha zone */
 const CLIMATE_METADATA: Record<
   string,
   {
-    tempModifier: number;
-    diurnalRangeC: number;
-    precipMmYr: number;
     growingSeasonDays: number;
     agricultureFactor: number;
     description: string;
@@ -89,108 +86,72 @@ const CLIMATE_METADATA: Record<
   }
 > = {
   "Tropical Wet (Ar)": {
-    tempModifier: 3,
-    diurnalRangeC: 8,
-    precipMmYr: 2200,
     growingSeasonDays: 365,
     agricultureFactor: 0.7,
     description: "Hot and humid year-round with heavy rainfall",
     vegetation: "Tropical rainforest, dense canopy",
   },
   "Tropical Wet-And-Dry (Aw)": {
-    tempModifier: 2,
-    diurnalRangeC: 11,
-    precipMmYr: 1500,
     growingSeasonDays: 270,
     agricultureFactor: 0.8,
     description: "Tropical with distinct wet and dry seasons",
     vegetation: "Savanna, tropical grassland, open woodland",
   },
   "Desert or Arid (Bw)": {
-    tempModifier: 5,
-    diurnalRangeC: 18,
-    precipMmYr: 100,
     growingSeasonDays: 60,
     agricultureFactor: 0.05,
     description: "Extremely dry with intense solar radiation",
     vegetation: "Sparse xerophytes, barren sand/rock",
   },
   "Steppe or Semiarid (Bs)": {
-    tempModifier: 3,
-    diurnalRangeC: 15,
-    precipMmYr: 350,
     growingSeasonDays: 150,
     agricultureFactor: 0.3,
     description: "Low rainfall with hot daytime temperatures",
     vegetation: "Short grass steppe, scrubland",
   },
   "Subtropical Dry Summer (Cs)": {
-    tempModifier: 1,
-    diurnalRangeC: 14,
-    precipMmYr: 600,
     growingSeasonDays: 245,
     agricultureFactor: 0.75,
     description: "Warm with dry summers and mild wet winters",
     vegetation: "Mediterranean scrub, evergreen woodland",
   },
   "Subtropical Humid (Cf)": {
-    tempModifier: 0,
-    diurnalRangeC: 10,
-    precipMmYr: 1200,
     growingSeasonDays: 300,
     agricultureFactor: 0.9,
     description: "Warm with year-round moisture",
     vegetation: "Broadleaf evergreen forest, mixed woodland",
   },
   "Temperate Oceanic (Do)": {
-    tempModifier: -2,
-    diurnalRangeC: 9,
-    precipMmYr: 1100,
     growingSeasonDays: 250,
     agricultureFactor: 0.85,
     description: "Maritime influence with mild, wet conditions",
     vegetation: "Deciduous forest, lush grassland",
   },
   "Temperate Continental (Dc)": {
-    tempModifier: -3,
-    diurnalRangeC: 13,
-    precipMmYr: 700,
     growingSeasonDays: 180,
     agricultureFactor: 0.8,
     description: "Cold winters, warm summers, moderate precipitation",
     vegetation: "Mixed deciduous-coniferous forest",
   },
   "Boreal (E)": {
-    tempModifier: -10,
-    diurnalRangeC: 14,
-    precipMmYr: 400,
     growingSeasonDays: 100,
     agricultureFactor: 0.15,
     description: "Long cold winters with brief cool summers",
     vegetation: "Taiga, coniferous forest",
   },
   "Tundra (Ft)": {
-    tempModifier: -18,
-    diurnalRangeC: 10,
-    precipMmYr: 250,
     growingSeasonDays: 45,
     agricultureFactor: 0.02,
     description: "Very cold with minimal vegetation and permafrost",
     vegetation: "Mosses, lichens, dwarf shrubs",
   },
   "Ice Cap (Fi)": {
-    tempModifier: -25,
-    diurnalRangeC: 8,
-    precipMmYr: 100,
     growingSeasonDays: 0,
     agricultureFactor: 0.0,
     description: "Permanently frozen, virtually no precipitation",
     vegetation: "None (permanent ice)",
   },
   "Highland (H)": {
-    tempModifier: -12,
-    diurnalRangeC: 12,
-    precipMmYr: 600,
     growingSeasonDays: 130,
     agricultureFactor: 0.2,
     description: "High altitude with cold temps and orographic precipitation",
@@ -349,64 +310,6 @@ function computeMeanElevation(zones: ElevationZoneEntry[]): number {
     mean += midElev * (z.areaSqKm / totalArea);
   }
   return Math.round(mean);
-}
-
-/**
- * Estimate mean annual temperature from latitude, elevation, and climate zones.
- * Formula: baseline 28°C at equator, -0.45°C per degree latitude,
- * -6.5°C per 1000m elevation (standard atmospheric lapse rate),
- * plus climate-type modifier.
- */
-export function estimateTemperature(
-  centroidLat: number,
-  meanElevation: number,
-  zones: ClimateZoneEntry[]
-): { meanTempC: number; summerHighC: number; winterLowC: number; seasonalRangeC: number } {
-  const absLat = Math.abs(centroidLat);
-  let baseTempC = 28 - 0.45 * absLat;
-  baseTempC -= 6.5 * (meanElevation / 1000);
-
-  const totalArea = zones.reduce((s, z) => s + z.areaSqKm, 0);
-  let climateModifier = 0;
-  let diurnalRange = 0;
-
-  if (totalArea > 0) {
-    for (const z of zones) {
-      const meta = CLIMATE_METADATA[z.type];
-      if (meta) {
-        const frac = z.areaSqKm / totalArea;
-        climateModifier += meta.tempModifier * frac;
-        diurnalRange += meta.diurnalRangeC * frac;
-      }
-    }
-  }
-
-  const meanTempC = Math.round((baseTempC + climateModifier) * 10) / 10;
-  const seasonalRangeC = Math.round((5 + 0.35 * absLat) * 10) / 10;
-  const summerHighC = Math.round((meanTempC + seasonalRangeC / 2 + diurnalRange / 2) * 10) / 10;
-  const winterLowC = Math.round((meanTempC - seasonalRangeC / 2 - diurnalRange / 2) * 10) / 10;
-
-  return { meanTempC, summerHighC, winterLowC, seasonalRangeC };
-}
-
-/**
- * Estimate annual precipitation from climate zones and elevation.
- * Area-weighted from climate type, with orographic adjustment.
- */
-export function estimatePrecipitation(zones: ClimateZoneEntry[], meanElevation: number): number {
-  const totalArea = zones.reduce((s, z) => s + z.areaSqKm, 0);
-  if (totalArea <= 0) return 0;
-
-  let precip = 0;
-  for (const z of zones) {
-    const meta = CLIMATE_METADATA[z.type];
-    if (meta) precip += meta.precipMmYr * (z.areaSqKm / totalArea);
-  }
-
-  // Orographic adjustment: +5% per 1000m mean elevation
-  precip *= 1 + 0.05 * (meanElevation / 1000);
-
-  return Math.round(precip);
 }
 
 /**

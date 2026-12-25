@@ -20,8 +20,14 @@ import sharp from "sharp";
 import { encodeTerrarium } from "~/lib/maps/dem";
 import { RASTER_TILE_SIZE } from "~/lib/maps/raster-tiles";
 import { parseRealmMapSettings, type RealmRasterLayer } from "~/lib/maps/realm-map-settings";
-import { CLIMATE_GRID } from "~/lib/worldgen/climate-grid";
-import { applyRealmClimate, planRealmClimate } from "~/server/modules/maps/realm-climate";
+import { CLIMATE_GRID, CLIMATE_SEA } from "~/lib/worldgen/climate-grid";
+import { fitMonths } from "~/lib/worldgen/climate-fit";
+import type { ZoneRule } from "~/lib/worldgen/climate-rules";
+import {
+  applyRealmClimate,
+  countryClimate,
+  planRealmClimate,
+} from "~/server/modules/maps/realm-climate";
 import {
   pruneClimateFiles,
   readClimateFile,
@@ -330,5 +336,165 @@ describe("the drawn zones", () => {
     };
     db.mapLayer.rows[1].properties = { climateId: "Zz" };
     expect(await ruleAt(db, -20)).toBeNull();
+  });
+});
+
+it("refuses to draw a realm's zones from part of its map", async () => {
+  const feature = { geometry: null, properties: {} };
+  const db: any = {
+    realm: { findUnique: async () => ({ settings: {}, physicalVersion: 1 }) },
+    mapLayer: { findMany: async () => Array.from({ length: 50_001 }, () => feature) },
+  };
+  await expect(realmDrawnZones(db, "r_too_big")).rejects.toThrow("50000");
+});
+
+describe("a country's climate", () => {
+  interface Land {
+    lng: number;
+    lat: number;
+    /** every month's temperature, °C */
+    temp: number;
+    /** every month's rain, mm */
+    rain: number;
+  }
+  const settings = {
+    climate: { version: VERSION, temperatureOffset: 0, precipitationScale: 1 },
+  };
+
+  async function saveLand(realmId: string, land: Land[]) {
+    const { width, height, values } = CLIMATE_GRID;
+    const grid = new Int16Array(width * height * values);
+    for (let at = values - 1; at < grid.length; at += values) grid[at] = CLIMATE_SEA;
+    for (const { lng, lat, temp, rain } of land) {
+      const x = Math.floor((lng + 180) * 2);
+      const y = Math.floor((90 - lat) * 2);
+      const from = (y * width + x) * values;
+      grid.fill(temp * 10, from, from + 12);
+      grid.fill(rain, from + 12, from + 24);
+      grid[from + 24] = 2000;
+    }
+    await saveClimateFile(realmId, VERSION, grid);
+  }
+
+  /** A database whose climate layer holds these zones. Each test has its own realm: the zones are cached by realm. */
+  const zonesDb = (...zones: [code: string, geometry: object][]): any => ({
+    realm: { findUnique: async () => ({ settings: {}, physicalVersion: 1 }) },
+    mapLayer: {
+      findMany: async () =>
+        zones.map(([climateId, geometry]) => ({ geometry, properties: { climateId } })),
+    },
+  });
+
+  /** The yearly mean and rain of a flat year once bent to a zone, unrounded. */
+  function bent(code: string, temp: number, rain: number, southern = false) {
+    const rule: ZoneRule = { system: "trewartha", code };
+    const fitted = fitMonths(
+      rule,
+      Array.from({ length: 12 }, () => temp),
+      Array.from({ length: 12 }, () => rain),
+      southern
+    );
+    const sum = (months: Float64Array) => months.reduce((all, value) => all + value, 0);
+    return { temp: sum(fitted.temps) / 12, rain: sum(fitted.rains) };
+  }
+
+  const answer = (temp: number, rain: number) => ({
+    meanTemperature: Math.round(temp),
+    annualRain: Math.round(rain / 10) * 10,
+  });
+
+  const shape = (geometry: object) => geometry as never;
+
+  it("averages its pixels by area, each bent to the zone drawn there, with no height correction", async () => {
+    // Two pixels of one zone on the equator and one of another beside them
+    await saveLand(
+      "c_two",
+      [0.25, 0.75, 1.25].map((lng) => ({ lng, lat: 0.25, temp: 20, rain: 100 }))
+    );
+    const db = zonesDb(["Ar", box(0, 0, 1, 0.5)], ["Dc", box(1, 0, 1.5, 0.5)]);
+    const [ar, dc] = [bent("Ar", 20, 100), bent("Dc", 20, 100)];
+    const found = await countryClimate(
+      db,
+      "c_two",
+      settings,
+      shape(box(0, 0, 1.5, 0.5)),
+      [0.75, 0.25]
+    );
+
+    expect(found).toEqual(answer((2 * ar.temp + dc.temp) / 3, (2 * ar.rain + dc.rain) / 3));
+    expect(found).not.toEqual(answer(20, 1200));
+  });
+
+  it("weighs a pixel by the cosine of its latitude, and rounds only the answer", async () => {
+    await saveLand("c_weight", [
+      { lng: 0.25, lat: 0.25, temp: 30, rain: 100 },
+      { lng: 0.25, lat: 60.25, temp: 0, rain: 401 },
+    ]);
+    const geometry = {
+      type: "MultiPolygon",
+      coordinates: [box(0, 0, 0.5, 0.5).coordinates, box(0, 60, 0.5, 60.5).coordinates],
+    };
+    const north = Math.cos((60.25 * Math.PI) / 180);
+    const south = Math.cos((0.25 * Math.PI) / 180);
+    const found = await countryClimate(
+      zonesDb(),
+      "c_weight",
+      settings,
+      shape(geometry),
+      [0.25, 30]
+    );
+    expect(found).toEqual(
+      answer((30 * south) / (south + north), (1200 * south + 4812 * north) / (south + north))
+    );
+  });
+
+  it("uses the centroid's pixel for a country with no pixel centre of its own", async () => {
+    await saveLand("c_tiny", [{ lng: 10.25, lat: 10.25, temp: 20, rain: 100 }]);
+    const db = zonesDb(["Ar", box(10, 10, 10.5, 10.5)]);
+    const expected = bent("Ar", 20, 100);
+    const speck = shape(box(10.05, 10.05, 10.1, 10.1));
+    expect(await countryClimate(db, "c_tiny", settings, speck, [10.07, 10.07])).toEqual(
+      answer(expected.temp, expected.rain)
+    );
+    // Its centroid at sea, one pixel from that land: the land's zone, not the sea pixel's
+    expect(await countryClimate(db, "c_tiny", settings, speck, [10.75, 10.25])).toEqual(
+      answer(expected.temp, expected.rain)
+    );
+    expect(await countryClimate(db, "c_tiny", settings, speck, [50, 50])).toBeNull();
+  });
+
+  it("averages only its own pixels across 180°", async () => {
+    await saveLand("c_seam", [
+      { lng: 179.75, lat: 0.25, temp: 10, rain: 50 },
+      { lng: -179.75, lat: 0.25, temp: 12, rain: 70 },
+      { lng: 0.25, lat: 0.25, temp: 40, rain: 900 },
+    ]);
+    const db = zonesDb(["Aw", box(0, 0, 1, 0.5)]);
+    const found = await countryClimate(
+      db,
+      "c_seam",
+      settings,
+      shape(box(179.5, 0, -179.5, 0.5)),
+      [180, 0.25]
+    );
+    expect(found).toEqual({ meanTemperature: 11, annualRain: 720 });
+  });
+
+  it("is null without a climate run, without its file, and when the zones cannot be read", async () => {
+    const speck = shape(box(10, 10, 10.5, 10.5));
+    const read = (db: any, realmId: string, recorded: object = settings) =>
+      countryClimate(db, realmId, recorded, speck, [10.25, 10.25]);
+    expect(await read(zonesDb(), "c_none", {})).toBeNull();
+    expect(await read(zonesDb(), "c_none")).toBeNull();
+
+    await saveLand("c_failed", [{ lng: 10.25, lat: 10.25, temp: 20, rain: 100 }]);
+    const db = zonesDb();
+    db.mapLayer.findMany = async () => {
+      throw new Error("database down");
+    };
+    const warned = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await read(db, "c_failed")).toBeNull();
+    expect(warned).toHaveBeenCalled();
+    warned.mockRestore();
   });
 });
