@@ -58,18 +58,16 @@ const WHOLE = [
 
 describe("a region across 180°", () => {
   it.each(FORMS)("is cut to its nation's border whole, %s", (_form, region) => {
-    const { geometry, wasClipped } = clipGeometryToBorder(region, NATION);
+    const geometry = clipGeometryToBorder(region, NATION);
     expect(extents(geometry)).toEqual(WHOLE);
-    expect(wasClipped).toBe(false);
   });
 
   it("loses only what lies outside the nation", () => {
-    const { geometry, wasClipped } = clipGeometryToBorder(area(box(168, 2, 182, 4)), NATION);
+    const geometry = clipGeometryToBorder(area(box(168, 2, 182, 4)), NATION);
     expect(extents(geometry)).toEqual([
       [-180, 2, -178, 4],
       [170, 2, 180, 4],
     ]);
-    expect(wasClipped).toBe(true);
   });
 
   it("is sent to the server in its stored form, also when it or a neighbour was dragged past 180°", () => {
@@ -80,13 +78,13 @@ describe("a region across 180°", () => {
 
   it("saves a region that doesn't cross as before", () => {
     const region = area(box(12, 2, 14, 4));
-    expect(clipGeometryToBorder(region, area(box(10, 0, 20, 10))).geometry).toEqual(region);
+    expect(clipGeometryToBorder(region, area(box(10, 0, 20, 10)))).toEqual(region);
   });
 });
 
 describe("reshaping a region in a nation across 180°", () => {
   /** Opens the region for reshaping on a map where a pointer event carries its own lng and lat. */
-  const reshape = (geometry: Area) => {
+  const reshape = (geometry: Area, nation: Area = NATION) => {
     const fake = createFakeMapLibre();
     const canvas = document.createElement("canvas");
     Object.assign(fake.map, {
@@ -115,7 +113,7 @@ describe("reshaping a region in a nation across 180°", () => {
         mode: "edit-subdivision",
         selectedFeature: region,
         features,
-        countryGeometry: NATION,
+        countryGeometry: nation,
         onGeometryUpdate,
         snapEnabled: false,
       })
@@ -155,11 +153,25 @@ describe("reshaping a region in a nation across 180°", () => {
       act(() => result.current.finishVertexEdit());
       return extents(onGeometryUpdate.mock.calls[0]![1] as Area);
     };
-    return { shown, drag, save };
+    return { shown, drag, save, result, onGeometryUpdate };
   };
 
   it.each(FORMS)("opens it with its own ground, %s", (_form, region) => {
     expect(extents(reshape(region).shown())).toEqual(WHOLE);
+  });
+
+  it("leaves a region cut from border to border as it is stored, and saves nothing unchanged", () => {
+    // The coast has more points than the region's straight side, a little of which reaches past it
+    const nation = area([[0, 0], [10, 0], [10, 10], [5, 9], [0, 10], [0.01, 5], [0, 0]]); // prettier-ignore
+    const region = area([[0, 10], [0, 0], [2, 0], [5, 9], [0, 10]]); // prettier-ignore
+    const { shown, result, onGeometryUpdate } = reshape(region, nation);
+    expect(shown()).toEqual(region);
+    act(() => result.current.handleSave());
+    act(() => result.current.finishVertexEdit());
+    expect(onGeometryUpdate).not.toHaveBeenCalled();
+    const again = reshape(region, nation);
+    again.drag([2, 0], [3, 0]);
+    expect(again.save()).toEqual([[0, 0, 5, 10]]);
   });
 
   it("moves a corner on the far side where it is dragged, and saves the region whole", () => {

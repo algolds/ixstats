@@ -13,7 +13,7 @@
  */
 
 import type { Position, Polygon, MultiPolygon } from "geojson";
-import { boxDistanceSq, distanceDeg, projectPointToSegment } from "../planar";
+import { boxDistanceSq, distanceDeg, projectPointToSegment, runsAlong } from "../planar";
 import type { AffineMatrix, AlignmentResult, ManualTransform, ProvinceFeature } from "./types";
 
 const IDENTITY_MATRIX: AffineMatrix = {
@@ -400,10 +400,8 @@ function snapAndConformRing(
         borderRing,
         borderEdges.length
       );
-      // Insert intermediate border vertices (skip first and last — they're curr/next)
-      for (const bp of borderPts) {
-        result.push(bp);
-      }
+      // Only where the edge runs along the border: a cut across the country, or a bay's mouth, stays straight
+      if (runsAlong(borderPts, curr.coord, next.coord, tolerance)) result.push(...borderPts);
     }
   }
 

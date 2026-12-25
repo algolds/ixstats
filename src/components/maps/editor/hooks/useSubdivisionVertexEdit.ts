@@ -66,9 +66,6 @@ const REGION_LAYERS = [
   "editor-subdivisions-hover",
 ];
 
-const clipToBorder = (geometry: RegionGeometry, border: RegionGeometry) =>
-  clipGeometryToBorder(geometry, border).geometry;
-
 /** Returns features with any cascaded neighbour geometries overlaid so snapping sees live shapes. */
 function overlayCascadedFeatures(
   features: EditorFeature[],
@@ -292,7 +289,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     if (st.edit && dirtyRef.current && latest.current.onGeometryUpdate) {
       const border = latest.current.countryGeometry;
       const geometry = border
-        ? clipToBorder(st.edit.currentGeometry, border)
+        ? clipGeometryToBorder(st.edit.currentGeometry, border)
         : st.edit.currentGeometry;
       latest.current.onGeometryUpdate(st.edit.featureId, geometry, changedNeighborsPayload());
     }
@@ -322,23 +319,28 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
       );
     }
     const liveFeatures = overlayCascadedFeatures(features, st.neighbors);
-    geo = snapToNeighbors(clipToBorder(geo, border), liveFeatures, st.edit.featureId, border);
+    geo = snapToNeighbors(
+      clipGeometryToBorder(geo, border),
+      liveFeatures,
+      st.edit.featureId,
+      border
+    );
     st.edit.currentGeometry = snapToCountryBorderRing(geo, border);
     updateVertexEditVis();
 
     if (latest.current.onGeometryUpdate) saveEdit(st.edit.featureId, st.edit.currentGeometry);
   };
 
-  /** "Save": writes the region plus only the neighbours the cascade actually moved. */
+  /** "Save", when something changed: writes the region plus only the neighbours the cascade actually moved. */
   const handleSave = () => {
     const st = stRef.current;
-    if (!st.edit || !latest.current.onGeometryUpdate) return;
+    if (!st.edit || !dirtyRef.current || !latest.current.onGeometryUpdate) return;
     const { countryGeometry: border, features } = latest.current;
     let geometry = st.edit.currentGeometry;
     if (border) {
       const liveFeatures = overlayCascadedFeatures(features, st.neighbors);
       geometry = snapToNeighbors(
-        clipToBorder(geometry, border),
+        clipGeometryToBorder(geometry, border),
         liveFeatures,
         st.edit.featureId,
         border
@@ -371,13 +373,8 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
       return;
     }
 
-    let geo = structuredClone(splitAtSeam(selectedFeature.geometry as RegionGeometry));
-    const border = latest.current.countryGeometry;
-    if (border) {
-      const { geometry: clipped, wasClipped } = clipGeometryToBorder(geo, border);
-      if (wasClipped) geo = clipped;
-      geo = snapToCountryBorderRing(geo, border);
-    }
+    // As it is stored: fitting it to the border waits for a save, or opening a region would already change it
+    const geo = structuredClone(splitAtSeam(selectedFeature.geometry as RegionGeometry));
     st.edit = { featureId: selectedFeature.id, currentGeometry: geo };
 
     // Topology index over every subdivision, for cascade editing of shared vertices.

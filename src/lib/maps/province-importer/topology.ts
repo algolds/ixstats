@@ -494,37 +494,21 @@ export function clipProvincesToBorder(
 }
 
 /**
- * Clip a single geometry to the country border.
- * Returns the clipped geometry and whether it was modified. Both are cut as their parts either side of 180°: as a
- * ring that jumps there, or past it, a nation or region would lose the ground next to it.
+ * A single geometry clipped to the country border; as it is where they don't meet. Both are cut as their parts either
+ * side of 180°: as a ring that jumps there, or past it, a nation or region would lose the ground next to it.
  */
 export function clipGeometryToBorder(
   drawn: Polygon | MultiPolygon,
   countryBorder: Polygon | MultiPolygon
-): { geometry: Polygon | MultiPolygon; wasClipped: boolean } {
+): Polygon | MultiPolygon {
   const geometry = splitAtSeam(drawn);
   try {
-    const feat = makeFeature(geometry);
-    const borderFeat = makeFeature(splitAtSeam(countryBorder));
     const clipped = intersect(
-      featureCollection([
-        feat as Feature<Polygon | MultiPolygon>,
-        borderFeat as Feature<Polygon | MultiPolygon>,
-      ])
+      featureCollection([makeFeature(geometry), makeFeature(splitAtSeam(countryBorder))])
     );
-
-    if (!clipped) return { geometry, wasClipped: true };
-
-    const cleaned = toPolygonal(clipped.geometry);
-    if (!cleaned) return { geometry, wasClipped: true };
-
-    const origArea = area(feat);
-    const clipArea = area(makeFeature(cleaned));
-    const wasClipped = origArea > 0 && Math.abs(origArea - clipArea) / origArea > 0.001;
-
-    return { geometry: cleaned, wasClipped };
+    return (clipped && toPolygonal(clipped.geometry)) ?? geometry;
   } catch {
-    return { geometry, wasClipped: false };
+    return geometry;
   }
 }
 

@@ -29,3 +29,22 @@ export function projectPointToSegment(p: Position, a: Position, b: Position): Po
   const t = Math.max(0, Math.min(1, ((p[0]! - a[0]!) * dx + (p[1]! - a[1]!) * dy) / lenSq));
   return [a[0]! + t * dx, a[1]! + t * dy];
 }
+
+/**
+ * True when the segment a-b runs along `path`, a line from a to b: the ground between them is no wider than `tolerance`
+ * on average. Ends that meet are not enough (a straight cut across a country), nor is a segment that is everywhere near
+ * the path (a cut at a narrow neck, with the path round all that lies beyond it).
+ */
+export function runsAlong(path: Position[], a: Position, b: Position, tolerance: number): boolean {
+  const length = distanceDeg(a, b);
+  const [ux, uy] = [(b[0]! - a[0]!) / length, (b[1]! - a[1]!) / length];
+  let ground = 0;
+  let from = { along: 0, off: 0 };
+  for (const p of [...path, b]) {
+    const [dx, dy] = [p[0]! - a[0]!, p[1]! - a[1]!];
+    const to = { along: dx * ux + dy * uy, off: Math.abs(dy * ux - dx * uy) };
+    ground += (Math.abs(to.along - from.along) * (from.off + to.off)) / 2;
+    from = to;
+  }
+  return ground <= tolerance * length;
+}

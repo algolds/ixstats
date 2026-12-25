@@ -113,9 +113,7 @@ export function useRegionDraw({
   const update = (fn: (d: Draft) => Draft) =>
     setStored((prev) =>
       fn(
-        prev.mode === mode && prev.country === countryGeometry
-          ? prev
-          : fresh(mode, countryGeometry)
+        prev.mode === mode && prev.country === countryGeometry ? prev : fresh(mode, countryGeometry)
       )
     );
 
@@ -136,7 +134,7 @@ export function useRegionDraw({
   const saveDraw = () => {
     const area = sketchArea(draft.points);
     if (!area) return;
-    onDrawComplete(countryGeometry ? clipGeometryToBorder(area, countryGeometry).geometry : area);
+    onDrawComplete(countryGeometry ? clipGeometryToBorder(area, countryGeometry) : area);
     clearDraw();
   };
 

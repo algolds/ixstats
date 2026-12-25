@@ -6,7 +6,7 @@
  */
 
 import type { Position, Polygon, MultiPolygon } from "geojson";
-import { distanceDeg, projectPointToSegment } from "./planar";
+import { distanceDeg, projectPointToSegment, runsAlong } from "./planar";
 import { kmPerDegree, kmPerDegreeLng, unwrapRingLng } from "./planet";
 import { polygonPlanarArea } from "./ring-assembly";
 
@@ -686,7 +686,8 @@ export function snapToNeighborBorders(
             snappedVertex.position,
             snappedNext.position,
             neighbor.geometry,
-            0.005 // min segment length to insert
+            0.005, // min segment length to insert
+            snapTolerance
           );
           for (const pt of intermediates) {
             newRing.push(pt);
@@ -703,7 +704,8 @@ export function snapToNeighborBorders(
           snappedVertex.position,
           snappedNext.position,
           countryBorder,
-          0.005
+          0.005,
+          snapTolerance
         );
         for (const pt of intermediates) {
           newRing.push(pt);
@@ -767,14 +769,16 @@ function snapPointToNeighborOrBorder(
 }
 
 /**
- * Get intermediate vertices along a geometry's border between two points.
+ * Get intermediate vertices along a geometry's border between two points; none where the edge between them doesn't
+ * run along it, as in a straight cut across the country.
  * Used to insert border-following vertices between two snapped endpoints.
  */
 function getIntermediateVertices(
   start: Position,
   end: Position,
   geometry: Polygon | MultiPolygon,
-  minSegmentLength: number
+  minSegmentLength: number,
+  tolerance: number
 ): Position[] {
   const rings = getAllRings(geometry);
   const intermediates: Position[] = [];
@@ -839,7 +843,7 @@ function getIntermediateVertices(
     intermediates.push(pt);
   }
 
-  return intermediates;
+  return runsAlong(intermediates, start, end, tolerance) ? intermediates : [];
 }
 
 /**
