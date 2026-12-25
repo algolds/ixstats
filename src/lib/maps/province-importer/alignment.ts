@@ -13,7 +13,13 @@
  */
 
 import type { Position, Polygon, MultiPolygon } from "geojson";
-import { boxDistanceSq, distanceDeg, projectPointToSegment, runsAlong } from "../planar";
+import {
+  boxDistanceSq,
+  distanceDeg,
+  keepsGround,
+  projectPointToSegment,
+  runsAlong,
+} from "../planar";
 import type { AffineMatrix, AlignmentResult, ManualTransform, ProvinceFeature } from "./types";
 
 const IDENTITY_MATRIX: AffineMatrix = {
@@ -414,7 +420,7 @@ function snapAndConformRing(
     }
   }
 
-  return result;
+  return keepsGround(ring, result) ? result : ring;
 }
 
 /**

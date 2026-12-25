@@ -27,6 +27,8 @@ jest.mock("~/lib/maps/geo-validation", () => ({
   checkNameUniqueness: jest.fn().mockResolvedValue(undefined),
 }));
 
+import type { Prisma } from "@prisma/client";
+import type { MultiPolygon } from "geojson";
 import { createCallerFactory } from "~/server/api/trpc";
 import { geoFeaturesCitiesRouter } from "~/server/api/routers/geo/features/cities";
 import { geoFeaturesSubdivisionsCrudRouter } from "~/server/api/routers/geo/features/subdivisions/crud";
@@ -38,7 +40,7 @@ const REALM = "r_eurth";
 /** Model fakes with only what these two procedures (and the change log's before/after snapshots) call. */
 function fakeDb() {
   const readNull = jest.fn(async () => null);
-  const logCreate = jest.fn(async (_args: { data: Record<string, unknown> }) => ({ id: "log1" }));
+  const logCreate = jest.fn(async (_args: Prisma.MapChangeLogCreateArgs) => ({ id: "log1" }));
   return {
     country: { findUnique: jest.fn(async () => ({ id: COUNTRY, realmId: REALM })) },
     city: {
@@ -60,14 +62,14 @@ function fakeDb() {
       update: jest.fn(async () => ({ id: "sub_venceia", name: "Venceia North" })),
       findUnique: jest.fn(async () => null),
       count: jest.fn(async () => 1),
-      updateMany: jest.fn(async (_args: unknown) => ({ count: 1 })),
+      updateMany: jest.fn(async (_args: Prisma.SubdivisionUpdateManyArgs) => ({ count: 1 })),
     },
-    $transaction: jest.fn(async (writes: Promise<unknown>[]) => Promise.all(writes)),
+    $transaction: jest.fn(async (writes: Promise<Prisma.BatchPayload>[]) => Promise.all(writes)),
     mapChangeLog: { create: logCreate },
   };
 }
 
-function adminCtx(db: unknown) {
+function adminCtx(db: ReturnType<typeof fakeDb>) {
   return createMockRouterContext({
     db,
     auth: { userId: "admin_1" },
@@ -142,12 +144,10 @@ describe("editor writes land in the realm change log", () => {
     });
 
     expect(db.subdivision.updateMany).toHaveBeenCalledTimes(1);
-    const { where, data } = db.subdivision.updateMany.mock.calls[0]![0] as {
-      where: object;
-      data: { geometry: { coordinates: number[][][][] } };
-    };
+    const { where, data } = db.subdivision.updateMany.mock.calls[0]![0];
     expect(where).toEqual({ id: "sub_east", countryId: COUNTRY });
-    const lngs = data.geometry.coordinates.map(([ring]) => ring!.map(([lng]) => lng!));
+    const { coordinates } = data.geometry as object as MultiPolygon;
+    const lngs = coordinates.map(([ring]) => ring!.map(([lng]) => lng!));
     expect(lngs.map((ring) => [Math.min(...ring), Math.max(...ring)]).sort()).toEqual([
       [-180, -178],
       [178, 180],

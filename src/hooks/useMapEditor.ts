@@ -74,15 +74,20 @@ function errMsg(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;
 }
 
-/** Awaits an editor write; a failure goes to `onError` (the message it shows, any refetch) instead of being thrown. */
+/**
+ * Awaits an editor write, true when it went through; a failure goes to `onError` (the message it shows, any refetch)
+ * instead of being thrown.
+ */
 async function attemptWrite(
   write: () => Promise<void>,
   onError: (e: unknown) => void
-): Promise<void> {
+): Promise<boolean> {
   try {
     await write();
+    return true;
   } catch (e) {
     onError(e);
+    return false;
   }
 }
 
@@ -324,15 +329,15 @@ export function useMapEditor(countryId: string | undefined, options?: UseMapEdit
   /**
    * Saves a reshaped region. `cascaded` carries neighbours whose shared vertices
    * moved with it (topology cascade); they are written in the same request and
-   * undone together.
+   * undone together. False when it was not saved: the reshape then stays open.
    */
   const updateSubdivisionGeometry = async (
     subdivisionId?: string,
     geom?: object,
     cascaded?: Array<{ id: string; geometry: object }>
-  ) => {
-    if (!countryId || !subdivisionId || !geom) return;
-    await attemptWrite(
+  ): Promise<boolean> => {
+    if (!countryId || !subdivisionId || !geom) return false;
+    return attemptWrite(
       () =>
         commitAction({
           featureType: "subdivision",

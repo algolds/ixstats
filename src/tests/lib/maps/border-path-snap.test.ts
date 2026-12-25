@@ -79,6 +79,25 @@ describe("snapping a region to the border it lies along", () => {
     expect(runsAlong([[2, 1], [6, -1]], [0, 0], [8, 0], 0.015)).toBe(false); // prettier-ignore
   });
 
+  /** A coast along the equator, with points close by so that the way along it is the shorter one round the nation. */
+  const coast = (...between: Position[]) =>
+    poly([0, 0], [2, 0], ...between, [12, 0], [12, 5], [12, 10], [12, 25], [9, 25], [6, 25], [3, 25], [0, 25], [0, 15], [0, 10], [0, 5]); // prettier-ignore
+  const spur = (tip: number) => coast([5, 0], [5, tip], [5.4, tip], [5.4, 0], [5.5, 0]);
+  const longSide = poly([1, 0], [11, 0], [11, 5], [1, 5]);
+  const strip = poly([1, 0], [2, 0], [5, 0], [5, 0.0117], [2, 0.0117], [1, 0.0117]);
+  it.each([
+    ["does not take in a peninsula beside a long edge", longSide, spur(-0.3)],
+    ["does not lose the ground at a bay a long edge crosses", longSide, spur(0.3)],
+    ["does not fold a strip narrower than the tolerance onto its coast", strip, coast()],
+  ])("%s", (_what, region, nationByTheSea) => {
+    const far = { id: "far", geometry: poly([5, 20], [6, 20], [6, 21]) };
+    const saved = snapToNeighborBorders(region, [far], nationByTheSea, 0.015);
+    const province = { included: true, geometry: region } as ProvinceFeature;
+    const [imported] = snapProvincesToBorderMultiRing([province], nationByTheSea, 0.015);
+    for (const after of [saved, imported!.geometry])
+      expect(areaRatio(after, region)).toBeCloseTo(1, 4);
+  });
+
   it("holds for an imported province too", () => {
     const province = { included: true, geometry: south } as ProvinceFeature;
     const [snapped] = snapProvincesToBorderMultiRing([province], nation, 0.02);

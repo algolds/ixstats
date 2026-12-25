@@ -6,7 +6,7 @@
  */
 
 import type { Position, Polygon, MultiPolygon } from "geojson";
-import { distanceDeg, projectPointToSegment, runsAlong } from "./planar";
+import { distanceDeg, keepsGround, projectPointToSegment, runsAlong } from "./planar";
 import { kmPerDegree, kmPerDegreeLng, unwrapRingLng } from "./planet";
 import { polygonPlanarArea } from "./ring-assembly";
 
@@ -734,7 +734,7 @@ export function snapToNeighborBorders(
     // Close the ring
     if (newRing.length >= 3) {
       newRing.push([...newRing[0]!]);
-      newRings.push(newRing);
+      newRings.push(keepsGround(ring, newRing) ? newRing : ring);
     }
   }
 

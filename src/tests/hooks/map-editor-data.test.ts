@@ -32,12 +32,19 @@ jest.mock("~/trpc/react", () => {
   const router = (name: string) =>
     new Proxy(
       {},
-      { get: (_t, proc: string) => ({ useMutation: () => mockMutationFor(`${name}.${proc}`) }) }
+      {
+        get: (_t, proc: string) => ({
+          useMutation: () => mockMutationFor(`${name}.${proc}`),
+          useQuery: () => ({ data: undefined, refetch: jest.fn() }),
+          invalidate: jest.fn(),
+        }),
+      }
     );
   const mutation = { useMutation: () => ({ mutate: jest.fn(), isPending: false }) };
   return {
     api: {
-      useUtils: () => ({}),
+      useUtils: () => ({ geoCore: router("geoCore"), transport: router("transport") }),
+      geoCore: router("geoCore"),
       geoFeatures: router("geoFeatures"),
       countryGeo: router("countryGeo"),
       transport: router("transport"),
@@ -53,7 +60,7 @@ jest.mock("~/hooks/useNotify", () => ({ notifyFromStore: jest.fn() }));
 
 import { useEditorFeatureProperties } from "~/components/maps/editor/hooks/state/useEditorFeatureProperties";
 import { useEditorActionWriter } from "~/hooks/map-editor/useEditorActionWriter";
-import { buildDuplicateInput } from "~/hooks/useMapEditor";
+import { buildDuplicateInput, useMapEditor } from "~/hooks/useMapEditor";
 
 const writer = () => renderHook(() => useEditorActionWriter({ countryId: "country-1" })).result;
 
@@ -106,6 +113,19 @@ it("creates and deletes a feature through the writer", async () => {
   await act(() => result.current.deleteFeatureById("poi", createdId!));
   expect(calls.map((c) => c.proc)).toEqual(["geoFeatures.createPOI", "geoFeatures.deletePOI"]);
   expect(calls[1]!.input).toEqual({ countryId: "country-1", poiId: "new-1" });
+});
+
+it("tells the reshape whether the region was saved, and shows why not", async () => {
+  const { result } = renderHook(() => useMapEditor("country-1"));
+  const shape = { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }; // prettier-ignore
+  const save = () => act(() => result.current.updateSubdivisionGeometry("sub-1", shape));
+  mockMutationFor("geoFeatures.updateSubdivision").mutateAsync.mockRejectedValueOnce(
+    new Error("The server is away")
+  );
+  expect(await save()).toBe(false);
+  expect(result.current.mutationError).toBe("The server is away");
+  expect(await save()).toBe(true);
+  expect(result.current.mutationError).toBeNull();
 });
 
 it("sends the neighbours a region reshape moved with it", async () => {

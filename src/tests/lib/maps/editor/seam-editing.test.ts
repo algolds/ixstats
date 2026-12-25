@@ -83,12 +83,31 @@ describe("filling a nation across 180°", () => {
     const regions = [{ geometry: box(170, 0, 179, 10) }];
     const { result } = renderHook(() =>
       useMapEditorBulkOps({
-        countryGeo: { geometry: NATION },
+        countryGeo: {
+          featureId: "n1",
+          displayName: "Nation",
+          geometry: { ...NATION },
+          centroid: null,
+          bbox: null,
+          areaSqKm: null,
+          country: null,
+        },
         features: { subdivisions: regions },
         allFeatures: [],
         selectedIds: new Set(),
+        selectedFeature: null,
         showGaps: true,
-      } as unknown as Parameters<typeof useMapEditorBulkOps>[0])
+        writer: {
+          deleteFeatureById: jest.fn(),
+          recreateFeature: jest.fn(),
+          applyAction: jest.fn(),
+        },
+        afterWrite: jest.fn(),
+        setMutationError: jest.fn(),
+        resetForm: jest.fn(),
+        clearMultiSelect: jest.fn(),
+        updatePointCoordinates: jest.fn(),
+      })
     );
     const gaps = result.current.gapFeatures!.features.map((f) => f.geometry as Polygon);
     expect(total(gaps)).toBeCloseTo(30, 6);
