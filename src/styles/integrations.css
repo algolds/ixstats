@@ -13,7 +13,8 @@
 /* ─── 1. MapLibre GL & IxMaps Canvas Overrides ─────────────────────────── */
 
 @layer base {
-  .maplibregl-popup-content {
+  /* Not the hover tooltip: a layered !important beats its unlayered rules below */
+  .maplibregl-popup:not(.ixmap-feature-tooltip) .maplibregl-popup-content {
     @apply rounded-none! bg-transparent! p-0! shadow-none!;
   }
   .maplibregl-popup-tip {
@@ -74,10 +75,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.ixmap-feature-tooltip .maplibregl-popup-tip {
-  border-top-color: var(--color-popover);
 }
 
 .ixmap-feature-tooltip .ixmap-tt-type {

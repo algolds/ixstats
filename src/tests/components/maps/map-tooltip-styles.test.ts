@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const css = readFileSync(path.join(process.cwd(), "src/styles/integrations.css"), "utf8");
-const rules = [...css.matchAll(/^([^{}\n]*\.ixmap-feature-tooltip[^{}]*)\{([^}]*)\}/gm)];
+const rules = [...css.matchAll(/^(\.ixmap-feature-tooltip[^{}]*)\{([^}]*)\}/gm)];
 const body = (selector: string) =>
   rules.find(([, found]) => found!.trim() === `.ixmap-feature-tooltip ${selector}`)?.[2] ?? "";
 
@@ -16,12 +16,19 @@ describe(".ixmap-feature-tooltip", () => {
     expect(content).toContain("background: var(--color-popover);");
     expect(content).toContain("color: var(--color-popover-foreground);");
     expect(content).toContain("var(--color-border)");
-    expect(body(".maplibregl-popup-tip")).toContain("border-top-color: var(--color-popover);");
     expect(body(".ixmap-tt-type")).toContain("color: var(--color-muted-foreground);");
   });
 
+  it("is left out of the popup reset, whose layered !important rules would strip its backing", () => {
+    const reset = css.slice(css.indexOf("@layer base {"), css.indexOf("/* MapLibre GL Controls"));
+    expect(reset).toContain(
+      ".maplibregl-popup:not(.ixmap-feature-tooltip) .maplibregl-popup-content {"
+    );
+    expect(reset).not.toMatch(/^\s*\.maplibregl-popup-content/m);
+  });
+
   it("uses no palette variable and needs no dark block of its own", () => {
-    expect(rules).toHaveLength(3);
+    expect(rules).toHaveLength(2);
     expect(rules.map(([rule]) => rule).join("")).not.toMatch(/--color-(gray|white)/);
   });
 });
