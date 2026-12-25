@@ -223,6 +223,15 @@ describe("getPointInfo monthly climate", () => {
     expect(withClimate.count).toBe(without.count);
   });
 
+  it("names a generated world's zone from its own code, which its colour need not tell", async () => {
+    const tundra = { ...rainforest, properties: { code: "Ft", name: "Tundra", fill: "#b2b2b2" } };
+    expect((await pin(ctx([tundra]))).climate).toEqual({
+      climateId: "Ft",
+      climateName: "Tundra (Ft)",
+      color: "#b2b2b2",
+    });
+  });
+
   it("moves the months to the elevation model's height at the point", async () => {
     await saveLand({ ...at, temps: flat(20), height: 0 });
     dem.mockResolvedValue({ metres: 2000, approximate: false, belowSea: false });

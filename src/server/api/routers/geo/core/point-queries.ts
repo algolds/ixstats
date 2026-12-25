@@ -5,6 +5,7 @@ import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { getZoneByColor, isLandBand } from "~/lib/maps/elevation-config";
 import { climateZoneLabel, climateZoneOf } from "~/lib/maps/climate-zones";
+import { climateMetadataType } from "~/lib/maps/geo-climate-codes";
 import {
   parseRealmMapSettings,
   type ClimateKey,
@@ -70,16 +71,22 @@ function elevationInfo(altitude: PointLayer | undefined) {
   };
 }
 
-/** Climate zone at the point: through the realm's climate key when it has one, else Ixnay's Trewartha colours. */
+/**
+ * Climate zone at the point: through the realm's climate key when it has one, else by a generated world's own code,
+ * else by Ixnay's Trewartha colours.
+ */
 function climateInfo(climate: PointLayer | undefined, key: ClimateKey | null) {
   if (!climate) return null;
   const props = climate.properties ?? {};
   const fill = (props.fill as string) ?? null;
   const zone = key ? climateZoneOf(key, props) : null;
   if (zone) return { climateId: zone.code, climateName: climateZoneLabel(zone), color: fill };
-  const derivedName = fill && !key ? CLIMATE_COLOR_MAP[fill.toLowerCase()] : null;
+  const code = !key && typeof props.code === "string" ? props.code : null;
+  const derivedName =
+    (code ? climateMetadataType(code) : null) ??
+    (fill && !key ? CLIMATE_COLOR_MAP[fill.toLowerCase()] : null);
   return {
-    climateId: (props.climateId as string) ?? null,
+    climateId: (props.climateId as string) ?? code,
     climateName: (props.climateName as string) ?? derivedName ?? null,
     color: fill,
   };
