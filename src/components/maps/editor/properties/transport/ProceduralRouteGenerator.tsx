@@ -114,7 +114,9 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
 
       <label className="border-separator hover:bg-fill-4 text-footnote rounded-control-sm flex cursor-pointer items-center gap-2 border p-2">
         <Checkbox checked={clearExisting} onCheckedChange={(c) => setClearExisting(c === true)} />
-        <span className="text-label">Clear existing generated routes before generation</span>
+        <span className="text-label">
+          Replace all of this nation&apos;s routes and hubs, hand-drawn ones too
+        </span>
       </label>
 
       {generateError && (

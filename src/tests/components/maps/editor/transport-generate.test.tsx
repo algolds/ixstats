@@ -56,3 +56,12 @@ it("says why nothing was generated, in place of the earlier success", () => {
   expect(screen.getByRole("alert").textContent).toBe(REFUSAL);
   expect(screen.queryByText("Routes generated successfully!")).toBeNull();
 });
+
+it("says that replacing the network removes hand-drawn routes and hubs as well", () => {
+  render(<TransportPropertyForm countryId="k1" onCancel={() => undefined} />);
+  openGenerate();
+  const box = screen.getByRole("checkbox", {
+    name: "Replace all of this nation's routes and hubs, hand-drawn ones too",
+  });
+  expect(box.getAttribute("aria-checked")).toBe("false");
+});
