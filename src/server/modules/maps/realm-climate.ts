@@ -6,7 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import type { Geometry } from "geojson";
+import type { Geometry, Position } from "geojson";
 import type { ClimateReading } from "~/lib/maps/climate-readout";
 import { DEM_LAYER_ID } from "~/lib/maps/dem";
 import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
@@ -27,6 +27,7 @@ import {
 import { findMisfits, type ClimateMisfit } from "~/lib/worldgen/climate-misfits";
 import type { ZoneRule } from "~/lib/worldgen/climate-rules";
 import {
+  filledPolygons,
   markPolygons,
   rasterizeLandMask,
   rasterizeValues,
@@ -73,11 +74,9 @@ async function realmLand(db: ClimateDb, realmId: string): Promise<LandMask | nul
   }
   const { background, political, altitudes } = loaded.layers;
   const drawn = [background, political, altitudes].flatMap((layer) => layer?.features ?? []);
-  const mask = rasterizeLandMask(
-    { background: { type: "FeatureCollection", features: drawn } },
-    LAND_MASK_WIDTH
-  );
-  markPolygons(mask, { type: "FeatureCollection", features: drawn });
+  const land = { type: "FeatureCollection" as const, features: drawn };
+  const mask = rasterizeLandMask({ background: land }, LAND_MASK_WIDTH);
+  markPolygons(mask, land);
   return mask.land.includes(1) ? mask : null;
 }
 
@@ -195,14 +194,10 @@ const isLand = (grid: ClimateGrid, pixel: number): boolean =>
   grid[valuesAt(pixel) + 24] !== CLIMATE_SEA;
 
 /**
- * The land pixels a country is read from: those whose centre lies in its shape, else the one at its centroid or the
- * nearest land within two of it; none without land there either.
+ * The land pixels a country is read from: those whose centre lies in its shape, else one: the nearest land within two
+ * pixels of its centroid, or, for a centroid at sea, of a point of its parts, the largest first. None without any.
  */
-function countryPixels(
-  grid: ClimateGrid,
-  geometry: Geometry,
-  [lng, lat]: [number, number]
-): number[] {
+function countryPixels(grid: ClimateGrid, geometry: Geometry, centroid: Position): number[] {
   const { width } = CLIMATE_GRID;
   const shape = { type: "Feature" as const, properties: {}, geometry };
   const inside = rasterizeValues({ type: "FeatureCollection", features: [shape] }, width, () => 1);
@@ -211,16 +206,21 @@ function countryPixels(
     if (value === 1 && isLand(grid, pixel)) own.push(pixel);
   });
   if (own.length > 0) return own;
-  const near = nearbyPixels(...climatePixelAt(lng, lat))
-    .map(([x, y]) => y * width + x)
-    .find((pixel) => isLand(grid, pixel));
-  return near === undefined ? [] : [near];
+  const parts = filledPolygons(geometry).sort((a, b) => b.area - a.area);
+  for (const [lng, lat] of [centroid, ...parts.map((part) => part.point)]) {
+    const near = nearbyPixels(...climatePixelAt(lng!, lat!))
+      .map(([x, y]) => y * width + x)
+      .find((pixel) => isLand(grid, pixel));
+    if (near !== undefined) return [near];
+  }
+  return [];
 }
 
 /**
  * A country's mean temperature and yearly rain from the realm's stored months, each land pixel bent to the zone drawn
  * there and weighted by its area (the cosine of its latitude). No height correction: a pixel's months are already at
- * its own height. Null without a climate run or land to read, and whenever a read fails.
+ * its own height. Null without a climate run or land to read; throws when a read fails, so that the caller does not
+ * keep an answer without a climate.
  */
 export async function countryClimate(
   db: Pick<PrismaClient, "realm" | "mapLayer">,
@@ -231,46 +231,41 @@ export async function countryClimate(
 ): Promise<{ meanTemperature: number; annualRain: number } | null> {
   const version = settings.climate?.version;
   if (!version) return null;
-  try {
-    const grid = await readClimateFile(realmId, version);
-    if (!grid) return null;
-    const pixels = countryPixels(grid, geometry, centroid);
-    if (pixels.length === 0) return null;
-    const zones = await realmDrawnZones(db, realmId);
-    const { width, height } = CLIMATE_GRID;
-    let weights = 0;
-    let temperature = 0;
-    let rain = 0;
-    for (const pixel of pixels) {
-      const lat = 90 - ((Math.floor(pixel / width) + 0.5) * 180) / height;
-      const from = valuesAt(pixel);
-      const fitted = fitMonths(
-        zones.rules[zones.grid[pixel]! - 1] ?? null,
-        Array.from(grid.subarray(from, from + 12), (tenths) => tenths / 10),
-        grid.subarray(from + 12, from + 24),
-        lat < 0
-      );
-      const weight = Math.cos((lat * Math.PI) / 180);
-      weights += weight;
-      temperature += (weight * sum(fitted.temps)) / 12;
-      rain += weight * sum(fitted.rains);
-    }
-    // + 0: a mean just below zero rounds to -0, which the card would print
-    return {
-      meanTemperature: Math.round(temperature / weights) + 0,
-      annualRain: toTens(rain / weights),
-    };
-  } catch (error) {
-    console.warn(`[realm-climate] no climate for a country of realm ${realmId}:`, error);
-    return null;
+  const grid = await readClimateFile(realmId, version);
+  if (!grid) throw new Error("The realm's climate file could not be read");
+  const pixels = countryPixels(grid, geometry, centroid);
+  if (pixels.length === 0) return null;
+  const zones = await realmDrawnZones(db, realmId);
+  const { width, height } = CLIMATE_GRID;
+  let weights = 0;
+  let temperature = 0;
+  let rain = 0;
+  for (const pixel of pixels) {
+    const lat = 90 - ((Math.floor(pixel / width) + 0.5) * 180) / height;
+    const from = valuesAt(pixel);
+    const fitted = fitMonths(
+      zones.rules[zones.grid[pixel]! - 1] ?? null,
+      Array.from(grid.subarray(from, from + 12), (tenths) => tenths / 10),
+      grid.subarray(from + 12, from + 24),
+      lat < 0
+    );
+    const weight = Math.cos((lat * Math.PI) / 180);
+    weights += weight;
+    temperature += (weight * sum(fitted.temps)) / 12;
+    rain += weight * sum(fitted.rains);
   }
+  // + 0: a mean just below zero rounds to -0, which the card would print
+  return {
+    meanTemperature: Math.round(temperature / weights) + 0,
+    annualRain: toTens(rain / weights),
+  };
 }
 
 /** The most places the editor's list shows. */
 const MISFIT_LIMIT = 50;
 const MISFIT_REALMS = 8;
 
-export interface ClimateMisfits {
+interface ClimateMisfits {
   /** Every place found, not only those listed */
   total: number;
   places: ClimateMisfit[];

@@ -3,7 +3,8 @@
  * point is inside one of its drawn shapes.
  *
  * Pure (no DOM, no node APIs) so the World tab's worker can rasterise the realm's layers itself.
- * Row 0 is 90°N, column 0 is 180°W; a pixel's value is that of its centre.
+ * Row 0 is 90°N, column 0 is 180°W; a pixel's value is that of its centre, except that `markPolygons` also marks as
+ * land a pixel that only holds part of a shape.
  */
 
 import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
@@ -52,15 +53,40 @@ function pixelAt({ width, height }: LandMask, lng: number, lat: number): number 
   return y * width + x;
 }
 
+/** Under this area (deg², about a square centimetre) a ring is a line or a point. */
+const NO_AREA = 1e-12;
+
+/** A ring's area in square degrees, narrowed by its latitude: enough to rank a shape's parts. */
+function ringArea({ xs, ys }: UnwrappedRing): number {
+  let twice = 0;
+  let latitudes = 0;
+  // Measured from the first point, so that a line's rounding errors stay far under NO_AREA
+  for (let i = 0; i < xs.length - 1; i++) {
+    twice += (xs[i]! - xs[0]!) * (ys[i + 1]! - ys[0]!) - (xs[i + 1]! - xs[0]!) * (ys[i]! - ys[0]!);
+    latitudes += ys[i]!;
+  }
+  return Math.abs((twice / 2) * Math.cos((latitudes / (xs.length - 1)) * (Math.PI / 180)));
+}
+
+/** One point of each polygon that has land: its outer ring is one the fill takes, with an area inside it. */
+export function filledPolygons(
+  geometry: Geometry | null | undefined
+): { point: Position; area: number }[] {
+  return polygonsOf(geometry).flatMap(([outer]) => {
+    const ring = outer && unwrap(outer);
+    const area = ring ? ringArea(ring) : 0;
+    return area > NO_AREA ? [{ point: outer![0]!, area }] : [];
+  });
+}
+
 /**
- * Marks as land the pixel under one point of each polygon's outer ring: a shape that covers no pixel centre would
- * otherwise be missing from the mask, however it is sampled.
+ * Marks as land the pixel under one point of each polygon: a shape that covers no pixel centre would otherwise be
+ * missing from the mask, however it is sampled.
  */
 export function markPolygons(mask: LandMask, { features }: LayerFeatures): void {
   for (const { geometry } of features) {
-    for (const [outer] of polygonsOf(geometry)) {
-      const point = outer?.find(isPosition);
-      if (point) mask.land[pixelAt(mask, point[0]!, point[1]!)] = 1;
+    for (const { point } of filledPolygons(geometry)) {
+      mask.land[pixelAt(mask, point[0]!, point[1]!)] = 1;
     }
   }
 }

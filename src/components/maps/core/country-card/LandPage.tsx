@@ -1,7 +1,9 @@
 "use client";
 
 import { api, type RouterOutputs } from "~/trpc/react";
+import { rainAmount } from "~/lib/maps/climate-readout";
 import { climateZoneLabel } from "~/lib/maps/climate-zones";
+import { CLIMATE_CODE_TO_NAME } from "~/lib/maps/geo-climate-codes";
 import { ELEVATION_ZONES } from "~/lib/maps/geo-analytics";
 import { knownPlace } from "~/lib/maps/known-place";
 import { CLIMATE_COLORS, CLIMATE_TYPES } from "~/lib/worldgen/climate-system";
@@ -64,8 +66,11 @@ function coastline({ coastlineKm, isIsland }: Profile["derived"]) {
   };
 }
 
-/** No climate zone in the nation means its climate data is missing. */
-const hasClimate = ({ climate }: Profile) => climate.zones.length > 0;
+const KNOWN_TYPES = new Set(Object.values(CLIMATE_CODE_TO_NAME));
+
+/** The risk rules read Trewartha types: a nation with no zone, or only a realm's own inventions, has none to read. */
+const hasClimate = ({ climate }: Profile) =>
+  climate.zones.some(({ type }) => KNOWN_TYPES.has(type));
 
 /** The year from the realm's climate map; a realm without one has no rows. */
 const yearRows = ({ meanTemperature, annualRain }: Profile["climate"]) =>
@@ -73,7 +78,7 @@ const yearRows = ({ meanTemperature, annualRain }: Profile["climate"]) =>
     ? []
     : [
         { label: "Mean temperature", value: `about ${whole(meanTemperature)} °C` },
-        { label: "Rain a year", value: `about ${whole(annualRain)} mm` },
+        { label: "Rain a year", value: rainAmount(annualRain) },
       ];
 
 /** The highest risks. Without climate data only the earthquake risk, which follows terrain, is known; it comes first. */

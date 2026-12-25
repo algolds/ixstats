@@ -22,17 +22,22 @@ const TITLES: Record<
  * Places where the drawn climate zone looks unlikely, to look at: the drawn map is law and nothing changes by itself.
  * Renders nothing when there are none. Only for a holder of the realm's `map_coastline` power.
  */
-export function ClimateCheck({
-  realm,
-  onFlyTo,
-}: {
+export function ClimateCheck(props: ClimateCheckProps) {
+  // A list of its own per realm, so that the places kept while one is asked again are never another realm's
+  return <RealmClimateCheck key={props.realm} {...props} />;
+}
+
+interface ClimateCheckProps {
   realm: string;
   onFlyTo: (lng: number, lat: number) => void;
-}) {
-  const { mapVersion } = useRealmMapVersion(realm);
+}
+
+function RealmClimateCheck({ realm, onFlyTo }: ClimateCheckProps) {
+  const { mapVersion, error } = useRealmMapVersion(realm);
   const { data } = api.geoEditor.climateCheck.useQuery(
     { realm, mapVersion: mapVersion?.version },
-    { placeholderData: keepPreviousData, retry: false }
+    // Asked once: when the version is known, or can't be had
+    { enabled: !!mapVersion || !!error, placeholderData: keepPreviousData, retry: false }
   );
   if (!data || data.total === 0) return null;
   const { total, places } = data;

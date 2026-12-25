@@ -42,7 +42,9 @@ import { atlasFakeDb } from "./atlas-fakes";
 // A run takes some seconds under Jest, past its default limit
 jest.setTimeout(60_000);
 
-const REALM = "r_climate";
+/** A realm of its own per test: the drawn zones are cached by realm. */
+let REALM = "";
+let realms = 0;
 const VERSION = "abcdef0123456789";
 const LENGTH = CLIMATE_GRID.width * CLIMATE_GRID.height * CLIMATE_GRID.values;
 
@@ -62,6 +64,7 @@ const box = (west: number, south: number, east: number, north: number) => ({
 let dir: string;
 const previous = process.env.MAP_RASTER_DIR;
 beforeEach(() => {
+  REALM = `r_climate_${++realms}`;
   dir = mkdtempSync(path.join(tmpdir(), "realm-climate-"));
   process.env.MAP_RASTER_DIR = dir;
 });
@@ -493,7 +496,9 @@ describe("a country's climate", () => {
     expect(await countryClimate(db, "c_tiny", settings, speck, [10.75, 10.25])).toEqual(
       answer(expected.temp, expected.rain)
     );
-    expect(await countryClimate(db, "c_tiny", settings, speck, [50, 50])).toBeNull();
+    // No land by its centroid, or anywhere in the country
+    const elsewhere = shape(box(50.05, 50.05, 50.1, 50.1));
+    expect(await countryClimate(db, "c_tiny", settings, elsewhere, [50, 50])).toBeNull();
   });
 
   it("averages only its own pixels across 180°", async () => {
@@ -513,22 +518,39 @@ describe("a country's climate", () => {
     expect(found).toEqual({ meanTemperature: 11, annualRain: 720 });
   });
 
-  it("is null without a climate run, without its file, and when the zones cannot be read", async () => {
+  it("tries each part of a scattered country when its centroid finds no land, the largest first", async () => {
+    await saveLand("c_apart", [
+      { lng: 20.25, lat: 0.25, temp: 10, rain: 50 },
+      { lng: 40.25, lat: 0.25, temp: 20, rain: 100 },
+    ]);
+    const db = zonesDb();
+    // Two parts that cover no pixel centre, the second the larger one, and a centroid at sea between them
+    const parts = (first: number, second: number) =>
+      shape({
+        type: "MultiPolygon",
+        coordinates: [
+          box(20.05, 0.05, 20.05 + first, 0.05 + first).coordinates,
+          box(40.05, 0.05, 40.05 + second, 0.05 + second).coordinates,
+        ],
+      });
+    const read = (geometry: never) => countryClimate(db, "c_apart", settings, geometry, [30, 0.25]);
+    expect(await read(parts(0.05, 0.1))).toEqual({ meanTemperature: 20, annualRain: 1200 });
+    expect(await read(parts(0.1, 0.05))).toEqual({ meanTemperature: 10, annualRain: 600 });
+  });
+
+  it("is null without a climate run, and fails when the file or the zones cannot be read", async () => {
     const speck = shape(box(10, 10, 10.5, 10.5));
     const read = (db: any, realmId: string, recorded: object = settings) =>
       countryClimate(db, realmId, recorded, speck, [10.25, 10.25]);
     expect(await read(zonesDb(), "c_none", {})).toBeNull();
-    expect(await read(zonesDb(), "c_none")).toBeNull();
+    await expect(read(zonesDb(), "c_none")).rejects.toThrow("climate file");
 
     await saveLand("c_failed", [{ lng: 10.25, lat: 10.25, temp: 20, rain: 100 }]);
     const db = zonesDb();
     db.mapLayer.findMany = async () => {
       throw new Error("database down");
     };
-    const warned = jest.spyOn(console, "warn").mockImplementation(() => undefined);
-    expect(await read(db, "c_failed")).toBeNull();
-    expect(warned).toHaveBeenCalled();
-    warned.mockRestore();
+    await expect(read(db, "c_failed")).rejects.toThrow("database down");
   });
 });
 

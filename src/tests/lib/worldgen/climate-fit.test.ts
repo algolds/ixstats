@@ -33,6 +33,7 @@ const inMonth = (year: number[], month: number, value: number) =>
   year.map((v, m) => (m === month ? value : v));
 const warmFor = (months: number, cold: number) => first(even(cold), months, 15);
 const JAN = 0;
+const JUN = 5;
 const JUL = 6;
 
 type Cutoff = [name: string, code: string, temps: number[], rains: number[]];
@@ -141,6 +142,19 @@ const KOPPEN_CUTOFFS: Cutoff[] = [
     "Cfb",
     even(15),
     inMonth(inMonth(halves(30, 100), JUL, 200), JAN, 20),
+  ],
+  // Under a tenth of the wettest summer month both times: only which half has the driest month differs
+  [
+    "winter driest month under the summer's",
+    "Cwb",
+    even(15),
+    inMonth(inMonth(halves(30, 100), JUL, 500), JUN, 31),
+  ],
+  [
+    "winter driest month over the summer's",
+    "Cfb",
+    even(15),
+    inMonth(inMonth(halves(30, 100), JUL, 500), JUN, 29),
   ],
   // No rain at all has no rainy season: the dry line is 140 mm above twice the mean
   ["rainless and cold", "BWk", halves(-20, 12), even(0)],

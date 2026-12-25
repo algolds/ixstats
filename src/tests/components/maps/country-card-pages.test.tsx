@@ -395,6 +395,34 @@ describe("Land", () => {
     expect(fact("Earthquake")).toHaveTextContent("Low");
   });
 
+  it("says Not set for those risks where the drawn zones are the realm's own inventions", () => {
+    mockAnswers.profile = {
+      ...PROFILE,
+      climate: {
+        ...PROFILE.climate,
+        zones: [{ type: "Glass Waste (Gw)", code: "Gw", name: "Glass Waste", percentArea: 100 }],
+      },
+      crisisRisk: { ...PROFILE.crisisRisk, hurricane: 0.7, famine: 0.7 },
+    };
+    open("land");
+
+    expect(fact("Earthquake")).toHaveTextContent("Low");
+    const risks = within(screen.getByRole("heading", { name: "Risks" }).closest("section")!);
+    expect(risks.getAllByRole("definition").map((dd) => dd.textContent)).toEqual([
+      "Low",
+      "Not set",
+      "Not set",
+    ]);
+  });
+
+  it("says under 10 mm, not about 0 mm, for the driest countries", () => {
+    mockAnswers.profile = { ...PROFILE, climate: { ...PROFILE.climate, annualRain: 0 } };
+    open("land");
+
+    expect(fact("Rain a year")).toHaveTextContent("under 10 mm");
+    expect(fact("Rain a year")).not.toHaveTextContent("about");
+  });
+
   it("shows its own error, and Economy still works", () => {
     mockAnswers.profile = { error: { message: "Country has no usable map outline." } };
     const { rerender } = open("land");

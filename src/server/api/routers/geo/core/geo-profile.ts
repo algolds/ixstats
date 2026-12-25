@@ -191,6 +191,8 @@ export const geoProfileProcedures = {
       const onPlanet = (km: number) => scaleDistanceToRadius(km, radiusKm);
       // Everything below is independent: climate and altitude layers of the country's own realm (its zones named
       // by its climate key), hydrography, neighbours and perimeter, the superlatives, and the year on its climate map
+      // A climate that can't be read leaves the rest of the profile, which is then not cached (`failedLoads`)
+      let climateFailed = false;
       const [climateFills, altitudeFills, hydro, measured, superlatives, applied, yearly] =
         await Promise.all([
           countryZoneFills(ctx.db, country, "climate", bbox),
@@ -209,7 +211,11 @@ export const geoProfileProcedures = {
             settings,
             country.geometry as object as Geometry,
             centroid
-          ),
+          ).catch((error: Error) => {
+            climateFailed = true;
+            console.warn(`[geo-profile] no climate for ${country.id}:`, error);
+            return null;
+          }),
         ]);
       const climateKey = settings.climateKey ?? null;
 
@@ -244,6 +250,7 @@ export const geoProfileProcedures = {
       const ewSpanKm = bbox ? ewDeg * kmPerDegreeLng(centroidLat, radiusKm) : 0;
 
       return {
+        ...(climateFailed && { failedLoads: ["climate"] }),
         countryId: country.id,
         countryName: country.name,
         area: {

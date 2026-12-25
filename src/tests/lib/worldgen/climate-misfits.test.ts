@@ -57,6 +57,17 @@ describe("finding the misfits", () => {
     ]);
   });
 
+  it("joins corner to corner, also across 180°, and never over a pole", () => {
+    const cold = (west: number, south: number): Square => [west, south, -20, 10, "Ar"];
+    expect(find([cold(0, 0), cold(1, 1), cold(2, 0)])).toHaveLength(1);
+    expect(find([cold(179, 0), cold(-180, 1)])).toHaveLength(1);
+    expect(find([cold(-180, 0), cold(179, 1)])).toHaveLength(1);
+    expect(find([cold(0, 0), cold(2, 1)])).toHaveLength(2);
+    // The two sides of a pole, and the two poles
+    expect(find([cold(0, 89), cold(-180, 89)])).toHaveLength(2);
+    expect(find([cold(0, 89), cold(0, -90)])).toHaveLength(2);
+  });
+
   it("puts the point on the group's own land, not in the gap its middle falls in", () => {
     // A U shape: its middle is the empty square at 1°E 1°N
     const arms: Square[] = [

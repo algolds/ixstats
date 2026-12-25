@@ -65,8 +65,9 @@ export interface SnapshotSlots {
 
 /** What a world import changes on the realm itself: its generation record, relief raster layer and climate. */
 export interface SnapshotRealm {
-  seed: number | null;
-  generationParams: Prisma.JsonValue;
+  /** Absent with `generationParams`: the import leaves the generation record alone. */
+  seed?: number | null;
+  generationParams?: Prisma.JsonValue;
   /** The realm's `relief` raster layer entry as it was; null when it had none. Absent: the import leaves it alone. */
   relief?: RealmRasterLayer | null;
   /** The recorded climate; null when it had none, absent in a snapshot taken before climates: both remove it. */
@@ -264,13 +265,15 @@ async function restoreRealmState(
         }),
         climate,
       }),
-    {
-      seed: state.seed,
-      generationParams:
-        state.generationParams === null
-          ? Prisma.DbNull
-          : (state.generationParams as Prisma.InputJsonValue),
-    }
+    state.generationParams === undefined
+      ? undefined
+      : {
+          seed: state.seed,
+          generationParams:
+            state.generationParams === null
+              ? Prisma.DbNull
+              : (state.generationParams as Prisma.InputJsonValue),
+        }
   );
 }
 

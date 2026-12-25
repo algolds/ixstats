@@ -454,8 +454,11 @@ describe("the climate when a world is rolled back or its relief rebuilt", () => 
       { requestedBy: "admin_1", options: { layers: ["climate"] } },
       { source: "realm-map" }
     );
+    // A layer choice wrote no generation record, so the rollback has none to put back
+    db.realm.rows[0].seed = 99;
     await rollbackMapImport(db, admin, id);
     expect(climateAfter(db)).toEqual(PREVIOUS);
+    expect(db.realm.rows[0].seed).toBe(99);
     // Its tiles are not on disk, so a restore that looked at it would have removed it
     expect(parseRealmMapSettings(db.realm.rows[0].settings).rasterLayers).toEqual([entry]);
   });

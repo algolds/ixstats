@@ -38,9 +38,12 @@ export function temperatureSentence({ temps, meanTemperature }: ClimateReading):
   return `about ${meanTemperature} °C, from ${coldest} °C in ${month(coldest)} to ${warmest} °C in ${month(warmest)}`;
 }
 
+/** A year's rain (mm, rounded to 10) as the map and the country card word it. */
+export const rainAmount = (annualRain: number): string =>
+  annualRain < 10 ? "under 10 mm" : `about ${annualRain.toLocaleString("en-US")} mm`;
+
 export function rainSentence({ rains, annualRain }: ClimateReading): string {
-  if (annualRain < 10) return "under 10 mm a year";
-  const year = `about ${annualRain.toLocaleString("en-US")} mm a year`;
+  const year = `${rainAmount(annualRain)} a year`;
   if (annualRain < DRY_YEAR) return year;
   const wettest = Math.max(...rains);
   if (wettest - Math.min(...rains) <= EVEN_RANGE) return `${year}, spread evenly`;

@@ -2,10 +2,16 @@
  * @jest-environment node
  *
  * Whether a point is inside a drawn GeoJSON shape, on the globe: edges take the short way round, so shapes across
- * 180° and rings round a pole contain what they are drawn around.
+ * 180° and rings round a pole contain what they are drawn around. And which pixel marking a shape too small for any
+ * pixel centre makes land.
  */
 import type { Geometry, Position } from "geojson";
-import { geometryContains } from "~/lib/worldgen/land-mask";
+import {
+  geometryContains,
+  markPolygons,
+  rasterizeLandMask,
+  type LandMask,
+} from "~/lib/worldgen/land-mask";
 
 const box = (west: number, south: number, east: number, north: number): Position[] => [
   [west, south],
@@ -131,5 +137,61 @@ describe("geometryContains", () => {
     for (const shape of shapes) expect(geometryContains(shape, 5, 5)).toBe(false);
     expect(geometryContains(null, 5, 5)).toBe(false);
     expect(geometryContains(polygon(box(0, 0, 10, 10), broken), 5, 5)).toBe(true);
+  });
+});
+
+describe("markPolygons", () => {
+  /** The pixels marked for these shapes on a 36 × 18 mask (10° pixels). */
+  function marked(...geometries: Geometry[]): number[] {
+    const mask: LandMask = rasterizeLandMask({}, 36);
+    markPolygons(mask, {
+      type: "FeatureCollection",
+      features: geometries.map((geometry) => ({ type: "Feature", properties: {}, geometry })),
+    });
+    return Array.from(mask.land.keys()).filter((pixel) => mask.land[pixel] === 1);
+  }
+  const pixel = (column: number, row: number) => row * 36 + column;
+
+  it("marks an island of any size", () => {
+    expect(marked(polygon(box(1, 1, 1.00001, 1.00001)))).toEqual([pixel(18, 8)]);
+  });
+
+  it("marks the last column for a shape at 180, and the first for one at -180", () => {
+    expect(marked(polygon(box(180, 1, 179.99, 1.01)))).toEqual([pixel(35, 8)]);
+    expect(marked(polygon(box(-180, 1, -179.99, 1.01)))).toEqual([pixel(0, 8)]);
+  });
+
+  it("marks nothing for a line, a point, or a ring the fill would not take", () => {
+    const line: Position[] = [
+      [1.1, 1.1],
+      [2.3, 2.3],
+      [3.5, 3.5],
+      [1.1, 1.1],
+    ];
+    const broken: Position[] = [
+      [0, 0],
+      [10, NaN],
+      [10, 10],
+      [0, 0],
+    ];
+    const shapes: Geometry[] = [
+      polygon(line),
+      polygon([
+        [5, 5],
+        [6, 5],
+        [5, 5],
+      ]),
+      polygon([
+        [5, 5],
+        [5, 5],
+        [5, 5],
+      ]),
+      polygon([
+        [5, 5],
+        [6, 6],
+      ]),
+      polygon(broken),
+    ];
+    expect(marked(...shapes)).toEqual([]);
   });
 });

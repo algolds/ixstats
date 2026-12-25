@@ -56,14 +56,13 @@ function misfitAt(grid: ClimateGrid, zones: DrawnZones, cell: number): Misfit | 
   return { code: rule.code, reason: misfitReason(rule, temps, rains, southern, fitted) };
 }
 
-/** The cells sharing an edge with one: east and west wrap at 180°, and there is no row past a pole. */
+/** The cells sharing an edge or a corner with one: east and west wrap at 180°, and there is no row past a pole. */
 function neighboursOf(cell: number): number[] {
   const x = cell % WIDTH;
-  const row = cell - x;
-  const beside = [row + ((x + 1) % WIDTH), row + ((x + WIDTH - 1) % WIDTH)];
-  if (row > 0) beside.push(cell - WIDTH);
-  if (row < (HEIGHT - 1) * WIDTH) beside.push(cell + WIDTH);
-  return beside;
+  const rows = [cell - x - WIDTH, cell - x, cell - x + WIDTH];
+  return rows
+    .filter((row) => row >= 0 && row < WIDTH * HEIGHT)
+    .flatMap((row) => [-1, 0, 1].map((dx) => row + ((x + dx + WIDTH) % WIDTH)));
 }
 
 /** The cells joined to `first` with the same zone and reason, taken out of `misfits`. */

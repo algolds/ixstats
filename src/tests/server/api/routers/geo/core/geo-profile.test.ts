@@ -188,6 +188,22 @@ describe("getCountryGeoProfile", () => {
     ]);
   });
 
+  it("still loads when the climate can't be read, and does not cache that answer", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const db = fakeDb(country(EURTH, [0, 49, 1, 51]));
+    climate.mockRejectedValueOnce(new Error("database down"));
+    climate.mockResolvedValue({ meanTemperature: 14, annualRain: 1100 });
+
+    const failed = await profileOf(db);
+    expect(failed.climate).toMatchObject({ meanTemperature: null, annualRain: null });
+    expect(failed.climate.zones.length).toBeGreaterThan(0);
+    const next = await profileOf(db);
+    expect(next.climate).toMatchObject({ meanTemperature: 14, annualRain: 1100 });
+    // That one is cached
+    await profileOf(db);
+    expect(climate).toHaveBeenCalledTimes(2);
+  });
+
   it("reads only the realm's own layers and neighbours, and names its zones through the realm's Köppen key", async () => {
     const db = fakeDb(country(EURTH, [0, 49, 1, 51]));
     const profile = await profileOf(db);

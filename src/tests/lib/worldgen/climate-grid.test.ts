@@ -5,7 +5,6 @@
  * on both sides of 180° and land at both poles.
  */
 import { buildClimateGrid, CLIMATE_GRID, type DrawnZones } from "~/lib/worldgen/climate-grid";
-import { fitMonths } from "~/lib/worldgen/climate-fit";
 import { classifyMonths, TREWARTHA_CODES, type ZoneRule } from "~/lib/worldgen/climate-rules";
 import type { HeightGrid } from "~/lib/worldgen/relief";
 
@@ -149,31 +148,39 @@ describe("a realm's climate grid", () => {
     expect(readPixel(flat.grid, at(100.25, 20.25)).height).toBe(SEA);
   });
 
-  it("keeps the drawn map law: every coded pixel's stored year fits into its zone", () => {
-    const rules: (ZoneRule | null)[] = [
-      ...TREWARTHA_CODES.map((code): ZoneRule => ({ system: "trewartha", code })),
-      null,
-    ];
-    let seed = 7;
-    // Every 24th column only: fitting a random zone takes the longest search, and the run tries 20 settings
-    const zones = new Uint8Array(width * height).map((_, pixel) => {
-      seed = (seed * 48271) % 2147483647;
-      return pixel % 24 === 0 ? seed % (rules.length + 1) : 0;
+  it("keeps the drawn map law: a coded pixel's stored year is already its zone's", () => {
+    const rules: ZoneRule[] = TREWARTHA_CODES.map((code) => ({ system: "trewartha", code }));
+    // Zones drawn from a world 3 °C warmer on one corner of the continent only, and from a colder one over the sea,
+    // which no land reads: the warmth comes out right only if each place reads its own pixel's zone
+    const zones = new Uint8Array(width * height);
+    const corner = (lng: number, lat: number) => inBox(lng, lat, 10, 50, 10, 60);
+    eachPixel((pixel, lng, lat) => {
+      const sea = !land(lng, lat);
+      if (!sea && !corner(lng, lat)) return;
+      const source = sea ? at(lng > 0 ? 30.25 : -30.25, Math.abs(lat) % 45) : pixel;
+      const shift = sea ? -3 : 3;
+      const { temps, rains } = readPixel(plain.grid, source);
+      const code = classifyMonths(
+        "trewartha",
+        temps.map((t) => t + shift),
+        rains.map((r) => r * Math.exp(0.017 * shift)),
+        lat < 0
+      );
+      zones[pixel] = 1 + rules.findIndex((rule) => rule.code === code);
     });
-    const { grid } = build({ grid: zones, rules });
+    const { grid, settings } = build({ grid: zones, rules });
+    expect(settings.temperatureOffset).toBe(3);
+
     let coded = 0;
-    const wrong: number[] = [];
+    let kept = 0;
     eachPixel((pixel, lng, lat) => {
       const rule = rules[zones[pixel]! - 1];
       if (!rule || !land(lng, lat)) return;
       const { temps, rains } = readPixel(grid, pixel);
-      const fitted = fitMonths(rule, temps, rains, lat < 0);
       coded++;
-      if (classifyMonths(rule.system, fitted.temps, fitted.rains, lat < 0) !== rule.code) {
-        wrong.push(pixel);
-      }
+      if (classifyMonths(rule.system, temps, rains, lat < 0) === rule.code) kept++;
     });
-    expect(coded).toBeGreaterThan(1_500);
-    expect(wrong).toEqual([]);
+    expect(coded).toBeGreaterThan(5_000);
+    expect(kept / coded).toBeGreaterThan(0.95);
   });
 });

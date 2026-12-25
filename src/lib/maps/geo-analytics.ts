@@ -75,88 +75,20 @@ interface CrisisRiskFactors {
   famine: number;
 }
 
-/** Climate metadata: agriculture factors per Trewartha zone */
-const CLIMATE_METADATA: Record<
-  string,
-  {
-    growingSeasonDays: number;
-    agricultureFactor: number;
-    description: string;
-    vegetation: string;
-  }
-> = {
-  "Tropical Wet (Ar)": {
-    growingSeasonDays: 365,
-    agricultureFactor: 0.7,
-    description: "Hot and humid year-round with heavy rainfall",
-    vegetation: "Tropical rainforest, dense canopy",
-  },
-  "Tropical Wet-And-Dry (Aw)": {
-    growingSeasonDays: 270,
-    agricultureFactor: 0.8,
-    description: "Tropical with distinct wet and dry seasons",
-    vegetation: "Savanna, tropical grassland, open woodland",
-  },
-  "Desert or Arid (Bw)": {
-    growingSeasonDays: 60,
-    agricultureFactor: 0.05,
-    description: "Extremely dry with intense solar radiation",
-    vegetation: "Sparse xerophytes, barren sand/rock",
-  },
-  "Steppe or Semiarid (Bs)": {
-    growingSeasonDays: 150,
-    agricultureFactor: 0.3,
-    description: "Low rainfall with hot daytime temperatures",
-    vegetation: "Short grass steppe, scrubland",
-  },
-  "Subtropical Dry Summer (Cs)": {
-    growingSeasonDays: 245,
-    agricultureFactor: 0.75,
-    description: "Warm with dry summers and mild wet winters",
-    vegetation: "Mediterranean scrub, evergreen woodland",
-  },
-  "Subtropical Humid (Cf)": {
-    growingSeasonDays: 300,
-    agricultureFactor: 0.9,
-    description: "Warm with year-round moisture",
-    vegetation: "Broadleaf evergreen forest, mixed woodland",
-  },
-  "Temperate Oceanic (Do)": {
-    growingSeasonDays: 250,
-    agricultureFactor: 0.85,
-    description: "Maritime influence with mild, wet conditions",
-    vegetation: "Deciduous forest, lush grassland",
-  },
-  "Temperate Continental (Dc)": {
-    growingSeasonDays: 180,
-    agricultureFactor: 0.8,
-    description: "Cold winters, warm summers, moderate precipitation",
-    vegetation: "Mixed deciduous-coniferous forest",
-  },
-  "Boreal (E)": {
-    growingSeasonDays: 100,
-    agricultureFactor: 0.15,
-    description: "Long cold winters with brief cool summers",
-    vegetation: "Taiga, coniferous forest",
-  },
-  "Tundra (Ft)": {
-    growingSeasonDays: 45,
-    agricultureFactor: 0.02,
-    description: "Very cold with minimal vegetation and permafrost",
-    vegetation: "Mosses, lichens, dwarf shrubs",
-  },
-  "Ice Cap (Fi)": {
-    growingSeasonDays: 0,
-    agricultureFactor: 0.0,
-    description: "Permanently frozen, virtually no precipitation",
-    vegetation: "None (permanent ice)",
-  },
-  "Highland (H)": {
-    growingSeasonDays: 130,
-    agricultureFactor: 0.2,
-    description: "High altitude with cold temps and orographic precipitation",
-    vegetation: "Alpine meadow, montane forest",
-  },
+/** The share of a Trewartha zone that can be farmed. */
+const AGRICULTURE_FACTORS: Record<string, number> = {
+  "Tropical Wet (Ar)": 0.7,
+  "Tropical Wet-And-Dry (Aw)": 0.8,
+  "Desert or Arid (Bw)": 0.05,
+  "Steppe or Semiarid (Bs)": 0.3,
+  "Subtropical Dry Summer (Cs)": 0.75,
+  "Subtropical Humid (Cf)": 0.9,
+  "Temperate Oceanic (Do)": 0.85,
+  "Temperate Continental (Dc)": 0.8,
+  "Boreal (E)": 0.15,
+  "Tundra (Ft)": 0.02,
+  "Ice Cap (Fi)": 0,
+  "Highland (H)": 0.2,
 };
 
 /** Elevation zone definitions */
@@ -518,22 +450,15 @@ export function computeCrisisRiskFactors(profile: GeoProfile): CrisisRiskFactors
  * Accepts both full names ("Tropical Wet (Ar)") and short codes ("Ar").
  */
 export function getAgricultureFactor(climateType: string): number {
-  // Direct match
-  const meta = CLIMATE_METADATA[climateType];
-  if (meta) return meta.agricultureFactor;
-
-  // Try short code lookup
-  const fullName = CLIMATE_CODE_TO_NAME[climateType];
-  if (fullName) {
-    const m = CLIMATE_METADATA[fullName];
-    if (m) return m.agricultureFactor;
-  }
+  // The full name, or the name a short code stands for
+  const factor =
+    AGRICULTURE_FACTORS[climateType] ??
+    AGRICULTURE_FACTORS[CLIMATE_CODE_TO_NAME[climateType] ?? ""];
+  if (factor !== undefined) return factor;
 
   // Try partial match (e.g. "Tropical Wet" without code)
-  for (const [key, val] of Object.entries(CLIMATE_METADATA)) {
-    if (key.includes(climateType) || climateType.includes(key)) {
-      return val.agricultureFactor;
-    }
+  for (const [key, value] of Object.entries(AGRICULTURE_FACTORS)) {
+    if (key.includes(climateType) || climateType.includes(key)) return value;
   }
 
   return 0.5; // Default middle value

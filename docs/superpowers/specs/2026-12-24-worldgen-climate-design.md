@@ -199,7 +199,7 @@ Wetter than drawn    Bw desert      210,000 km²   Show
 Colder than drawn    Cf humid        95,000 km²   Show
 ```
 
-- It lists places with a stretch above 0.8 **[call]**. Neighbouring cells with the same zone and reason are one entry,
+- It lists places with a stretch above 0.8 **[call]**. Cells with the same zone and reason that share an edge or a corner are one entry,
   largest first, at most 50.
 - Each entry says why, judged by the smallest blends, never by the rain the floor added. Rain is at fault when it had
   to bend and also bent at least as much as temperature, or the model's yearly rain is under half or over twice the

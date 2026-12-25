@@ -18,12 +18,13 @@
  *   6. after the commit, the relief tiles are built from the bundle's cells; if that fails the world stays and the
  *      result says the relief step failed (`rebuildRealmRelief` runs it again);
  *   7. then the realm's climate (realm-climate.ts), when the elevation or the climate layer was written; a failure
- *      leaves the world, the relief and the previous climate, and the result says so.
+ *      leaves the world, the relief and the previous climate, and the result says so. After a failed relief step the
+ *      heights are the old ones, so no climate is built from them and it too is reported failed.
  *
  * A site admin's layer choice (`options.layers`, a world fitted to the realm's map, Ixnay allowed) writes exactly the
  * ticked physical layers in replace mode and nothing else: no slot is created or retired, no claim lock applies (no
  * nation is touched), and the realm's seed and generation record stay as they are. Rolling it back restores those
- * layers from the normal snapshot.
+ * layers from the normal snapshot, and the climate (and the relief) it rebuilt.
  *
  * The "realm map" source keeps what the realm drew: no political layer and no land layer is written, each political
  * feature with no country gets one (claimable), and only the other layers the realm has none of are generated. The
@@ -421,11 +422,16 @@ export async function applyWorld(
     scopes.push({ layerType: "political", keys, wholeLayer: false, countryIds: [] });
   }
   const snapshot = await captureMapSnapshot(db, realm.id, scopes);
-  // A layer choice that leaves the elevation alone never touches the relief: a rollback must not put its entry back
-  // (or remove it, when the version it recorded has been pruned from disk since)
+  // The realm's own record, relief and climate, for what this apply changes of them. A layer choice writes no
+  // generation record, and one that leaves the elevation alone never touches the relief: a rollback must not put its
+  // entry back (or remove it, when the version it recorded has been pruned from disk since)
   if (!chosen || chosen.includes("altitudes") || chosen.includes("climate")) {
     snapshot.realm = await captureRealmState(db, realm.id);
-    if (chosen && !chosen.includes("altitudes")) delete snapshot.realm.relief;
+    if (chosen) {
+      delete snapshot.realm.seed;
+      delete snapshot.realm.generationParams;
+      if (!chosen.includes("altitudes")) delete snapshot.realm.relief;
+    }
   }
 
   progress.write(30, chosen ? "Keeping the nations" : "Creating nations");
@@ -464,13 +470,15 @@ export async function applyWorld(
       )
     : KEPT_RELIEF;
   const climate: WorldApplyResult["climate"] =
-    prepared.layers.altitudes || prepared.layers.climate
-      ? await withHeartbeat(
-          progress,
-          { percent: 95, stage: "Working out the climate", everyMs },
-          () => buildClimate(db, realm.id, deps.runClimate ?? defaultClimate)
-        )
-      : { status: "skipped", error: null };
+    relief.status === "failed"
+      ? { status: "failed", error: relief.error }
+      : prepared.layers.altitudes || prepared.layers.climate
+        ? await withHeartbeat(
+            progress,
+            { percent: 95, stage: "Working out the climate", everyMs },
+            () => buildClimate(db, realm.id, deps.runClimate ?? defaultClimate)
+          )
+        : { status: "skipped", error: null };
   const { written, opened } = outcome;
   const record = written.mapImportId
     ? await db.mapImport.findUnique({
