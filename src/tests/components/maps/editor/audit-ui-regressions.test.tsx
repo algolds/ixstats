@@ -447,15 +447,19 @@ describe("the country colours while the World Editor shows climate zones", () =>
     expect(fill()).toEqual(faded);
   });
 
-  it("fades them under a continent filter too, and gives the filter its colours back", () => {
-    const filtered = { editor: true, continent: "Aurelia" };
-    const { fill, show } = mountMap({ on: ["political"], ...filtered });
-    const byContinent = fill();
-    expect(byContinent).not.toEqual(full);
-    show({ on: ["political", "climate"], ...filtered });
-    expect(fill()).toEqual(faded);
-    show({ on: ["political"], ...filtered });
-    expect(fill()).toEqual(byContinent);
+  it("follows a base map changed while the editor is open, with climate on and off", () => {
+    for (const [on, resting] of [
+      [["political"], full],
+      [["political", "climate"], faded],
+    ] as const) {
+      const { fill, show } = mountMap({ on: [...on], editor: true });
+      for (const look of ["art", "terrain"] as const) {
+        show({ on: [...on], editor: true, look });
+        expect(fill()).toEqual(faded);
+        show({ on: [...on], editor: true, look: "standard" });
+        expect(fill()).toEqual(resting);
+      }
+    }
   });
 
   it("never fades the main map for climate zones", () => {
@@ -465,10 +469,10 @@ describe("the country colours while the World Editor shows climate zones", () =>
   });
 
   it("leaves the Terrain base map, which shows no zones, as it is", () => {
-    const filtered = { editor: true, look: "terrain" as const, continent: "Aurelia" };
-    const { fill, show } = mountMap({ on: ["political"], ...filtered });
+    const terrain = { editor: true, look: "terrain" as const };
+    const { fill, show } = mountMap({ on: ["political"], ...terrain });
     const before = fill();
-    show({ on: ["political", "climate"], ...filtered });
+    show({ on: ["political", "climate"], ...terrain });
     expect(fill()).toEqual(before);
   });
 

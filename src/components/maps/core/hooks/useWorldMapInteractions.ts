@@ -119,7 +119,8 @@ function coalesceToFrame<T>(handler: (arg: T) => void) {
 
 /**
  * Dim countries outside the active continent/region filter (or restore the active look's resting opacity). While the
- * World Editor shows climate zones (`zonesShown`) the fill clears, filter or not, so the zones under it can be read.
+ * World Editor shows climate zones (`zonesShown`) the fill clears, so the zones under it can be read; the editor
+ * takes no filter.
  */
 export function applyGeographyFilter(
   map: MapLibreMap,
@@ -133,9 +134,7 @@ export function applyGeographyFilter(
   map.setPaintProperty(
     "fill-political",
     "fill-opacity",
-    matches && !zonesShown
-      ? ["case", matches, 0.6, 0.08]
-      : politicalFillOpacity(zonesShown || look !== "standard")
+    matches ? ["case", matches, 0.6, 0.08] : politicalFillOpacity(zonesShown || look !== "standard")
   );
   if (map.getLayer("country-name-labels")) {
     map.setPaintProperty(

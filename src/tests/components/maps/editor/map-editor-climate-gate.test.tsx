@@ -2,12 +2,19 @@
  * @jest-environment jsdom
  *
  * The world editor names a realm for its climate check only with that realm's `map_coastline` power, and only in
- * world mode: without a realm the outline neither lists nor asks for anything (climate-check.test.tsx).
+ * world mode: without a realm the outline neither lists nor asks for anything (climate-check.test.tsx). And on a phone
+ * the outline sheet gives way to the map whenever one of its rows flies there.
  */
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 
 const display = jest.fn();
 const outline = jest.fn();
+const shell = jest.fn();
+const mockState = {
+  handleSelectFeature: jest.fn(),
+  zoomToFeature: jest.fn(),
+  handleMapSelect: jest.fn(),
+};
 function mockNothing() {
   return null;
 }
@@ -17,9 +24,16 @@ jest.mock("~/components/maps/core/hooks/useRealmMapDisplay", () => ({
 }));
 jest.mock("~/components/maps/editor/hooks/useMapEditorOverlayState", () => ({
   useMapEditorOverlayState: () => ({
-    editor: { allFeatures: [], mode: "view", lastSavedAt: null, selectedFeature: null },
+    ...mockState,
+    editor: {
+      allFeatures: [],
+      mode: "view",
+      lastSavedAt: null,
+      selectedFeature: null,
+      refetchFeatures: jest.fn(),
+    },
     borderState: { lastSaved: null },
-    borderActions: {},
+    borderActions: { clearLastSaved: jest.fn() },
     activeEditorMode: "view",
     mapSelectedCountry: null,
     activeCountryId: null,
@@ -30,12 +44,15 @@ jest.mock("~/components/maps/editor/hooks/useMapEditorOverlayState", () => ({
 }));
 jest.mock("~/components/maps/editor/outline/OutlinePanel", () => ({
   OutlinePanel: (props: { climateRealm: string | null }) => {
-    outline(props.climateRealm);
+    outline(props.climateRealm, props);
     return null;
   },
 }));
 jest.mock("~/components/maps/editor/shell/EditorShell", () => ({
-  EditorShell: ({ outline: panel }: { outline: React.ReactNode }) => panel,
+  EditorShell: (props: { outline: React.ReactNode }) => {
+    shell(props);
+    return props.outline;
+  },
 }));
 jest.mock("~/components/maps/editor/components/EditorCanvas", () => ({
   EditorCanvas: mockNothing,
@@ -90,6 +107,7 @@ jest.mock("~/components/maps/editor/collab/EditorCollabHost", () => ({
 jest.mock("~/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
 
 import MapEditorOverlay from "~/components/maps/editor/MapEditorOverlay";
+import type { OutlinePanelProps } from "~/components/maps/editor/outline/OutlinePanel";
 
 const realm = (mapPowers: object) => ({ realmSlug: "eurth", canEdit: true, mapPowers });
 const climateRealm = (isWorldMode: boolean) => {
@@ -111,4 +129,46 @@ it("names none with other map powers, none at all, or outside world mode", () =>
   expect(climateRealm(true)).toBeNull();
   display.mockReturnValue(realm({ map_coastline: true }));
   expect(climateRealm(false)).toBeNull();
+});
+
+describe("the phone's outline sheet", () => {
+  const NATION = { featureId: "n1", centroidLng: 1, centroidLat: 2 };
+  const panel = () => outline.mock.lastCall![1] as OutlinePanelProps;
+  const sheet = () =>
+    shell.mock.lastCall![0] as {
+      phonePanel: "outline" | "details" | null;
+      onPhonePanelChange: (next: "outline" | "details" | null) => void;
+      outlineCollapsed: boolean;
+    };
+  const mount = () => {
+    display.mockReturnValue(realm({}));
+    render(<MapEditorOverlay countryId="" isWorldMode onExit={jest.fn()} />);
+    act(() => sheet().onPhonePanelChange("outline"));
+  };
+
+  it.each([
+    ["a place in the climate check, a note or a label", () => panel().onFlyTo(1, 2)],
+    ["a nation", () => panel().onSelectNation(NATION as never)],
+    [
+      "a feature of the open nation",
+      () => panel().state.handleSelectFeature({ id: "f1" } as never),
+    ],
+    ["a gap", () => panel().state.zoomToFeature({ id: "gap" } as never)],
+    ["a reverted change", () => panel().onReverted!([0, 0, 1, 1])],
+  ])("closes when %s flies the map, and leaves the desktop column alone", async (_row, choose) => {
+    mount();
+    expect(sheet().phonePanel).toBe("outline");
+    await act(async () => void choose());
+    expect(sheet().phonePanel).toBeNull();
+    expect(sheet().outlineCollapsed).toBe(false);
+  });
+
+  it("stays for what does not fly: leaving a feature, and the Details sheet", () => {
+    mount();
+    act(() => panel().state.handleSelectFeature(null));
+    expect(sheet().phonePanel).toBe("outline");
+    act(() => sheet().onPhonePanelChange("details"));
+    act(() => panel().onFlyTo(1, 2));
+    expect(sheet().phonePanel).toBe("details");
+  });
 });
