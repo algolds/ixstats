@@ -86,8 +86,8 @@ function climateInfo(climate: PointLayer | undefined, key: ClimateKey | null) {
 }
 
 /**
- * The point's months, bent to the zone found there; null at sea, and whenever the climate part fails, so that it
- * never costs the pin. Climate and political shapes run out over the sea, so with an elevation model only an
+ * The point's months, bent to the zone found there; null at sea, and whenever the climate part fails, which is said
+ * beside it and never costs the pin. Climate and political shapes run out over the sea, so with an elevation model only an
  * altitude shape makes a spot below sea level land (a depression); without one, the sea is where nothing is drawn.
  */
 async function monthlyClimateAt(
@@ -101,12 +101,15 @@ async function monthlyClimateAt(
   const atSea = height
     ? height.belowSea && !layers.some((layer) => layer.layerType === "altitudes")
     : layers.length === 0;
-  if (atSea) return null;
+  if (atSea) return { monthlyClimate: null, monthlyClimateFailed: false };
   try {
     const rule = climate ? zoneRuleOf(settings.climateKey, climate.properties) : null;
-    return await realmClimateAt(realmId, settings, lng, lat, rule, height?.metres ?? null);
-  } catch {
-    return null;
+    const metres = height?.metres ?? null;
+    const monthlyClimate = await realmClimateAt(realmId, settings, lng, lat, rule, metres);
+    return { monthlyClimate, monthlyClimateFailed: false };
+  } catch (error) {
+    console.warn(`[point-info] no climate in ${realmId}:`, error);
+    return { monthlyClimate: null, monthlyClimateFailed: true };
   }
 }
 
@@ -216,15 +219,11 @@ export const pointQueryProcedures = {
           /** The unrounded height is below sea level (a shallow sea can round to 0 m). */
           elevationBelowSea: height?.belowSea ?? false,
           climate: climateInfo(climate, climateKey),
-          /** Temperature and rain through the year; null at sea and without the realm's climate file. */
-          monthlyClimate: await monthlyClimateAt(
-            realmId,
-            mapSettings,
-            input,
-            layerResults,
-            climate,
-            height
-          ),
+          /**
+           * Temperature and rain through the year; null at sea and without the realm's climate file, and when it
+           * could not be read (`monthlyClimateFailed`).
+           */
+          ...(await monthlyClimateAt(realmId, mapSettings, input, layerResults, climate, height)),
           country: political
             ? {
                 featureId: political.featureId,

@@ -74,6 +74,14 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+/** Makes every read of the realm's climate fail with an error other than a missing file. */
+function unreadable() {
+  const folder = path.join(dir, REALM, "_climate");
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(path.dirname(folder), { recursive: true });
+  writeFileSync(folder, "");
+}
+
 const files = () => readdirSync(path.join(dir, REALM, "_climate")).sort();
 
 describe("the climate file", () => {
@@ -114,6 +122,8 @@ describe("the climate file", () => {
   it("throws a read error that is not a missing file", async () => {
     mkdirSync(file(), { recursive: true });
     await expect(readClimateFile(REALM, VERSION)).rejects.toMatchObject({ code: "EISDIR" });
+    unreadable();
+    await expect(readClimatePixel(REALM, VERSION, 0, 0)).rejects.toMatchObject({ code: "ENOTDIR" });
   });
 
   it("never leaves the realm's folder", async () => {
@@ -277,6 +287,10 @@ describe("a realm's climate run", () => {
     expect(layerWrites(db)).toEqual([]);
 
     rmSync(path.join(dir, REALM, "_climate", `${plan.version}.bin`));
+    expect((await planRealmClimate(db, REALM))!.changed).toBe(true);
+
+    // Not known to be there: written again rather than failing the run
+    unreadable();
     expect((await planRealmClimate(db, REALM))!.changed).toBe(true);
   });
 

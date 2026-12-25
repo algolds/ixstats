@@ -227,10 +227,12 @@ async function reliefWithTiles(realmId: string, relief: RealmRasterLayer | null)
   return dir && (await rasterVersionExists(dir)) ? relief : null;
 }
 
-/** The climate a snapshot recorded, when its file is still on disk: the builds keep only the newest two. */
+/** The climate a snapshot recorded, unless its file is gone (the builds keep only the newest two) or damaged. */
 async function climateWithFile(realmId: string, climate: SnapshotRealm["climate"]) {
   if (!climate) return null;
-  return (await readClimatePixel(realmId, climate.version, 0, 0)) ? climate : null;
+  // A read that fails for another reason doesn't show that it is gone
+  const pixel = await readClimatePixel(realmId, climate.version, 0, 0).catch(() => undefined);
+  return pixel === null ? null : climate;
 }
 
 /** The raster layers with the recorded relief entry back (or none); null when that leaves no layer. */

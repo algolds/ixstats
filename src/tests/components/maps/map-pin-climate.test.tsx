@@ -55,6 +55,15 @@ describe("MapPinInfoPanel climate through the year", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
+  it("says when the months could not be read, and only then", () => {
+    const { unmount } = renderWith({ monthlyClimate: null, monthlyClimateFailed: true });
+    expect(screen.getByText(/Temperature and rain could not be read/)).toBeTruthy();
+    expect(screen.getByText("Subtropical Dry Summer (Cs)")).toBeTruthy();
+    unmount();
+    renderWith({ monthlyClimate: null, monthlyClimateFailed: false });
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+  });
+
   it("names the chart with both sentences and tables the twelve months", async () => {
     renderWith({ monthlyClimate });
     const chart = await screen.findByRole("img", {

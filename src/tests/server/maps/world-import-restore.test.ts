@@ -39,7 +39,7 @@ jest.mock("~/server/modules/maps/realm-map-pipeline.config", () => ({
   cancelMapPipelineRun: jest.fn(),
 }));
 
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
@@ -426,6 +426,16 @@ describe("the climate when a world is rolled back or its relief rebuilt", () => 
       await rollbackMapImport(db, admin, id);
       expect(climateAfter(db)).toBeUndefined();
     }
+  });
+
+  it("puts it back when the file can't be read just now: only a missing one is gone", async () => {
+    const { db, id } = await applied({ map: { climate: PREVIOUS } });
+    const folder = path.join(process.env.MAP_RASTER_DIR!, "r1", "_climate");
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(path.dirname(folder), { recursive: true });
+    writeFileSync(folder, "");
+    await rollbackMapImport(db, admin, id).finally(() => rmSync(folder));
+    expect(climateAfter(db)).toEqual(PREVIOUS);
   });
 
   it("removes it for a snapshot saved before climates were recorded", async () => {

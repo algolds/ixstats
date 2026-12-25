@@ -49,6 +49,8 @@ interface PointInfoServerResult {
   } | null;
   /** The point's months from the realm's climate run; absent or null without one, and at sea. */
   monthlyClimate?: ClimateReading | null;
+  /** The months exist but could not be read just now. */
+  monthlyClimateFailed?: boolean;
   country: {
     featureId: string;
     displayName: string;
@@ -254,6 +256,12 @@ export default function MapPinInfoPanel({
             <InfoRow key={row.label} serverLoading={isServerLoading} {...row} />
           ))}
         </div>
+
+        {serverResult?.monthlyClimateFailed && (
+          <p className="border-separator text-label-secondary text-footnote border-t px-4 py-2">
+            Temperature and rain could not be read. Try again in a moment.
+          </p>
+        )}
 
         {serverError && (
           <div className="border-separator border-t px-4 py-2">

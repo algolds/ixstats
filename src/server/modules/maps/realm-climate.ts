@@ -114,7 +114,9 @@ export async function planRealmClimate(
     .digest("hex")
     .slice(0, 16);
   const previous = recorded.climate?.version;
-  const changed = previous !== version || !(await readClimatePixel(realmId, version, 0, 0));
+  // A file that can't be read just now is written again, as a lost one is
+  const changed =
+    previous !== version || !(await readClimatePixel(realmId, version, 0, 0).catch(() => null));
   return { version, settings, grid, changed, previous };
 }
 

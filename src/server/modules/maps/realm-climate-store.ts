@@ -3,8 +3,8 @@
  * reads a few bytes of it.
  *
  * File: `<MAP_RASTER_DIR>/<realmId>/_climate/<version>.bin`, beside the realm's raster tiles; the folder starts with
- * an underscore, which no raster layer id can. A file that is missing or not exactly a grid long reads as null.
- * Server only.
+ * an underscore, which no raster layer id can. A file that is missing or not exactly a grid long reads as null; any
+ * other read error is passing, and is thrown. Server only.
  */
 import { mkdir, open, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -45,6 +45,11 @@ export async function saveClimateFile(
   await rename(temporary, file);
 }
 
+function nullIfMissing(error: NodeJS.ErrnoException): null {
+  if (error.code === "ENOENT") return null;
+  throw error;
+}
+
 /** The 25 values of the pixel in column `x`, row `y`. */
 export async function readClimatePixel(
   realmId: string,
@@ -56,7 +61,7 @@ export async function readClimatePixel(
   const inside = (value: number, size: number) =>
     Number.isInteger(value) && value >= 0 && value < size;
   if (!file || !inside(x, CLIMATE_GRID.width) || !inside(y, CLIMATE_GRID.height)) return null;
-  const handle = await open(file).catch(() => null);
+  const handle = await open(file).catch(nullIfMissing);
   if (!handle) return null;
   try {
     if ((await handle.stat()).size !== FILE_BYTES) return null;
@@ -64,25 +69,17 @@ export async function readClimatePixel(
     const at = (y * CLIMATE_GRID.width + x) * PIXEL_BYTES;
     const { bytesRead } = await handle.read(bytes, 0, PIXEL_BYTES, at);
     return bytesRead === PIXEL_BYTES ? int16Of(bytes) : null;
-  } catch {
-    return null;
   } finally {
     await handle.close();
   }
 }
 
-/** Null for a missing file or a wrong size only: any other read error is passing, and is thrown. */
 export async function readClimateFile(
   realmId: string,
   version: string
 ): Promise<ClimateGrid | null> {
   const file = climateFile(realmId, version);
-  const bytes =
-    file &&
-    (await readFile(file).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return null;
-      throw error;
-    }));
+  const bytes = file && (await readFile(file).catch(nullIfMissing));
   return bytes && bytes.length === FILE_BYTES ? int16Of(bytes) : null;
 }
 

@@ -18,7 +18,7 @@ jest.mock("~/lib/worldgen/climate-rules", () => {
   return { ...actual, zoneRuleOf: jest.fn(actual.zoneRuleOf) };
 });
 
-import { mkdtempSync, rmSync, truncateSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RealmMapSettings } from "~/lib/maps/realm-map-settings";
@@ -73,13 +73,16 @@ async function saveLand(...land: Land[]) {
 }
 
 let dir: string;
+let warn: jest.SpyInstance;
 const previous = process.env.MAP_RASTER_DIR;
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "point-climate-"));
   process.env.MAP_RASTER_DIR = dir;
   dem.mockReset().mockResolvedValue(null);
+  warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 afterEach(() => {
+  warn.mockRestore();
   if (previous === undefined) delete process.env.MAP_RASTER_DIR;
   else process.env.MAP_RASTER_DIR = previous;
   rmSync(dir, { recursive: true, force: true });
@@ -232,12 +235,27 @@ describe("getPointInfo monthly climate", () => {
       throw new Error("unreadable zone");
     });
     const info = await pin(ctx([rainforest, altitude]));
-    expect(info.monthlyClimate).toBeNull();
+    expect(info).toMatchObject({ monthlyClimate: null, monthlyClimateFailed: true });
     expect(info.elevation).not.toBeNull();
   });
 
-  it("is null for a realm with no climate file", async () => {
-    expect((await pin(ctx([rainforest], {}))).monthlyClimate).toBeNull();
+  it("says the months could not be read, and answers the rest, when the file can't be read just now", async () => {
+    mkdirSync(path.join(dir, REALM));
+    writeFileSync(path.join(dir, REALM, "_climate"), "");
+    const info = await pin(ctx([rainforest, altitude]));
+    expect(info).toMatchObject({ monthlyClimate: null, monthlyClimateFailed: true });
+    expect(info.climate).not.toBeNull();
+    expect(info.elevation).not.toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("is null for a realm with no climate file, which is no failure", async () => {
+    for (const map of [{}, settings]) {
+      expect(await pin(ctx([rainforest], map))).toMatchObject({
+        monthlyClimate: null,
+        monthlyClimateFailed: false,
+      });
+    }
   });
 
   const below = { metres: -200, approximate: false, belowSea: true };
