@@ -121,7 +121,11 @@ export default function MapEditorOverlay({
   // The editor's map as state (the world map, or the country editor's own), never read from a ref during render
   const editorMap = isWorldMode ? sharedWorldMap : state.mapInstance;
   // Every nation selection (map click, outline, search) fits the world map to it
-  useFitSelectedNation(isWorldMode ? sharedWorldMap : null, state.mapSelectedCountry, state.featureDetails);
+  useFitSelectedNation(
+    isWorldMode ? sharedWorldMap : null,
+    state.mapSelectedCountry,
+    state.featureDetails
+  );
   // plain ternaries: the compiler can't yet compile `?.` + `??` inside this call
   const featureSavedAt = editor.lastSavedAt ? editor.lastSavedAt.getTime() : 0;
   const shapeSavedAt = borderState.lastSaved ? borderState.lastSaved.at : 0;
@@ -248,9 +252,11 @@ export default function MapEditorOverlay({
       onOpenTransform: () => building.activateTool("transform"),
       onOpenTraceImage: () => building.activateTool("trace"),
       onOpenStyles: () => output.openSheet("styles"),
-      onOpenExportEmbed: () => output.openSheet(isWorldMode && display?.canEdit ? "export" : "embed"),
+      onOpenExportEmbed: () =>
+        output.openSheet(isWorldMode && display?.canEdit ? "export" : "embed"),
       onOpenSync: () => sync.openSheet("facts"),
-      onOpenWholeMapExport: isWorldMode && display?.canEdit ? () => sync.openSheet("export") : undefined,
+      onOpenWholeMapExport:
+        isWorldMode && display?.canEdit ? () => sync.openSheet("export") : undefined,
       onOpenNotes: collab.openNotes,
     },
     editorMap
@@ -338,7 +344,10 @@ export default function MapEditorOverlay({
   /** Selects the nation, then has its inspector open the asked-for control (a right-click's nation items) */
   const nationAction = async (country: SelectedCountry, action: NationAction) => {
     if (!(await pickNationFromMap(country))) return;
-    setLabelFocus({ focus: { kind: "nation", action, n: Date.now() }, nationAt: country.featureId });
+    setLabelFocus({
+      focus: { kind: "nation", action, n: Date.now() },
+      nationAt: country.featureId,
+    });
   };
 
   // Re-registered every render, like the menu's own area, so the items always see current powers and state
@@ -610,108 +619,108 @@ export default function MapEditorOverlay({
         reusesParentMap ? "pointer-events-none bg-transparent" : "bg-surface pointer-events-auto"
       } absolute inset-0 z-30 overflow-hidden`}
     >
-        <div
-          className={`${reusesParentMap ? "pointer-events-none" : "pointer-events-auto"} absolute inset-0 z-0`}
-        >
-          <EditorCanvas
-            state={state}
-            mapRef={mapRef}
-            viewportRef={viewportRef}
-            isWorldMode={isWorldMode}
-            initialMapInstance={initialMapInstance}
-            historicalYear={historicalYear}
-            onSharedWorldMap={setSharedWorldMap}
-          />
-        </div>
-
-        {showLoadingScreen && <EditorLoadingScreen />}
-
-        <EditorShell
-          viewportRef={viewportRef}
-          topBar={topBar}
-          outlineCollapsed={outline.collapsed}
-          phonePanel={outline.phonePanel}
-          onPhonePanelChange={setPhonePanel}
-          rail={
-            <ToolRail
-              slots={rail.slots}
-              active={rail.active}
-              onSelect={guardedSelectSlot}
-              enabled={rail.enabled}
-              disabledHint={rail.disabledHint}
-              variantOf={rail.variantOf}
-              variantsOf={rail.variantsOf}
-              variantDisabled={rail.variantDisabled}
-              onPickVariant={guardedPickTool}
-            />
-          }
-          outline={
-            <OutlinePanel
-              state={outlineState}
-              filter={search}
-              labelsRealm={labelsRealm}
-              notesRealm={notesRealm}
-              climateRealm={climateRealm}
-              onSelectNation={(nation) => void selectNation(nation)}
-              onFlyTo={flyTo}
-              onSelectLabel={(id) => focusLabel({ kind: "label", id })}
-              onSelectRequest={(id) => focusLabel({ kind: "request", id })}
-              onSelectNote={collab.openNotes}
-              onLeaveNation={() => void leaveNation()}
-              onCollapse={() => toggleOutline(true)}
-              onHover={highlight}
-              view={outline.view}
-              onViewChange={(view) => setOutline((prev) => ({ ...prev, view }))}
-              onReverted={(bbox) => {
-                refreshAfterRevert();
-                if (bbox) fitBBox(bbox);
-              }}
-              onOpenCheckpoints={
-                isWorldMode && display?.canEdit ? () => drafts.openSheet("checkpoints") : undefined
-              }
-            />
-          }
-          inspector={<div className="h-full overflow-y-auto">{inspector}</div>}
-          dock={dock}
-        />
-
-        <ImportSheet
-          realmId={display?.canEdit && display?.mapPowers?.map_import ? display.realmId : null}
-          nationName={
-            state.activeCountryId
-              ? (state.countryInfo?.name ?? state.selectedCountryName ?? "this nation")
-              : null
-          }
-          onImportRegions={() => editor.setMode("import-provinces")}
-          onImportGeoJSON={() => importInputRef.current?.click()}
-        />
-        {drafts.dialogs}
-        {output.sheet}
-        {sync.sheet}
-        {collab.notesSheet}
-        <CursorTerrainProbe />
-        <EditorConfirmHost />
-
-        <MapEditorAuxiliaryOverlays
+      <div
+        className={`${reusesParentMap ? "pointer-events-none" : "pointer-events-auto"} absolute inset-0 z-0`}
+      >
+        <EditorCanvas
           state={state}
-          onExit={onExit}
-          showShortcuts={state.showShortcuts}
-          setShowShortcuts={state.setShowShortcuts}
-          contextMenu={state.contextMenu}
-          setContextMenu={state.setContextMenu}
-        />
-
-        <input
-          ref={importInputRef}
-          type="file"
-          accept=".geojson,.json,application/geo+json,application/json"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void importGeoJSON(file);
-          }}
+          mapRef={mapRef}
+          viewportRef={viewportRef}
+          isWorldMode={isWorldMode}
+          initialMapInstance={initialMapInstance}
+          historicalYear={historicalYear}
+          onSharedWorldMap={setSharedWorldMap}
         />
       </div>
+
+      {showLoadingScreen && <EditorLoadingScreen />}
+
+      <EditorShell
+        viewportRef={viewportRef}
+        topBar={topBar}
+        outlineCollapsed={outline.collapsed}
+        phonePanel={outline.phonePanel}
+        onPhonePanelChange={setPhonePanel}
+        rail={
+          <ToolRail
+            slots={rail.slots}
+            active={rail.active}
+            onSelect={guardedSelectSlot}
+            enabled={rail.enabled}
+            disabledHint={rail.disabledHint}
+            variantOf={rail.variantOf}
+            variantsOf={rail.variantsOf}
+            variantDisabled={rail.variantDisabled}
+            onPickVariant={guardedPickTool}
+          />
+        }
+        outline={
+          <OutlinePanel
+            state={outlineState}
+            filter={search}
+            labelsRealm={labelsRealm}
+            notesRealm={notesRealm}
+            climateRealm={climateRealm}
+            onSelectNation={(nation) => void selectNation(nation)}
+            onFlyTo={flyTo}
+            onSelectLabel={(id) => focusLabel({ kind: "label", id })}
+            onSelectRequest={(id) => focusLabel({ kind: "request", id })}
+            onSelectNote={collab.openNotes}
+            onLeaveNation={() => void leaveNation()}
+            onCollapse={() => toggleOutline(true)}
+            onHover={highlight}
+            view={outline.view}
+            onViewChange={(view) => setOutline((prev) => ({ ...prev, view }))}
+            onReverted={(bbox) => {
+              refreshAfterRevert();
+              if (bbox) fitBBox(bbox);
+            }}
+            onOpenCheckpoints={
+              isWorldMode && display?.canEdit ? () => drafts.openSheet("checkpoints") : undefined
+            }
+          />
+        }
+        inspector={<div className="h-full overflow-y-auto">{inspector}</div>}
+        dock={dock}
+      />
+
+      <ImportSheet
+        realmId={display?.canEdit && display?.mapPowers?.map_import ? display.realmId : null}
+        nationName={
+          state.activeCountryId
+            ? (state.countryInfo?.name ?? state.selectedCountryName ?? "this nation")
+            : null
+        }
+        onImportRegions={() => editor.setMode("import-provinces")}
+        onImportGeoJSON={() => importInputRef.current?.click()}
+      />
+      {drafts.dialogs}
+      {output.sheet}
+      {sync.sheet}
+      {collab.notesSheet}
+      <CursorTerrainProbe />
+      <EditorConfirmHost />
+
+      <MapEditorAuxiliaryOverlays
+        state={state}
+        onExit={onExit}
+        showShortcuts={state.showShortcuts}
+        setShowShortcuts={state.setShowShortcuts}
+        contextMenu={state.contextMenu}
+        setContextMenu={state.setContextMenu}
+      />
+
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".geojson,.json,application/geo+json,application/json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void importGeoJSON(file);
+        }}
+      />
+    </div>
   );
 }
