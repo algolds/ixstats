@@ -1,10 +1,8 @@
 import { useEffect, useCallback, useRef } from "react";
-import type { ExpressionSpecification, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { isWorldDraftShown } from "~/lib/maps/world-draft-layers";
 import type { SelectedCountry, SelectedFeature, HoveredCountry, MapLayerData } from "../IxWorldMap";
-import { politicalFillOpacity, type MapLook } from "./useWorldMapLayers";
-import { COUNTRY_LABEL_OPACITY } from "../utils/map-core-helpers";
 import { computeCountryLabelFade } from "../utils/label-fade";
 import { isRouteClick } from "~/components/maps/shared/map-interaction";
 import {
@@ -36,8 +34,6 @@ interface UseWorldMapInteractionsProps {
   map: MapLibreMap | null;
   isLoaded: boolean;
   layers: MapLayerData[];
-  geographyFilter?: { type: "continent" | "region"; value: string } | null;
-  look?: MapLook;
   topCountryNames?: Set<string>;
   selectedCountryId?: string | null;
   editorInteractionMode?: "select" | "drawing";
@@ -117,34 +113,6 @@ function coalesceToFrame<T>(handler: (arg: T) => void) {
   };
 }
 
-/**
- * Dim countries outside the active continent/region filter (or restore the active look's resting opacity). While the
- * World Editor shows climate zones (`zonesShown`) the fill clears, so the zones under it can be read; the editor
- * takes no filter.
- */
-export function applyGeographyFilter(
-  map: MapLibreMap,
-  filter: UseWorldMapInteractionsProps["geographyFilter"],
-  look: MapLook,
-  zonesShown = false
-) {
-  const matches: ExpressionSpecification | undefined = filter
-    ? ["==", ["get", filter.type === "continent" ? "_continent" : "_region"], filter.value]
-    : undefined;
-  map.setPaintProperty(
-    "fill-political",
-    "fill-opacity",
-    matches ? ["case", matches, 0.6, 0.08] : politicalFillOpacity(zonesShown || look !== "standard")
-  );
-  if (map.getLayer("country-name-labels")) {
-    map.setPaintProperty(
-      "country-name-labels",
-      "text-opacity",
-      matches ? ["case", matches, COUNTRY_LABEL_OPACITY, 0.1] : COUNTRY_LABEL_OPACITY
-    );
-  }
-}
-
 type SelectedIdx = { data: unknown; idx: number };
 
 /** Mark the selected country's polygon via feature state, clearing only the previous one. */
@@ -190,8 +158,6 @@ export function useWorldMapInteractions({
   map,
   isLoaded,
   layers,
-  geographyFilter,
-  look = "standard",
   topCountryNames,
   selectedCountryId,
   editorInteractionMode,
@@ -208,7 +174,6 @@ export function useWorldMapInteractions({
   const hoverRef = useRef<HoverState>({ featureId: null, overlayKey: null, subdivisionId: null });
   const selectedIdxRef = useRef<SelectedIdx>({ data: null, idx: -1 });
   const isDraggingRef = useRef(false);
-  const worldEditorOpen = editorInteractionMode !== undefined;
 
   // Keep latest callbacks to avoid stale listeners
   const handlersRef = useRef({ onCountryClick, onCountryHover, onMapClick, onFeatureClick });
@@ -420,17 +385,6 @@ export function useWorldMapInteractions({
       map.off("zoomend", handleZoomChange);
     };
   }, [map, isLoaded, onZoomChange, updateDistanceFade]);
-
-  useEffect(() => {
-    if (!map || !isLoaded || !map.getLayer("fill-political")) return;
-    if (layers.find((l) => l.type === "political")?.visible === false) return;
-    // The Terrain base map draws no climate zones, so nothing has to give way to them
-    const zonesShown =
-      worldEditorOpen &&
-      look !== "terrain" &&
-      layers.some((l) => l.type === "climate" && l.visible);
-    applyGeographyFilter(map, geographyFilter, look, zonesShown);
-  }, [map, isLoaded, geographyFilter, layers, look, worldEditorOpen]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;

@@ -1,9 +1,6 @@
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { Polygon } from "geojson";
-import {
-  applyGeographyFilter,
-  useWorldMapInteractions,
-} from "~/components/maps/core/hooks/useWorldMapInteractions";
+import { useWorldMapInteractions } from "~/components/maps/core/hooks/useWorldMapInteractions";
 import {
   politicalFillOpacity,
   useWorldMapLayers,
@@ -11,6 +8,7 @@ import {
 } from "~/components/maps/core/hooks/useWorldMapLayers";
 import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { SHARED_WORLD_LAYER_BINDINGS } from "~/components/maps/editor/hooks/useSharedWorldLayerSync";
+import { COUNTRY_LABEL_OPACITY } from "~/components/maps/core/utils/map-core-helpers";
 import { LAYER_CONFIGS, type MapLayerType } from "~/lib/maps/map-config";
 import { collectTraceFeatures, spliceTracedVertices } from "~/lib/maps/border-trace-splice";
 import { slotEnabled, variantsFor, type SlotContext } from "~/lib/maps/editor/tool-slots";
@@ -89,29 +87,6 @@ jest.mock("~/hooks/useNotify", () => ({
 import { InspectorPanel } from "~/components/maps/editor/inspector/InspectorPanel";
 
 describe("World Editor UI & rendering audit regressions", () => {
-  it("applyGeographyFilter preserves Terrain, Art, and Standard resting political fill opacity", () => {
-    const fake = createFakeMapLibre({
-      layers: [{ id: "fill-political", type: "fill" }],
-    });
-
-    for (const look of ["standard", "terrain", "art"] as const) {
-      applyGeographyFilter(fake.map, null, look);
-      expect(fake.layers.get("fill-political")?.paint["fill-opacity"]).toEqual(
-        politicalFillOpacity(look !== "standard")
-      );
-    }
-
-    // Active geography filter overrides opacity, then clearing restores the exact terrain look opacity
-    applyGeographyFilter(fake.map, { type: "continent", value: "Aurelia" }, "terrain");
-    expect(fake.layers.get("fill-political")?.paint["fill-opacity"]).not.toEqual(
-      politicalFillOpacity(true)
-    );
-    applyGeographyFilter(fake.map, null, "terrain");
-    expect(fake.layers.get("fill-political")?.paint["fill-opacity"]).toEqual(
-      politicalFillOpacity(true)
-    );
-  });
-
   it("collectTraceFeatures filters visible rivers/lakes and spliceTracedVertices splices O(N+K) in order", () => {
     const layers = [
       {
@@ -263,11 +238,8 @@ describe("World Editor UI & rendering audit regressions", () => {
 });
 
 describe("the map's layer switches while the World Editor is open", () => {
-  // Everything the editor's Layers panel switches itself, plus the political fill it leaves to the map's look
-  const editorOwned = [
-    "fill-political",
-    ...Object.values(SHARED_WORLD_LAYER_BINDINGS).flatMap((b) => b.visibilityLayers),
-  ];
+  // Everything the editor's Layers panel switches itself
+  const editorOwned = Object.values(SHARED_WORLD_LAYER_BINDINGS).flatMap((b) => b.visibilityLayers);
   const mapLayers = (on: MapLayerType[]): MapLayerData[] =>
     (["climate", "political", "rivers", "lakes", "country_labels"] as const).map((type) => ({
       type,
@@ -286,12 +258,15 @@ describe("the map's layer switches while the World Editor is open", () => {
         data: { type: "FeatureCollection", features: [] },
       });
     }
-    // What the editor's own switches left: hidden, at their own opacity
-    for (const id of editorOwned) {
-      const layer = fake.layers.get(id)!;
-      layer.layout.visibility = "none";
-      layer.paint = { "fill-opacity": 0.3, "line-opacity": 0.3, "text-opacity": 0.3 };
-    }
+    // What the editor's own switches do: hidden, at their own opacity
+    const switchInEditor = () => {
+      for (const id of editorOwned) {
+        const layer = fake.layers.get(id)!;
+        layer.layout.visibility = "none";
+        layer.paint = { "fill-opacity": 0.3, "line-opacity": 0.3, "text-opacity": 0.3 };
+      }
+    };
+    switchInEditor();
     const hook = renderHook(
       ({ layers, look }: { layers: MapLayerData[]; look: MapLook }) =>
         useWorldMapLayers({
@@ -309,7 +284,7 @@ describe("the map's layer switches while the World Editor is open", () => {
     const visibility = (id: string) => fake.layers.get(id)!.layout.visibility;
     const show = (next: MapLayerType[], look: MapLook = "standard") =>
       hook.rerender({ layers: mapLayers(next), look });
-    return { fake, visibility, show };
+    return { fake, visibility, show, switchInEditor };
   };
 
   it("shows and hides the climate zones as the map's switch says", () => {
@@ -322,7 +297,8 @@ describe("the map's layer switches while the World Editor is open", () => {
   });
 
   it("leaves what the editor's panel switches as the editor set it, also after the layers or base map change", () => {
-    const { fake, visibility, show } = mountMap(true, ["political", "rivers"]);
+    const { fake, visibility, show, switchInEditor } = mountMap(true, ["political", "rivers"]);
+    switchInEditor();
     show(["political", "rivers", "lakes", "country_labels", "climate"]);
     show(["political", "rivers", "lakes", "country_labels", "climate"], "art");
     for (const id of editorOwned) {
@@ -362,7 +338,9 @@ describe("the country colours while the World Editor shows climate zones", () =>
 
   /** The two hooks that paint the political fill, mounted in the order the world map mounts them. */
   const mountMap = (initial: Props) => {
-    const fake = createFakeMapLibre({ layers: [{ id: "fill-political" }] });
+    const fake = createFakeMapLibre({
+      layers: [{ id: "fill-political" }, { id: "country-name-labels" }],
+    });
     // No canvas container: the pointer handlers, which this is not about, stay unattached
     Object.assign(fake.map, {
       getCanvasContainer: () => null,
@@ -390,12 +368,13 @@ describe("the country colours while the World Editor shows climate zones", () =>
     const hook = renderHook(
       ({ on, editor, look = "standard", continent }: Props) => {
         const layers = layersFor(on);
+        const geographyFilter = continent
+          ? ({ type: "continent", value: continent } as const)
+          : null;
         useWorldMapInteractions({
           map: fake.map,
           isLoaded: true,
           layers,
-          look,
-          geographyFilter: continent ? { type: "continent", value: continent } : null,
           editorInteractionMode: editor ? "select" : undefined,
           labelFeaturesRef,
           tooltipPopupRef,
@@ -405,6 +384,7 @@ describe("the country colours while the World Editor shows climate zones", () =>
           isLoaded: true,
           layers,
           look,
+          geographyFilter,
           projectionMode: "globe",
           updateDistanceFade: () => {},
           labelFeaturesRef,
@@ -415,6 +395,9 @@ describe("the country colours while the World Editor shows climate zones", () =>
     );
     return {
       fill: () => fake.layers.get("fill-political")!.paint["fill-opacity"],
+      names: () => fake.layers.get("country-name-labels")!.paint["text-opacity"],
+      setNames: (opacity: number) =>
+        fake.map.setPaintProperty("country-name-labels", "text-opacity", opacity),
       show: (props: Props) => hook.rerender(props),
     };
   };
@@ -474,6 +457,44 @@ describe("the country colours while the World Editor shows climate zones", () =>
     const before = fill();
     show({ on: ["political", "climate"], ...terrain });
     expect(fill()).toEqual(before);
+  });
+
+  it("keeps a continent filter's colours and names when the layers or the base map change", () => {
+    const inAurelia = ["==", ["get", "_continent"], "Aurelia"];
+    const filteredFill = ["case", inAurelia, 0.6, 0.08];
+    const filteredNames = ["case", inAurelia, COUNTRY_LABEL_OPACITY, 0.1];
+    const { fill, names, show } = mountMap({ on: ["political"], editor: false });
+    for (const props of [
+      { on: ["political"] },
+      { on: ["political", "climate"] },
+      { on: ["political", "climate"], look: "terrain" },
+      { on: ["political"], look: "standard" },
+    ] satisfies Omit<Props, "editor">[]) {
+      show({ ...props, editor: false, continent: "Aurelia" });
+      expect(fill()).toEqual(filteredFill);
+      expect(names()).toEqual(filteredNames);
+    }
+    show({ on: ["political"], editor: false });
+    expect(fill()).toEqual(full);
+    expect(names()).toEqual(COUNTRY_LABEL_OPACITY);
+  });
+
+  it("drops the filter while the editor is open, and leaves the names to the editor's panel after that", () => {
+    const filtered = { on: ["political"], editor: false, continent: "Aurelia" } satisfies Props;
+    const { fill, names, setNames, show } = mountMap(filtered);
+    // The world map passes no filter to an open editor
+    show({ on: ["political"], editor: true });
+    expect(fill()).toEqual(full);
+    expect(names()).toEqual(COUNTRY_LABEL_OPACITY);
+
+    setNames(0.4);
+    show({ on: ["political", "climate"], editor: true });
+    expect(fill()).toEqual(faded);
+    expect(names()).toBe(0.4);
+
+    show(filtered);
+    expect(fill()).not.toEqual(full);
+    expect(names()).not.toBe(0.4);
   });
 
   it("does not put a hidden political layer back", () => {
