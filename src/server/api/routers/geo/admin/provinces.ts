@@ -17,6 +17,7 @@ import {
   nationLogContext,
   nationRealmId,
 } from "~/server/modules/maps/map-change-log";
+import { groundReader } from "~/server/modules/maps/ground-height";
 
 /** The nation's border on its own realm's live map (draft realms hold copies linked to the same nation). */
 async function liveCountryShape(db: PrismaClient, countryId: string) {
@@ -249,6 +250,9 @@ export const geoAdminProvincesRouter = createTRPCRouter({
         ...plan.flatMap(({ existingId }) => (existingId ? [existingId] : [])),
       ].map((id) => ({ table: "Subdivision" as const, id }));
 
+      // Read outside the import's transaction, where a failed query would abort it
+      const heightAt = groundReader(ctx.db, realmId);
+
       const { result } = await withMapChange(
         ctx.db,
         {
@@ -327,12 +331,17 @@ export const geoAdminProvincesRouter = createTRPCRouter({
               const { upsertCity } = await import("~/lib/country-geo");
               for (const city of input.cities) {
                 try {
-                  await upsertCity(tx, input.countryId, {
-                    name: city.name,
-                    type: "city",
-                    coordinates: city.coordinates,
-                    isNationalCapital: city.isCapital,
-                  });
+                  await upsertCity(
+                    tx,
+                    input.countryId,
+                    {
+                      name: city.name,
+                      type: "city",
+                      coordinates: city.coordinates,
+                      isNationalCapital: city.isCapital,
+                    },
+                    heightAt
+                  );
                   citiesCreated++;
                 } catch (err) {
                   console.error(

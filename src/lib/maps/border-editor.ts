@@ -6,7 +6,7 @@
  */
 
 import type { Position, Polygon, MultiPolygon } from "geojson";
-import { distanceDeg, projectPointToSegment } from "./planar";
+import { distanceDeg, keepsGround, projectPointToSegment, runsAlong } from "./planar";
 import { kmPerDegree, kmPerDegreeLng, unwrapRingLng } from "./planet";
 import { polygonPlanarArea } from "./ring-assembly";
 
@@ -596,6 +596,17 @@ function visitSnapCandidates(
   }
 }
 
+const continuousBorders = new WeakMap<Polygon | MultiPolygon, Polygon | MultiPolygon>();
+
+function continuousBorder(geometry: Polygon | MultiPolygon): Polygon | MultiPolygon {
+  let border = continuousBorders.get(geometry);
+  if (!border) {
+    border = continuousCopy(geometry);
+    continuousBorders.set(geometry, border);
+  }
+  return border;
+}
+
 /**
  * Snap a point to the nearest vertex or edge across a collection of geometries.
  * Prioritizes vertex snapping globally over line projection snapping.
@@ -605,16 +616,23 @@ export function snapPointToGeometries(
   geometries: (Polygon | MultiPolygon)[],
   tolerance: number = 0.015
 ): Position {
-  const nearby = geometries.filter((geom) => isNearGeometry(point, geom, tolerance));
+  // Each border continuous across ±180°, and the point on its turn of the globe: a ring that jumps there would be a
+  // line round the world to snap to, and the map counts on past 180 on the far side
+  const nearby = geometries.flatMap((geom) => {
+    const border = continuousBorder(geom);
+    const at: Position = [lngNearShape(point[0]!, border), point[1]!];
+    return isNearGeometry(at, border, tolerance) ? [{ border, at }] : [];
+  });
 
   const closest = (mode: "vertex" | "segment"): Position | null => {
     let bestDist = Infinity;
     let bestPos: Position | null = null;
-    for (const geom of nearby) {
-      visitSnapCandidates(point, getAllRings(geom), mode, (position, d) => {
+    for (const { border, at } of nearby) {
+      const turn = point[0]! - at[0]!;
+      visitSnapCandidates(at, getAllRings(border), mode, (position, d) => {
         if (d < bestDist && d <= tolerance) {
           bestDist = d;
-          bestPos = position;
+          bestPos = turn === 0 ? position : [position[0]! + turn, position[1]!];
         }
       });
     }
@@ -686,7 +704,8 @@ export function snapToNeighborBorders(
             snappedVertex.position,
             snappedNext.position,
             neighbor.geometry,
-            0.005 // min segment length to insert
+            0.005, // min segment length to insert
+            snapTolerance
           );
           for (const pt of intermediates) {
             newRing.push(pt);
@@ -703,7 +722,8 @@ export function snapToNeighborBorders(
           snappedVertex.position,
           snappedNext.position,
           countryBorder,
-          0.005
+          0.005,
+          snapTolerance
         );
         for (const pt of intermediates) {
           newRing.push(pt);
@@ -714,7 +734,7 @@ export function snapToNeighborBorders(
     // Close the ring
     if (newRing.length >= 3) {
       newRing.push([...newRing[0]!]);
-      newRings.push(newRing);
+      newRings.push(keepsGround(ring, newRing) ? newRing : ring);
     }
   }
 
@@ -767,14 +787,16 @@ function snapPointToNeighborOrBorder(
 }
 
 /**
- * Get intermediate vertices along a geometry's border between two points.
+ * Get intermediate vertices along a geometry's border between two points; none where the edge between them doesn't
+ * run along it, as in a straight cut across the country.
  * Used to insert border-following vertices between two snapped endpoints.
  */
 function getIntermediateVertices(
   start: Position,
   end: Position,
   geometry: Polygon | MultiPolygon,
-  minSegmentLength: number
+  minSegmentLength: number,
+  tolerance: number
 ): Position[] {
   const rings = getAllRings(geometry);
   const intermediates: Position[] = [];
@@ -839,7 +861,7 @@ function getIntermediateVertices(
     intermediates.push(pt);
   }
 
-  return intermediates;
+  return runsAlong(intermediates, start, end, tolerance) ? intermediates : [];
 }
 
 /**

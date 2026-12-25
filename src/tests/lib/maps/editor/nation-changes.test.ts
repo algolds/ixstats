@@ -1,5 +1,4 @@
 import { claimantName, nationClaims, nationRequests } from "~/lib/maps/editor/nation-changes";
-import { nationFitBounds } from "~/lib/maps/editor/nation-bounds";
 
 const nation = { featureId: "caphiria", layerId: "ml_1", countryId: "c_1" };
 
@@ -33,14 +32,5 @@ describe("a nation's open work", () => {
     ).toBe("Aldo");
     expect(claimantName({ wikiNameClaims: [], wikiAccountLinks: [{ username: "x" }] })).toBe("x");
     expect(claimantName({ wikiNameClaims: [], wikiAccountLinks: [] })).toBe("A player");
-  });
-});
-
-describe("a nation's fit bounds", () => {
-  it("reads a stored box, unwraps one across ±180 and refuses a malformed one", () => {
-    expect(nationFitBounds([1, 2, 3, 4])).toEqual([1, 2, 3, 4]);
-    expect(nationFitBounds([170, -5, -170, 5])).toEqual([170, -5, 190, 5]);
-    expect(nationFitBounds([1, 2, "3", 4])).toBeNull();
-    expect(nationFitBounds(null)).toBeNull();
   });
 });

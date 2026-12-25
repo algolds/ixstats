@@ -89,6 +89,21 @@ describe("nation attention", () => {
     ]);
   });
 
+  it("measures a nation across 180° as its parts either side, not the ring that jumps there", () => {
+    // 170°E to 170°W, as the map stores it
+    const jumping: Polygon = {
+      type: "Polygon",
+      coordinates: [[[170, 0], [-170, 0], [-170, 10], [170, 10], [170, 0]]], // prettier-ignore
+    };
+    const features = [
+      region("a", "East", square(172, 2, 8), "East"),
+      region("b", "West", square(-180, 2, 8), "West"),
+      region("c", "Beyond", square(160, 2, 5), "Beyond"),
+    ];
+    const items = nationAttention({ features, outline: jumping, gaps: [] });
+    expect(items.map((i) => [i.kind, i.featureId])).toEqual([["region-outside", "c"]]);
+  });
+
   it("flags stranded cities, POIs, and peaks outside land as place-in-ocean without deleting them", () => {
     const features: EditorFeature[] = [
       region("a", "West", square(0, 0, 10), "West"),
@@ -110,7 +125,12 @@ describe("player requests", () => {
         { id: "q2", countryName: "Urcea", editType: "city" },
       ])
     ).toEqual([
-      { id: "request:q1", kind: "request", label: "Caphiria asks to change its border", requestId: "q1" },
+      {
+        id: "request:q1",
+        kind: "request",
+        label: "Caphiria asks to change its border",
+        requestId: "q1",
+      },
       { id: "request:q2", kind: "request", label: "Urcea asks to change a city", requestId: "q2" },
     ]);
   });

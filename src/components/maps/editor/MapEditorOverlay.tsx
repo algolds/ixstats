@@ -17,7 +17,7 @@ import { useMapEditorOverlayState } from "./hooks/useMapEditorOverlayState";
 import { useEditorKeyboardShortcuts } from "./hooks/useEditorKeyboardShortcuts";
 import { useBorderEditorLayers } from "./hooks/useBorderEditorLayers";
 import { EditorLoadingScreen } from "./utils/editor-overlay-helpers";
-import { EditorShell } from "./shell/EditorShell";
+import { EditorShell, type PhonePanel } from "./shell/EditorShell";
 import { EditorTopBar } from "./shell/EditorTopBar";
 import { OutlineToggles } from "./shell/OutlineToggles";
 import { ToolRail } from "./shell/ToolRail";
@@ -84,9 +84,14 @@ export default function MapEditorOverlay({
     () => initialMapInstance ?? null
   );
   const [search, setSearch] = useState("");
-  const [outline, setOutline] = useState<{ collapsed: boolean; view: OutlineView }>(() => ({
+  const [outline, setOutline] = useState<{
+    collapsed: boolean;
+    view: OutlineView;
+    phonePanel: PhonePanel | null;
+  }>(() => ({
     collapsed: readOutlineCollapsed(),
     view: "map",
+    phonePanel: null,
   }));
 
   const state = useMapEditorOverlayState({
@@ -103,6 +108,7 @@ export default function MapEditorOverlay({
   const labelsRealm =
     isWorldMode && display?.canEdit && !display.isIxnay ? display.realmSlug : null;
   const notesRealm = isWorldMode && display?.canEdit ? display.realmSlug : null;
+  const climateRealm = isWorldMode && display?.mapPowers?.map_coastline ? display.realmSlug : null;
   const nationNow = state.mapSelectedCountry?.featureId ?? null;
   const shownLabel =
     labelFocus && labelFocus.nationAt === nationNow && !editor.selectedFeature
@@ -120,7 +126,13 @@ export default function MapEditorOverlay({
   const featureSavedAt = editor.lastSavedAt ? editor.lastSavedAt.getTime() : 0;
   const shapeSavedAt = borderState.lastSaved ? borderState.lastSaved.at : 0;
   const lastSavedAt = Math.max(featureSavedAt, shapeSavedAt) || null;
+  const setPhonePanel = (phonePanel: PhonePanel | null) =>
+    setOutline((prev) => ({ ...prev, phonePanel }));
+  /** On a phone the outline sheet covers the map: whatever flies the camera closes it. */
+  const giveWayToMap = () =>
+    setOutline((prev) => (prev.phonePanel === "outline" ? { ...prev, phonePanel: null } : prev));
   const fitBBox = ([w, s, e, n]: [number, number, number, number]) => {
+    giveWayToMap();
     editorMap?.fitBounds([w, s, e, n], { padding: 80, maxZoom: 8 });
   };
   const refreshAfterRevert = () => {
@@ -137,6 +149,7 @@ export default function MapEditorOverlay({
   });
   const highlight = useOutlineHoverHighlight(() => editorMap);
   const flyTo = (lng: number, lat: number) => {
+    giveWayToMap();
     if (isWorldMode && sharedWorldMap) {
       sharedWorldMap.flyTo({ center: [lng, lat], zoom: 5, duration: 600 });
       return;
@@ -253,7 +266,7 @@ export default function MapEditorOverlay({
   };
 
   const openOutlineView = (next: OutlineView) => {
-    setOutline({ collapsed: false, view: next });
+    setOutline((prev) => ({ ...prev, collapsed: false, view: next }));
     writeOutlineCollapsed(false);
   };
 
@@ -274,6 +287,7 @@ export default function MapEditorOverlay({
   /** Drills into a nation (outline row, search); useFitSelectedNation fits the camera. */
   const selectNation = async (nation: SelectedCountry) => {
     if (await pickNationFromMap(nation)) {
+      giveWayToMap();
       if (!isWorldMode) flyTo(nation.centroidLng, nation.centroidLat);
     }
   };
@@ -506,6 +520,18 @@ export default function MapEditorOverlay({
       focusLabel({ kind: "label", id: hit.id });
     }
   };
+  // The outline's feature and gap rows fly the camera from inside the editor state
+  const outlineState: typeof state = {
+    ...state,
+    handleSelectFeature: (feature) => {
+      if (feature) giveWayToMap();
+      state.handleSelectFeature(feature);
+    },
+    zoomToFeature: (feature) => {
+      giveWayToMap();
+      state.zoomToFeature(feature);
+    },
+  };
   const nationName = state.activeCountryId
     ? countryTitle(state, countryId)
     : (state.mapSelectedCountry?.displayName ?? null);
@@ -604,6 +630,8 @@ export default function MapEditorOverlay({
           viewportRef={viewportRef}
           topBar={topBar}
           outlineCollapsed={outline.collapsed}
+          phonePanel={outline.phonePanel}
+          onPhonePanelChange={setPhonePanel}
           rail={
             <ToolRail
               slots={rail.slots}
@@ -619,10 +647,11 @@ export default function MapEditorOverlay({
           }
           outline={
             <OutlinePanel
-              state={state}
+              state={outlineState}
               filter={search}
               labelsRealm={labelsRealm}
               notesRealm={notesRealm}
+              climateRealm={climateRealm}
               onSelectNation={(nation) => void selectNation(nation)}
               onFlyTo={flyTo}
               onSelectLabel={(id) => focusLabel({ kind: "label", id })}

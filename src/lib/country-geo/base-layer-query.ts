@@ -8,15 +8,31 @@
 
 import type { PrismaClient } from "@prisma/client";
 import type { Geometry } from "geojson";
+import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
+import { toPolygonal } from "~/lib/maps/polygonal-geometry";
+import {
+  areaRowsSql,
+  holdsPoint,
+  pointRowsSql,
+  WIDE_GEOMETRY,
+  type Candidate,
+} from "~/lib/maps/wide-shapes";
+import { bandRange, highestBand } from "~/lib/worldgen/land-mask";
+
+/** The ground's metres at a [lng, lat] of one realm, null where unknown (`~/server/modules/maps/ground-height`). */
+export type HeightAt = (point: [number, number]) => Promise<number | null>;
 
 interface TerrainPointResult {
   elevationZone: {
     zoneId: string;
     zoneName: string;
-    elevationMin: number;
-    elevationMax: number;
+    /** The band's own metres, else its zone's; null for a land-only band. */
+    elevationMin: number | null;
+    elevationMax: number | null;
     color: string;
   } | null;
+  /** A band at the point, the highest or not, says the land there lies below sea level. */
+  belowSeaBand: boolean;
   climateZone: {
     climateId: string;
     climateName: string;
@@ -38,12 +54,63 @@ interface TerrainAreaResult {
 }
 
 /**
- * Get terrain info at a specific point (elevation zone + climate zone) from the
- * layers of `realmId` only: realms share a coordinate space, so another realm's
- * layers would answer for the same point. When several altitude bands overlap
- * the point, the highest (most specific) band wins, so the result is
- * deterministic rather than whichever row the database returns first.
+ * Terrain info at a specific point (elevation zone + climate zone) from the layers of `realmId` only: realms share a
+ * coordinate space, so another realm's layers would answer for the same point. When several altitude bands overlap the
+ * point, the highest (most specific) band wins, so the result is deterministic rather than whichever row the database
+ * returns first. Rejects when the layers can't be read.
  */
+export async function readTerrainAtPoint(
+  db: PrismaClient,
+  lng: number,
+  lat: number,
+  realmId: string
+): Promise<TerrainPointResult> {
+  const candidates = await db.$queryRawUnsafe<
+    Array<
+      { layerType: string; featureId?: string; properties: Record<string, unknown> } & Candidate
+    >
+  >(
+    `${pointRowsSql(
+      `SELECT "layerType", "featureId", properties, ${WIDE_GEOMETRY} FROM map_layers`,
+      `"isActive" = true AND geom_postgis IS NOT NULL
+       AND "layerType" IN ('altitudes', 'climate') AND "worldId" = $3`,
+      1,
+      2
+    )}
+     ORDER BY "featureId"`,
+    lng,
+    lat,
+    realmId
+  );
+  const results = candidates.filter((row) => holdsPoint(row, lng, lat));
+
+  const bands = results.filter((r) => r.layerType === "altitudes");
+  const altResult = highestBand(bands);
+  const climResult = results.find((r) => r.layerType === "climate");
+  const range = altResult ? bandRange(altResult.properties) : null;
+
+  return {
+    elevationZone: altResult
+      ? {
+          zoneId: (altResult.properties.zoneId as string) ?? "",
+          zoneName: (altResult.properties.zoneName as string) || (range?.zoneName ?? ""),
+          elevationMin: range?.min ?? null,
+          elevationMax: range?.max ?? null,
+          color: (altResult.properties.fill as string) ?? "",
+        }
+      : null,
+    belowSeaBand: bands.some((band) => (bandRange(band.properties)?.min ?? 0) < 0),
+    climateZone: climResult
+      ? {
+          climateId: (climResult.properties.climateId as string) ?? "",
+          climateName: (climResult.properties.climateName as string) ?? "",
+          color: (climResult.properties.fill as string) ?? "",
+        }
+      : null,
+  };
+}
+
+/** `readTerrainAtPoint`, with a failed read answering as a point where nothing is drawn. */
 export async function getTerrainAtPoint(
   db: PrismaClient,
   lng: number,
@@ -51,58 +118,9 @@ export async function getTerrainAtPoint(
   realmId: string
 ): Promise<TerrainPointResult> {
   try {
-    const results = await db.$queryRawUnsafe<
-      Array<{
-        layerType: string;
-        featureId?: string;
-        properties: Record<string, unknown>;
-      }>
-    >(
-      `SELECT "layerType", "featureId", properties
-       FROM map_layers
-       WHERE "isActive" = true
-         AND geom_postgis IS NOT NULL
-         AND "layerType" IN ('altitudes', 'climate')
-         AND "worldId" = $3
-         AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($1, $2), 4326))
-       ORDER BY "featureId"`,
-      lng,
-      lat,
-      realmId
-    );
-
-    const num = (v: unknown): number =>
-      typeof v === "number" && Number.isFinite(v) ? v : -Infinity;
-    const altResult = results
-      .filter((r) => r.layerType === "altitudes")
-      .reduce<(typeof results)[number] | undefined>((best, r) => {
-        if (!best) return r;
-        const dMin = num(r.properties?.elevationMin) - num(best.properties?.elevationMin);
-        if (dMin !== 0) return dMin > 0 ? r : best;
-        return num(r.properties?.elevationMax) > num(best.properties?.elevationMax) ? r : best;
-      }, undefined);
-    const climResult = results.find((r) => r.layerType === "climate");
-
-    return {
-      elevationZone: altResult
-        ? {
-            zoneId: (altResult.properties.zoneId as string) ?? "",
-            zoneName: (altResult.properties.zoneName as string) ?? "",
-            elevationMin: (altResult.properties.elevationMin as number) ?? 0,
-            elevationMax: (altResult.properties.elevationMax as number) ?? 0,
-            color: (altResult.properties.fill as string) ?? "",
-          }
-        : null,
-      climateZone: climResult
-        ? {
-            climateId: (climResult.properties.climateId as string) ?? "",
-            climateName: (climResult.properties.climateName as string) ?? "",
-            color: (climResult.properties.fill as string) ?? "",
-          }
-        : null,
-    };
+    return await readTerrainAtPoint(db, lng, lat, realmId);
   } catch {
-    return { elevationZone: null, climateZone: null };
+    return { elevationZone: null, climateZone: null, belowSeaBand: false };
   }
 }
 
@@ -116,7 +134,9 @@ export async function getTerrainForArea(
   realmId: string
 ): Promise<TerrainAreaResult> {
   try {
-    const geojsonStr = JSON.stringify(geometry);
+    // PostGIS reads the area as planar: one across 180° goes in as its pieces either side of it
+    const area = toPolygonal(geometry);
+    const geojsonStr = JSON.stringify(area ? splitAtSeam(area) : geometry);
 
     // Get altitude zones that intersect this area with approximate % coverage
     const results = await db.$queryRawUnsafe<
@@ -129,21 +149,15 @@ export async function getTerrainForArea(
         intersectArea: number;
       }>
     >(
-      `SELECT
+      `${areaRowsSql("altitudes")}
+       SELECT
          properties->>'zoneId' as "zoneId",
          properties->>'zoneName' as "zoneName",
          COALESCE((properties->>'elevationMin')::int, 0) as "elevationMin",
          COALESCE((properties->>'elevationMax')::int, 0) as "elevationMax",
          properties->>'fill' as color,
-         SUM(ST_Area(
-           ST_Intersection(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
-         )) as "intersectArea"
-       FROM map_layers
-       WHERE "isActive" = true
-         AND "layerType" = 'altitudes'
-         AND geom_postgis IS NOT NULL
-         AND "worldId" = $2
-         AND ST_Intersects(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
+         SUM(ST_Area(ST_Intersection(shape, area))) as "intersectArea"
+       FROM found
        GROUP BY properties->>'zoneId', properties->>'zoneName',
                 properties->>'elevationMin', properties->>'elevationMax',
                 properties->>'fill'
@@ -172,17 +186,11 @@ export async function getTerrainForArea(
       const climateResults = await db.$queryRawUnsafe<
         Array<{ climateName: string; totalArea: number }>
       >(
-        `SELECT
+        `${areaRowsSql("climate")}
+         SELECT
            properties->>'climateName' as "climateName",
-           SUM(ST_Area(
-             ST_Intersection(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
-           )) as "totalArea"
-         FROM map_layers
-         WHERE "isActive" = true
-           AND "layerType" = 'climate'
-           AND geom_postgis IS NOT NULL
-           AND "worldId" = $2
-           AND ST_Intersects(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
+           SUM(ST_Area(ST_Intersection(shape, area))) as "totalArea"
+         FROM found
          GROUP BY properties->>'climateName'
          ORDER BY "totalArea" DESC
          LIMIT 1`,

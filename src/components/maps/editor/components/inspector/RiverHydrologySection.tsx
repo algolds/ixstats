@@ -110,8 +110,8 @@ export const RiverHydrologySection = React.memo(function RiverHydrologySection({
 
   const sourceSample = useSampledElevation(source);
   const mouthSample = useSampledElevation(mouth);
-  const sourceElev = sourceSample.data?.midpoint ?? null;
-  const mouthElev = mouthSample.data?.midpoint ?? null;
+  const sourceElev = sourceSample.data?.height ?? null;
+  const mouthElev = mouthSample.data?.height ?? null;
   const { elevDropM, gradientMPerKm, flowRegime } = elevationStats(sourceElev, mouthElev, lengthKm);
 
   return (

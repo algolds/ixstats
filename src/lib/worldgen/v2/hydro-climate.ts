@@ -2,34 +2,23 @@
  * UPG v2 — Unified Hydrology & Climate Pass
  *
  * Executes the cross-referencing sub-passes that compute hydrology and climate together:
- * 1. Coriolis wind belts & mountain wind shadows
- * 2. Upwind trace: distance over land from the windward ocean and the highest barrier crossed
- * 3. Temperature: zonal curve, lapse rate, continentality (cold interiors at mid/high latitudes)
- * 4. Ocean current gyres (warm east coasts, cold west coasts in the subtropics)
- * 5. Precipitation: smooth zonal bands (ITCZ, subtropical highs, westerlies) × continentality,
- *    orographic lift and rain shadows; aridity
- * 6. Priority-flood depression filling & downstream flow routing
- * 7. Flux accumulation, river networks with tributaries, watersheds
- * 8. Lakes in the deepest filled depressions, up to `lakeCoverage` of land
- * 9. Trewartha biome classification (12 biomes) from month counts of a seasonal temperature curve
+ * 1. Twelve months of temperature and rain per cell (`climate-months.ts`), kept as their mean and sum; aridity
+ * 2. Priority-flood depression filling & downstream flow routing
+ * 3. Flux accumulation, river networks with tributaries, watersheds
+ * 4. Lakes in the deepest filled depressions, up to `lakeCoverage` of land
+ * 5. Trewartha biome classification (12 biomes) of the twelve months
  */
 
+import { classifyMonths } from "../climate-rules";
+import { monthsAt, traceClimate, type ClimateInputs } from "./climate-months";
 import type { WorldGraph, WorldGenParams, RiverNetwork } from "./types";
-import { CLIMATE_CONSTANTS, getElevationZone } from "./config";
+import { CLIMATE_CONSTANTS, getElevationZone, ICE_CAP_BIOME, TREWARTHA_BIOMES } from "./config";
 import { MinHeap } from "./helpers/heap";
 import { cellLat, cellLng, cellAreaKm2, lngDelta } from "./mesh";
 
-/** Steps (cells, ~100 km each at default resolution) traced upwind. */
-const UPWIND_STEPS = 40;
-
-interface UpwindTrace {
-  /** km travelled over land before reaching the windward ocean (capped) */
-  landKm: Float32Array;
-  /** rain-shadow strength: height of upwind ground above this cell (m), fading with distance */
-  barrier: Float32Array;
-  /** elevation of the immediate upwind neighbour (m) */
-  upwindH: Float32Array;
-}
+/** One cell's year, refilled for every cell. */
+const temps = new Float64Array(12);
+const rains = new Float64Array(12);
 
 /**
  * Main entry point for the unified hydrology and climate pass.
@@ -39,11 +28,8 @@ export function computeHydroClimate(graph: WorldGraph, params: WorldGenParams): 
   const { cells } = graph;
   const n = cells.n;
 
-  computeWindPatterns(graph);
-  const upwind = traceUpwind(graph);
-  computeTemperature(graph, params, upwind);
-  computeOceanCurrents(graph);
-  computePrecipitation(graph, params, upwind);
+  const inputs = traceClimate(graph);
+  computeYears(graph, inputs, params);
 
   const depressionDepths = fillDepressionsAndRouteFlow(graph);
 
@@ -65,7 +51,7 @@ export function computeHydroClimate(graph: WorldGraph, params: WorldGenParams): 
   cells.lake.fill(0);
   if (params.hasLakes) generateLakes(graph, params, depressionDepths);
 
-  classifyBiomes(graph, upwind);
+  classifyBiomes(graph, inputs, params);
 }
 
 /** Planar east/north offset in degrees from cell a to cell b, longitude scaled by cos(lat) and seam-wrapped. */
@@ -77,312 +63,32 @@ function offset(graph: WorldGraph, a: number, b: number): [number, number] {
   ];
 }
 
-// Pass 1: Wind Patterns (Coriolis)
-
-function computeWindPatterns(graph: WorldGraph): void {
-  const { cells } = graph;
-  const n = cells.n;
-
-  for (let i = 0; i < n; i++) {
-    const lat = cellLat(graph, i);
-    const absLat = Math.abs(lat);
-
-    // Direction the air moves toward: 0 = East, π/2 = North, π = West
-    let windAngleRad: number;
-    if (absLat < 30) {
-      // Trade winds blow toward the west and the equator
-      windAngleRad = lat > 0 ? Math.PI * 1.1 : Math.PI * 0.9;
-    } else if (absLat < 60) {
-      // Westerlies blow toward the east and the pole
-      windAngleRad = lat > 0 ? Math.PI * 0.1 : Math.PI * 1.9;
-    } else {
-      // Polar easterlies
-      windAngleRad = Math.PI * 0.95;
-    }
-
-    cells.windDir[i] = windAngleRad;
-    cells.windSpeed[i] = 1.0;
-  }
-
-  // Wind speed reduction behind mountain ridges (wind shadow)
-  for (let i = 0; i < n; i++) {
-    if (!cells.isMountainRidge[i] && cells.h[i]! <= 2000) continue;
-    const wx = Math.cos(cells.windDir[i]!);
-    const wy = Math.sin(cells.windDir[i]!);
-    for (const nb of cells.neighbors[i]!) {
-      const [dx, dy] = offset(graph, i, nb);
-      if (dx * wx + dy * wy > 0) cells.windSpeed[nb] = Math.min(cells.windSpeed[nb]!, 0.35);
-    }
-  }
-}
-
-// Pass 2: Upwind trace
-
-/** A cell's step against one wind direction: the neighbour most nearly upwind and how far it is (degrees). */
-interface UpwindSteps {
-  /** Next cell upwind; -1 when no neighbour lies upwind, -2 when not worked out yet */
-  next: Int32Array;
-  length: Float64Array;
-}
-
-/**
- * Upwind steps by wind direction (the angle as `windDir` stores it), per mesh: the step depends on the geometry
- * and the direction alone, so graphs on one cached mesh share them, filled in as the traces reach cells.
- */
-const upwindSteps = new WeakMap<Float64Array, Map<number, UpwindSteps>>();
-
-function stepsAgainst(graph: WorldGraph, windDir: number): UpwindSteps {
-  const { p, n } = graph.cells;
-  let byDir = upwindSteps.get(p);
-  if (!byDir) {
-    byDir = new Map();
-    upwindSteps.set(p, byDir);
-  }
-  let steps = byDir.get(windDir);
-  if (!steps) {
-    steps = { next: new Int32Array(n).fill(-2), length: new Float64Array(n) };
-    byDir.set(windDir, steps);
-  }
-  return steps;
-}
-
-/** The neighbour of `cur` most nearly along (ux, uy), recorded in `steps`. */
-function stepUpwind(
-  graph: WorldGraph,
-  cur: number,
-  ux: number,
-  uy: number,
-  steps: UpwindSteps
-): void {
-  let best = -1;
-  let bestDot = 0;
-  let bestLen = 0;
-  const curLng = cellLng(graph, cur);
-  const curLat = cellLat(graph, cur);
-  const cosCur = Math.cos((curLat * Math.PI) / 180);
-  for (const nb of graph.cells.neighbors[cur]!) {
-    const dx = lngDelta(curLng, cellLng(graph, nb)) * cosCur;
-    const dy = cellLat(graph, nb) - curLat;
-    // Only a neighbour with a positive component along the upwind direction can beat bestDot
-    const along = dx * ux + dy * uy;
-    if (!(along > 0)) continue;
-    const len = Math.hypot(dx, dy);
-    const dot = len > 0 ? along / len : 0;
-    if (dot > bestDot) {
-      bestDot = dot;
-      best = nb;
-      bestLen = len;
-    }
-  }
-  steps.next[cur] = best;
-  steps.length[cur] = bestLen;
-}
-
-/** Walk each land cell against the wind until the ocean, recording land distance and barriers. */
-export function traceUpwind(graph: WorldGraph): UpwindTrace {
-  const { cells } = graph;
-  const n = cells.n;
-  const landKm = new Float32Array(n);
-  const barrier = new Float32Array(n);
-  const upwindH = new Float32Array(n);
-
-  let steps: UpwindSteps | null = null;
-  let stepsDir = NaN;
-  for (let i = 0; i < n; i++) {
-    if (!cells.isLand[i]) continue;
-    // The whole walk follows this cell's wind (a few directions over the globe)
-    const windDir = cells.windDir[i]!;
-    if (windDir !== stepsDir) {
-      steps = stepsAgainst(graph, windDir);
-      stepsDir = windDir;
-    }
-    const { next, length } = steps!;
-    const ux = -Math.cos(windDir);
-    const uy = -Math.sin(windDir);
-    let cur = i;
-    let km = 0;
-    let top = 0;
-    for (let step = 0; step < UPWIND_STEPS; step++) {
-      if (next[cur] === -2) stepUpwind(graph, cur, ux, uy, steps!);
-      const best = next[cur]!;
-      if (best < 0) break;
-      if (step === 0) upwindH[i] = Math.max(0, cells.h[best]!);
-      if (!cells.isLand[best]) break;
-      km += length[cur]! * 111;
-      // Air re-moistens downwind of a range, so a barrier's shadow fades over ~1500 km
-      top = Math.max(top, (cells.h[best]! - cells.h[i]!) * Math.exp(-km / 1500));
-      cur = best;
-    }
-    landKm[i] = km;
-    barrier[i] = top;
-  }
-  return { landKm, barrier, upwindH };
-}
-
-// Pass 3: Temperature
-
-/** Annual-mean sea-level temperature by latitude (°C): ~28 at the equator, ~13 at 45°, ~-30 at the poles. */
-function zonalTemperature(absLat: number): number {
-  return (
-    CLIMATE_CONSTANTS.equatorialTemp - CLIMATE_CONSTANTS.latitudeTempCurvature * absLat * absLat
-  );
-}
-
-function computeTemperature(graph: WorldGraph, params: WorldGenParams, upwind: UpwindTrace): void {
-  const { cells } = graph;
-  for (let i = 0; i < cells.n; i++) {
-    const absLat = Math.abs(cellLat(graph, i));
-    const lapse = (Math.max(0, cells.h[i]!) / 1000) * CLIMATE_CONSTANTS.lapseRatePerKm;
-    // Continental interiors at mid/high latitudes have cold winters, pulling the annual mean down
-    const continentality =
-      Math.min(1, upwind.landKm[i]! / 3000) * Math.max(0, Math.min(1, (absLat - 30) / 30));
-    cells.temp[i] =
-      zonalTemperature(absLat) +
-      params.temperatureOffset -
-      lapse -
-      CLIMATE_CONSTANTS.continentalCooling * continentality;
-  }
-}
-
-// Pass 4: Ocean Currents
-
-const COAST_CURRENT_DECAY = [1.0, 0.65, 0.35, 0.15] as const;
-
-function computeOceanCurrents(graph: WorldGraph): void {
-  const { cells } = graph;
-  const n = cells.n;
-  cells.oceanCurrentInfluence.fill(0);
-
-  // Pass 1: score direct shoreline cells (coastDist === 0) for east vs west ocean exposure
-  // and immediately apply thermal modifier (avoiding a full-mesh rescan).
-  const hop = new Int8Array(n).fill(-1);
-  let frontier = new Int32Array(n);
-  let frontierLen = 0;
-
-  for (let i = 0; i < n; i++) {
-    if (!cells.isLand[i] || cells.coastDist[i]! !== 0) continue;
-    const lng = cellLng(graph, i);
-    const absLat = Math.abs(cellLat(graph, i));
-    if (absLat < 15 || absLat > 55) continue;
-
-    let oceanEast = false;
-    let oceanWest = false;
-    for (const nb of cells.neighbors[i]!) {
-      if (cells.isLand[nb]) continue;
-      const d = lngDelta(lng, cellLng(graph, nb));
-      if (d > 0) oceanEast = true;
-      if (d < 0) oceanWest = true;
-    }
-
-    if (oceanEast && !oceanWest) {
-      const inf = CLIMATE_CONSTANTS.warmCurrentBoost;
-      cells.oceanCurrentInfluence[i] = inf;
-      cells.temp[i] += inf;
-      hop[i] = 0;
-      frontier[frontierLen++] = i;
-    } else if (oceanWest && !oceanEast) {
-      const inf = CLIMATE_CONSTANTS.coldCurrentReduction;
-      cells.oceanCurrentInfluence[i] = inf;
-      cells.temp[i] += inf;
-      hop[i] = 0;
-      frontier[frontierLen++] = i;
-    }
-  }
-
-  // Pass 2: propagate coastal current influence inland across coastDist 1..3 using flat typed arrays.
-  if (frontierLen === 0) return;
-  const sum = new Float32Array(n);
-  const cnt = new Uint8Array(n);
-  let nextFrontier = new Int32Array(n);
-
-  for (let step = 1; step < COAST_CURRENT_DECAY.length && frontierLen > 0; step++) {
-    const ratio = COAST_CURRENT_DECAY[step]! / COAST_CURRENT_DECAY[step - 1]!;
-    let nextLen = 0;
-    for (let f = 0; f < frontierLen; f++) {
-      const src = frontier[f]!;
-      const val = cells.oceanCurrentInfluence[src]!;
-      for (const nb of cells.neighbors[src]!) {
-        if (!cells.isLand[nb] || hop[nb] !== -1 || cells.coastDist[nb]! > 3) continue;
-        const absLat = Math.abs(cellLat(graph, nb));
-        if (absLat < 15 || absLat > 55) continue;
-        if (cnt[nb] === 0) nextFrontier[nextLen++] = nb;
-        sum[nb] += val;
-        cnt[nb]++;
-      }
-    }
-    for (let k = 0; k < nextLen; k++) {
-      const cell = nextFrontier[k]!;
-      const inf = (sum[cell]! / cnt[cell]!) * ratio;
-      cells.oceanCurrentInfluence[cell] = inf;
-      cells.temp[cell] += inf;
-      hop[cell] = step;
-      sum[cell] = 0;
-      cnt[cell] = 0;
-    }
-    const tmp = frontier;
-    frontier = nextFrontier;
-    nextFrontier = tmp;
-    frontierLen = nextLen;
-  }
-}
-
-// Pass 5: Precipitation & Rain Shadows
-
-/** Zonal mean precipitation (mm/yr): ITCZ peak, subtropical dry belt, mid-latitude storm track, dry poles. */
-function zonalPrecipitation(absLat: number): number {
-  return (
-    250 + 1800 * Math.exp(-((absLat / 16) ** 2)) + 800 * Math.exp(-(((absLat - 48) / 15) ** 2))
-  );
-}
+// Pass 1: The year's temperature and rain
 
 /** Köppen dry threshold (mm/yr, evenly spread rain): below it, evaporation outpaces rainfall. */
 function dryThreshold(temp: number): number {
   return 20 * Math.max(0, temp) + 140;
 }
 
-function computePrecipitation(
-  graph: WorldGraph,
-  params: WorldGenParams,
-  upwind: UpwindTrace
-): void {
+/** The mean and the sum of every cell's twelve months, at sea too. */
+function computeYears(graph: WorldGraph, inputs: ClimateInputs, params: WorldGenParams): void {
   const { cells } = graph;
   for (let i = 0; i < cells.n; i++) {
-    const absLat = Math.abs(cellLat(graph, i));
-    let p = zonalPrecipitation(absLat);
-
-    if (cells.isLand[i]) {
-      const h = Math.max(0, cells.h[i]!);
-      // Onshore winds wet the windward coast (east coasts in the trades, west coasts in the
-      // westerlies); moisture is then rained out inland, slowly under the ITCZ and monsoons
-      const decayKm = 5000 + 5000 * Math.exp(-((absLat / 18) ** 2));
-      p *= (1 + 1.2 * Math.exp(-upwind.landKm[i]! / 600)) * Math.exp(-upwind.landKm[i]! / decayKm);
-      // Rain shadow behind higher ground, orographic lift on windward slopes
-      p *= Math.exp(-Math.max(0, upwind.barrier[i]! - 300) / 1500);
-      const lift = h - upwind.upwindH[i]!;
-      if (lift > 150) p *= 1 + Math.min(1.2, lift / 1500);
-      // Warm currents feed coastal rain; cold currents stabilise the air (coastal deserts),
-      // scaling smoothly with the inland-decayed ocean current influence.
-      const current = cells.oceanCurrentInfluence[i]!;
-      if (current > 0) {
-        const strength = Math.min(1, current / Math.max(0.1, CLIMATE_CONSTANTS.warmCurrentBoost));
-        p *= 1 + 0.3 * strength;
-      } else if (current < 0) {
-        const strength = Math.min(
-          1,
-          Math.abs(current) / Math.max(0.1, Math.abs(CLIMATE_CONSTANTS.coldCurrentReduction))
-        );
-        p *= 1 - 0.4 * strength;
-      }
+    monthsAt(graph, inputs, params, i, temps, rains);
+    let heat = 0;
+    let rain = 0;
+    for (let month = 0; month < 12; month++) {
+      heat += temps[month]!;
+      rain += rains[month]!;
     }
-
-    p = Math.max(30, Math.min(5000, p * params.precipitationScale));
-    cells.prec[i] = p;
+    cells.temp[i] = heat / 12;
+    cells.prec[i] = rain;
     // Aridity 0..1: 0.5 sits on the dry threshold
-    cells.aridity[i] = Math.max(0, Math.min(1, 1 - p / (2 * dryThreshold(cells.temp[i]!))));
+    cells.aridity[i] = Math.max(0, Math.min(1, 1 - rain / (2 * dryThreshold(heat / 12))));
   }
 }
 
-// Pass 6: Depression Filling & Flow Routing
+// Pass 2: Depression Filling & Flow Routing
 
 /**
  * Priority-flood from the ocean: every land cell gets a monotone path to the sea.
@@ -440,7 +146,7 @@ function fillDepressionsAndRouteFlow(graph: WorldGraph): Float32Array {
   return depressionDepths;
 }
 
-// Pass 7: Rivers, Tributaries & Watersheds
+// Pass 3: Rivers, Tributaries & Watersheds
 
 /** Land cells ordered from highest to lowest (sources before mouths). */
 function landByHeightDesc(graph: WorldGraph): number[] {
@@ -551,7 +257,7 @@ function generateRiverNetworks(graph: WorldGraph, params: WorldGenParams, land: 
   }
 }
 
-// Pass 8: Lakes (filled depressions)
+// Pass 4: Lakes (filled depressions)
 
 /**
  * Lakes are the deepest filled depressions (by water volume), added until their surface reaches
@@ -612,69 +318,31 @@ function generateLakes(graph: WorldGraph, params: WorldGenParams, depths: Float3
   }
 }
 
-// Pass 9: Biomes (Trewartha)
+// Pass 5: Biomes (Trewartha)
 
-/**
- * Half the annual temperature range (°C): ~1.5 at the equator, growing poleward, and up to
- * 2.5× larger deep inside continents than on windward coasts. The slope is fitted to the real Earth
- * (earth-climate.test.ts scores 0.33-0.37 alike; 0.25 left the boreal forests with tundra summers).
- */
-export function seasonalAmplitude(absLat: number, landKm: number): number {
-  const continentality = Math.min(1, landKm / 2000);
-  return 1.5 + 0.33 * absLat * (0.4 + 0.6 * continentality);
+const HIGHLAND_BIOME = 11;
+/** The sea's biome is only told apart as ice or open water; open water takes the oceanic type's id. */
+const OPEN_SEA_BIOME = 6;
+const BIOME_OF_CODE = new Map(TREWARTHA_BIOMES.map(({ code, id }) => [code, id]));
+
+/** The Trewartha type of the months in `temps` and `rains`; ids index TREWARTHA_BIOMES. */
+function classifyLandBiome(mean: number, height: number, southern: boolean): number {
+  // Cold enough for an ice sheet that keeps itself, whatever its summer
+  if (mean < CLIMATE_CONSTANTS.iceSheetTemp) return ICE_CAP_BIOME;
+  if (height >= CLIMATE_CONSTANTS.highlandHeight && Math.max(...temps) > 0) return HIGHLAND_BIOME;
+  return BIOME_OF_CODE.get(classifyMonths("trewartha", temps, rains, southern))!;
 }
 
-/** Months (0-12) with a mean above `threshold`, for a sinusoidal year of the given mean and amplitude. */
-function monthsAbove(threshold: number, mean: number, amplitude: number): number {
-  const x = (threshold - mean) / amplitude;
-  return x <= -1 ? 12 : x >= 1 ? 0 : (12 * Math.acos(x)) / Math.PI;
-}
-
-/** Trewartha group from mean temperature, seasonal amplitude and precipitation; ids index TREWARTHA_BIOMES. */
-function classifyLandBiome(
-  temp: number,
-  amplitude: number,
-  prec: number,
-  h: number,
-  absLat: number,
-  maritime: boolean
-): number {
-  const warmest = temp + amplitude;
-  const coldest = temp - amplitude;
-  // Fi: ice cap — no month above freezing, or cold enough for a self-sustaining ice sheet
-  if (warmest <= 0 || temp < CLIMATE_CONSTANTS.iceSheetTemp) return 10;
-  if (h >= 2300) return 11; // H: highland
-  if (warmest < 10) return 9; // Ft: tundra, no month above 10 °C
-  const warmMonths = monthsAbove(10, temp, amplitude);
-  if (warmMonths < 4) return 8; // E: boreal, 1-3 months above 10 °C
-  const dry = dryThreshold(temp);
-  if (prec < dry) return prec < dry / 2 ? 3 : 2; // Bw desert / Bs steppe
-  if (coldest >= 18) return prec >= 1700 ? 0 : 1; // Ar / Aw: every month above 18 °C
-  if (warmMonths >= 8) {
-    // Cs: dry-summer windward (west) coasts under the poleward edge of the subtropical high
-    return absLat >= 28 && absLat <= 46 && maritime && prec < 1600 ? 5 : 4;
-  }
-  return coldest > 0 ? 6 : 7; // Do oceanic (mild winters) / Dc continental (freezing winters)
-}
-
-function classifyBiomes(graph: WorldGraph, upwind: UpwindTrace): void {
+function classifyBiomes(graph: WorldGraph, inputs: ClimateInputs, params: WorldGenParams): void {
   const { cells } = graph;
   for (let i = 0; i < cells.n; i++) {
-    const temp = cells.temp[i]!;
+    const mean = cells.temp[i]!;
     if (!cells.isLand[i]) {
       // Sea ice where the water stays frozen most of the year
-      cells.biome[i] = temp < CLIMATE_CONSTANTS.seaIceTemp ? 10 : 6;
+      cells.biome[i] = mean < CLIMATE_CONSTANTS.seaIceTemp ? ICE_CAP_BIOME : OPEN_SEA_BIOME;
       continue;
     }
-    const absLat = Math.abs(cellLat(graph, i));
-    const landKm = upwind.landKm[i]!;
-    cells.biome[i] = classifyLandBiome(
-      temp,
-      seasonalAmplitude(absLat, landKm),
-      cells.prec[i]!,
-      cells.h[i]!,
-      absLat,
-      landKm < CLIMATE_CONSTANTS.maritimeKm
-    );
+    monthsAt(graph, inputs, params, i, temps, rains);
+    cells.biome[i] = classifyLandBiome(mean, cells.h[i]!, cellLat(graph, i) < 0);
   }
 }

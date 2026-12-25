@@ -25,8 +25,8 @@ const PROFILE = {
       { type: "Temperate Oceanic (Do)", percentArea: 80 },
       { type: "x", code: "Cfb", name: "Oceanic", percentArea: 0, color: "#123456" },
     ],
-    estMeanTempC: 14,
-    estAnnualPrecipMm: 1100,
+    meanTemperature: 14 as number | null,
+    annualRain: 1100 as number | null,
   },
   elevation: {
     zones: [{ name: "Coastal Lowlands", percentArea: 100, minElev: 0, maxElev: 99 }],
@@ -85,6 +85,8 @@ jest.mock("~/trpc/react", () => {
       geoCore: { getCountryGeoProfile: query("profile") },
       mycountry: { getRankings: query("rankings") },
       resources: { getCountryResources: query("resources") },
+      // The Land page reads the realm's drawn climate colours; none here
+      realms: { map: { display: { useQuery: () => ({ data: undefined }) } } },
     },
   };
 });
@@ -357,15 +359,34 @@ describe("Land", () => {
     expect(fishery.queryByRole("meter", { name: "Quality" })).not.toBeInTheDocument();
   });
 
-  it("says Not set for rain, and for the risks that follow climate, where climate data is missing", () => {
+  it("reads the climate map's mean temperature and rain as estimates", () => {
+    open("land");
+
+    expect(fact("Mean temperature")).toHaveTextContent("about 14 °C");
+    expect(fact("Rain a year")).toHaveTextContent("about 1,100 mm");
+  });
+
+  it("leaves both rows out where the realm has no climate map", () => {
     mockAnswers.profile = {
       ...PROFILE,
-      climate: { ...PROFILE.climate, estAnnualPrecipMm: 0 },
+      climate: { ...PROFILE.climate, meanTemperature: null, annualRain: null },
+    };
+    open("land");
+
+    expect(screen.queryByText("Mean temperature")).not.toBeInTheDocument();
+    expect(screen.queryByText("Rain a year")).not.toBeInTheDocument();
+    expect(screen.getByText("Temperate Oceanic (Do)")).toBeInTheDocument();
+    expect(fact("Flood")).toHaveTextContent("High");
+  });
+
+  it("says Not set for the risks that follow climate, where no climate zone is drawn", () => {
+    mockAnswers.profile = {
+      ...PROFILE,
+      climate: { ...PROFILE.climate, zones: [] },
       crisisRisk: { ...PROFILE.crisisRisk, hurricane: 0.7, famine: 0.7 },
     };
     open("land");
 
-    expect(fact("Rain a year")).toHaveTextContent("Not set");
     const risks = within(screen.getByRole("heading", { name: "Risks" }).closest("section")!);
     expect(risks.getAllByRole("definition").map((dd) => dd.textContent)).toEqual([
       "Low",
@@ -374,6 +395,34 @@ describe("Land", () => {
     ]);
     // Terrain alone decides it
     expect(fact("Earthquake")).toHaveTextContent("Low");
+  });
+
+  it("says Not set for those risks where the drawn zones are the realm's own inventions", () => {
+    mockAnswers.profile = {
+      ...PROFILE,
+      climate: {
+        ...PROFILE.climate,
+        zones: [{ type: "Glass Waste (Gw)", code: "Gw", name: "Glass Waste", percentArea: 100 }],
+      },
+      crisisRisk: { ...PROFILE.crisisRisk, hurricane: 0.7, famine: 0.7 },
+    };
+    open("land");
+
+    expect(fact("Earthquake")).toHaveTextContent("Low");
+    const risks = within(screen.getByRole("heading", { name: "Risks" }).closest("section")!);
+    expect(risks.getAllByRole("definition").map((dd) => dd.textContent)).toEqual([
+      "Low",
+      "Not set",
+      "Not set",
+    ]);
+  });
+
+  it("says under 10 mm, not about 0 mm, for the driest countries", () => {
+    mockAnswers.profile = { ...PROFILE, climate: { ...PROFILE.climate, annualRain: 0 } };
+    open("land");
+
+    expect(fact("Rain a year")).toHaveTextContent("under 10 mm");
+    expect(fact("Rain a year")).not.toHaveTextContent("about");
   });
 
   it("shows its own error, and Economy still works", () => {

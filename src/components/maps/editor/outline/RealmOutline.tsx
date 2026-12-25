@@ -25,6 +25,7 @@ import {
 import type { SelectedCountry } from "~/components/maps/core/IxWorldMap";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import { AttentionList } from "./AttentionList";
+import { ClimateCheck } from "./ClimateCheck";
 import { OutlineSection } from "./OutlineSection";
 import { outlineHoverHandlers, outlineRowId, type OutlineHover } from "./outline-hover";
 
@@ -43,6 +44,8 @@ interface RealmOutlineProps {
   labelsRealm: string | null;
   /** The realm whose admin attention items (requests, notes, fact mismatches) are listed, including Ixnay */
   notesRealm?: string | null;
+  /** The realm whose climate check is listed, Ixnay included; null without its `map_coastline` power */
+  climateRealm?: string | null;
   onSelectNation: (nation: SelectedCountry) => void;
   onFlyTo: (lng: number, lat: number) => void;
   onSelectLabel: (id: string) => void;
@@ -199,6 +202,7 @@ export function RealmOutline(props: RealmOutlineProps) {
     filter,
     labelsRealm,
     notesRealm,
+    climateRealm,
     onSelectNation,
     onFlyTo,
     onSelectLabel,
@@ -277,6 +281,7 @@ export function RealmOutline(props: RealmOutlineProps) {
         }}
         footer={<LinkingActions state={state} />}
       />
+      {climateRealm && <ClimateCheck realm={climateRealm} onFlyTo={onFlyTo} />}
       {claimed.length > 0 && (
         <OutlineSection id="nations" title="Nations" count={claimed.length}>
           <div className="px-4 pb-2">

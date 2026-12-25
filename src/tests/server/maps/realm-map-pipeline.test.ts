@@ -21,6 +21,10 @@ jest.mock("~/server/modules/maps/realm-dem", () => ({
 jest.mock("~/server/modules/maps/realm-drainage", () => ({
   ensureRealmDrainage: jest.fn().mockResolvedValue(true),
 }));
+jest.mock("~/server/modules/maps/realm-climate", () => ({
+  planRealmClimate: jest.fn(),
+  applyRealmClimate: jest.fn(),
+}));
 jest.mock("~/server/modules/maps/realm-terrain-base", () => ({
   planRealmTerrainBase: jest.fn(),
   applyRealmTerrainBase: jest.fn(),
@@ -35,7 +39,13 @@ jest.mock("~/lib/system/job-lock", () => ({
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { realmMapPipelineSchema } from "~/lib/maps/realm-map-pipeline";
+import {
+  needsStoredPipeline,
+  orderedSteps,
+  realmMapPipelineSchema,
+} from "~/lib/maps/realm-map-pipeline";
+import { applyRealmClimate, planRealmClimate } from "~/server/modules/maps/realm-climate";
+import { runClimateStep } from "~/server/modules/maps/realm-map-pipeline.climate";
 import { processMapImportQueue, runMapImportJob } from "~/server/modules/maps/map-import.jobs";
 import { MapImportError } from "~/server/modules/maps/map-import.realm";
 import { saveMapUpload } from "~/server/modules/maps/map-import.storage";
@@ -58,6 +68,7 @@ import { measureRealm } from "~/server/modules/maps/realm-calibration";
 import { realmLabelSeedFileSchema } from "~/lib/maps/realm-labels";
 import { seedRealmLabels } from "~/server/modules/maps/realm-labels";
 import type { PrismaClient } from "@prisma/client";
+import { runMapPipelineJob } from "~/server/modules/maps/realm-map-pipeline.job";
 import { runReliefStep } from "~/server/modules/maps/realm-map-pipeline.relief";
 import { applyRealmDem, planRealmDem } from "~/server/modules/maps/realm-dem";
 import { ensureRealmDrainage } from "~/server/modules/maps/realm-drainage";
@@ -613,5 +624,81 @@ describe("the relief step", () => {
       expect(report.status).toBe("changed");
       expect(report.summary).toMatch(/drainage worked out/);
     });
+  });
+});
+
+/** The `climate` step: the realm's monthly climate, after the relief. It reads no art and no stored pipeline. */
+describe("the climate step", () => {
+  const ctx = (dryRun: boolean) =>
+    ({
+      db: {} as PrismaClient,
+      realm: { id: "r1", slug: "ixnay", name: "Ixnay" },
+      dryRun,
+      progress: jest.fn(),
+    }) as unknown as StepContext;
+  const plan = (changed: boolean) => ({
+    version: "0123456789abcdef",
+    settings: { temperatureOffset: -3, precipitationScale: 1 },
+    grid: new Int16Array(),
+    changed,
+  });
+  beforeEach(() => jest.clearAllMocks());
+
+  it("runs after the relief and needs no stored pipeline, alone or with it", () => {
+    expect(orderedSteps(["labels", "climate", "relief"])).toEqual(["relief", "climate", "labels"]);
+    expect(needsStoredPipeline(["relief", "climate"])).toBe(false);
+    expect(needsStoredPipeline(["climate", "labels"])).toBe(true);
+  });
+
+  it("only reports on a dry run, and saves on an apply", async () => {
+    jest.mocked(planRealmClimate).mockResolvedValue(plan(true));
+    await expect(runClimateStep(ctx(true))).resolves.toMatchObject({ status: "would-change" });
+    expect(applyRealmClimate).not.toHaveBeenCalled();
+
+    const applied = await runClimateStep(ctx(false));
+    expect(applied.status).toBe("changed");
+    expect(applied.summary).toContain("0123456789abcdef");
+    expect(applyRealmClimate).toHaveBeenCalledWith(expect.anything(), "r1", plan(true));
+  });
+
+  it("reports an unchanged climate, and skips a realm with no land", async () => {
+    jest.mocked(planRealmClimate).mockResolvedValue(plan(false));
+    await expect(runClimateStep(ctx(false))).resolves.toMatchObject({ status: "unchanged" });
+
+    jest.mocked(planRealmClimate).mockResolvedValue(null);
+    await expect(runClimateStep(ctx(false))).resolves.toMatchObject({
+      status: "skipped",
+      summary: "No land to work out a climate for",
+    });
+    expect(applyRealmClimate).not.toHaveBeenCalled();
+  });
+
+  it("is left alone when the relief step of the same run failed", async () => {
+    const db = setup();
+    db.mapLayer.rows.push({
+      realmId: "r1",
+      layerType: "altitudes",
+      isActive: true,
+      geometry: { type: "Polygon", coordinates: [] },
+      properties: {},
+    });
+    jest.mocked(planRealmRelief).mockRejectedValueOnce(new Error("sharp ran out of memory"));
+    jest.mocked(planRealmClimate).mockResolvedValue(plan(true));
+    const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const options = { steps: ["relief", "climate"], dryRun: false };
+    const job = { id: "j1", realmId: "r1", options, requestedBy: "script:test" };
+    const progress = { write: jest.fn(), isCancelled: () => false };
+    const { steps } = await runMapPipelineJob(db as never, job, progress);
+    logged.mockRestore();
+
+    expect(steps.map(({ step, status }) => [step, status])).toEqual([
+      ["relief", "failed"],
+      ["climate", "skipped"],
+    ]);
+    expect(steps[1]!.summary).toBe(
+      "The relief step failed, so the climate was left as it was instead of worked out from old heights"
+    );
+    expect(planRealmClimate).not.toHaveBeenCalled();
+    expect(applyRealmClimate).not.toHaveBeenCalled();
   });
 });

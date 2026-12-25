@@ -32,6 +32,15 @@ capability integer. Each release entry below lists which components advanced and
 - **Fixes:** country names always appear on the globe, the timeline shows past borders again, the editor shows elevation in metres, and starting Pin stops Measure (and the reverse).
 - **Analytics:** each legend shows the colours on the map, and a layer that cannot load says so and offers a retry.
 - **Faster:** relief downloads one set of tiles instead of two, the map no longer fetches every nation's details up front, and edits to cities, regions or settings keep the cached terrain tiles.
+- **Temperature and rain:** "What's here" shows a place's temperature and rain through the year, and the country card gives a nation's mean temperature and yearly rain. They follow the climate zones drawn on the map, which don't change.
+- **Climate check:** the map editor lists places where a drawn climate zone looks unlikely, with a button to go there. The editor also shows the climate legend and fades the nation colours while Climate zones is on.
+- **World generator:** a new climate that moves with the seasons. The same seed now makes different zones, rivers and nation starts, and drafts saved in a browser are dropped. Worlds already applied don't change.
+- **Heights:** "What's here" names the highest ground at a spot, and a new city takes its height from the terrain.
+- **Roads and rail:** difficulty follows the ground a route crosses, the same in both directions, for drawn and generated routes. Existing land routes are rated again, which changes their cost and upkeep.
+- **Route generator:** it asks before it replaces a nation's routes, from the menu and from the route panel, replaces them whole or not at all, says when there is nothing to build, and works for a nation with no capital.
+- **Across 180°:** pins no longer give the country, climate or height of a shape they aren't in, regions are saved whole, and air routes, generated routes, nation framing and draft changes come out right.
+- **Editor fixes:** the Climate zones switch works again, search results can be clicked, drawing tools start while the map is loading, opening a region to reshape it leaves its shape alone, saving it keeps all of its land, and a save that fails can be tried again.
+- **Display fixes:** climate legend colours match the map, a continent filter keeps its colours, the map's hover label is readable in the dark theme, and the editor outline no longer covers the map on a phone.
 
 ### Faster on phones
 

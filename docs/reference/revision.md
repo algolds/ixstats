@@ -49,7 +49,7 @@ Versioning communicates:
  │                            │ topography, and climate biomes.                                   │
  │ • Map Editor               │ Draw and edit national borders, sub-national regions, provinces,  │
  │                            │ cities, points of interest (POIs), and snap Voronoi vertices.     │
- │ • Atlas Engine (v5)        │ "Geography is King" pipeline: grounded manual IxEarth cartography │
+ │ • Atlas Engine (v6)        │ "Geography is King" pipeline: grounded manual IxEarth cartography │
  │                            │ (climate, topography, PostGIS topology) + procedural UPG v2 mesh. │
  └────────────────────────────────────────────────────────────────────────────────────────────────┘
 

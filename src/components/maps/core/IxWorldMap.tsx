@@ -253,13 +253,11 @@ const IxWorldMap = memo(
       map: mapInstance,
       isLoaded,
       layers,
-      geographyFilter,
       topCountryNames,
       selectedCountryId,
       editorInteractionMode,
       isMeasuring,
       isPinToolActive,
-      look: mapLook,
       onCountryClick,
       onCountryHover,
       onMapClick,
@@ -289,6 +287,7 @@ const IxWorldMap = memo(
       tileSource,
       look: mapLook,
       activeStyle,
+      geographyFilter,
       worldEditorActive,
     });
 

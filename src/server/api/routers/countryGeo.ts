@@ -14,6 +14,7 @@ import {
   updateGeoRollupMode,
   rebaseNationalFromGeography,
 } from "~/lib/country-geo";
+import { groundReader } from "~/server/modules/maps/ground-height";
 import { assertOwnerMayEdit } from "~/server/shared/map-feature-lock";
 import { nationLogContext, withMapChange } from "~/server/modules/maps/map-change-log";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
@@ -56,25 +57,20 @@ export const countryGeoRouter = createTRPCRouter({
     }),
 
   /**
-   * `sampleTerrainAt` — sample the terrain-zone elevation band at a (lng, lat) point.
-   * Returns the matching altitudes-layer zone { zoneId, zoneName,
-   * elevationMin, elevationMax, color, midpoint } or null if the point is
-   * outside any zone (e.g., over the ocean for a country whose altitudes
-   * layer is land-only). The `midpoint` is the deterministic value to use
-   * as the city's "elevation" — it's `(elevationMin + elevationMax) / 2`,
-   * rounded to the nearest integer, matching the convention already used
-   * by `src/lib/map-pipeline.ts:186`.
+   * The terrain at a point: the highest altitude band there, and `height`, the metres a new city placed there would be
+   * saved with (`groundReader`). Null where the realm knows neither.
    */
   sampleTerrainAt: cachedPublicProcedure
     .input(z.object({ lng: z.number(), lat: z.number(), ...realmScopeInput.shape }))
     .query(async ({ ctx, input }) => {
-      // The viewed realm's altitude layer only: realms share coordinates
+      // The viewed realm's terrain only: realms share coordinates
       const realmId = await viewerRealmId(ctx, input.realm);
-      const result = await getTerrainAtPoint(ctx.db, input.lng, input.lat, realmId);
-      if (!result.elevationZone) return null;
-      const { elevationMin, elevationMax, zoneId, zoneName, color } = result.elevationZone;
-      const midpoint = Math.round((elevationMin + elevationMax) / 2);
-      return { zoneId, zoneName, elevationMin, elevationMax, color, midpoint };
+      const [{ elevationZone }, height] = await Promise.all([
+        getTerrainAtPoint(ctx.db, input.lng, input.lat, realmId),
+        groundReader(ctx.db, realmId)([input.lng, input.lat]),
+      ]);
+      if (!elevationZone && height === null) return null;
+      return { ...elevationZone, height };
     }),
 
   /**

@@ -42,6 +42,7 @@ interface DragVertexState extends VertexRef {
   initialNeighbors: Map<string, Polygon | MultiPolygon>;
   initialChangedNeighborIds: Set<string>;
   initialTopology: TopologyIndex | null;
+  initialDirty: boolean;
   /** Neighbour vertices that shared this vertex at drag start (never welds unrelated vertices swept over mid-drag). */
   partnerRefs: TopologyRef[];
   startScreenPoint: ScreenPoint;
@@ -51,7 +52,14 @@ interface DragVertexState extends VertexRef {
 
 /** Mutable state of the active region reshape; lives in a ref so map listeners always see it. */
 export interface VertexEditState {
-  edit: { featureId: string; currentGeometry: Polygon | MultiPolygon } | null;
+  edit: {
+    featureId: string;
+    currentGeometry: Polygon | MultiPolygon;
+    /** Set while a save is on its way; `leave` when the edit ends with it ("Done"). */
+    saving?: { leave: boolean };
+  } | null;
+  /** The region has changes that are not saved. */
+  dirty: boolean;
   drag: DragVertexState | null;
   hovered: VertexRef | null;
   lastMouse: ScreenPoint | null;
@@ -67,6 +75,7 @@ export interface VertexEditState {
 
 export const createVertexEditState = (): VertexEditState => ({
   edit: null,
+  dirty: false,
   drag: null,
   hovered: null,
   lastMouse: null,
@@ -99,6 +108,7 @@ interface UseVertexEditPointerProps {
   isLoaded: boolean;
   stRef: { readonly current: VertexEditState };
   latest: { readonly current: VertexEditLatest };
+  markDirty: (dirty: boolean) => void;
   updateVertexEditVis: (fastOnly?: boolean) => void;
   scheduleThrottledUpdate: () => void;
   queueCascadeVisual: (featureId: string, geometry: Polygon | MultiPolygon) => void;
@@ -174,6 +184,7 @@ export function useVertexEditPointer({
   isLoaded,
   stRef,
   latest,
+  markDirty,
   updateVertexEditVis,
   scheduleThrottledUpdate,
   queueCascadeVisual,
@@ -212,6 +223,7 @@ export function useVertexEditPointer({
         initialNeighbors: new Map(st.neighbors),
         initialChangedNeighborIds: new Set(st.changedNeighborIds),
         initialTopology: st.topology && new Map(st.topology),
+        initialDirty: st.dirty,
         partnerRefs,
         startScreenPoint,
         committed,
@@ -341,6 +353,7 @@ export function useVertexEditPointer({
         st.changedNeighborIds = drag.initialChangedNeighborIds;
         st.topology = drag.initialTopology;
         if (redraw) updateVertexEditVis(false);
+        markDirty(drag.initialDirty);
       }
       stopDragging();
     };
@@ -469,6 +482,7 @@ export function useVertexEditPointer({
     isLoaded,
     stRef,
     latest,
+    markDirty,
     updateVertexEditVis,
     scheduleThrottledUpdate,
     queueCascadeVisual,

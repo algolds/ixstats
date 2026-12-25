@@ -1,10 +1,17 @@
 "use client";
 
 import { api, type RouterOutputs } from "~/trpc/react";
-import { climateZoneLabel } from "~/lib/maps/climate-zones";
+import { rainAmount } from "~/lib/maps/climate-readout";
+import {
+  climateZoneColor,
+  climateZoneLabel,
+  type DrawnClimateColors,
+} from "~/lib/maps/climate-zones";
+import { CLIMATE_CODE_TO_NAME } from "~/lib/maps/geo-climate-codes";
 import { ELEVATION_ZONES } from "~/lib/maps/geo-analytics";
 import { knownPlace } from "~/lib/maps/known-place";
-import { CLIMATE_COLORS, CLIMATE_TYPES } from "~/lib/worldgen/climate-system";
+import { CLIMATE_TYPES } from "~/lib/worldgen/climate-system";
+import { useRealmMapDisplay } from "../hooks/useRealmMapDisplay";
 import { formatArea } from "../utils/measure-helpers";
 import { CardSection, Facts, PlaceChip } from "./Facts";
 import { PageState } from "./PageState";
@@ -35,17 +42,20 @@ const modifier = (value: number | undefined) =>
 const riskLevel = (score: number) => (score >= 0.6 ? "High" : score >= 0.3 ? "Medium" : "Low");
 
 /** Ixnay's zones are Trewartha types, such as "Temperate Oceanic (Do)". */
-function climateColor(type: string): string {
+function climateColor(type: string, drawn: DrawnClimateColors | null | undefined): string {
   const code = CLIMATE_TYPES.find((c) => type.endsWith(`(${c})`));
-  return code ? CLIMATE_COLORS[code] : UNKNOWN_ZONE;
+  return code ? climateZoneColor(code, drawn) : UNKNOWN_ZONE;
 }
 
-/** A realm's own climate key names and colours its zones. */
-const climateShares = ({ zones }: Profile["climate"]) =>
+/** A realm's own climate key names and colours its zones; without one they take the colours its map draws. */
+const climateShares = (
+  { zones }: Profile["climate"],
+  drawn: DrawnClimateColors | null | undefined
+) =>
   zones.map(({ type, code, name, color, percentArea }) => ({
     label: code && name ? climateZoneLabel({ code, name }) : type,
     percentArea,
-    color: color ?? climateColor(type),
+    color: color ?? climateColor(type, drawn),
   }));
 
 const elevationShares = ({ zones }: Profile["elevation"]) =>
@@ -64,8 +74,20 @@ function coastline({ coastlineKm, isIsland }: Profile["derived"]) {
   };
 }
 
-/** Every climate zone has rain, so an estimate of 0 means the nation's climate data is missing. */
-const hasClimate = ({ climate }: Profile) => climate.estAnnualPrecipMm > 0;
+const KNOWN_TYPES = new Set(Object.values(CLIMATE_CODE_TO_NAME));
+
+/** The risk rules read Trewartha types: a nation with no zone, or only a realm's own inventions, has none to read. */
+const hasClimate = ({ climate }: Profile) =>
+  climate.zones.some(({ type }) => KNOWN_TYPES.has(type));
+
+/** The year from the realm's climate map; a realm without one has no rows. */
+const yearRows = ({ meanTemperature, annualRain }: Profile["climate"]) =>
+  meanTemperature == null || annualRain == null
+    ? []
+    : [
+        { label: "Mean temperature", value: `about ${whole(meanTemperature)} °C` },
+        { label: "Rain a year", value: rainAmount(annualRain) },
+      ];
 
 /** The highest risks. Without climate data only the earthquake risk, which follows terrain, is known; it comes first. */
 function mainRisks(profile: Profile) {
@@ -82,6 +104,7 @@ function mainRisks(profile: Profile) {
 
 function LandProfile({ profile }: { profile: Profile }) {
   const { area, climate, elevation, hydro, derived, applied } = profile;
+  const drawn = useRealmMapDisplay()?.climateColors;
   return (
     <>
       <Facts
@@ -93,16 +116,8 @@ function LandProfile({ profile }: { profile: Profile }) {
         ]}
       />
       <CardSection title="Climate">
-        {climate.zones.length > 0 && <ZoneShares zones={climateShares(climate)} />}
-        <Facts
-          rows={[
-            { label: "Mean temperature", value: `${climate.estMeanTempC}°C` },
-            {
-              label: "Rain a year",
-              value: hasClimate(profile) ? `${whole(climate.estAnnualPrecipMm)} mm` : null,
-            },
-          ]}
-        />
+        {climate.zones.length > 0 && <ZoneShares zones={climateShares(climate, drawn)} />}
+        <Facts rows={yearRows(climate)} />
       </CardSection>
       <CardSection title="Elevation">
         {elevation.zones.length > 0 && <ZoneShares zones={elevationShares(elevation)} />}

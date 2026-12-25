@@ -43,6 +43,7 @@ import { geoEditorBuildingRouter } from "~/server/api/routers/geo/editor/buildin
 import { geoEditorOutputRouter } from "~/server/api/routers/geo/editor/output";
 import { geoEditorSyncRouter } from "~/server/api/routers/geo/editor/sync";
 import { geoEditorCollabRouter } from "~/server/api/routers/geo/editor/collab";
+import { geoEditorClimateRouter } from "~/server/api/routers/geo/editor/climate";
 import {
   clearEventRealmCachesForTests,
   isPublicEventRealm,
@@ -275,6 +276,28 @@ describe("geoEditor router security & granular power gates", () => {
         featureId: "f1",
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("lists the climate check only for a holder of map_coastline, on Ixnay too", async () => {
+    const officer = (map_coastline: boolean) => ({
+      canEdit: true,
+      isFounder: false,
+      mapPowers: { map_coastline },
+      reason: null,
+    });
+    const check = (realm: { id: string; slug: string; status: string }) =>
+      createCallerFactory(geoEditorClimateRouter)(makeCtx(makeDb(realm))).climateCheck({
+        realm: realm.slug,
+      });
+
+    realmMapAccessMock.mockResolvedValue(officer(false));
+    await expect(check(activeRealm)).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    realmMapAccessMock.mockResolvedValue(officer(true));
+    await expect(check({ id: "default", slug: "ixnay", status: "active" })).resolves.toEqual({
+      total: 0,
+      places: [],
+    });
   });
 
   it("rejects out-of-bounds or empty GeoJSON on border mutations and enforces granular transform/revert/draft-preview gates", async () => {

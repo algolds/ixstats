@@ -16,6 +16,7 @@ import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { isDraftRealm, resolveSourceRealmIdForDraft } from "~/server/modules/maps/map-draft-guard";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
+import { frameBox } from "~/lib/maps/editor/frame-box";
 import { normalizeFeatureWikiUpdate } from "~/lib/maps/wiki-link-fields";
 import { wikiSourceSchema } from "~/lib/wiki-os/wiki-source-availability";
 import { assertCountryInFeatureRealm } from "~/server/shared/realm-link-guard";
@@ -156,7 +157,7 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
             countryId: true,
             areaSqKm: true,
             centroid: true,
-            boundingBox: true,
+            geometry: true,
             properties: true,
             country: { select: { name: true, wikiPageTitle: true, wikiSource: true } },
           },
@@ -170,7 +171,8 @@ export const geoEditorLinkageAssignmentRouter = createTRPCRouter({
         countryId: feature.countryId,
         areaSqKm: feature.areaSqKm,
         centroid: feature.centroid,
-        boundingBox: feature.boundingBox,
+        /** To show it in: the stored box of a nation across 180° is the whole world's */
+        boundingBox: frameBox([feature.geometry as object | null]),
         properties: feature.properties,
         wikiPageTitle: feature.country?.wikiPageTitle ?? null,
         wikiSource: feature.country?.wikiSource ?? null,

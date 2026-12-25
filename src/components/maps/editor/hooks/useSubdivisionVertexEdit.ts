@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Polygon, MultiPolygon } from "geojson";
 import type { EditorMode, EditorFeature } from "~/hooks/useMapEditor";
@@ -8,6 +8,7 @@ import {
   simplifyGeometry,
   sanitizeRegionShape,
 } from "~/lib/maps/border-editor";
+import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
 import { clipGeometryToBorder } from "~/lib/maps/province-importer/topology";
 import { buildTopologyIndex, vkey } from "~/lib/maps/topology-engine";
 import {
@@ -33,6 +34,16 @@ import {
   type VertexEditState,
 } from "./useVertexEditPointer";
 
+/**
+ * Saves the edited region; `cascaded` lists neighbours whose shared vertices moved with it. Answers whether it was
+ * saved: a failure is shown by the saver, and the reshape stays open and unsaved.
+ */
+export type SaveRegionShape = (
+  featureId: string,
+  geometry: object,
+  cascaded?: Array<{ id: string; geometry: object }>
+) => Promise<boolean>;
+
 interface UseSubdivisionVertexEditProps {
   map: MapLibreMap | null;
   isLoaded: boolean;
@@ -40,12 +51,7 @@ interface UseSubdivisionVertexEditProps {
   selectedFeature: EditorFeature | null;
   features: EditorFeature[];
   countryGeometry: Polygon | MultiPolygon | null;
-  /** Saves the edited region; `cascaded` lists neighbours whose shared vertices moved with it. */
-  onGeometryUpdate?: (
-    featureId: string,
-    geometry: object,
-    cascaded?: Array<{ id: string; geometry: object }>
-  ) => void;
+  onGeometryUpdate?: SaveRegionShape;
   /** Reports whether the region has unsaved vertex changes (drives the leave warning). */
   onDirtyChange?: (dirty: boolean) => void;
   worldMapLayers?: MapLayerData[];
@@ -54,6 +60,9 @@ interface UseSubdivisionVertexEditProps {
   snapTolerance?: number;
   snapPoint?: (coords: [number, number]) => [number, number];
 }
+
+/** The button whose save is on its way. "Done" is also what a save turns into when Done is pressed meanwhile. */
+export type SavingButton = "save" | "done";
 
 type RegionGeometry = Polygon | MultiPolygon;
 
@@ -64,9 +73,6 @@ const REGION_LAYERS = [
   "editor-subdivisions-labels",
   "editor-subdivisions-hover",
 ];
-
-const clipToBorder = (geometry: RegionGeometry, border: RegionGeometry) =>
-  clipGeometryToBorder(geometry, border).geometry;
 
 /** Returns features with any cascaded neighbour geometries overlaid so snapping sees live shapes. */
 function overlayCascadedFeatures(
@@ -138,23 +144,26 @@ function useCascadeVisuals(map: MapLibreMap | null) {
 export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
   const { map, isLoaded, mode, selectedFeature } = props;
   const [isVertexEditing, setIsVertexEditing] = useState(false);
+  const [saving, setSaving] = useState<SavingButton | null>(null);
   // The edit session's mutable state; the map listeners, handlers and effects change it in place.
   const stRef = useRef(createVertexEditState());
 
   // Latest props for the event callbacks, committed before any effect or map event reads them.
   const latest = useRef(props);
   useLayoutEffect(() => {
-    latest.current = props;
+    // A nation across 180° is edited as its parts either side: in planar geometry its ring runs round the world
+    const { countryGeometry } = props;
+    latest.current = { ...props, countryGeometry: countryGeometry && splitAtSeam(countryGeometry) };
   });
 
   const lastUpdateRef = useRef(0);
 
   // Unsaved-change tracking: any visual update after entry marks the edit dirty.
-  const dirtyRef = useRef(false);
   const suppressDirtyRef = useRef(false);
   const markDirty = (dirty: boolean) => {
-    if (dirtyRef.current === dirty) return;
-    dirtyRef.current = dirty;
+    const st = stRef.current;
+    if (st.dirty === dirty) return;
+    st.dirty = dirty;
     latest.current.onDirtyChange?.(dirty);
   };
 
@@ -245,6 +254,14 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     };
   }, [cancelCascadeFrame]);
 
+  // A save that answers after the unmount finds no edit: the leave warning may be another map's by then.
+  useEffect(() => {
+    const st = stRef.current;
+    return () => {
+      st.edit = null;
+    };
+  }, []);
+
   const clearVertexEditVis = () => {
     if (!map) return;
     for (const id of ["polygon", "vertices", "midpoints"]) {
@@ -272,28 +289,51 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     st.changedNeighborIds = new Set();
     markDirty(false);
     setIsVertexEditing(false);
+    setSaving(null);
     clearVertexEditVis();
     setRegionLayerFilter(null);
   };
 
-  /** Hands the region (plus the neighbours the cascade actually moved) to the saver. */
-  const saveEdit = (featureId: string, geometry: RegionGeometry) => {
-    latest.current.onGeometryUpdate?.(featureId, geometry, changedNeighborsPayload());
-    stRef.current.changedNeighborIds = new Set();
-    markDirty(false);
+  /**
+   * Hands the region (plus the neighbours the cascade actually moved) to the saver. They count as saved once it says so:
+   * after a failure the next Save or Done sends them again, and what moved meanwhile is still unsaved.
+   */
+  const saveEdit = async (geometry: RegionGeometry, leave = false) => {
+    const st = stRef.current;
+    const { edit } = st;
+    if (!edit || !latest.current.onGeometryUpdate) return;
+    const { currentGeometry: shown } = edit;
+    const neighbors = changedNeighborsPayload();
+    const pending = { leave };
+    edit.saving = pending;
+    setSaving(leave ? "done" : "save");
+    const saved = await latest.current.onGeometryUpdate(edit.featureId, geometry, neighbors);
+    edit.saving = undefined;
+    if (st.edit !== edit) return;
+    setSaving(null);
+    if (!saved) return;
+    for (const sent of neighbors) {
+      if (st.neighbors.get(sent.id) === sent.geometry) st.changedNeighborIds.delete(sent.id);
+    }
+    if (edit.currentGeometry === shown) markDirty(false);
+    if (pending.leave) finishVertexEdit();
   };
 
-  /** "Done": saves only when something changed, then leaves vertex editing. */
+  /** "Done": leaves vertex editing, once whatever changed is saved. */
   const finishVertexEdit = () => {
-    const st = stRef.current;
-    if (st.edit && dirtyRef.current && latest.current.onGeometryUpdate) {
-      const border = latest.current.countryGeometry;
-      const geometry = border
-        ? clipToBorder(st.edit.currentGeometry, border)
-        : st.edit.currentGeometry;
-      latest.current.onGeometryUpdate(st.edit.featureId, geometry, changedNeighborsPayload());
+    const { edit, dirty } = stRef.current;
+    if (edit?.saving) {
+      edit.saving.leave = true;
+      setSaving("done");
+      return;
     }
-    endSession();
+    if (!edit || !dirty || !latest.current.onGeometryUpdate) {
+      endSession();
+      return;
+    }
+    const border = latest.current.countryGeometry;
+    const shape = edit.currentGeometry;
+    void saveEdit(border ? clipGeometryToBorder(shape, border) : shape, true);
   };
 
   const handleSimplifyAndSave = () => {
@@ -304,7 +344,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
       editorVisibleLayers,
       features,
     } = latest.current;
-    if (!st.edit || !border) return;
+    if (!st.edit || st.edit.saving || !border) return;
 
     let geo = sanitizeRegionShape(
       simplifyGeometry(st.edit.currentGeometry, 0.002),
@@ -319,23 +359,28 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
       );
     }
     const liveFeatures = overlayCascadedFeatures(features, st.neighbors);
-    geo = snapToNeighbors(clipToBorder(geo, border), liveFeatures, st.edit.featureId, border);
+    geo = snapToNeighbors(
+      clipGeometryToBorder(geo, border),
+      liveFeatures,
+      st.edit.featureId,
+      border
+    );
     st.edit.currentGeometry = snapToCountryBorderRing(geo, border);
     updateVertexEditVis();
 
-    if (latest.current.onGeometryUpdate) saveEdit(st.edit.featureId, st.edit.currentGeometry);
+    void saveEdit(st.edit.currentGeometry);
   };
 
-  /** "Save": writes the region plus only the neighbours the cascade actually moved. */
+  /** "Save", when something changed: writes the region plus only the neighbours the cascade actually moved. */
   const handleSave = () => {
     const st = stRef.current;
-    if (!st.edit || !latest.current.onGeometryUpdate) return;
+    if (!st.edit || st.edit.saving || !st.dirty) return;
     const { countryGeometry: border, features } = latest.current;
     let geometry = st.edit.currentGeometry;
     if (border) {
       const liveFeatures = overlayCascadedFeatures(features, st.neighbors);
       geometry = snapToNeighbors(
-        clipToBorder(geometry, border),
+        clipGeometryToBorder(geometry, border),
         liveFeatures,
         st.edit.featureId,
         border
@@ -345,7 +390,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
       updateVertexEditVis();
       suppressDirtyRef.current = false;
     }
-    saveEdit(st.edit.featureId, geometry);
+    void saveEdit(geometry);
   };
 
   const cancelVertexEdit = () => {
@@ -359,8 +404,8 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     endSession();
   };
 
-  // Enter/exit vertex editing as the tool and selection change.
-  useEffect(() => {
+  // Enter/exit vertex editing as the tool and selection change; no other render may open the region afresh.
+  const followSelection = useEffectEvent(() => {
     const st = stRef.current;
     if (!map || !isLoaded) return;
     if (mode !== "edit-subdivision" || !selectedFeature?.geometry) {
@@ -368,13 +413,8 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
       return;
     }
 
-    let geo = structuredClone(selectedFeature.geometry) as RegionGeometry;
-    const border = latest.current.countryGeometry;
-    if (border) {
-      const { geometry: clipped, wasClipped } = clipGeometryToBorder(geo, border);
-      if (wasClipped) geo = clipped;
-      geo = snapToCountryBorderRing(geo, border);
-    }
+    // As it is stored: fitting it to the border waits for a save, or opening a region would already change it
+    const geo = structuredClone(splitAtSeam(selectedFeature.geometry as RegionGeometry));
     st.edit = { featureId: selectedFeature.id, currentGeometry: geo };
 
     // Topology index over every subdivision, for cascade editing of shared vertices.
@@ -396,29 +436,25 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     );
     st.changedNeighborIds = new Set();
 
-    // oxlint-disable-next-line react/set-state-in-effect -- the flag tracks the map session this effect opens
     setIsVertexEditing(true);
+    setSaving(null);
     suppressDirtyRef.current = true;
     updateVertexEditVis();
     suppressDirtyRef.current = false;
     markDirty(false);
     setRegionLayerFilter(selectedFeature.id);
-  }, [
-    map,
-    isLoaded,
-    mode,
-    selectedFeature,
-    updateVertexEditVis,
-    cancelVertexEdit,
-    markDirty,
-    setRegionLayerFilter,
-  ]);
+  });
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the flags track the map session this effect opens
+    followSelection();
+  }, [map, isLoaded, mode, selectedFeature]);
 
   useVertexEditPointer({
     map,
     isLoaded,
     stRef,
     latest,
+    markDirty,
     updateVertexEditVis,
     scheduleThrottledUpdate,
     queueCascadeVisual,
@@ -426,6 +462,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
 
   return {
     isVertexEditing,
+    saving,
     handleSimplifyAndSave,
     handleSave,
     finishVertexEdit,

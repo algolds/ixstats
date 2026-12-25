@@ -59,8 +59,8 @@ export const WORLD_PRESETS = {
     islandShare: 0.07,
     polarLand: { north: false, south: false },
     hypsometry: [48.8, 24.7, 15.3, 8.5, 1.9, 0.7, 0.2, 0.1, 0],
-    temperatureOffset: 1.5,
-    precipitationScale: 1.6,
+    temperatureOffset: -0.5,
+    precipitationScale: 1.85,
     riverDensity: 1.4,
     lakeCoverage: 0.011,
   },
@@ -72,8 +72,8 @@ export const WORLD_PRESETS = {
     islandShare: 0.06,
     polarLand: { north: false, south: true },
     hypsometry: [39.6, 19, 9.3, 16, 8.1, 4.5, 1.8, 1.5, 0.1],
-    temperatureOffset: 3,
-    precipitationScale: 1,
+    temperatureOffset: 3.5,
+    precipitationScale: 1.65,
     riverDensity: 0.8,
     lakeCoverage: 0.011,
   },
@@ -234,8 +234,6 @@ export const CLIMATE_CONSTANTS = {
   latitudeTempCurvature: 0.0072,
   /** Altitude lapse rate: °C per 1000m */
   lapseRatePerKm: 6.5,
-  /** Annual-mean cooling of deep continental interiors at mid/high latitudes in °C */
-  continentalCooling: 3,
   /** Warm ocean current temperature boost in °C */
   warmCurrentBoost: 3,
   /** Cold ocean current temperature reduction in °C */
@@ -246,6 +244,6 @@ export const CLIMATE_CONSTANTS = {
   seaIceTemp: -13,
   /** Land colder than this (annual mean °C) holds a permanent ice sheet */
   iceSheetTemp: -14,
-  /** Land within this many km of the windward ocean counts as maritime (Do, Cs) */
-  maritimeKm: 700,
+  /** Land from this height (m) up is highland, unless it is under ice */
+  highlandHeight: 2300,
 } as const;

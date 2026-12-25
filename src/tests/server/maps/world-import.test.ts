@@ -12,6 +12,10 @@
  * Folds: src/tests/server/maps/world-import-check.test.ts, src/tests/server/maps/world-import-jobs.test.ts,
  * src/tests/server/maps/world-import-refusals.test.ts
  */
+jest.mock("~/server/modules/maps/realm-climate", () => ({
+  planRealmClimate: jest.fn(),
+  applyRealmClimate: jest.fn(),
+}));
 jest.mock("~/env", () => ({
   env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
 }));
@@ -47,6 +51,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isPostGISAvailable } from "~/lib/maps/geo-validation";
+import { applyRealmClimate, planRealmClimate } from "~/server/modules/maps/realm-climate";
 import {
   cancelMapImportJob,
   getMapImportJob,
@@ -61,6 +66,7 @@ import {
 } from "~/server/modules/maps/world-import";
 import { fakeDb, founder } from "./map-import-fakes";
 import {
+  RELIEF_ENTRY,
   country,
   jobFor,
   layer,
@@ -414,6 +420,50 @@ describe("while the map is written (a long write must not look like a stopped jo
   });
 });
 
+describe("the climate of an applied world", () => {
+  const before = { version: "a".repeat(16), temperatureOffset: 0, precipitationScale: 1 };
+
+  it("is worked out after the relief", async () => {
+    const order: string[] = [];
+    const runRelief = relief();
+    runRelief.mockImplementation(async () => {
+      order.push("relief");
+      return RELIEF_ENTRY;
+    });
+    const runClimate = jest.fn(async () => {
+      order.push("climate");
+      return true;
+    });
+    const result = await applyWorld(seedRealm(), jobFor(await stored()), undefined, {
+      runRelief,
+      runClimate,
+    });
+    expect(order).toEqual(["relief", "climate"]);
+    expect(runClimate).toHaveBeenCalledWith(expect.anything(), "r1");
+    expect(result.climate).toEqual({ status: "built", error: null });
+  });
+
+  it("leaves the world, the relief and the previous climate when it fails, and says why", async () => {
+    const db = seedRealm({ settings: { map: { climate: before } } });
+    const runClimate = jest.fn().mockRejectedValue(new Error("unreadable elevation model"));
+    const result = await quietly(async () =>
+      applyWorld(db, jobFor(await stored()), undefined, { runRelief: relief(), runClimate })
+    );
+    expect(result.climate).toEqual({ status: "failed", error: "unreadable elevation model" });
+    expect(result.relief.status).toBe("built");
+    expect(layer(db, "political", "slot_1")).toMatchObject({ isActive: true });
+    expect(db.realm.rows[0].settings.map.climate).toEqual(before);
+  });
+
+  it("is skipped for a world with no land to work it out for", async () => {
+    const result = await applyWorld(seedRealm(), jobFor(await stored()), undefined, {
+      runRelief: relief(),
+      runClimate: jest.fn(async () => false),
+    });
+    expect(result.climate).toEqual({ status: "skipped", error: null });
+  });
+});
+
 describe("a world through the job runner", () => {
   const held = new Set<string>();
   (globalThis as { heldLeases?: Set<string> }).heldLeases = held;
@@ -556,5 +606,35 @@ describe("a world through the job runner", () => {
     expect(applyDemMock).toHaveBeenCalledTimes(1);
     expect(planTerrainMock).toHaveBeenCalledWith(db, "r1", fakeGrid);
     expect(applyTerrainMock).toHaveBeenCalledWith(db, "r1", fakeTerrainPlan);
+  });
+});
+
+describe("the climate after an apply", () => {
+  it("plans and saves the realm's climate when no runner is given", async () => {
+    const db = seedRealm();
+    const plan = { version: "abcdef0123456789", changed: true };
+    jest.mocked(planRealmClimate).mockResolvedValueOnce(plan as never);
+
+    const result = await applyWorld(db, jobFor(await stored()), undefined, { runRelief: relief() });
+
+    const realmId = jest.mocked(planRealmClimate).mock.calls.at(-1)![1];
+    expect(applyRealmClimate).toHaveBeenLastCalledWith(db, realmId, plan);
+    expect(result.climate).toEqual({ status: "built", error: null });
+  });
+
+  it("is not built from the old heights when the relief failed, and is reported failed", async () => {
+    const db = seedRealm();
+    const runRelief = jest.fn(async () => {
+      throw new Error("no disk space");
+    });
+    const runClimate = jest.fn(async () => true);
+
+    const result = await quietly(async () =>
+      applyWorld(db, jobFor(await stored()), undefined, { runRelief, runClimate })
+    );
+
+    expect(runClimate).not.toHaveBeenCalled();
+    expect(result.relief.status).toBe("failed");
+    expect(result.climate).toEqual({ status: "failed", error: "no disk space" });
   });
 });

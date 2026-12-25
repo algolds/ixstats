@@ -111,7 +111,7 @@ const LAND_ARRAYS: readonly CellArrayKey[] = [
   "feature",
 ];
 
-/** Written by the hydro-climate pass (39 bytes a cell), which also rewrites `h`, `isLand` and `elevZone`. */
+/** Written by the hydro-climate pass (31 bytes a cell), which also rewrites `h`, `isLand` and `elevZone`. */
 const CLIMATE_ARRAYS: readonly CellArrayKey[] = [
   "downstream",
   "flux",
@@ -120,8 +120,6 @@ const CLIMATE_ARRAYS: readonly CellArrayKey[] = [
   "lake",
   "temp",
   "prec",
-  "windDir",
-  "windSpeed",
   "oceanCurrentInfluence",
   "aridity",
   "biome",

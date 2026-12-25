@@ -5,9 +5,18 @@ import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { getZoneByColor, isLandBand } from "~/lib/maps/elevation-config";
 import { climateZoneLabel, climateZoneOf } from "~/lib/maps/climate-zones";
-import { parseRealmMapSettings, type ClimateKey } from "~/lib/maps/realm-map-settings";
+import { climateMetadataType } from "~/lib/maps/geo-climate-codes";
+import {
+  parseRealmMapSettings,
+  type ClimateKey,
+  type RealmMapSettings,
+} from "~/lib/maps/realm-map-settings";
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { CLIMATE_COLOR_MAP } from "./shared";
+import { zoneRuleOf } from "~/lib/worldgen/climate-rules";
+import { highestBand } from "~/lib/worldgen/land-mask";
+import { holdsPoint, pointRowsSql, WIDE_GEOMETRY, type Candidate } from "~/lib/maps/wide-shapes";
+import { realmClimateAt } from "~/server/modules/maps/realm-climate";
 import { realmDemElevation } from "~/server/modules/maps/realm-dem";
 
 /**
@@ -62,37 +71,73 @@ function elevationInfo(altitude: PointLayer | undefined) {
   };
 }
 
-/** Climate zone at the point: through the realm's climate key when it has one, else Ixnay's Trewartha colours. */
+/**
+ * Climate zone at the point: through the realm's climate key when it has one, else by a generated world's own code,
+ * else by Ixnay's Trewartha colours.
+ */
 function climateInfo(climate: PointLayer | undefined, key: ClimateKey | null) {
   if (!climate) return null;
   const props = climate.properties ?? {};
   const fill = (props.fill as string) ?? null;
   const zone = key ? climateZoneOf(key, props) : null;
   if (zone) return { climateId: zone.code, climateName: climateZoneLabel(zone), color: fill };
-  const derivedName = fill && !key ? CLIMATE_COLOR_MAP[fill.toLowerCase()] : null;
+  const code = !key && typeof props.code === "string" ? props.code : null;
+  const derivedName =
+    (code ? climateMetadataType(code) : null) ??
+    (fill && !key ? CLIMATE_COLOR_MAP[fill.toLowerCase()] : null);
   return {
-    climateId: (props.climateId as string) ?? null,
+    climateId: (props.climateId as string) ?? code,
     climateName: (props.climateName as string) ?? derivedName ?? null,
     color: fill,
   };
+}
+
+/**
+ * The point's months, bent to the zone found there; null at sea, and whenever the climate part fails, which is said
+ * beside it and never costs the pin. Climate and political shapes run out over the sea, so with an elevation model only an
+ * altitude shape makes a spot below sea level land (a depression); without one, the sea is where nothing is drawn.
+ */
+async function monthlyClimateAt(
+  realmId: string,
+  settings: RealmMapSettings,
+  { lng, lat }: { lng: number; lat: number },
+  layers: { layerType: string }[],
+  climate: PointLayer | undefined,
+  height: { metres: number; belowSea: boolean } | null
+) {
+  const atSea = height
+    ? height.belowSea && !layers.some((layer) => layer.layerType === "altitudes")
+    : layers.length === 0;
+  if (atSea) return { monthlyClimate: null, monthlyClimateFailed: false };
+  try {
+    const rule = climate ? zoneRuleOf(settings.climateKey, climate.properties) : null;
+    const metres = height?.metres ?? null;
+    const monthlyClimate = await realmClimateAt(realmId, settings, lng, lat, rule, metres);
+    return { monthlyClimate, monthlyClimateFailed: false };
+  } catch (error) {
+    console.warn(`[point-info] no climate in ${realmId}:`, error);
+    return { monthlyClimate: null, monthlyClimateFailed: true };
+  }
 }
 
 /** The approved subdivision containing the point, or null (also when PostGIS data is not there yet). */
 async function findSubdivisionAt(db: PrismaClient, countryId: string, lng: number, lat: number) {
   try {
     const rows = await withPointQueryTimeout(db, (tx) =>
-      tx.$queryRawUnsafe<Array<{ id: string; name: string; type: string | null }>>(
-        `SELECT id, name, type FROM subdivisions
-               WHERE "countryId" = $1 AND status = 'approved'
-                 AND geom_postgis IS NOT NULL
-                 AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($2, $3), 4326))
-               LIMIT 1`,
+      tx.$queryRawUnsafe<Array<{ id: string; name: string; type: string | null } & Candidate>>(
+        pointRowsSql(
+          `SELECT id, name, type, ${WIDE_GEOMETRY} FROM subdivisions`,
+          `"countryId" = $1 AND status = 'approved' AND geom_postgis IS NOT NULL`,
+          2,
+          3
+        ),
         countryId,
         lng,
         lat
       )
     );
-    return rows[0] ?? null;
+    const found = rows.find((row) => holdsPoint(row, lng, lat));
+    return found ? { id: found.id, name: found.name, type: found.type } : null;
   } catch {
     return null;
   }
@@ -115,24 +160,28 @@ export const pointQueryProcedures = {
       try {
         // Query the viewed realm's altitude, climate, and political layers + settings once in parallel
         const realmId = await viewerRealmId(ctx, input.realm);
-        const [layerResults, realmRow] = await Promise.all([
+        const [candidates, realmRow] = await Promise.all([
           withPointQueryTimeout(ctx.db, (tx) =>
             tx.$queryRawUnsafe<
-              Array<{
-                layerType: string;
-                featureId: string;
-                displayName: string | null;
-                properties: Record<string, unknown>;
-                countryId: string | null;
-              }>
+              Array<
+                {
+                  layerType: string;
+                  featureId: string;
+                  displayName: string | null;
+                  properties: Record<string, unknown>;
+                  countryId: string | null;
+                } & Candidate
+              >
             >(
-              `SELECT "layerType", "featureId", "displayName", properties, "countryId"
-             FROM map_layers
-             WHERE "isActive" = true
-               AND geom_postgis IS NOT NULL
-               AND "layerType" IN ('altitudes', 'climate', 'political')
-               AND "worldId" = $3
-               AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($1, $2), 4326))`,
+              // Ordered, so that where shapes overlap the same political and climate row answers every time
+              `${pointRowsSql(
+                `SELECT "layerType", "featureId", "displayName", properties, "countryId", ${WIDE_GEOMETRY}
+                 FROM map_layers`,
+                `"isActive" = true AND geom_postgis IS NOT NULL
+                 AND "layerType" IN ('altitudes', 'climate', 'political') AND "worldId" = $3`,
+                1,
+                2
+              )} ORDER BY "featureId"`,
               input.lng,
               input.lat,
               realmId
@@ -141,6 +190,7 @@ export const pointQueryProcedures = {
           ctx.db.realm.findUnique({ where: { id: realmId }, select: { settings: true } }),
         ]);
 
+        const layerResults = candidates.filter((row) => holdsPoint(row, input.lng, input.lat));
         const mapSettings = parseRealmMapSettings(realmRow?.settings);
         const political = layerResults.find((r) => r.layerType === "political");
         const climate = layerResults.find((r) => r.layerType === "climate");
@@ -164,9 +214,19 @@ export const pointQueryProcedures = {
             realmRow?.settings ?? null
           ).catch(() => null),
         ]);
+        const months = await monthlyClimateAt(
+          realmId,
+          mapSettings,
+          input,
+          layerResults,
+          climate,
+          height
+        );
         return {
           coordinates: { lng: input.lng, lat: input.lat },
-          elevation: elevationInfo(layerResults.find((r) => r.layerType === "altitudes")),
+          elevation: elevationInfo(
+            highestBand(layerResults.filter((r) => r.layerType === "altitudes"))
+          ),
           /** Metres from the realm's elevation model (negative under the sea); null without one. */
           elevationMetres: height?.metres ?? null,
           /** The server rounded `elevationMetres` to 100 m: the realm's heights come from bands. */
@@ -174,6 +234,12 @@ export const pointQueryProcedures = {
           /** The unrounded height is below sea level (a shallow sea can round to 0 m). */
           elevationBelowSea: height?.belowSea ?? false,
           climate: climateInfo(climate, climateKey),
+          /**
+           * Temperature and rain through the year; null at sea and without the realm's climate file, and when it
+           * could not be read (`monthlyClimateFailed`).
+           */
+          monthlyClimate: months.monthlyClimate,
+          monthlyClimateFailed: months.monthlyClimateFailed,
           country: political
             ? {
                 featureId: political.featureId,
@@ -196,6 +262,7 @@ export const pointQueryProcedures = {
           coordinates: { lng: input.lng, lat: input.lat },
           elevation: null,
           climate: null,
+          monthlyClimate: null,
           country: null,
           subdivision: null,
         };

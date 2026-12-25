@@ -24,6 +24,8 @@ import {
   polygon as turfPolygon,
   multiPolygon as turfMultiPolygon,
 } from "@turf/helpers";
+import { continuousCopy } from "~/lib/maps/border-editor";
+import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
 import type { Feature, FeatureCollection, Point, Polygon, MultiPolygon, BBox } from "geojson";
 
 interface ProvinceGeneratorOpts {
@@ -86,8 +88,8 @@ export function generateProvinces(
   const seed = opts?.seed ?? 42;
   const rand = mulberry32(seed);
 
-  // 1. Country bbox → seed points inside it
-  const countryFeature = toFeature(country);
+  // 1. Country bbox → seed points inside it. Across 180° the country is made continuous, or its box is the whole world
+  const countryFeature = toFeature(continuousCopy(country));
   const bounds = bbox(countryFeature) as BBox;
   const seedPoints = scatterPoints(count, bounds, rand);
 
@@ -115,7 +117,7 @@ export function generateProvinces(
 
       const geomType = clipped.geometry.type;
       if (geomType === "Polygon" || geomType === "MultiPolygon") {
-        results.push(clipped.geometry as Polygon | MultiPolygon);
+        results.push(splitAtSeam(clipped.geometry as Polygon | MultiPolygon));
       }
     } catch {
       // Robustness: degenerate cell geometry — skip

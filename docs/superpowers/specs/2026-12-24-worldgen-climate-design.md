@@ -1,6 +1,7 @@
 # Worldgen climate, step 1: monthly temperature and rain
 
-Status: approved by the owner on 2026-12-24. Not built yet.
+Status: approved by the owner on 2026-12-24. Built on `feat/worldgen-climate` (2026-12-25); not deployed. Where the code and this text differ, the code and
+[maps.md](../../systems/maps.md#realm-climate) are right.
 
 Items marked **[call]** were chosen by the designer, not the owner. "Trial" means a throwaway prototype run on
 2026-12-24 against the real Earth and the stored Ixnay and Eurth maps; none of its code is in the repo.
@@ -106,13 +107,26 @@ fixed 1,700 mm line between Ar and Aw. The current ice-sheet rule (Fi on a very 
 Each zone code has a textbook year: a typical yearly mean, swing, rain total and wet season, which meets the zone's own
 rules. To fit a place:
 
-1. If the model's months already meet the drawn zone's rules, keep them.
-2. Otherwise blend temperature and rain, separately, toward the textbook year, and take the smallest blend that meets
-   the rules.
+1. Blend temperature and rain, separately, toward the textbook year, and find the smallest blend that meets the zone's
+   rules (none, if the model's months already meet them).
+2. Take the temperature at that blend.
+3. Blend the rain by its smallest blend or 60%, whichever is larger, for every place with a rule, those already meeting
+   it included. If the rules fail there, go on in steps of 1/20 to the first blend that meets them. Where none up to the
+   textbook year does (a cool steppe, whose dry line the textbook's rain is past), take the nearest step below that
+   does, down to the smallest blend, which always does.
+
+**Changed by the owner on 2026-12-24** for rain only. The smallest blend stops at the drawn zone's driest (or wettest)
+edge, so humid nations read far too dry (Yonderre, mostly Cf: 481 mm). Going twice as far as the smallest blend was
+tried first and dropped the same day: it reversed the order inside a zone (with Cf drawn, a model year with no rain
+ended up far wetter than one of 480 mm). With the 60% floor, a place with even rain through the year keeps its order to
+within one blend step. There are a few exceptions, chiefly in tropical monsoon zones and where no step from 60% up
+fits. On the real
+Earth, with observed zones as the drawn map, the yearly rain error is 289 mm for the smallest blend, 270 twice as far
+and 224 with the floor. Temperature gets worse if bent further, so it is left alone.
 
 A full blend is the textbook year, so a fit always exists. A zone with no rule (H, or a key's own invented code) keeps
-the model's months. The size of the blend, 0 to 1 for temperature plus 0 to 1 for rain, is the **stretch**: how badly
-the drawn zone and the model disagree.
+the model's months. The size of the smallest blend, 0 to 1 for temperature plus 0 to 1 for rain, is the **stretch**:
+how badly the drawn zone and the model disagree. The rain added by the floor does not count toward it.
 
 In the trial every drawn cell on both realms fitted, in 0.3 to 0.4 s per world:
 
@@ -135,8 +149,9 @@ at once with no rebuild, and a point beside a border follows the zone it is real
 - **The server works it out from the realm's heights, for generated worlds too [call].** The world bundle does not
   change, and no climate numbers are accepted from a browser.
 - Warmth and rainfall are found the same way for every realm: the build tries a few values of each and keeps the pair with
-  the least total stretch **[call]**. Saved generation settings are not used, because a realm's climate layer may have been
-  replaced since. In the trial, 3 °C cooler scored best on both realms of the four settings tried.
+  the least total stretch **[call]**. A realm that already has a pair keeps it unless another lowers the mean stretch by
+  more than 0.01, because the scores lie close and a small land edit could otherwise move every temperature. The
+  generator's saved settings are not used, because a realm's climate layer may have been replaced since. In the trial, 3 °C cooler scored best on both realms of the four settings tried.
 - A realm with land but no heights is treated as flat at sea level.
 
 **When it runs:** a new pipeline step, `climate`, directly after `relief`. It is queued with `relief` after a terrain
@@ -186,8 +201,14 @@ Wetter than drawn    Bw desert      210,000 km²   Show
 Colder than drawn    Cf humid        95,000 km²   Show
 ```
 
-- It lists places with a stretch above 0.8 **[call]**. Neighbouring cells with the same zone and reason are one entry,
+- It lists places with a stretch above 0.8 **[call]**. Cells with the same zone and reason that share an edge or a corner are one entry,
   largest first, at most 50.
+- Each entry says why, judged by the smallest blends, never by the rain the floor added. A yearly mean temperature over
+  10 °C off, bent at least as much as the rain, says **warmer or colder** first. Otherwise rain is at fault when it had
+  to bend and also bent at least as much as temperature, or the model's yearly rain is under half or over twice the
+  yearly rain at its smallest blend, or the yearly mean temperature moved by 1 °C or less. Then the entry says
+  **seasons** if the textbook's monthly shape at the model's own yearly rain would meet the rule, else **wetter or
+  drier**. Otherwise it says **warmer or colder** if the mean moved by more than 1 °C, else **seasons**.
 - "Show" moves the map there. Nothing is fixed automatically and nothing blocks saving.
 - It is recalculated by the climate step, and after a climate zone edit.
 

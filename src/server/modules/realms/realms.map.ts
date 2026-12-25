@@ -16,6 +16,7 @@ import {
 import { resolveRealmStyles } from "~/lib/maps/realm-map-styles";
 import { EARTH_RADIUS_KM, polygonalAreaSqKm } from "~/lib/maps/planet";
 import { isPostGISAvailable } from "~/lib/maps/geo-validation";
+import { drawnClimateColors } from "~/lib/worldgen/measure-world";
 import type { RealmActor } from "./realms.access";
 import { realmMapAccess } from "./realms.map-access";
 import { RealmRegionError } from "./realms.region";
@@ -40,8 +41,8 @@ type DisplayDb = Pick<PrismaClient, "realm" | "realmSourceSync" | "mapLayer">;
 /**
  * What the realm's map viewer shows beyond its layers: the planet radius (scale bar, measured areas), the
  * default view, the base image, the credit line (the realm's own, else its source sync's), its raster layers and
- * climate key, the vector layer types it has (so the controls offer only those), and whether the viewer may open
- * the world editor on it.
+ * climate key (without one, the colours its climate zones are drawn in), the vector layer types it has (so the
+ * controls offer only those), and whether the viewer may open the world editor on it.
  */
 export async function getRealmMapDisplay(
   db: DisplayDb,
@@ -71,6 +72,14 @@ export async function getRealmMapDisplay(
     by: ["layerType"],
     where: { realmId, isActive: true },
   });
+  const climateRows = settings.climateKey
+    ? null
+    : await db.mapLayer.findMany({
+        where: { realmId, layerType: "climate", isActive: true },
+        select: { properties: true },
+        // Past the database guard's 1000 rows without a `take`
+        take: 50_000,
+      });
 
   return {
     realmId,
@@ -83,6 +92,7 @@ export async function getRealmMapDisplay(
     attribution,
     rasterLayers: realmRasterLayers(settings),
     climateKey: settings.climateKey ?? null,
+    climateColors: climateRows && drawnClimateColors(climateRows),
     savedStyles: resolveRealmStyles(settings.savedStyles),
     defaultStyleId: settings.defaultStyleId ?? null,
     layerTypes: layerTypes.map((l) => l.layerType).sort(),

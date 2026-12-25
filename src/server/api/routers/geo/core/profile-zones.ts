@@ -4,11 +4,10 @@ import {
   ELEVATION_ZONES,
   climateMetadataType,
   getAgricultureFactor,
-  resolveClimateFromColor,
   type ClimateZoneEntry,
   type ElevationZoneEntry,
 } from "~/lib/maps/geo-analytics";
-import { climateZoneOf } from "~/lib/maps/climate-zones";
+import { climateCodeOf, climateZoneOf } from "~/lib/maps/climate-zones";
 import { isLandBand } from "~/lib/maps/elevation-config";
 import type { ClimateKey } from "~/lib/maps/realm-map-settings";
 import { estimateBboxOverlap } from "~/server/modules/maps/layer-geometry";
@@ -28,6 +27,8 @@ const LAYER_SELECT = {
 export interface ZoneFill {
   fill: string;
   climateId?: string | null;
+  /** A generated world's own climate code */
+  code?: string | null;
   zoneId?: string | null;
   overlapArea: number;
 }
@@ -49,6 +50,7 @@ function overlappingFills(
       {
         fill: (props["fill"] as string) ?? "",
         climateId: (props["climateId"] as string | undefined) ?? null,
+        code: (props["code"] as string | undefined) ?? null,
         zoneId: (props["zoneId"] as string | undefined) ?? null,
         overlapArea: area * overlap,
       },
@@ -74,11 +76,11 @@ const CLIPPED_FILLS_SQL = `
        AND ml."isActive" = true AND ml.geom_postgis && c.geom_postgis
   )
   SELECT cand.props->>'fill' AS fill, cand.props->>'climateId' AS "climateId",
-         cand.props->>'zoneId' AS "zoneId",
+         cand.props->>'code' AS code, cand.props->>'zoneId' AS "zoneId",
          SUM(ST_Area((CASE WHEN ST_CoveredBy(cand.g, parts.g) THEN cand.g
                            ELSE ST_Intersection(cand.g, parts.g) END)::geography)) / 1000000.0 AS area
     FROM cand JOIN parts ON cand.g && parts.g
-   GROUP BY 1, 2, 3`;
+   GROUP BY 1, 2, 3, 4`;
 
 /**
  * The fills of a country's realm layer and the area each covers in it. The realm's layers are clipped to the
@@ -105,6 +107,7 @@ export async function countryZoneFills(
     Array<{
       fill: string | null;
       climateId: string | null;
+      code: string | null;
       zoneId: string | null;
       area: number;
     }>
@@ -120,11 +123,18 @@ function withPercentAreas<T extends { areaSqKm: number; percentArea: number }>(z
   return zones;
 }
 
-/** A fill's zone: named by the realm's climate key when it has one, else by Ixnay's Trewartha colours. */
+/**
+ * A fill's zone: named by the realm's climate key when it has one, else by the row's own code, else by Ixnay's
+ * Trewartha colours.
+ */
 function climateEntry(fill: ZoneFill, key: ClimateKey | null): ClimateZoneEntry | null {
   if (!key) {
-    // Climate type comes from the fill colour (SVG paths have no text names)
-    const type = resolveClimateFromColor(fill.fill);
+    // An imported SVG path has no code, only its fill colour
+    const code = climateCodeOf(undefined, {
+      climateId: fill.climateId ?? fill.code,
+      fill: fill.fill,
+    });
+    const type = code ? climateMetadataType(code) : null;
     return type
       ? { type, percentArea: 0, areaSqKm: 0, agricultureFactor: getAgricultureFactor(type) }
       : null;

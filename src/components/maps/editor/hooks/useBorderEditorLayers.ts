@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import type { Position, Polygon, MultiPolygon, Feature, FeatureCollection } from "geojson";
+import { frameBox } from "~/lib/maps/editor/frame-box";
 import type { VertexRef } from "~/lib/maps/border-editor";
 import { getVertices, getAllRings, lngNearShape } from "~/lib/maps/border-editor";
 import type { BorderDragFrame } from "~/lib/maps/border-drag";
@@ -605,23 +606,8 @@ function useBorderLayerData({
   const hasGeometry = !!geometry;
   useEffect(() => {
     if (!map || !ready || !geometry) return;
-    let minLng = Infinity,
-      maxLng = -Infinity,
-      minLat = Infinity,
-      maxLat = -Infinity;
-    for (const coord of getAllRings(geometry).flat()) {
-      minLng = Math.min(minLng, coord[0]!);
-      maxLng = Math.max(maxLng, coord[0]!);
-      minLat = Math.min(minLat, coord[1]!);
-      maxLat = Math.max(maxLat, coord[1]!);
-    }
-    map.fitBounds(
-      [
-        [minLng, minLat],
-        [maxLng, maxLat],
-      ],
-      { padding: 60, duration: 1000 }
-    );
+    const box = frameBox([geometry]);
+    if (box) map.fitBounds(box, { padding: 60, duration: 1000 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasGeometry, ready]);
 }

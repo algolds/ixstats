@@ -16,6 +16,10 @@
  * src/tests/lib/country-geo/sync.test.ts, src/tests/lib/country-geo/upsert-city.test.ts,
  * src/tests/lib/maps/geographic-resources.test.ts
  */
+// No elevation model: a city's height comes from the bands
+jest.mock("~/server/modules/maps/realm-dem", () => ({
+  realmDemReader: jest.fn().mockResolvedValue(async () => null),
+}));
 jest.mock("~/lib/maps/geo-validation", () => ({
   ...jest.requireActual<typeof import("~/lib/maps/geo-validation")>("~/lib/maps/geo-validation"),
   snapPointToCountryBorder: jest.fn(async (_db: object, _id: string, lng: number, lat: number) => [
@@ -28,6 +32,7 @@ jest.mock("~/lib/maps/geo-validation", () => ({
 
 import {
   getCountryGeoBundle,
+  getTerrainForArea,
   rebaseNationalFromGeography,
   syncCountryGeometryFromMapLayer,
   syncGeographicDemographics,
@@ -36,6 +41,7 @@ import {
   upsertNamedRiver,
   upsertPeak,
 } from "~/lib/country-geo";
+import { groundReader } from "~/server/modules/maps/ground-height";
 import { Prisma } from "@prisma/client";
 import { refreshGeographicResources } from "~/lib/maps/geographic-resources";
 import { snapPointToCountryBorder, validatePointContainment } from "~/lib/maps/geo-validation";
@@ -121,7 +127,7 @@ describe("a nation's outline and metrics from its linked regions", () => {
     await syncCountryGeometryFromMapLayer(db as never, "c1");
     const { data } = db.country.update.mock.calls[0][0];
     expect(data.centroid).toEqual([178, 1]);
-    // West of its east edge: a box across the seam (nationFitBounds reads it so)
+    // West of its east edge: a box across the seam
     expect(data.boundingBox).toEqual([174, 0, -175, 3]);
   });
 
@@ -425,6 +431,9 @@ describe("getCountryGeoBundle", () => {
 });
 
 describe("upsertCity", () => {
+  /** The realm's terrain, as the routers hand it to upsertCity. */
+  const heightsOf = (db: object) => groundReader(db as never, "r_eurth");
+
   /** Answers each raw query by what it asks for: the covering subdivision, the terrain, the climate, the water. */
   function rawAnswer(sql: string) {
     if (sql.includes("'altitudes'")) {
@@ -465,7 +474,7 @@ describe("upsertCity", () => {
 
   it("a new city is checked against the border, placed in its subdivision, given its elevation from the country's realm, and its water access has no NaN", async () => {
     const db = cityDb();
-    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] });
+    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] }, heightsOf(db));
 
     expect(snapPointToCountryBorder).toHaveBeenCalledWith(db, "k1", 1, 2);
     expect(validatePointContainment).toHaveBeenCalledWith(db, "k1", 1, 2, "City");
@@ -485,6 +494,73 @@ describe("upsertCity", () => {
     });
   });
 
+  // PostGIS keeps a shape across 180° as slivers round the world, so such a row is judged on its GeoJSON
+  it("a new city takes no terrain from a shape across 180° that it isn't in", async () => {
+    const acrossTheLine = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [170, -10],
+          [-170, -10],
+          [-170, 10],
+          [170, 10],
+          [170, -10],
+        ],
+      ],
+    };
+    const band = (featureId: string, elevationMin: number, wideGeometry: object | null) => ({
+      layerType: "altitudes",
+      featureId,
+      properties: {
+        zoneId: featureId,
+        zoneName: featureId,
+        elevationMin,
+        elevationMax: elevationMin + 100,
+        fill: "#000000",
+      },
+      wideGeometry,
+    });
+    const db = cityDb();
+    db.$queryRawUnsafe.mockImplementation(async (sql: string) =>
+      sql.includes("'altitudes'")
+        ? [band("low", 100, null), band("peaks", 4000, acrossTheLine)]
+        : rawAnswer(sql)
+    );
+    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] }, heightsOf(db));
+    expect(db.city.create.mock.calls[0][0].data.elevation).toBe(150);
+  });
+
+  it("reads an area's terrain from the found rows, largest first, in the area's realm", async () => {
+    const band = (zoneName: string, intersectArea: number) => ({
+      zoneId: zoneName.toLowerCase(),
+      zoneName,
+      elevationMin: 0,
+      elevationMax: 100,
+      color: "#000000",
+      intersectArea,
+    });
+    const area = { type: "Point" as const, coordinates: [1, 2] };
+    const $queryRawUnsafe = jest.fn(async (sql: string, ..._params: string[]) =>
+      sql.includes("'altitudes'")
+        ? [band("Hills", 3), band("Lowland", 1)]
+        : [{ climateName: "Humid", totalArea: 4 }]
+    );
+
+    const found = await getTerrainForArea({ $queryRawUnsafe } as never, area, "r_1");
+
+    expect(found.elevationZones.map((z) => [z.zoneName, z.percentArea])).toEqual([
+      ["Hills", 75],
+      ["Lowland", 25],
+    ]);
+    expect(found).toMatchObject({ dominantElevation: "Hills", dominantClimate: "Humid" });
+    for (const [sql, ...params] of $queryRawUnsafe.mock.calls) {
+      expect(sql).toMatch(/FROM found/);
+      expect(sql).toMatch(/ORDER BY "(intersectArea|totalArea)" DESC/);
+      expect(params).toEqual([JSON.stringify(area), "r_1"]);
+    }
+    expect($queryRawUnsafe).toHaveBeenCalledTimes(2);
+  });
+
   it("refuses another nation's region for a city or a peak, writing nothing", async () => {
     const db = {
       ...cityDb(),
@@ -498,13 +574,18 @@ describe("upsertCity", () => {
     };
     const refusal = { message: "That region is not part of this nation." };
     const foreign = { coordinates: [1, 2], subdivisionId: "sub-foreign" };
-    await expect(upsertCity(db, "k1", { name: "Port", ...foreign })).rejects.toMatchObject(refusal);
-    await expect(upsertPeak(db, "k1", { name: "Mount", ...foreign })).rejects.toMatchObject(refusal);
+    await expect(
+      upsertCity(db, "k1", { name: "Port", ...foreign }, heightsOf(db))
+    ).rejects.toMatchObject(refusal);
+    await expect(upsertPeak(db, "k1", { name: "Mount", ...foreign })).rejects.toMatchObject(
+      refusal
+    );
     expect(db.city.create).not.toHaveBeenCalled();
     expect(db.peak.create).not.toHaveBeenCalled();
     expect(db.subdivision.updateMany).not.toHaveBeenCalled();
 
-    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2], subdivisionId: "sub-own" });
+    const own = { name: "Port", coordinates: [1, 2], subdivisionId: "sub-own" };
+    await upsertCity(db, "k1", own, heightsOf(db));
     expect(db.city.create.mock.calls[0][0].data.subdivisionId).toBe("sub-own");
   });
 

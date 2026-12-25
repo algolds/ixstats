@@ -68,6 +68,17 @@ const snap = (
 });
 
 describe("diffSnapshots", () => {
+  it("shows a change in a nation across 180° over the short side", () => {
+    const seam = (north: number) => ({
+      type: "Polygon",
+      coordinates: [[[170, 0], [-178, 0], [-178, north], [170, north], [170, 0]]], // prettier-ignore
+    });
+    const [live, draft] = [10, 12].map((n) => snap([layer("daxia", { geometry: seam(n) })]));
+    expect(diffSnapshots(live!, draft!).items[0]!.bbox).toEqual([170, 0, 182, 12]);
+    const merge = computeThreeWayMerge(live!, live!, draft!);
+    expect(merge.cleanChanges[0]!.bbox).toEqual([170, 0, 182, 12]);
+  });
+
   it("reports added, removed, and changed items with area deltas and older borders overlay", () => {
     const older = snap(
       [

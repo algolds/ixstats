@@ -6,7 +6,7 @@
  * The apply runs in this order (ruling A7), because `writePipelineLayers` opens transactions of its own:
  *
  *   1. guards: the person can edit the realm's map, it is not Ixnay or archived, no claim is pending or approved;
- *   2. the rollback snapshot (the layers, and the realm's generation record and relief layer) is taken, then ONE
+ *   2. the rollback snapshot (the layers, and the realm's generation record and built layers) is taken, then ONE
  *      transaction (world-import.slots.ts) locks the realm's generated countries and then the realm, checks the guards
  *      again, retires the old unowned and unclaimed slots and creates the new ones (unclaimable until the map is
  *      written);
@@ -16,12 +16,15 @@
  *      refreshed: nothing that can fail runs after the slots open;
  *   5. on any failure after step 2 the snapshot is restored: new slots removed, old ones back, layers as they were;
  *   6. after the commit, the relief tiles are built from the bundle's cells; if that fails the world stays and the
- *      result says the relief step failed (`rebuildRealmRelief` runs it again).
+ *      result says the relief step failed (`rebuildRealmRelief` runs it again);
+ *   7. then the realm's climate (realm-climate.ts), when the elevation or the climate layer was written; a failure
+ *      leaves the world, the relief and the previous climate, and the result says so. After a failed relief step the
+ *      heights are the old ones, so no climate is built from them and it too is reported failed.
  *
  * A site admin's layer choice (`options.layers`, a world fitted to the realm's map, Ixnay allowed) writes exactly the
  * ticked physical layers in replace mode and nothing else: no slot is created or retired, no claim lock applies (no
  * nation is touched), and the realm's seed and generation record stay as they are. Rolling it back restores those
- * layers from the normal snapshot.
+ * layers from the normal snapshot, and the climate (and the relief) it rebuilt.
  *
  * The "realm map" source keeps what the realm drew: no political layer and no land layer is written, each political
  * feature with no country gets one (claimable), and only the other layers the realm has none of are generated. The
@@ -96,9 +99,14 @@ export type ReliefRunner = (
   source: ReliefSource
 ) => Promise<ReliefEntry>;
 
+/** Works out and saves a realm's climate; false when it has no land. */
+export type ClimateRunner = (db: PrismaClient, realmId: string) => Promise<boolean>;
+
 export interface WorldImportDeps {
   /** Builds the relief and elevation tiles (default: `buildRealmRelief`, then `buildRealmDem`). Tests replace it. */
   runRelief?: ReliefRunner;
+  /** Builds the climate (default: realm-climate.ts). Tests replace it. */
+  runClimate?: ClimateRunner;
   /** How often a long step reports progress (default 30 s). Tests shorten it. */
   heartbeatMs?: number;
 }
@@ -117,6 +125,14 @@ async function defaultRelief(db: PrismaClient, realmId: string, source: ReliefSo
     if (terrainPlan) await terrainMod.applyRealmTerrainBase(db, realmId, terrainPlan);
   }
   return entry;
+}
+
+/** The caller holds the realm's `map-import:<realmId>` lease (the job runner, or `rebuildWorldRelief`). */
+async function defaultClimate(db: PrismaClient, realmId: string) {
+  const { planRealmClimate, applyRealmClimate } = await import("./realm-climate");
+  const plan = await planRealmClimate(db, realmId);
+  if (plan) await applyRealmClimate(db, realmId, plan);
+  return !!plan;
 }
 
 // The dry run
@@ -177,6 +193,8 @@ export interface WorldApplyResult {
     tiles: number;
     error: string | null;
   };
+  /** The climate, worked out after the relief. "skipped": neither elevation nor climate written, or no land. */
+  climate: { status: "built" | "failed" | "skipped"; error: string | null };
 }
 
 /** The political features named after their countries, so the map shows the names the nations were given. */
@@ -298,6 +316,21 @@ async function buildRelief(
   }
 }
 
+/** The climate, never failing what it follows: a failure is logged and the previous climate stays. */
+async function buildClimate(
+  db: PrismaClient,
+  realmId: string,
+  run: ClimateRunner
+): Promise<WorldApplyResult["climate"]> {
+  try {
+    return { status: (await run(db, realmId)) ? "built" : "skipped", error: null };
+  } catch (error) {
+    console.error(`[world-import] climate for ${realmId} failed:`, error);
+    const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+    return { status: "failed", error: message };
+  }
+}
+
 const toJson = (value: object): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value));
 
 /** Steps 3 and 4: the old borders retired, the layers written and linked, the slots opened, the realm's row saved. */
@@ -389,10 +422,20 @@ export async function applyWorld(
     scopes.push({ layerType: "political", keys, wholeLayer: false, countryIds: [] });
   }
   const snapshot = await captureMapSnapshot(db, realm.id, scopes);
-  // A layer choice that leaves the elevation alone never touches the relief: a rollback must not put its entry back
-  // (or remove it, when the version it recorded has been pruned from disk since)
-  if (!chosen || chosen.includes("altitudes")) {
+  // The realm's own record, built layers and climate, for what this apply changes of them. A layer choice writes no
+  // generation record, and one that leaves the elevation alone builds no relief, elevation model or Terrain picture: a
+  // rollback must not put their entries back (or remove them, when the version recorded has been pruned from disk since)
+  if (!chosen || chosen.includes("altitudes") || chosen.includes("climate")) {
     snapshot.realm = await captureRealmState(db, realm.id);
+    if (chosen) {
+      delete snapshot.realm.seed;
+      delete snapshot.realm.generationParams;
+      if (!chosen.includes("altitudes")) {
+        delete snapshot.realm.relief;
+        delete snapshot.realm.dem;
+        delete snapshot.realm.terrain;
+      }
+    }
   }
 
   progress.write(30, chosen ? "Keeping the nations" : "Creating nations");
@@ -430,6 +473,16 @@ export async function applyWorld(
         buildRelief(db, realm.id, bundle.cells, deps.runRelief ?? defaultRelief)
       )
     : KEPT_RELIEF;
+  const climate: WorldApplyResult["climate"] =
+    relief.status === "failed"
+      ? { status: "failed", error: relief.error }
+      : prepared.layers.altitudes || prepared.layers.climate
+        ? await withHeartbeat(
+            progress,
+            { percent: 95, stage: "Working out the climate", everyMs },
+            () => buildClimate(db, realm.id, deps.runClimate ?? defaultClimate)
+          )
+        : { status: "skipped", error: null };
   const { written, opened } = outcome;
   const record = written.mapImportId
     ? await db.mapImport.findUnique({
@@ -445,6 +498,7 @@ export async function applyWorld(
     mapImportId: written.mapImportId,
     rollbackAvailable: record?.rollbackAvailable ?? false,
     relief,
+    climate,
   };
 }
 
@@ -497,8 +551,9 @@ async function reliefSource(db: PrismaClient, realmId: string): Promise<ReliefSo
 
 /**
  * Build the realm's relief again: from the cells of its latest world import when the map came from one (and its
- * bundle is still stored), else from its altitude bands. The World tab's "Rebuild relief"; the caller has checked who
- * may (`rebuildWorldRelief`, below).
+ * bundle is still stored), else from its altitude bands. Then the climate, whose failure does not fail the rebuild.
+ * The World tab's "Rebuild relief"; the caller has checked who may and holds the realm's `map-import:<realmId>` lease
+ * (`rebuildWorldRelief`, below).
  */
 export async function rebuildRealmRelief(
   db: PrismaClient,
@@ -513,6 +568,7 @@ export async function rebuildRealmRelief(
   await markWorldReliefBuilt(db, realmId, entry).catch((error: Error) =>
     console.error(`[world-import] relief of ${realmId} built, but not recorded:`, error)
   );
+  await buildClimate(db, realmId, deps.runClimate ?? defaultClimate);
   return {
     source: "cells" in source ? "cells" : "bands",
     version: entry.version,

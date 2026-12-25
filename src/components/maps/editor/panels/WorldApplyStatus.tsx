@@ -112,6 +112,12 @@ export function WorldApplyDone({ applied, realmSlug, onClose }: WorldApplyDonePr
             open for claims.
           </p>
         )}
+        {/* Not after a failed relief: the climate would be built from the old heights. Rebuild relief does both */}
+        {applied.climate?.status === "failed" && applied.relief?.status !== "failed" && (
+          <p className="mt-1">
+            The climate could not be worked out. An admin can run the Climate step again.
+          </p>
+        )}
       </Signal>
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" onClick={onClose}>

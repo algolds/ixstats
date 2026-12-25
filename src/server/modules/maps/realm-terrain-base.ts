@@ -7,9 +7,8 @@
  */
 import type { Feature, GeoJsonProperties, Geometry } from "geojson";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { climateZoneOf } from "~/lib/maps/climate-zones";
+import { climateCodeOf } from "~/lib/maps/climate-zones";
 import { demLevels } from "~/lib/maps/dem";
-import { resolveClimateFromColor, trewarthaCodeOf } from "~/lib/maps/geo-climate-codes";
 import { sameRasterLayer, TERRAIN_LAYER_ID, withRasterLayer } from "~/lib/maps/raster-tiles";
 import {
   parseRealmMapSettings,
@@ -38,25 +37,6 @@ export interface TerrainBasePlan {
   built: boolean;
   changed: boolean;
   previous: string | undefined;
-}
-
-/** "Tropical Wet (Ar)" → "Ar". */
-const codeInName = (name: string | null): string | null =>
-  name?.match(/\(([A-Za-z]+)\)$/)?.[1] ?? null;
-
-/** The Trewartha code of a climate feature: through the realm's climate key, else its own id or fill colour. */
-export function climateCodeOf(
-  key: ClimateKey | undefined,
-  properties: GeoJsonProperties
-): string | null {
-  if (key) {
-    const zone = climateZoneOf(key, properties);
-    return zone ? trewarthaCodeOf(zone.code) : null;
-  }
-  const id = properties?.climateId;
-  const fromId = typeof id === "string" ? trewarthaCodeOf(id) : null;
-  const fill = typeof properties?.fill === "string" ? properties.fill : null;
-  return fromId ?? (fill ? codeInName(resolveClimateFromColor(fill)) : null);
 }
 
 /** A climate code's value in the land-cover climate grid (index + 1), or null. */

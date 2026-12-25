@@ -7,18 +7,23 @@
  *
  * A world import also retires and creates generated nation slots (Country rows): `slots` holds the retired ones
  * (every scalar column) and the ids of the created ones, so a rollback removes the new slots and puts the old ones back.
- * It also records the realm's generation (`Realm.seed`, `generationParams`) and builds a relief layer: `realm` holds
- * what they were, so a rollback puts the previous world's record and relief version back.
+ * It also records the realm's generation (`Realm.seed`, `generationParams`) and builds a relief layer, an elevation
+ * model, a Terrain picture and a climate: `realm` holds what they were, so a rollback puts the previous world's record
+ * and versions back, those whose files are still there.
  */
 import { gunzipSync, gzipSync } from "node:zlib";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { readClimatePixel } from "~/server/modules/maps/realm-climate-store";
 import { rasterVersionDir, rasterVersionExists } from "~/server/modules/maps/realm-rasters.storage";
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { isPostGISAvailable } from "./geo-validation";
-import { RELIEF_LAYER_ID, withRasterLayer } from "./raster-tiles";
+import { DEM_LAYER_ID } from "./dem";
+import { RELIEF_LAYER_ID, TERRAIN_LAYER_ID, withRasterLayer } from "./raster-tiles";
+import type { MapPipelineStep } from "./realm-map-pipeline";
 import {
   parseRealmMapSettings,
   withRealmMapSettings,
+  type RealmMapSettings,
   type RealmRasterLayer,
 } from "./realm-map-settings";
 
@@ -61,12 +66,22 @@ export interface SnapshotSlots {
   reserved?: string[];
 }
 
-/** What a world import changes on the realm itself: its generation record and its relief raster layer. */
-export interface SnapshotRealm {
-  seed: number | null;
-  generationParams: Prisma.JsonValue;
-  /** The realm's `relief` raster layer entry as it was; null when it had none. */
-  relief: RealmRasterLayer | null;
+/** The raster layers a world import builds from its heights. */
+const BUILT_LAYERS = [RELIEF_LAYER_ID, DEM_LAYER_ID, TERRAIN_LAYER_ID] as const;
+
+/**
+ * What a world import changes on the realm itself: its generation record, its built raster layers (each one's entry
+ * as it was; null when the realm had none; absent when the import leaves it alone, and `dem` and `terrain` in a
+ * snapshot taken before they were recorded) and its climate.
+ */
+export interface SnapshotRealm extends Partial<
+  Record<(typeof BUILT_LAYERS)[number], RealmRasterLayer | null>
+> {
+  /** Absent with `generationParams`: the import leaves the generation record alone. */
+  seed?: number | null;
+  generationParams?: Prisma.JsonValue;
+  /** The recorded climate; null when it had none, absent in a snapshot taken before climates: both remove it. */
+  climate?: RealmMapSettings["climate"] | null;
 }
 
 export interface MapImportSnapshot {
@@ -191,9 +206,11 @@ export interface RestoreResult {
   countries: number;
   /** World imports only: slots put back, new slots removed, new slots kept because a player holds or claimed them. */
   slots?: { restored: number; removed: number; kept: number };
+  /** World imports only: the pipeline steps that make again what was recorded but has lost its files. */
+  rebuild?: MapPipelineStep[];
 }
 
-/** The realm's generation record and relief layer now, for a snapshot a world import is about to change. */
+/** The realm's generation record, built raster layers and climate now, for a snapshot a world import is about to change. */
 export async function captureRealmState(
   db: Pick<PrismaClient, "realm">,
   realmId: string
@@ -202,54 +219,99 @@ export async function captureRealmState(
     where: { id: realmId },
     select: { seed: true, generationParams: true, settings: true },
   });
-  const layers = parseRealmMapSettings(realm?.settings).rasterLayers ?? [];
-  return {
+  const { rasterLayers, climate } = parseRealmMapSettings(realm?.settings);
+  const state: SnapshotRealm = {
     seed: realm?.seed ?? null,
     generationParams: realm?.generationParams ?? null,
-    relief: layers.find((layer) => layer.id === RELIEF_LAYER_ID) ?? null,
+    climate: climate ?? null,
   };
+  for (const id of BUILT_LAYERS) state[id] = rasterLayers?.find((layer) => layer.id === id) ?? null;
+  return state;
 }
 
 /**
- * The relief entry a snapshot recorded, when its tiles are still on disk. The build keeps only the newest two
- * versions, so after two more worlds the version a rollback would put back is gone: serving it would answer every
- * relief tile with a 404.
+ * A layer entry a snapshot recorded, when its tiles are still on disk. The build keeps only the newest two versions,
+ * so after two more worlds the version a rollback would put back is gone: serving it would answer every tile with a
+ * 404.
  */
-async function reliefWithTiles(realmId: string, relief: RealmRasterLayer | null) {
-  if (!relief) return null;
-  const dir = rasterVersionDir(realmId, relief.id, relief.version);
-  return dir && (await rasterVersionExists(dir)) ? relief : null;
+async function withTiles(realmId: string, layer: RealmRasterLayer | null) {
+  if (!layer) return null;
+  const dir = rasterVersionDir(realmId, layer.id, layer.version);
+  return dir && (await rasterVersionExists(dir)) ? layer : null;
 }
 
-/** Put the realm's generation record and relief layer entry back; its other settings are kept. */
+/** The climate a snapshot recorded, unless its file is gone (the builds keep only the newest two) or damaged. */
+async function climateWithFile(realmId: string, climate: SnapshotRealm["climate"]) {
+  if (!climate) return null;
+  // A read that fails for another reason doesn't show that it is gone
+  const pixel = await readClimatePixel(realmId, climate.version, 0, 0).catch(() => undefined);
+  return pixel === null ? null : climate;
+}
+
+type LayerEntry = [id: string, layer: RealmRasterLayer | null];
+
+/** The raster layers with these entries back, those with none removed; null when that leaves no layer. */
+function withEntries(layers: RealmRasterLayer[], entries: readonly LayerEntry[]) {
+  const restored = entries.reduce(
+    (all, [id, layer]) =>
+      layer ? withRasterLayer(all, layer) : all.filter((other) => other.id !== id),
+    layers
+  );
+  return restored.length > 0 ? restored : null;
+}
+
+/**
+ * The pipeline steps that make again what the files on disk no longer hold. Only an elevation model made from altitude
+ * bands (`approximate`): the pipeline reads those, so for a world's own cells it would build another world's heights,
+ * and without its model that world's climate would be worked out at sea level. `rebuildRealmRelief` reads the cells.
+ */
+function lostSteps(state: SnapshotRealm, demBack: boolean, climateBack: boolean) {
+  const steps: MapPipelineStep[] = [];
+  const demLost = !!state.dem && !demBack;
+  if (demLost && state.dem?.approximate) steps.push("relief", "climate");
+  if (!demLost && state.climate && !climateBack) steps.push("climate");
+  return steps;
+}
+
+/**
+ * Put the realm's generation record, built raster layers and climate back; its other settings are kept. Answers with
+ * the pipeline steps for what has lost its files.
+ */
 async function restoreRealmState(
   db: Pick<PrismaClient, "realm" | "$queryRaw">,
   realmId: string,
   state: SnapshotRealm
-): Promise<void> {
+): Promise<MapPipelineStep[]> {
   const realm = await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } });
-  if (!realm) return;
-  const relief = await reliefWithTiles(realmId, state.relief);
+  if (!realm) return [];
+  const entries: LayerEntry[] = [];
+  for (const id of BUILT_LAYERS) {
+    const layer = state[id];
+    if (layer !== undefined) entries.push([id, await withTiles(realmId, layer)]);
+  }
+  const climate = await climateWithFile(realmId, state.climate);
   await updateRealmSettings(
     db,
     realmId,
-    (settings) => {
-      const layers = parseRealmMapSettings(settings).rasterLayers ?? [];
-      const restored = relief
-        ? withRasterLayer(layers, relief)
-        : layers.filter((layer) => layer.id !== RELIEF_LAYER_ID);
-      return withRealmMapSettings(settings, {
-        rasterLayers: restored.length > 0 ? restored : null,
-      });
-    },
-    {
-      seed: state.seed,
-      generationParams:
-        state.generationParams === null
-          ? Prisma.DbNull
-          : (state.generationParams as Prisma.InputJsonValue),
-    }
+    (settings) =>
+      withRealmMapSettings(settings, {
+        ...(entries.length > 0 && {
+          rasterLayers: withEntries(parseRealmMapSettings(settings).rasterLayers ?? [], entries),
+        }),
+        climate,
+      }),
+    state.generationParams === undefined
+      ? undefined
+      : {
+          seed: state.seed,
+          generationParams:
+            state.generationParams === null
+              ? Prisma.DbNull
+              : (state.generationParams as Prisma.InputJsonValue),
+        }
   );
+  const demBack = entries.some(([id, layer]) => id === DEM_LAYER_ID && layer !== null);
+  return lostSteps(state, demBack, climate !== null);
 }
 
 /** The ids among `ids` a player holds or has a claim row for: deleting those would erase the player's claim. */
@@ -439,6 +501,6 @@ export async function restoreMapSnapshot(
     });
     result.countries++;
   }
-  if (snapshot.realm) await restoreRealmState(db, realmId, snapshot.realm);
+  if (snapshot.realm) result.rebuild = await restoreRealmState(db, realmId, snapshot.realm);
   return result;
 }

@@ -17,6 +17,7 @@
  *  - output:      saved realm map styles & default view selection
  *  - sync:        two-way nation identity, measured facts, auto wiki links & whole-map GeoJSON export
  *  - collab:      live editor presence, reshape soft-locks & realm-admin map notes
+ *  - climate:     places where a drawn climate zone looks unlikely
  */
 import { mergeRouters } from "~/server/api/trpc";
 import { geoEditorLinkageRouter } from "./linkage";
@@ -31,6 +32,7 @@ import { geoEditorDrainageRouter } from "./drainage";
 import { geoEditorOutputRouter } from "./output";
 import { geoEditorSyncRouter } from "./sync";
 import { geoEditorCollabRouter } from "./collab";
+import { geoEditorClimateRouter } from "./climate";
 
 export const geoEditorRouter = mergeRouters(
   geoEditorLinkageRouter,
@@ -44,5 +46,6 @@ export const geoEditorRouter = mergeRouters(
   geoEditorDrainageRouter,
   geoEditorOutputRouter,
   geoEditorSyncRouter,
-  geoEditorCollabRouter
+  geoEditorCollabRouter,
+  geoEditorClimateRouter
 );

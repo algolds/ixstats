@@ -248,6 +248,21 @@ const WRITE_PATHS: WritePath[] = [
     },
   },
   {
+    name: "approved border edit filed before requests named a realm: the nation's own",
+    realm: EURTH,
+    run: async (db) => {
+      withBorderEdit(db, null);
+      db.country!.findUnique!.mockResolvedValue({ name: "Nation", realmId: EURTH });
+      const layer = { id: "ml1", areaSqKm: null, realmId: EURTH };
+      db.mapLayer!.findFirst!.mockImplementation(async ({ where }) =>
+        where.realmId === EURTH ? layer : null
+      );
+      await createCallerFactory(geoEditorQueueRouter)(ctxAs(db)).approveEdit({ editId: "req1" });
+      // Its log entry, and so its Undo, belongs to that realm too
+      expect(db.mapChangeLog!.create!.mock.calls[0]![0].data).toMatchObject({ realmId: EURTH });
+    },
+  },
+  {
     name: "link a region to a nation",
     announces: true,
     realm: EURTH,

@@ -17,7 +17,12 @@ import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
-import { withMapChange, type LoggedTable, type RowRef } from "~/server/modules/maps/map-change-log";
+import {
+  nationRealmId,
+  withMapChange,
+  type LoggedTable,
+  type RowRef,
+} from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
 import { polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
 import type { MultiPolygon, Polygon } from "geojson";
@@ -27,6 +32,8 @@ import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { ActivityGenerator } from "~/lib/activity";
 import { notifyMapRequestReviewed } from "~/server/modules/maps/request-notifications";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
+import { groundReader } from "~/server/modules/maps/ground-height";
+import { lngLatOf } from "~/lib/country-geo/spatial";
 import { validateGeometryValid } from "~/lib/maps/geo-validation";
 
 const reviewInput = z.object({
@@ -46,6 +53,8 @@ async function loadPendingEdit(db: PrismaClient, editId: string) {
 }
 
 type Proposed = Record<string, unknown>;
+/** A request with its realm known (`approveEditRequest`). */
+type RealmEdit = MapEditRequest & { realmId: string };
 
 /** Runs the create / update / delete the edit asks for; update and delete need a target. Returns any created RowRef. */
 async function applyCrud(
@@ -146,7 +155,7 @@ async function recordBorderAdjust(
 
 async function applyBorderAdjust(
   db: PrismaClient,
-  edit: MapEditRequest,
+  edit: RealmEdit,
   proposed: Proposed,
   actorId: string,
   reviewNote: string | undefined,
@@ -160,7 +169,7 @@ async function applyBorderAdjust(
         id: edit.targetId,
         layerType: "political",
         isActive: true,
-        realmId: edit.realmId ?? DEFAULT_REALM_ID,
+        realmId: edit.realmId,
       },
     }));
   if (!mapLayer || !proposed.geometry) {
@@ -283,7 +292,19 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
   });
 }
 
-function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
+/** A queued new city's height; undefined for any other city edit or one without a place. */
+async function newCityElevation(db: PrismaClient, edit: RealmEdit, p: Proposed) {
+  if (edit.operation !== "create" || !p.coordinates) return undefined;
+  const heightAt = groundReader(db, edit.realmId);
+  return heightAt(lngLatOf(p.coordinates as [number, number]));
+}
+
+function applyCityEdit(
+  db: PrismaClient,
+  edit: MapEditRequest,
+  p: Proposed,
+  elevation: number | null | undefined
+) {
   const fields = {
     name: p.name as string | undefined,
     coordinates: p.coordinates as Prisma.InputJsonValue,
@@ -295,6 +316,7 @@ function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
       const created = await db.city.create({
         data: {
           ...fields,
+          elevation,
           name: p.name as string,
           countryId: edit.countryId,
           type: (p.cityType as string) ?? "city",
@@ -445,12 +467,15 @@ async function approveEditRequest(
   input: { editId: string; reviewNote?: string },
   reviewerId: string
 ) {
-  const edit = await loadPendingEdit(db, input.editId);
+  const pending = await loadPendingEdit(db, input.editId);
+  // A request from before realms names none: it belongs to its nation's
+  const realmId = pending.realmId ?? (await nationRealmId(db, pending.countryId));
+  const edit = { ...pending, realmId };
   const table = LOGGED_TABLES[edit.editType];
   await withMapChange(
     db,
     {
-      realmId: edit.realmId ?? DEFAULT_REALM_ID,
+      realmId,
       userId: reviewerId,
       countryId: edit.countryId,
       kind: "request-approved",
@@ -470,7 +495,7 @@ async function approveEditRequest(
   }
   // Regions, cities and places are in the map's markers and detail, keyed by the map version (a border moves it itself)
   if (table && edit.editType !== "border_adjust") {
-    await invalidateRealmMap(db, edit.realmId ?? DEFAULT_REALM_ID, { physical: false });
+    await invalidateRealmMap(db, realmId, { physical: false });
   }
   if (
     edit.countryId &&
@@ -478,7 +503,6 @@ async function approveEditRequest(
       edit.editType === "subdivision" ||
       edit.editType === "city")
   ) {
-    const realmId = edit.realmId ?? DEFAULT_REALM_ID;
     const inDraft = await isDraftRealm(db, realmId).catch(() => false);
     if (!inDraft) {
       await syncMeasuredFactsToCountry(db, edit.countryId).catch(() => undefined);
@@ -508,7 +532,7 @@ const LOGGED_TABLES: Partial<Record<string, LoggedTable>> = {
 
 async function applyApproval(
   db: PrismaClient,
-  edit: MapEditRequest,
+  edit: RealmEdit,
   input: { editId: string; reviewNote?: string },
   reviewerId: string
 ): Promise<RowRef[]> {
@@ -535,7 +559,9 @@ async function applyApproval(
     return runAtomic((txDb) => applySubdivisionEdit(txDb, edit, proposed));
   }
   if (edit.editType === "city") {
-    return runAtomic((txDb) => applyCityEdit(txDb, edit, proposed));
+    // Read before the transaction, where a failed raw query would abort it and block the approval
+    const elevation = await newCityElevation(db, edit, proposed);
+    return runAtomic((txDb) => applyCityEdit(txDb, edit, proposed, elevation));
   }
   if (edit.editType === "poi") {
     return runAtomic((txDb) => applyPoiEdit(txDb, edit, proposed));

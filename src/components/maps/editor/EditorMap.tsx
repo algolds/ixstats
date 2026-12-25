@@ -11,7 +11,7 @@ import type { MapLayerData } from "~/components/maps/core/IxWorldMap";
 import { useMapLayers } from "./hooks/useMapLayers";
 import { useRegionDraw } from "./hooks/useRegionDraw";
 import { isInteriorLineMode, useInteriorLineDraw } from "./hooks/useInteriorLineDraw";
-import { useSubdivisionVertexEdit } from "./hooks/useSubdivisionVertexEdit";
+import { useSubdivisionVertexEdit, type SaveRegionShape } from "./hooks/useSubdivisionVertexEdit";
 import { useRouteEdit } from "./hooks/useRouteEdit";
 import { usePointDrag } from "./hooks/usePointDrag";
 import { useSpacebarPan } from "./hooks/useSpacebarPan";
@@ -48,12 +48,8 @@ interface EditorMapProps {
   onDrawComplete: (geometry: object) => void;
   selectedFeature: EditorFeature | null;
   onFeatureSelect?: (feature: EditorFeature | null) => void;
-  /** Called when user saves edited polygon vertices (with any topology-cascaded neighbours) */
-  onGeometryUpdate?: (
-    featureId: string,
-    geometry: object,
-    cascaded?: Array<{ id: string; geometry: object }>
-  ) => void;
+  /** Saves edited polygon vertices (with any topology-cascaded neighbours); false when it failed */
+  onGeometryUpdate?: SaveRegionShape;
   /** Reports unsaved vertex edits so the editor can warn before leaving */
   onVertexEditDirtyChange?: (dirty: boolean) => void;
   worldMapLayers?: MapLayerData[];

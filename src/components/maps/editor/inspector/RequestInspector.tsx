@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { bbox } from "@turf/bbox";
 import { feature as toFeature } from "@turf/helpers";
 import type { MultiPolygon, Polygon } from "geojson";
 import { MailIn } from "iconoir-react";
@@ -10,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useNotify } from "~/hooks/useNotify";
+import { frameBox } from "~/lib/maps/editor/frame-box";
 import { api } from "~/trpc/react";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import { InspectorHeader } from "./InspectorHeader";
@@ -136,8 +136,8 @@ export function RequestInspector({
             variant="outline"
             size="sm"
             onClick={() => {
-              const [w, s, e, n] = bbox(toFeature(shape));
-              map?.fitBounds([w, s, e, n], { padding: 80 });
+              const box = frameBox([shape]);
+              if (box) map?.fitBounds(box, { padding: 80 });
             }}
           >
             Show the requested outline

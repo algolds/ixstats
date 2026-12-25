@@ -11,7 +11,7 @@ It runs in both the browser and the server where needed: the Map Editor's `Gener
 1. **Whole-globe Voronoi mesh**: a jittered grid thinned by `cos(latitude)` up to the poles (63,742 cells at the default `cellCount`, ~8,000 km² each at every latitude) with 5 Lloyd passes, triangulated and relaxed in Mercator coordinates so cells keep their true shape near the poles (about as wide as tall on the globe at every latitude, not north-south slivers), covering ±90° and stitched across the antimeridian, so continents, rivers and borders cross ±180° without a seam. All noise is evaluated on the unit sphere (no seam, no polar pinching).
 2. **Controlled landmasses**: `continentCount` continents are grown from centres inside `continentLatitudeRange` over a noisy cost field (size spread `continentSizeVariance`, an ocean gap between them), optional Antarctica-style `polarLand` caps, and `islandShare` of the land as archipelagos and volcanic arcs. Land is exactly `1 − oceanPercentage` of the globe.
 3. **Hypsometric elevation**: land cells are ranked by relief (distance inland + convergent-boundary mountain belts + noise) and mapped onto the `hypsometry` curve, so the share of land in each of the 9 zones matches the target while mountains stay on the tectonic belts.
-4. **Climate from physics, classified by Trewartha's rules**: zonal temperature with lapse rate and continentality, Coriolis wind belts, an upwind trace for onshore rain, continentality and distance-fading rain shadows, then month counts of a seasonal temperature curve decide the 12 Trewartha types. `temperatureOffset` and `precipitationScale` tune a world warmer/colder or wetter/drier.
+4. **Climate from twelve months, classified by the published rules**: every cell's temperature and rain for each month come from latitude, height, where the sea lies and winds and rain belts that move with the sun; the Trewartha biomes follow from those months. `temperatureOffset` and `precipitationScale` tune a world warmer/colder or wetter/drier. See [Monthly climate](#monthly-climate).
 5. **Topological layer locking**: all 7 GeoJSON layers come from the same cells, so coastlines, borders, biomes and isolines never drift apart. The quality gate is report-only and never edits the graph after hydrology.
 
 ---
@@ -34,7 +34,16 @@ import { WORLD_PRESETS } from "~/lib/worldgen/v2/config";
 const ixnayLike = generateWorld({ ...WORLD_PRESETS.ixnay, seed: 7 });
 ```
 
-The Studio's Calibration tab measures with [`measure-world.ts`](measure-world.ts) instead, on painted land only (see [Measuring a world](#measuring-a-world)), so its climate figures are not comparable with this table: on the local clone Ixnay reads A 25, B 19, C 31, D 21, E 2, F 0.2, H 1. Known gap: Eurth packs more continental (D) land into 40–60°N than the generator reliably does, so generated Eurth-likes run ~10 points low on D and high on A/B depending on seed.
+The Studio's Calibration tab measures with [`measure-world.ts`](measure-world.ts) instead, on painted land only (see [Measuring a world](#measuring-a-world)), so its climate figures are not comparable with this table: on the local clone Ixnay reads A 25, B 19, C 31, D 21, E 2, F 0.2, H 1. Each preset's warmth and rainfall were chosen for the monthly climate, so that the climate mix of the worlds it makes stays close to the stored realm's:
+
+| Preset  | `temperatureOffset` | `precipitationScale` | Distance from the stored mix (points) | Limit |
+| ------- | ------------------- | -------------------- | ------------------------------------- | ----- |
+| `ixnay` | -0.5 °C             | ×1.85                | 18.0                                  | 30.1  |
+| `eurth` | +3.5 °C             | ×1.65                | 46.6                                  | 53.5  |
+
+The distance is the sum over the seven groups of the gap in percent, on the mean of seeds 17, 34, 51, 68, 85 and 102 at the default size; the limits are what the old model scored and `preset-climate.test.ts` holds them. Eurth's distance is large mostly because its preset grows a south-polar continent the stored realm does not show.
+
+Known gap: Eurth packs more continental (D) land into 40–60°N than the generator reliably does, so generated Eurth-likes run ~10 points low on D and high on A/B depending on seed.
 
 ---
 
@@ -95,9 +104,9 @@ The Studio's Calibration tab measures with [`measure-world.ts`](measure-world.ts
 
 `planRestart(prev, next)` returns the first stage whose inputs differ (the land mask by identity), and `output` when nothing did. Every stage seeds its own random stream from `seed + offset` and writes only the arrays it owns, so a restarted run equals a full run; `world-invariants.test.ts` pins that with one restart row per stage, with and without a land mask.
 
-The cache holds at most one snapshot per stage, copies of the cell arrays the later stages write: the land snapshot (17 bytes per cell) and the climate snapshot (56; the climate stage rewrites `h`, `isLand` and `elevZone`, so each owns its copy), and for nations the finished graph itself (60, no copy). Restoring copies out of a snapshot and never hands one out. `begin()` marks the cache unusable until `finish()`, so a half-finished run can never be restarted from, and a restart that throws is run again in full once (the worker runner does that; a failed first run is not repeated). The worker also keeps one rasterised land mask per `maskKey` (`<realm slug>:<mapVersion>`) so a realm's mask is not rasterised on every request.
+The cache holds at most one snapshot per stage, copies of the cell arrays the later stages write: the land snapshot (17 bytes per cell) and the climate snapshot (48; the climate stage rewrites `h`, `isLand` and `elevZone`, so each owns its copy), and for nations the finished graph itself (52, no copy). Restoring copies out of a snapshot and never hands one out. `begin()` marks the cache unusable until `finish()`, so a half-finished run can never be restarted from, and a restart that throws is run again in full once (the worker runner does that; a failed first run is not repeated). The worker also keeps one rasterised land mask per `maskKey` (`<realm slug>:<mapVersion>`) so a realm's mask is not rasterised on every request.
 
-On this machine, default size, Eurth, under Bun, restart time of the call (median of 5 warm): mesh 593 ms, land 307, climate 139, nations 76, output 64. Limits 1000, 600, 250, 250 and 200 ms, gated by `bun run perf:atlas`.
+On this machine, default size, Eurth, under Bun, restart time of the call (median of 5 warm, 2026-12-25): mesh 646 ms, land 273, climate 167, nations 55, output 37. Limits 1000, 600, 400, 250 and 200 ms, gated by `bun run perf:atlas`.
 
 ### Stage Details
 
@@ -107,10 +116,57 @@ On this machine, default size, Eurth, under Bun, restart time of the call (media
 | 2. Tectonics                 | [`tectonics.ts`](v2/tectonics.ts)         | Plates, velocity vectors, convergent/divergent/transform classification, BFS distance to boundaries.                                                                                                                                                                                                                                                                                                                      |
 | 3. Terrain                   | [`terrain.ts`](v2/terrain.ts)             | Continents, polar caps, islands; plate types from land cover; convergent mountain belts; hypsometric elevation; ocean depth.                                                                                                                                                                                                                                                                                              |
 | 4. Coastlines                | [`coastlines.ts`](v2/coastlines.ts)       | Fjords (above 48° latitude), peninsulas and bays, single-cell speck removal, geographic feature classification. With a land mask the coast is kept as given: no carving, no sunk islands.                                                                                                                                                                                                                                 |
-| 5. Hydro-Climate             | [`hydro-climate.ts`](v2/hydro-climate.ts) | Wind belts, upwind trace, temperature, ocean currents, precipitation, priority-flood depression filling, rivers with tributaries and watersheds, lakes (`lakeCoverage`), 12 Trewartha biomes.                                                                                                                                                                                                                             |
+| 5. Hydro-Climate             | [`hydro-climate.ts`](v2/hydro-climate.ts) | Ocean currents, wind traces and each cell's twelve months ([`climate-months.ts`](v2/climate-months.ts)), kept as their mean and sum; priority-flood depression filling, rivers with tributaries and watersheds, lakes (`lakeCoverage`), 12 Trewartha biomes from the months.                                                                                                                                              |
 | 6. Quality Gate              | [`quality-gate.ts`](v2/quality-gate.ts)   | 9 scientific/aesthetic checks (continent count, shape diversity, mountain alignment, river drainage, climate-zone coherence, lake placement, coastline complexity, land/ocean ratio, 9-zone elevation coverage). Report-only.                                                                                                                                                                                             |
 | 7. Politics                  | [`politics.ts`](v2/politics.ts)           | Cultures, spaced capitals (one per country; the target count is the middle of `countryCountRange`) and towns, Dijkstra country expansion over natural border costs (rivers, mountains, coastlines), exclave repair. `buildSlots` turns each country into a nation slot. Skipped when the realm keeps its borders.                                                                                                         |
 | 8. Export & Vector Synthesis | [`export.ts`](v2/export.ts)               | Polygon ring merging on interned integer vertex ids, 3-stage vector synthesis (Douglas-Peucker decimation $\rightarrow$ Catmull-Rom spline subdivision, 2 passes for polygons / 3 for rivers $\rightarrow$ multi-octave harmonic noise perturbation), 7 topology-locked GeoJSON layer collections. Shared borders are smoothed chain by chain so both sides stay identical; every coordinate is clamped to ±90° latitude. |
+
+---
+
+## Monthly climate
+
+Generated worlds and hand-drawn realms use one model. It is pure and runs in the browser and on the server.
+
+| Module                                         | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`v2/climate-months.ts`](v2/climate-months.ts) | `traceClimate` follows the air from eight compass directions once per world; `monthsAt` mixes those traces by the winds of each month: a tropical rain belt that follows the sun (further over land), a dry subtropical belt, westerly storms, wet eastern sides of continents, monsoons, rain shadows, lift and ocean currents. Temperature is a yearly mean by latitude, height and sea air, plus a swing that grows inland. A year's rain levels off from 3,000 mm toward 5,000. No month is stored on the graph |
+| [`climate-rules.ts`](climate-rules.ts)         | The Trewartha (11 types) and Köppen rules on twelve months (`classifyMonths`), and which rule a drawn zone stands for (`zoneRuleOf`). Highland (H) has no rule: the generator gives it to land from 2,300 m up; land with a yearly mean under -14 °C stays ice sheet (Fi)                                                                                                                                                                                                                                           |
+| [`climate-fit.ts`](climate-fit.ts)             | `fitMonths`: bends a place's months to the zone drawn there, toward a textbook year of that zone                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| [`climate-grid.ts`](climate-grid.ts)           | A realm's months on a 0.5° grid (720 × 360), from its heights and land, with the search for its warmth and rainfall                                                                                                                                                                                                                                                                                                                                                                                                 |
+| [`climate-misfits.ts`](climate-misfits.ts)     | The places where the drawn zone and the model disagree most                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+**Fitting.** The drawn map is law. Temperature is blended toward the textbook year only as far as the zone's rules need. Rain goes at least 60% of the way, or further where the rules need it, in steps of 1/20; where no step from 60% up meets the rules, it takes the nearest one below that does. A zone with no rule (H, or a key's own code) keeps the model's months. The two smallest blends added together (0 to 2) are the stretch.
+
+**A realm's grid.** Each pixel with any land in it holds twelve temperatures (tenths of a degree), twelve rains (mm) and its height. The months are the model's own, unbent: they are fitted when read, so a zone edit is right at once. The build tries warmth -6 to +6 °C and rainfall ×0.8 to ×1.6 and keeps the pair with the least total stretch, but keeps the realm's stored pair unless another lowers the mean stretch by more than 0.01. Land without heights is flat at sea level. The server side (files, settings, readers) is described in [maps.md](../../../docs/systems/maps.md#realm-climate).
+
+**The climate check** lists cells (1°) with a stretch above 0.8, joined by edge or corner where the zone and the reason match. The reason is judged by the smallest blends: warmer or colder first when the mean is over 10 °C off and the temperature bent at least as much as the rain; else rain (wetter, drier, or only mistimed: seasons), else temperature, else seasons.
+
+### The Earth score
+
+`earth-climate.test.ts` puts the real Earth's land and heights in and compares each land cell's Köppen code with the observed map (Kottek et al. 2006). A mark is never lowered. As built it scores 78.6% by main group, 59.7% by two-letter class, 3.29 °C and 397 mm.
+
+| Measure                                           | Mark            | Old yearly model |
+| ------------------------------------------------- | --------------- | ---------------- |
+| Main group right                                  | 70%             | 67.9%            |
+| Two-letter class right                            | 50%             | 40.0%            |
+| Each set of 30° longitude strips, main group      | 69.3% and 66.3% | those figures    |
+| Continental land read as polar                    | under 4%        |                  |
+| Monthly temperature error against observed months | 3.3 °C          | 3.87 °C          |
+| Yearly rain error                                 | 400 mm          | 532 mm           |
+
+| Region       | Mark | Region            | Mark |
+| ------------ | ---- | ----------------- | ---- |
+| Arabia       | 60%  | Patagonia         | 50%  |
+| Gobi         | 45%  | North-west Europe | 44%  |
+| Eastern US   | 40%  | Siberia           | 94%  |
+| East China   | 40%  | Sahara            | 78%  |
+| India        | 41%  | Australia         | 74%  |
+| Western US   | 27%  | Amazon            | 97%  |
+| Central Asia | 32%  |                   |      |
+
+The constants were tuned on the whole Earth, so these are not scores on unseen land. The model still gives deserts too much rain (Arabia about four times, the Sahara five) and India too little; fitting covers this on a drawn realm.
+
+The observed months (`src/tests/fixtures/earth-normals.bin.gz`) are the 1991 to 2000 means of CRU TS v4.10 (Climatic Research Unit, University of East Anglia; Harris et al. 2020, doi:10.1038/s41597-020-0453-3). The data and the fixture are under the Open Database License 1.0, contents under the Database Contents License 1.0: see `earth-normals.LICENSE.md` beside it.
 
 ---
 
@@ -255,7 +311,7 @@ World Studio's own pure modules sit beside the founder's: `studio-fields.ts` (ev
 
 ## Mesh Cache and Speed
 
-`MeshCache` (in [`v2/mesh.ts`](v2/mesh.ts)) keeps the geometry of the last two meshes by `(seed, cellCount, lloydIterations)`, so a slider change, which keeps all three, skips the mesh (about 0.35 s of a 0.85 s first generation). Each `get` returns a fresh graph that shares the geometry; the stages write the attribute arrays and never the geometry. Other speed-ups: terrain noise and step costs precomputed in typed arrays, Lloyd relaxation updated in place, polygon merge on integer vertex ids. At the default size (66,626 cells) on this machine, under Bun: first generation about 0.87 s and reroll about 0.7 s (targets 1.0 and 0.9 s), and the per-stage restarts above. `bun run perf:atlas` gates these ([`scripts/perf/atlas-bench-worldgen.ts`](../../../scripts/perf/atlas-bench-worldgen.ts)) and prints the worker's end-to-end time per message.
+`MeshCache` (in [`v2/mesh.ts`](v2/mesh.ts)) keeps the geometry of the last two meshes by `(seed, cellCount, lloydIterations)`, so a slider change, which keeps all three, skips the mesh (about 0.35 s of a 0.85 s first generation). Each `get` returns a fresh graph that shares the geometry; the stages write the attribute arrays and never the geometry. Other speed-ups: terrain noise and step costs precomputed in typed arrays, Lloyd relaxation updated in place, polygon merge on integer vertex ids. At the default size (66,626 cells) on this machine, under Bun: first generation about 0.82 s and reroll about 0.65 s (limits 1.3 and 1.2 s), and the per-stage restarts above. `bun run perf:atlas` gates these ([`scripts/perf/atlas-bench-worldgen.ts`](../../../scripts/perf/atlas-bench-worldgen.ts)) and prints the worker's end-to-end time per message.
 
 ## Relief
 
@@ -288,5 +344,6 @@ bun run perf:atlas
 ### Key Test Suites:
 
 - `src/tests/lib/worldgen/v2/world-invariants.test.ts`: the generator's corpus. Earth-like, Eurth and Ixnay worlds through per-stage invariants, a restart from every stage equal to a full run, the exported layers (valid rings, shared borders and coasts, slot areas, the antimeridian and the poles, rivers cut at ±180), the slots' baseline, the stats, the PNG, preset fidelity, the 2026-10 audit regressions and the ten-seed quality gate.
+- `src/tests/lib/worldgen/v2/earth-climate.test.ts`, `v2/climate-months.test.ts`, `v2/preset-climate.test.ts`, `climate-*.test.ts`: the [Earth score](#the-earth-score), the monthly model, the presets' climate mix, the rules, fitting, grid and check.
 - `src/tests/lib/worldgen/realm-fit-corpus.test.ts`: a world fitted to a realm's map: the land mask, the rasteriser, the sampler, kept borders and the relief, across the seam and round the poles.
 - `src/tests/lib/worldgen/world-apply.test.ts`: the World tab and Studio recipe to the bundle: control and field bounds, stored recipes, which realm may take a world, the worker runner and the zip writer.

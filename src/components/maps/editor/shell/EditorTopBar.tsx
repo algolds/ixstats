@@ -105,7 +105,7 @@ export function EditorTopBar({
   return (
     <FacetMaterial
       layer="chrome"
-      className="facet-chrome-subtle pointer-events-auto flex h-12 shrink-0 items-center gap-2 rounded-none border-x-0 border-t-0 px-2 shadow-none"
+      className="facet-chrome-subtle z-chrome pointer-events-auto relative flex h-12 shrink-0 items-center gap-2 rounded-none border-x-0 border-t-0 px-2 shadow-none"
     >
       <Button variant="ghost" size="sm" onClick={onDone} aria-keyshortcuts="Escape">
         <ArrowLeft aria-hidden />
@@ -161,7 +161,12 @@ export function EditorTopBar({
       </div>
       <div className="ml-auto flex min-w-0 items-center gap-2">
         {presence}
-        <StatusText status={status} error={error} onDismissError={onDismissError} savedAt={savedAt} />
+        <StatusText
+          status={status}
+          error={error}
+          onDismissError={onDismissError}
+          savedAt={savedAt}
+        />
         {search && <div className="hidden w-56 md:block">{search}</div>}
         {settings}
         {menu}

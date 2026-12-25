@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from "react";
 import { NetworkLeft, PathArrow as RouteIcon, MapPin, Xmark as X } from "iconoir-react";
 import { api } from "~/trpc/react";
+import { confirmReplaceRoutes } from "../components/EditorConfirmDialog";
+import { refetchRoutes } from "../utils/refetch-routes";
 import { RouteFilterList } from "./transport/RouteFilterList";
 import { RouteWaypointList } from "./transport/RouteWaypointList";
 import {
@@ -100,15 +102,9 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
 
   const utils = api.useUtils();
 
-  const invalidateRoutes = () => {
-    void utils.transport.getCountryRoutes.invalidate();
-    void utils.transport.getAllRoutesGeoJSON.invalidate();
-    void utils.transport.getTransportStats.invalidate();
-  };
-
   const generateRoutes = api.transport.generateRoutes.useMutation({
     onSuccess: () => {
-      invalidateRoutes();
+      refetchRoutes(utils);
       setGenerateNotice("Routes generated successfully!");
       setUserTab("routes");
     },
@@ -116,7 +112,7 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
 
   const deleteRoute = api.transport.deleteRoute.useMutation({
     onSuccess: (_, variables) => {
-      invalidateRoutes();
+      refetchRoutes(utils);
       if (selectedRouteId === variables.id) onSelectRouteId?.(null);
     },
   });
@@ -161,8 +157,11 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
     }
   };
 
-  const handleGenerate = () => {
-    if (countryId) generateRoutes.mutate({ countryId, routeTypes: selectedTypes, clearExisting });
+  const handleGenerate = async () => {
+    if (!countryId) return;
+    if (clearExisting && !(await confirmReplaceRoutes(routes.length, selectedTypes))) return;
+    setGenerateNotice(null);
+    generateRoutes.mutate({ countryId, routeTypes: selectedTypes, clearExisting });
   };
 
   const handleDeleteRoute = (id: string) => {
@@ -238,6 +237,11 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
         />
       </div>
 
+      {/* Always there, so its change is read out: a success leaves the Generate tab, and the notice in it */}
+      <p role="status" className="sr-only">
+        {generateNotice}
+      </p>
+
       <div className="flex-1 overflow-y-auto p-3">
         {tab === "routes" && (
           <RouteFilterList
@@ -274,6 +278,7 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
             setClearExisting={setClearExisting}
             generateNotice={generateNotice}
             setGenerateNotice={setGenerateNotice}
+            generateError={generateRoutes.error?.message}
             isGenerating={generateRoutes.isPending}
             onGenerate={handleGenerate}
           />

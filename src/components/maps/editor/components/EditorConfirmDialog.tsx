@@ -26,6 +26,8 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { buttonVariants } from "~/components/ui/button";
+import { ROUTE_STYLES } from "~/lib/maps/map-config";
+import type { GeneratableRouteType } from "../properties/transport/ProceduralRouteGenerator";
 
 interface EditorConfirmOptions {
   title: string;
@@ -33,6 +35,8 @@ interface EditorConfirmOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Start on Cancel, so that Enter keeps things as they are: for what no undo brings back. */
+  focusCancel?: boolean;
 }
 
 interface PendingConfirm extends EditorConfirmOptions {
@@ -69,6 +73,19 @@ export function confirmEditorAction(options: EditorConfirmOptions): Promise<bool
   return new Promise<boolean>((resolve) => {
     pending = { ...options, resolve };
     emit();
+  });
+}
+
+/** Asks before a generated network takes the place of a nation's `count` routes: their delete is in no history. */
+export function confirmReplaceRoutes(count: number, types: readonly GeneratableRouteType[]) {
+  const now = count > 0 ? ` (${count} ${count === 1 ? "route" : "routes"} now)` : "";
+  const made = types.map((type) => (ROUTE_STYLES[type]?.label ?? type).toLowerCase()).join(", ");
+  return confirmEditorAction({
+    title: "Replace this nation's routes?",
+    description: `All of its routes and hubs are deleted, hand-drawn ones too${now}. A new network between its cities takes their place: ${made}. This can't be undone.`,
+    confirmLabel: "Replace routes",
+    destructive: true,
+    focusCancel: true,
   });
 }
 
@@ -109,11 +126,11 @@ export function EditorConfirmHost() {
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => settle(false)}>
+            <AlertDialogCancel autoFocus={current.focusCancel} onClick={() => settle(false)}>
               {current.cancelLabel ?? "Cancel"}
             </AlertDialogCancel>
             <AlertDialogAction
-              autoFocus
+              autoFocus={!current.focusCancel}
               className={
                 current.destructive ? buttonVariants({ variant: "destructive" }) : undefined
               }

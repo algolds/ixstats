@@ -12,6 +12,7 @@ import { useWikiScanner } from "~/hooks/useWikiScanner";
 import { notifyFromStore } from "~/hooks/useNotify";
 import { confirmEditorAction } from "~/components/maps/editor/components/EditorConfirmDialog";
 import { routeVertices } from "~/components/maps/editor/utils/map-helpers";
+import { refetchRoutes } from "~/components/maps/editor/utils/refetch-routes";
 import type { EditorMapRef } from "~/components/maps/editor/EditorMap";
 import type { useBorderEditor } from "~/hooks/useBorderEditor";
 import type { useProvinceImporter } from "~/hooks/useProvinceImporter";
@@ -67,9 +68,7 @@ export function useEditorServerMutations(editor: Editor) {
   };
 
   const generateTransport = api.transport.generateRoutes.useMutation({
-    onSuccess: () => {
-      utils.transport.getCountryRoutes.invalidate();
-    },
+    onSuccess: () => refetchRoutes(utils),
     onError,
   });
 

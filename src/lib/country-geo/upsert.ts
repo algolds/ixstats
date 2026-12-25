@@ -1,10 +1,9 @@
-import { getTerrainAtPoint } from "./base-layer-query";
+import type { HeightAt } from "./base-layer-query";
 import { geometryAreaSqKm } from "~/lib/maps/geo-math";
 import {
   normalizeFeatureWikiCreate,
   normalizeFeatureWikiUpdate,
 } from "~/lib/maps/wiki-link-fields";
-import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import {
   lngLatOf,
   resolveSubdivisionId,
@@ -110,7 +109,7 @@ async function updateExistingCity(db: any, countryId: string, data: any) {
   return { city, oldSubdivisionId: existing.subdivisionId as string | null };
 }
 
-async function createCity(db: any, countryId: string, data: any, autoElevation?: number) {
+async function createCity(db: any, countryId: string, data: any, autoElevation?: number | null) {
   if (data.isNationalCapital) {
     await db.city.updateMany({
       where: { countryId, isNationalCapital: true },
@@ -139,6 +138,7 @@ async function createCity(db: any, countryId: string, data: any, autoElevation?:
 
 /**
  * Upsert a City and handle all cascading changes (NationalIdentity, largestCity, subdivisions, etc.)
+ * `heightAt` reads the country's realm's terrain (`groundReader`), for a new city given no elevation.
  * `lookup` is what an import batch already found out about the city's point (lookupCityPoints): a point it found
  * inside the border skips the per-city border, subdivision and water queries.
  */
@@ -146,6 +146,7 @@ export async function upsertCity(
   db: any,
   countryId: string,
   data: any,
+  heightAt: HeightAt,
   lookup?: CityPointLookup
 ): Promise<any> {
   if (!data.id && data.name) {
@@ -168,24 +169,11 @@ export async function upsertCity(
   if (!batch) await snapAndValidateCoordinates(db, countryId, data, "City");
   await resolveSubdivisionId(db, countryId, data, batch?.subdivisionId);
 
-  // Auto-derive elevation from the terrain zone at the city's coordinates when
-  // the caller did not supply an explicit value. The explicit value is kept as
-  // an override.
-  let autoElevation: number | undefined;
-  if (data.elevation === undefined && data.coordinates) {
-    const [lng, lat] = lngLatOf(data.coordinates);
-    // Scope to the country's realm so another realm's altitude band can't answer
-    const realmRow = await db.country.findUnique({
-      where: { id: countryId },
-      select: { realmId: true },
-    });
-    const terrain = await getTerrainAtPoint(db, lng, lat, realmRow?.realmId ?? DEFAULT_REALM_ID);
-    if (terrain.elevationZone) {
-      autoElevation = Math.round(
-        (terrain.elevationZone.elevationMin + terrain.elevationZone.elevationMax) / 2
-      );
-    }
-  }
+  // A new city takes its height from the terrain; one the caller gave wins, 0 included
+  const autoElevation =
+    isNew && data.elevation === undefined && data.coordinates
+      ? await heightAt(lngLatOf(data.coordinates))
+      : null;
 
   const { city, oldSubdivisionId } = data.id
     ? await updateExistingCity(db, countryId, data)

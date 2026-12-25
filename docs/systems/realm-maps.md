@@ -12,7 +12,7 @@ the panel), never a new script.
 | :-- | :-- |
 | Config schema (client-safe zod) | `src/lib/maps/realm-map-pipeline.ts` (art: `realm-map-art.ts`, physical layers: `import/realm-layer-config.ts`) |
 | Presets | `src/lib/realms/sources/presets/*.json`, key `mapPipeline` (schema: `presets/index.ts`) |
-| Steps | `src/server/modules/maps/realm-map-pipeline.{repair,physical,rasters,relief,steps}.ts` (relief: `realm-relief.ts`) |
+| Steps | `src/server/modules/maps/realm-map-pipeline.{repair,physical,rasters,relief,climate,steps}.ts` (relief: `realm-relief.ts`; climate: `realm-climate.ts`) |
 | Job | `src/server/modules/maps/realm-map-pipeline.job.ts`, in the map import queue (`map-import.jobs.ts`) |
 | Panel API | `realms.mapPipeline.*` (`src/server/api/routers/realms/map-pipeline.ts`, logic `realm-map-pipeline.config.ts`) |
 | CLI | `scripts/realms/build-realm-map.ts` (and the per-step wrappers, `scripts/realms/realm-map-cli.ts`) |
@@ -93,6 +93,7 @@ A run takes any of the steps, always in this order. A dry run writes nothing and
 | `physical` | Traces altitudes, lakes, climate, ice and rivers from the art; compares them with the stored features (as the writer would store them, coordinates equal within 1e-9°) | Replaces those layer types as one map import (rollback snapshot), `settings.map.climateKey`, areas |
 | `rasters` | Builds each raster layer's tiles (`MAP_RASTER_DIR/<realm>/<layer>/<version>/`); the version is a hash of the art and options | Tiles, `settings.map.rasterLayers`; versions other than the new and the previous one removed. Layers the pipeline does not list are kept |
 | `relief` | Builds the hillshade raster layer `relief` from the realm's stored altitude bands (2048×1024 heights, fractal detail, light from the northwest at 45°; tiles z0 to 5 in lossy WebP, fully transparent tiles skipped); the version is a hash of the picture. Needs no stored pipeline; a realm with no altitude bands reports `skipped`. A generated world's relief is built from the world's cells by the `world` job instead ([maps.md](maps.md#relief-hillshade)) | Tiles under `MAP_RASTER_DIR/<realm>/relief/<version>/`, the `relief` entry of `settings.map.rasterLayers` (the id is reserved: a pipeline raster layer cannot use it); the new and the previous version kept |
+| `climate` | Works out twelve months of temperature and rain for every land pixel from the realm's heights (flat at sea level without any) and drawn climate zones; writes no map layer. Needs no stored pipeline; a realm with no land reports `skipped`. Also runs after a `world` apply that wrote elevation or climate, with **Rebuild relief**, and is queued with `relief` after a terrain edit; a failure keeps the previous climate | `MAP_RASTER_DIR/<realm>/_climate/<version>.bin` and `settings.map.climate`; the new and the previous version kept |
 | `labels` | The label list against the realm's labels | `MapLabel` rows (created or updated; others kept) |
 | `flags` | Resolves every non-local flag and arms file on its wiki | `public/flags/<realm>--<country>[--arms].<ext>`, `metadata.json`, `Country.flag/coatOfArms`; a file the wiki confirms missing is cleared |
 | `defaultView` | `"auto"` centre (above) against the saved view | `settings.map.defaultView` |
@@ -185,7 +186,7 @@ and prints each step's report. The per-step scripts are the same CLI with one st
 
 ### The job
 
-A `MapImportJob` of kind `map-pipeline`, options `{ steps, dryRun }` (a run of the `relief` step alone needs no stored pipeline), in the map import queue: one job of a realm at a
+A `MapImportJob` of kind `map-pipeline`, options `{ steps, dryRun }` (a run of the `relief` and `climate` steps alone needs no stored pipeline), in the map import queue: one job of a realm at a
 time under the lease `map-import:<realmId>` (30 minutes), a running job silent for 10 minutes marked failed (a
 restart), cancel honoured at the next progress report. When the `map-import` cron job runs (`CRON_ENABLED_JOBS`), it
 takes pipeline runs, applied ones included; the web process then never runs them. Without it the web process runs the

@@ -20,9 +20,9 @@ jest.mock("~/server/shared/map-invalidation", () => ({
 
 import {
   applyRealmTerrainBase,
-  climateCodeOf,
   planRealmTerrainBase,
 } from "~/server/modules/maps/realm-terrain-base";
+import { climateCodeOf } from "~/lib/maps/climate-zones";
 import { TERRAIN_LAYER_ID } from "~/lib/maps/raster-tiles";
 
 describe("the Terrain base map's climate classification", () => {

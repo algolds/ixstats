@@ -430,20 +430,13 @@ const TERRAIN_REPLACES: ReadonlySet<MapLayerType> = new Set([
 
 /**
  * The political layer's look. In art mode (a realm's base map art is shown, which carries names and borders of its
- * own) the fill is transparent except under the pointer and the borders are hidden; the Terrain look keeps the
- * borders and drops the fill the same way, so the land colour and relief show. The selected country keeps its own
- * highlight layer.
+ * own) the fill is transparent except under the pointer (`applyPoliticalFill`) and the borders are hidden; the Terrain
+ * look keeps the borders and drops the fill the same way, so the land colour and relief show. The selected country
+ * keeps its own highlight layer.
  */
 function applyPoliticalVisibility(map: MapLibreMap, isVisible: boolean, look: MapLook) {
   const setVisibility = (id: string, visible: boolean) =>
     map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
-  if (map.getLayer("fill-political")) {
-    map.setPaintProperty(
-      "fill-political",
-      "fill-opacity",
-      isVisible ? politicalFillOpacity(look !== "standard") : 0
-    );
-  }
   for (const id of ["stroke-political", "sovereignty-border"]) {
     if (map.getLayer(id)) setVisibility(id, isVisible && look !== "art");
   }
@@ -467,14 +460,57 @@ function applyPoliticalVisibility(map: MapLibreMap, isVisible: boolean, look: Ma
       isVisible ? editedOpacity("sovereignty-labels", "text-opacity", 1) : 0
     );
   }
-  if (map.getLayer("country-name-labels")) {
-    map.setPaintProperty(
-      "country-name-labels",
-      "text-opacity",
-      isVisible ? COUNTRY_LABEL_OPACITY : 0
-    );
-  }
 }
+
+/** Countries outside the filter are dimmed, with their names. */
+export type GeographyFilter = { type: "continent" | "region"; value: string } | null;
+
+const filterMatch = ({ type, value }: NonNullable<GeographyFilter>): ExpressionSpecification => [
+  "==",
+  ["get", type === "continent" ? "_continent" : "_region"],
+  value,
+];
+
+/**
+ * The political fill's opacity, set here only: the filter's dimming, else the look's own. While the World Editor shows
+ * climate zones the fill clears, so the zones under it can be read; the Terrain base map draws none.
+ */
+function applyPoliticalFill(
+  map: MapLibreMap,
+  layers: MapLayerData[],
+  look: MapLook,
+  filter: GeographyFilter,
+  editorOpen: boolean
+) {
+  if (!map.getLayer("fill-political")) return;
+  const isShown = (type: MapLayerType) => layers.some((l) => l.type === type && l.visible);
+  const clear = look !== "standard" || (editorOpen && isShown("climate"));
+  const shown: ExpressionSpecification = filter
+    ? ["case", filterMatch(filter), 0.6, 0.08]
+    : politicalFillOpacity(clear);
+  map.setPaintProperty("fill-political", "fill-opacity", isShown("political") ? shown : 0);
+}
+
+/** The country names' opacity, dimmed with the fill. */
+function applyCountryNames(map: MapLibreMap, politicalVisible: boolean, filter: GeographyFilter) {
+  if (!map.getLayer("country-name-labels")) return;
+  const shown: ExpressionSpecification = filter
+    ? ["case", filterMatch(filter), COUNTRY_LABEL_OPACITY, 0.1]
+    : COUNTRY_LABEL_OPACITY;
+  map.setPaintProperty("country-name-labels", "text-opacity", politicalVisible ? shown : 0);
+}
+
+/**
+ * The layer types the World Editor's Layers panel switches itself (`SHARED_WORLD_LAYER_BINDINGS`), left as they are
+ * while it is open. The rest, climate zones among them, follow the map's visible layers, which is what the editor's
+ * switch for them changes.
+ */
+const EDITOR_SWITCHED: ReadonlySet<MapLayerType> = new Set([
+  "political",
+  "rivers",
+  "lakes",
+  "country_labels",
+]);
 
 /**
  * Show/hide every known layer. Hidden layers are switched off with `visibility: none` rather
@@ -486,7 +522,8 @@ function applyLayerVisibility(
   map: MapLibreMap,
   layers: MapLayerData[],
   labelsVisible: boolean,
-  look: MapLook
+  look: MapLook,
+  editorOpen: boolean
 ) {
   const politicalVisible = layers.some((l) => l.type === "political" && l.visible);
   const setVisibility = (id: string, visible: boolean) =>
@@ -495,6 +532,7 @@ function applyLayerVisibility(
   for (const type of MAP_LAYER_TYPES) {
     const config = LAYER_CONFIGS[type];
     if (type === "country_labels" || type === "political" || !config) continue;
+    if (editorOpen && EDITOR_SWITCHED.has(type)) continue;
     const replaced = look === "terrain" && TERRAIN_REPLACES.has(type);
     const isVisible = !replaced && !!layers.find((l) => l.type === type)?.visible;
     const fillLayerId = `fill-${type}`;
@@ -526,6 +564,7 @@ function applyLayerVisibility(
       setVisibility(strokeLayerId, isVisible);
     }
   }
+  if (editorOpen) return;
   applyPoliticalVisibility(map, politicalVisible, look);
 
   if (map.getLayer("country-name-labels")) {
@@ -605,7 +644,9 @@ interface UseWorldMapLayersProps {
   look?: MapLook;
   /** Optional realm saved style whose palette, label font, and graticule setting override the defaults. */
   activeStyle?: RealmMapStyle | null;
-  /** True while the World Editor owns shared layer visibility/opacity via `useSharedWorldLayerSync`. */
+  /** The continent or region the map is filtered to. */
+  geographyFilter?: GeographyFilter;
+  /** True while the World Editor is open: the layers it switches itself (`useSharedWorldLayerSync`) are left to it. */
   worldEditorActive?: boolean;
 }
 
@@ -622,6 +663,7 @@ export function useWorldMapLayers({
   tileSource,
   look = "standard",
   activeStyle = null,
+  geographyFilter = null,
   worldEditorActive = false,
 }: UseWorldMapLayersProps) {
   useEffect(() => {
@@ -659,9 +701,7 @@ export function useWorldMapLayers({
       }
     }
 
-    if (!worldEditorActive) {
-      applyLayerVisibility(map, layers, labelsVisible, look);
-    }
+    applyLayerVisibility(map, layers, labelsVisible, look, worldEditorActive);
   }, [
     map,
     isLoaded,
@@ -672,6 +712,19 @@ export function useWorldMapLayers({
     look,
     worldEditorActive,
   ]);
+
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    applyPoliticalFill(map, layers, look, geographyFilter, worldEditorActive);
+  }, [map, isLoaded, layers, look, geographyFilter, worldEditorActive]);
+
+  // An open editor's Layers panel sets the names' opacity: there they are set once, not again on each layer refresh
+  const politicalVisible = layers.some((l) => l.type === "political" && l.visible);
+  const refreshedLayers = worldEditorActive ? null : layers;
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    applyCountryNames(map, politicalVisible, geographyFilter);
+  }, [map, isLoaded, refreshedLayers, politicalVisible, geographyFilter]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;

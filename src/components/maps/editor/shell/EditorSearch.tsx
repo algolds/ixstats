@@ -41,7 +41,14 @@ interface EditorSearchProps {
  * The top bar's search: filters the outline, and lists matching nations, regions, cities and places across the realm
  * (or flies to typed coordinates such as `41.9, 12.5`).
  */
-export function EditorSearch({ value, onValueChange, placeholder, onEnter, onPick, onFlyTo }: EditorSearchProps) {
+export function EditorSearch({
+  value,
+  onValueChange,
+  placeholder,
+  onEnter,
+  onPick,
+  onFlyTo,
+}: EditorSearchProps) {
   const realm = useMapRealm();
   const [open, setOpen] = useState(false);
   const query = value.trim();
@@ -63,7 +70,10 @@ export function EditorSearch({ value, onValueChange, placeholder, onEnter, onPic
   };
 
   return (
-    <div className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div
+      className="relative"
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+    >
       <SearchField
         size="sm"
         aria-label="Search the map"
@@ -83,7 +93,10 @@ export function EditorSearch({ value, onValueChange, placeholder, onEnter, onPic
         }}
       />
       {open && (coords || hits.length > 0) && (
-        <FacetMaterial layer="overlay" className="rounded-card absolute top-full right-0 z-50 mt-1 w-72 py-1">
+        <FacetMaterial
+          layer="overlay"
+          className="rounded-card bg-surface-elevated z-popover absolute top-full right-0 mt-1 w-72 py-1"
+        >
           <FacetList variant="plain">
             <FacetListSection variant="plain" aria-label="Search results">
               {coords ? (
@@ -97,7 +110,12 @@ export function EditorSearch({ value, onValueChange, placeholder, onEnter, onPic
                 />
               ) : (
                 hits.map((hit) => (
-                  <FacetRow key={`${hit.type}:${hit.id}`} title={hit.name} subtitle={KIND[hit.type] ?? hit.type} onClick={() => pick(hit)} />
+                  <FacetRow
+                    key={`${hit.type}:${hit.id}`}
+                    title={hit.name}
+                    subtitle={KIND[hit.type] ?? hit.type}
+                    onClick={() => pick(hit)}
+                  />
                 ))
               )}
             </FacetListSection>

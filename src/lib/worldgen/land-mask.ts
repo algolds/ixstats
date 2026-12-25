@@ -1,8 +1,10 @@
 /**
- * Land mask: a realm's own map as an equirectangular raster the generator fits a world around.
+ * Land mask: a realm's own map as an equirectangular raster the generator fits a world around, and whether a
+ * point is inside one of its drawn shapes.
  *
  * Pure (no DOM, no node APIs) so the World tab's worker can rasterise the realm's layers itself.
- * Row 0 is 90°N, column 0 is 180°W; a pixel's value is that of its centre.
+ * Row 0 is 90°N, column 0 is 180°W; a pixel's value is that of its centre, except that `markPolygons` also marks as
+ * land a pixel that only holds part of a shape.
  */
 
 import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
@@ -27,6 +29,7 @@ export type LandMaskLayers = {
 };
 
 type Ring = Position[];
+type UnwrappedRing = { xs: number[]; ys: number[] };
 /** Fills pixels [x0, x1) of a row. */
 type SpanFill = (rowStart: number, x0: number, x1: number) => void;
 
@@ -38,12 +41,64 @@ export function sampleLandMask(
   lng: number,
   lat: number
 ): { land: boolean; zone?: number } {
-  const wrapped = lng < -180 || lng > 180 ? ((((lng + 180) % 360) + 360) % 360) - 180 : lng;
-  const x = clampIndex(Math.floor(((wrapped + 180) / 360) * mask.width), mask.width);
-  const y = clampIndex(Math.floor(((90 - lat) / 180) * mask.height), mask.height);
-  const at = y * mask.width + x;
+  const at = pixelAt(mask, lng, lat);
   const land = mask.land[at] === 1;
   return mask.zone ? { land, zone: mask.zone[at]! } : { land };
+}
+
+function pixelAt({ width, height }: LandMask, lng: number, lat: number): number {
+  const wrapped = lng < -180 || lng > 180 ? ((((lng + 180) % 360) + 360) % 360) - 180 : lng;
+  const x = clampIndex(Math.floor(((wrapped + 180) / 360) * width), width);
+  const y = clampIndex(Math.floor(((90 - lat) / 180) * height), height);
+  return y * width + x;
+}
+
+/** Under this area (deg², about 120 cm²) a ring is a line or a point. */
+const NO_AREA = 1e-12;
+
+/**
+ * A ring's size in square degrees, narrowed by its latitude: the triangles from its first point, added unsigned, so
+ * that the lobes of a figure eight don't cancel. More than a concave ring's area, but enough to rank a shape's parts,
+ * and nothing only for a ring that encloses nothing.
+ */
+function ringArea({ xs, ys }: UnwrappedRing): number {
+  let twice = 0;
+  let latitudes = 0;
+  // Measured from the first point, so that a line's rounding errors stay far under NO_AREA
+  for (let i = 0; i < xs.length - 1; i++) {
+    twice += Math.abs(
+      (xs[i]! - xs[0]!) * (ys[i + 1]! - ys[0]!) - (xs[i + 1]! - xs[0]!) * (ys[i]! - ys[0]!)
+    );
+    latitudes += ys[i]!;
+  }
+  return (twice / 2) * Math.abs(Math.cos((latitudes / (xs.length - 1)) * (Math.PI / 180)));
+}
+
+/** One point of each polygon that has land: its outer ring is one the fill takes, with an area inside it. */
+export function filledPolygons(
+  geometry: Geometry | null | undefined
+): { point: Position; area: number }[] {
+  return polygonsOf(geometry).flatMap(([outer]) => {
+    const ring = outer && unwrap(outer);
+    const area = ring ? ringArea(ring) : 0;
+    return area > NO_AREA ? [{ point: outer![0]!, area }] : [];
+  });
+}
+
+/** Every point of each polygon's outer ring. */
+export const outlinePoints = (geometry: Geometry | null | undefined): Position[] =>
+  polygonsOf(geometry).flatMap(([outer]) => outer?.filter(isPosition) ?? []);
+
+/**
+ * Marks as land the pixel under one point of each polygon: a shape that covers no pixel centre would otherwise be
+ * missing from the mask, however it is sampled.
+ */
+export function markPolygons(mask: LandMask, { features }: LayerFeatures): void {
+  for (const { geometry } of features) {
+    for (const { point } of filledPolygons(geometry)) {
+      mask.land[pixelAt(mask, point[0]!, point[1]!)] = 1;
+    }
+  }
 }
 
 /**
@@ -67,6 +122,43 @@ export function rasterizeLandMask(layers: LandMaskLayers, width = 1024): LandMas
   const zone = rasterizeZones(layers.altitudes, rasterizer, w * h);
   if (zone) mask.zone = zone;
   return mask;
+}
+
+/** Just inside a pole. */
+const POLE = 90 - 1e-9;
+
+/**
+ * Whether the point is inside a Polygon or MultiPolygon as the mask would fill it: edges the short way round the
+ * globe, holes cut out, rings round a pole closed over it. False for any other geometry.
+ */
+export function geometryContains(
+  geometry: Geometry | null | undefined,
+  lng: number,
+  lat: number
+): boolean {
+  // A ring round a pole is closed along it, and no edge lies above a pin on the North Pole itself
+  const y = Math.max(-POLE, Math.min(POLE, lat));
+  return polygonsOf(geometry).some((polygon) => {
+    let inside = false;
+    for (const ring of unwrapPolygon(polygon)) {
+      for (const shift of [-360, 0, 360]) {
+        if (oddCrossingsWest(ring, lng + shift, y)) inside = !inside;
+      }
+    }
+    return inside;
+  });
+}
+
+/** Even-odd test of one continuous ring: its edges crossing the point's latitude at or west of the point. */
+function oddCrossingsWest({ xs, ys }: UnwrappedRing, x: number, y: number): boolean {
+  let odd = false;
+  for (let i = 0; i < xs.length - 1; i++) {
+    const y0 = ys[i]!;
+    const y1 = ys[i + 1]!;
+    if (y0 <= y === y1 <= y) continue;
+    if (xs[i]! + ((y - y0) * (xs[i + 1]! - xs[i]!)) / (y1 - y0) <= x) odd = !odd;
+  }
+  return odd;
 }
 
 /** Value of `rasterizeValues` at a pixel no feature covers. */
@@ -129,8 +221,50 @@ export function bandZone(feature: Feature<Geometry | null>): number | null {
   return typeof fill === "string" ? (getZoneByColor(fill)?.sortOrder ?? null) : null;
 }
 
+/** The stored properties that give a band limits of its own; its zone is read by `bandZone`. */
+interface BandProperties {
+  elevationMin?: number | string;
+  elevationMax?: number | string;
+}
+
+const finite = (value: number | string | undefined): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+/**
+ * A band's metres: its own stored limits, else its zone's (`ELEVATION_ZONES`), whose name comes with them; null for a
+ * band with neither.
+ */
+export function bandRange(
+  properties: BandProperties
+): { min: number; max: number; zoneName?: string } | null {
+  const zone = bandZone({ type: "Feature", geometry: null, properties });
+  const canonical = zone === null ? undefined : ELEVATION_ZONES[zone];
+  const min = finite(properties.elevationMin) ?? canonical?.elevationMin;
+  const max = finite(properties.elevationMax) ?? canonical?.elevationMax;
+  return min === undefined || max === undefined
+    ? null
+    : { min, max, zoneName: canonical?.zoneName };
+}
+
+/** The highest of the altitude bands over one spot; bands overlap, and their rows come in no order of height. */
+export function highestBand<T extends { properties: BandProperties }>(
+  bands: readonly T[]
+): T | undefined {
+  return bands.reduce<T | undefined>((best, band) => {
+    if (!best) return band;
+    const [a, b] = [bandRange(band.properties), bandRange(best.properties)];
+    if (!a || !b) return a ? band : best;
+    return a.min > b.min || (a.min === b.min && a.max > b.max) ? band : best;
+  }, undefined);
+}
+
 function clampIndex(i: number, size: number): number {
   return i < 0 ? 0 : i >= size ? size - 1 : i;
+}
+
+function polygonsOf(geometry: Geometry | null | undefined): Ring[][] {
+  if (geometry?.type === "Polygon") return [geometry.coordinates];
+  return geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
 }
 
 function isPosition(p: Position | undefined): p is Position {
@@ -153,26 +287,14 @@ class ScanlineFiller {
   }
 
   fillGeometry(geometry: Geometry | null | undefined, fill: SpanFill): void {
-    if (geometry?.type === "Polygon") this.fillPolygon(geometry.coordinates, fill);
-    else if (geometry?.type === "MultiPolygon") {
-      for (const polygon of geometry.coordinates) this.fillPolygon(polygon, fill);
+    for (const polygon of polygonsOf(geometry)) {
+      for (const ring of unwrapPolygon(polygon)) this.collect(ring);
+      this.flush(fill);
     }
-  }
-
-  private fillPolygon(rings: Ring[], fill: SpanFill): void {
-    const [outer, ...holes] = rings;
-    const exterior = outer && unwrap(outer);
-    if (!exterior) return;
-    this.collect(exterior);
-    for (const hole of holes) {
-      const unwrapped = unwrap(hole);
-      if (unwrapped) this.collect(unwrapped);
-    }
-    this.flush(fill);
   }
 
   /** Add the ring's edge crossings, at every 360° copy that can reach the map, to the rows it spans. */
-  private collect(ring: { xs: number[]; ys: number[] }): void {
+  private collect(ring: UnwrappedRing): void {
     const { xs, ys } = ring;
     let xMin = Infinity;
     let xMax = -Infinity;
@@ -234,7 +356,7 @@ function lngStep(from: Position, to: Position): number {
  * The ring with continuous longitudes, or null when it is unusable. A ring that winds once around a
  * pole ends 360° from where it started; it is closed over that pole so the cap is what gets filled.
  */
-function unwrap(ring: Ring): { xs: number[]; ys: number[] } | null {
+function unwrap(ring: Ring): UnwrappedRing | null {
   if (ring.length < 3 || !ring.every(isPosition)) return null;
   const first = ring[0]!;
   const last = ring[ring.length - 1]!;
@@ -253,4 +375,11 @@ function unwrap(ring: Ring): { xs: number[]; ys: number[] } | null {
     ys.push(pole, pole, ys[0]!);
   }
   return { xs, ys };
+}
+
+/** A polygon's usable rings with continuous longitudes, the outer one first; none when that one is unusable. */
+function unwrapPolygon([outer, ...holes]: Ring[]): UnwrappedRing[] {
+  const exterior = outer && unwrap(outer);
+  if (!exterior) return [];
+  return [exterior, ...holes.map(unwrap).filter((ring) => ring !== null)];
 }

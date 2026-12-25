@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { PrismaClient } from "@prisma/client";
+import type { Geometry } from "geojson";
 import { cachedStaticProcedure } from "~/server/api/trpc";
 import { assertCountryRealmReadable } from "~/server/api/trpc/realm-scope";
 import { TRPCError } from "@trpc/server";
@@ -8,13 +9,13 @@ import {
   computeEconomicGeoModifiers,
   computeNPCGeoModifiers,
   computeCrisisRiskFactors,
-  estimateTemperature,
-  estimatePrecipitation,
 } from "~/lib/maps/geo-analytics";
 import { kmPerDegree, kmPerDegreeLng, scaleDistanceToRadius } from "~/lib/maps/planet";
 import { parseRealmMapSettings, realmRadiusKm } from "~/lib/maps/realm-map-settings";
-import { loadLandBorders, unwrappedGeom } from "~/server/modules/maps/land-borders";
+import { unwrappedGeom } from "~/lib/maps/wide-shapes";
+import { loadLandBorders } from "~/server/modules/maps/land-borders";
 import { parseCentroidCoords } from "~/server/modules/maps/layer-geometry";
+import { countryClimate } from "~/server/modules/maps/realm-climate";
 import { buildClimateZones, buildElevationZones, countryZoneFills } from "./profile-zones";
 
 /**
@@ -185,12 +186,15 @@ export const geoProfileProcedures = {
         where: { id: realmId },
         select: { settings: true },
       });
+      const settings = parseRealmMapSettings(realm?.settings);
       // Distances measured on Earth's radius (PostGIS geography) scale to the realm's planet
       const radiusKm = realmRadiusKm(realm?.settings);
       const onPlanet = (km: number) => scaleDistanceToRadius(km, radiusKm);
       // Everything below is independent: climate and altitude layers of the country's own realm (its zones named
-      // by its climate key), hydrography, neighbours and perimeter, and the superlatives
-      const [climateFills, altitudeFills, hydro, measured, superlatives, applied] =
+      // by its climate key), hydrography, neighbours and perimeter, the superlatives, and the year on its climate map
+      // A climate that can't be read leaves the rest of the profile, which is then not cached (`failedLoads`)
+      let climateFailed = false;
+      const [climateFills, altitudeFills, hydro, measured, superlatives, applied, yearly] =
         await Promise.all([
           countryZoneFills(ctx.db, country, "climate", bbox),
           countryZoneFills(ctx.db, country, "altitudes", bbox),
@@ -202,8 +206,19 @@ export const geoProfileProcedures = {
             where: { countryId: input.countryId },
             select: { gdpModifier: true, tradeModifier: true, infraCostModifier: true },
           }),
+          countryClimate(
+            ctx.db,
+            realmId,
+            settings,
+            country.geometry as object as Geometry,
+            centroid
+          ).catch((error: Error) => {
+            climateFailed = true;
+            console.warn(`[geo-profile] no climate for ${country.id}:`, error);
+            return null;
+          }),
         ]);
-      const climateKey = parseRealmMapSettings(realm?.settings).climateKey ?? null;
+      const climateKey = settings.climateKey ?? null;
 
       const areaKm2 = country.landArea ?? (country.areaSqMi ? country.areaSqMi / 0.386102 : 0);
       const climateDistribution = buildClimateZones(climateFills, true, climateKey).sort(
@@ -229,11 +244,6 @@ export const geoProfileProcedures = {
         areaKm2,
       });
 
-      const temp = estimateTemperature(
-        centroid[1] ?? 0,
-        profile.meanElevation,
-        climateDistribution
-      );
       const centroidLat = centroid[1] ?? 0;
       const nsSpanKm = bbox ? Math.abs(bbox[3] - bbox[1]) * kmPerDegree(radiusKm) : 0;
       const rawEwDeg = bbox ? Math.abs(bbox[2] - bbox[0]) : 0;
@@ -241,6 +251,7 @@ export const geoProfileProcedures = {
       const ewSpanKm = bbox ? ewDeg * kmPerDegreeLng(centroidLat, radiusKm) : 0;
 
       return {
+        failedLoads: climateFailed ? ["climate"] : undefined,
         countryId: country.id,
         countryName: country.name,
         area: {
@@ -254,10 +265,8 @@ export const geoProfileProcedures = {
           zones: climateDistribution,
           dominant: profile.dominantClimate,
           diversityIndex: profile.climateDiversity,
-          estMeanTempC: temp.meanTempC,
-          estAnnualPrecipMm: estimatePrecipitation(climateDistribution, profile.meanElevation),
-          estSummerHighC: temp.summerHighC,
-          estWinterLowC: temp.winterLowC,
+          meanTemperature: yearly?.meanTemperature ?? null,
+          annualRain: yearly?.annualRain ?? null,
         },
         elevation: {
           zones: elevationProfile,

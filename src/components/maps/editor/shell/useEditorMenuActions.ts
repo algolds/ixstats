@@ -5,6 +5,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { api } from "~/trpc/react";
 import { useNotify } from "~/hooks/useNotify";
 import { describeQueuedGeoProfiles } from "~/lib/maps/geo-profile-queue";
+import { confirmReplaceRoutes } from "../components/EditorConfirmDialog";
 import { useRealmMapDisplay } from "~/components/maps/core/hooks/useRealmMapDisplay";
 import type { EditorMapRef } from "../EditorMap";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
@@ -60,7 +61,14 @@ function useSaveDefaultView(
 /** Site-admin actions on the active nation; empty without one. */
 function useAdminActions(state: MapEditorOverlayReturnState): MenuAction[] {
   const notify = useNotify();
-  const { isAdmin, activeCountryId: countryId, generateTransport, recalculateGeo, simplifyAll, editor } = state;
+  const {
+    isAdmin,
+    activeCountryId: countryId,
+    generateTransport,
+    recalculateGeo,
+    simplifyAll,
+    editor,
+  } = state;
   if (!isAdmin || !countryId) return [];
   const run = (failTitle: string, task: () => Promise<string>) =>
     void task().then(
@@ -70,17 +78,21 @@ function useAdminActions(state: MapEditorOverlayReturnState): MenuAction[] {
   const actions: MenuAction[] = [
     {
       id: "transport",
-      label: "Generate transport",
+      label: "Generate transport…",
       disabled: generateTransport.isPending,
-      onSelect: () =>
+      onSelect: async () => {
+        const routeTypes = ["rail", "highway"] as const;
+        const routes = editor.allFeatures.filter((f) => f.type === "route").length;
+        if (!(await confirmReplaceRoutes(routes, routeTypes))) return;
         run("Could not generate transport", async () => {
           const r = await generateTransport.mutateAsync({
             countryId,
-            routeTypes: ["rail", "highway"],
+            routeTypes: [...routeTypes],
             clearExisting: true,
           });
           return `Generated ${r.routesCreated} routes (${r.totalLengthKm} km)`;
-        }),
+        });
+      },
     },
     {
       id: "recalc",
@@ -127,7 +139,8 @@ export function useEditorMenuActions(
   if (hasNation || (realmSlug && canImportRealm)) {
     items.push({ id: "import", label: "Import…", onSelect: handlers.onImport });
   }
-  if (hasNation) items.push({ id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON });
+  if (hasNation)
+    items.push({ id: "export-geojson", label: "Export GeoJSON", onSelect: exportGeoJSON });
   if (handlers.onOpenWholeMapExport) {
     items.push({
       id: "export-whole-geojson",
@@ -136,7 +149,11 @@ export function useEditorMenuActions(
     });
   }
   if (handlers.onOpenExportEmbed) {
-    items.push({ id: "export-embed", label: "Export & embed…", onSelect: handlers.onOpenExportEmbed });
+    items.push({
+      id: "export-embed",
+      label: "Export & embed…",
+      onSelect: handlers.onOpenExportEmbed,
+    });
   }
   if (isWorldMode && display?.canEdit) {
     if (handlers.onOpenNotes) {
@@ -149,7 +166,11 @@ export function useEditorMenuActions(
       items.push({ id: "map-styles", label: "Map styles…", onSelect: handlers.onOpenStyles });
     }
     if (handlers.onOpenBuildTools) {
-      items.push({ id: "build-map", label: "Build map tools…", onSelect: handlers.onOpenBuildTools });
+      items.push({
+        id: "build-map",
+        label: "Build map tools…",
+        onSelect: handlers.onOpenBuildTools,
+      });
     }
     if (handlers.onOpenContinentCreator) {
       items.push({
@@ -166,17 +187,33 @@ export function useEditorMenuActions(
       });
     }
     if (handlers.onOpenTraceImage) {
-      items.push({ id: "trace-image", label: "Trace reference image…", onSelect: handlers.onOpenTraceImage });
+      items.push({
+        id: "trace-image",
+        label: "Trace reference image…",
+        onSelect: handlers.onOpenTraceImage,
+      });
     }
     if (handlers.onOpenDrafts) {
-      items.push({ id: "drafts-checkpoints", label: "Drafts & checkpoints…", onSelect: handlers.onOpenDrafts });
+      items.push({
+        id: "drafts-checkpoints",
+        label: "Drafts & checkpoints…",
+        onSelect: handlers.onOpenDrafts,
+      });
     }
     if (handlers.onOpenCompare) {
-      items.push({ id: "compare-map", label: "Compare with past…", onSelect: handlers.onOpenCompare });
+      items.push({
+        id: "compare-map",
+        label: "Compare with past…",
+        onSelect: handlers.onOpenCompare,
+      });
     }
   }
   if (isWorldMode && realmSlug) {
-    items.push({ id: "default-view", label: "Save current view as default", onSelect: () => saveView(realmSlug) });
+    items.push({
+      id: "default-view",
+      label: "Save current view as default",
+      onSelect: () => saveView(realmSlug),
+    });
   }
   items.push({ id: "shortcuts", label: "Keyboard shortcuts", onSelect: handlers.onShowShortcuts });
   return { items, adminItems };

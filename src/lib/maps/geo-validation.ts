@@ -9,14 +9,16 @@
 import type { PrismaClient } from "@prisma/client";
 import type { Geometry } from "geojson";
 import { TRPCError } from "@trpc/server";
+import { splitAtSeam } from "./editor/building-geom-ops";
 import { toPolygonal } from "./polygonal-geometry";
+import { unwrappedGeom } from "./wide-shapes";
 
 /**
  * The country's border ($1 = country id) as a scalar subquery: its political feature in the country's own realm.
  * Realms share one coordinate space and the same country id can have a political row in another realm's layer,
- * so the realm is matched as well as the country.
+ * so the realm is matched as well as the country. A nation across 180° comes split there, not as PostGIS repaired it.
  */
-export const COUNTRY_BORDER_SQL = `(SELECT ml.geom_postgis FROM map_layers ml
+export const COUNTRY_BORDER_SQL = `(SELECT ${unwrappedGeom("ml")} FROM map_layers ml
   JOIN "Country" co ON co.id = ml."countryId" AND ml."worldId" = co."realmId"
   WHERE ml."layerType" = 'political' AND ml."countryId" = $1 AND ml.geom_postgis IS NOT NULL LIMIT 1)`;
 
@@ -180,9 +182,12 @@ export async function validatePolygonContainment(
 export async function clipAndValidatePolygon(
   db: PrismaClient,
   countryId: string,
-  geometry: Geometry | Record<string, unknown>,
+  drawn: Geometry | Record<string, unknown>,
   featureLabel = "Subdivision"
 ): Promise<any> {
+  // A shape across 180° is cut as its parts either side: PostGIS reads a ring that jumps there the long way round
+  const area = toPolygonal(drawn as Geometry);
+  const geometry = area ? splitAtSeam(area) : drawn;
   // Validate coordinate bounds first
   if ("coordinates" in geometry) {
     validateGeometryBounds(geometry as Geometry);

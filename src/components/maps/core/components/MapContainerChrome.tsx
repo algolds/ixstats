@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import type { useMapPinInfo } from "~/hooks/useMapPinInfo";
 import type { MapLayerType, ProjectionMode } from "~/lib/maps/map-config";
+import type { DrawnClimateColors } from "~/lib/maps/climate-zones";
 import type { ClimateKey } from "~/lib/maps/realm-map-settings";
 import type {
   IxWorldMapRef,
@@ -134,6 +135,7 @@ export interface MapToolbarsProps {
   /** The realm's vector layer types (undefined on Ixnay: every switch), climate key and raster art switches. */
   layerTypes: readonly string[] | undefined;
   climateKey: ClimateKey | null | undefined;
+  climateColors: DrawnClimateColors | null | undefined;
   raster: RasterControls | undefined;
 }
 
@@ -159,6 +161,7 @@ export function MapToolbars({
   radiusKm,
   layerTypes,
   climateKey,
+  climateColors,
   raster,
 }: MapToolbarsProps) {
   const isMobile = useIsMobile();
@@ -186,6 +189,7 @@ export function MapToolbars({
           onOpenWorldEditor={onOpenWorldEditor}
           layerTypes={layerTypes}
           climateKey={climateKey}
+          climateColors={climateColors}
           raster={raster}
         />
       )}

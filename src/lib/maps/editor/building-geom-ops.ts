@@ -2,7 +2,14 @@
  * Pure low-level polygonal & linear clip/union/subtract helpers shared by `building-geom.ts`
  * and `src/lib/worldgen/continent-patch.ts` (acyclic).
  */
-import type { Feature, LineString, MultiLineString, MultiPolygon, Polygon, Position } from "geojson";
+import type {
+  Feature,
+  LineString,
+  MultiLineString,
+  MultiPolygon,
+  Polygon,
+  Position,
+} from "geojson";
 import { bbox as turfBBox } from "@turf/bbox";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { difference as turfDifference } from "@turf/difference";
@@ -22,6 +29,10 @@ export type LinearGeom = LineString | MultiLineString;
 const polygonsOf = (g: Polygonal): Position[][][] =>
   g.type === "Polygon" ? [g.coordinates] : g.coordinates;
 
+/** An edge drawn the whole way from one side of the map to the other: a band round a pole, not a crossing. */
+export const goesRound = (ring: Position[]) =>
+  ring.some((p, i) => i > 0 && Math.abs(p[0]! - ring[i - 1]![0]!) === 360);
+
 /** One polygon's parts either side of ±180°; the polygon itself when it does not cross. */
 function splitPolygonAtSeam(rings: Position[][]): Position[][][] {
   if (!rings.some(ringCrossesAntimeridian)) return [rings];
@@ -34,14 +45,15 @@ function splitPolygonAtSeam(rings: Position[][]): Position[][][] {
   const parts = features
     .flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : []))
     .filter((part) => polygonPlanarArea(part) > 1e-9);
-  // Nothing left: not a crossing but an edge drawn the whole way round (a world-wide band), planar as it is
-  return parts.length > 0 ? parts : [rings];
+  // Nothing left: an edge drawn the whole way round is a world-wide band, planar as it is; else a sliver on the seam
+  return parts.length > 0 || !rings.some(goesRound) ? parts : [rings];
 }
 
 function splitPolygonalAtSeam(geometry: Polygonal): Polygonal {
   const inRange = wrapGeometryLng(geometry);
   if (!polygonsOf(inRange).some((rings) => rings.some(ringCrossesAntimeridian))) return inRange;
-  return { type: "MultiPolygon", coordinates: polygonsOf(inRange).flatMap(splitPolygonAtSeam) };
+  const coordinates = polygonsOf(inRange).flatMap(splitPolygonAtSeam);
+  return coordinates.length > 0 ? { type: "MultiPolygon", coordinates } : inRange;
 }
 
 function splitLinearAtSeam(geometry: LinearGeom): LinearGeom {
@@ -123,7 +135,10 @@ export function unionPolygons(geoms: readonly Polygonal[]): Polygonal | null {
   try {
     const merged = turfUnion(featureCollection(geoms.map(asFeature)));
     if (merged?.geometry) {
-      return (cleanPolygonGeometry(merged.geometry) as Polygonal | null) ?? (merged.geometry as Polygonal);
+      return (
+        (cleanPolygonGeometry(merged.geometry) as Polygonal | null) ??
+        (merged.geometry as Polygonal)
+      );
     }
   } catch {
     // Fall back to pairwise union if any input polygon is degenerate
@@ -182,8 +197,7 @@ interface Edge {
 }
 
 function collectPolygonEdges(poly: Polygonal): Edge[] {
-  const rings: Position[][] =
-    poly.type === "Polygon" ? poly.coordinates : poly.coordinates.flat();
+  const rings: Position[][] = poly.type === "Polygon" ? poly.coordinates : poly.coordinates.flat();
   const edges: Edge[] = [];
   for (const ring of rings) {
     for (let i = 0; i < ring.length - 1; i++) {

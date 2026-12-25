@@ -229,6 +229,7 @@ describe("a vertex drag", () => {
           isLoaded: true,
           stRef: { current: st },
           latest,
+          markDirty: () => {},
           updateVertexEditVis: () => {},
           scheduleThrottledUpdate: () => {},
           queueCascadeVisual: () => {},

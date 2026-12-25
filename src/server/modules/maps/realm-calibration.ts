@@ -66,7 +66,7 @@ async function readAndMeasure(
   settings: RealmMapSettings,
   key: string
 ): Promise<RealmMeasures> {
-  const loaded = await loadLayers(db, row.id);
+  const loaded = await loadMeasuredLayers(db, row.id);
   if ("reason" in loaded) return { ok: false, reason: loaded.reason };
   const { layers } = loaded;
   const measured: MeasuredRealm = {
@@ -83,13 +83,13 @@ async function readAndMeasure(
 }
 
 /**
- * The realm's active features of the measured layers from `geometry`, or why they cannot be measured: none at all,
- * or more than the read takes (a partial map would measure wrong without saying so).
+ * The realm's active features of the measured layers from `geometry`, or why they cannot be measured: none at all
+ * (`empty`), or more than the read takes (a partial map would measure wrong without saying so).
  */
-async function loadLayers(
-  db: ReaderDb,
+export async function loadMeasuredLayers(
+  db: Pick<ReaderDb, "mapLayer">,
   realmId: string
-): Promise<{ layers: MeasureLayers } | { reason: string }> {
+): Promise<{ layers: MeasureLayers } | { reason: string; empty?: true }> {
   const rows = await db.mapLayer.findMany({
     where: { realmId, isActive: true, layerType: { in: [...MEASURED_LAYERS] } },
     select: { layerType: true, geometry: true, properties: true },
@@ -97,7 +97,7 @@ async function loadLayers(
     orderBy: { featureId: "asc" },
     take: LAYER_ROW_LIMIT + 1,
   });
-  if (rows.length === 0) return { reason: "This realm has no map layers to measure." };
+  if (rows.length === 0) return { reason: "This realm has no map layers to measure.", empty: true };
   if (rows.length > LAYER_ROW_LIMIT) {
     return { reason: `This realm's map has more than ${LAYER_ROW_LIMIT} features to measure.` };
   }

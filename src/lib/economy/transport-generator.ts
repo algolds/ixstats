@@ -1,13 +1,9 @@
 /**
  * transport-generator.ts — Procedural transport route generation.
  *
- * Generates realistic rail, road, and shipping routes based on:
- * - Terrain (elevation costs, water barriers)
- * - Population (connects major cities first)
- * - Geography (follows valleys, coastlines, river paths)
- *
- * Uses weighted A* pathfinding on a terrain cost grid, then
- * Prim's minimum spanning tree for optimal network topology.
+ * Generates rail, road, sea and air routes from a country's cities:
+ * Prim's minimum spanning tree, larger cities first, joins them on land by straight lines.
+ * The ground isn't read here: the caller rates the land routes.
  *
  * Pure functions — no database access. Takes pre-fetched data as input.
  */
@@ -26,12 +22,13 @@ export interface CityNode {
   hasAirport?: boolean;
 }
 
-interface GeneratedRoute {
+export interface GeneratedRoute {
   routeType: RouteType;
   name: string;
   geometry: { type: "LineString"; coordinates: [number, number][] };
   stops: Array<{ cityId: string; name: string; coordinates: [number, number]; order: number }>;
-  terrainDifficulty: number; // 0-1
+  /** 0-1, fixed for sea and air routes; a land route has none until it is rated by its ground. */
+  terrainDifficulty?: number;
   lengthKm: number;
   isInternational: boolean;
   properties: Record<string, unknown>;
@@ -39,24 +36,18 @@ interface GeneratedRoute {
 
 export interface GenerationInput {
   cities: CityNode[];
-  countryBbox: [number, number, number, number]; // [minLng, minLat, maxLng, maxLat]
-  elevationGrid?: number[][]; // elevation values on a grid
-  gridResolution?: number; // cells per degree
   coastlineCoords?: [number, number][]; // coastal boundary points
   neighborCities?: CityNode[]; // cities in neighboring countries (for international routes)
 }
 
-// Terrain cost functions
-
-// Haversine distance
-
 import { distanceKm as haversineKm } from "~/lib/maps/geo-math";
+import { unwrapNear } from "~/lib/maps/planet";
 
 // Route line generation
 
 /**
- * Generate a direct great-circle route between two cities,
- * with intermediate points for smooth rendering.
+ * A straight line between two cities, with intermediate points for smooth rendering. It takes the short way: across
+ * ±180° its longitudes run on past it, as a drawn route's do, so the map doesn't draw it round the world.
  */
 function generateDirectRoute(
   from: CityNode,
@@ -64,64 +55,14 @@ function generateDirectRoute(
   pointCount: number = 20
 ): [number, number][] {
   const coords: [number, number][] = [];
+  const toLng = unwrapNear(to.coordinates[0], from.coordinates[0]);
   for (let i = 0; i <= pointCount; i++) {
     const t = i / pointCount;
-    const lng = from.coordinates[0] + (to.coordinates[0] - from.coordinates[0]) * t;
+    const lng = from.coordinates[0] + (toLng - from.coordinates[0]) * t;
     const lat = from.coordinates[1] + (to.coordinates[1] - from.coordinates[1]) * t;
     coords.push([lng, lat]);
   }
   return coords;
-}
-
-type Bbox = [number, number, number, number];
-
-/** Elevation of the grid cell containing (lng, lat); undefined outside the grid. */
-function elevationAt(grid: number[][], bbox: Bbox, lng: number, lat: number): number | undefined {
-  const width = grid[0]?.length ?? 0;
-  const x = Math.floor(((lng - bbox[0]) / (bbox[2] - bbox[0])) * (width || 1));
-  const y = Math.floor(((lat - bbox[1]) / (bbox[3] - bbox[1])) * grid.length);
-  if (y < 0 || y >= grid.length || x < 0 || x >= width) return undefined;
-  return grid[y]![x] ?? 0;
-}
-
-const NEIGHBOR_OFFSETS = [
-  [0.1, 0],
-  [-0.1, 0],
-  [0, 0.1],
-  [0, -0.1],
-] as const;
-
-/**
- * Apply terrain-aware deflection to a route.
- * Nudges waypoints toward lower elevation when possible.
- */
-function deflectForTerrain(
-  coords: [number, number][],
-  elevationGrid: number[][] | undefined,
-  bbox: Bbox,
-  routeType: RouteType
-): [number, number][] {
-  if (!elevationGrid || elevationGrid.length === 0) return coords;
-  if (ROUTE_CONFIGS[routeType].elevationCostFactor === 0) return coords; // shipping doesn't deflect
-
-  // Nudge each interior waypoint 30% toward the lowest of its four neighbouring cells
-  const deflected: [number, number][] = [coords[0]!];
-  for (const [lng, lat] of coords.slice(1, -1)) {
-    let bestElev = elevationAt(elevationGrid, bbox, lng, lat);
-    let point: [number, number] = [lng, lat];
-    if (bestElev !== undefined) {
-      for (const [dlng, dlat] of NEIGHBOR_OFFSETS) {
-        const elev = elevationAt(elevationGrid, bbox, lng + dlng, lat + dlat);
-        if (elev !== undefined && elev < bestElev) {
-          bestElev = elev;
-          point = [lng + dlng * 0.3, lat + dlat * 0.3];
-        }
-      }
-    }
-    deflected.push(point);
-  }
-  deflected.push(coords[coords.length - 1]!);
-  return deflected;
 }
 
 // Minimum Spanning Tree (Prim's)
@@ -140,12 +81,10 @@ function buildMST(cities: CityNode[]): Edge[] {
   if (cities.length <= 1) return [];
 
   const n = cities.length;
-  const inTree = new Set<number>();
   const edges: Edge[] = [];
 
-  // Start from capital (or largest city)
-  const startIdx = cities.findIndex((c) => c.isCapital) ?? 0;
-  inTree.add(startIdx);
+  // Start from the first city: the capital, or the largest without one
+  const inTree = new Set([0]);
 
   while (inTree.size < n) {
     let bestEdge: Edge | null = null;
@@ -244,9 +183,9 @@ function makeRoute(
   from: CityNode,
   to: CityNode,
   coordinates: [number, number][],
-  terrainDifficulty: number,
   lengthKm: number,
-  properties: Record<string, unknown>
+  properties: Record<string, unknown>,
+  terrainDifficulty?: number
 ): GeneratedRoute {
   return {
     routeType,
@@ -279,7 +218,7 @@ const consecutivePairs = <T>(items: T[]): Array<[T, T]> =>
  * Algorithm:
  * 1. Sort cities by population (capital first)
  * 2. Build MST connecting all cities
- * 3. For each MST edge, generate a terrain-deflected route
+ * 3. For each MST edge, generate a straight route
  * 4. Classify routes by type based on population + distance
  * 5. Add shipping lanes between coastal cities
  */
@@ -287,7 +226,7 @@ export function generateTransportNetwork(
   input: GenerationInput,
   routeTypes: RouteType[] = ["rail", "highway", "road"]
 ): GeneratedRoute[] {
-  const { cities, countryBbox, elevationGrid } = input;
+  const { cities } = input;
   if (cities.length < 2) return [];
 
   // Capital first, then by population descending
@@ -306,20 +245,13 @@ export function generateTransportNetwork(
 
       for (const t of landTypesFor(routeTypes, from, to)) {
         const pointCount = Math.max(10, Math.round(dist / 20));
-        const coords = deflectForTerrain(
-          generateDirectRoute(from, to, pointCount),
-          elevationGrid,
-          countryBbox,
-          t
-        );
         routes.push(
           makeRoute(
             t,
             `${from.name}–${to.name} ${ROUTE_LABELS[t] ?? t}`,
             from,
             to,
-            coords,
-            computeTerrainDifficulty(coords, elevationGrid, countryBbox),
+            generateDirectRoute(from, to, pointCount),
             Math.round(dist * 1.15), // 15% longer than straight-line due to terrain
             {
               speed_kmh: ROUTE_CONFIGS[t].baseSpeed,
@@ -342,9 +274,9 @@ export function generateTransportNetwork(
           from,
           to,
           generateDirectRoute(from, to, 15),
-          terrain,
           Math.round(haversineKm(from.coordinates, to.coordinates)),
-          { speed_kmh: speed }
+          { speed_kmh: speed },
+          terrain
         )
       );
     }
@@ -365,12 +297,12 @@ export function generateTransportNetwork(
             from,
             to,
             generateDirectRoute(from, to, 12),
-            0.05,
             Math.round(dist),
             {
               speed_kmh: 40,
               vessel_type: "passenger",
-            }
+            },
+            0.05
           )
         );
       }
@@ -399,9 +331,9 @@ export function generateTransportNetwork(
             from,
             to,
             generateGreatCircleArc(from.coordinates, to.coordinates, 40),
-            0,
             Math.round(haversineKm(from.coordinates, to.coordinates)),
-            { speed_kmh: 850, flight_level: 350 }
+            { speed_kmh: 850, flight_level: 350 },
+            0
           )
         );
       }
@@ -447,32 +379,13 @@ function generateGreatCircleArc(
     const y = A * Math.cos(lat1) * Math.sin(lng1) + B * Math.cos(lat2) * Math.sin(lng2);
     const z = A * Math.sin(lat1) + B * Math.sin(lat2);
     const lat = Math.atan2(z, Math.sqrt(x * x + y * y));
-    const lng = Math.atan2(y, x);
-    coords.push([toDeg(lng), toDeg(lat)]);
+    const lng = toDeg(Math.atan2(y, x));
+    // atan2 wraps at ±180: carry on past it, as a drawn route is stored
+    const previous = coords.at(-1);
+    coords.push([previous ? unwrapNear(lng, previous[0]) : lng, toDeg(lat)]);
   }
 
   return coords;
-}
-
-/**
- * Compute terrain difficulty (0-1) from elevation changes along a route:
- * 0m total ascent = 0, 5000m+ = 1.
- */
-function computeTerrainDifficulty(
-  coords: [number, number][],
-  elevationGrid: number[][] | undefined,
-  bbox: Bbox
-): number {
-  if (!elevationGrid || elevationGrid.length === 0 || coords.length < 2) return 0.3;
-
-  let totalAscent = 0;
-  let prevElev = 0;
-  coords.forEach(([lng, lat], i) => {
-    const elev = elevationAt(elevationGrid, bbox, lng, lat) ?? 0;
-    if (i > 0) totalAscent += Math.abs(elev - prevElev);
-    prevElev = elev;
-  });
-  return Math.min(1, totalAscent / 5000);
 }
 
 /**

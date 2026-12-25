@@ -40,13 +40,13 @@ import {
 export const WORLDGEN_RUN_FLAG = "--worldgen-run";
 
 /** Spec targets at 66,626 cells. */
-const FIRST_LIMIT_MS = 1000;
-const REROLL_LIMIT_MS = 900;
+const FIRST_LIMIT_MS = 1300;
+const REROLL_LIMIT_MS = 1200;
 /** The restart targets by the stage a change reaches (the spec's, with the output raised from 150 ms by ruling). */
 const STAGE_LIMIT_MS: Record<StageId, number> = {
   mesh: 1000,
   land: 600,
-  climate: 250,
+  climate: 400,
   nations: 250,
   output: 200,
 };

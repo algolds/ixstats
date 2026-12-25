@@ -201,42 +201,48 @@ export function compassDirection(deg: number): string {
  * score suitable for the TransportRoute.terrainDifficulty field.
  *
  * Algorithm:
- *   - Compute cumulative elevation gain (sum of positive changes only).
- *   - Normalize: 0 m gain → 0.0, ≥ 5 000 m gain → 1.0.
+ *   - Add up the climbs and the drops apart; the larger is what the harder direction climbs.
+ *   - Normalize: 0 m → 0.0, ≥ 5 000 m → 1.0.
  *
- * Pure function — no side effects. Exported for unit testing.
+ * A line and its reverse rate the same. Pure function — no side effects. Exported for unit testing.
  *
  * @param elevations  Elevation values in meters sampled along the route.
  *                    Must have at least 2 entries; returns 0 for empty/single arrays.
  * @returns           Difficulty score in [0, 1].
  */
 export function normalizeTerrainDifficulty(elevations: number[]): number {
-  if (elevations.length < 2) return 0;
-  let totalAscent = 0;
+  let ascent = 0;
+  let descent = 0;
   for (let i = 1; i < elevations.length; i++) {
     const delta = (elevations[i] ?? 0) - (elevations[i - 1] ?? 0);
-    if (delta > 0) totalAscent += delta;
+    if (delta > 0) ascent += delta;
+    else descent -= delta;
   }
-  // 5 000 m cumulative gain ≡ 1.0 difficulty (matches transport-generator heuristic)
-  return Math.min(1, totalAscent / 5000);
+  return Math.min(1, Math.max(ascent, descent) / 5000);
 }
 
 /**
- * Sample N evenly-spaced points along a polyline and return their [lng, lat]
- * coordinates. The start and end points are always included.
+ * `n` points spread evenly by distance along a polyline, its two ends included, so a long straight segment is sampled
+ * between its vertices too. A segment takes the short way across ±180°.
  *
- * @param coords  Polyline vertices as [lng, lat] pairs.
- * @param n       Number of sample points (clamped to coords.length if smaller).
- * @returns       Array of [lng, lat] pairs.
+ * @param coords  Polyline vertices as [lng, lat] pairs; fewer than two are returned as they are.
+ * @param n       Number of sample points, at least 2.
  */
 export function samplePolylinePoints(coords: [number, number][], n: number): [number, number][] {
-  if (coords.length === 0) return [];
-  if (n <= 0 || coords.length <= n) return [...coords];
-  const step = (coords.length - 1) / (n - 1);
-  const result: [number, number][] = [];
-  for (let i = 0; i < n; i++) {
-    const idx = Math.round(i * step);
-    result.push(coords[Math.min(idx, coords.length - 1)]!);
-  }
-  return result;
+  if (coords.length < 2) return [...coords];
+  const lengths = coords.slice(1).map((end, i) => distanceKm(coords[i]!, end));
+  const total = lengths.reduce((sum, km) => sum + km, 0);
+  let segment = 0;
+  let walked = 0;
+  return Array.from({ length: n }, (_, i): [number, number] => {
+    const at = (total * i) / (n - 1);
+    while (segment < lengths.length - 1 && walked + lengths[segment]! < at) {
+      walked += lengths[segment++]!;
+    }
+    const [lng, lat] = coords[segment]!;
+    const [endLng, endLat] = coords[segment + 1]!;
+    const t = lengths[segment]! > 0 ? Math.min(1, (at - walked) / lengths[segment]!) : 0;
+    const x = lng + (((endLng - lng + 540) % 360) - 180) * t;
+    return [x > 180 ? x - 360 : x < -180 ? x + 360 : x, lat + (endLat - lat) * t];
+  });
 }

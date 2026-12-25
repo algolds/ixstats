@@ -1,4 +1,5 @@
 import { fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { useState, type ComponentProps } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { EditorShell } from "~/components/maps/editor/shell/EditorShell";
 import { useSharedWorldLayerSync } from "~/components/maps/editor/hooks/useSharedWorldLayerSync";
@@ -25,9 +26,18 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = jest.fn();
 });
 
+type ShellProps = Omit<ComponentProps<typeof EditorShell>, "phonePanel" | "onPhonePanelChange">;
+
+/** The shell with the phone sheet's state held where the editor holds it. */
+function Shell(props: ShellProps) {
+  const [phonePanel, setPhonePanel] =
+    useState<ComponentProps<typeof EditorShell>["phonePanel"]>(null);
+  return <EditorShell {...props} phonePanel={phonePanel} onPhonePanelChange={setPhonePanel} />;
+}
+
 function renderShell() {
   return render(
-    <EditorShell
+    <Shell
       topBar={null}
       rail={<button type="button">Select</button>}
       outline={<div>Outline body</div>}
@@ -62,7 +72,7 @@ describe("EditorShell phone bar", () => {
 describe("EditorShell outline column", () => {
   it("hides the desktop outline column completely when collapsed (no second vertical strip)", () => {
     render(
-      <EditorShell
+      <Shell
         topBar={null}
         rail={<button type="button">Select</button>}
         outline={<div>Outline body</div>}
@@ -77,7 +87,7 @@ describe("EditorShell outline column", () => {
 
   it("shows the outline when it is not collapsed", () => {
     render(
-      <EditorShell
+      <Shell
         topBar={null}
         rail={null}
         outline={<div>Outline body</div>}

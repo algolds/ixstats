@@ -1,7 +1,6 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
 import { FacetMaterial } from "~/components/ui/facet";
 import { Button } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
@@ -22,9 +21,12 @@ interface EditorShellProps {
   viewportRef?: React.RefObject<HTMLDivElement | null>;
   /** Whether the desktop outline column is hidden (toggled from EditorTopBar) */
   outlineCollapsed?: boolean;
+  /** The panel open as a sheet on a phone; held by the editor, which closes the outline when a row flies the map */
+  phonePanel: PhonePanel | null;
+  onPhonePanelChange: (panel: PhonePanel | null) => void;
 }
 
-type PhonePanel = "outline" | "details";
+export type PhonePanel = "outline" | "details";
 
 /**
  * The map editor's fixed layout over the live map: top bar, then tool rail, outline, the map, and the inspector.
@@ -39,10 +41,11 @@ export function EditorShell({
   dock,
   viewportRef,
   outlineCollapsed = false,
+  phonePanel,
+  onPhonePanelChange,
 }: EditorShellProps) {
-  const [phonePanel, setPhonePanel] = useState<PhonePanel | null>(null);
   const closePhonePanel = (open: boolean) => {
-    if (!open) setPhonePanel(null);
+    if (!open) onPhonePanelChange(null);
   };
 
   return (
@@ -102,7 +105,7 @@ export function EditorShell({
           variant="ghost"
           size="sm"
           className="min-h-11 shrink-0"
-          onClick={() => setPhonePanel("outline")}
+          onClick={() => onPhonePanelChange("outline")}
         >
           Outline
         </Button>
@@ -110,7 +113,7 @@ export function EditorShell({
           variant="ghost"
           size="sm"
           className="min-h-11 shrink-0"
-          onClick={() => setPhonePanel("details")}
+          onClick={() => onPhonePanelChange("details")}
         >
           Details
         </Button>

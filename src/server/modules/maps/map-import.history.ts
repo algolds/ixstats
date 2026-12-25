@@ -3,8 +3,8 @@
  * rolled back (rolling back an older one would undo the newer import's work too): its snapshot restores the
  * features it changed, deletes the ones it created and puts back the linked countries' outline and land area. A
  * world import's snapshot also removes the nation slots it created and puts back the ones it retired, and the
- * realm's previous generation record and relief layer, unless a player has since claimed one of the new slots (then
- * nothing is rolled back). A rollback takes the realm's job lease, as an import does.
+ * realm's previous generation record, relief, elevation model and climate, unless a player has since claimed one of
+ * the new slots (then nothing is rolled back). A rollback takes the realm's job lease, as an import does.
  */
 import type { PrismaClient } from "@prisma/client";
 import {
@@ -15,6 +15,7 @@ import {
 } from "~/lib/maps/realm-map-snapshot";
 import { withJobLock } from "~/lib/system/job-lock";
 import type { RealmActor } from "~/server/modules/realms/realms.access";
+import { queueTerrainRebuild } from "./map-building-shared";
 import { refreshRealmMap } from "./map-import.apply";
 import {
   loadImportRealm,
@@ -79,6 +80,13 @@ export async function rollbackMapImport(
     throw new MapImportError(
       "CONFLICT",
       "Another import of this realm is running. Try again when it has finished"
+    );
+  }
+  const { rebuild = [] } = outcome.result;
+  if (rebuild.length > 0) {
+    // The map is back: what it lost can still be built by hand
+    await queueTerrainRebuild(db, found.realmId, actor.clerkUserId, rebuild).catch((error: Error) =>
+      console.error(`[map-import] ${rebuild.join(", ")} of ${found.realmId} not queued:`, error)
     );
   }
   return outcome.result;
