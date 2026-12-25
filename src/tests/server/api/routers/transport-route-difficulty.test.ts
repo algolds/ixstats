@@ -8,7 +8,7 @@ jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "te
 jest.mock("~/server/db", () => ({ db: {} }));
 jest.mock("~/server/modules/maps/realm-dem", () => ({ realmDemReader: jest.fn() }));
 
-import { computeRouteLengthAndDifficulty } from "~/server/api/routers/transport/routeMutations";
+import { computeRouteLengthAndDifficulty } from "~/server/modules/maps/route-difficulty";
 import { realmDemReader } from "~/server/modules/maps/realm-dem";
 import { normalizeTerrainDifficulty, samplePolylinePoints } from "~/lib/maps/geo-math";
 

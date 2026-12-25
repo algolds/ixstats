@@ -444,12 +444,16 @@ describe("the realm's wiki", () => {
 describe("transport rows", () => {
   const EURTH = "realm_eurth";
   function realmDb() {
-    return {
+    const writes = {
       transportRoute: {
         create: jest.fn(async ({ data }: { data: object }) => ({ id: "route_new", ...data })),
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       transportHub: { create: jest.fn().mockResolvedValue({}) },
+    };
+    return {
+      ...writes,
+      $transaction: jest.fn((run: (tx: typeof writes) => Promise<number>) => run(writes)),
       pointOfInterest: { findMany: jest.fn().mockResolvedValue([]) },
       countryGeoProfile: { findUnique: jest.fn().mockResolvedValue(null) },
     };

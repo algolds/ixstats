@@ -3,7 +3,7 @@
  *
  * A generated network's land routes are rated by the ground under the geometry that is saved, like a drawn route;
  * sea and air routes keep their fixed values. One terrain reader serves the whole network, and it has read before
- * anything is deleted.
+ * anything is deleted. Each line is rated once, and the new network replaces the old one in one transaction.
  */
 jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
 jest.mock("~/server/db", () => ({ db: {} }));
@@ -35,8 +35,9 @@ interface SavedRoute {
   properties: { costBillion: number; maintenanceCost: number };
 }
 
+/** The writes happen on the transaction's client; the outer client's own delegates must stay untouched. */
 function fakeDb() {
-  return {
+  const delegates = () => ({
     transportRoute: {
       create: jest.fn(async (_args: { data: SavedRoute }) => ({ id: "route_new" })),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -45,6 +46,14 @@ function fakeDb() {
       create: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
+  });
+  const tx = delegates();
+  return {
+    ...delegates(),
+    tx,
+    $transaction: jest.fn(async (run: (client: typeof tx) => Promise<void>, _options: object) =>
+      run(tx)
+    ),
     pointOfInterest: { findMany: jest.fn().mockResolvedValue([]) },
     mapLayer: { count: jest.fn().mockResolvedValue(0) },
     countryGeoProfile: { findUnique: jest.fn().mockResolvedValue({ terrainRoughness: 0.7 }) },
@@ -52,7 +61,7 @@ function fakeDb() {
   };
 }
 
-async function generate(routeTypes: string[], db = fakeDb()) {
+async function generate(routeTypes: string[], db = fakeDb(), coastlineKm = 100) {
   const ctx = createIdorContext(db);
   const city = (id: string, lng: number, isNationalCapital: boolean) => ({
     id,
@@ -65,7 +74,7 @@ async function generate(routeTypes: string[], db = fakeDb()) {
     id: CALLER_COUNTRY,
     name: "Testland",
     realmId: "r_eurth",
-    coastlineKm: 100,
+    coastlineKm,
     geometry: {
       type: "LineString",
       coordinates: [
@@ -80,7 +89,7 @@ async function generate(routeTypes: string[], db = fakeDb()) {
     routeTypes: routeTypes as ["rail"],
     clearExisting: true,
   });
-  return db.transportRoute.create.mock.calls.map(([args]) => args.data);
+  return db.tx.transportRoute.create.mock.calls.map(([args]) => args.data);
 }
 
 const LAND = ["rail", "highway", "pipeline"];
@@ -137,7 +146,60 @@ describe("generated network difficulty", () => {
     const routes = await generate(LAND, db);
 
     expect(routes[0]!.terrainDifficulty).toBe(0.7);
-    const deleted = db.transportRoute.deleteMany.mock.invocationCallOrder[0]!;
+    const deleted = db.tx.transportRoute.deleteMany.mock.invocationCallOrder[0]!;
     expect(Math.max(...db.$queryRawUnsafe.mock.invocationCallOrder)).toBeLessThan(deleted);
+  });
+
+  it("rates a line once, however many route types run along it", async () => {
+    const read = jest.fn(async () => ({ metres: 100, approximate: false, belowSea: false }));
+    reader.mockResolvedValue(read);
+    const routes = await generate(LAND);
+
+    expect(routes).toHaveLength(6);
+    // Two spanning-tree lines, 20 samples each
+    expect(read).toHaveBeenCalledTimes(40);
+  });
+});
+
+describe("replacing the old network", () => {
+  it("refuses a network with no routes before it deletes anything", async () => {
+    model(ridge);
+    const db = fakeDb();
+
+    // No coastline, so no coastal city for a shipping lane
+    await expect(generate(["shipping_lane"], db, 0)).rejects.toThrow(
+      "No routes could be generated"
+    );
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(db.tx.transportRoute.deleteMany).not.toHaveBeenCalled();
+    expect(db.transportRoute.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("deletes and creates in one transaction with room for a large network", async () => {
+    model(ridge);
+    const db = fakeDb();
+    await generate(LAND, db);
+
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(db.$transaction.mock.calls[0]![1]).toMatchObject({ timeout: 120_000 });
+    for (const write of [
+      db.transportRoute.deleteMany,
+      db.transportRoute.create,
+      db.transportHub.deleteMany,
+      db.transportHub.create,
+    ]) {
+      expect(write).not.toHaveBeenCalled();
+    }
+    expect(db.tx.transportHub.create).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails as a whole when a create fails after the delete", async () => {
+    model(ridge);
+    const db = fakeDb();
+    db.tx.transportRoute.create.mockRejectedValue(new Error("connection lost"));
+
+    await expect(generate(LAND, db)).rejects.toThrow();
+    expect(db.tx.transportRoute.deleteMany).toHaveBeenCalled();
+    expect(db.transportRoute.deleteMany).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,87 @@
+/**
+ * Saving a generated transport network: the new routes and hubs, after the old ones when they are replaced, in one
+ * transaction, so a failure leaves the nation with the network it had.
+ */
+import type { Prisma, PrismaClient } from "@prisma/client";
+import type { CityNode, GeneratedRoute } from "~/lib/economy/transport-generator";
+import { calculateRouteCosts } from "~/lib/economy/transport-costs";
+
+/** A large nation's network is some thousand writes, one at a time. */
+const TRANSACTION_LIMITS = { maxWait: 10_000, timeout: 120_000 };
+
+interface Network {
+  countryId: string;
+  realmId: string;
+  routes: (GeneratedRoute & { terrainDifficulty: number })[];
+  cities: CityNode[];
+  clearExisting: boolean;
+}
+
+async function createRoutes(tx: Prisma.TransactionClient, network: Network) {
+  const { countryId, realmId, routes } = network;
+  for (const route of routes) {
+    const { costBillion, maintenanceCost } = calculateRouteCosts(route);
+    await tx.transportRoute.create({
+      data: {
+        countryId,
+        realmId,
+        routeType: route.routeType,
+        name: route.name,
+        geometry: route.geometry,
+        stops: route.stops,
+        properties: {
+          ...(route.properties as Prisma.JsonObject),
+          costBillion,
+          maintenanceCost,
+        },
+        isInternational: route.isInternational,
+        status: "operational",
+        terrainDifficulty: route.terrainDifficulty,
+        lengthKm: route.lengthKm,
+        speedKmh:
+          typeof route.properties.speed_kmh === "number" ? route.properties.speed_kmh : null,
+      },
+    });
+  }
+}
+
+function hubType(city: CityNode, routeCount: number): string {
+  if (city.isCapital) return "station";
+  if (city.isCoastal) return "port";
+  return routeCount > 3 ? "junction" : "station";
+}
+
+/** A hub for every city a route stops at; returns how many cities those are. */
+async function createHubs(tx: Prisma.TransactionClient, network: Network): Promise<number> {
+  const { countryId, realmId, routes, cities } = network;
+  const stopCities = new Set(routes.flatMap((r) => r.stops.map((s) => s.cityId)));
+  for (const cityId of stopCities) {
+    const city = cities.find((c) => c.id === cityId);
+    if (!city) continue;
+    const connections = routes.filter((r) => r.stops.some((s) => s.cityId === cityId)).length;
+    const type = hubType(city, connections);
+    await tx.transportHub.create({
+      data: {
+        cityId,
+        countryId,
+        realmId,
+        hubType: type,
+        name: `${city.name} ${type === "port" ? "Port" : "Station"}`,
+        coordinates: city.coordinates,
+        connections,
+      },
+    });
+  }
+  return stopCities.size;
+}
+
+export function replaceNetwork(db: PrismaClient, network: Network): Promise<number> {
+  return db.$transaction(async (tx) => {
+    if (network.clearExisting) {
+      await tx.transportRoute.deleteMany({ where: { countryId: network.countryId } });
+      await tx.transportHub.deleteMany({ where: { countryId: network.countryId } });
+    }
+    await createRoutes(tx, network);
+    return createHubs(tx, network);
+  }, TRANSACTION_LIMITS);
+}

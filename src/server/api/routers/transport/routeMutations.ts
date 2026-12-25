@@ -6,6 +6,7 @@
  */
 
 import * as z from "zod/v4";
+import { TRPCError } from "@trpc/server";
 import type { PrismaClient, Prisma } from "@prisma/client";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
 import { assertCountryResourceWriteAccess } from "~/server/shared/country-authorization";
@@ -14,13 +15,16 @@ import {
   generateTransportNetwork,
   estimateCoastalCities,
   type CityNode,
-  type GeneratedRoute,
   type RouteType,
 } from "~/lib/economy/transport-generator";
 import { calculateRouteCosts } from "~/lib/economy/transport-costs";
 import { syncResourcePoolModifiers } from "~/server/shared/geo-resource-sync";
-import { polylineLengthKm } from "~/lib/maps/geo-math";
-import { linePoints, routeDifficultyReader } from "~/server/modules/maps/route-difficulty";
+import {
+  computeRouteLengthAndDifficulty,
+  countryRealmId,
+  rateByGround,
+} from "~/server/modules/maps/route-difficulty";
+import { replaceNetwork } from "~/server/modules/maps/transport-network";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 
@@ -169,85 +173,27 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         input.countryId,
         generateTransportNetwork({ cities: cityNodes }, input.routeTypes as RouteType[])
       );
-
-      // Clear existing routes if requested
-      if (input.clearExisting) {
-        await ctx.db.transportRoute.deleteMany({ where: { countryId: input.countryId } });
-        await ctx.db.transportHub.deleteMany({ where: { countryId: input.countryId } });
-      }
-
-      // Save to database
-      let created = 0;
-      const hubCityIds = new Set<string>();
-
-      for (const route of generated) {
-        const { costBillion, maintenanceCost } = calculateRouteCosts({
-          routeType: route.routeType,
-          lengthKm: route.lengthKm,
-          terrainDifficulty: route.terrainDifficulty,
-        });
-        await ctx.db.transportRoute.create({
-          data: {
-            countryId: input.countryId,
-            realmId,
-            routeType: route.routeType,
-            name: route.name,
-            geometry: route.geometry,
-            stops: route.stops,
-            properties: {
-              ...((route.properties as JsonObject | null) || {}),
-              costBillion,
-              maintenanceCost,
-            },
-            isInternational: route.isInternational,
-            status: "operational",
-            terrainDifficulty: route.terrainDifficulty,
-            lengthKm: route.lengthKm,
-            speedKmh:
-              typeof route.properties?.speed_kmh === "number" ? route.properties.speed_kmh : null,
-          } as Prisma.TransportRouteCreateInput,
-        });
-        created++;
-
-        // Collect hub cities
-        for (const stop of route.stops) {
-          hubCityIds.add(stop.cityId);
-        }
-      }
-
-      // Create hubs for cities that are route stops
-      for (const cityId of hubCityIds) {
-        const city = cityNodes.find((c) => c.id === cityId);
-        if (!city) continue;
-
-        const routeCount = generated.filter((r) => r.stops.some((s) => s.cityId === cityId)).length;
-
-        const hubType = city.isCapital
-          ? "station"
-          : city.isCoastal
-            ? "port"
-            : routeCount > 3
-              ? "junction"
-              : "station";
-
-        await ctx.db.transportHub.create({
-          data: {
-            cityId,
-            countryId: input.countryId,
-            realmId,
-            hubType,
-            name: `${city.name} ${hubType === "port" ? "Port" : "Station"}`,
-            coordinates: city.coordinates,
-            connections: routeCount,
-          },
+      if (generated.length === 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "No routes could be generated from these cities and route types. Your network is unchanged.",
         });
       }
+
+      const hubsCreated = await replaceNetwork(ctx.db, {
+        countryId: input.countryId,
+        realmId,
+        routes: generated,
+        cities: cityNodes,
+        clearExisting: input.clearExisting,
+      });
 
       await syncResourcePoolModifiers(ctx.db, input.countryId);
 
       return {
-        routesCreated: created,
-        hubsCreated: hubCityIds.size,
+        routesCreated: generated.length,
+        hubsCreated,
         totalLengthKm: Math.round(generated.reduce((s, r) => s + r.lengthKm, 0)),
       };
     }),
@@ -514,51 +460,6 @@ export const transportRouteMutationsRouter = createTRPCRouter({
     }),
 });
 
-/**
- * Land routes rated by the ground under the geometry that is saved, like a drawn route; sea and air routes keep the
- * generator's values.
- */
-async function rateByGround(
-  db: PrismaClient,
-  realmId: string,
-  countryId: string,
-  routes: GeneratedRoute[]
-) {
-  const rate = routeDifficultyReader(db, realmId);
-  const fallback = await getFallbackDifficulty(db, countryId);
-  const rated: (GeneratedRoute & { terrainDifficulty: number })[] = [];
-  // One route at a time: without an elevation model each is 20 band queries
-  for (const route of routes) {
-    const terrainDifficulty =
-      route.terrainDifficulty ?? (await rate(route.geometry.coordinates)) ?? fallback;
-    rated.push({ ...route, terrainDifficulty });
-  }
-  return rated;
-}
-
-/**
- * Compute accurate route length and terrain difficulty from GeoJSON LineString coordinates.
- * lengthKm uses the IxEarth-calibrated polylineLengthKm haversine.
- * terrainDifficulty is `routeDifficultyReader`'s, on the route's own realm only (another realm's terrain must not set
- * it). Falls back to countryGeoProfile.terrainRoughness where the terrain can't be read or the realm draws none.
- */
-export async function computeRouteLengthAndDifficulty(
-  db: PrismaClient | Prisma.TransactionClient,
-  coords: number[][],
-  countryId?: string
-): Promise<{ lengthKm: number; terrainDifficulty: number }> {
-  const points = linePoints({ coordinates: coords });
-
-  const lengthKm = Math.round(polylineLengthKm(points) * 10) / 10;
-
-  const realmId = countryId ? await countryRealmId(db, countryId) : DEFAULT_REALM_ID;
-  const terrainDifficulty =
-    (await routeDifficultyReader(db as PrismaClient, realmId)(points)) ??
-    (await getFallbackDifficulty(db, countryId));
-
-  return { lengthKm, terrainDifficulty };
-}
-
 /** A route's realm, nation and label for its log entry, read before the write (its own realm, not the viewer's). */
 async function routeLogContext(db: PrismaClient | Prisma.TransactionClient, id: string) {
   const route = await db.transportRoute.findUnique({
@@ -570,34 +471,6 @@ async function routeLogContext(db: PrismaClient | Prisma.TransactionClient, id: 
     countryId: route?.countryId ?? null,
     label: route?.name ?? route?.routeType ?? id,
   };
-}
-
-/** The realm a country's transport belongs to; Ixnay when the country can't be read. */
-async function countryRealmId(
-  db: PrismaClient | Prisma.TransactionClient,
-  countryId: string
-): Promise<string> {
-  const country = await db.country.findUnique({
-    where: { id: countryId },
-    select: { realmId: true },
-  });
-  return country?.realmId ?? DEFAULT_REALM_ID;
-}
-
-async function getFallbackDifficulty(
-  db: PrismaClient | Prisma.TransactionClient,
-  countryId?: string
-): Promise<number> {
-  if (!countryId) return 0.2;
-  try {
-    const geoProfile = await db.countryGeoProfile.findUnique({
-      where: { countryId },
-      select: { terrainRoughness: true },
-    });
-    return geoProfile?.terrainRoughness ?? 0.2;
-  } catch {
-    return 0.2;
-  }
 }
 
 function extractBoundaryCoords(geometry: Prisma.JsonValue): [number, number][] {
