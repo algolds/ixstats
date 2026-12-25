@@ -12,6 +12,10 @@
  * Folds: src/tests/server/maps/world-import-check.test.ts, src/tests/server/maps/world-import-jobs.test.ts,
  * src/tests/server/maps/world-import-refusals.test.ts
  */
+jest.mock("~/server/modules/maps/realm-climate", () => ({
+  planRealmClimate: jest.fn(),
+  applyRealmClimate: jest.fn(),
+}));
 jest.mock("~/env", () => ({
   env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
 }));
@@ -61,6 +65,7 @@ import {
 } from "~/server/modules/maps/world-import";
 import { fakeDb, founder } from "./map-import-fakes";
 import {
+  RELIEF_ENTRY,
   country,
   jobFor,
   layer,
@@ -411,6 +416,50 @@ describe("while the map is written (a long write must not look like a stopped jo
     const settled = write.mock.calls.length;
     await sleep(30);
     expect(write.mock.calls.length).toBe(settled);
+  });
+});
+
+describe("the climate of an applied world", () => {
+  const before = { version: "a".repeat(16), temperatureOffset: 0, precipitationScale: 1 };
+
+  it("is worked out after the relief", async () => {
+    const order: string[] = [];
+    const runRelief = relief();
+    runRelief.mockImplementation(async () => {
+      order.push("relief");
+      return RELIEF_ENTRY;
+    });
+    const runClimate = jest.fn(async () => {
+      order.push("climate");
+      return true;
+    });
+    const result = await applyWorld(seedRealm(), jobFor(await stored()), undefined, {
+      runRelief,
+      runClimate,
+    });
+    expect(order).toEqual(["relief", "climate"]);
+    expect(runClimate).toHaveBeenCalledWith(expect.anything(), "r1");
+    expect(result.climate).toEqual({ status: "built", error: null });
+  });
+
+  it("leaves the world, the relief and the previous climate when it fails, and says why", async () => {
+    const db = seedRealm({ settings: { map: { climate: before } } });
+    const runClimate = jest.fn().mockRejectedValue(new Error("unreadable elevation model"));
+    const result = await quietly(async () =>
+      applyWorld(db, jobFor(await stored()), undefined, { runRelief: relief(), runClimate })
+    );
+    expect(result.climate).toEqual({ status: "failed", error: "unreadable elevation model" });
+    expect(result.relief.status).toBe("built");
+    expect(layer(db, "political", "slot_1")).toMatchObject({ isActive: true });
+    expect(db.realm.rows[0].settings.map.climate).toEqual(before);
+  });
+
+  it("is skipped for a world with no land to work it out for", async () => {
+    const result = await applyWorld(seedRealm(), jobFor(await stored()), undefined, {
+      runRelief: relief(),
+      runClimate: jest.fn(async () => false),
+    });
+    expect(result.climate).toEqual({ status: "skipped", error: null });
   });
 });
 

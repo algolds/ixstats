@@ -89,7 +89,10 @@ export async function planRealmClimate(
   return { version, settings, grid, changed, previous };
 }
 
-/** Save the planned grid, record it, drop older versions and tell the map it changed. */
+/**
+ * Save the planned grid, record it, drop older versions and tell the map it changed. The caller must hold the realm's
+ * `map-import:<realmId>` lease from before the plan: two runs at once could each prune the file the other recorded.
+ */
 export async function applyRealmClimate(
   db: ClimateDb,
   realmId: string,

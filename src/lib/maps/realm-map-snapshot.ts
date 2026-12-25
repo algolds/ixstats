@@ -7,11 +7,12 @@
  *
  * A world import also retires and creates generated nation slots (Country rows): `slots` holds the retired ones
  * (every scalar column) and the ids of the created ones, so a rollback removes the new slots and puts the old ones back.
- * It also records the realm's generation (`Realm.seed`, `generationParams`) and builds a relief layer: `realm` holds
- * what they were, so a rollback puts the previous world's record and relief version back.
+ * It also records the realm's generation (`Realm.seed`, `generationParams`) and builds a relief layer and a climate:
+ * `realm` holds what they were, so a rollback puts the previous world's record, relief and climate versions back.
  */
 import { gunzipSync, gzipSync } from "node:zlib";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { readClimatePixel } from "~/server/modules/maps/realm-climate-store";
 import { rasterVersionDir, rasterVersionExists } from "~/server/modules/maps/realm-rasters.storage";
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { isPostGISAvailable } from "./geo-validation";
@@ -19,6 +20,7 @@ import { RELIEF_LAYER_ID, withRasterLayer } from "./raster-tiles";
 import {
   parseRealmMapSettings,
   withRealmMapSettings,
+  type RealmMapSettings,
   type RealmRasterLayer,
 } from "./realm-map-settings";
 
@@ -61,12 +63,14 @@ export interface SnapshotSlots {
   reserved?: string[];
 }
 
-/** What a world import changes on the realm itself: its generation record and its relief raster layer. */
+/** What a world import changes on the realm itself: its generation record, relief raster layer and climate. */
 export interface SnapshotRealm {
   seed: number | null;
   generationParams: Prisma.JsonValue;
-  /** The realm's `relief` raster layer entry as it was; null when it had none. */
-  relief: RealmRasterLayer | null;
+  /** The realm's `relief` raster layer entry as it was; null when it had none. Absent: the import leaves it alone. */
+  relief?: RealmRasterLayer | null;
+  /** The recorded climate; null when it had none, absent in a snapshot taken before climates: both remove it. */
+  climate?: RealmMapSettings["climate"] | null;
 }
 
 export interface MapImportSnapshot {
@@ -193,7 +197,7 @@ export interface RestoreResult {
   slots?: { restored: number; removed: number; kept: number };
 }
 
-/** The realm's generation record and relief layer now, for a snapshot a world import is about to change. */
+/** The realm's generation record, relief layer and climate now, for a snapshot a world import is about to change. */
 export async function captureRealmState(
   db: Pick<PrismaClient, "realm">,
   realmId: string
@@ -202,11 +206,12 @@ export async function captureRealmState(
     where: { id: realmId },
     select: { seed: true, generationParams: true, settings: true },
   });
-  const layers = parseRealmMapSettings(realm?.settings).rasterLayers ?? [];
+  const { rasterLayers, climate } = parseRealmMapSettings(realm?.settings);
   return {
     seed: realm?.seed ?? null,
     generationParams: realm?.generationParams ?? null,
-    relief: layers.find((layer) => layer.id === RELIEF_LAYER_ID) ?? null,
+    relief: rasterLayers?.find((layer) => layer.id === RELIEF_LAYER_ID) ?? null,
+    climate: climate ?? null,
   };
 }
 
@@ -221,7 +226,21 @@ async function reliefWithTiles(realmId: string, relief: RealmRasterLayer | null)
   return dir && (await rasterVersionExists(dir)) ? relief : null;
 }
 
-/** Put the realm's generation record and relief layer entry back; its other settings are kept. */
+/** The climate a snapshot recorded, when its file is still on disk: the builds keep only the newest two. */
+async function climateWithFile(realmId: string, climate: SnapshotRealm["climate"]) {
+  if (!climate) return null;
+  return (await readClimatePixel(realmId, climate.version, 0, 0)) ? climate : null;
+}
+
+/** The raster layers with the recorded relief entry back (or none); null when that leaves no layer. */
+function withRecordedRelief(layers: RealmRasterLayer[], relief: RealmRasterLayer | null) {
+  const restored = relief
+    ? withRasterLayer(layers, relief)
+    : layers.filter((layer) => layer.id !== RELIEF_LAYER_ID);
+  return restored.length > 0 ? restored : null;
+}
+
+/** Put the realm's generation record, relief layer entry and climate back; its other settings are kept. */
 async function restoreRealmState(
   db: Pick<PrismaClient, "realm" | "$queryRaw">,
   realmId: string,
@@ -229,19 +248,22 @@ async function restoreRealmState(
 ): Promise<void> {
   const realm = await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } });
   if (!realm) return;
-  const relief = await reliefWithTiles(realmId, state.relief);
+  const relief =
+    state.relief === undefined ? undefined : await reliefWithTiles(realmId, state.relief);
+  const climate = await climateWithFile(realmId, state.climate);
   await updateRealmSettings(
     db,
     realmId,
-    (settings) => {
-      const layers = parseRealmMapSettings(settings).rasterLayers ?? [];
-      const restored = relief
-        ? withRasterLayer(layers, relief)
-        : layers.filter((layer) => layer.id !== RELIEF_LAYER_ID);
-      return withRealmMapSettings(settings, {
-        rasterLayers: restored.length > 0 ? restored : null,
-      });
-    },
+    (settings) =>
+      withRealmMapSettings(settings, {
+        ...(relief !== undefined && {
+          rasterLayers: withRecordedRelief(
+            parseRealmMapSettings(settings).rasterLayers ?? [],
+            relief
+          ),
+        }),
+        climate,
+      }),
     {
       seed: state.seed,
       generationParams:

@@ -131,6 +131,19 @@ describe("the apply region", () => {
     expect(invalidated.worldStatus).toHaveBeenCalled();
   });
 
+  it("says so when the world was applied but its climate could not be worked out", async () => {
+    renderRegion();
+    await reachReview();
+    await pressApply();
+    act(() => setJob("j_apply", applied({}, { status: "failed", error: "unreadable" })));
+    await screen.findByText("The world is applied");
+    expect(
+      screen.getByText(
+        "The climate could not be worked out. An admin can run the Climate step again."
+      )
+    ).toBeInTheDocument();
+  });
+
   it("keeps a draft that changed while the world was being applied", async () => {
     const view = renderRegion();
     await reachReview();

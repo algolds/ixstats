@@ -46,6 +46,7 @@ import {
   rasterTileFile,
   rasterVersionDir,
   rasterVersionExists,
+  readRasterFile,
 } from "./realm-rasters.storage";
 import {
   loadAltitudeBands,
@@ -446,6 +447,14 @@ export async function buildRealmDem(
 /** The DEM's flat zoom 2 is 1024 px round the world; tile rows 1 and 2 of its four cover pole to pole. */
 const FLAT_Z2 = { zoom: 2, columns: 4, rows: [1, 2] } as const;
 
+/** A flat tile of the DEM; a model built before `dem-2` has none, so it is composed as the tile route does it. */
+async function flatDemTile(dir: string, x: number, y: number): Promise<Uint8Array | null> {
+  const stored = await readRasterFile(flatRasterTileFile(dir, FLAT_Z2.zoom, x, y)!);
+  if (stored) return stored;
+  const { composeFlatRasterTile } = await import("./realm-rasters.serve");
+  return composeFlatRasterTile(dir, FLAT_Z2.zoom, x, y, true);
+}
+
 /** The recorded DEM at 1024 × 512, from its flat tiles; null when one is missing or damaged. */
 export async function readDemGrid(
   realmId: string,
@@ -459,11 +468,13 @@ export async function readDemGrid(
   const metres = new Float32Array(width * FLAT_Z2.rows.length * size);
   for (const [row, ty] of FLAT_Z2.rows.entries()) {
     for (let tx = 0; tx < FLAT_Z2.columns; tx++) {
-      const file = flatRasterTileFile(dir, FLAT_Z2.zoom, tx, ty)!;
-      const tile = await sharp(file)
-        .raw()
-        .toBuffer({ resolveWithObject: true })
-        .catch(() => null);
+      const bytes = await flatDemTile(dir, tx, ty);
+      const tile =
+        bytes &&
+        (await sharp(bytes)
+          .raw()
+          .toBuffer({ resolveWithObject: true })
+          .catch(() => null));
       if (!tile || tile.info.width !== size || tile.info.height !== size) return null;
       const { data, info } = tile;
       for (let p = 0; p < size * size; p++) {

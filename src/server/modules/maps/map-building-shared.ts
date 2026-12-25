@@ -382,7 +382,7 @@ export async function queueTerrainRebuild(
       realmId,
       kind: MAP_PIPELINE_KIND,
       dryRun: false,
-      options: { steps: ["relief"], dryRun: false } as Prisma.InputJsonValue,
+      options: { steps: ["relief", "climate"], dryRun: false } as Prisma.InputJsonValue,
       requestedBy: userId,
       stage: "Terrain updating",
     },

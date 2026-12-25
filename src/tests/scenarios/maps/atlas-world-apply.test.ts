@@ -10,6 +10,10 @@
  * The apply replaces the realm's slots as a regeneration does: the one nobody held goes, held ones stay, and each new
  * nation has its own name and slug and its border.
  */
+jest.mock("~/server/modules/maps/realm-climate", () => ({
+  planRealmClimate: jest.fn(),
+  applyRealmClimate: jest.fn(),
+}));
 jest.mock("~/env", () => ({
   env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
 }));

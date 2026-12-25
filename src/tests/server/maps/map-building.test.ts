@@ -294,6 +294,8 @@ describe("Batch 3 server world-building operations", () => {
     expect(coast.clippedRegions).toBe(1);
     expect(coast.terrainUpdating).toBe(true);
     expect(jobs).toHaveLength(1);
+    // The relief, then the climate that is worked out from the same heights
+    expect(jobs[0]!.options).toEqual({ steps: ["relief", "climate"], dryRun: false });
 
     const status = await getTerrainUpdateStatus(db, "r_1");
     expect(status.updating).toBe(true);

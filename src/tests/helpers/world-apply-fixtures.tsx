@@ -81,7 +81,10 @@ export const dryRun = (over: object = {}) => ({
   },
 });
 type Relief = { status: string; version: string | null; tiles: number; error: string | null };
-export const applied = (relief: Partial<Relief> = {}) => ({
+export const applied = (
+  relief: Partial<Relief> = {},
+  climate = { status: "built", error: null as string | null }
+) => ({
   status: "succeeded",
   progress: 100,
   stage: null,
@@ -95,6 +98,7 @@ export const applied = (relief: Partial<Relief> = {}) => ({
     mapImportId: "i_1",
     rollbackAvailable: true,
     relief: { status: "built", version: "abc12345", tiles: 12, error: null, ...relief },
+    climate,
   },
 });
 

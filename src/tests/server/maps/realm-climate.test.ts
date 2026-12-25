@@ -118,18 +118,21 @@ const dem: RealmRasterLayer = {
   maxZoom: 5,
 };
 
+/** One tile of the model at `<version>/<...folders>/<y>.webp`, every pixel at `metres`. */
+async function storeTile(folders: string[], y: number, metres: number): Promise<void> {
+  const rgb = new Uint8Array(RASTER_TILE_SIZE * RASTER_TILE_SIZE * 3);
+  for (let i = 0; i < rgb.length; i += 3) encodeTerrarium(metres, rgb, i);
+  const tileDir = path.join(dir, REALM, "dem", VERSION, ...folders);
+  mkdirSync(tileDir, { recursive: true });
+  await sharp(rgb, { raw: { width: RASTER_TILE_SIZE, height: RASTER_TILE_SIZE, channels: 3 } })
+    .webp({ lossless: true })
+    .toFile(path.join(tileDir, `${y}.webp`));
+}
+
 /** The eight flat z2 tiles, each holding its own height. */
 async function storeDem(metres: (x: number, y: number) => number): Promise<void> {
   for (const y of [1, 2]) {
-    for (let x = 0; x < 4; x++) {
-      const rgb = new Uint8Array(RASTER_TILE_SIZE * RASTER_TILE_SIZE * 3);
-      for (let i = 0; i < rgb.length; i += 3) encodeTerrarium(metres(x, y), rgb, i);
-      const tileDir = path.join(dir, REALM, "dem", VERSION, "flat", "2", String(x));
-      mkdirSync(tileDir, { recursive: true });
-      await sharp(rgb, { raw: { width: RASTER_TILE_SIZE, height: RASTER_TILE_SIZE, channels: 3 } })
-        .webp({ lossless: true })
-        .toFile(path.join(tileDir, `${y}.webp`));
-    }
+    for (let x = 0; x < 4; x++) await storeTile(["flat", "2", String(x)], y, metres(x, y));
   }
 }
 
@@ -141,6 +144,20 @@ describe("the elevation model as a grid", () => {
     expect(grid.metres[0]).toBe(1000);
     expect(grid.metres[1023]).toBe(1003);
     expect(grid.metres[256 * 1024 + 300]).toBe(2001);
+  });
+
+  it("composes the flat tiles of a model built without them, from its Mercator tiles", async () => {
+    // A model from before dem-2: Mercator tiles only, all sixteen of zoom 2
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) await storeTile(["2", String(x)], y, y * 1000 + x);
+    }
+    const grid = (await readDemGrid(REALM, dem))!;
+    expect([grid.width, grid.height]).toEqual([1024, 512]);
+    // The top row is past the Mercator edge, so it repeats the first row of tiles
+    expect(grid.metres[0]).toBe(0);
+    expect(grid.metres[255 * 1024]).toBe(1000);
+    expect(grid.metres[256 * 1024 + 300]).toBe(2001);
+    expect(grid.metres[511 * 1024 + 1023]).toBe(3003);
   });
 
   it("is null when a tile is missing or damaged", async () => {
@@ -223,6 +240,45 @@ describe("a realm's climate run", () => {
     await expect(planRealmClimate(realmDb({ rasterLayers: [dem] }), REALM)).rejects.toThrow(
       "elevation"
     );
+  });
+});
+
+describe("what the run reads", () => {
+  /** Temperature in January at a point, as stored (tenths of a degree). */
+  const warmthAt = (grid: Int16Array, lng: number, lat: number) => {
+    const x = Math.floor((lng + 180) * 2);
+    const y = Math.floor((90 - lat) * 2);
+    return grid[(y * CLIMATE_GRID.width + x) * CLIMATE_GRID.values]!;
+  };
+  const heightAt = (grid: Int16Array, lng: number, lat: number) => {
+    const x = Math.floor((lng + 180) * 2);
+    const y = Math.floor((90 - lat) * 2);
+    return grid[(y * CLIMATE_GRID.width + x + 1) * CLIMATE_GRID.values - 1];
+  };
+
+  it("carries the elevation model's heights into the stored grid", async () => {
+    await storeDem(() => 3000);
+    const flat = (await planRealmClimate(realmDb(), REALM))!;
+    const high = (await planRealmClimate(realmDb({ rasterLayers: [dem] }), REALM))!;
+    expect(heightAt(flat.grid, 20, 10)).toBe(0);
+    expect(heightAt(high.grid, 20, 10)).toBe(3000);
+    expect(warmthAt(high.grid, 20, 10)).toBeLessThan(warmthAt(flat.grid, 20, 10));
+    expect(high.version).not.toBe(flat.version);
+  });
+
+  it("finds the land of a realm that has only altitude bands", async () => {
+    const db = realmDb();
+    db.mapLayer.rows.splice(0, db.mapLayer.rows.length, {
+      realmId: REALM,
+      layerType: "altitudes",
+      featureId: "band",
+      geometry: box(0, 0, 30, 30),
+      properties: { zone: "zone_1" },
+      isActive: true,
+    });
+    const plan = await planRealmClimate(db, REALM);
+    expect(plan).not.toBeNull();
+    expect(plan!.changed).toBe(true);
   });
 });
 

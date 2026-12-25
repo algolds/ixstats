@@ -29,6 +29,7 @@ export const MAP_PIPELINE_STEPS = [
   "physical",
   "rasters",
   "relief",
+  "climate",
   "labels",
   "flags",
   "defaultView",
@@ -41,6 +42,7 @@ export const MAP_PIPELINE_STEP_LABELS: Record<MapPipelineStep, string> = {
   physical: "Physical layers",
   rasters: "Raster layers",
   relief: "Relief",
+  climate: "Climate",
   labels: "Map labels",
   flags: "Local flags",
   defaultView: "Default view",
@@ -141,10 +143,11 @@ export type RealmMapPipeline = z.infer<typeof realmMapPipelineSchema>;
 
 /**
  * Whether a run of these steps reads the realm's stored pipeline config. `relief` shades the realm's stored altitude
- * bands and reads nothing from it, so a relief-only run works for a realm with no pipeline (Ixnay, a generated world).
+ * bands and `climate` works from its heights and layers: neither reads anything from the config, so a run of just
+ * those works for a realm with no pipeline (Ixnay, a generated world).
  */
 export const needsStoredPipeline = (steps: readonly MapPipelineStep[]): boolean =>
-  steps.some((step) => step !== "relief");
+  steps.some((step) => step !== "relief" && step !== "climate");
 
 /** The art keys one step reads (none for steps that read no art). */
 export function stepArt(pipeline: RealmMapPipeline, step: MapPipelineStep): string[] {

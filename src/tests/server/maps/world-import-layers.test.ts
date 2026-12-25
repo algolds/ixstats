@@ -9,6 +9,10 @@
  *
  * Folds: src/tests/server/api/routers/geo/world-import-router.test.ts
  */
+jest.mock("~/server/modules/maps/realm-climate", () => ({
+  planRealmClimate: jest.fn(),
+  applyRealmClimate: jest.fn(),
+}));
 jest.mock("~/env", () => ({
   env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
 }));
@@ -245,6 +249,56 @@ describe("a layer choice", () => {
     expect(rowsOf(db, keep)).toBe(beforeRows);
     expect(JSON.stringify(db.country.rows)).toBe(beforeCountries);
     expect(runRelief).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a layer choice and the climate", () => {
+  const choice = async (layers: ("climate" | "lakes")[]) => {
+    const db = drawnRealm();
+    db.mapLayer.rows.push(mapRow("lakes", "own"));
+    const runRelief = relief();
+    const runClimate = jest.fn(async () => true);
+    const bundle = await stored({
+      source: "realm-map",
+      layers: {
+        lakes: [
+          {
+            type: "Feature",
+            id: 1,
+            properties: {},
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [1, 1],
+                  [2, 1],
+                  [2, 2],
+                  [1, 1],
+                ],
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const result = await applyWorld(db, jobFor(bundle, chooseApply(layers)), undefined, {
+      runRelief,
+      runClimate,
+    });
+    return { result, runRelief, runClimate };
+  };
+
+  it("works the climate out when only the climate layer was chosen, leaving the relief", async () => {
+    const { result, runRelief, runClimate } = await choice(["climate"]);
+    expect(result.climate).toEqual({ status: "built", error: null });
+    expect(runClimate).toHaveBeenCalledTimes(1);
+    expect(runRelief).not.toHaveBeenCalled();
+  });
+
+  it("skips it when neither the climate nor the elevation was chosen", async () => {
+    const { result, runClimate } = await choice(["lakes"]);
+    expect(result.climate).toEqual({ status: "skipped", error: null });
+    expect(runClimate).not.toHaveBeenCalled();
   });
 });
 

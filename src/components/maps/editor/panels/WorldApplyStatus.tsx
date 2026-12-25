@@ -112,6 +112,11 @@ export function WorldApplyDone({ applied, realmSlug, onClose }: WorldApplyDonePr
             open for claims.
           </p>
         )}
+        {applied.climate?.status === "failed" && (
+          <p className="mt-1">
+            The climate could not be worked out. An admin can run the Climate step again.
+          </p>
+        )}
       </Signal>
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" onClick={onClose}>

@@ -10,6 +10,10 @@
  * Folds: src/tests/server/maps/world-import-rollback-race.test.ts, src/tests/server/maps/world-relief-state.test.ts,
  * src/tests/server/maps/atlas-jobs.test.ts
  */
+jest.mock("~/server/modules/maps/realm-climate", () => ({
+  planRealmClimate: jest.fn(),
+  applyRealmClimate: jest.fn(),
+}));
 jest.mock("~/env", () => ({
   env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
 }));
@@ -40,10 +44,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { broadcastMapUpdate } from "~/lib/maps/map-update-bus";
 import { parseRealmMapSettings, withRealmMapSettings } from "~/lib/maps/realm-map-settings";
+import { packSnapshot, unpackSnapshot } from "~/lib/maps/realm-map-snapshot";
 import { withRasterLayer } from "~/lib/maps/raster-tiles";
+import { CLIMATE_GRID } from "~/lib/worldgen/climate-grid";
 import { retryAtlasJob } from "~/server/modules/maps/atlas-jobs";
 import { rollbackMapImport } from "~/server/modules/maps/map-import.history";
 import { mapImportLockName } from "~/server/modules/maps/map-import.realm";
+import { saveClimateFile } from "~/server/modules/maps/realm-climate-store";
 import { saveImportResult, saveMapUpload } from "~/server/modules/maps/map-import.storage";
 import { startMapPipelineRun } from "~/server/modules/maps/realm-map-pipeline.config";
 import { applyWorld, rebuildRealmRelief } from "~/server/modules/maps/world-import";
@@ -60,6 +67,7 @@ import {
   seedRealm,
   stateOf,
   stored,
+  type BundleOptions,
 } from "./world-import-fixtures";
 
 const held = new Set<string>();
@@ -373,6 +381,95 @@ describe("rolling a world back", () => {
     // It was open before, and a pending claim on it must still be decidable
     expect(country(db, made[2]!.id)).toMatchObject({ claimable: true });
     expect(made.slice(0, 2).every((c) => country(db, c.id) === undefined)).toBe(true);
+  });
+});
+
+describe("the climate when a world is rolled back or its relief rebuilt", () => {
+  const climateOf = (version: string) => ({
+    version,
+    temperatureOffset: -3,
+    precipitationScale: 1,
+  });
+  const PREVIOUS = climateOf("1".repeat(16));
+  const NEXT = climateOf("2".repeat(16));
+  const SIZE = CLIMATE_GRID.width * CLIMATE_GRID.height * CLIMATE_GRID.values;
+
+  /** A climate runner that records a new version in the realm's settings, as the real one does. */
+  const recording = (db: Db) => async () => {
+    const realm = db.realm.rows[0];
+    realm.settings = withRealmMapSettings(realm.settings, { climate: NEXT });
+    return true;
+  };
+
+  async function applied(settings: object, options: object = {}, bundle: BundleOptions = {}) {
+    const db = seedRealm({ settings });
+    const result = await applyWorld(db, jobFor(await stored(bundle), options), undefined, {
+      runRelief: relief(),
+      runClimate: recording(db),
+    });
+    expect(parseRealmMapSettings(db.realm.rows[0].settings).climate).toEqual(NEXT);
+    return { db, id: result.mapImportId! };
+  }
+  const climateAfter = (db: Db) => parseRealmMapSettings(db.realm.rows[0].settings).climate;
+
+  it("puts the previous climate back when its file is still there", async () => {
+    await saveClimateFile("r1", PREVIOUS.version, new Int16Array(SIZE));
+    const { db, id } = await applied({ map: { climate: PREVIOUS, radiusKm: 3185.5 } });
+    await rollbackMapImport(db, admin, id);
+    expect(climateAfter(db)).toEqual(PREVIOUS);
+    expect(parseRealmMapSettings(db.realm.rows[0].settings).radiusKm).toBe(3185.5);
+  });
+
+  it("removes the setting when the previous file is gone, or there was no climate", async () => {
+    for (const settings of [{ map: { climate: climateOf("3".repeat(16)) } }, {}]) {
+      const { db, id } = await applied(settings);
+      await rollbackMapImport(db, admin, id);
+      expect(climateAfter(db)).toBeUndefined();
+    }
+  });
+
+  it("removes it for a snapshot saved before climates were recorded", async () => {
+    await saveClimateFile("r1", PREVIOUS.version, new Int16Array(SIZE));
+    const { db, id } = await applied({ map: { climate: PREVIOUS } });
+    const record = db.mapImport.rows.find((row: { id: string }) => row.id === id);
+    const snapshot = unpackSnapshot(record.snapshot);
+    delete snapshot.realm!.climate;
+    record.snapshot = packSnapshot(snapshot).bytes;
+    await rollbackMapImport(db, admin, id);
+    expect(climateAfter(db)).toBeUndefined();
+  });
+
+  it("puts it back after a climate-only choice, leaving the relief entry alone", async () => {
+    await saveClimateFile("r1", PREVIOUS.version, new Int16Array(SIZE));
+    const entry = {
+      id: "relief",
+      label: "Relief",
+      kind: "overlay" as const,
+      version: "d".repeat(8),
+      maxZoom: 5,
+      order: 10,
+    };
+    const { db, id } = await applied(
+      { map: { climate: PREVIOUS, rasterLayers: [entry] } },
+      { requestedBy: "admin_1", options: { layers: ["climate"] } },
+      { source: "realm-map" }
+    );
+    await rollbackMapImport(db, admin, id);
+    expect(climateAfter(db)).toEqual(PREVIOUS);
+    // Its tiles are not on disk, so a restore that looked at it would have removed it
+    expect(parseRealmMapSettings(db.realm.rows[0].settings).rasterLayers).toEqual([entry]);
+  });
+
+  it("is worked out again with the relief, and a failure does not fail the rebuild", async () => {
+    const db = seedRealm({ settings: { map: { climate: PREVIOUS } } });
+    const runClimate = jest.fn().mockRejectedValue(new Error("no land mask"));
+    await quietly(async () => {
+      await expect(
+        rebuildRealmRelief(db, "r1", { runRelief: relief(), runClimate })
+      ).resolves.toMatchObject({ version: "abc12345" });
+    });
+    expect(runClimate).toHaveBeenCalledWith(expect.anything(), "r1");
+    expect(climateAfter(db)).toEqual(PREVIOUS);
   });
 });
 
