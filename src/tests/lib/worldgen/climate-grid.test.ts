@@ -7,6 +7,7 @@
 import { buildClimateGrid, CLIMATE_GRID, type DrawnZones } from "~/lib/worldgen/climate-grid";
 import { classifyMonths, TREWARTHA_CODES, type ZoneRule } from "~/lib/worldgen/climate-rules";
 import type { HeightGrid } from "~/lib/worldgen/relief";
+import type { ClimateSettings } from "~/lib/worldgen/v2/climate-months";
 
 // A build takes some seconds under Jest, past its default limit
 jest.setTimeout(60_000);
@@ -40,8 +41,8 @@ const heights: HeightGrid = (() => {
 })();
 
 const NO_ZONES: DrawnZones = { grid: new Uint8Array(width * height), rules: [] };
-const build = (zones = NO_ZONES, from: HeightGrid | null = heights) =>
-  buildClimateGrid({ heights: from, land, zones });
+const build = (zones = NO_ZONES, from: HeightGrid | null = heights, stored?: ClimateSettings) =>
+  buildClimateGrid({ heights: from, land, zones, stored });
 
 const lngOf = (x: number) => -180 + (x + 0.5) * 0.5;
 const latOf = (y: number) => 90 - (y + 0.5) * 0.5;
@@ -124,22 +125,47 @@ describe("a realm's climate grid", () => {
     );
   });
 
-  it("picks the warmth the drawn zones were drawn with", () => {
+  /** Zones as they would be drawn from a world 3 °C warmer, with the rain warmer air holds. */
+  function warmerZones(codes: readonly string[] = TREWARTHA_CODES): DrawnZones {
     const rules: ZoneRule[] = TREWARTHA_CODES.map((code) => ({ system: "trewartha", code }));
     const zones = new Uint8Array(width * height);
     eachPixel((pixel, lng, lat) => {
       if (!land(lng, lat)) return;
       const { temps, rains } = readPixel(plain.grid, pixel);
-      // Three degrees warmer, with the rain warmer air holds
       const code = classifyMonths(
         "trewartha",
         temps.map((t) => t + 3),
         rains.map((r) => r * Math.exp(0.017 * 3)),
         lat < 0
       );
-      zones[pixel] = 1 + rules.findIndex((rule) => rule.code === code);
+      if (codes.includes(code)) zones[pixel] = 1 + rules.findIndex((rule) => rule.code === code);
     });
-    expect(build({ grid: zones, rules }).settings.temperatureOffset).toBe(3);
+    return { grid: zones, rules };
+  }
+
+  it("picks the warmth the drawn zones were drawn with, also over a stored one that fits clearly worse", () => {
+    const zones = warmerZones();
+    expect(build(zones).settings.temperatureOffset).toBe(3);
+    const stored = { temperatureOffset: 0, precipitationScale: 1 };
+    expect(build(zones, heights, stored).settings.temperatureOffset).toBe(3);
+  });
+
+  it("keeps stored settings that fit about as well as the best, and searches as before without them", () => {
+    // Zones that temperature decides: the rainfall hardly moves the score
+    const zones = warmerZones(["Dc", "E"]);
+    const stored = { temperatureOffset: 3, precipitationScale: 1.25 };
+    expect(build(zones).settings).toEqual({ temperatureOffset: 3, precipitationScale: 1 });
+    expect(build(zones, heights, stored).settings).toEqual(stored);
+  });
+
+  it("keeps stored settings where nothing is drawn, but none the search does not try", () => {
+    const stored = { temperatureOffset: -3, precipitationScale: 1.25 };
+    expect(build(NO_ZONES, heights, stored).settings).toEqual(stored);
+    const outside = { temperatureOffset: -9, precipitationScale: 2 };
+    expect(build(NO_ZONES, heights, outside).settings).toEqual({
+      temperatureOffset: 0,
+      precipitationScale: 1,
+    });
   });
 
   it("builds a continent with no heights as flat", () => {

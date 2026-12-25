@@ -275,6 +275,15 @@ describe("a realm's climate run", () => {
     expect((await planRealmClimate(db, REALM))!.changed).toBe(true);
   });
 
+  it("keeps the realm's recorded warmth and rainfall where the search finds nothing clearly better", async () => {
+    const recorded = { version: VERSION, temperatureOffset: -3, precipitationScale: 1.25 };
+    const db = realmDb({ climate: recorded });
+    // No zones drawn, so every pair fits alike
+    db.mapLayer.rows.splice(1);
+    const { settings } = (await planRealmClimate(db, REALM))!;
+    expect(settings).toEqual({ temperatureOffset: -3, precipitationScale: 1.25 });
+  });
+
   it("keeps only the current and previous versions", async () => {
     const db = realmDb();
     const grid = new Int16Array(LENGTH);

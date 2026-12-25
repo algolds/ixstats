@@ -148,8 +148,9 @@ at once with no rebuild, and a point beside a border follows the zone it is real
 - **The server works it out from the realm's heights, for generated worlds too [call].** The world bundle does not
   change, and no climate numbers are accepted from a browser.
 - Warmth and rainfall are found the same way for every realm: the build tries a few values of each and keeps the pair with
-  the least total stretch **[call]**. Saved generation settings are not used, because a realm's climate layer may have been
-  replaced since. In the trial, 3 °C cooler scored best on both realms of the four settings tried.
+  the least total stretch **[call]**. A realm that already has a pair keeps it unless another lowers the mean stretch by
+  more than 0.01, because the scores lie close and a small land edit could otherwise move every temperature. The
+  generator's saved settings are not used, because a realm's climate layer may have been replaced since. In the trial, 3 °C cooler scored best on both realms of the four settings tried.
 - A realm with land but no heights is treated as flat at sea level.
 
 **When it runs:** a new pipeline step, `climate`, directly after `relief`. It is queued with `relief` after a terrain

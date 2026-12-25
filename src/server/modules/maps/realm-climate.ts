@@ -106,6 +106,7 @@ export async function planRealmClimate(
     heights: await realmHeights(realmId, recorded),
     land: (lng, lat) => sampleLandMask(mask, lng, lat).land,
     zones: await realmDrawnZones(db, realmId),
+    stored: recorded.climate,
   });
   const version = createHash("sha256")
     .update(CLIMATE_REVISION)

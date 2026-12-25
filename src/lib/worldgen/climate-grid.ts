@@ -1,7 +1,8 @@
 /**
  * A realm's climate on a 0.5° grid: twelve months of temperature and rain for every land pixel, worked out from the
  * realm's heights by the generator's climate model. The months are the model's own; they are bent to the drawn zone
- * when they are read (climate-fit.ts). Here the drawn zones only choose the realm's warmth and rainfall. Pure.
+ * when they are read (climate-fit.ts). Here the drawn zones only choose the realm's warmth and rainfall, and the
+ * realm's stored pair stays unless another is clearly better. Pure.
  */
 
 import type { ZoneRule } from "./climate-rules";
@@ -67,6 +68,14 @@ const WARMTH = [0, -3, 3, -6, 6];
 const RAINFALL = [1, 0.8, 1.25, 1.6];
 /** The warmth and rainfall search reads every this many land cells. */
 const SAMPLE_STEP = 8;
+/**
+ * How much less mean stretch another pair needs before it replaces the stored one. The scores lie close round the best
+ * (measured 2026-12-24: the next pairs are 0.003 to 0.004 behind on Ixnay, 0.008 on Eurth), and which land cells a run
+ * samples moves those gaps by up to 0.005, so a small land edit could move every temperature by 3 °C. 0.01 is twice
+ * that, and still under what a step of warmth costs on a realm that does lean one way (0.013 on Eurth, 0.05 from 0 to
+ * -3 °C on Ixnay).
+ */
+const KEEP_MARGIN = 0.01;
 /** Points tried across a pixel, each way, for land: closer together than the run's land mask. */
 const LAND_SAMPLES = 6;
 
@@ -189,11 +198,15 @@ function cellsOfPixels(graph: WorldGraph, pixels: readonly Pixel[]): (cell: numb
   return (i) => nearestLandCell(graph, nearest[i]!, points[i]!);
 }
 
-/** The warmth and rainfall that bend the model least on a sample of the drawn land. */
+/**
+ * The warmth and rainfall that bend the model least on a sample of the drawn land; the stored ones instead when the
+ * search tries them and the best beats them by no more than `KEEP_MARGIN` a cell.
+ */
 function chooseSettings(
   graph: WorldGraph,
   inputs: ClimateInputs,
-  zones: DrawnZones
+  zones: DrawnZones,
+  stored?: ClimateSettings
 ): ClimateSettings {
   const { width } = CLIMATE_GRID;
   const sample = Array.from({ length: graph.cells.n }, (_, cell) => cell)
@@ -206,7 +219,7 @@ function chooseSettings(
       return rule ? [{ cell, rule, southern: lat < 0 }] : [];
     });
   let best: ClimateSettings = { temperatureOffset: 0, precipitationScale: 1 };
-  if (sample.length === 0) return best;
+  let held: { settings: ClimateSettings; stretch: number } | null = null;
   const temps = new Float64Array(12);
   const rains = new Float64Array(12);
   let least = Infinity;
@@ -218,23 +231,31 @@ function chooseSettings(
         monthsAt(graph, inputs, settings, cell, temps, rains);
         stretch += stretchOf(fitMonths(rule, temps, rains, southern));
       }
+      if (
+        temperatureOffset === stored?.temperatureOffset &&
+        precipitationScale === stored.precipitationScale
+      ) {
+        held = { settings, stretch };
+      }
       if (stretch >= least) continue;
       least = stretch;
       best = settings;
     }
   }
-  return best;
+  return held && held.stretch <= least + KEEP_MARGIN * sample.length ? held.settings : best;
 }
 
-/** `heights` null: the land is flat at sea level. */
+/** `heights` null: the land is flat at sea level. `stored`: the realm's warmth and rainfall from its last run. */
 export function buildClimateGrid({
   heights,
   land,
   zones,
+  stored,
 }: {
   heights: HeightGrid | null;
   land: LandAt;
   zones: DrawnZones;
+  stored?: ClimateSettings;
 }): { grid: ClimateGrid; settings: ClimateSettings } {
   const { width, height, values } = CLIMATE_GRID;
   const grid = new Int16Array(width * height * values);
@@ -245,7 +266,7 @@ export function buildClimateGrid({
   const cellOf = cellsOfPixels(graph, pixels);
   computeCoastalDistance(graph);
   const inputs = traceClimate(graph);
-  const settings = chooseSettings(graph, inputs, zones);
+  const settings = chooseSettings(graph, inputs, zones, stored);
 
   const temps = new Float64Array(12);
   const rains = new Float64Array(12);
