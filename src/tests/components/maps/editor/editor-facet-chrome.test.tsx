@@ -59,7 +59,11 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     const { unmount } = render(
       <div data-app="maps">
         <EditorShell
-          topBar={<EditorTopBar title="Ostrava" onDone={jest.fn()} history={history} status="saved" />}
+          phonePanel={null}
+          onPhonePanelChange={jest.fn()}
+          topBar={
+            <EditorTopBar title="Ostrava" onDone={jest.fn()} history={history} status="saved" />
+          }
           rail={
             <ToolRail
               active="place"
@@ -72,7 +76,11 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
           }
           outline={<div>Outline body</div>}
           inspector={<div>Inspector body</div>}
-          dock={<FloatingDock><span>Brush size</span></FloatingDock>}
+          dock={
+            <FloatingDock>
+              <span>Brush size</span>
+            </FloatingDock>
+          }
         />
         <EditorZoomControls map={fakeMap} />
       </div>
@@ -87,6 +95,10 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     expect(screen.getByText("Saved")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
+
+    // Over the panels after it, whose glass would cover the search results that open from the bar
+    const topBar = screen.getByRole("heading", { name: "Ostrava" }).closest("[data-layer=chrome]");
+    expect(topBar).toHaveClass("relative", "z-chrome");
 
     // The rail renders on desktop and in the phone bar, so query the desktop toolbar.
     const tools = within(screen.getByRole("toolbar", { name: "Tools" }));
@@ -120,7 +132,15 @@ describe("Map Editor & World Studio subtle Facet chrome", () => {
     localStorage.setItem("ixworld-editor-panel-size-width", "9999");
     expect(() =>
       render(
-        <EditorShell topBar={null} rail={null} outline={null} inspector={null} dock={null} />
+        <EditorShell
+          phonePanel={null}
+          onPhonePanelChange={jest.fn()}
+          topBar={null}
+          rail={null}
+          outline={null}
+          inspector={null}
+          dock={null}
+        />
       )
     ).not.toThrow();
   });
