@@ -24,6 +24,7 @@ import {
 } from "~/lib/worldgen/climate-grid";
 import type { ZoneRule } from "~/lib/worldgen/climate-rules";
 import {
+  markPolygons,
   rasterizeLandMask,
   rasterizeValues,
   sampleLandMask,
@@ -47,7 +48,7 @@ import { readDemGrid } from "./realm-dem";
 /** Bump when the model or the file's layout changes, so every realm gets a new version. */
 const CLIMATE_REVISION = "climate-1";
 
-/** 0.09° a pixel, so that drawn islands of about 10 km are on the mask. */
+/** 0.09° a pixel, so that the mask follows the outline of an island about 10 km across. */
 const LAND_MASK_WIDTH = 4096;
 
 type ClimateDb = Pick<PrismaClient, "realm" | "mapLayer" | "$queryRaw">;
@@ -68,16 +69,12 @@ async function realmLand(db: ClimateDb, realmId: string): Promise<LandMask | nul
     throw new Error(loaded.reason);
   }
   const { background, political, altitudes } = loaded.layers;
+  const drawn = [background, political, altitudes].flatMap((layer) => layer?.features ?? []);
   const mask = rasterizeLandMask(
-    {
-      background: {
-        type: "FeatureCollection",
-        features: [...(background?.features ?? []), ...(altitudes?.features ?? [])],
-      },
-      political,
-    },
+    { background: { type: "FeatureCollection", features: drawn } },
     LAND_MASK_WIDTH
   );
+  markPolygons(mask, { type: "FeatureCollection", features: drawn });
   return mask.land.includes(1) ? mask : null;
 }
 

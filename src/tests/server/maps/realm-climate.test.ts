@@ -200,6 +200,38 @@ const layerWrites = (db: any) =>
   );
 
 describe("a realm's climate run", () => {
+  it("gives a year to drawn shapes smaller than a mask pixel, in every layer and at 180°", async () => {
+    const db = realmDb();
+    // Each 0.01° across and clear of every centre of the 4096 mask
+    const speck = (lng: number, lat: number) => box(lng, lat, lng + 0.01, lat + 0.01);
+    const parts = [speck(120.2, 10.2), speck(-120.2, -10.2)].map((part) => part.coordinates);
+    const drawn = (layerType: string, featureId: string, geometry: object) => ({
+      realmId: REALM,
+      layerType,
+      featureId,
+      geometry,
+      properties: {},
+      isActive: true,
+    });
+    db.mapLayer.rows.push(
+      drawn("altitudes", "speck", speck(100.2, 10.2)),
+      drawn("political", "pair", { type: "MultiPolygon", coordinates: parts }),
+      drawn("background", "seam", speck(179.99, 10.2)),
+      drawn("political", "empty", { type: "Polygon", coordinates: [[]] })
+    );
+    const { grid } = (await planRealmClimate(db, REALM))!;
+    const height = (lng: number, lat: number) => {
+      const at = Math.floor((90 - lat) * 2) * CLIMATE_GRID.width + Math.floor((lng + 180) * 2);
+      return grid[at * CLIMATE_GRID.values + 24];
+    };
+    expect([
+      height(100.2, 10.2),
+      height(120.2, 10.2),
+      height(-120.2, -10.2),
+      height(179.99, 10.2),
+    ]).toEqual([0, 0, 0, 0]);
+  });
+
   it("gives a year to drawn land smaller than a pixel of the 1024 land mask", async () => {
     const db = realmDb();
     db.mapLayer.rows.push({

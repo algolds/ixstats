@@ -38,12 +38,35 @@ export function sampleLandMask(
   lng: number,
   lat: number
 ): { land: boolean; zone?: number } {
-  const wrapped = lng < -180 || lng > 180 ? ((((lng + 180) % 360) + 360) % 360) - 180 : lng;
-  const x = clampIndex(Math.floor(((wrapped + 180) / 360) * mask.width), mask.width);
-  const y = clampIndex(Math.floor(((90 - lat) / 180) * mask.height), mask.height);
-  const at = y * mask.width + x;
+  const at = pixelAt(mask, lng, lat);
   const land = mask.land[at] === 1;
   return mask.zone ? { land, zone: mask.zone[at]! } : { land };
+}
+
+function pixelAt({ width, height }: LandMask, lng: number, lat: number): number {
+  const wrapped = lng < -180 || lng > 180 ? ((((lng + 180) % 360) + 360) % 360) - 180 : lng;
+  const x = clampIndex(Math.floor(((wrapped + 180) / 360) * width), width);
+  const y = clampIndex(Math.floor(((90 - lat) / 180) * height), height);
+  return y * width + x;
+}
+
+/**
+ * Marks as land the pixel under one point of each polygon's outer ring: a shape that covers no pixel centre would
+ * otherwise be missing from the mask, however it is sampled.
+ */
+export function markPolygons(mask: LandMask, { features }: LayerFeatures): void {
+  for (const { geometry } of features) {
+    const polygons =
+      geometry?.type === "Polygon"
+        ? [geometry.coordinates]
+        : geometry?.type === "MultiPolygon"
+          ? geometry.coordinates
+          : [];
+    for (const [outer] of polygons) {
+      const point = outer?.find(isPosition);
+      if (point) mask.land[pixelAt(mask, point[0]!, point[1]!)] = 1;
+    }
+  }
 }
 
 /**
