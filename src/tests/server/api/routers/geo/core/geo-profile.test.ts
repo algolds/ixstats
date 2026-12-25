@@ -33,6 +33,8 @@ import { countryProcedures } from "~/server/api/routers/geo/core/country";
 import { overlayProcedures } from "~/server/api/routers/geo/core/overlays";
 import { adminOpsProcedures } from "~/server/api/routers/geo/core/admin-ops";
 import { borderHistoryProcedures } from "~/server/api/routers/geo/core/border-history";
+import { buildClimateZones, countryZoneFills } from "~/server/api/routers/geo/core/profile-zones";
+import { TREWARTHA_BIOMES } from "~/lib/worldgen/v2/config";
 import { runGeoProfileRecalculation } from "~/server/api/routers/geo/core/profile-job";
 import { refreshGeographicResources } from "~/lib/maps/geographic-resources";
 import { loadLayerWithFallback } from "~/server/modules/maps/layer-loader";
@@ -56,6 +58,58 @@ beforeEach(() => {
   climate.mockResolvedValue(null);
 });
 afterEach(() => jest.restoreAllMocks());
+
+describe("the climate zones of a generated world", () => {
+  /** A climate row as src/lib/worldgen/v2/export.ts writes it: the preset's code and colour. */
+  const rows = TREWARTHA_BIOMES.map(({ id, code, name, color }) => ({
+    featureId: `biome_${id}`,
+    displayName: name,
+    areaSqKm: 100,
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 0],
+        ],
+      ],
+    },
+    properties: { biomeId: id, code, name, fill: color, _fillColor: color },
+  }));
+  const codes = TREWARTHA_BIOMES.map((biome) => `(${biome.code})`);
+  const country = { id: "c1", realmId: "r_gen" };
+  const namesOf = (fills: Awaited<ReturnType<typeof countryZoneFills>>) =>
+    buildClimateZones(fills, true, null).map((zone) => zone.type.match(/\(\w+\)$/)?.[0]);
+
+  it("names all twelve preset zones from their codes, clipped in PostGIS", async () => {
+    const $queryRawUnsafe = jest.fn().mockImplementation((sql: string) =>
+      Promise.resolve(
+        rows.map(({ properties }) => ({
+          fill: properties.fill,
+          climateId: null,
+          code: sql.includes("props->>'code' AS code") ? properties.code : null,
+          zoneId: null,
+          area: 100,
+        }))
+      )
+    );
+    const fills = await countryZoneFills(
+      { $queryRawUnsafe } as never,
+      country,
+      "climate",
+      [0, 0, 1, 1]
+    );
+    expect(namesOf(fills)).toEqual(codes);
+  });
+
+  it("names them for a country across 180°, read from the rows", async () => {
+    const db = { mapLayer: { findMany: jest.fn().mockResolvedValue(rows) } } as never;
+    const fills = await countryZoneFills(db, country, "climate", [-179, -1, 179, 2]);
+    expect(namesOf(fills)).toEqual(codes);
+  });
+});
 
 describe("getCountryGeoProfile", () => {
   const KOPPEN: ClimateKey = {

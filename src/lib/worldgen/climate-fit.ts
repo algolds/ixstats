@@ -232,7 +232,7 @@ export function misfitReason(
   const needed = own + (total(goal) - own) * rainBlend;
   const warmer = (total(temps) - total(fitted.temps)) / 12;
   const moved = Math.abs(warmer) > 1;
-  // Over 10 °C off is the larger fault, whatever the rain needs
+  // Over 10 °C off, and bent at least as much as the rain: the temperature is the larger fault
   const farOff = temperatureBlend >= rainBlend && Math.abs(warmer) > 10;
   const rainAtFault =
     !farOff &&

@@ -17,6 +17,7 @@ describe(".ixmap-feature-tooltip", () => {
     expect(content).toContain("color: var(--color-popover-foreground);");
     expect(content).toContain("var(--color-border)");
     expect(body(".ixmap-tt-type")).toContain("color: var(--color-muted-foreground);");
+    expect(body(".ixmap-tt-type")).toContain("background: var(--color-muted);");
   });
 
   it("is left out of the popup reset, whose layered !important rules would strip its backing", () => {

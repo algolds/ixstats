@@ -41,8 +41,8 @@ type DisplayDb = Pick<PrismaClient, "realm" | "realmSourceSync" | "mapLayer">;
 /**
  * What the realm's map viewer shows beyond its layers: the planet radius (scale bar, measured areas), the
  * default view, the base image, the credit line (the realm's own, else its source sync's), its raster layers and
- * climate key (without one, the colours its climate zones are drawn in), the vector layer types it has (so the controls offer only those), and whether the viewer may open
- * the world editor on it.
+ * climate key (without one, the colours its climate zones are drawn in), the vector layer types it has (so the
+ * controls offer only those), and whether the viewer may open the world editor on it.
  */
 export async function getRealmMapDisplay(
   db: DisplayDb,
