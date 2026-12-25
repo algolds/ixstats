@@ -85,24 +85,47 @@ Every realm with land can have twelve months of temperature and rain for each pl
 - **Climate check** (the world editor's outline, `geoEditor.climateCheck`, for people with the `map_coastline` power): up to 50 places where the drawn zone had to bend the model far, largest first, with **wetter/drier/warmer/colder than drawn** or **seasons**, and a button that flies there. Nothing is fixed automatically.
 - **Legend.** The climate legend shows the colours the realm's map actually draws, on `/maps` and in the editor while **Climate zones** is on; the editor fades the nation colours so the zones can be read. On the Terrain base map the zones are hidden, as before.
 
-**Deploying it (owner).**
+**Deploying it (owner).** Do the steps in this order; the site works after each one.
 
-1. No SQL. Deploy as usual.
-2. In **Admin, Realms, Map pipeline**, run the **Climate** step for Ixnay, then for Eurth. Until then the temperature and rain rows are missing.
-3. Both factory presets changed: republish **Ixnay** and **Eurth** in World Studio (the database keeps the old values until then). World Studio drafts saved in a browser by the old engine are dropped.
-4. Re-rate the stored transport routes (below), if wanted.
-5. Optional, generated realms only: run the admin geography recalculation so nations' stored profiles (arable land, dominant climate) include every climate zone. The Land page is right without it. It can move issue events and crisis risk that read those profiles. Ixnay and Eurth don't need it.
+1. No SQL. Deploy as usual. Temperature and rain are missing until step 2, and stored routes keep their old ratings until step 4.
+2. Run the **Climate** step for Ixnay, then for Eurth. On `/admin/maps/realms/ixnay`, under **Map pipeline**, leave only **Climate** ticked, press **Dry run**, then **Apply** and confirm. Then the same on `/admin/maps/realms/eurth`.
+3. Both factory presets changed. In World Studio (`/admin/maps/studio`), open the **Presets** tab, pick **Ixnay**, press **Reset to factory** and confirm, then **Publish** and confirm. Then the same for **Eurth**. This replaces any draft and any values tuned by hand. Until then a new world is made by the new climate model with the old warmth and rainfall. World Studio drafts saved in a browser by the old engine are dropped.
+4. Re-rate the stored transport routes: [Re-rating stored routes](#route-difficulty) below, dry run first.
+5. Optional, generated realms only: recalculate nations' stored geo profiles (arable land, dominant climate) so they include every climate zone. The Land page is right without it, and it can move issue events and crisis risk that read those profiles. It is done one nation at a time: in the realm's map editor, select the nation, open **More actions** and choose **Recalculate geo profile** (site admins). The work is queued and done by the `geo-profiles` job, which must be named in `CRON_ENABLED_JOBS`. There is no per-realm call: the call without a nation recalculates every nation, Ixnay and Eurth included.
 
 ### Route difficulty
 
 A land route's difficulty (0 to 1) is what the harder direction climbs along 20 points of the line, read from the elevation model, else the altitude bands (`route-difficulty.ts`). The sea counts as 0 m, so a ferry is flat. A road rates the same both ways, and drawn routes and generated networks are rated alike; sea and air routes keep the generator's fixed values. Where the terrain can't be read, the nation's terrain roughness stands in.
 
-**Re-rating stored routes** (one-off, `scripts/migrations/rerate-transport-routes.ts`; details in [`scripts/README.md`](../../scripts/README.md)):
+**Re-rating stored routes** (once, on the server; `scripts/migrations/rerate-transport-routes.ts`, details in [`scripts/README.md`](../../scripts/README.md)). Run these in a new shell, from the app's folder, and close the shell afterwards.
 
-1. Export `MAP_RASTER_DIR` with the value the web process uses.
-2. Dry run: `bun run db:rerate-transport-routes` (on production add `-- --production`). It prints what each nation's difficulty, cost and upkeep would become.
-3. Apply: `bun run db:rerate-transport-routes -- --apply`. Keep the backup file it names.
-4. To undo: `bun run db:rerate-transport-routes -- --restore <file>`.
+1. Load what the web process loads (`start-production.sh` reads the same two files). This prints nothing. The script does not read `.env.production.local` by itself.
+
+   ```bash
+   set -a; . ./.env.production 2>/dev/null; . ./.env.production.local 2>/dev/null; set +a
+   ```
+
+   This sets `DATABASE_URL`, and `MAP_RASTER_DIR` where those files hold it. If the PM2 app `ixstats-web` sets `MAP_RASTER_DIR` itself, export the same value.
+
+2. Dry run. It writes nothing and prints what each nation's difficulty, cost and upkeep would become.
+
+   ```bash
+   bun run db:rerate-transport-routes -- --production
+   ```
+
+3. Before applying, check the output. `Database:` must end in `/ixstats`. `Server:` is the Postgres system identifier; it must be the production server's (`docker exec ixstats-postgres sh -c 'psql -U "$POSTGRES_USER" -d ixstats -Atc "select system_identifier from pg_control_system()"'`). Each `heights from` line must name the source you expect for that realm.
+
+4. Apply, and keep the backup file it names.
+
+   ```bash
+   bun run db:rerate-transport-routes -- --apply --production
+   ```
+
+5. Only to undo, with that file:
+
+   ```bash
+   bun run db:rerate-transport-routes -- --restore <file> --production
+   ```
 
 ### Constrained terrain synthesis
 

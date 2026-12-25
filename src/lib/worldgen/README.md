@@ -139,7 +139,7 @@ Generated worlds and hand-drawn realms use one model. It is pure and runs in the
 
 **A realm's grid.** Each pixel with any land in it holds twelve temperatures (tenths of a degree), twelve rains (mm) and its height. The months are the model's own, unbent: they are fitted when read, so a zone edit is right at once. The build tries warmth -6 to +6 °C and rainfall ×0.8 to ×1.6 and keeps the pair with the least total stretch, but keeps the realm's stored pair unless another lowers the mean stretch by more than 0.01. Land without heights is flat at sea level. The server side (files, settings, readers) is described in [maps.md](../../../docs/systems/maps.md#realm-climate).
 
-**The climate check** lists cells (1°) with a stretch above 0.8, joined by edge or corner where the zone and the reason match. The reason is judged by the smallest blends: warmer or colder first when the mean is over 10 °C off; else rain (wetter, drier, or only mistimed: seasons), else temperature, else seasons.
+**The climate check** lists cells (1°) with a stretch above 0.8, joined by edge or corner where the zone and the reason match. The reason is judged by the smallest blends: warmer or colder first when the mean is over 10 °C off and the temperature bent at least as much as the rain; else rain (wetter, drier, or only mistimed: seasons), else temperature, else seasons.
 
 ### The Earth score
 

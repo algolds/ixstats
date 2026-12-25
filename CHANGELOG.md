@@ -37,9 +37,9 @@ capability integer. Each release entry below lists which components advanced and
 - **World generator:** a new climate that moves with the seasons. The same seed now makes different zones, rivers and nation starts, and drafts saved in a browser are dropped. Worlds already applied don't change.
 - **Heights:** "What's here" names the highest ground at a spot, and a new city takes its height from the terrain.
 - **Roads and rail:** difficulty follows the ground a route crosses, the same in both directions, for drawn and generated routes. Existing land routes are rated again, which changes their cost and upkeep.
-- **Route generator:** it asks before it replaces a nation's routes, replaces them whole or not at all, and says when there is nothing to build.
-- **Across 180°:** pins no longer give the country, climate or height of a shape they aren't in, and regions are saved whole, and air routes and nation framing come out right.
-- **Editor fixes:** the Climate zones switch works again, search results can be clicked, drawing tools start while the map is loading, and opening a region to reshape it leaves its shape alone.
+- **Route generator:** it asks before it replaces a nation's routes, from the menu and from the route panel, replaces them whole or not at all, says when there is nothing to build, and works for a nation with no capital.
+- **Across 180°:** pins no longer give the country, climate or height of a shape they aren't in, regions are saved whole, and air routes, generated routes, nation framing and draft changes come out right.
+- **Editor fixes:** the Climate zones switch works again, search results can be clicked, drawing tools start while the map is loading, opening a region to reshape it leaves its shape alone, saving it keeps all of its land, and a save that fails can be tried again.
 - **Display fixes:** climate legend colours match the map, a continent filter keeps its colours, the map's hover label is readable in the dark theme, and the editor outline no longer covers the map on a phone.
 
 ### Faster on phones
