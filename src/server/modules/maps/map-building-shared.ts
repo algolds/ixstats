@@ -368,28 +368,29 @@ export async function fetchMapLayersInEnvelope(
 /** The pipeline steps a terrain edit needs run again. */
 const TERRAIN_STEPS: readonly MapPipelineStep[] = ["relief", "climate"];
 
-/** Whether a queued pipeline job will rebuild the terrain: a real run (not a dry one) of every terrain step. */
-function rebuildsTerrain(options: Prisma.JsonValue): boolean {
+/** Whether a queued pipeline job is a real run (not a dry one) of every one of `steps`. */
+function covers(options: Prisma.JsonValue, steps: readonly MapPipelineStep[]): boolean {
   const parsed = mapPipelineOptionsSchema.safeParse(options);
   return (
     parsed.success &&
     !parsed.data.dryRun &&
-    TERRAIN_STEPS.every((step) => parsed.data.steps.includes(step))
+    steps.every((step) => parsed.data.steps.includes(step))
   );
 }
 
-/** Queues a background relief/terrain rebuild job unless a queued one of this realm already covers it. */
+/** Queues a background rebuild of the relief and climate, or of `steps`, unless a queued job of this realm covers it. */
 export async function queueTerrainRebuild(
   db: PrismaClient,
   realmId: string,
-  userId: string
+  userId: string,
+  steps = TERRAIN_STEPS
 ): Promise<{ queued: boolean; jobId: string | null }> {
   // Only dedupe against `queued` jobs: if a job is already `running`, queue a fresh pass so this edit is not missed.
   const waiting = await db.mapImportJob.findMany({
     where: { realmId, kind: MAP_PIPELINE_KIND, status: "queued", dryRun: false },
     select: { id: true, options: true },
   });
-  const covering = waiting.find((job) => rebuildsTerrain(job.options));
+  const covering = waiting.find((job) => covers(job.options, steps));
   if (covering) return { queued: true, jobId: covering.id };
 
   const job = await db.mapImportJob.create({
@@ -397,7 +398,7 @@ export async function queueTerrainRebuild(
       realmId,
       kind: MAP_PIPELINE_KIND,
       dryRun: false,
-      options: { steps: [...TERRAIN_STEPS], dryRun: false } as Prisma.InputJsonValue,
+      options: { steps: [...steps], dryRun: false } as Prisma.InputJsonValue,
       requestedBy: userId,
       stage: "Terrain updating",
     },

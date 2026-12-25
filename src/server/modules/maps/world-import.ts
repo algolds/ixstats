@@ -6,7 +6,7 @@
  * The apply runs in this order (ruling A7), because `writePipelineLayers` opens transactions of its own:
  *
  *   1. guards: the person can edit the realm's map, it is not Ixnay or archived, no claim is pending or approved;
- *   2. the rollback snapshot (the layers, and the realm's generation record and relief layer) is taken, then ONE
+ *   2. the rollback snapshot (the layers, and the realm's generation record and built layers) is taken, then ONE
  *      transaction (world-import.slots.ts) locks the realm's generated countries and then the realm, checks the guards
  *      again, retires the old unowned and unclaimed slots and creates the new ones (unclaimable until the map is
  *      written);
@@ -422,15 +422,19 @@ export async function applyWorld(
     scopes.push({ layerType: "political", keys, wholeLayer: false, countryIds: [] });
   }
   const snapshot = await captureMapSnapshot(db, realm.id, scopes);
-  // The realm's own record, relief and climate, for what this apply changes of them. A layer choice writes no
-  // generation record, and one that leaves the elevation alone never touches the relief: a rollback must not put its
-  // entry back (or remove it, when the version it recorded has been pruned from disk since)
+  // The realm's own record, built layers and climate, for what this apply changes of them. A layer choice writes no
+  // generation record, and one that leaves the elevation alone builds no relief, elevation model or Terrain picture: a
+  // rollback must not put their entries back (or remove them, when the version recorded has been pruned from disk since)
   if (!chosen || chosen.includes("altitudes") || chosen.includes("climate")) {
     snapshot.realm = await captureRealmState(db, realm.id);
     if (chosen) {
       delete snapshot.realm.seed;
       delete snapshot.realm.generationParams;
-      if (!chosen.includes("altitudes")) delete snapshot.realm.relief;
+      if (!chosen.includes("altitudes")) {
+        delete snapshot.realm.relief;
+        delete snapshot.realm.dem;
+        delete snapshot.realm.terrain;
+      }
     }
   }
 

@@ -2,7 +2,7 @@
 /**
  * A world import that goes wrong or is undone: the compensation after a failure puts the previous slots and layers
  * back and never deletes a slot a player claimed; the rollback of an applied world restores the slots, layers and the
- * realm's generation record in one go (never half), takes its locks in a claim's order and keeps a slot claimed as it
+ * realm's generation record, relief, elevation model and Terrain picture in one go (never half), takes its locks in a claim's order and keeps a slot claimed as it
  * runs; whether the relief of the realm's latest world import is missing, and the rebuild that clears it; and Atlas's
  * retry guards (a failed apply retried as a check, one retry at a time, never on Ixnay, under a claim or in an
  * archived realm).
@@ -38,6 +38,10 @@ jest.mock("~/server/modules/maps/realm-map-pipeline.config", () => ({
   startMapPipelineRun: jest.fn(),
   cancelMapPipelineRun: jest.fn(),
 }));
+jest.mock("~/server/modules/maps/map-building-shared", () => ({
+  ...jest.requireActual("~/server/modules/maps/map-building-shared"),
+  queueTerrainRebuild: jest.fn().mockResolvedValue({ queued: true, jobId: "j_queued" }),
+}));
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,6 +52,7 @@ import { packSnapshot, unpackSnapshot } from "~/lib/maps/realm-map-snapshot";
 import { withRasterLayer } from "~/lib/maps/raster-tiles";
 import { CLIMATE_GRID } from "~/lib/worldgen/climate-grid";
 import { retryAtlasJob } from "~/server/modules/maps/atlas-jobs";
+import { queueTerrainRebuild } from "~/server/modules/maps/map-building-shared";
 import { rollbackMapImport } from "~/server/modules/maps/map-import.history";
 import { mapImportLockName } from "~/server/modules/maps/map-import.realm";
 import { saveClimateFile } from "~/server/modules/maps/realm-climate-store";
@@ -449,7 +454,7 @@ describe("the climate when a world is rolled back or its relief rebuilt", () => 
     expect(climateAfter(db)).toBeUndefined();
   });
 
-  it("puts it back after a climate-only choice, leaving the relief entry alone", async () => {
+  it("puts it back after a climate-only choice, leaving the relief and elevation entries alone", async () => {
     await saveClimateFile("r1", PREVIOUS.version, new Int16Array(SIZE));
     const entry = {
       id: "relief",
@@ -459,8 +464,9 @@ describe("the climate when a world is rolled back or its relief rebuilt", () => 
       maxZoom: 5,
       order: 10,
     };
+    const dem = { id: "dem", label: "Elevation", kind: "dem", version: "e".repeat(8), maxZoom: 5 };
     const { db, id } = await applied(
-      { map: { climate: PREVIOUS, rasterLayers: [entry] } },
+      { map: { climate: PREVIOUS, rasterLayers: [entry, dem] } },
       { requestedBy: "admin_1", options: { layers: ["climate"] } },
       { source: "realm-map" }
     );
@@ -469,8 +475,8 @@ describe("the climate when a world is rolled back or its relief rebuilt", () => 
     await rollbackMapImport(db, admin, id);
     expect(climateAfter(db)).toEqual(PREVIOUS);
     expect(db.realm.rows[0].seed).toBe(99);
-    // Its tiles are not on disk, so a restore that looked at it would have removed it
-    expect(parseRealmMapSettings(db.realm.rows[0].settings).rasterLayers).toEqual([entry]);
+    // Their tiles are not on disk, so a restore that looked at them would have removed them
+    expect(parseRealmMapSettings(db.realm.rows[0].settings).rasterLayers).toEqual([entry, dem]);
   });
 
   it("is worked out again with the relief, and a failure does not fail the rebuild", async () => {
@@ -483,6 +489,114 @@ describe("the climate when a world is rolled back or its relief rebuilt", () => 
     });
     expect(runClimate).toHaveBeenCalledWith(expect.anything(), "r1");
     expect(climateAfter(db)).toEqual(PREVIOUS);
+  });
+});
+
+describe("the elevation model and the Terrain picture when a world is rolled back", () => {
+  const demOf = (version: string, approximate?: true) => ({
+    id: "dem",
+    label: "Elevation",
+    kind: "dem" as const,
+    version,
+    maxZoom: 5,
+    ...(approximate && { approximate }),
+  });
+  const terrainOf = (version: string) => ({
+    id: "terrain",
+    label: "Terrain",
+    kind: "base" as const,
+    version,
+    maxZoom: 5,
+  });
+  const climate = { version: "4".repeat(16), temperatureOffset: 0, precipitationScale: 1 };
+  const SIZE = CLIMATE_GRID.width * CLIMATE_GRID.height * CLIMATE_GRID.values;
+  const drawnDem = demOf("11111111", true);
+  const terrain = terrainOf("22222222");
+  const onDisk = (layer: { id: string; version: string }) =>
+    mkdirSync(path.join(rasterDir, "r1", layer.id, layer.version), { recursive: true });
+
+  beforeEach(() => {
+    jest.mocked(queueTerrainRebuild).mockClear();
+    rmSync(path.join(rasterDir, "r1"), { recursive: true, force: true });
+  });
+
+  /** A world over a realm with these layers: its relief step records an elevation model and a picture of its own. */
+  async function applied(rasterLayers: object[], recorded: object = { climate }) {
+    const db = seedRealm({ settings: { map: { ...recorded, rasterLayers } } });
+    const runRelief = jest.fn(async () => {
+      const realm = db.realm.rows[0];
+      const layers = parseRealmMapSettings(realm.settings).rasterLayers ?? [];
+      realm.settings = withRealmMapSettings(realm.settings, {
+        rasterLayers: [demOf("88888888"), terrainOf("99999999")].reduce(withRasterLayer, layers),
+      });
+      return RELIEF_ENTRY;
+    });
+    const { mapImportId } = await applyWorld(db, jobFor(await stored()), undefined, {
+      runRelief,
+      runClimate: async () => true,
+    });
+    return { db, id: mapImportId! };
+  }
+  const layersAfter = (db: Db) => parseRealmMapSettings(db.realm.rows[0].settings).rasterLayers;
+
+  it("puts both back while their tiles are on disk, with nothing to build", async () => {
+    onDisk(drawnDem);
+    onDisk(terrain);
+    await saveClimateFile("r1", climate.version, new Int16Array(SIZE));
+    const { db, id } = await applied([drawnDem, terrain]);
+    expect(layersAfter(db)?.map((layer) => layer.version)).toEqual(["88888888", "99999999"]);
+    await rollbackMapImport(db, admin, id);
+    expect(layersAfter(db)).toEqual([drawnDem, terrain]);
+    expect(queueTerrainRebuild).not.toHaveBeenCalled();
+  });
+
+  it("removes the world's from a realm that had neither", async () => {
+    const { db, id } = await applied([], {});
+    await rollbackMapImport(db, admin, id);
+    expect(layersAfter(db)).toBeUndefined();
+    expect(queueTerrainRebuild).not.toHaveBeenCalled();
+  });
+
+  it("drops a model whose tiles are gone and queues it again, even when that fails", async () => {
+    onDisk(terrain);
+    await saveClimateFile("r1", climate.version, new Int16Array(SIZE));
+    const { db, id } = await applied([drawnDem, terrain]);
+    jest.mocked(queueTerrainRebuild).mockRejectedValueOnce(new Error("database down"));
+    await quietly(() => rollbackMapImport(db, admin, id));
+    expect(layersAfter(db)).toEqual([terrain]);
+    expect(queueTerrainRebuild).toHaveBeenCalledWith(db, "r1", admin.clerkUserId, [
+      "relief",
+      "climate",
+    ]);
+    expect(db.mapImport.rows[0].rolledBackAt).toBeTruthy();
+  });
+
+  it("queues no relief for a model made from a world's cells: the pipeline has only its bands", async () => {
+    const { db, id } = await applied([demOf("33333333")]);
+    await rollbackMapImport(db, admin, id);
+    expect(layersAfter(db)).toBeUndefined();
+    expect(queueTerrainRebuild).not.toHaveBeenCalled();
+  });
+
+  it("queues the climate alone when only its file is gone", async () => {
+    onDisk(drawnDem);
+    const { db, id } = await applied([drawnDem]);
+    await rollbackMapImport(db, admin, id);
+    expect(layersAfter(db)).toEqual([drawnDem]);
+    expect(queueTerrainRebuild).toHaveBeenCalledWith(db, "r1", admin.clerkUserId, ["climate"]);
+  });
+
+  it("leaves both alone for a snapshot saved before they were recorded", async () => {
+    onDisk(drawnDem);
+    onDisk(terrain);
+    const { db, id } = await applied([drawnDem, terrain]);
+    const record = db.mapImport.rows[0];
+    const snapshot = unpackSnapshot(record.snapshot);
+    delete snapshot.realm!.dem;
+    delete snapshot.realm!.terrain;
+    record.snapshot = packSnapshot(snapshot).bytes;
+    await rollbackMapImport(db, admin, id);
+    expect(layersAfter(db)?.map((layer) => layer.version)).toEqual(["88888888", "99999999"]);
   });
 });
 
