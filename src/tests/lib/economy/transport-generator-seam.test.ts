@@ -39,6 +39,21 @@ describe.each([
   });
 });
 
+it.each([
+  [175, -175, 185],
+  [-175, 175, -185],
+])("flies an air corridor from %s to %s the short way", (from, to, unwrappedTo) => {
+  const [corridor] = generateTransportNetwork(
+    { cities: [city("a", from), city("b", to)].map((c) => ({ ...c, hasAirport: true })) },
+    ["air_corridor"]
+  );
+  const line = corridor!.geometry.coordinates;
+  expect(line).toHaveLength(41);
+  expect(line[0]![0]).toBeCloseTo(from, 6);
+  expect(line.at(-1)![0]).toBeCloseTo(unwrappedTo, 6);
+  line.slice(1).forEach(([lng], i) => expect(Math.abs(lng! - line[i]![0])).toBeLessThan(1));
+});
+
 it("leaves a route that stays in range as it was", () => {
   const [line] = lines(10, 11);
   expect(line!.at(-1)).toEqual([11, 10]);

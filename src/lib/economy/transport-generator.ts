@@ -381,8 +381,10 @@ function generateGreatCircleArc(
     const y = A * Math.cos(lat1) * Math.sin(lng1) + B * Math.cos(lat2) * Math.sin(lng2);
     const z = A * Math.sin(lat1) + B * Math.sin(lat2);
     const lat = Math.atan2(z, Math.sqrt(x * x + y * y));
-    const lng = Math.atan2(y, x);
-    coords.push([toDeg(lng), toDeg(lat)]);
+    const lng = toDeg(Math.atan2(y, x));
+    // atan2 wraps at ±180: carry on past it, as a drawn route is stored
+    const previous = coords.at(-1);
+    coords.push([previous ? unwrapNear(lng, previous[0]) : lng, toDeg(lat)]);
   }
 
   return coords;
