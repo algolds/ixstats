@@ -19,6 +19,8 @@
  *   None is shown when the map opens (it opens on the standard IxWorld style); a viewer switches them on.
  * - `climateKey`: the climate classification the realm's `climate` layer uses (zone code, name, fill colour), for
  *   its legend and the zone readout. None set: Ixnay's Trewartha key.
+ * - `climate`: the realm's stored monthly climate (`src/server/modules/maps/realm-climate.ts`): the file's version and
+ *   the warmth and rainfall it was built with.
  *
  * Other keys stored under `map` (the wiki map's `source` and `file`, written by `withRealmWikiMap`) are not read
  * here and are never dropped when the settings are saved.
@@ -133,6 +135,12 @@ export const ClimateKeySchema = z.object({
 });
 export type ClimateKey = z.infer<typeof ClimateKeySchema>;
 
+const RealmClimateSchema = z.object({
+  version: z.string().regex(/^[a-f0-9]{16}$/),
+  temperatureOffset: z.number(),
+  precipitationScale: z.number(),
+});
+
 export const RealmMapSettingsSchema = z.object({
   radiusKm: z.number().min(MIN_REALM_RADIUS_KM).max(MAX_REALM_RADIUS_KM).optional(),
   projection: z.enum(MAP_PROJECTIONS).optional(),
@@ -147,8 +155,12 @@ export const RealmMapSettingsSchema = z.object({
   defaultView: RealmMapDefaultViewSchema.optional(),
   rasterLayers: RasterLayersSchema.optional(),
   climateKey: ClimateKeySchema.optional(),
+  climate: RealmClimateSchema.optional(),
   savedStyles: SavedStylesListSchema.optional(),
-  defaultStyleId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional(),
+  defaultStyleId: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{0,39}$/)
+    .optional(),
   /** `"map"`: measured facts drive country records & infoboxes; `"player"`: players state their own (mismatches under Needs attention). */
   factsSource: z.enum(MAP_FACTS_SOURCES).optional(),
   /** Realm-admin-only pinned notes listed under Needs attention until resolved (Batch 6). */

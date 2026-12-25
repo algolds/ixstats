@@ -443,6 +443,40 @@ export async function buildRealmDem(
   return plan && applyRealmDem(db, realmId, plan);
 }
 
+/** The DEM's flat zoom 2 is 1024 px round the world; tile rows 1 and 2 of its four cover pole to pole. */
+const FLAT_Z2 = { zoom: 2, columns: 4, rows: [1, 2] } as const;
+
+/** The recorded DEM at 1024 × 512, from its flat tiles; null when one is missing or damaged. */
+export async function readDemGrid(
+  realmId: string,
+  dem: RealmRasterLayer
+): Promise<HeightGrid | null> {
+  const dir = rasterVersionDir(realmId, dem.id, dem.version);
+  if (!dir) return null;
+  const sharp = (await import("sharp")).default;
+  const size = RASTER_TILE_SIZE;
+  const width = FLAT_Z2.columns * size;
+  const metres = new Float32Array(width * FLAT_Z2.rows.length * size);
+  for (const [row, ty] of FLAT_Z2.rows.entries()) {
+    for (let tx = 0; tx < FLAT_Z2.columns; tx++) {
+      const file = flatRasterTileFile(dir, FLAT_Z2.zoom, tx, ty)!;
+      const tile = await sharp(file)
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+        .catch(() => null);
+      if (!tile || tile.info.width !== size || tile.info.height !== size) return null;
+      const { data, info } = tile;
+      for (let p = 0; p < size * size; p++) {
+        const i = p * info.channels;
+        const x = tx * size + (p % size);
+        const y = row * size + Math.floor(p / size);
+        metres[y * width + x] = decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!);
+      }
+    }
+  }
+  return { width, height: width / 2, metres };
+}
+
 /** A height read from a DEM: metres (negative under the sea), rounded to 100 m when the DEM is approximate. */
 export interface DemHeight {
   metres: number;

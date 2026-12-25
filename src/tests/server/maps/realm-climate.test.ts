@@ -1,0 +1,261 @@
+/**
+ * @jest-environment node
+ *
+ * A realm's climate run and its file: planned from the map's layers, saved beside the raster tiles, recorded in the
+ * realm's map settings, and never written to the map itself.
+ */
+jest.mock("~/env", () => ({
+  env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
+}));
+jest.mock("~/server/db", () => ({ db: {} }));
+jest.mock("~/lib/cache", () => ({
+  ...jest.requireActual("~/lib/cache"),
+  invalidateCache: jest.fn().mockResolvedValue(undefined),
+}));
+
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import sharp from "sharp";
+import { encodeTerrarium } from "~/lib/maps/dem";
+import { RASTER_TILE_SIZE } from "~/lib/maps/raster-tiles";
+import { parseRealmMapSettings, type RealmRasterLayer } from "~/lib/maps/realm-map-settings";
+import { CLIMATE_GRID } from "~/lib/worldgen/climate-grid";
+import { applyRealmClimate, planRealmClimate } from "~/server/modules/maps/realm-climate";
+import {
+  pruneClimateFiles,
+  readClimateFile,
+  readClimatePixel,
+  saveClimateFile,
+} from "~/server/modules/maps/realm-climate-store";
+import { realmDrawnZones } from "~/server/modules/maps/realm-climate-zones";
+import { readDemGrid } from "~/server/modules/maps/realm-dem";
+import { atlasFakeDb } from "./atlas-fakes";
+
+// A run takes some seconds under Jest, past its default limit
+jest.setTimeout(60_000);
+
+const REALM = "r_climate";
+const VERSION = "abcdef0123456789";
+const LENGTH = CLIMATE_GRID.width * CLIMATE_GRID.height * CLIMATE_GRID.values;
+
+const box = (west: number, south: number, east: number, north: number) => ({
+  type: "Polygon",
+  coordinates: [
+    [
+      [west, south],
+      [east, south],
+      [east, north],
+      [west, north],
+      [west, south],
+    ],
+  ],
+});
+
+let dir: string;
+const previous = process.env.MAP_RASTER_DIR;
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), "realm-climate-"));
+  process.env.MAP_RASTER_DIR = dir;
+});
+afterEach(() => {
+  if (previous === undefined) delete process.env.MAP_RASTER_DIR;
+  else process.env.MAP_RASTER_DIR = previous;
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const files = () => readdirSync(path.join(dir, REALM, "_climate")).sort();
+
+describe("the climate file", () => {
+  const grid = Int16Array.from({ length: LENGTH }, (_, i) => (i % 65000) - 32000);
+  const file = () => path.join(dir, REALM, "_climate", `${VERSION}.bin`);
+
+  it("reads back one pixel and the whole grid", async () => {
+    await saveClimateFile(REALM, VERSION, grid);
+    const pixel = 3 * CLIMATE_GRID.width + 5;
+    const from = pixel * CLIMATE_GRID.values;
+    expect(await readClimatePixel(REALM, VERSION, 5, 3)).toEqual(
+      grid.slice(from, from + CLIMATE_GRID.values)
+    );
+    const whole = await readClimateFile(REALM, VERSION);
+    expect(Buffer.from(whole!.buffer).equals(Buffer.from(grid.buffer))).toBe(true);
+    expect(files()).toEqual([`${VERSION}.bin`]);
+  });
+
+  it("reads as null when it is missing, cut short, too long, or asked for past its edges", async () => {
+    expect(await readClimatePixel(REALM, VERSION, 0, 0)).toBeNull();
+    expect(await readClimateFile(REALM, VERSION)).toBeNull();
+    await saveClimateFile(REALM, VERSION, grid);
+    for (const [x, y] of [
+      [-1, 0],
+      [CLIMATE_GRID.width, 0],
+      [0, CLIMATE_GRID.height],
+      [0.5, 0],
+    ]) {
+      expect(await readClimatePixel(REALM, VERSION, x!, y!)).toBeNull();
+    }
+    for (const length of [LENGTH * 2 - 1, LENGTH * 2 + 2, 100]) {
+      truncateSync(file(), length);
+      expect(await readClimatePixel(REALM, VERSION, 0, 0)).toBeNull();
+      expect(await readClimateFile(REALM, VERSION)).toBeNull();
+    }
+  });
+
+  it("never leaves the realm's folder", async () => {
+    await expect(saveClimateFile("../x", VERSION, grid)).rejects.toThrow("Not a valid");
+    await expect(saveClimateFile(REALM, "../../x", grid)).rejects.toThrow("Not a valid");
+    expect(await readClimatePixel("../x", VERSION, 0, 0)).toBeNull();
+    expect(await readClimateFile(REALM, "../../x")).toBeNull();
+    await expect(pruneClimateFiles("../x", [])).resolves.toBeUndefined();
+  });
+});
+
+const dem: RealmRasterLayer = {
+  id: "dem",
+  label: "Elevation",
+  kind: "dem",
+  version: VERSION,
+  maxZoom: 5,
+};
+
+/** The eight flat z2 tiles, each holding its own height. */
+async function storeDem(metres: (x: number, y: number) => number): Promise<void> {
+  for (const y of [1, 2]) {
+    for (let x = 0; x < 4; x++) {
+      const rgb = new Uint8Array(RASTER_TILE_SIZE * RASTER_TILE_SIZE * 3);
+      for (let i = 0; i < rgb.length; i += 3) encodeTerrarium(metres(x, y), rgb, i);
+      const tileDir = path.join(dir, REALM, "dem", VERSION, "flat", "2", String(x));
+      mkdirSync(tileDir, { recursive: true });
+      await sharp(rgb, { raw: { width: RASTER_TILE_SIZE, height: RASTER_TILE_SIZE, channels: 3 } })
+        .webp({ lossless: true })
+        .toFile(path.join(tileDir, `${y}.webp`));
+    }
+  }
+}
+
+describe("the elevation model as a grid", () => {
+  it("is the eight flat z2 tiles side by side", async () => {
+    await storeDem((x, y) => y * 1000 + x);
+    const grid = (await readDemGrid(REALM, dem))!;
+    expect([grid.width, grid.height]).toEqual([1024, 512]);
+    expect(grid.metres[0]).toBe(1000);
+    expect(grid.metres[1023]).toBe(1003);
+    expect(grid.metres[256 * 1024 + 300]).toBe(2001);
+  });
+
+  it("is null when a tile is missing or damaged", async () => {
+    await storeDem(() => 0);
+    writeFileSync(path.join(dir, REALM, "dem", VERSION, "flat", "2", "3", "2.webp"), "nonsense");
+    expect(await readDemGrid(REALM, dem)).toBeNull();
+    rmSync(path.join(dir, REALM, "dem", VERSION, "flat", "2", "3", "2.webp"));
+    expect(await readDemGrid(REALM, dem)).toBeNull();
+  });
+});
+
+function realmDb(settings: object = {}) {
+  const db = atlasFakeDb();
+  db.realm.rows.push({ id: REALM, settings: { map: settings }, physicalVersion: 1, mapVersion: 1 });
+  const feature = (layerType: string, featureId: string, geometry: object, properties: object) => ({
+    realmId: REALM,
+    layerType,
+    featureId,
+    geometry,
+    properties,
+    isActive: true,
+  });
+  db.mapLayer.rows.push(
+    feature("background", "land", box(-40, -30, 40, 50), {}),
+    feature("climate", "dry", box(-40, -30, 0, 50), { climateId: "Bw" })
+  );
+  return db;
+}
+
+const stored = (db: any) => parseRealmMapSettings(db.realm.rows[0].settings).climate;
+const layerWrites = (db: any) =>
+  db.calls.filter(
+    (call: string) => call.startsWith("mapLayer.") && !/\.(find|count|groupBy)/.test(call)
+  );
+
+describe("a realm's climate run", () => {
+  it("saves and records the climate once, is unchanged on the same map, and rebuilds a lost file", async () => {
+    const db = realmDb();
+    const plan = (await planRealmClimate(db, REALM))!;
+    expect(plan).toMatchObject({ changed: true, previous: undefined });
+    expect(plan.version).toMatch(/^[a-f0-9]{16}$/);
+    expect(stored(db)).toBeUndefined();
+
+    await applyRealmClimate(db, REALM, plan);
+    expect(stored(db)).toEqual({ version: plan.version, ...plan.settings });
+    expect(files()).toEqual([`${plan.version}.bin`]);
+    expect(db.realm.rows[0].mapVersion).toBe(2);
+
+    const again = (await planRealmClimate(db, REALM))!;
+    expect(again).toMatchObject({ changed: false, version: plan.version, previous: plan.version });
+    await applyRealmClimate(db, REALM, again);
+    expect(db.realm.rows[0].mapVersion).toBe(2);
+    expect(layerWrites(db)).toEqual([]);
+
+    rmSync(path.join(dir, REALM, "_climate", `${plan.version}.bin`));
+    expect((await planRealmClimate(db, REALM))!.changed).toBe(true);
+  });
+
+  it("keeps only the current and previous versions", async () => {
+    const db = realmDb();
+    const grid = new Int16Array(LENGTH);
+    const settings = { temperatureOffset: 0, precipitationScale: 1 };
+    const versions = ["1".repeat(16), "2".repeat(16), "3".repeat(16)];
+    for (const [i, version] of versions.entries()) {
+      const previous = versions[i - 1];
+      await applyRealmClimate(db, REALM, { version, previous, settings, grid, changed: true });
+    }
+    expect(files()).toEqual([`${versions[1]}.bin`, `${versions[2]}.bin`]);
+    expect(stored(db)?.version).toBe(versions[2]);
+    expect(layerWrites(db)).toEqual([]);
+  });
+
+  it("is null for a realm with no land, and fails on an elevation model it cannot read", async () => {
+    const empty = realmDb();
+    empty.mapLayer.rows.splice(0);
+    expect(await planRealmClimate(empty, REALM)).toBeNull();
+    empty.mapLayer.rows.push({ ...realmDb().mapLayer.rows[1] });
+    expect(await planRealmClimate(empty, REALM)).toBeNull();
+
+    await expect(planRealmClimate(realmDb({ rasterLayers: [dem] }), REALM)).rejects.toThrow(
+      "elevation"
+    );
+  });
+});
+
+describe("the drawn zones", () => {
+  const pixel = (lng: number, lat: number) =>
+    Math.floor((90 - lat) * 2) * CLIMATE_GRID.width + Math.floor((lng + 180) * 2);
+  const ruleAt = async (db: any, lng: number) => {
+    const { grid, rules } = await realmDrawnZones(db, REALM);
+    const value = grid[pixel(lng, 10)]!;
+    return value === 0 ? null : rules[value - 1];
+  };
+
+  it("holds each pixel's rule, and none where nothing is drawn", async () => {
+    const db = realmDb();
+    expect(await ruleAt(db, -20)).toEqual({ system: "trewartha", code: "Bw" });
+    expect(await ruleAt(db, 20)).toBeNull();
+    expect(layerWrites(db)).toEqual([]);
+  });
+
+  it("shows an edited zone as soon as the physical map's version moves, or the climate key does", async () => {
+    const db = realmDb();
+    await realmDrawnZones(db, REALM);
+    db.mapLayer.rows[1].properties = { climateId: "Cf" };
+    expect((await ruleAt(db, -20))?.code).toBe("Bw");
+    db.realm.rows[0].physicalVersion = 2;
+    expect((await ruleAt(db, -20))?.code).toBe("Cf");
+
+    db.realm.rows[0].settings = {
+      map: {
+        climateKey: { system: "Own", zones: [{ code: "Zz", name: "Odd", color: "#000000" }] },
+      },
+    };
+    db.mapLayer.rows[1].properties = { climateId: "Zz" };
+    expect(await ruleAt(db, -20)).toBeNull();
+  });
+});

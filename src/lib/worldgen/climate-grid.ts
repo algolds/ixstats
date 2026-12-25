@@ -1,0 +1,226 @@
+/**
+ * A realm's climate on a 0.5° grid: twelve months of temperature and rain for every land pixel, worked out from the
+ * realm's heights by the generator's climate model. The months are the model's own; they are bent to the drawn zone
+ * when they are read (climate-fit.ts). Here the drawn zones only choose the realm's warmth and rainfall. Pure.
+ */
+
+import type { ZoneRule } from "./climate-rules";
+import { fitMonths, stretchOf } from "./climate-fit";
+import type { HeightGrid } from "./relief";
+import { toXYZ } from "./v2/helpers/noise";
+import {
+  monthsAt,
+  traceClimate,
+  type ClimateInputs,
+  type ClimateSettings,
+} from "./v2/climate-months";
+import { CLIMATE_CONSTANTS, DEFAULT_PARAMS } from "./v2/config";
+import { computeCoastalDistance } from "./v2/helpers/flood-fill";
+import { cellLat, cellLng, cellVectors, createMesh } from "./v2/mesh";
+import type { WorldGraph } from "./v2/types";
+
+/** 720 × 360, row 0 at 90°N, column 0 at 180°W */
+export const CLIMATE_GRID = { width: 720, height: 360, values: 25 } as const;
+/** Per pixel, little-endian int16: 12 temperatures (tenths of °C), 12 rains (mm), the height (m). Height -32768: sea. */
+export type ClimateGrid = Int16Array;
+/** The zones drawn on the climate grid: per pixel 0 for none, else 1 + the index of its rule. */
+export interface DrawnZones {
+  grid: Uint8Array;
+  rules: readonly (ZoneRule | null)[];
+}
+
+const SEA = -32768;
+/** The mesh's height for sea, as the generator's climate tests set it. */
+const SEA_FLOOR = -3000;
+/** Tried nearest the model's own first, so that a tie keeps the smaller change. */
+const WARMTH = [0, -3, 3, -6, 6];
+const RAINFALL = [1, 0.8, 1.25, 1.6];
+/** The warmth and rainfall search reads every this many land cells. */
+const SAMPLE_STEP = 8;
+
+type LandAt = (lng: number, lat: number) => boolean;
+
+interface Pixel {
+  at: number;
+  lng: number;
+  lat: number;
+  /** m, never below sea level */
+  height: number;
+}
+
+/** The height grid's value at a place, never below sea level; 0 without one. */
+function heightAt(heights: HeightGrid | null, lng: number, lat: number): number {
+  if (!heights) return 0;
+  const x = Math.min(heights.width - 1, Math.floor(((lng + 180) / 360) * heights.width));
+  const y = Math.min(heights.height - 1, Math.floor(((90 - lat) / 180) * heights.height));
+  return Math.max(0, heights.metres[y * heights.width + x]!);
+}
+
+function landPixels(heights: HeightGrid | null, land: LandAt): Pixel[] {
+  const { width, height } = CLIMATE_GRID;
+  const pixels: Pixel[] = [];
+  for (let y = 0; y < height; y++) {
+    const lat = 90 - ((y + 0.5) * 180) / height;
+    for (let x = 0; x < width; x++) {
+      const lng = -180 + ((x + 0.5) * 360) / width;
+      if (!land(lng, lat)) continue;
+      pixels.push({ at: y * width + x, lng, lat, height: Math.round(heightAt(heights, lng, lat)) });
+    }
+  }
+  return pixels;
+}
+
+/** The generator's mesh with the realm's land and heights at each cell's centre. */
+function realmMesh(heights: HeightGrid | null, land: LandAt): WorldGraph {
+  const graph = createMesh(42, DEFAULT_PARAMS.cellCount, DEFAULT_PARAMS.lloydIterations);
+  const { cells } = graph;
+  for (let cell = 0; cell < cells.n; cell++) {
+    const lng = cellLng(graph, cell);
+    const lat = cellLat(graph, cell);
+    cells.isLand[cell] = land(lng, lat) ? 1 : 0;
+    cells.h[cell] = cells.isLand[cell] ? heightAt(heights, lng, lat) : SEA_FLOOR;
+  }
+  return graph;
+}
+
+/** Squared chord distance from a cell to a point on the unit sphere. */
+function distanceTo(vectors: Float64Array, cell: number, point: readonly number[]): number {
+  return (
+    (vectors[cell * 3]! - point[0]!) ** 2 +
+    (vectors[cell * 3 + 1]! - point[1]!) ** 2 +
+    (vectors[cell * 3 + 2]! - point[2]!) ** 2
+  );
+}
+
+/** The cell nearest a point, walked to from a cell already close by. */
+function nearestCell(graph: WorldGraph, from: number, point: readonly number[]): number {
+  const vectors = cellVectors(graph);
+  let best = from;
+  let least = distanceTo(vectors, best, point);
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const nb of graph.cells.neighbors[best]!) {
+      const distance = distanceTo(vectors, nb, point);
+      if (distance >= least) continue;
+      least = distance;
+      best = nb;
+      moved = true;
+    }
+  }
+  return best;
+}
+
+/** The land cell nearest a point among the nearest cell and two rings round it. */
+function nearestLandCell(graph: WorldGraph, cell: number, point: readonly number[]): number {
+  const { isLand, neighbors } = graph.cells;
+  if (isLand[cell]) return cell;
+  const vectors = cellVectors(graph);
+  let best = -1;
+  let least = Infinity;
+  for (const near of neighbors[cell]!) {
+    for (const candidate of [near, ...neighbors[near]!]) {
+      if (!isLand[candidate]) continue;
+      const distance = distanceTo(vectors, candidate, point);
+      if (distance >= least) continue;
+      least = distance;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/**
+ * The cell each land pixel reads: its nearest land cell. An island too small to hold any cell's centre, with no land
+ * cell beside it either, makes its nearest cell land, so that it has a climate of its own latitude.
+ */
+function cellsOfPixels(graph: WorldGraph, pixels: readonly Pixel[]): (cell: number) => number {
+  const { isLand, neighbors, h } = graph.cells;
+  const points = pixels.map(({ lng, lat }) => toXYZ(lng, lat));
+  let from = 0;
+  const nearest = pixels.map(({ height }, i) => {
+    from = nearestCell(graph, from, points[i]!);
+    if (!isLand[from] && !neighbors[from]!.some((nb) => isLand[nb])) {
+      isLand[from] = 1;
+      h[from] = height;
+    }
+    return from;
+  });
+  return (i) => nearestLandCell(graph, nearest[i]!, points[i]!);
+}
+
+/** The warmth and rainfall that bend the model least on a sample of the drawn land. */
+function chooseSettings(
+  graph: WorldGraph,
+  inputs: ClimateInputs,
+  zones: DrawnZones
+): ClimateSettings {
+  const { width, height } = CLIMATE_GRID;
+  const sample = Array.from({ length: graph.cells.n }, (_, cell) => cell)
+    .filter((cell) => graph.cells.isLand[cell])
+    .filter((_, i) => i % SAMPLE_STEP === 0)
+    .flatMap((cell) => {
+      const lat = cellLat(graph, cell);
+      const x = Math.min(width - 1, Math.floor(((cellLng(graph, cell) + 180) / 360) * width));
+      const y = Math.min(height - 1, Math.floor(((90 - lat) / 180) * height));
+      const rule = zones.rules[zones.grid[y * width + x]! - 1];
+      return rule ? [{ cell, rule, southern: lat < 0 }] : [];
+    });
+  let best: ClimateSettings = { temperatureOffset: 0, precipitationScale: 1 };
+  if (sample.length === 0) return best;
+  const temps = new Float64Array(12);
+  const rains = new Float64Array(12);
+  let least = Infinity;
+  for (const temperatureOffset of WARMTH) {
+    for (const precipitationScale of RAINFALL) {
+      const settings = { temperatureOffset, precipitationScale };
+      let stretch = 0;
+      for (const { cell, rule, southern } of sample) {
+        monthsAt(graph, inputs, settings, cell, temps, rains);
+        stretch += stretchOf(fitMonths(rule, temps, rains, southern));
+      }
+      if (stretch >= least) continue;
+      least = stretch;
+      best = settings;
+    }
+  }
+  return best;
+}
+
+/** `heights` null: the land is flat at sea level. */
+export function buildClimateGrid({
+  heights,
+  land,
+  zones,
+}: {
+  heights: HeightGrid | null;
+  land: LandAt;
+  zones: DrawnZones;
+}): { grid: ClimateGrid; settings: ClimateSettings } {
+  const { width, height, values } = CLIMATE_GRID;
+  const grid = new Int16Array(width * height * values);
+  for (let at = values - 1; at < grid.length; at += values) grid[at] = SEA;
+
+  const pixels = landPixels(heights, land);
+  const graph = realmMesh(heights, land);
+  const cellOf = cellsOfPixels(graph, pixels);
+  computeCoastalDistance(graph);
+  const inputs = traceClimate(graph);
+  const settings = chooseSettings(graph, inputs, zones);
+
+  const temps = new Float64Array(12);
+  const rains = new Float64Array(12);
+  pixels.forEach((pixel, i) => {
+    const cell = cellOf(i);
+    monthsAt(graph, inputs, settings, cell, temps, rains);
+    // The cell's months, moved to the pixel's own height
+    const drop = inputs.heights[cell]! - pixel.height;
+    const warmer = (drop / 1000) * CLIMATE_CONSTANTS.lapseRatePerKm;
+    const from = pixel.at * values;
+    for (let month = 0; month < 12; month++) {
+      grid[from + month] = Math.round((temps[month]! + warmer) * 10);
+      grid[from + 12 + month] = Math.round(rains[month]!);
+    }
+    grid[from + 24] = pixel.height;
+  });
+  return { grid, settings };
+}

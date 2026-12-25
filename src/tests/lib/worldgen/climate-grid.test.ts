@@ -1,0 +1,166 @@
+/**
+ * @jest-environment node
+ *
+ * A realm's climate grid from a small synthetic map: a continent across the middle latitudes, a one-pixel island, land
+ * on both sides of 180° and land at both poles.
+ */
+import { buildClimateGrid, CLIMATE_GRID, type DrawnZones } from "~/lib/worldgen/climate-grid";
+import { fitMonths } from "~/lib/worldgen/climate-fit";
+import { classifyMonths, TREWARTHA_CODES, type ZoneRule } from "~/lib/worldgen/climate-rules";
+import type { HeightGrid } from "~/lib/worldgen/relief";
+
+// A build takes some seconds under Jest, past its default limit
+jest.setTimeout(60_000);
+
+const { width, height, values } = CLIMATE_GRID;
+const SEA = -32768;
+
+const inBox = (lng: number, lat: number, w: number, e: number, s: number, n: number) =>
+  lng > w && lng < e && lat > s && lat < n;
+
+/** The island is one 0.5° pixel, far from every other land. */
+const ISLAND = { lng: -130.25, lat: -20.25 };
+const land = (lng: number, lat: number): boolean =>
+  inBox(lng, lat, -50, 50, -45, 60) ||
+  inBox(lng, lat, ISLAND.lng - 0.25, ISLAND.lng + 0.25, ISLAND.lat - 0.25, ISLAND.lat + 0.25) ||
+  ((lng > 170 || lng < -170) && lat > -10 && lat < 10) ||
+  lat > 85 ||
+  lat < -75;
+
+/** A range down the continent, and sea floor everywhere else. */
+const heights: HeightGrid = (() => {
+  const metres = new Float32Array(360 * 180).fill(-3000);
+  for (let y = 0; y < 180; y++) {
+    for (let x = 0; x < 360; x++) {
+      const lng = x + 0.5 - 180;
+      const lat = 90 - y - 0.5;
+      if (land(lng, lat)) metres[y * 360 + x] = Math.abs(lng) < 10 ? 2500 : 200;
+    }
+  }
+  return { width: 360, height: 180, metres };
+})();
+
+const NO_ZONES: DrawnZones = { grid: new Uint8Array(width * height), rules: [] };
+const build = (zones = NO_ZONES, from: HeightGrid | null = heights) =>
+  buildClimateGrid({ heights: from, land, zones });
+
+const lngOf = (x: number) => -180 + (x + 0.5) * 0.5;
+const latOf = (y: number) => 90 - (y + 0.5) * 0.5;
+const at = (lng: number, lat: number) =>
+  Math.floor((90 - lat) * 2) * width + Math.floor((lng + 180) * 2);
+
+function readPixel(grid: Int16Array, pixel: number) {
+  const from = pixel * values;
+  return {
+    temps: Array.from(grid.subarray(from, from + 12), (tenths) => tenths / 10),
+    rains: Array.from(grid.subarray(from + 12, from + 24)),
+    height: grid[from + 24]!,
+  };
+}
+const meanTemp = (grid: Int16Array, lng: number, lat: number) =>
+  readPixel(grid, at(lng, lat)).temps.reduce((sum, t) => sum + t, 0) / 12;
+
+function eachPixel(visit: (pixel: number, lng: number, lat: number) => void): void {
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) visit(y * width + x, lngOf(x), latOf(y));
+  }
+}
+
+describe("a realm's climate grid", () => {
+  let plain: ReturnType<typeof build>;
+  beforeAll(() => {
+    plain = build();
+  });
+
+  it("gives every land pixel a year and its height, and marks the sea", () => {
+    const wrong: number[] = [];
+    eachPixel((pixel, lng, lat) => {
+      const { temps, rains, height: metres } = readPixel(plain.grid, pixel);
+      if (!land(lng, lat)) {
+        if (metres !== SEA) wrong.push(pixel);
+        return;
+      }
+      // An int16 array stores NaN as 0, so a broken year is a year of nothing
+      const real = temps.every((t) => t > -90 && t < 60) && temps.some((t) => t !== 0);
+      const wet = rains.every((r) => r >= 0) && rains.some((r) => r > 0);
+      if (!real || !wet || metres < 0) wrong.push(pixel);
+    });
+    expect(plain.grid).toHaveLength(width * height * values);
+    expect(wrong).toEqual([]);
+    expect(plain.settings).toEqual({ temperatureOffset: 0, precipitationScale: 1 });
+  });
+
+  it("is the same twice", () => {
+    expect(Buffer.from(build().grid.buffer).equals(Buffer.from(plain.grid.buffer))).toBe(true);
+  });
+
+  it("gives a tiny island, both sides of 180° and the poles the climate of their own latitude", () => {
+    expect(meanTemp(plain.grid, ISLAND.lng, ISLAND.lat)).toBeGreaterThan(18);
+    expect(meanTemp(plain.grid, 179.75, 0.25)).toBeGreaterThan(22);
+    expect(meanTemp(plain.grid, -179.75, 0.25)).toBeGreaterThan(22);
+    expect(meanTemp(plain.grid, 0.25, 89.75)).toBeLessThan(-10);
+    expect(meanTemp(plain.grid, 0.25, -89.75)).toBeLessThan(-10);
+  });
+
+  it("keeps each pixel's temperatures at that pixel's own height", () => {
+    const high = readPixel(plain.grid, at(9.75, 20.25));
+    const low = readPixel(plain.grid, at(10.25, 20.25));
+    expect([high.height, low.height]).toEqual([2500, 200]);
+    // 2,300 m at 6.5 °C a km is about 15 °C, give or take the two places' own difference
+    expect(meanTemp(plain.grid, 10.25, 20.25) - meanTemp(plain.grid, 9.75, 20.25)).toBeGreaterThan(
+      10
+    );
+  });
+
+  it("picks the warmth the drawn zones were drawn with", () => {
+    const rules: ZoneRule[] = TREWARTHA_CODES.map((code) => ({ system: "trewartha", code }));
+    const zones = new Uint8Array(width * height);
+    eachPixel((pixel, lng, lat) => {
+      if (!land(lng, lat)) return;
+      const { temps, rains } = readPixel(plain.grid, pixel);
+      // Three degrees warmer, with the rain warmer air holds
+      const code = classifyMonths(
+        "trewartha",
+        temps.map((t) => t + 3),
+        rains.map((r) => r * Math.exp(0.017 * 3)),
+        lat < 0
+      );
+      zones[pixel] = 1 + rules.findIndex((rule) => rule.code === code);
+    });
+    expect(build({ grid: zones, rules }).settings.temperatureOffset).toBe(3);
+  });
+
+  it("builds a continent with no heights as flat", () => {
+    const flat = build(NO_ZONES, null);
+    expect(readPixel(flat.grid, at(0.25, 20.25)).height).toBe(0);
+    expect(readPixel(flat.grid, at(100.25, 20.25)).height).toBe(SEA);
+  });
+
+  it("keeps the drawn map law: every coded pixel's stored year fits into its zone", () => {
+    const rules: (ZoneRule | null)[] = [
+      ...TREWARTHA_CODES.map((code): ZoneRule => ({ system: "trewartha", code })),
+      null,
+    ];
+    let seed = 7;
+    // Every 24th column only: fitting a random zone takes the longest search, and the run tries 20 settings
+    const zones = new Uint8Array(width * height).map((_, pixel) => {
+      seed = (seed * 48271) % 2147483647;
+      return pixel % 24 === 0 ? seed % (rules.length + 1) : 0;
+    });
+    const { grid } = build({ grid: zones, rules });
+    let coded = 0;
+    const wrong: number[] = [];
+    eachPixel((pixel, lng, lat) => {
+      const rule = rules[zones[pixel]! - 1];
+      if (!rule || !land(lng, lat)) return;
+      const { temps, rains } = readPixel(grid, pixel);
+      const fitted = fitMonths(rule, temps, rains, lat < 0);
+      coded++;
+      if (classifyMonths(rule.system, fitted.temps, fitted.rains, lat < 0) !== rule.code) {
+        wrong.push(pixel);
+      }
+    });
+    expect(coded).toBeGreaterThan(1_500);
+    expect(wrong).toEqual([]);
+  });
+});
