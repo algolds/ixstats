@@ -27,6 +27,8 @@ export const MONTH_NAMES = [
 const SEASONLESS_RANGE = 3;
 /** Wettest and driest months this close (mm) are an even year. */
 const EVEN_RANGE = 10;
+/** Under this much rain a year (mm) no season is named: a few rounded months of 0 and 10 are no season. */
+const DRY_YEAR = 120;
 
 export function temperatureSentence({ temps, meanTemperature }: ClimateReading): string {
   const coldest = Math.min(...temps);
@@ -39,6 +41,7 @@ export function temperatureSentence({ temps, meanTemperature }: ClimateReading):
 export function rainSentence({ rains, annualRain }: ClimateReading): string {
   if (annualRain < 10) return "under 10 mm a year";
   const year = `about ${annualRain.toLocaleString("en-US")} mm a year`;
+  if (annualRain < DRY_YEAR) return year;
   const wettest = Math.max(...rains);
   if (wettest - Math.min(...rains) <= EVEN_RANGE) return `${year}, spread evenly`;
   return `${year}, wettest in ${MONTH_NAMES[rains.indexOf(wettest)]}`;

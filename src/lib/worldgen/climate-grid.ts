@@ -67,6 +67,8 @@ const WARMTH = [0, -3, 3, -6, 6];
 const RAINFALL = [1, 0.8, 1.25, 1.6];
 /** The warmth and rainfall search reads every this many land cells. */
 const SAMPLE_STEP = 8;
+/** Points tried across a pixel, each way, for land: closer together than the run's land mask. */
+const LAND_SAMPLES = 6;
 
 type LandAt = (lng: number, lat: number) => boolean;
 
@@ -86,6 +88,15 @@ function heightAt(heights: HeightGrid | null, lng: number, lat: number): number 
   return Math.max(0, heights.metres[y * heights.width + x]!);
 }
 
+/** Whether there is land anywhere in the pixel, not only at its centre: a small island can miss every centre. */
+function holdsLand(land: LandAt, x: number, y: number): boolean {
+  const { width, height } = CLIMATE_GRID;
+  const offsets = Array.from({ length: LAND_SAMPLES }, (_, i) => (i + 0.5) / LAND_SAMPLES);
+  return offsets.some((dy) =>
+    offsets.some((dx) => land(-180 + ((x + dx) * 360) / width, 90 - ((y + dy) * 180) / height))
+  );
+}
+
 function landPixels(heights: HeightGrid | null, land: LandAt): Pixel[] {
   const { width, height } = CLIMATE_GRID;
   const pixels: Pixel[] = [];
@@ -93,7 +104,7 @@ function landPixels(heights: HeightGrid | null, land: LandAt): Pixel[] {
     const lat = 90 - ((y + 0.5) * 180) / height;
     for (let x = 0; x < width; x++) {
       const lng = -180 + ((x + 0.5) * 360) / width;
-      if (!land(lng, lat)) continue;
+      if (!holdsLand(land, x, y)) continue;
       pixels.push({ at: y * width + x, lng, lat, height: Math.round(heightAt(heights, lng, lat)) });
     }
   }

@@ -35,6 +35,9 @@ import { readDemGrid } from "./realm-dem";
 /** Bump when the model or the file's layout changes, so every realm gets a new version. */
 const CLIMATE_REVISION = "climate-1";
 
+/** 0.09° a pixel, so that drawn islands of about 10 km are on the mask. */
+const LAND_MASK_WIDTH = 4096;
+
 type ClimateDb = Pick<PrismaClient, "realm" | "mapLayer" | "$queryRaw">;
 
 export interface ClimatePlan {
@@ -45,7 +48,7 @@ export interface ClimatePlan {
   previous?: string;
 }
 
-/** The realm's land at 1024 × 512: its background and political shapes and every altitude band; null without any. */
+/** The realm's land at 4096 × 2048: its background and political shapes and every altitude band; null without any. */
 async function realmLand(db: ClimateDb, realmId: string): Promise<LandMask | null> {
   const loaded = await loadMeasuredLayers(db, realmId);
   if ("reason" in loaded) {
@@ -53,13 +56,16 @@ async function realmLand(db: ClimateDb, realmId: string): Promise<LandMask | nul
     throw new Error(loaded.reason);
   }
   const { background, political, altitudes } = loaded.layers;
-  const mask = rasterizeLandMask({
-    background: {
-      type: "FeatureCollection",
-      features: [...(background?.features ?? []), ...(altitudes?.features ?? [])],
+  const mask = rasterizeLandMask(
+    {
+      background: {
+        type: "FeatureCollection",
+        features: [...(background?.features ?? []), ...(altitudes?.features ?? [])],
+      },
+      political,
     },
-    political,
-  });
+    LAND_MASK_WIDTH
+  );
   return mask.land.includes(1) ? mask : null;
 }
 
@@ -141,7 +147,7 @@ const toTens = (millimetres: number): number => Math.round(millimetres / 10) * 1
 
 /**
  * A point's year from the realm's stored months: moved to the point's height, bent to the zone drawn there, then
- * rounded. Null at sea, without a climate run and when the file cannot be read.
+ * rounded. Null with no land near, without a climate run and when the file is missing or damaged.
  */
 export async function realmClimateAt(
   realmId: string,
@@ -153,7 +159,7 @@ export async function realmClimateAt(
 ): Promise<ClimateReading | null> {
   const version = settings.climate?.version;
   if (!version) return null;
-  const pixel = await landPixelAt(realmId, version, lng, lat).catch(() => null);
+  const pixel = await landPixelAt(realmId, version, lng, lat);
   if (!pixel) return null;
   const drop = heightMetres === null ? 0 : pixel[24]! - Math.max(0, heightMetres);
   const warmer = (drop / 1000) * CLIMATE_CONSTANTS.lapseRatePerKm;

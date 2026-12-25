@@ -84,20 +84,28 @@ function climateInfo(climate: PointLayer | undefined, key: ClimateKey | null) {
 }
 
 /**
- * The point's months, bent to the zone found there. Below sea level with nothing drawn there is the sea, which has
- * none, however near a coast.
+ * The point's months, bent to the zone found there; null at sea, and whenever the climate part fails, so that it
+ * never costs the pin. Climate and political shapes run out over the sea, so with an elevation model only an
+ * altitude shape makes a spot below sea level land (a depression); without one, the sea is where nothing is drawn.
  */
-function monthlyClimateAt(
+async function monthlyClimateAt(
   realmId: string,
   settings: RealmMapSettings,
   { lng, lat }: { lng: number; lat: number },
-  layers: (PointLayer & { layerType: string })[],
+  layers: { layerType: string }[],
+  climate: PointLayer | undefined,
   height: { metres: number; belowSea: boolean } | null
 ) {
-  if (height?.belowSea && layers.length === 0) return null;
-  const zone = layers.find((l) => l.layerType === "climate");
-  const rule = zone ? zoneRuleOf(settings.climateKey, zone.properties) : null;
-  return realmClimateAt(realmId, settings, lng, lat, rule, height?.metres ?? null);
+  const atSea = height
+    ? height.belowSea && !layers.some((layer) => layer.layerType === "altitudes")
+    : layers.length === 0;
+  if (atSea) return null;
+  try {
+    const rule = climate ? zoneRuleOf(settings.climateKey, climate.properties) : null;
+    return await realmClimateAt(realmId, settings, lng, lat, rule, height?.metres ?? null);
+  } catch {
+    return null;
+  }
 }
 
 /** The approved subdivision containing the point, or null (also when PostGIS data is not there yet). */
@@ -198,7 +206,14 @@ export const pointQueryProcedures = {
           elevationBelowSea: height?.belowSea ?? false,
           climate: climateInfo(climate, climateKey),
           /** Temperature and rain through the year; null at sea and without the realm's climate file. */
-          monthlyClimate: await monthlyClimateAt(realmId, mapSettings, input, layerResults, height),
+          monthlyClimate: await monthlyClimateAt(
+            realmId,
+            mapSettings,
+            input,
+            layerResults,
+            climate,
+            height
+          ),
           country: political
             ? {
                 featureId: political.featureId,

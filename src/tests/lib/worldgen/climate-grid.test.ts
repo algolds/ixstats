@@ -90,6 +90,19 @@ describe("a realm's climate grid", () => {
     expect(plain.settings).toEqual({ temperatureOffset: 0, precipitationScale: 1 });
   });
 
+  it("gives a year to an island that misses every pixel centre", () => {
+    // Inside the pixel from 100°W to 99.5°W and 10°S to 10.5°S, clear of its centre
+    const islet = (lng: number, lat: number) => inBox(lng, lat, -99.98, -99.85, -10.15, -10.02);
+    const { grid } = buildClimateGrid({
+      heights,
+      land: (lng, lat) => land(lng, lat) || islet(lng, lat),
+      zones: NO_ZONES,
+    });
+    const pixel = readPixel(grid, at(-99.75, -10.25));
+    expect(pixel.height).toBe(0);
+    expect(pixel.temps.some((t) => t !== 0)).toBe(true);
+  });
+
   it("is the same twice", () => {
     expect(Buffer.from(build().grid.buffer).equals(Buffer.from(plain.grid.buffer))).toBe(true);
   });

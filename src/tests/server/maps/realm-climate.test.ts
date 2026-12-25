@@ -194,6 +194,23 @@ const layerWrites = (db: any) =>
   );
 
 describe("a realm's climate run", () => {
+  it("gives a year to drawn land smaller than a pixel of the 1024 land mask", async () => {
+    const db = realmDb();
+    db.mapLayer.rows.push({
+      realmId: REALM,
+      layerType: "political",
+      featureId: "islet",
+      geometry: box(100.2, 10.2, 100.3, 10.3),
+      properties: {},
+      isActive: true,
+    });
+    const { grid } = (await planRealmClimate(db, REALM))!;
+    const pixel = (90 - 10.25) * 2 - 0.5;
+    const column = (100.25 + 180) * 2 - 0.5;
+    const height = grid[(pixel * CLIMATE_GRID.width + column) * CLIMATE_GRID.values + 24];
+    expect(height).toBe(0);
+  });
+
   it("saves and records the climate once, is unchanged on the same map, and rebuilds a lost file", async () => {
     const db = realmDb();
     const plan = (await planRealmClimate(db, REALM))!;

@@ -35,6 +35,16 @@ describe("rainSentence", () => {
     );
   });
 
+  it("names no season under 120 mm a year", () => {
+    const rains = [10, 10, 10, 0, 0, 10, 10, 10, 10, 0, 0, 0];
+    expect(rainSentence(reading({ rains, annualRain: 70 }))).toBe("about 70 mm a year");
+    const peaked = [0, 0, 0, 0, 0, 20, 40, 40, 10, 0, 0, 0];
+    expect(rainSentence(reading({ rains: peaked, annualRain: 110 }))).toBe("about 110 mm a year");
+    expect(rainSentence(reading({ rains: peaked, annualRain: 120 }))).toBe(
+      "about 120 mm a year, wettest in July"
+    );
+  });
+
   it("says under 10 mm for a desert", () => {
     const rains = Array.from({ length: 12 }, () => 0);
     expect(rainSentence(reading({ rains, annualRain: 0 }))).toBe("under 10 mm a year");

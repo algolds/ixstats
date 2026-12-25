@@ -13,13 +13,17 @@ jest.mock("~/lib/cache", () => ({
   invalidateCache: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("~/server/modules/maps/realm-dem", () => ({ realmDemElevation: jest.fn() }));
+jest.mock("~/lib/worldgen/climate-rules", () => {
+  const actual = jest.requireActual("~/lib/worldgen/climate-rules");
+  return { ...actual, zoneRuleOf: jest.fn(actual.zoneRuleOf) };
+});
 
 import { mkdtempSync, rmSync, truncateSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RealmMapSettings } from "~/lib/maps/realm-map-settings";
 import { CLIMATE_GRID, nearbyPixels } from "~/lib/worldgen/climate-grid";
-import type { ZoneRule } from "~/lib/worldgen/climate-rules";
+import { zoneRuleOf, type ZoneRule } from "~/lib/worldgen/climate-rules";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 import { pointQueryProcedures } from "~/server/api/routers/geo/core/point-queries";
 import { realmClimateAt } from "~/server/modules/maps/realm-climate";
@@ -181,6 +185,8 @@ describe("getPointInfo monthly climate", () => {
     countryId: null,
   };
 
+  const altitude = { ...rainforest, layerType: "altitudes", featureId: "a1", properties: {} };
+
   function ctx(layers: unknown[], map: RealmMapSettings = settings) {
     const db = {
       $transaction: (fn: (tx: unknown) => unknown) => fn(db),
@@ -200,24 +206,65 @@ describe("getPointInfo monthly climate", () => {
   const pin = (context: never) =>
     caller(context).getPointInfo({ lng: 10, lat: 40, realm: "climate" });
 
-  it("fits the months to the zone found at the point, with one read of the realm", async () => {
+  it("fits the months to the zone found at the point, adding no read of the realm", async () => {
     await saveLand(at);
-    const context = ctx([rainforest]);
-    const info = await pin(context);
-    expect(info.monthlyClimate?.meanTemperature).toBeGreaterThanOrEqual(18);
-    const { db } = context as unknown as { db: { realm: { findUnique: jest.Mock } } };
-    // one for the viewed realm's scope, one for its settings: none added for the climate
-    expect(db.realm.findUnique.mock.calls.length).toBeLessThanOrEqual(2);
+    const reads = async (map: RealmMapSettings) => {
+      const context = ctx([rainforest], map);
+      const info = await pin(context);
+      const { db } = context as unknown as { db: { realm: { findUnique: jest.Mock } } };
+      return { info, count: db.realm.findUnique.mock.calls.length };
+    };
+    const without = await reads({});
+    const withClimate = await reads(settings);
+    expect(withClimate.info.monthlyClimate?.meanTemperature).toBeGreaterThanOrEqual(18);
+    expect(withClimate.count).toBe(without.count);
+  });
+
+  it("moves the months to the elevation model's height at the point", async () => {
+    await saveLand({ ...at, temps: flat(20), height: 0 });
+    dem.mockResolvedValue({ metres: 2000, approximate: false, belowSea: false });
+    expect((await pin(ctx([altitude]))).monthlyClimate?.meanTemperature).toBe(7);
+  });
+
+  it("keeps the rest of the pin when the climate part fails", async () => {
+    await saveLand(at);
+    jest.mocked(zoneRuleOf).mockImplementationOnce(() => {
+      throw new Error("unreadable zone");
+    });
+    const info = await pin(ctx([rainforest, altitude]));
+    expect(info.monthlyClimate).toBeNull();
+    expect(info.elevation).not.toBeNull();
   });
 
   it("is null for a realm with no climate file", async () => {
     expect((await pin(ctx([rainforest], {}))).monthlyClimate).toBeNull();
   });
 
-  it("is null at sea off a coast: below sea level with nothing drawn there", async () => {
+  const below = { metres: -200, approximate: false, belowSea: true };
+  const political = { ...rainforest, layerType: "political", featureId: "p1", properties: {} };
+
+  it("is null off a coast, under a climate and a political shape that run over the sea", async () => {
     await saveLand({ x: at.x + 1, y: at.y });
-    dem.mockResolvedValue({ metres: -200, approximate: false, belowSea: true });
+    dem.mockResolvedValue(below);
+    expect((await pin(ctx([rainforest, political]))).monthlyClimate).toBeNull();
     expect((await pin(ctx([]))).monthlyClimate).toBeNull();
+  });
+
+  it("keeps a drawn depression below sea level, under an altitude shape", async () => {
+    await saveLand(at);
+    dem.mockResolvedValue(below);
+    expect((await pin(ctx([rainforest, altitude]))).monthlyClimate).not.toBeNull();
+  });
+
+  it("keeps a coastal land pin whose pixel is sea", async () => {
+    await saveLand({ x: at.x + 1, y: at.y });
+    dem.mockResolvedValue({ metres: 20, approximate: false, belowSea: false });
     expect((await pin(ctx([rainforest]))).monthlyClimate).not.toBeNull();
+  });
+
+  it("without an elevation model, is at sea only where nothing is drawn", async () => {
+    await saveLand(at);
+    expect((await pin(ctx([]))).monthlyClimate).toBeNull();
+    expect((await pin(ctx([political]))).monthlyClimate).not.toBeNull();
   });
 });

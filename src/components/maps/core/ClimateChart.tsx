@@ -33,7 +33,12 @@ export default function ClimateChart({
     <div className="mt-1">
       <div role="img" aria-label={label}>
         <ChartContainer config={CONFIG} className="aspect-auto h-32 w-full tabular-nums">
-          <ComposedChart data={months} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}>
+          {/* Recharts makes its chart a tab stop by default; this one is an image with a table beside it */}
+          <ComposedChart
+            accessibilityLayer={false}
+            data={months}
+            margin={{ top: 6, right: 0, bottom: 0, left: 0 }}
+          >
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="month"
