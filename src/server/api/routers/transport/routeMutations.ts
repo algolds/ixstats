@@ -23,7 +23,7 @@ import {
   normalizeTerrainDifficulty,
   samplePolylinePoints,
 } from "~/lib/maps/geo-math";
-import { getTerrainAtPoint } from "~/lib/country-geo";
+import { groundHeights } from "~/lib/country-geo/base-layer-query";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 
@@ -521,11 +521,11 @@ export const transportRouteMutationsRouter = createTRPCRouter({
 /**
  * Compute accurate route length and terrain difficulty from GeoJSON LineString coordinates.
  * lengthKm uses the IxEarth-calibrated polylineLengthKm haversine.
- * terrainDifficulty samples up to 20 evenly-spaced points via PostGIS altitude data,
+ * terrainDifficulty samples 20 points evenly along the line (`groundHeights`, so the sea counts as 0 m),
  * then normalizes cumulative elevation gain to 0-1.
- * Falls back to countryGeoProfile.terrainRoughness if PostGIS data is unavailable.
+ * Falls back to countryGeoProfile.terrainRoughness where no height can be read.
  */
-async function computeRouteLengthAndDifficulty(
+export async function computeRouteLengthAndDifficulty(
   db: PrismaClient | Prisma.TransactionClient,
   coords: number[][],
   countryId?: string
@@ -536,31 +536,24 @@ async function computeRouteLengthAndDifficulty(
 
   const lengthKm = Math.round(polylineLengthKm(points) * 10) / 10;
 
-  // Sample terrain at up to 20 evenly-spaced points
+  // Sample terrain at 20 points evenly along the line
   const SAMPLE_COUNT = 20;
   const samplePoints = samplePolylinePoints(points, SAMPLE_COUNT);
 
-  let terrainDifficulty: number;
+  let terrainDifficulty: number | null = null;
   if (samplePoints.length >= 2) {
     try {
-      // Sample the route's own realm only; another realm's altitude layer must not set difficulty
+      // Sample the route's own realm only; another realm's terrain must not set difficulty
       const realmId = countryId ? await countryRealmId(db, countryId) : DEFAULT_REALM_ID;
-      const results = await Promise.all(
-        samplePoints.map(([lng, lat]) => getTerrainAtPoint(db as PrismaClient, lng, lat, realmId))
-      );
-      const elevations = results.map((r) => {
-        if (!r.elevationZone) return 0;
-        // Use midpoint of the elevation zone range as sample value
-        return (r.elevationZone.elevationMin + r.elevationZone.elevationMax) / 2;
-      });
-      terrainDifficulty = normalizeTerrainDifficulty(elevations);
+      const heights = await groundHeights(db as PrismaClient, realmId, samplePoints);
+      if (heights.some((height) => height !== null)) {
+        terrainDifficulty = normalizeTerrainDifficulty(heights.map((height) => height ?? 0));
+      }
     } catch {
-      // Terrain data unavailable — fall back to country profile roughness
-      terrainDifficulty = await getFallbackDifficulty(db, countryId);
+      // Terrain data unavailable: the country profile's roughness answers below
     }
-  } else {
-    terrainDifficulty = await getFallbackDifficulty(db, countryId);
   }
+  terrainDifficulty ??= await getFallbackDifficulty(db, countryId);
 
   return { lengthKm, terrainDifficulty };
 }
