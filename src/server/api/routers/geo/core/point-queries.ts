@@ -207,6 +207,14 @@ export const pointQueryProcedures = {
             realmRow?.settings ?? null
           ).catch(() => null),
         ]);
+        const months = await monthlyClimateAt(
+          realmId,
+          mapSettings,
+          input,
+          layerResults,
+          climate,
+          height
+        );
         return {
           coordinates: { lng: input.lng, lat: input.lat },
           elevation: elevationInfo(
@@ -223,7 +231,8 @@ export const pointQueryProcedures = {
            * Temperature and rain through the year; null at sea and without the realm's climate file, and when it
            * could not be read (`monthlyClimateFailed`).
            */
-          ...(await monthlyClimateAt(realmId, mapSettings, input, layerResults, climate, height)),
+          monthlyClimate: months.monthlyClimate,
+          monthlyClimateFailed: months.monthlyClimateFailed,
           country: political
             ? {
                 featureId: political.featureId,
