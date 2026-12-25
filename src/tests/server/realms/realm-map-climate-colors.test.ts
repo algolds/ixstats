@@ -22,6 +22,8 @@ describe("getRealmMapDisplay climate colours", () => {
     expect(findMany).toHaveBeenCalledWith({
       where: { realmId: "r1", layerType: "climate", isActive: true },
       select: { properties: true },
+      // Past the guarded client's 1,000 rows: Eurth alone draws more than half of that
+      take: 50_000,
     });
   });
 

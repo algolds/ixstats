@@ -77,6 +77,8 @@ export async function getRealmMapDisplay(
     : await db.mapLayer.findMany({
         where: { realmId, layerType: "climate", isActive: true },
         select: { properties: true },
+        // Past the database guard's 1000 rows without a `take`
+        take: 50_000,
       });
 
   return {

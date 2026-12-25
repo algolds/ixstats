@@ -29,8 +29,18 @@ function climateFile(realmId: string, version: string): string | null {
     : null;
 }
 
-/** The file's int16 values. Every machine this runs on is little-endian, as the file is. */
-const int16Of = (bytes: Uint8Array): Int16Array => new Int16Array(new Uint8Array(bytes).buffer);
+/**
+ * The file's int16 values, on the same memory where it is aligned: a grid is 13 MB. Every machine this runs on is
+ * little-endian, as the file is.
+ */
+const int16Of = (bytes: Uint8Array): Int16Array =>
+  bytes.byteOffset % Int16Array.BYTES_PER_ELEMENT === 0
+    ? new Int16Array(
+        bytes.buffer,
+        bytes.byteOffset,
+        bytes.byteLength / Int16Array.BYTES_PER_ELEMENT
+      )
+    : new Int16Array(new Uint8Array(bytes).buffer);
 
 export async function saveClimateFile(
   realmId: string,
