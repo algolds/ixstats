@@ -8,10 +8,20 @@
 jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
 jest.mock("~/server/db", () => ({ db: {} }));
 jest.mock("~/server/modules/maps/realm-dem", () => ({ realmDemReader: jest.fn() }));
+jest.mock("~/lib/cache", () => ({
+  ...jest.requireActual("~/lib/cache"),
+  invalidateCache: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("~/server/modules/maps/map-change-log", () => ({
+  withMapChange: jest.fn(
+    (_db: object, _log: object, _rows: object[], write: () => Promise<object>) => write()
+  ),
+}));
 jest.mock("~/server/shared/geo-resource-sync", () => ({
   syncResourcePoolModifiers: jest.fn().mockResolvedValue(undefined),
 }));
 
+import { invalidateCache } from "~/lib/cache";
 import { transportRouteMutationsRouter } from "~/server/api/routers/transport/routeMutations";
 import { realmDemReader } from "~/server/modules/maps/realm-dem";
 import { syncResourcePoolModifiers } from "~/server/shared/geo-resource-sync";
@@ -36,17 +46,31 @@ interface SavedRoute {
   terrainDifficulty: number;
   lengthKm: number;
   properties: { costBillion: number; maintenanceCost: number };
+  stops: { cityId: string }[];
 }
 
-/** The writes happen on the transaction's client; the outer client's own delegates must stay untouched. */
-function fakeDb() {
-  const delegates = () => ({
-    transportRoute: {
-      create: jest.fn(async (_args: { data: SavedRoute }) => ({ id: "route_new" })),
+/**
+ * The writes happen on the transaction's client; the outer client's own delegates must stay untouched. `old`: the
+ * cities each route of the network before this one stops at.
+ */
+function fakeDb(old: string[][] = []) {
+  const routes = () => {
+    const create = jest.fn(async (_args: { data: SavedRoute }) => ({ id: "route_new" }));
+    const before = old.map((stops) => ({ stops: stops.map((cityId) => ({ cityId })) }));
+    return {
+      create,
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-    },
+      findMany: jest.fn(async () => [
+        ...before,
+        ...create.mock.calls.map(([{ data }]) => ({ stops: data.stops })),
+      ]),
+    };
+  };
+  const delegates = () => ({
+    transportRoute: routes(),
     transportHub: {
       create: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       findMany: jest.fn().mockResolvedValue([] as { cityId: string; hubType: string }[]),
     },
@@ -241,13 +265,94 @@ describe("replacing the old network", () => {
     expect(hubs.sort()).toEqual(["B", "C"]);
   });
 
+  it("gives the hubs of a city its count of routes, those already there included", async () => {
+    model(ridge);
+    const db = fakeDb([["A", "B"], ["A"]]);
+    db.tx.transportHub.findMany.mockResolvedValue([{ cityId: "A", hubType: "station" }]);
+    // Two lines, A to B and B to C, added to the old routes
+    await generate(["rail"], db, 100, false);
+
+    expect(db.tx.transportHub.updateMany.mock.calls.map(([args]) => args)).toEqual([
+      { where: { countryId: CALLER_COUNTRY, cityId: "A" }, data: { connections: 3 } },
+      { where: { countryId: CALLER_COUNTRY, cityId: "B" }, data: { connections: 3 } },
+      { where: { countryId: CALLER_COUNTRY, cityId: "C" }, data: { connections: 1 } },
+    ]);
+    const made = db.tx.transportHub.create.mock.calls.map(
+      ([args]: [{ data: { cityId: string; connections: number } }]) => args.data
+    );
+    expect(made.map(({ cityId, connections }) => [cityId, connections])).toEqual([
+      ["B", 3],
+      ["C", 1],
+    ]);
+  });
+
   it("answers with the saved network when the resource sync fails afterwards", async () => {
     model(ridge);
     jest.mocked(syncResourcePoolModifiers).mockRejectedValueOnce(new Error("timeout"));
     const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
 
     await expect(generate(LAND)).resolves.toHaveLength(6);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("resource"), expect.any(Error));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(CALLER_COUNTRY), expect.any(Error));
     log.mockRestore();
+  });
+});
+
+describe("the cached route reads", () => {
+  const READS = [
+    "transport.getCountryRoutes",
+    "transport.getAllRoutesGeoJSON",
+    "transport.getTransportStats",
+    "transport.getRouteById",
+  ];
+  const cleared = jest.mocked(invalidateCache);
+  beforeEach(() => cleared.mockClear());
+
+  it("are cleared once the new network is committed, and only then", async () => {
+    model(ridge);
+    const db = fakeDb();
+    db.$transaction.mockImplementationOnce(async (run) => {
+      const saved = await run(db.tx);
+      expect(cleared).not.toHaveBeenCalled();
+      return saved;
+    });
+    await generate(LAND, db);
+    expect(cleared).toHaveBeenCalledWith(READS);
+  });
+
+  const line = {
+    type: "LineString",
+    coordinates: [
+      [0, 0],
+      [1, 0],
+    ],
+  };
+  const own = { id: "t1", countryId: CALLER_COUNTRY };
+  type Caller = ReturnType<typeof transportRouteMutationsRouter.createCaller>;
+  it.each<[string, (caller: Caller) => Promise<object | null>]>([
+    [
+      "added",
+      (caller) =>
+        caller.createRoute({ countryId: CALLER_COUNTRY, routeType: "road", geometry: line }),
+    ],
+    ["edited", (caller) => caller.updateRoute({ ...own, name: "Coast road" })],
+    ["reshaped", (caller) => caller.updateRouteGeometry({ ...own, geometry: line })],
+    ["deleted", (caller) => caller.deleteRoute(own)],
+  ])("are cleared when a route is %s, though the resource sync fails", async (_what, change) => {
+    model(ridge);
+    const stored = { ...own, routeType: "road", realmId: "r_eurth", properties: {} };
+    const db = {
+      ...fakeDb(),
+      transportRoute: {
+        findFirst: jest.fn().mockResolvedValue(stored),
+        findUnique: jest.fn().mockResolvedValue(stored),
+        create: jest.fn().mockResolvedValue(stored),
+        update: jest.fn().mockResolvedValue(stored),
+        delete: jest.fn().mockResolvedValue(stored),
+      },
+    };
+    jest.mocked(syncResourcePoolModifiers).mockRejectedValueOnce(new Error("timeout"));
+    const caller = transportRouteMutationsRouter.createCaller(createIdorContext(db));
+    await expect(change(caller)).rejects.toThrow("timeout");
+    expect(cleared).toHaveBeenCalledWith(READS);
   });
 });

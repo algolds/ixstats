@@ -448,9 +448,11 @@ describe("transport rows", () => {
       transportRoute: {
         create: jest.fn(async ({ data }: { data: object }) => ({ id: "route_new", ...data })),
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       transportHub: {
         create: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         findMany: jest.fn().mockResolvedValue([]),
       },
       $executeRaw: jest.fn().mockResolvedValue(1),

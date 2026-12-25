@@ -8,6 +8,7 @@
 import * as z from "zod/v4";
 import { TRPCError } from "@trpc/server";
 import type { PrismaClient, Prisma } from "@prisma/client";
+import { invalidateCache } from "~/lib/cache";
 import { createTRPCRouter, standardMutationMapFeatureOwnerProcedure } from "~/server/api/trpc";
 import { assertCountryResourceWriteAccess } from "~/server/shared/country-authorization";
 import { resolveTransportRouteCountryId } from "~/server/shared/country-resource-owner";
@@ -52,6 +53,15 @@ async function assertRouteWriter(
   if (countryId && ctx.country?.id === countryId) return;
   await assertCountryResourceWriteAccess(ctx, countryId, "Transport route");
 }
+
+/** Drops the transport reads the server caches for a minute. Call it once the write has committed. */
+const clearRouteReads = () =>
+  invalidateCache([
+    "transport.getCountryRoutes",
+    "transport.getAllRoutesGeoJSON",
+    "transport.getTransportStats",
+    "transport.getRouteById",
+  ]).catch(() => undefined);
 
 export const transportRouteMutationsRouter = createTRPCRouter({
   // ponytail: bulk regeneration is not logged as an undoable edit.
@@ -188,10 +198,14 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         cities: cityNodes,
         clearExisting: input.clearExisting,
       });
+      await clearRouteReads();
 
       // The network is saved by now: an error here would have the player generate it a second time
       await syncResourcePoolModifiers(ctx.db, input.countryId).catch((error: Error) =>
-        console.error("[transport] resource sync failed after saving a generated network", error)
+        console.error(
+          `[transport] resource sync of ${input.countryId} failed after saving a generated network`,
+          error
+        )
       );
 
       return {
@@ -272,6 +286,7 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         }
       );
 
+      await clearRouteReads();
       await syncResourcePoolModifiers(ctx.db, input.countryId);
 
       return route;
@@ -299,6 +314,7 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         [{ table: "TransportRoute", id: input.id }],
         async () => ({ result: await ctx.db.transportRoute.delete({ where: { id: input.id } }) })
       );
+      await clearRouteReads();
       await syncResourcePoolModifiers(ctx.db, input.countryId);
       return deleted;
     }),
@@ -387,6 +403,7 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         })
       );
 
+      await clearRouteReads();
       await syncResourcePoolModifiers(ctx.db, countryId);
 
       return updated;
@@ -457,6 +474,7 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         })
       );
 
+      await clearRouteReads();
       await syncResourcePoolModifiers(ctx.db, input.countryId);
 
       return updated;

@@ -130,11 +130,8 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
       )}
 
       {generateNotice && (
-        <div
-          role="status"
-          className="rounded-control-sm bg-green/15 text-footnote text-green-ink flex items-center gap-2 p-2"
-        >
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+        <div className="rounded-control-sm bg-green/15 text-footnote text-green-ink flex items-center gap-2 p-2">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>{generateNotice}</span>
         </div>
       )}

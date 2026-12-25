@@ -51,9 +51,24 @@ function hubType(city: CityNode, routeCount: number): string {
   return routeCount > 3 ? "junction" : "station";
 }
 
+/** How many of the nation's saved routes stop at each city, the old network's included. */
+async function routesPerCity(tx: Prisma.TransactionClient, countryId: string) {
+  const routes = await tx.transportRoute.findMany({
+    where: { countryId },
+    select: { stops: true },
+    take: 50_000,
+  });
+  const counts = new Map<string, number>();
+  for (const { stops } of routes) {
+    const cities = new Set(((stops as { cityId: string }[] | null) ?? []).map((s) => s.cityId));
+    for (const cityId of cities) counts.set(cityId, (counts.get(cityId) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /**
  * A hub for every city a route stops at, unless the city has one of that type already (routes added to the old
- * network); returns how many were added.
+ * network): that one gets the new count of routes. Returns how many were added.
  */
 async function createHubs(tx: Prisma.TransactionClient, network: Network): Promise<number> {
   const { countryId, realmId, routes, cities } = network;
@@ -63,12 +78,15 @@ async function createHubs(tx: Prisma.TransactionClient, network: Network): Promi
     select: { cityId: true, hubType: true },
   });
   const taken = new Set(existing.map((hub) => `${hub.cityId}:${hub.hubType}`));
+  const counts = await routesPerCity(tx, countryId);
   let created = 0;
   for (const cityId of stopCities) {
     const city = cities.find((c) => c.id === cityId);
     if (!city) continue;
-    const connections = routes.filter((r) => r.stops.some((s) => s.cityId === cityId)).length;
-    const type = hubType(city, connections);
+    const connections = counts.get(cityId) ?? 0;
+    await tx.transportHub.updateMany({ where: { countryId, cityId }, data: { connections } });
+    const added = routes.filter((r) => r.stops.some((s) => s.cityId === cityId)).length;
+    const type = hubType(city, added);
     if (taken.has(`${cityId}:${type}`)) continue;
     await tx.transportHub.create({
       data: {

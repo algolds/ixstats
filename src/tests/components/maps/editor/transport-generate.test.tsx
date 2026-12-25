@@ -1,26 +1,33 @@
-/** The Generate tab of the transport panel: a refused generation is said there, and an older success notice goes. */
+/**
+ * The Generate tab of the transport panel: a refused generation is said there, and an older success notice goes. The
+ * panel and the editor's menu refetch the same reads after a generation.
+ */
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { EditorConfirmHost } from "~/components/maps/editor/components/EditorConfirmDialog";
+import { useEditorServerMutations } from "~/components/maps/editor/hooks/useEditorOverlayServices";
 import { TransportPropertyForm } from "~/components/maps/editor/properties/TransportPropertyForm";
 
 const REFUSAL = "No routes could be generated from these cities and route types.";
 const mockOutcome = { error: null as string | null };
 const mockSent = jest.fn();
+const mockRefetched = jest.fn();
 
 jest.mock("~/trpc/react", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   const query = () => ({ data: undefined, isLoading: false });
-  const invalidate = () => Promise.resolve();
+  const read = (name: string) => ({ invalidate: async () => mockRefetched(name) });
   return {
     api: {
       useUtils: () => ({
         transport: {
-          getCountryRoutes: { invalidate },
-          getAllRoutesGeoJSON: { invalidate },
-          getTransportStats: { invalidate },
+          getCountryRoutes: read("getCountryRoutes"),
+          getAllRoutesGeoJSON: read("getAllRoutesGeoJSON"),
+          getTransportStats: read("getTransportStats"),
         },
       }),
+      geoCore: { recalculateGeoProfiles: { useMutation: () => ({}) } },
+      geoFeatures: { simplifySubdivisions: { useMutation: () => ({}) } },
       transport: {
         generateRoutes: {
           useMutation: ({ onSuccess }: { onSuccess: () => void }) => {
@@ -95,4 +102,44 @@ it("asks before it replaces them, and only then", async () => {
     routeTypes: ["rail", "highway"],
     clearExisting: true,
   });
+});
+
+it.each([
+  [
+    "the panel",
+    () => {
+      render(<TransportPropertyForm countryId="k1" onCancel={() => undefined} />);
+      openGenerate();
+      generate();
+    },
+  ],
+  [
+    "the editor's menu",
+    () => {
+      const editor = {} as Parameters<typeof useEditorServerMutations>[0];
+      const { result } = renderHook(() => useEditorServerMutations(editor));
+      act(() => result.current.generateTransport.mutate({ countryId: "k1" }));
+    },
+  ],
+])("refetches the routes, the world's routes and the totals after generating from %s", (_, run) => {
+  mockOutcome.error = null;
+  mockRefetched.mockClear();
+  run();
+  expect(mockRefetched.mock.calls.flat().sort()).toEqual([
+    "getAllRoutesGeoJSON",
+    "getCountryRoutes",
+    "getTransportStats",
+  ]);
+});
+
+it("announces the success in a box that was there before, on the tab the panel moves to", () => {
+  mockOutcome.error = null;
+  render(<TransportPropertyForm countryId="k1" onCancel={() => undefined} />);
+  openGenerate();
+  const box = screen.getByRole("status");
+  expect(box).toBeEmptyDOMElement();
+  generate();
+  expect(screen.getByRole("tab", { name: /Routes/ })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("status")).toBe(box);
+  expect(box).toHaveTextContent("Routes generated successfully!");
 });
