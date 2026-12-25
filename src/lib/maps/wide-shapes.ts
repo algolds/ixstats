@@ -37,14 +37,23 @@ export const holdsPoint = ({ wideGeometry }: Candidate, lng: number, lat: number
   !wideGeometry || geometryContains(wideGeometry, lng, lat);
 
 /**
- * The row's geometry with a shape across 180° split into clean pieces either side of it (as tile-render.ts does), so
- * that spatial intersections, borders and perimeters come out right.
+ * True when a piece `g` as wide as the world crosses 180°: its ring jumps there. One edge the whole way from -180 to
+ * 180 is no jump but the side of a band round a pole; two are such a band drawn as a box when nothing is left of it
+ * once shifted, else a shape with its own points on 180°.
+ */
+const crossesSeam = (g: string) => `ST_XMax(${g}) - ST_XMin(${g}) > 180
+    AND (SELECT bool_or(w < 360) OR count(*) > 1 AND ST_Area(ST_ShiftLongitude(${g})) > 0
+      FROM ST_DumpSegments(${g}) e, LATERAL (SELECT ST_XMax(e.geom) - ST_XMin(e.geom) AS w) edge WHERE w > 180)`;
+
+/**
+ * The row's geometry with a shape across 180° split into clean pieces either side of it, so that spatial
+ * intersections, borders and perimeters come out right; `splitAtSeam` in SQL. A band round a pole stays as it is.
  */
 export function unwrappedGeom(alias: string): string {
   return `CASE
   WHEN ST_XMax(${alias}.geom_postgis) - ST_XMin(${alias}.geom_postgis) > 180 AND ${alias}.geometry IS NOT NULL
     THEN ST_CollectionExtract(
-      (SELECT ST_Collect(CASE WHEN ST_XMax(d.geom) - ST_XMin(d.geom) > 180
+      (SELECT ST_Collect(CASE WHEN ${crossesSeam("d.geom")}
           THEN ST_WrapX(ST_ShiftLongitude(d.geom), 180, -360) ELSE d.geom END)
         FROM ST_Dump(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(${alias}.geometry::text), 4326), 3)) d),
       3)

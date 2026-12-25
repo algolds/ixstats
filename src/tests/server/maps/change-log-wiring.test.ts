@@ -59,7 +59,10 @@ function fakeDb() {
       })),
       update: jest.fn(async () => ({ id: "sub_venceia", name: "Venceia North" })),
       findUnique: jest.fn(async () => null),
+      count: jest.fn(async () => 1),
+      updateMany: jest.fn(async (_args: unknown) => ({ count: 1 })),
     },
+    $transaction: jest.fn(async (writes: Promise<unknown>[]) => Promise.all(writes)),
     mapChangeLog: { create: logCreate },
   };
 }
@@ -120,5 +123,38 @@ describe("editor writes land in the realm change log", () => {
       summary: "Renamed region Venceia North",
       features: [{ table: "Subdivision", id: "sub_venceia" }],
     });
+  });
+
+  it("stores a neighbour the reshape moved across 180° in its parts either side of it, and logs it", async () => {
+    const db = fakeDb();
+    await createCallerFactory(geoFeaturesSubdivisionsCrudRouter)(adminCtx(db)).updateSubdivision({
+      countryId: COUNTRY,
+      subdivisionId: "sub_venceia",
+      cascadedNeighbors: [
+        {
+          subdivisionId: "sub_east",
+          geometry: {
+            type: "Polygon",
+            coordinates: [[[178, 0], [-178, 0], [-178, 4], [178, 4], [178, 0]]], // prettier-ignore
+          },
+        },
+      ],
+    });
+
+    expect(db.subdivision.updateMany).toHaveBeenCalledTimes(1);
+    const { where, data } = db.subdivision.updateMany.mock.calls[0]![0] as {
+      where: object;
+      data: { geometry: { coordinates: number[][][][] } };
+    };
+    expect(where).toEqual({ id: "sub_east", countryId: COUNTRY });
+    const lngs = data.geometry.coordinates.map(([ring]) => ring!.map(([lng]) => lng!));
+    expect(lngs.map((ring) => [Math.min(...ring), Math.max(...ring)]).sort()).toEqual([
+      [-180, -178],
+      [178, 180],
+    ]);
+    expect(db.mapChangeLog.create.mock.calls[0]![0].data.features).toEqual([
+      { table: "Subdivision", id: "sub_venceia" },
+      { table: "Subdivision", id: "sub_east" },
+    ]);
   });
 });

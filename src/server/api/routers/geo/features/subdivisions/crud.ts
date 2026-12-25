@@ -245,7 +245,7 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
               input.cascadedNeighbors.map((neighbor) =>
                 ctx.db.subdivision.updateMany({
                   where: { id: neighbor.subdivisionId, countryId: input.countryId },
-                  data: { geometry: splitAtSeam(neighbor.geometry) as any },
+                  data: { geometry: { ...splitAtSeam(neighbor.geometry) } },
                 })
               )
             );
