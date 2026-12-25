@@ -268,3 +268,107 @@ describe("getPointInfo monthly climate", () => {
     expect((await pin(ctx([political]))).monthlyClimate).not.toBeNull();
   });
 });
+
+/** PostGIS keeps a shape across 180° as slivers, so such a row comes back with its GeoJSON to be judged here. */
+describe("getPointInfo across 180°", () => {
+  const caller = createCallerFactory(createTRPCRouter({ ...pointQueryProcedures }));
+  const across = {
+    type: "Polygon",
+    coordinates: [
+      [
+        [170, -10],
+        [-170, -10],
+        [-170, 0],
+        [170, 0],
+        [170, -10],
+      ],
+    ],
+  };
+  const row = (layerType: string, properties: object) => ({
+    layerType,
+    featureId: `${layerType}-1`,
+    displayName: null,
+    properties,
+    countryId: layerType === "political" ? "metzetta" : null,
+    wideGeometry: across,
+  });
+  const layers = [
+    row("political", {}),
+    row("climate", { code: "Ar" }),
+    row("altitudes", { zoneName: "Coastal Lowlands" }),
+  ];
+  const province = { id: "s1", name: "Outer Isles", type: "province" };
+
+  function ctx(subdivisions: object[] = []) {
+    const db = {
+      $transaction: (fn: (tx: unknown) => unknown) => fn(db),
+      $executeRawUnsafe: jest.fn().mockResolvedValue(0),
+      $queryRawUnsafe: jest.fn(async (sql: string) =>
+        sql.includes("FROM subdivisions") ? subdivisions : layers
+      ),
+      realm: {
+        findUnique: jest.fn().mockResolvedValue({ id: REALM, settings: { map: settings } }),
+      },
+      country: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: "metzetta",
+          name: "Metzetta",
+          slug: "metzetta",
+          flag: null,
+        }),
+      },
+    };
+    return {
+      db,
+      user: null,
+      auth: null,
+      rateLimitIdentifier: "test",
+      headers: new Headers(),
+    } as never;
+  }
+
+  const pin = (lng: number, lat: number, subdivisions?: object[]) =>
+    caller(ctx(subdivisions)).getPointInfo({ lng, lat, realm: "climate" });
+  const land = { x: columnOf(179.3), y: rowOf(-3.2) };
+
+  it("reports the rows whose drawn shape holds the pin, with the fitted months", async () => {
+    await saveLand(land);
+    const info = await pin(179.3, -3.2);
+    expect(info.country?.name).toBe("Metzetta");
+    expect(info.climate).not.toBeNull();
+    expect(info.elevation?.zoneName).toBe("Coastal Lowlands");
+    expect(info.monthlyClimate?.meanTemperature).toBeGreaterThanOrEqual(18);
+    expect(JSON.stringify(info)).not.toMatch(/Polygon|wideGeometry/);
+  });
+
+  it("drops the rows that only their slivers put at the pin, and calls it sea", async () => {
+    await saveLand({ x: columnOf(20), y: rowOf(15) });
+    for (const height of [null, { metres: -900, approximate: false, belowSea: true }]) {
+      dem.mockResolvedValue(height);
+      expect(await pin(20, 15)).toMatchObject({
+        country: null,
+        climate: null,
+        elevation: null,
+        subdivision: null,
+        monthlyClimate: null,
+      });
+    }
+  });
+
+  it("finds the province past one that only its slivers put at the pin", async () => {
+    const elsewhere = {
+      ...across,
+      coordinates: [across.coordinates[0]!.map(([x, y]) => [x, -y!])],
+    };
+    const info = await pin(-175, -5, [
+      { id: "s0", name: "North Isles", type: "province", wideGeometry: elsewhere },
+      { ...province, wideGeometry: across },
+    ]);
+    expect(info.subdivision).toEqual(province);
+  });
+
+  it("keeps a narrow province, which PostGIS has already judged", async () => {
+    const info = await pin(-175, -5, [{ ...province, wideGeometry: null }]);
+    expect(info.subdivision).toEqual(province);
+  });
+});

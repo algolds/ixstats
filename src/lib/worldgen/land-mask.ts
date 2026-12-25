@@ -1,5 +1,6 @@
 /**
- * Land mask: a realm's own map as an equirectangular raster the generator fits a world around.
+ * Land mask: a realm's own map as an equirectangular raster the generator fits a world around, and whether a
+ * point is inside one of its drawn shapes.
  *
  * Pure (no DOM, no node APIs) so the World tab's worker can rasterise the realm's layers itself.
  * Row 0 is 90°N, column 0 is 180°W; a pixel's value is that of its centre.
@@ -27,6 +28,7 @@ export type LandMaskLayers = {
 };
 
 type Ring = Position[];
+type UnwrappedRing = { xs: number[]; ys: number[] };
 /** Fills pixels [x0, x1) of a row. */
 type SpanFill = (rowStart: number, x0: number, x1: number) => void;
 
@@ -56,13 +58,7 @@ function pixelAt({ width, height }: LandMask, lng: number, lat: number): number 
  */
 export function markPolygons(mask: LandMask, { features }: LayerFeatures): void {
   for (const { geometry } of features) {
-    const polygons =
-      geometry?.type === "Polygon"
-        ? [geometry.coordinates]
-        : geometry?.type === "MultiPolygon"
-          ? geometry.coordinates
-          : [];
-    for (const [outer] of polygons) {
+    for (const [outer] of polygonsOf(geometry)) {
       const point = outer?.find(isPosition);
       if (point) mask.land[pixelAt(mask, point[0]!, point[1]!)] = 1;
     }
@@ -90,6 +86,38 @@ export function rasterizeLandMask(layers: LandMaskLayers, width = 1024): LandMas
   const zone = rasterizeZones(layers.altitudes, rasterizer, w * h);
   if (zone) mask.zone = zone;
   return mask;
+}
+
+/**
+ * Whether the point is inside a Polygon or MultiPolygon as the mask would fill it: edges the short way round the
+ * globe, holes cut out, rings round a pole closed over it. False for any other geometry.
+ */
+export function geometryContains(
+  geometry: Geometry | null | undefined,
+  lng: number,
+  lat: number
+): boolean {
+  return polygonsOf(geometry).some((polygon) => {
+    let inside = false;
+    for (const ring of unwrapPolygon(polygon)) {
+      for (const shift of [-360, 0, 360]) {
+        if (oddCrossingsWest(ring, lng + shift, lat)) inside = !inside;
+      }
+    }
+    return inside;
+  });
+}
+
+/** Even-odd test of one continuous ring: its edges crossing the point's latitude at or west of the point. */
+function oddCrossingsWest({ xs, ys }: UnwrappedRing, x: number, y: number): boolean {
+  let odd = false;
+  for (let i = 0; i < xs.length - 1; i++) {
+    const y0 = ys[i]!;
+    const y1 = ys[i + 1]!;
+    if (y0 <= y === y1 <= y) continue;
+    if (xs[i]! + ((y - y0) * (xs[i + 1]! - xs[i]!)) / (y1 - y0) <= x) odd = !odd;
+  }
+  return odd;
 }
 
 /** Value of `rasterizeValues` at a pixel no feature covers. */
@@ -156,6 +184,11 @@ function clampIndex(i: number, size: number): number {
   return i < 0 ? 0 : i >= size ? size - 1 : i;
 }
 
+function polygonsOf(geometry: Geometry | null | undefined): Ring[][] {
+  if (geometry?.type === "Polygon") return [geometry.coordinates];
+  return geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
+}
+
 function isPosition(p: Position | undefined): p is Position {
   return p !== undefined && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 }
@@ -176,26 +209,14 @@ class ScanlineFiller {
   }
 
   fillGeometry(geometry: Geometry | null | undefined, fill: SpanFill): void {
-    if (geometry?.type === "Polygon") this.fillPolygon(geometry.coordinates, fill);
-    else if (geometry?.type === "MultiPolygon") {
-      for (const polygon of geometry.coordinates) this.fillPolygon(polygon, fill);
+    for (const polygon of polygonsOf(geometry)) {
+      for (const ring of unwrapPolygon(polygon)) this.collect(ring);
+      this.flush(fill);
     }
-  }
-
-  private fillPolygon(rings: Ring[], fill: SpanFill): void {
-    const [outer, ...holes] = rings;
-    const exterior = outer && unwrap(outer);
-    if (!exterior) return;
-    this.collect(exterior);
-    for (const hole of holes) {
-      const unwrapped = unwrap(hole);
-      if (unwrapped) this.collect(unwrapped);
-    }
-    this.flush(fill);
   }
 
   /** Add the ring's edge crossings, at every 360° copy that can reach the map, to the rows it spans. */
-  private collect(ring: { xs: number[]; ys: number[] }): void {
+  private collect(ring: UnwrappedRing): void {
     const { xs, ys } = ring;
     let xMin = Infinity;
     let xMax = -Infinity;
@@ -257,7 +278,7 @@ function lngStep(from: Position, to: Position): number {
  * The ring with continuous longitudes, or null when it is unusable. A ring that winds once around a
  * pole ends 360° from where it started; it is closed over that pole so the cap is what gets filled.
  */
-function unwrap(ring: Ring): { xs: number[]; ys: number[] } | null {
+function unwrap(ring: Ring): UnwrappedRing | null {
   if (ring.length < 3 || !ring.every(isPosition)) return null;
   const first = ring[0]!;
   const last = ring[ring.length - 1]!;
@@ -276,4 +297,11 @@ function unwrap(ring: Ring): { xs: number[]; ys: number[] } | null {
     ys.push(pole, pole, ys[0]!);
   }
   return { xs, ys };
+}
+
+/** A polygon's usable rings with continuous longitudes, the outer one first; none when that one is unusable. */
+function unwrapPolygon([outer, ...holes]: Ring[]): UnwrappedRing[] {
+  const exterior = outer && unwrap(outer);
+  if (!exterior) return [];
+  return [exterior, ...holes.map(unwrap).filter((ring) => ring !== null)];
 }

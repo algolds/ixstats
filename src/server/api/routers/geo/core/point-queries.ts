@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Geometry } from "geojson";
 import { rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
@@ -13,6 +14,7 @@ import {
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { CLIMATE_COLOR_MAP } from "./shared";
 import { zoneRuleOf } from "~/lib/worldgen/climate-rules";
+import { geometryContains } from "~/lib/worldgen/land-mask";
 import { realmClimateAt } from "~/server/modules/maps/realm-climate";
 import { realmDemElevation } from "~/server/modules/maps/realm-dem";
 
@@ -44,6 +46,24 @@ async function withPointQueryTimeout<T>(
     { timeout: POINT_QUERY_TIMEOUT_MS + 4000, maxWait: POINT_QUERY_TIMEOUT_MS + 4000 }
   );
 }
+
+/**
+ * A shape across 180° is stored in PostGIS as slivers round the world, so a row this wide is chosen by latitude
+ * alone and judged on its GeoJSON by `holdsPoint`.
+ */
+const WIDE_ROW = "ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180";
+const WIDE_GEOMETRY = `CASE WHEN ${WIDE_ROW} THEN geometry END AS "wideGeometry"`;
+
+/** SQL condition for the rows that may hold the point; the parameters are the numbers of its longitude and latitude. */
+const nearPoint = (lng: number, lat: number) =>
+  `geom_postgis && ST_MakeEnvelope(-180, $${lat}, 180, $${lat}, 4326)
+   AND (${WIDE_ROW} OR ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($${lng}, $${lat}), 4326)))`;
+
+type Candidate = { wideGeometry: Geometry | null };
+
+/** A narrow row was already judged by PostGIS; a wide one is judged here. */
+const holdsPoint = ({ wideGeometry }: Candidate, lng: number, lat: number) =>
+  !wideGeometry || geometryContains(wideGeometry, lng, lat);
 
 type PointLayer = { properties: Record<string, unknown> };
 
@@ -112,18 +132,18 @@ async function monthlyClimateAt(
 async function findSubdivisionAt(db: PrismaClient, countryId: string, lng: number, lat: number) {
   try {
     const rows = await withPointQueryTimeout(db, (tx) =>
-      tx.$queryRawUnsafe<Array<{ id: string; name: string; type: string | null }>>(
-        `SELECT id, name, type FROM subdivisions
+      tx.$queryRawUnsafe<Array<{ id: string; name: string; type: string | null } & Candidate>>(
+        `SELECT id, name, type, ${WIDE_GEOMETRY} FROM subdivisions
                WHERE "countryId" = $1 AND status = 'approved'
                  AND geom_postgis IS NOT NULL
-                 AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($2, $3), 4326))
-               LIMIT 1`,
+                 AND ${nearPoint(2, 3)}`,
         countryId,
         lng,
         lat
       )
     );
-    return rows[0] ?? null;
+    const found = rows.find((row) => holdsPoint(row, lng, lat));
+    return found ? { id: found.id, name: found.name, type: found.type } : null;
   } catch {
     return null;
   }
@@ -146,24 +166,26 @@ export const pointQueryProcedures = {
       try {
         // Query the viewed realm's altitude, climate, and political layers + settings once in parallel
         const realmId = await viewerRealmId(ctx, input.realm);
-        const [layerResults, realmRow] = await Promise.all([
+        const [candidates, realmRow] = await Promise.all([
           withPointQueryTimeout(ctx.db, (tx) =>
             tx.$queryRawUnsafe<
-              Array<{
-                layerType: string;
-                featureId: string;
-                displayName: string | null;
-                properties: Record<string, unknown>;
-                countryId: string | null;
-              }>
+              Array<
+                {
+                  layerType: string;
+                  featureId: string;
+                  displayName: string | null;
+                  properties: Record<string, unknown>;
+                  countryId: string | null;
+                } & Candidate
+              >
             >(
-              `SELECT "layerType", "featureId", "displayName", properties, "countryId"
+              `SELECT "layerType", "featureId", "displayName", properties, "countryId", ${WIDE_GEOMETRY}
              FROM map_layers
              WHERE "isActive" = true
                AND geom_postgis IS NOT NULL
                AND "layerType" IN ('altitudes', 'climate', 'political')
                AND "worldId" = $3
-               AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($1, $2), 4326))`,
+               AND ${nearPoint(1, 2)}`,
               input.lng,
               input.lat,
               realmId
@@ -172,6 +194,7 @@ export const pointQueryProcedures = {
           ctx.db.realm.findUnique({ where: { id: realmId }, select: { settings: true } }),
         ]);
 
+        const layerResults = candidates.filter((row) => holdsPoint(row, input.lng, input.lat));
         const mapSettings = parseRealmMapSettings(realmRow?.settings);
         const political = layerResults.find((r) => r.layerType === "political");
         const climate = layerResults.find((r) => r.layerType === "climate");
