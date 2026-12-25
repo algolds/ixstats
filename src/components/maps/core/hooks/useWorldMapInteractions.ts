@@ -117,11 +117,15 @@ function coalesceToFrame<T>(handler: (arg: T) => void) {
   };
 }
 
-/** Dim countries outside the active continent/region filter (or restore the active look's resting opacity). */
+/**
+ * Dim countries outside the active continent/region filter (or restore the active look's resting opacity). While the
+ * World Editor shows climate zones (`zonesShown`) the fill clears, filter or not, so the zones under it can be read.
+ */
 export function applyGeographyFilter(
   map: MapLibreMap,
   filter: UseWorldMapInteractionsProps["geographyFilter"],
-  look: MapLook
+  look: MapLook,
+  zonesShown = false
 ) {
   const matches: ExpressionSpecification | undefined = filter
     ? ["==", ["get", filter.type === "continent" ? "_continent" : "_region"], filter.value]
@@ -129,7 +133,9 @@ export function applyGeographyFilter(
   map.setPaintProperty(
     "fill-political",
     "fill-opacity",
-    matches ? ["case", matches, 0.6, 0.08] : politicalFillOpacity(look !== "standard")
+    matches && !zonesShown
+      ? ["case", matches, 0.6, 0.08]
+      : politicalFillOpacity(zonesShown || look !== "standard")
   );
   if (map.getLayer("country-name-labels")) {
     map.setPaintProperty(
@@ -203,6 +209,7 @@ export function useWorldMapInteractions({
   const hoverRef = useRef<HoverState>({ featureId: null, overlayKey: null, subdivisionId: null });
   const selectedIdxRef = useRef<SelectedIdx>({ data: null, idx: -1 });
   const isDraggingRef = useRef(false);
+  const worldEditorOpen = editorInteractionMode !== undefined;
 
   // Keep latest callbacks to avoid stale listeners
   const handlersRef = useRef({ onCountryClick, onCountryHover, onMapClick, onFeatureClick });
@@ -418,8 +425,13 @@ export function useWorldMapInteractions({
   useEffect(() => {
     if (!map || !isLoaded || !map.getLayer("fill-political")) return;
     if (layers.find((l) => l.type === "political")?.visible === false) return;
-    applyGeographyFilter(map, geographyFilter, look);
-  }, [map, isLoaded, geographyFilter, layers, look]);
+    // The Terrain base map draws no climate zones, so nothing has to give way to them
+    const zonesShown =
+      worldEditorOpen &&
+      look !== "terrain" &&
+      layers.some((l) => l.type === "climate" && l.visible);
+    applyGeographyFilter(map, geographyFilter, look, zonesShown);
+  }, [map, isLoaded, geographyFilter, layers, look, worldEditorOpen]);
 
   useEffect(() => {
     if (!map || !isLoaded) return;

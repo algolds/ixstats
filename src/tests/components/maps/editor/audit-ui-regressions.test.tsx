@@ -1,6 +1,9 @@
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { Polygon } from "geojson";
-import { applyGeographyFilter } from "~/components/maps/core/hooks/useWorldMapInteractions";
+import {
+  applyGeographyFilter,
+  useWorldMapInteractions,
+} from "~/components/maps/core/hooks/useWorldMapInteractions";
 import {
   politicalFillOpacity,
   useWorldMapLayers,
@@ -339,5 +342,140 @@ describe("the map's layer switches while the World Editor is open", () => {
     expect(visibility("country-name-labels")).toBe("visible");
     expect(visibility("fill-lakes")).toBe("none");
     expect(visibility("fill-climate")).toBe("none");
+  });
+});
+
+describe("the country colours while the World Editor shows climate zones", () => {
+  const layersWith = (on: MapLayerType[]): MapLayerData[] =>
+    (["climate", "political"] as const).map((type) => ({
+      type,
+      data: { type: "FeatureCollection", features: [] },
+      visible: on.includes(type),
+    }));
+
+  interface Props {
+    on: MapLayerType[];
+    editor: boolean;
+    look?: MapLook;
+    continent?: string;
+  }
+
+  /** The two hooks that paint the political fill, mounted in the order the world map mounts them. */
+  const mountMap = (initial: Props) => {
+    const fake = createFakeMapLibre({ layers: [{ id: "fill-political" }] });
+    // No canvas container: the pointer handlers, which this is not about, stay unattached
+    Object.assign(fake.map, {
+      getCanvasContainer: () => null,
+      getLayersOrder: () => [...fake.layers.keys()],
+      moveLayer: jest.fn(),
+      removeFeatureState: jest.fn(),
+    });
+    // The map already holds these sources, so the layers hook adds nothing over the fill
+    for (const { type } of layersWith([])) {
+      fake.map.addSource(`source-${type}`, {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
+    const labelFeaturesRef = { current: null };
+    const tooltipPopupRef = { current: null };
+    // As the map holds them: the same arrays until a layer or its visibility changes
+    const layerSets = new Map<string, MapLayerData[]>();
+    const layersFor = (on: MapLayerType[]) => {
+      const key = on.join();
+      const layers = layerSets.get(key) ?? layersWith(on);
+      layerSets.set(key, layers);
+      return layers;
+    };
+    const hook = renderHook(
+      ({ on, editor, look = "standard", continent }: Props) => {
+        const layers = layersFor(on);
+        useWorldMapInteractions({
+          map: fake.map,
+          isLoaded: true,
+          layers,
+          look,
+          geographyFilter: continent ? { type: "continent", value: continent } : null,
+          editorInteractionMode: editor ? "select" : undefined,
+          labelFeaturesRef,
+          tooltipPopupRef,
+        });
+        useWorldMapLayers({
+          map: fake.map,
+          isLoaded: true,
+          layers,
+          look,
+          projectionMode: "globe",
+          updateDistanceFade: () => {},
+          labelFeaturesRef,
+          worldEditorActive: editor,
+        });
+      },
+      { initialProps: initial }
+    );
+    return {
+      fill: () => fake.layers.get("fill-political")!.paint["fill-opacity"],
+      show: (props: Props) => hook.rerender(props),
+    };
+  };
+  /** Fully drawn, and the clear fill that still answers the pointer. */
+  const full = politicalFillOpacity(false);
+  const faded = politicalFillOpacity(true);
+
+  it("fades them while climate zones are on and brings them back when they go off", () => {
+    const { fill, show } = mountMap({ on: ["political"], editor: true });
+    expect(fill()).toEqual(full);
+    show({ on: ["political", "climate"], editor: true });
+    expect(fill()).toEqual(faded);
+    show({ on: ["political"], editor: true });
+    expect(fill()).toEqual(full);
+  });
+
+  it("fades them when the editor opens over zones already on, and brings them back when it closes", () => {
+    const { fill, show } = mountMap({ on: ["political", "climate"], editor: false });
+    expect(fill()).toEqual(full);
+    show({ on: ["political", "climate"], editor: true });
+    expect(fill()).toEqual(faded);
+    show({ on: ["political", "climate"], editor: false });
+    expect(fill()).toEqual(full);
+  });
+
+  it("keeps them faded across a refresh of the map's layers", () => {
+    const { fill, show } = mountMap({ on: ["political", "climate"], editor: true });
+    // A new layers array, as a data refresh gives
+    show({ on: ["climate", "political"], editor: true });
+    expect(fill()).toEqual(faded);
+  });
+
+  it("fades them under a continent filter too, and gives the filter its colours back", () => {
+    const filtered = { editor: true, continent: "Aurelia" };
+    const { fill, show } = mountMap({ on: ["political"], ...filtered });
+    const byContinent = fill();
+    expect(byContinent).not.toEqual(full);
+    show({ on: ["political", "climate"], ...filtered });
+    expect(fill()).toEqual(faded);
+    show({ on: ["political"], ...filtered });
+    expect(fill()).toEqual(byContinent);
+  });
+
+  it("never fades the main map for climate zones", () => {
+    const { fill, show } = mountMap({ on: ["political"], editor: false });
+    show({ on: ["political", "climate"], editor: false });
+    expect(fill()).toEqual(full);
+  });
+
+  it("leaves the Terrain base map, which shows no zones, as it is", () => {
+    const filtered = { editor: true, look: "terrain" as const, continent: "Aurelia" };
+    const { fill, show } = mountMap({ on: ["political"], ...filtered });
+    const before = fill();
+    show({ on: ["political", "climate"], ...filtered });
+    expect(fill()).toEqual(before);
+  });
+
+  it("does not put a hidden political layer back", () => {
+    const { fill, show } = mountMap({ on: ["climate"], editor: false });
+    expect(fill()).toBe(0);
+    show({ on: ["climate"], editor: true });
+    expect(fill()).toBe(0);
   });
 });
