@@ -15,14 +15,16 @@ import {
   WIDE_GEOMETRY,
   type Candidate,
 } from "~/lib/maps/wide-shapes";
-import { highestBand } from "~/lib/worldgen/land-mask";
+import { bandRange, highestBand } from "~/lib/worldgen/land-mask";
+import { realmDemReader } from "~/server/modules/maps/realm-dem";
 
 interface TerrainPointResult {
   elevationZone: {
     zoneId: string;
     zoneName: string;
-    elevationMin: number;
-    elevationMax: number;
+    /** The band's own metres, else its zone's; null for a land-only band. */
+    elevationMin: number | null;
+    elevationMax: number | null;
     color: string;
   } | null;
   climateZone: {
@@ -80,14 +82,15 @@ export async function getTerrainAtPoint(
 
     const altResult = highestBand(results.filter((r) => r.layerType === "altitudes"));
     const climResult = results.find((r) => r.layerType === "climate");
+    const range = altResult ? bandRange(altResult.properties) : null;
 
     return {
       elevationZone: altResult
         ? {
             zoneId: (altResult.properties.zoneId as string) ?? "",
             zoneName: (altResult.properties.zoneName as string) ?? "",
-            elevationMin: (altResult.properties.elevationMin as number) ?? 0,
-            elevationMax: (altResult.properties.elevationMax as number) ?? 0,
+            elevationMin: range?.min ?? null,
+            elevationMax: range?.max ?? null,
             color: (altResult.properties.fill as string) ?? "",
           }
         : null,
@@ -102,6 +105,30 @@ export async function getTerrainAtPoint(
   } catch {
     return { elevationZone: null, climateZone: null };
   }
+}
+
+/**
+ * The ground's height at each point of a realm: what "What's here" shows (the elevation model), else the middle of the
+ * highest altitude band, else null. The sea bed isn't ground, so below sea level reads 0 unless a band there says the
+ * land itself lies that low.
+ */
+export async function groundHeights(
+  db: PrismaClient,
+  realmId: string,
+  points: readonly [number, number][]
+): Promise<(number | null)[]> {
+  const model = await realmDemReader(db, realmId).catch(() => null);
+  return Promise.all(
+    points.map(async ([lng, lat]) => {
+      const height = await model?.(lng, lat).catch(() => null);
+      if (height && !height.belowSea) return height.metres;
+      const zone = (await getTerrainAtPoint(db, lng, lat, realmId)).elevationZone;
+      const min = zone?.elevationMin ?? null;
+      const max = zone?.elevationMax ?? null;
+      if (height) return min !== null && min < 0 ? height.metres : 0;
+      return min === null || max === null ? null : Math.round((min + max) / 2);
+    })
+  );
 }
 
 /**

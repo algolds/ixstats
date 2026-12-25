@@ -146,7 +146,7 @@ function ElevationTerrainCard({ isLoading, sample }: { isLoading: boolean; sampl
 
       <div className="grid grid-cols-2 gap-2">
         {[
-          ["Elevation", sample?.midpoint != null ? `${sample.midpoint.toLocaleString()} m` : "–"],
+          ["Elevation", sample?.height != null ? `${sample.height.toLocaleString()} m` : "–"],
           ["Terrain zone", sample?.zoneName || "Lowland"],
         ].map(([label, value]) => (
           <div key={label} className="border-separator bg-fill-4 rounded-control-sm p-2">

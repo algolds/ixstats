@@ -6,6 +6,9 @@
 // `jest` is the injected global on purpose: @swc/jest only hoists jest.mock() on the global.
 jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
 jest.mock("~/server/db", () => ({ db: {} }));
+jest.mock("~/lib/country-geo/base-layer-query", () => ({
+  groundHeights: jest.fn().mockResolvedValue([420]),
+}));
 jest.mock("~/lib/cache", () => ({
   ...jest.requireActual("~/lib/cache"),
   invalidateCache: jest.fn().mockResolvedValue(undefined),
@@ -86,6 +89,10 @@ describe("editor writes land in the realm change log", () => {
     });
 
     expect(city).toMatchObject({ id: "city_new", name: "Aurelia" });
+    // the editor's add-city takes its height from the terrain too
+    expect(db.city.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ elevation: 420 }),
+    });
     expect(db.mapChangeLog.create).toHaveBeenCalledTimes(1);
     const { data } = db.mapChangeLog.create.mock.calls[0]![0];
     expect(data).toMatchObject({

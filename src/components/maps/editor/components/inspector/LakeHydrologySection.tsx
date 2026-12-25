@@ -135,7 +135,7 @@ export const LakeHydrologySection = React.memo(function LakeHydrologySection({
   );
 
   const surfaceSample = useSurfaceSample(polyGeom, feature.coordinates);
-  const surfaceElev = surfaceSample.data?.midpoint ?? null;
+  const surfaceElev = surfaceSample.data?.height ?? null;
 
   const { depthInput, setDepthInput, handleDepthBlur, parsedDepthM } = useMaxDepthInput(
     feature,

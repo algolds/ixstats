@@ -17,7 +17,12 @@ import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
-import { withMapChange, type LoggedTable, type RowRef } from "~/server/modules/maps/map-change-log";
+import {
+  nationLogContext,
+  withMapChange,
+  type LoggedTable,
+  type RowRef,
+} from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
 import { polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
 import type { MultiPolygon, Polygon } from "geojson";
@@ -27,6 +32,8 @@ import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { ActivityGenerator } from "~/lib/activity";
 import { notifyMapRequestReviewed } from "~/server/modules/maps/request-notifications";
 import { syncCountryGeometryFromMapLayer } from "~/lib/country-geo";
+import { groundHeights } from "~/lib/country-geo/base-layer-query";
+import { lngLatOf } from "~/lib/country-geo/spatial";
 import { validateGeometryValid } from "~/lib/maps/geo-validation";
 
 const reviewInput = z.object({
@@ -292,9 +299,14 @@ function applyCityEdit(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
   };
   return applyCrud(edit, {
     create: async () => {
+      const { realmId } = await nationLogContext(db, edit.countryId);
+      const [elevation] = p.coordinates
+        ? await groundHeights(db, realmId, [lngLatOf(p.coordinates as [number, number])])
+        : [];
       const created = await db.city.create({
         data: {
           ...fields,
+          elevation,
           name: p.name as string,
           countryId: edit.countryId,
           type: (p.cityType as string) ?? "city",

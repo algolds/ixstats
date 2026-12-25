@@ -496,36 +496,71 @@ export interface DemHeight {
   belowSea: boolean;
 }
 
+/** A DEM tile's pixels, or null when the file is missing. */
+async function readDemTile(file: string) {
+  const bytes = await readFile(file).catch(() => null);
+  if (!bytes) return null;
+  const sharp = (await import("sharp")).default;
+  return sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+}
+
+export type DemReader = (lng: number, lat: number) => Promise<DemHeight | null>;
+
 /**
- * The height at a point, read from the realm's DEM at its finest zoom; null when the realm has none or its tile is
- * missing. A DEM made from bands is approximate: its height is rounded here, to the nearest 100 m (halves toward the
- * higher number, so -4,650 reads -4,600), so the API never carries precision the bands do not hold.
+ * Heights read from the realm's DEM at its finest zoom, each tile read once however many points fall in it; a point is
+ * null when the realm has no DEM or its tile is missing. A DEM made from bands is approximate: its height is rounded
+ * here, to the nearest 100 m (halves toward the higher number, so -4,650 reads -4,600), so the API never carries
+ * precision the bands do not hold.
  */
-export async function demElevationAt(
+function demReader(layers: readonly RealmRasterLayer[] | undefined, realmId: string): DemReader {
+  const dem = layers?.find((l) => l.kind === "dem");
+  const dir = dem && rasterVersionDir(realmId, dem.id, dem.version);
+  const tiles = new Map<string, ReturnType<typeof readDemTile>>();
+  return async (lng, lat) => {
+    if (!dir) return null;
+    const at = demPixelAt(lng, lat, dem.maxZoom);
+    const file = rasterTileFile(dir, at.z, at.x, at.y);
+    if (!file) return null;
+    const tile = tiles.get(file) ?? readDemTile(file);
+    tiles.set(file, tile);
+    const read = await tile;
+    if (!read) return null;
+    const { data, info } = read;
+    const i = (at.row * info.width + at.col) * info.channels;
+    const raw = Math.round(decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!));
+    if (!Number.isFinite(raw)) return null;
+    const approximate = dem.approximate === true;
+    // `+ 0` turns a -0 (a shallow sea of -30 m rounded to 100 m, or an exact -0.2 m) into 0, which would read "-0 m"
+    const metres = (approximate ? Math.round(raw / 100) * 100 : raw) + 0;
+    return { metres, approximate, belowSea: raw < 0 };
+  };
+}
+
+/** The height at one point of a DEM (`demReader`). */
+export function demElevationAt(
   layers: readonly RealmRasterLayer[] | undefined,
   realmId: string,
   lng: number,
   lat: number
 ): Promise<DemHeight | null> {
-  const dem = layers?.find((l) => l.kind === "dem");
-  const dir = dem && rasterVersionDir(realmId, dem.id, dem.version);
-  if (!dir) return null;
-  const at = demPixelAt(lng, lat, dem.maxZoom);
-  const file = rasterTileFile(dir, at.z, at.x, at.y);
-  const bytes = file && (await readFile(file).catch(() => null));
-  if (!bytes) return null;
-  const sharp = (await import("sharp")).default;
-  const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
-  const i = (at.row * info.width + at.col) * info.channels;
-  const raw = Math.round(decodeTerrarium(data[i]!, data[i + 1]!, data[i + 2]!));
-  if (!Number.isFinite(raw)) return null;
-  const approximate = dem.approximate === true;
-  // `+ 0` turns a -0 (a shallow sea of -30 m rounded to 100 m, or an exact -0.2 m) into 0, which would read "-0 m"
-  const metres = (approximate ? Math.round(raw / 100) * 100 : raw) + 0;
-  return { metres, approximate, belowSea: raw < 0 };
+  return demReader(layers, realmId)(lng, lat);
 }
 
-/** `demElevationAt` for a realm, reading its raster layers from its settings (or a pre-fetched settings JSON). */
+/** A realm's `demReader`, reading its raster layers from its settings (or a pre-fetched settings JSON). */
+export async function realmDemReader(
+  db: Pick<PrismaClient, "realm">,
+  realmId: string,
+  prefetchedSettings?: Prisma.JsonValue | null
+): Promise<DemReader> {
+  const settings =
+    prefetchedSettings !== undefined
+      ? prefetchedSettings
+      : (await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } }))
+          ?.settings;
+  return demReader(parseRealmMapSettings(settings as Prisma.JsonValue).rasterLayers, realmId);
+}
+
+/** The height at one point of a realm (`realmDemReader`). */
 export async function realmDemElevation(
   db: Pick<PrismaClient, "realm">,
   realmId: string,
@@ -533,11 +568,5 @@ export async function realmDemElevation(
   lat: number,
   prefetchedSettings?: Prisma.JsonValue | null
 ): Promise<DemHeight | null> {
-  const settings =
-    prefetchedSettings !== undefined
-      ? prefetchedSettings
-      : (await db.realm.findUnique({ where: { id: realmId }, select: { settings: true } }))
-          ?.settings;
-  const layers = parseRealmMapSettings(settings as Prisma.JsonValue).rasterLayers;
-  return demElevationAt(layers, realmId, lng, lat);
+  return (await realmDemReader(db, realmId, prefetchedSettings))(lng, lat);
 }

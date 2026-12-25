@@ -1,4 +1,4 @@
-import { getTerrainAtPoint } from "./base-layer-query";
+import { groundHeights } from "./base-layer-query";
 import { geometryAreaSqKm } from "~/lib/maps/geo-math";
 import {
   normalizeFeatureWikiCreate,
@@ -110,7 +110,7 @@ async function updateExistingCity(db: any, countryId: string, data: any) {
   return { city, oldSubdivisionId: existing.subdivisionId as string | null };
 }
 
-async function createCity(db: any, countryId: string, data: any, autoElevation?: number) {
+async function createCity(db: any, countryId: string, data: any, autoElevation?: number | null) {
   if (data.isNationalCapital) {
     await db.city.updateMany({
       where: { countryId, isNationalCapital: true },
@@ -168,23 +168,17 @@ export async function upsertCity(
   if (!batch) await snapAndValidateCoordinates(db, countryId, data, "City");
   await resolveSubdivisionId(db, countryId, data, batch?.subdivisionId);
 
-  // Auto-derive elevation from the terrain zone at the city's coordinates when
-  // the caller did not supply an explicit value. The explicit value is kept as
-  // an override.
-  let autoElevation: number | undefined;
-  if (data.elevation === undefined && data.coordinates) {
-    const [lng, lat] = lngLatOf(data.coordinates);
-    // Scope to the country's realm so another realm's altitude band can't answer
+  // A new city takes its height from the terrain; one the caller gave wins, 0 included
+  let autoElevation: number | null = null;
+  if (!data.id && data.elevation === undefined && data.coordinates) {
+    // Scope to the country's realm so another realm's heights can't answer
     const realmRow = await db.country.findUnique({
       where: { id: countryId },
       select: { realmId: true },
     });
-    const terrain = await getTerrainAtPoint(db, lng, lat, realmRow?.realmId ?? DEFAULT_REALM_ID);
-    if (terrain.elevationZone) {
-      autoElevation = Math.round(
-        (terrain.elevationZone.elevationMin + terrain.elevationZone.elevationMax) / 2
-      );
-    }
+    [autoElevation = null] = await groundHeights(db, realmRow?.realmId ?? DEFAULT_REALM_ID, [
+      lngLatOf(data.coordinates),
+    ]);
   }
 
   const { city, oldSubdivisionId } = data.id
