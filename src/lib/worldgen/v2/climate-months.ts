@@ -47,8 +47,10 @@ const TRACE = {
 /** Temperatures in °C, rain in mm a month, distances in km, latitudes and shifts in degrees. */
 const MONTHLY = {
   // Temperature
-  /** Half the yearly range at the equator, and its growth per degree of latitude deep inland */
+  /** Half the yearly range just outside the equator, where it sets in, and its growth per degree of latitude inland */
   swingBase: 1.5,
+  /** On the equator itself the sun is overhead twice a year, so no half of the year is the warm one */
+  seasonLats: [0, 5],
   swingPerDegree: 0.34,
   /** Share of that growth left where the wind comes straight off the sea */
   swingAtSea: 0.24,
@@ -72,15 +74,18 @@ const MONTHLY = {
   clearSkyWidth: 14,
 
   // The tropical belt
-  /** How far the belt follows the sun over sea, and over a large mass of land on the poleward side */
+  /** How far the belt follows the sun over sea, and over a large mass of land on the sun's side */
   beltShiftSea: 8.7,
   beltShiftLand: 12,
-  /** Land on the poleward side that draws the belt most of the way */
+  /** Land on the side the sun is on that draws the belt most of the way */
   beltPullKm: 4400,
   beltRain: 220,
   beltWidth: 11.8,
-  /** Degrees over which the monsoon takes over from the trades as the belt passes a place */
-  monsoonEdge: 8,
+  /** Degrees over which air from beyond the equator takes over from the trades as the belt passes a place */
+  crossingEdge: 8,
+  /** Latitudes between which the earth's turning takes hold: it bends that air into a monsoon off the western sea,
+   * and sets up the sinking air and ocean highs of the dry belt, which tell a continent's two sides apart */
+  turningLats: [0, 10],
 
   // The dry belt: air sinks poleward of the tropical belt, except over the eastern side of a continent
   dryLat: 28,
@@ -125,6 +130,9 @@ const MONTHLY = {
   liftFrom: 150,
   liftFull: 1500,
   liftMost: 1.2,
+  /** The wettest years level off: from the first sum (mm a year) on, toward the second, which none passes */
+  yearLevelsFrom: 3000,
+  yearMost: 5000,
   /** Warmer air holds more water: growth of rain per °C, from 14 °C */
   rainPerDegree: 0.017,
   /** Change of rain on a coast with a full warm or cold current */
@@ -317,19 +325,24 @@ const bell = (x: number, width: number): number => Math.exp(-((x / width) ** 2))
  */
 const place = {
   absLat: 0,
+  /** 0 on the equator, 1 where the earth's turning steers the winds */
+  turned: 0,
   /** Mean of the year before the east side's winter cold, and half its range */
   mean: 0,
   swing: 0,
   /** 0 where the westerlies come off the sea, toward 1 deep inland */
   inland: 0,
-  /** 1 on a continent's eastern coast, 0 in its middle, on its western side and at sea */
+  /** 1 on a continent's eastern coast, 0 in its middle, on its western side, at sea and on the equator */
   eastness: 0,
-  beltShift: 0,
+  /** How far the belt moves this way in summer, and away in winter */
+  beltShiftSummer: 0,
+  beltShiftWinter: 0,
   /** The current's factor on rain */
   currentRain: 1,
   // Water the winds bring, 1 for sea air over flat ground
   trades: 0,
-  monsoon: 0,
+  /** Air from beyond the equator, which the belt has drawn over the cell */
+  crossing: 0,
   westerlies: 0,
   warmSide: 0,
 };
@@ -363,6 +376,12 @@ function zonalTemperature(absLat: number): number {
   );
 }
 
+/** How far the belt follows the sun toward a side with this much land. */
+function beltShift(sunwardKm: number): number {
+  const pull = 1 - Math.exp(-sunwardKm / MONTHLY.beltPullKm);
+  return MONTHLY.beltShiftSea + (MONTHLY.beltShiftLand - MONTHLY.beltShiftSea) * pull;
+}
+
 function readTemperature(height: number, current: number, offset: number): void {
   const { absLat, inland, eastness } = place;
   const lapse = (height / 1000) * CLIMATE_CONSTANTS.lapseRatePerKm;
@@ -380,7 +399,7 @@ function readTemperature(height: number, current: number, offset: number): void 
     ramp(absLat, MONTHLY.westerlyLats) * (seaWarmth - MONTHLY.inlandCold * inland) +
     clearSky;
   place.swing =
-    MONTHLY.swingBase +
+    MONTHLY.swingBase * ramp(absLat, MONTHLY.seasonLats) +
     MONTHLY.swingPerDegree * absLat * (MONTHLY.swingAtSea + (1 - MONTHLY.swingAtSea) * inland);
 }
 
@@ -403,16 +422,19 @@ function readPlace(
   }
   place.absLat = absLat;
   place.trades = (water[0]! + water[1]!) / 2;
-  place.monsoon = (water[5]! + water[6]! + water[7]!) / 3;
+  const turned = ramp(absLat, MONTHLY.turningLats);
+  place.turned = turned;
+  const monsoon = (water[5]! + water[6]! + water[7]!) / 3;
+  place.crossing = ((water[0]! + water[7]!) / 2) * (1 - turned) + monsoon * turned;
   place.westerlies = (water[3]! + water[4]! + water[5]!) / 3;
   place.warmSide = (water[6]! + water[7]!) / 2;
 
   const westKm = landKm[4]!;
   const eastKm = Math.min(landKm[0]!, landKm[7]!);
-  place.eastness = Math.max(0, (westKm - eastKm) / (westKm + eastKm + MONTHLY.twoSidesKm));
+  place.eastness = turned * Math.max(0, (westKm - eastKm) / (westKm + eastKm + MONTHLY.twoSidesKm));
   place.inland = 1 - Math.exp(-(landKm[3]! + westKm + landKm[5]!) / 3 / MONTHLY.inlandKm);
-  const pull = 1 - Math.exp(-landKm[2]! / MONTHLY.beltPullKm);
-  place.beltShift = MONTHLY.beltShiftSea + (MONTHLY.beltShiftLand - MONTHLY.beltShiftSea) * pull;
+  place.beltShiftSummer = beltShift(landKm[2]!);
+  place.beltShiftWinter = beltShift(landKm[6]!);
 
   const current = graph.cells.oceanCurrentInfluence[cell]!;
   place.currentRain = currentRain(current);
@@ -422,14 +444,14 @@ function readPlace(
 
 /** Rain of one month (mm); `sun` is 1 in midsummer and -1 in midwinter. */
 function rainOf(at: Place, sun: number, temp: number): number {
-  const { absLat, eastness } = at;
-  // The tropical belt, fed by the trades, and by the monsoon where it has moved past the cell in summer
-  const pastBelt = absLat - sun * at.beltShift;
-  const monsoonShare = clamp01(0.5 - pastBelt / MONTHLY.monsoonEdge) * clamp01(2 * sun);
+  const { absLat, turned, eastness } = at;
+  // The tropical belt, fed by the trades, and by air from beyond the equator where the belt lies poleward of the cell
+  const pastBelt = absLat - sun * (sun > 0 ? at.beltShiftSummer : at.beltShiftWinter);
+  const crossed = clamp01(0.5 - pastBelt / MONTHLY.crossingEdge);
   const belt =
     MONTHLY.beltRain *
     bell(pastBelt, MONTHLY.beltWidth) *
-    (at.trades + (at.monsoon - at.trades) * monsoonShare);
+    (at.trades + (at.crossing - at.trades) * crossed);
   const storms =
     MONTHLY.stormRain *
     (1 - MONTHLY.stormWinter * sun) *
@@ -437,6 +459,7 @@ function rainOf(at: Place, sun: number, temp: number): number {
     (at.westerlies + (at.warmSide - at.westerlies) * MONTHLY.stormWarmShare);
   const sinking =
     MONTHLY.dryStrength *
+    turned *
     (1 - eastness) *
     bell(absLat - MONTHLY.dryLat - MONTHLY.dryShift * sun, MONTHLY.dryWidth);
   const eastSeason = MONTHLY.eastWinterShare + ((1 - MONTHLY.eastWinterShare) * (1 + sun)) / 2;
@@ -448,6 +471,14 @@ function rainOf(at: Place, sun: number, temp: number): number {
     at.warmSide;
   const rain = (MONTHLY.baseRain * at.westerlies + belt + storms) * (1 - sinking) + eastSide;
   return rain * at.currentRain * Math.exp(MONTHLY.rainPerDegree * (temp - 14));
+}
+
+/** The factor that brings a year of `sum` mm under the most a year can bring; 1 for all but the wettest. */
+function yearLimit(sum: number): number {
+  const over = sum - MONTHLY.yearLevelsFrom;
+  if (over <= 0) return 1;
+  const room = MONTHLY.yearMost - MONTHLY.yearLevelsFrom;
+  return (MONTHLY.yearLevelsFrom + room * (1 - Math.exp(-over / room))) / sum;
 }
 
 /** Writes January to December into `temps` (°C) and `rains` (mm). Allocates nothing. */
@@ -464,6 +495,7 @@ export function monthsAt(
   const winterCold =
     MONTHLY.eastWinterCold * at.eastness * at.inland * ramp(at.absLat, MONTHLY.eastColdLats);
   const lag = MONTHLY.seaLag * (1 - at.inland);
+  let year = 0;
   for (let month = 0; month < 12; month++) {
     // Land is warmest in mid-July (month 6); the rain belts run half a month behind it
     const heat = hemisphere * Math.cos((2 * Math.PI * (month - 6 - lag)) / 12);
@@ -471,5 +503,9 @@ export function monthsAt(
     const temp = at.mean + at.swing * heat + winterCold * Math.min(0, heat);
     temps[month] = temp;
     rains[month] = rainOf(at, sun, temp) * settings.precipitationScale;
+    year += rains[month]!;
   }
+  // One factor for the whole year, so the wet season keeps its shape
+  const limit = yearLimit(year);
+  for (let month = 0; month < 12; month++) rains[month]! *= limit;
 }

@@ -320,8 +320,6 @@ function generateLakes(graph: WorldGraph, params: WorldGenParams, depths: Float3
 
 // Pass 5: Biomes (Trewartha)
 
-/** Land from this height (m) up is highland, unless it is under ice. */
-const HIGHLAND_HEIGHT = 2300;
 const HIGHLAND_BIOME = 11;
 /** The sea's biome is only told apart as ice or open water; open water takes the oceanic type's id. */
 const OPEN_SEA_BIOME = 6;
@@ -331,7 +329,7 @@ const BIOME_OF_CODE = new Map(TREWARTHA_BIOMES.map(({ code, id }) => [code, id])
 function classifyLandBiome(mean: number, height: number, southern: boolean): number {
   // Cold enough for an ice sheet that keeps itself, whatever its summer
   if (mean < CLIMATE_CONSTANTS.iceSheetTemp) return ICE_CAP_BIOME;
-  if (height >= HIGHLAND_HEIGHT && Math.max(...temps) > 0) return HIGHLAND_BIOME;
+  if (height >= CLIMATE_CONSTANTS.highlandHeight && Math.max(...temps) > 0) return HIGHLAND_BIOME;
   return BIOME_OF_CODE.get(classifyMonths("trewartha", temps, rains, southern))!;
 }
 

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { classifyMonths } from "~/lib/worldgen/climate-rules";
 import { monthsAt, traceClimate } from "~/lib/worldgen/v2/climate-months";
-import { DEFAULT_PARAMS, TREWARTHA_BIOMES } from "~/lib/worldgen/v2/config";
+import { CLIMATE_CONSTANTS, DEFAULT_PARAMS, TREWARTHA_BIOMES } from "~/lib/worldgen/v2/config";
 import { computeCoastalDistance } from "~/lib/worldgen/v2/helpers/flood-fill";
 import { computeHydroClimate } from "~/lib/worldgen/v2/hydro-climate";
 import { cellAreaKm2, cellLat, cellLng, createMesh } from "~/lib/worldgen/v2/mesh";
@@ -182,6 +182,14 @@ describe("the monthly climate on the real Earth", () => {
     expect(score.continentalAsPolar).toBeLessThan(0.04);
   });
 
+  /** The type a cell should be stored with, when its months read as `code`. */
+  function storedCode(cell: number, code: string): string {
+    const { isLand, temp, h } = graph.cells;
+    if (!isLand[cell]) return temp[cell]! < CLIMATE_CONSTANTS.seaIceTemp ? "Fi" : "Do";
+    if (temp[cell]! < CLIMATE_CONSTANTS.iceSheetTemp) return "Fi";
+    return h[cell]! >= CLIMATE_CONSTANTS.highlandHeight && code !== "Fi" ? "H" : code;
+  }
+
   it("is what the climate stage stores: the months' mean, their sum and their type, though filling raises the land", () => {
     const { cells } = graph;
     computeHydroClimate(graph, { ...DEFAULT_PARAMS, hasRivers: false, hasLakes: false });
@@ -197,10 +205,8 @@ describe("the monthly climate on the real Earth", () => {
       const rain = rains.reduce((sum, month) => sum + month, 0);
       const stored =
         Math.abs(cells.temp[cell]! - mean) < 1e-3 && Math.abs(cells.prec[cell]! - rain) < 1e-2;
-      // Ice sheets and highland are decided by the yearly mean and the height
-      const decided = !cells.isLand[cell] || mean < -14 || cells.h[cell]! >= 2300;
       const code = classifyMonths("trewartha", temps, rains, cellLat(graph, cell) < 0);
-      const typed = decided || TREWARTHA_BIOMES[cells.biome[cell]!]!.code === code;
+      const typed = TREWARTHA_BIOMES[cells.biome[cell]!]!.code === storedCode(cell, code);
       if (!stored || !typed) wrong.push(cell);
     }
     expect(wrong).toEqual([]);

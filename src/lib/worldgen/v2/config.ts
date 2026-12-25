@@ -244,4 +244,6 @@ export const CLIMATE_CONSTANTS = {
   seaIceTemp: -13,
   /** Land colder than this (annual mean °C) holds a permanent ice sheet */
   iceSheetTemp: -14,
+  /** Land from this height (m) up is highland, unless it is under ice */
+  highlandHeight: 2300,
 } as const;
