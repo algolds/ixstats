@@ -1,6 +1,6 @@
 /**
  * One-off: rate every stored land route by the ground it crosses, as a drawn route is rated, and price it again.
- * Sea, canal and air routes are left alone, as is a route whose terrain can't be read.
+ * Sea and air routes are left alone, as are the routes of map drafts and a route whose terrain can't be read.
  *
  *   bun run db:rerate-transport-routes                        # dry run: print the plan
  *   bun run db:rerate-transport-routes -- --apply             # save a backup, then write
@@ -16,6 +16,7 @@
 import "../lib/load-env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { MAP_DRAFT_REALM_STATUS } from "~/lib/realms/realm-ids";
 import { createPrismaClient } from "~/server/prisma-client";
 import {
   linePoints,
@@ -33,6 +34,7 @@ import {
 } from "./rerate-transport-routes-io";
 import {
   isRated,
+  leaveOutDrafts,
   planRerate,
   planRestore,
   summarise,
@@ -97,9 +99,17 @@ async function printPlan(rated: readonly RatedRoute[], changes: readonly RatedRo
 }
 
 async function rerate(apply: boolean, here: DatabaseIdentity) {
-  const routes = await readRoutes();
+  const drafts = await db.realm.findMany({
+    where: { status: MAP_DRAFT_REALM_STATUS },
+    select: { id: true },
+  });
+  const { routes, inDrafts } = leaveOutDrafts(
+    await readRoutes(),
+    drafts.map((draft) => draft.id)
+  );
   const { rated, changes, unread, badCost } = await planRerate(routes, await rater(routes));
   await printPlan(rated, changes);
+  console.log(`Left out, in map drafts: ${inDrafts} routes`);
   for (const r of unread) console.log(`Skipped, no terrain: ${named(r)}`);
   for (const r of badCost) console.log(`Skipped, stored cost is not a number: ${named(r)}`);
 

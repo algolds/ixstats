@@ -13,6 +13,7 @@ import { fsyncSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  leaveOutDrafts,
   planRerate,
   planRestore,
   summarise,
@@ -87,9 +88,25 @@ describe("planRerate", () => {
     expect(updateData(planned, changes[0]!.after)).toEqual({ terrainDifficulty: 0.2 });
   });
 
-  it("skips sea, canal and air routes without reading their ground", async () => {
+  it("rates a canal by its ground, as a drawn one is", async () => {
+    const { changes } = await planRerate([route({ routeType: "canal" })], rate(0.6));
+
+    expect(changes.map((c) => c.after.terrainDifficulty)).toEqual([0.6]);
+  });
+
+  it("leaves out the routes of map drafts, whose elevation model has no tiles, and counts them", () => {
+    const live = route();
+    const copies = [
+      route({ id: "d1", realmId: "r_draft" }),
+      route({ id: "d2", realmId: "r_draft" }),
+    ];
+
+    expect(leaveOutDrafts([live, ...copies], ["r_draft"])).toEqual({ routes: [live], inDrafts: 2 });
+  });
+
+  it("skips sea and air routes without reading their ground", async () => {
     const read = rate(0.9);
-    const types = ["shipping_lane", "military_naval", "ferry", "canal", "air_corridor"];
+    const types = ["shipping_lane", "military_naval", "ferry", "air_corridor"];
     const plan = await planRerate(
       types.map((routeType) => route({ routeType })),
       read

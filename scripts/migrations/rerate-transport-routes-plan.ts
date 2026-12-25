@@ -4,14 +4,8 @@
 import type { Prisma } from "@prisma/client";
 import { calculateRouteCosts } from "../../src/lib/economy/transport-costs";
 
-/** Sea and air routes don't follow the ground. */
-const UNRATED_TYPES = new Set([
-  "shipping_lane",
-  "military_naval",
-  "ferry",
-  "canal",
-  "air_corridor",
-]);
+/** Sea and air routes don't follow the ground; a canal does. */
+const UNRATED_TYPES = new Set(["shipping_lane", "military_naval", "ferry", "air_corridor"]);
 
 export interface StoredRoute {
   id: string;
@@ -84,6 +78,15 @@ const same = (a: RouteValues, b: RouteValues) =>
   a.column === b.column &&
   a.costBillion === b.costBillion &&
   a.maintenanceCost === b.maintenanceCost;
+
+/**
+ * The routes without those of map drafts. A draft copies its realm's settings, the recorded elevation model included,
+ * but not the model's tiles, so its routes can't be rated from it.
+ */
+export function leaveOutDrafts(all: readonly StoredRoute[], draftRealms: readonly string[]) {
+  const routes = all.filter((route) => !draftRealms.includes(route.realmId));
+  return { routes, inDrafts: all.length - routes.length };
+}
 
 /** Whether the script rates a route by its ground at all. */
 export const isRated = (route: StoredRoute) => !UNRATED_TYPES.has(route.routeType);

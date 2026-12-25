@@ -95,7 +95,7 @@ Every realm with land can have twelve months of temperature and rain for each pl
 
 ### Route difficulty
 
-A land route's difficulty (0 to 1) is what the harder direction climbs along 20 points of the line, read from the elevation model, else the altitude bands (`route-difficulty.ts`). The sea counts as 0 m, so a ferry is flat. A road rates the same both ways, and drawn routes and generated networks are rated alike; sea and air routes keep the generator's fixed values. Where the terrain can't be read, the nation's terrain roughness stands in.
+A land route's difficulty (0 to 1) is what the harder direction climbs along 20 points of the line, read from the elevation model, else the altitude bands (`route-difficulty.ts`). The sea counts as 0 m, so a ferry is flat. A road rates the same both ways, and drawn routes and generated networks are rated alike; a canal is rated by its ground too, and sea and air routes keep the generator's fixed values. Where the terrain can't be read, the nation's terrain roughness stands in.
 
 **Re-rating stored routes** (once, on the server; `scripts/migrations/rerate-transport-routes.ts`, details in [`scripts/README.md`](../../scripts/README.md)). Run these in a new shell, from the app's folder, and close the shell afterwards.
 
@@ -126,6 +126,10 @@ A land route's difficulty (0 to 1) is what the harder direction climbs along 20 
    ```bash
    bun run db:rerate-transport-routes -- --restore <file> --production
    ```
+
+6. Undoing a route edit that was made before step 4 brings that route's old rating back. After such an undo, run steps 2 to 4 again: a route that is already right is not touched.
+
+Routes in private map drafts are left out, and the output says how many: a draft has no elevation tiles of its own.
 
 ### Constrained terrain synthesis
 
