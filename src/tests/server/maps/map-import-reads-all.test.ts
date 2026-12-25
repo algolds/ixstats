@@ -7,6 +7,10 @@
  *
  * Folds: src/tests/server/maps/world-import-reads-all.test.ts, src/tests/server/maps/map-import-prune.test.ts
  */
+jest.mock("~/server/modules/maps/realm-climate", () => ({
+  planRealmClimate: jest.fn(),
+  applyRealmClimate: jest.fn(),
+}));
 jest.mock("~/env", () => ({
   env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", CRON_ENABLED_JOBS: "" },
 }));
