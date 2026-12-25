@@ -217,6 +217,31 @@ export function bandZone(feature: Feature<Geometry | null>): number | null {
   return typeof fill === "string" ? (getZoneByColor(fill)?.sortOrder ?? null) : null;
 }
 
+const finite = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : -Infinity;
+
+/** A band's lower and upper metres: its own stored limits, else its zone's; -Infinity without either. */
+function bandRank(properties: Record<string, unknown>): [number, number] {
+  const zone = bandZone({ type: "Feature", geometry: null, properties });
+  const canonical = zone === null ? undefined : ELEVATION_ZONES[zone];
+  return [
+    finite(properties.elevationMin ?? canonical?.elevationMin),
+    finite(properties.elevationMax ?? canonical?.elevationMax),
+  ];
+}
+
+/** The highest of the altitude bands over one spot; bands overlap, and their rows come in no order of height. */
+export function highestBand<T extends { properties: Record<string, unknown> }>(
+  bands: readonly T[]
+): T | undefined {
+  return bands.reduce<T | undefined>((best, band) => {
+    if (!best) return band;
+    const [min, max] = bandRank(band.properties);
+    const [bestMin, bestMax] = bandRank(best.properties);
+    return min > bestMin || (min === bestMin && max > bestMax) ? band : best;
+  }, undefined);
+}
+
 function clampIndex(i: number, size: number): number {
   return i < 0 ? 0 : i >= size ? size - 1 : i;
 }

@@ -15,6 +15,7 @@ import {
   WIDE_GEOMETRY,
   type Candidate,
 } from "~/lib/maps/wide-shapes";
+import { highestBand } from "~/lib/worldgen/land-mask";
 
 interface TerrainPointResult {
   elevationZone: {
@@ -77,16 +78,7 @@ export async function getTerrainAtPoint(
     );
     const results = candidates.filter((row) => holdsPoint(row, lng, lat));
 
-    const num = (v: unknown): number =>
-      typeof v === "number" && Number.isFinite(v) ? v : -Infinity;
-    const altResult = results
-      .filter((r) => r.layerType === "altitudes")
-      .reduce<(typeof results)[number] | undefined>((best, r) => {
-        if (!best) return r;
-        const dMin = num(r.properties?.elevationMin) - num(best.properties?.elevationMin);
-        if (dMin !== 0) return dMin > 0 ? r : best;
-        return num(r.properties?.elevationMax) > num(best.properties?.elevationMax) ? r : best;
-      }, undefined);
+    const altResult = highestBand(results.filter((r) => r.layerType === "altitudes"));
     const climResult = results.find((r) => r.layerType === "climate");
 
     return {

@@ -13,6 +13,7 @@ import {
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { CLIMATE_COLOR_MAP } from "./shared";
 import { zoneRuleOf } from "~/lib/worldgen/climate-rules";
+import { highestBand } from "~/lib/worldgen/land-mask";
 import { holdsPoint, pointRowsSql, WIDE_GEOMETRY, type Candidate } from "~/lib/maps/wide-shapes";
 import { realmClimateAt } from "~/server/modules/maps/realm-climate";
 import { realmDemElevation } from "~/server/modules/maps/realm-dem";
@@ -162,14 +163,15 @@ export const pointQueryProcedures = {
                 } & Candidate
               >
             >(
-              pointRowsSql(
+              // Ordered, so that where shapes overlap the same political and climate row answers every time
+              `${pointRowsSql(
                 `SELECT "layerType", "featureId", "displayName", properties, "countryId", ${WIDE_GEOMETRY}
                  FROM map_layers`,
                 `"isActive" = true AND geom_postgis IS NOT NULL
                  AND "layerType" IN ('altitudes', 'climate', 'political') AND "worldId" = $3`,
                 1,
                 2
-              ),
+              )} ORDER BY "featureId"`,
               input.lng,
               input.lat,
               realmId
@@ -204,7 +206,9 @@ export const pointQueryProcedures = {
         ]);
         return {
           coordinates: { lng: input.lng, lat: input.lat },
-          elevation: elevationInfo(layerResults.find((r) => r.layerType === "altitudes")),
+          elevation: elevationInfo(
+            highestBand(layerResults.filter((r) => r.layerType === "altitudes"))
+          ),
           /** Metres from the realm's elevation model (negative under the sea); null without one. */
           elevationMetres: height?.metres ?? null,
           /** The server rounded `elevationMetres` to 100 m: the realm's heights come from bands. */
