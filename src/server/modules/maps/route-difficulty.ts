@@ -3,11 +3,19 @@
  * sea counts as 0 m, also on a realm that has bands but no elevation model), then what the harder direction climbs.
  * The one rating of a drawn route, a generated network and the re-rating of stored routes.
  */
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { normalizeTerrainDifficulty, samplePolylinePoints } from "~/lib/maps/geo-math";
 import { groundHeightsReader, hasAltitudeBands } from "./ground-height";
 
 const SAMPLE_COUNT = 20;
+
+/** A route geometry's [lng, lat] vertices; none when it has no coordinate list. */
+export function linePoints(geometry: Prisma.JsonValue): [number, number][] {
+  const coords = (geometry as { coordinates?: number[][] } | null)?.coordinates ?? [];
+  return coords
+    .filter((c) => c.length >= 2 && c[0] !== undefined && c[1] !== undefined)
+    .map((c) => [c[0]!, c[1]!]);
+}
 
 /**
  * Rates lines of one realm with one terrain reader. Null when there is no line to walk, the terrain can't be read or

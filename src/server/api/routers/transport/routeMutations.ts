@@ -20,7 +20,7 @@ import {
 import { calculateRouteCosts } from "~/lib/economy/transport-costs";
 import { syncResourcePoolModifiers } from "~/server/shared/geo-resource-sync";
 import { polylineLengthKm } from "~/lib/maps/geo-math";
-import { routeDifficultyReader } from "~/server/modules/maps/route-difficulty";
+import { linePoints, routeDifficultyReader } from "~/server/modules/maps/route-difficulty";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
 import { withMapChange } from "~/server/modules/maps/map-change-log";
 
@@ -547,9 +547,7 @@ export async function computeRouteLengthAndDifficulty(
   coords: number[][],
   countryId?: string
 ): Promise<{ lengthKm: number; terrainDifficulty: number }> {
-  const points = coords
-    .filter((c) => c.length >= 2 && c[0] !== undefined && c[1] !== undefined)
-    .map((c) => [c[0]!, c[1]!] as [number, number]);
+  const points = linePoints({ coordinates: coords });
 
   const lengthKm = Math.round(polylineLengthKm(points) * 10) / 10;
 
