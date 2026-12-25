@@ -8,19 +8,34 @@
  *
  * Writes `terrainDifficulty`, and cost and maintenance where the route holds them (`properties`, `costBillion`);
  * nothing else but `updatedAt`. A route edited since it was read is left as it is. Refuses the production database
- * without `--production`.
+ * without `--production`, and a backup of another database.
+ *
+ * Set MAP_RASTER_DIR to the folder the web process uses. A realm whose settings record an elevation model is rated
+ * from that model only: the run stops when its folder isn't there, and skips a route whose tile is missing.
  */
 import "../lib/load-env";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createPrismaClient } from "~/server/prisma-client";
-import { linePoints, routeDifficultyReader } from "~/server/modules/maps/route-difficulty";
+import {
+  linePoints,
+  recordedHeightSource,
+  routeDifficultyReader,
+} from "~/server/modules/maps/route-difficulty";
 import { databaseLabel, productionDatabaseRefusal } from "../lib/database-guard";
 import {
+  backupRefusal,
+  saveBackup,
+  serverIdentity,
+  writeRoutes,
+  type Backup,
+  type DatabaseIdentity,
+} from "./rerate-transport-routes-io";
+import {
+  isRated,
   planRerate,
   planRestore,
   summarise,
-  updateData,
   type RatedRoute,
   type RouteValues,
   type StoredRoute,
@@ -32,29 +47,22 @@ const restoreAt = process.argv.indexOf("--restore");
 const readRoutes = (): Promise<StoredRoute[]> =>
   db.transportRoute.findMany({ orderBy: { id: "asc" } });
 
-/** Writes each route only if it is still the row that was read; returns how many were. */
-async function write(writes: readonly { route: StoredRoute; values: RouteValues }[]) {
-  const results = await db.$transaction(
-    writes.map(({ route, values }) =>
-      db.transportRoute.updateMany({
-        where: { id: route.id, updatedAt: route.updatedAt },
-        data: updateData(route, values),
-      })
-    )
-  );
-  // Route edits clear no cache either: a cached route read expires by itself
+/** Route edits clear no cache either: a cached route read expires by itself. */
+const nothingToRestart = () =>
   console.log("Nothing to restart: cached route reads expire within a minute.");
-  return results.reduce((sum, { count }) => sum + count, 0);
-}
 
-/** One terrain reader per realm. */
-function rater() {
+const named = (route: { id: string; name: string | null }) =>
+  `${route.name ?? route.id} (${route.id})`;
+
+/** One terrain reader per realm, every realm's source checked before any route is rated. */
+async function rater(routes: readonly StoredRoute[]) {
   const readers = new Map<string, ReturnType<typeof routeDifficultyReader>>();
-  return (route: StoredRoute) => {
-    const read = readers.get(route.realmId) ?? routeDifficultyReader(db, route.realmId);
-    readers.set(route.realmId, read);
-    return read(linePoints(route.geometry));
-  };
+  for (const realmId of new Set(routes.filter(isRated).map((r) => r.realmId))) {
+    const { label, model } = await recordedHeightSource(db, realmId);
+    console.log(`Realm ${realmId}: heights from ${label}`);
+    readers.set(realmId, routeDifficultyReader(db, realmId, model));
+  }
+  return (route: StoredRoute) => readers.get(route.realmId)!(linePoints(route.geometry));
 }
 
 async function printPlan(rated: readonly RatedRoute[], changes: readonly RatedRoute[]) {
@@ -88,41 +96,58 @@ async function printPlan(rated: readonly RatedRoute[], changes: readonly RatedRo
   }
 }
 
-async function rerate(apply: boolean) {
+async function rerate(apply: boolean, here: DatabaseIdentity) {
   const routes = await readRoutes();
-  const { rated, changes, unread } = await planRerate(routes, rater());
+  const { rated, changes, unread, badCost } = await planRerate(routes, await rater(routes));
   await printPlan(rated, changes);
-  for (const r of unread) console.log(`Skipped, no terrain: ${r.name ?? r.id} (${r.id})`);
+  for (const r of unread) console.log(`Skipped, no terrain: ${named(r)}`);
+  for (const r of badCost) console.log(`Skipped, stored cost is not a number: ${named(r)}`);
 
   if (!apply) return console.log("DRY RUN: nothing written. Pass --apply to write.");
   if (!changes.length) return console.log("Nothing to write.");
 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const file = path.resolve(`rerate-transport-routes-${stamp}.json.backup`);
-  writeFileSync(file, JSON.stringify(changes, null, 2), { flag: "wx" });
+  saveBackup(file, { ...here, routes: changes });
   console.log(`Backup: ${file}`);
 
   const byId = new Map(routes.map((route) => [route.id, route]));
-  const written = await write(changes.map((c) => ({ route: byId.get(c.id)!, values: c.after })));
-  console.log(`Wrote ${written} routes; ${changes.length - written} edited meanwhile, left alone.`);
+  const left = await writeRoutes(
+    db,
+    changes.map((c) => ({ route: byId.get(c.id)!, values: c.after }))
+  );
+  console.log(`Wrote ${changes.length - left.length} of ${changes.length} routes.`);
+  for (const r of left) console.log(`Left, edited or deleted meanwhile: ${named(r)}`);
+  nothingToRestart();
 }
 
-async function restore(file: string) {
-  const backup = JSON.parse(readFileSync(file, "utf8")) as RatedRoute[];
-  const { writes, edited } = planRestore(backup, await readRoutes());
-  const written = await write(writes);
-  console.log(`Restored ${written} of ${backup.length} routes.`);
-  for (const r of edited) console.log(`Left, edited since: ${r.name ?? r.id} (${r.id})`);
+async function restore(file: string, here: DatabaseIdentity) {
+  const backup = JSON.parse(readFileSync(file, "utf8")) as Backup;
+  const refusal = backupRefusal(backup, here);
+  if (refusal) throw new Error(refusal);
+
+  const { writes, deleted, already, edited } = planRestore(backup.routes, await readRoutes());
+  const left = [...edited, ...(await writeRoutes(db, writes))];
+  console.log(
+    `Restored ${backup.routes.length - deleted.length - already.length - left.length} of ` +
+      `${backup.routes.length} routes: ${deleted.length} deleted, ${already.length} already restored, ` +
+      `${left.length} edited since.`
+  );
+  for (const r of deleted) console.log(`Left, deleted: ${named(r)}`);
+  for (const r of left) console.log(`Left, edited since: ${named(r)}`);
+  nothingToRestart();
 }
 
 async function main() {
   const url = process.env.DATABASE_URL;
-  console.log(`Database: ${databaseLabel(url)}`);
   const refusal = productionDatabaseRefusal(url, process.argv.includes("--production"));
+  console.log(`Database: ${databaseLabel(url)}`);
   if (refusal) throw new Error(refusal);
+  const here = { database: databaseLabel(url), server: await serverIdentity(db) };
+  console.log(`Server: ${here.server}`);
 
-  if (restoreAt === -1) await rerate(process.argv.includes("--apply"));
-  else await restore(process.argv[restoreAt + 1] ?? "");
+  if (restoreAt === -1) await rerate(process.argv.includes("--apply"), here);
+  else await restore(process.argv[restoreAt + 1] ?? "", here);
 }
 
 main()

@@ -7,12 +7,23 @@ import type { PrismaClient } from "@prisma/client";
 import { readTerrainAtPoint, type HeightAt } from "~/lib/country-geo/base-layer-query";
 import { realmDemReader, type DemReader } from "./realm-dem";
 
-/** Heights of one realm, its settings read once and each tile once; rejects when the bands can't be read. */
-function strictReader(db: PrismaClient, realmId: string): HeightAt {
+/**
+ * Heights of one realm, its settings read once and each tile once; rejects when the bands can't be read. A caller that
+ * passes the realm's `required` model gets no stand-in for it: a failed read or a missing tile rejects too.
+ */
+function strictReader(db: PrismaClient, realmId: string, required?: DemReader): HeightAt {
   let model: Promise<DemReader | null> | undefined;
-  return async ([lng, lat]) => {
+  const modelHeight = async (lng: number, lat: number) => {
+    if (required) {
+      const height = await required(lng, lat);
+      if (!height) throw new Error(`No elevation at ${lng}, ${lat}`);
+      return height;
+    }
     model ??= realmDemReader(db, realmId).catch(() => null);
-    const height = await (await model)?.(lng, lat).catch(() => null);
+    return (await model)?.(lng, lat).catch(() => null);
+  };
+  return async ([lng, lat]) => {
+    const height = await modelHeight(lng, lat);
     if (height && !height.belowSea) return height.metres;
     const { elevationZone, belowSeaBand } = await readTerrainAtPoint(db, lng, lat, realmId);
     if (height) return belowSeaBand ? height.metres : 0;
@@ -31,8 +42,8 @@ export function groundReader(db: PrismaClient, realmId: string): HeightAt {
  * Heights along lines of one realm, its settings read once and each tile once however many lines. A line rejects when
  * the bands can't be read, so that a failure never rates as flat ground.
  */
-export function groundHeightsReader(db: PrismaClient, realmId: string) {
-  const read = strictReader(db, realmId);
+export function groundHeightsReader(db: PrismaClient, realmId: string, required?: DemReader) {
+  const read = strictReader(db, realmId, required);
   return (points: readonly [number, number][]): Promise<(number | null)[]> =>
     Promise.all(points.map(read));
 }

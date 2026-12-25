@@ -2,8 +2,16 @@
  * @jest-environment node
  *
  * The one-off that re-rates stored transport routes by their ground (scripts/migrations/rerate-transport-routes.ts):
- * what it would write, what it leaves alone, and what `--restore` puts back.
+ * what it would write, what it leaves alone, what `--restore` puts back, and the guards round the writes.
  */
+jest.mock("node:fs", () => {
+  const fs = jest.requireActual("node:fs");
+  return { ...fs, fsyncSync: jest.fn(fs.fsyncSync), writeFileSync: jest.fn(fs.writeFileSync) };
+});
+
+import { fsyncSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   planRerate,
   planRestore,
@@ -11,6 +19,12 @@ import {
   updateData,
   type StoredRoute,
 } from "../../../scripts/migrations/rerate-transport-routes-plan";
+import {
+  backupRefusal,
+  saveBackup,
+  serverIdentity,
+  writeRoutes,
+} from "../../../scripts/migrations/rerate-transport-routes-io";
 import { calculateRouteCosts } from "~/lib/economy/transport-costs";
 
 const costs = (terrainDifficulty: number) =>
@@ -20,7 +34,7 @@ const route = (over: Partial<StoredRoute> = {}): StoredRoute => ({
   id: "r1",
   name: "A–B Road",
   countryId: "k1",
-  realmId: "default",
+  realmId: "r_eurth",
   routeType: "road",
   geometry: {
     type: "LineString",
@@ -81,7 +95,7 @@ describe("planRerate", () => {
       read
     );
 
-    expect(plan).toEqual({ rated: [], changes: [], unread: [] });
+    expect(plan).toEqual({ rated: [], changes: [], unread: [], badCost: [] });
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -90,6 +104,27 @@ describe("planRerate", () => {
 
     expect(changes).toEqual([]);
     expect(unread.map((r) => r.name)).toEqual(["A–B Road"]);
+  });
+
+  it.each([
+    ["costBillion", "1.4"],
+    ["costBillion", null],
+    ["maintenanceCost", "unknown"],
+  ])("names a route whose stored %s is %p and leaves it", async (key, value) => {
+    const read = rate(0.6);
+    const odd = route({ properties: { ...costs(0.3), [key]: value } });
+    const { changes, badCost } = await planRerate([odd], read);
+
+    expect(changes).toEqual([]);
+    expect(badCost).toEqual([odd]);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("records each route's realm, and no timestamp, for the backup", async () => {
+    const { changes } = await planRerate([route()], rate(0.6));
+
+    expect(changes[0]).toMatchObject({ realmId: "r_eurth" });
+    expect(changes[0]).not.toHaveProperty("updatedAt");
   });
 
   it("plans nothing the second time", async () => {
@@ -130,10 +165,26 @@ describe("planRestore", () => {
     expect(written(row, updateData(row, writes[0]!.values))).toEqual(stored);
   });
 
-  it("has nothing to do when already restored", async () => {
+  it("says which routes are already restored", async () => {
     const { stored, backup } = await applied();
 
-    expect(planRestore(backup, [stored])).toMatchObject({ writes: [], edited: [] });
+    expect(planRestore(backup, [stored])).toEqual({
+      writes: [],
+      deleted: [],
+      already: backup,
+      edited: [],
+    });
+  });
+
+  it("says which routes were deleted", async () => {
+    const { backup } = await applied();
+
+    expect(planRestore(backup, [])).toEqual({
+      writes: [],
+      deleted: backup,
+      already: [],
+      edited: [],
+    });
   });
 
   it("leaves a route edited since --apply", async () => {
@@ -141,5 +192,82 @@ describe("planRestore", () => {
     const reshaped = { ...row, terrainDifficulty: 0.8 };
 
     expect(planRestore(backup, [reshaped])).toMatchObject({ writes: [], edited: [reshaped] });
+  });
+});
+
+describe("writeRoutes", () => {
+  /** A table that honours `where.updatedAt`, as the database does. */
+  function fakeClient(rows: StoredRoute[]) {
+    const updateMany = jest.fn(
+      async ({ where, data }: { where: { id: string; updatedAt: Date }; data: object }) => {
+        const row = rows.find(
+          (r) => r.id === where.id && r.updatedAt.getTime() === where.updatedAt.getTime()
+        );
+        if (row) Object.assign(row, data);
+        return { count: row ? 1 : 0 };
+      }
+    );
+    const tx = { transportRoute: { updateMany } };
+    const $transaction = jest.fn(async (run: (client: typeof tx) => unknown, _options: object) =>
+      run(tx)
+    );
+    return { $transaction };
+  }
+
+  it("leaves a route edited since it was read, and returns it", async () => {
+    const read = [route(), route({ id: "r2" })];
+    const edited = route({ id: "r2", terrainDifficulty: 0.8, updatedAt: new Date("2026-02-02") });
+    const table = [route(), edited];
+    const db = fakeClient(table);
+    const values = { terrainDifficulty: 0.1, column: null };
+
+    const missed = await writeRoutes(
+      db as never,
+      read.map((r) => ({ route: r, values }))
+    );
+
+    expect(missed.map((r) => r.id)).toEqual(["r2"]);
+    expect(table[0]!.terrainDifficulty).toBe(0.1);
+    expect(table[1]!.terrainDifficulty).toBe(0.8);
+    expect(db.$transaction.mock.calls[0]![1]).toMatchObject({ timeout: 120_000 });
+  });
+});
+
+describe("the backup", () => {
+  const here = { database: "localhost:5433/ixstats_climate", server: "system 1" };
+
+  it("is written and flushed to disk, and never over an earlier one", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "rerate-"));
+    const file = path.join(dir, "backup.json");
+    saveBackup(file, { ...here, routes: [] });
+
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ ...here, routes: [] });
+    const wrote = (writeFileSync as jest.Mock).mock.invocationCallOrder.at(-1)!;
+    expect((fsyncSync as jest.Mock).mock.invocationCallOrder.at(-1)).toBeGreaterThan(wrote);
+    expect(() => saveBackup(file, { ...here, routes: [] })).toThrow("EEXIST");
+    rmSync(dir, { recursive: true });
+  });
+
+  it("is refused by a database with another name or another server", () => {
+    const backup = { ...here, routes: [] };
+
+    expect(backupRefusal(backup, here)).toBeNull();
+    expect(backupRefusal(backup, { ...here, database: "localhost:5433/other" })).toContain(
+      "localhost:5433/ixstats_climate"
+    );
+    expect(backupRefusal(backup, { ...here, server: "system 2" })).toContain("system 1");
+  });
+
+  it("tells servers apart by system identifier, else by address and data folder", async () => {
+    const answers = jest.fn().mockResolvedValue([{ id: "7" }]);
+    expect(await serverIdentity({ $queryRaw: answers } as never)).toBe("system 7");
+
+    answers
+      .mockReset()
+      .mockRejectedValueOnce(new Error("permission denied for function pg_control_system"))
+      .mockResolvedValueOnce([{ address: "10.0.0.2", folder: "/var/lib/postgresql/data" }]);
+    expect(await serverIdentity({ $queryRaw: answers } as never)).toBe(
+      "server 10.0.0.2 /var/lib/postgresql/data"
+    );
   });
 });

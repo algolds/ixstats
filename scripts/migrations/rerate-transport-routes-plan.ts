@@ -35,12 +35,13 @@ export interface RouteValues {
   maintenanceCost?: number;
 }
 
+/** A route that was rated; `--apply` backs these up as they are. */
 export interface RatedRoute {
   id: string;
   name: string | null;
   countryId: string | null;
+  realmId: string;
   routeType: string;
-  updatedAt: Date;
   before: RouteValues;
   after: RouteValues;
 }
@@ -50,13 +51,18 @@ const propertiesOf = (route: StoredRoute): Prisma.JsonObject =>
     ? route.properties
     : {};
 
-function valuesOf(route: StoredRoute): RouteValues {
+const isCost = (value: Prisma.JsonValue | undefined): value is number | undefined =>
+  value === undefined || typeof value === "number";
+
+/** Null when a stored cost is something other than a number: rewriting it would change what it says. */
+function valuesOf(route: StoredRoute): RouteValues | null {
   const { costBillion, maintenanceCost } = propertiesOf(route);
+  if (!isCost(costBillion) || !isCost(maintenanceCost)) return null;
   return {
     terrainDifficulty: route.terrainDifficulty,
     column: route.costBillion,
-    ...(costBillion === undefined ? {} : { costBillion: Number(costBillion) }),
-    ...(maintenanceCost === undefined ? {} : { maintenanceCost: Number(maintenanceCost) }),
+    ...(costBillion === undefined ? {} : { costBillion }),
+    ...(maintenanceCost === undefined ? {} : { maintenanceCost }),
   };
 }
 
@@ -79,25 +85,36 @@ const same = (a: RouteValues, b: RouteValues) =>
   a.costBillion === b.costBillion &&
   a.maintenanceCost === b.maintenanceCost;
 
-/** Every land route rated, those that would change, and those whose terrain can't be read. */
+/** Whether the script rates a route by its ground at all. */
+export const isRated = (route: StoredRoute) => !UNRATED_TYPES.has(route.routeType);
+
+/**
+ * Every land route rated, those that would change, those whose terrain can't be read and those holding a cost that
+ * isn't a number.
+ */
 export async function planRerate(
   routes: readonly StoredRoute[],
   rate: (route: StoredRoute) => Promise<number | null>
 ) {
   const rated: RatedRoute[] = [];
   const unread: StoredRoute[] = [];
-  for (const route of routes.filter((r) => !UNRATED_TYPES.has(r.routeType))) {
+  const badCost: StoredRoute[] = [];
+  for (const route of routes.filter(isRated)) {
+    const before = valuesOf(route);
+    if (before === null) {
+      badCost.push(route);
+      continue;
+    }
     const difficulty = await rate(route);
     if (difficulty === null) {
       unread.push(route);
       continue;
     }
-    const before = valuesOf(route);
-    const { id, name, countryId, routeType, updatedAt } = route;
+    const { id, name, countryId, realmId, routeType } = route;
     const after = rerated(route, before, difficulty);
-    rated.push({ id, name, countryId, routeType, updatedAt, before, after });
+    rated.push({ id, name, countryId, realmId, routeType, before, after });
   }
-  return { rated, changes: rated.filter((r) => !same(r.before, r.after)), unread };
+  return { rated, changes: rated.filter((r) => !same(r.before, r.after)), unread, badCost };
 }
 
 /** The columns to write so `route` holds `values`; properties it doesn't name stay as they are. */
@@ -132,18 +149,24 @@ export function summarise(rated: readonly RatedRoute[]) {
 
 /**
  * Puts a backup of `--apply` back. Only a route that still holds what was written is restored: one edited since keeps
- * the edit.
+ * the edit, and the rest are named by why there is nothing to do.
  */
 export function planRestore(backup: readonly RatedRoute[], current: readonly StoredRoute[]) {
   const writes: { route: StoredRoute; values: RouteValues }[] = [];
+  const deleted: RatedRoute[] = [];
+  const already: RatedRoute[] = [];
   const edited: StoredRoute[] = [];
   const byId = new Map(current.map((route) => [route.id, route]));
-  for (const { id, before, after } of backup) {
-    const route = byId.get(id);
-    if (!route) continue;
+  for (const entry of backup) {
+    const route = byId.get(entry.id);
+    if (!route) {
+      deleted.push(entry);
+      continue;
+    }
     const now = valuesOf(route);
-    if (same(now, after)) writes.push({ route, values: before });
-    else if (!same(now, before)) edited.push(route);
+    if (now && same(now, entry.after)) writes.push({ route, values: entry.before });
+    else if (now && same(now, entry.before)) already.push(entry);
+    else edited.push(route);
   }
-  return { writes, edited };
+  return { writes, deleted, already, edited };
 }
