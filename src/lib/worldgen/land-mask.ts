@@ -114,6 +114,9 @@ export function rasterizeLandMask(layers: LandMaskLayers, width = 1024): LandMas
   return mask;
 }
 
+/** Just inside a pole. */
+const POLE = 90 - 1e-9;
+
 /**
  * Whether the point is inside a Polygon or MultiPolygon as the mask would fill it: edges the short way round the
  * globe, holes cut out, rings round a pole closed over it. False for any other geometry.
@@ -123,11 +126,13 @@ export function geometryContains(
   lng: number,
   lat: number
 ): boolean {
+  // A ring round a pole is closed along it, and no edge lies above a pin on the North Pole itself
+  const y = Math.max(-POLE, Math.min(POLE, lat));
   return polygonsOf(geometry).some((polygon) => {
     let inside = false;
     for (const ring of unwrapPolygon(polygon)) {
       for (const shift of [-360, 0, 360]) {
-        if (oddCrossingsWest(ring, lng + shift, lat)) inside = !inside;
+        if (oddCrossingsWest(ring, lng + shift, y)) inside = !inside;
       }
     }
     return inside;

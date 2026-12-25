@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
+import { unwrappedGeom } from "~/lib/maps/wide-shapes";
 
 /** A shorter total is dropped as tracing noise. It does not catch every corner touch: one can measure about 2 km. */
 const MIN_BORDER_KM = 1;
@@ -14,22 +15,6 @@ export interface LandBorder {
   centroidLng: number;
   centroidLat: number;
   lengthKm: number; // on Earth's radius; callers scale to the realm's planet
-}
-
-/**
- * The row's geometry with antimeridian-crossing shapes unwrapped into clean split pieces (matching tile-render.ts),
- * so PostGIS spatial intersections, borders, and perimeters stay consistent across ±180°.
- */
-export function unwrappedGeom(alias: string): string {
-  return `CASE
-  WHEN ST_XMax(${alias}.geom_postgis) - ST_XMin(${alias}.geom_postgis) > 180 AND ${alias}.geometry IS NOT NULL
-    THEN ST_CollectionExtract(
-      (SELECT ST_Collect(CASE WHEN ST_XMax(d.geom) - ST_XMin(d.geom) > 180
-          THEN ST_WrapX(ST_ShiftLongitude(d.geom), 180, -360) ELSE d.geom END)
-        FROM ST_Dump(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(${alias}.geometry::text), 4326), 3)) d),
-      3)
-  ELSE ${alias}.geom_postgis
-END`;
 }
 
 /** Polygons only, so ST_Boundary and the overlays accept an invalid outline once repaired. */

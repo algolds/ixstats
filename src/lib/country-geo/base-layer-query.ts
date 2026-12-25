@@ -8,6 +8,13 @@
 
 import type { PrismaClient } from "@prisma/client";
 import type { Geometry } from "geojson";
+import {
+  areaRowsSql,
+  holdsPoint,
+  pointRowsSql,
+  WIDE_GEOMETRY,
+  type Candidate,
+} from "~/lib/maps/wide-shapes";
 
 interface TerrainPointResult {
   elevationZone: {
@@ -51,25 +58,24 @@ export async function getTerrainAtPoint(
   realmId: string
 ): Promise<TerrainPointResult> {
   try {
-    const results = await db.$queryRawUnsafe<
-      Array<{
-        layerType: string;
-        featureId?: string;
-        properties: Record<string, unknown>;
-      }>
+    const candidates = await db.$queryRawUnsafe<
+      Array<
+        { layerType: string; featureId?: string; properties: Record<string, unknown> } & Candidate
+      >
     >(
-      `SELECT "layerType", "featureId", properties
-       FROM map_layers
-       WHERE "isActive" = true
-         AND geom_postgis IS NOT NULL
-         AND "layerType" IN ('altitudes', 'climate')
-         AND "worldId" = $3
-         AND ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($1, $2), 4326))
+      `${pointRowsSql(
+        `SELECT "layerType", "featureId", properties, ${WIDE_GEOMETRY} FROM map_layers`,
+        `"isActive" = true AND geom_postgis IS NOT NULL
+         AND "layerType" IN ('altitudes', 'climate') AND "worldId" = $3`,
+        1,
+        2
+      )}
        ORDER BY "featureId"`,
       lng,
       lat,
       realmId
     );
+    const results = candidates.filter((row) => holdsPoint(row, lng, lat));
 
     const num = (v: unknown): number =>
       typeof v === "number" && Number.isFinite(v) ? v : -Infinity;
@@ -129,21 +135,15 @@ export async function getTerrainForArea(
         intersectArea: number;
       }>
     >(
-      `SELECT
+      `${areaRowsSql("altitudes")}
+       SELECT
          properties->>'zoneId' as "zoneId",
          properties->>'zoneName' as "zoneName",
          COALESCE((properties->>'elevationMin')::int, 0) as "elevationMin",
          COALESCE((properties->>'elevationMax')::int, 0) as "elevationMax",
          properties->>'fill' as color,
-         SUM(ST_Area(
-           ST_Intersection(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
-         )) as "intersectArea"
-       FROM map_layers
-       WHERE "isActive" = true
-         AND "layerType" = 'altitudes'
-         AND geom_postgis IS NOT NULL
-         AND "worldId" = $2
-         AND ST_Intersects(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
+         SUM(ST_Area(ST_Intersection(shape, area))) as "intersectArea"
+       FROM found
        GROUP BY properties->>'zoneId', properties->>'zoneName',
                 properties->>'elevationMin', properties->>'elevationMax',
                 properties->>'fill'
@@ -172,17 +172,11 @@ export async function getTerrainForArea(
       const climateResults = await db.$queryRawUnsafe<
         Array<{ climateName: string; totalArea: number }>
       >(
-        `SELECT
+        `${areaRowsSql("climate")}
+         SELECT
            properties->>'climateName' as "climateName",
-           SUM(ST_Area(
-             ST_Intersection(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
-           )) as "totalArea"
-         FROM map_layers
-         WHERE "isActive" = true
-           AND "layerType" = 'climate'
-           AND geom_postgis IS NOT NULL
-           AND "worldId" = $2
-           AND ST_Intersects(geom_postgis, ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))
+           SUM(ST_Area(ST_Intersection(shape, area))) as "totalArea"
+         FROM found
          GROUP BY properties->>'climateName'
          ORDER BY "totalArea" DESC
          LIMIT 1`,

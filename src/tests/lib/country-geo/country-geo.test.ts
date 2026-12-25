@@ -485,6 +485,36 @@ describe("upsertCity", () => {
     });
   });
 
+  // PostGIS keeps a shape across 180° as slivers round the world, so such a row is judged on its GeoJSON
+  it("a new city takes no terrain from a shape across 180° that it isn't in", async () => {
+    const acrossTheLine = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [170, -10],
+          [-170, -10],
+          [-170, 10],
+          [170, 10],
+          [170, -10],
+        ],
+      ],
+    };
+    const band = (featureId: string, elevationMin: number, wideGeometry: object | null) => ({
+      layerType: "altitudes",
+      featureId,
+      properties: { elevationMin, elevationMax: elevationMin + 100 },
+      wideGeometry,
+    });
+    const db = cityDb();
+    db.$queryRawUnsafe.mockImplementation(async (sql: string) =>
+      sql.includes("'altitudes'")
+        ? [band("low", 100, null), band("peaks", 4000, acrossTheLine)]
+        : rawAnswer(sql)
+    );
+    await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] });
+    expect(db.city.create.mock.calls[0][0].data.elevation).toBe(150);
+  });
+
   it("refuses another nation's region for a city or a peak, writing nothing", async () => {
     const db = {
       ...cityDb(),

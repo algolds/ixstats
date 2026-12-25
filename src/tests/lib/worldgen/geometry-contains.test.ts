@@ -93,6 +93,16 @@ describe("geometryContains", () => {
     }
   });
 
+  it.each([1, -1])("holds a pin on the pole itself inside a cap (%s)", (side) => {
+    const ring: Position[] = [0, 90, 180, -90, 0].map((lng) => [lng, 70 * side]);
+    expect(
+      inside(polygon(ring), [
+        [20, 90 * side],
+        [20, -90 * side],
+      ])
+    ).toEqual([true, false]);
+  });
+
   it("holds every longitude of a whole-width band", () => {
     const shape = polygon(box(-180, -10, 180, 10));
     expect(

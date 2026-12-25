@@ -1,6 +1,5 @@
 import * as z from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import type { Geometry } from "geojson";
 import { rateLimitedPublicProcedure } from "~/server/api/trpc";
 import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
@@ -14,7 +13,7 @@ import {
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { CLIMATE_COLOR_MAP } from "./shared";
 import { zoneRuleOf } from "~/lib/worldgen/climate-rules";
-import { geometryContains } from "~/lib/worldgen/land-mask";
+import { holdsPoint, pointRowsSql, WIDE_GEOMETRY, type Candidate } from "~/lib/maps/wide-shapes";
 import { realmClimateAt } from "~/server/modules/maps/realm-climate";
 import { realmDemElevation } from "~/server/modules/maps/realm-dem";
 
@@ -46,24 +45,6 @@ async function withPointQueryTimeout<T>(
     { timeout: POINT_QUERY_TIMEOUT_MS + 4000, maxWait: POINT_QUERY_TIMEOUT_MS + 4000 }
   );
 }
-
-/**
- * A shape across 180° is stored in PostGIS as slivers round the world, so a row this wide is chosen by latitude
- * alone and judged on its GeoJSON by `holdsPoint`.
- */
-const WIDE_ROW = "ST_XMax(geom_postgis) - ST_XMin(geom_postgis) > 180";
-const WIDE_GEOMETRY = `CASE WHEN ${WIDE_ROW} THEN geometry END AS "wideGeometry"`;
-
-/** SQL condition for the rows that may hold the point; the parameters are the numbers of its longitude and latitude. */
-const nearPoint = (lng: number, lat: number) =>
-  `geom_postgis && ST_MakeEnvelope(-180, $${lat}, 180, $${lat}, 4326)
-   AND (${WIDE_ROW} OR ST_Contains(geom_postgis, ST_SetSRID(ST_MakePoint($${lng}, $${lat}), 4326)))`;
-
-type Candidate = { wideGeometry: Geometry | null };
-
-/** A narrow row was already judged by PostGIS; a wide one is judged here. */
-const holdsPoint = ({ wideGeometry }: Candidate, lng: number, lat: number) =>
-  !wideGeometry || geometryContains(wideGeometry, lng, lat);
 
 type PointLayer = { properties: Record<string, unknown> };
 
@@ -133,10 +114,12 @@ async function findSubdivisionAt(db: PrismaClient, countryId: string, lng: numbe
   try {
     const rows = await withPointQueryTimeout(db, (tx) =>
       tx.$queryRawUnsafe<Array<{ id: string; name: string; type: string | null } & Candidate>>(
-        `SELECT id, name, type, ${WIDE_GEOMETRY} FROM subdivisions
-               WHERE "countryId" = $1 AND status = 'approved'
-                 AND geom_postgis IS NOT NULL
-                 AND ${nearPoint(2, 3)}`,
+        pointRowsSql(
+          `SELECT id, name, type, ${WIDE_GEOMETRY} FROM subdivisions`,
+          `"countryId" = $1 AND status = 'approved' AND geom_postgis IS NOT NULL`,
+          2,
+          3
+        ),
         countryId,
         lng,
         lat
@@ -179,13 +162,14 @@ export const pointQueryProcedures = {
                 } & Candidate
               >
             >(
-              `SELECT "layerType", "featureId", "displayName", properties, "countryId", ${WIDE_GEOMETRY}
-             FROM map_layers
-             WHERE "isActive" = true
-               AND geom_postgis IS NOT NULL
-               AND "layerType" IN ('altitudes', 'climate', 'political')
-               AND "worldId" = $3
-               AND ${nearPoint(1, 2)}`,
+              pointRowsSql(
+                `SELECT "layerType", "featureId", "displayName", properties, "countryId", ${WIDE_GEOMETRY}
+                 FROM map_layers`,
+                `"isActive" = true AND geom_postgis IS NOT NULL
+                 AND "layerType" IN ('altitudes', 'climate', 'political') AND "worldId" = $3`,
+                1,
+                2
+              ),
               input.lng,
               input.lat,
               realmId

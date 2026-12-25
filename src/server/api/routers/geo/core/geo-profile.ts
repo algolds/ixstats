@@ -12,7 +12,8 @@ import {
 } from "~/lib/maps/geo-analytics";
 import { kmPerDegree, kmPerDegreeLng, scaleDistanceToRadius } from "~/lib/maps/planet";
 import { parseRealmMapSettings, realmRadiusKm } from "~/lib/maps/realm-map-settings";
-import { loadLandBorders, unwrappedGeom } from "~/server/modules/maps/land-borders";
+import { unwrappedGeom } from "~/lib/maps/wide-shapes";
+import { loadLandBorders } from "~/server/modules/maps/land-borders";
 import { parseCentroidCoords } from "~/server/modules/maps/layer-geometry";
 import { countryClimate } from "~/server/modules/maps/realm-climate";
 import { buildClimateZones, buildElevationZones, countryZoneFills } from "./profile-zones";
