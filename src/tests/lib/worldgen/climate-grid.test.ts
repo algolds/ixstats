@@ -9,8 +9,8 @@ import { classifyMonths, TREWARTHA_CODES, type ZoneRule } from "~/lib/worldgen/c
 import type { HeightGrid } from "~/lib/worldgen/relief";
 import type { ClimateSettings } from "~/lib/worldgen/v2/climate-months";
 
-// A build takes some seconds under Jest, past its default limit
-jest.setTimeout(60_000);
+// A build takes some seconds under Jest and several times that on CI
+jest.setTimeout(240_000);
 
 const { width, height, values } = CLIMATE_GRID;
 const SEA = -32768;

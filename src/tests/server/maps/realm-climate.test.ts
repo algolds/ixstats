@@ -39,8 +39,8 @@ import { realmDrawnZones } from "~/server/modules/maps/realm-climate-zones";
 import { readDemGrid } from "~/server/modules/maps/realm-dem";
 import { atlasFakeDb } from "./atlas-fakes";
 
-// A run takes some seconds under Jest, past its default limit
-jest.setTimeout(60_000);
+// A run takes up to 10 s under Jest and several times that on CI, and a test does up to four
+jest.setTimeout(240_000);
 
 /** A realm of its own per test: the drawn zones are cached by realm. */
 let REALM = "";
