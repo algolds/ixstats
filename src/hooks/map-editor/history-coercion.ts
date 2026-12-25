@@ -5,7 +5,7 @@
  */
 
 import type { HistoryData } from "./editor-types";
-import { wrapGeometryLng } from "~/lib/maps/border-editor";
+import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
 
 export function str(v: unknown): string | undefined {
   return typeof v === "string" && v.length > 0 ? v : undefined;
@@ -80,11 +80,11 @@ type PolygonalInput =
 export function geometry(v: unknown): GeometryInput | undefined {
   return v && typeof v === "object" && "type" in v ? (v as GeometryInput) : undefined;
 }
-/** A Polygon / MultiPolygon snapshot with every vertex wrapped into ±180° (as the server requires), else undefined. */
+/** A Polygon / MultiPolygon snapshot inside ±180° (as the server requires), split there if it crosses; else undefined. */
 export function polygonal(v: unknown): PolygonalInput | undefined {
   const g = geometry(v);
   return g && (g.type === "Polygon" || g.type === "MultiPolygon") && Array.isArray(g.coordinates)
-    ? wrapGeometryLng(g as PolygonalInput)
+    ? splitAtSeam(g as PolygonalInput)
     : undefined;
 }
 export function lineString(v: unknown): LineStringInput | undefined {

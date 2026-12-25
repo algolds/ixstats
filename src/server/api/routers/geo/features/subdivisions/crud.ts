@@ -9,6 +9,7 @@ import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { geoPolygonalSchema } from "~/server/shared/map-geojson-zod";
 import { getTerrainForArea } from "~/lib/country-geo";
 import { DEFAULT_REALM_ID } from "~/lib/realms/realm-ids";
+import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
 import { clipAndValidatePolygon, checkNameUniqueness } from "~/lib/maps/geo-validation";
 import { syncGeographicDemographics } from "~/lib/country-geo/sync";
 import { assertFound, assertOwnCountry } from "../../core/shared";
@@ -244,7 +245,7 @@ export const geoFeaturesSubdivisionsCrudRouter = createTRPCRouter({
               input.cascadedNeighbors.map((neighbor) =>
                 ctx.db.subdivision.updateMany({
                   where: { id: neighbor.subdivisionId, countryId: input.countryId },
-                  data: { geometry: neighbor.geometry as any },
+                  data: { geometry: splitAtSeam(neighbor.geometry) as any },
                 })
               )
             );

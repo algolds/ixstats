@@ -18,6 +18,7 @@ import { kinks } from "@turf/kinks";
 import { union } from "@turf/union";
 import type { Feature, Polygon, MultiPolygon, Position } from "geojson";
 import type { ProvinceFeature, TopologyReport, GapReport, OverlapReport } from "./types";
+import { splitAtSeam } from "../editor/building-geom-ops";
 import { boxDistanceSq, distanceDeg } from "../planar";
 import { toPolygonal } from "../polygonal-geometry";
 
@@ -494,15 +495,17 @@ export function clipProvincesToBorder(
 
 /**
  * Clip a single geometry to the country border.
- * Returns the clipped geometry and whether it was modified.
+ * Returns the clipped geometry and whether it was modified. Both are cut as their parts either side of 180°: as a
+ * ring that jumps there, or past it, a nation or region would lose the ground next to it.
  */
 export function clipGeometryToBorder(
-  geometry: Polygon | MultiPolygon,
+  drawn: Polygon | MultiPolygon,
   countryBorder: Polygon | MultiPolygon
 ): { geometry: Polygon | MultiPolygon; wasClipped: boolean } {
+  const geometry = splitAtSeam(drawn);
   try {
     const feat = makeFeature(geometry);
-    const borderFeat = makeFeature(countryBorder);
+    const borderFeat = makeFeature(splitAtSeam(countryBorder));
     const clipped = intersect(
       featureCollection([
         feat as Feature<Polygon | MultiPolygon>,

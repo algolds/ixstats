@@ -8,6 +8,7 @@ import {
   simplifyGeometry,
   sanitizeRegionShape,
 } from "~/lib/maps/border-editor";
+import { splitAtSeam } from "~/lib/maps/editor/building-geom-ops";
 import { clipGeometryToBorder } from "~/lib/maps/province-importer/topology";
 import { buildTopologyIndex, vkey } from "~/lib/maps/topology-engine";
 import {
@@ -144,7 +145,9 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
   // Latest props for the event callbacks, committed before any effect or map event reads them.
   const latest = useRef(props);
   useLayoutEffect(() => {
-    latest.current = props;
+    // A nation across 180° is edited as its parts either side: in planar geometry its ring runs round the world
+    const { countryGeometry } = props;
+    latest.current = { ...props, countryGeometry: countryGeometry && splitAtSeam(countryGeometry) };
   });
 
   const lastUpdateRef = useRef(0);
@@ -368,7 +371,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
       return;
     }
 
-    let geo = structuredClone(selectedFeature.geometry) as RegionGeometry;
+    let geo = structuredClone(splitAtSeam(selectedFeature.geometry as RegionGeometry));
     const border = latest.current.countryGeometry;
     if (border) {
       const { geometry: clipped, wasClipped } = clipGeometryToBorder(geo, border);

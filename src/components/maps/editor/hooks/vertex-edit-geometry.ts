@@ -6,7 +6,9 @@ import {
   clampToGeometry,
   snapPointToGeometries,
   snapToNeighborBorders,
+  wrapLng,
 } from "~/lib/maps/border-editor";
+import { unwrapNear } from "~/lib/maps/planet";
 import {
   findNearestBorderRing,
   snapGeometryToBorder,
@@ -47,7 +49,8 @@ export function calculateSnapTarget({
   editingFeatureId,
   snapPointGuide,
 }: CalculateSnapTargetOptions): SnapTargetResult {
-  let target: Position = [coords[0], coords[1]];
+  // Judged inside ±180°, as the border and the regions are stored: a drag past the seam has a lng beyond it
+  let target: Position = [wrapLng(coords[0]), coords[1]];
   const origTarget: Position = [coords[0], coords[1]];
 
   if (snapEnabled && worldMapLayers && editorVisibleLayers) {
@@ -79,6 +82,7 @@ export function calculateSnapTarget({
   if (snapEnabled && snapPointGuide) {
     target = snapPointGuide(target as [number, number]);
   }
+  target = [unwrapNear(target[0]!, coords[0]), target[1]!];
 
   const didSnap = target[0] !== origTarget[0] || target[1] !== origTarget[1];
   return { target, didSnap, origTarget };

@@ -19,7 +19,7 @@ import {
   usable,
 } from "./history-coercion";
 
-/** A region's outline with its vertices wrapped into ±180°; any other geometry passes as recorded. */
+/** A region's outline inside ±180°, split there if it crosses; any other geometry passes as recorded. */
 const regionGeometry = (v: unknown) => polygonal(v) ?? geometry(v);
 
 const wikiSrc = (v: Parameters<typeof str>[0]) => {

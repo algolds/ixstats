@@ -11,6 +11,7 @@ import { featureCollection, feature as toFeature } from "@turf/helpers";
 import { intersect } from "@turf/intersect";
 import type { MultiPolygon, Polygon } from "geojson";
 import type { EditorFeature } from "~/hooks/map-editor/editor-types";
+import { splitAtSeam } from "./building-geom-ops";
 
 export type AttentionKind =
   | "request"
@@ -264,10 +265,12 @@ export function nationAttention(input: {
   const regions: Region[] = input.features
     .filter((f) => f.type === "subdivision" && isArea(f.geometry))
     .map((f) => ({ feature: f, geometry: f.geometry as Area, box: bbox(f.geometry as Area) }));
+  // Regions are stored split at 180°, and a border that jumps there would leave them outside it
+  const outline = input.outline && splitAtSeam(input.outline);
   return [
     ...overlaps(regions),
-    ...(input.outline ? outsideBorder(regions, input.outline) : []),
-    ...(input.outline ? strandedPlaces(input.features, input.outline) : []),
+    ...(outline ? outsideBorder(regions, outline) : []),
+    ...(outline ? strandedPlaces(input.features, outline) : []),
     ...strayCities(input.features, regions),
     ...input.gaps.map((g) => ({
       id: `gap:${g.id}`,
