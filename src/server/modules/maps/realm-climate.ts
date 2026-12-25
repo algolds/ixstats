@@ -46,7 +46,7 @@ import {
   readClimatePixel,
   saveClimateFile,
 } from "./realm-climate-store";
-import { realmDrawnZones } from "./realm-climate-zones";
+import { landRule, realmDrawnZones } from "./realm-climate-zones";
 import { readDemGrid } from "./realm-dem";
 
 /** Bump when the model or the file's layout changes, so every realm gets a new version. */
@@ -224,10 +224,11 @@ const lostFiles = new Set<string>();
 
 /**
  * A country's mean temperature and yearly rain from the realm's stored months, each land pixel bent to the zone drawn
- * there and weighted by its area (the cosine of its latitude). No height correction: a pixel's months are already at
- * its own height. Null without a climate run, without land to read, and while the recorded file is missing or damaged
- * (it stays so until a climate run, which clears the caches). Throws when the database or the file cannot be read, so
- * that the caller does not keep an answer without a climate.
+ * there (`landRule`) and weighted by its area (the cosine of its latitude). No height correction: a pixel's months are
+ * at the height of its centre, which is 0 m for a steep islet whose pixel has its centre at sea. Null without a climate
+ * run, without land to read, and while the recorded file is missing or damaged (it stays so until a climate run, which
+ * clears the caches). Throws when the database or the file cannot be read, so that the caller does not keep an answer
+ * without a climate.
  */
 export async function countryClimate(
   db: Pick<PrismaClient, "realm" | "mapLayer">,
@@ -257,7 +258,7 @@ export async function countryClimate(
     const lat = 90 - ((Math.floor(pixel / width) + 0.5) * 180) / height;
     const from = valuesAt(pixel);
     const fitted = fitMonths(
-      zones.rules[zones.grid[pixel]! - 1] ?? null,
+      landRule(zones, pixel),
       Array.from(grid.subarray(from, from + 12), (tenths) => tenths / 10),
       grid.subarray(from + 12, from + 24),
       lat < 0

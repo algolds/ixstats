@@ -529,6 +529,25 @@ describe("a country's climate", () => {
     expect(await countryClimate(db, "c_tiny", settings, elsewhere, [50, 50])).toBeNull();
   });
 
+  it("bends an island that covers no pixel centre to the zone drawn on it, or else to the nearest one", async () => {
+    const speck = box(10.05, 10.05, 10.1, 10.1);
+    const read = async (realmId: string, ...zones: [code: string, geometry: object][]) => {
+      await saveLand(realmId, [{ lng: 10.25, lat: 10.25, temp: 20, rain: 100 }]);
+      return countryClimate(zonesDb(...zones), realmId, settings, shape(speck), [10.07, 10.07]);
+    };
+    const beside = box(10.5, 10, 11, 10.5);
+    const [ar, dc] = [bent("Ar", 20, 100), bent("Dc", 20, 100)];
+    expect(await read("c_islet", ["Ar", speck], ["Dc", beside])).toEqual(answer(ar.temp, ar.rain));
+    // The same islet as a map past 180° stores it
+    const turned = box(370.05, 10.05, 370.1, 10.1);
+    expect(await read("c_turned", ["Ar", turned])).toEqual(answer(ar.temp, ar.rain));
+    expect(await read("c_beside", ["Dc", beside])).toEqual(answer(dc.temp, dc.rain));
+    // Highland has no rule: its islet keeps the model's months, whatever is drawn beside it
+    expect(await read("c_high", ["H", speck], ["Dc", beside])).toEqual(answer(20, 1200));
+    // Nothing drawn within two pixels
+    expect(await read("c_bare", ["Ar", box(20, 10, 21, 11)])).toEqual(answer(20, 1200));
+  });
+
   it("averages only its own pixels across 180°", async () => {
     await saveLand("c_seam", [
       { lng: 179.75, lat: 0.25, temp: 10, rain: 50 },

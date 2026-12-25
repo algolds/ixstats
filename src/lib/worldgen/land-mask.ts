@@ -85,6 +85,10 @@ export function filledPolygons(
   });
 }
 
+/** Every point of each polygon's outer ring. */
+export const outlinePoints = (geometry: Geometry | null | undefined): Position[] =>
+  polygonsOf(geometry).flatMap(([outer]) => outer?.filter(isPosition) ?? []);
+
 /**
  * Marks as land the pixel under one point of each polygon: a shape that covers no pixel centre would otherwise be
  * missing from the mask, however it is sampled.
