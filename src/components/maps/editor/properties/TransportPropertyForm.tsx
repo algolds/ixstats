@@ -162,7 +162,9 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
   };
 
   const handleGenerate = () => {
-    if (countryId) generateRoutes.mutate({ countryId, routeTypes: selectedTypes, clearExisting });
+    if (!countryId) return;
+    setGenerateNotice(null);
+    generateRoutes.mutate({ countryId, routeTypes: selectedTypes, clearExisting });
   };
 
   const handleDeleteRoute = (id: string) => {
@@ -274,6 +276,7 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
             setClearExisting={setClearExisting}
             generateNotice={generateNotice}
             setGenerateNotice={setGenerateNotice}
+            generateError={generateRoutes.error?.message}
             isGenerating={generateRoutes.isPending}
             onGenerate={handleGenerate}
           />

@@ -1,6 +1,11 @@
 "use client";
 import React, { memo } from "react";
-import { SystemRestart as Loader2, NetworkLeft, CheckCircle as CheckCircle2 } from "iconoir-react";
+import {
+  SystemRestart as Loader2,
+  NetworkLeft,
+  CheckCircle as CheckCircle2,
+  WarningTriangle,
+} from "iconoir-react";
 import { ROUTE_STYLES } from "~/lib/maps/map-config";
 import { Checkbox } from "~/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
@@ -38,6 +43,7 @@ interface ProceduralRouteGeneratorProps {
   setClearExisting: (clear: boolean) => void;
   generateNotice: string | null;
   setGenerateNotice: (notice: string | null) => void;
+  generateError?: string;
   isGenerating: boolean;
   onGenerate: () => void;
 }
@@ -49,6 +55,7 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
   clearExisting,
   setClearExisting,
   generateNotice,
+  generateError,
   isGenerating,
   onGenerate,
 }: ProceduralRouteGeneratorProps) {
@@ -66,8 +73,8 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
           <span>Procedural network generation</span>
         </div>
         <p className="text-label-secondary text-footnote leading-relaxed">
-          Generate realistic national transit corridors connecting cities, ports, and industrial
-          nodes using topographic friction routing and cost-distance pathfinding.
+          Joins your approved cities with direct lines. Each land route is then rated by the terrain
+          it crosses, and rougher ground costs more to build and maintain.
         </p>
       </Card>
 
@@ -110,8 +117,21 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
         <span className="text-label">Clear existing generated routes before generation</span>
       </label>
 
+      {generateError && (
+        <div
+          role="alert"
+          className="rounded-control-sm bg-red/15 text-footnote text-red-ink flex items-center gap-2 p-2"
+        >
+          <WarningTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>{generateError}</span>
+        </div>
+      )}
+
       {generateNotice && (
-        <div className="rounded-control-sm bg-green/15 text-footnote text-green-ink flex items-center gap-2 p-2">
+        <div
+          role="status"
+          className="rounded-control-sm bg-green/15 text-footnote text-green-ink flex items-center gap-2 p-2"
+        >
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           <span>{generateNotice}</span>
         </div>
@@ -126,7 +146,7 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
         {isGenerating ? (
           <>
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span>Calculating Topographic Corridors...</span>
+            <span>Generating routes...</span>
           </>
         ) : (
           <>

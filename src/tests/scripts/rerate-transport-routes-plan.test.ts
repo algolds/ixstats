@@ -258,16 +258,20 @@ describe("the backup", () => {
     expect(backupRefusal(backup, { ...here, server: "system 2" })).toContain("system 1");
   });
 
-  it("tells servers apart by system identifier, else by address and data folder", async () => {
-    const answers = jest.fn().mockResolvedValue([{ id: "7" }]);
-    expect(await serverIdentity({ $queryRaw: answers } as never)).toBe("system 7");
+  it("tells servers apart by system identifier", async () => {
+    const $queryRaw = jest.fn().mockResolvedValue([{ id: "7" }]);
 
-    answers
-      .mockReset()
-      .mockRejectedValueOnce(new Error("permission denied for function pg_control_system"))
-      .mockResolvedValueOnce([{ address: "10.0.0.2", folder: "/var/lib/postgresql/data" }]);
-    expect(await serverIdentity({ $queryRaw: answers } as never)).toBe(
-      "server 10.0.0.2 /var/lib/postgresql/data"
+    expect(await serverIdentity({ $queryRaw } as never)).toBe("system 7");
+  });
+
+  it("refuses, naming the missing right, when the identifier can't be read", async () => {
+    const $queryRaw = jest
+      .fn()
+      .mockRejectedValue(new Error("permission denied for function pg_control_system"));
+
+    await expect(serverIdentity({ $queryRaw } as never)).rejects.toThrow(
+      /EXECUTE on pg_control_system\(\).*permission denied/
     );
+    expect($queryRaw).toHaveBeenCalledTimes(1);
   });
 });

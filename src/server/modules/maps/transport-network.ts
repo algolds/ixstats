@@ -1,6 +1,6 @@
 /**
  * Saving a generated transport network: the new routes and hubs, after the old ones when they are replaced, in one
- * transaction, so a failure leaves the nation with the network it had.
+ * transaction, so a failure leaves the nation with the network it had. A nation's saves take turns.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { CityNode, GeneratedRoute } from "~/lib/economy/transport-generator";
@@ -51,15 +51,25 @@ function hubType(city: CityNode, routeCount: number): string {
   return routeCount > 3 ? "junction" : "station";
 }
 
-/** A hub for every city a route stops at; returns how many cities those are. */
+/**
+ * A hub for every city a route stops at, unless the city has one of that type already (routes added to the old
+ * network); returns how many were added.
+ */
 async function createHubs(tx: Prisma.TransactionClient, network: Network): Promise<number> {
   const { countryId, realmId, routes, cities } = network;
   const stopCities = new Set(routes.flatMap((r) => r.stops.map((s) => s.cityId)));
+  const existing = await tx.transportHub.findMany({
+    where: { countryId, cityId: { in: [...stopCities] } },
+    select: { cityId: true, hubType: true },
+  });
+  const taken = new Set(existing.map((hub) => `${hub.cityId}:${hub.hubType}`));
+  let created = 0;
   for (const cityId of stopCities) {
     const city = cities.find((c) => c.id === cityId);
     if (!city) continue;
     const connections = routes.filter((r) => r.stops.some((s) => s.cityId === cityId)).length;
     const type = hubType(city, connections);
+    if (taken.has(`${cityId}:${type}`)) continue;
     await tx.transportHub.create({
       data: {
         cityId,
@@ -71,12 +81,15 @@ async function createHubs(tx: Prisma.TransactionClient, network: Network): Promi
         connections,
       },
     });
+    created++;
   }
-  return stopCities.size;
+  return created;
 }
 
 export function replaceNetwork(db: PrismaClient, network: Network): Promise<number> {
   return db.$transaction(async (tx) => {
+    // Two overlapping saves of one nation would each miss what the other writes, and leave both networks
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`transport-network:${network.countryId}`}))`;
     if (network.clearExisting) {
       await tx.transportRoute.deleteMany({ where: { countryId: network.countryId } });
       await tx.transportHub.deleteMany({ where: { countryId: network.countryId } });

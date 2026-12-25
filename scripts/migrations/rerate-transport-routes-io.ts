@@ -21,18 +21,19 @@ export interface Backup extends DatabaseIdentity {
   routes: RatedRoute[];
 }
 
-/** The server's system identifier, or its own address and data folder where the role may not read that. */
+/** The server's system identifier. Without it two databases behind one name and port can't be told apart. */
 export async function serverIdentity(db: Pick<PrismaClient, "$queryRaw">): Promise<string> {
   try {
     const [row] = await db.$queryRaw<
       { id: string }[]
     >`SELECT system_identifier::text AS id FROM pg_control_system()`;
     return `system ${row!.id}`;
-  } catch {
-    const [row] = await db.$queryRaw<
-      { address: string | null; folder: string }[]
-    >`SELECT inet_server_addr()::text AS address, current_setting('data_directory') AS folder`;
-    return `server ${row!.address} ${row!.folder}`;
+  } catch (error) {
+    throw new Error(
+      "Can't read this server's system identifier: the database role needs EXECUTE on " +
+        `pg_control_system(). Postgres said: ${(error as Error).message}`,
+      { cause: error }
+    );
   }
 }
 

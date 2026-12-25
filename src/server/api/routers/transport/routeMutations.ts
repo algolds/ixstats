@@ -189,7 +189,10 @@ export const transportRouteMutationsRouter = createTRPCRouter({
         clearExisting: input.clearExisting,
       });
 
-      await syncResourcePoolModifiers(ctx.db, input.countryId);
+      // The network is saved by now: an error here would have the player generate it a second time
+      await syncResourcePoolModifiers(ctx.db, input.countryId).catch((error: Error) =>
+        console.error("[transport] resource sync failed after saving a generated network", error)
+      );
 
       return {
         routesCreated: generated.length,

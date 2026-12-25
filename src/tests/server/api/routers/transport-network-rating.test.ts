@@ -8,10 +8,13 @@
 jest.mock("~/env", () => ({ env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test" } }));
 jest.mock("~/server/db", () => ({ db: {} }));
 jest.mock("~/server/modules/maps/realm-dem", () => ({ realmDemReader: jest.fn() }));
-jest.mock("~/server/shared/geo-resource-sync", () => ({ syncResourcePoolModifiers: jest.fn() }));
+jest.mock("~/server/shared/geo-resource-sync", () => ({
+  syncResourcePoolModifiers: jest.fn().mockResolvedValue(undefined),
+}));
 
 import { transportRouteMutationsRouter } from "~/server/api/routers/transport/routeMutations";
 import { realmDemReader } from "~/server/modules/maps/realm-dem";
+import { syncResourcePoolModifiers } from "~/server/shared/geo-resource-sync";
 import { calculateRouteCosts } from "~/lib/economy/transport-costs";
 import { CALLER_COUNTRY, createIdorContext } from "~/tests/helpers/country-idor-context";
 
@@ -45,9 +48,10 @@ function fakeDb() {
     transportHub: {
       create: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      findMany: jest.fn().mockResolvedValue([] as { cityId: string; hubType: string }[]),
     },
   });
-  const tx = delegates();
+  const tx = { ...delegates(), $executeRaw: jest.fn().mockResolvedValue(1) };
   return {
     ...delegates(),
     tx,
@@ -61,7 +65,12 @@ function fakeDb() {
   };
 }
 
-async function generate(routeTypes: string[], db = fakeDb(), coastlineKm = 100) {
+async function generate(
+  routeTypes: string[],
+  db = fakeDb(),
+  coastlineKm = 100,
+  clearExisting = true
+) {
   const ctx = createIdorContext(db);
   const city = (id: string, lng: number, isNationalCapital: boolean) => ({
     id,
@@ -87,7 +96,7 @@ async function generate(routeTypes: string[], db = fakeDb(), coastlineKm = 100) 
   await transportRouteMutationsRouter.createCaller(ctx).generateRoutes({
     countryId: CALLER_COUNTRY,
     routeTypes: routeTypes as ["rail"],
-    clearExisting: true,
+    clearExisting,
   });
   return db.tx.transportRoute.create.mock.calls.map(([args]) => args.data);
 }
@@ -201,5 +210,44 @@ describe("replacing the old network", () => {
     await expect(generate(LAND, db)).rejects.toThrow();
     expect(db.tx.transportRoute.deleteMany).toHaveBeenCalled();
     expect(db.transportRoute.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("locks the nation before anything else in the transaction", async () => {
+    model(ridge);
+    const db = fakeDb();
+    await generate(LAND, db);
+
+    const [sql, key] = db.tx.$executeRaw.mock.calls[0]!;
+    expect(String(sql)).toContain("pg_advisory_xact_lock");
+    expect(key).toBe(`transport-network:${CALLER_COUNTRY}`);
+    expect(db.tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      db.tx.transportRoute.deleteMany.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it("adds no second hub of a type a city already has", async () => {
+    model(ridge);
+    const db = fakeDb();
+    // A is the capital (a station); B is coastal (a port), so its station is another type
+    db.tx.transportHub.findMany.mockResolvedValue([
+      { cityId: "A", hubType: "station" },
+      { cityId: "B", hubType: "station" },
+    ]);
+    await generate(LAND, db, 100, false);
+
+    const hubs = db.tx.transportHub.create.mock.calls.map(
+      ([args]: [{ data: { cityId: string } }]) => args.data.cityId
+    );
+    expect(hubs.sort()).toEqual(["B", "C"]);
+  });
+
+  it("answers with the saved network when the resource sync fails afterwards", async () => {
+    model(ridge);
+    jest.mocked(syncResourcePoolModifiers).mockRejectedValueOnce(new Error("timeout"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(generate(LAND)).resolves.toHaveLength(6);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("resource"), expect.any(Error));
+    log.mockRestore();
   });
 });
