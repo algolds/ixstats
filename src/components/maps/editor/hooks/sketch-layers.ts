@@ -10,6 +10,7 @@ import {
   type ScreenPt,
   type SketchKind,
 } from "~/lib/maps/editor/drawing/sketch";
+import { isMapStyleLoaded } from "~/lib/maps/geojson-layer-helpers";
 import {
   buildBoxFeatures,
   cssToken,
@@ -124,7 +125,7 @@ export function sketchData({
 }
 
 export function mountLayers(map: MapLibreMap, data: FeatureCollection) {
-  if (!map.isStyleLoaded()) return;
+  if (!isMapStyleLoaded(map)) return;
   if (map.getSource(SOURCE) && map.getLayer(PTS)) return;
   const tint = cssToken("--color-tint", "hsl(217 91% 60%)");
   const warn = cssToken("--color-destructive", "#dc2626");

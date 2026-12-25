@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { EditorFeature } from "~/hooks/useMapEditor";
+import { isMapStyleLoaded } from "~/lib/maps/geojson-layer-helpers";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import { snapPointToGuides, toPolygonGeometry } from "../utils/map-helpers";
 import { useMapLayers } from "../hooks/useMapLayers";
@@ -41,16 +42,6 @@ interface InteriorMapBridgeProps {
  * peaks, rivers, lakes, story pins, gaps, draw/reshape/split/route/point-drag/lasso/ruler)
  * directly onto an existing shared MapLibre instance without creating a second WebGL context.
  */
-
-/** Outside the component: the React Compiler skips value blocks inside try/catch */
-function styleLoaded(map: MapLibreMap): boolean {
-  try {
-    return typeof map.isStyleLoaded === "function" ? Boolean(map.isStyleLoaded()) : true;
-  } catch {
-    return true;
-  }
-}
-
 export function InteriorMapBridge({
   map,
   state,
@@ -77,7 +68,7 @@ export function InteriorMapBridge({
     mapRef.current = map;
   }, [map]);
 
-  const [isLoaded, setIsLoaded] = useState(() => styleLoaded(map));
+  const [isLoaded, setIsLoaded] = useState(() => isMapStyleLoaded(map));
   const [portalTarget, setPortalTarget] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -86,14 +77,12 @@ export function InteriorMapBridge({
 
   useEffect(() => {
     const syncLoaded = () => {
-      if (styleLoaded(map)) setIsLoaded(true);
+      if (isMapStyleLoaded(map)) setIsLoaded(true);
     };
     syncLoaded();
-    map.on?.("load", syncLoaded);
-    map.on?.("style.load", syncLoaded);
+    map.on("style.load", syncLoaded);
     return () => {
-      map.off?.("load", syncLoaded);
-      map.off?.("style.load", syncLoaded);
+      map.off("style.load", syncLoaded);
     };
   }, [map]);
 
