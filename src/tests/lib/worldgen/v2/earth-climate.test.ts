@@ -7,6 +7,13 @@
  * sea, else 1 + the height in steps of 6890/255 m (NASA Blue Marble topography, as bundled by planet-factory/claude,
  * MIT). The second is 0 where nothing was observed, else 1 + the index of the observed code in `KOTTEK_CODES`
  * (Kottek et al. 2006, doi:10.1127/0941-2948/2006/0130).
+ *
+ * Fixture `earth-normals.bin.gz`: observed months, the means of 1991 to 2000 from CRU TS v4.10 (Climatic Research Unit,
+ * University of East Anglia; Harris et al. 2020, doi:10.1038/s41597-020-0453-3). The data and the fixture are under the
+ * Open Database License 1.0, contents under the Database Contents License 1.0: see `earth-normals.LICENSE.md`. Two
+ * blocks of twelve 180×90 grids, January first (row 0 at 90°N, column 0 at 180°W): int16 tenths of a degree, then uint16
+ * mm of rain. A 2° cell is the mean of its 0.5° cells with data, and counts when at least 4 of the 16 (a quarter) have
+ * some; the others hold -32768 as temperature. CRU covers no sea and no Antarctica.
  */
 
 import { readFileSync } from "node:fs";
@@ -23,6 +30,7 @@ import type { WorldGraph } from "~/lib/worldgen/v2/types";
 const WIDTH = 720;
 const HEIGHT = 360;
 const METRES_PER_STEP = 6890 / 255;
+const MONTHS = Array.from({ length: 12 }, (_, month) => month);
 
 // The order is the fixture's encoding
 const KOTTEK_CODES = [
@@ -63,13 +71,39 @@ interface EarthScore {
   continentalAsPolar: number;
 }
 
-const earth = gunzipSync(readFileSync(join(__dirname, "../../../fixtures/earth-climate.bin.gz")));
+const fixture = (name: string) =>
+  gunzipSync(readFileSync(join(__dirname, "../../../fixtures", `${name}.bin.gz`)));
+const earth = fixture("earth-climate");
+const normals = fixture("earth-normals");
+
+const NORMALS_WIDTH = 180;
+const NORMALS_HEIGHT = 90;
+const NORMALS_MONTH = NORMALS_WIDTH * NORMALS_HEIGHT;
+const NO_DATA = -32768;
+
+/** The observed year at a place: °C and mm, January first; null where CRU has no data. */
+function observedYear(lat: number, lng: number): { temps: number[]; rains: number[] } | null {
+  const x = Math.min(NORMALS_WIDTH - 1, Math.floor((lng + 180) / 2));
+  const y = Math.min(NORMALS_HEIGHT - 1, Math.floor((90 - lat) / 2));
+  const at = MONTHS.map((month) => 2 * (month * NORMALS_MONTH + y * NORMALS_WIDTH + x));
+  if (normals.readInt16LE(at[0]) === NO_DATA) return null;
+  return {
+    temps: at.map((offset) => normals.readInt16LE(offset) / 10),
+    rains: at.map((offset) => normals.readUInt16LE(2 * 12 * NORMALS_MONTH + offset)),
+  };
+}
 
 function gridIndex(graph: WorldGraph, cell: number): number {
   const x = Math.min(WIDTH - 1, Math.floor((cellLng(graph, cell) + 180) * 2));
   const y = Math.min(HEIGHT - 1, Math.floor((90 - cellLat(graph, cell)) * 2));
   return y * WIDTH + x;
 }
+
+const sum = (values: Iterable<number>): number => {
+  let total = 0;
+  for (const value of values) total += value;
+  return total;
+};
 
 /** The mesh with the Earth's land and heights, as the climate stage gets them. */
 function earthGraph(): WorldGraph {
@@ -142,6 +176,26 @@ function scoreEarth(monthsOf: MonthsOf): EarthScore {
   };
 }
 
+/** Area-weighted mean absolute errors over the land with observed months. */
+function errorsOnEarth(monthsOf: MonthsOf): { monthlyTemp: number; yearlyRain: number } {
+  const temps = new Float64Array(12);
+  const rains = new Float64Array(12);
+  let land = 0;
+  let monthlyTemp = 0;
+  let yearlyRain = 0;
+  for (const { cell, lat, lng, area } of scored) {
+    const observed = observedYear(lat, lng);
+    if (!observed) continue;
+    monthsOf(cell, temps, rains);
+    land += area;
+    for (const month of MONTHS) {
+      monthlyTemp += (area * Math.abs(temps[month]! - observed.temps[month]!)) / 12;
+    }
+    yearlyRain += area * Math.abs(sum(rains) - sum(observed.rains));
+  }
+  return { monthlyTemp: monthlyTemp / land, yearlyRain: yearlyRain / land };
+}
+
 /** The least each region may score, in percent. A mark is never lowered. */
 const MARKS: Record<string, number> = {
   Arabia: 60,
@@ -158,6 +212,44 @@ const MARKS: Record<string, number> = {
   Australia: 74,
   Amazon: 97,
 };
+
+/**
+ * Places a grid turned upside down, mirrored, shifted or cut at the wrong month would not match: latitude, longitude,
+ * then the least and most January °C, July °C and mm a year. The last three lie on both sides of 180° and far south.
+ */
+const PLACES: Array<
+  [string, number, number, [number, number], [number, number], [number, number]]
+> = [
+  ["Oymyakon", 63.5, 142.8, [-50, -38], [10, 18], [150, 450]],
+  ["Manaus", -3.1, -60, [25, 29], [25, 29], [2000, 2800]],
+  ["Riyadh", 24.7, 46.7, [10, 18], [32, 39], [50, 250]],
+  ["Alice Springs", -23.7, 133.9, [26, 32], [9, 15], [150, 450]],
+  ["London", 51.5, -0.5, [2, 7], [15, 20], [500, 900]],
+  ["Viti Levu, Fiji (178°E)", -17.8, 178, [24, 28], [20, 24], [2000, 3500]],
+  ["Chukotka (173°W)", 66.2, -173, [-26, -12], [3, 10], [150, 600]],
+  ["Tierra del Fuego", -54, -68.5, [7, 13], [-3, 3], [250, 800]],
+];
+
+describe("the observed months", () => {
+  it.each(PLACES)("are where they belong: %s", (_, lat, lng, january, july, year) => {
+    const { temps, rains } = observedYear(lat, lng)!;
+    const outside = (
+      [
+        [temps[0]!, january],
+        [temps[6]!, july],
+        [sum(rains), year],
+      ] as const
+    ).filter(([value, [least, most]]) => value < least || value > most);
+    expect(outside).toEqual([]);
+  });
+
+  it("cover the land but Antarctica, and no open sea", () => {
+    const covered = scored.filter(({ lat }) => lat > -60);
+    const seen = covered.filter(({ lat, lng }) => observedYear(lat, lng));
+    expect(seen.length / covered.length).toBeGreaterThan(0.97);
+    expect([observedYear(0, -140), observedYear(-85, 0)]).toEqual([null, null]);
+  });
+});
 
 describe("the monthly climate on the real Earth", () => {
   const score = scoreEarth(modelMonths);
@@ -182,6 +274,13 @@ describe("the monthly climate on the real Earth", () => {
     expect(score.continentalAsPolar).toBeLessThan(0.04);
   });
 
+  // Measured at 3.29 °C and 397 mm (the yearly model before: 3.87 and 532). The limits may only fall
+  it("stays within 3.3 °C of the observed months and 400 mm of the observed yearly rain", () => {
+    const { monthlyTemp, yearlyRain } = errorsOnEarth(modelMonths);
+    expect(monthlyTemp).toBeLessThanOrEqual(3.3);
+    expect(yearlyRain).toBeLessThanOrEqual(400);
+  });
+
   /** The type a cell should be stored with, when its months read as `code`. */
   function storedCode(cell: number, code: string): string {
     const { isLand, temp, h } = graph.cells;
@@ -201,8 +300,8 @@ describe("the monthly climate on the real Earth", () => {
     const wrong: number[] = [];
     for (let cell = 0; cell < cells.n; cell++) {
       modelMonths(cell, temps, rains);
-      const mean = temps.reduce((sum, temp) => sum + temp, 0) / 12;
-      const rain = rains.reduce((sum, month) => sum + month, 0);
+      const mean = sum(temps) / 12;
+      const rain = sum(rains);
       const stored =
         Math.abs(cells.temp[cell]! - mean) < 1e-3 && Math.abs(cells.prec[cell]! - rain) < 1e-2;
       const code = classifyMonths("trewartha", temps, rains, cellLat(graph, cell) < 0);
