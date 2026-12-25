@@ -53,19 +53,25 @@ function pixelAt({ width, height }: LandMask, lng: number, lat: number): number 
   return y * width + x;
 }
 
-/** Under this area (deg², about a square centimetre) a ring is a line or a point. */
+/** Under this area (deg², about 120 cm²) a ring is a line or a point. */
 const NO_AREA = 1e-12;
 
-/** A ring's area in square degrees, narrowed by its latitude: enough to rank a shape's parts. */
+/**
+ * A ring's size in square degrees, narrowed by its latitude: the triangles from its first point, added unsigned, so
+ * that the lobes of a figure eight don't cancel. More than a concave ring's area, but enough to rank a shape's parts,
+ * and nothing only for a ring that encloses nothing.
+ */
 function ringArea({ xs, ys }: UnwrappedRing): number {
   let twice = 0;
   let latitudes = 0;
   // Measured from the first point, so that a line's rounding errors stay far under NO_AREA
   for (let i = 0; i < xs.length - 1; i++) {
-    twice += (xs[i]! - xs[0]!) * (ys[i + 1]! - ys[0]!) - (xs[i + 1]! - xs[0]!) * (ys[i]! - ys[0]!);
+    twice += Math.abs(
+      (xs[i]! - xs[0]!) * (ys[i + 1]! - ys[0]!) - (xs[i + 1]! - xs[0]!) * (ys[i]! - ys[0]!)
+    );
     latitudes += ys[i]!;
   }
-  return Math.abs((twice / 2) * Math.cos((latitudes / (xs.length - 1)) * (Math.PI / 180)));
+  return (twice / 2) * Math.abs(Math.cos((latitudes / (xs.length - 1)) * (Math.PI / 180)));
 }
 
 /** One point of each polygon that has land: its outer ring is one the fill takes, with an area inside it. */

@@ -547,12 +547,11 @@ describe("a country's climate", () => {
     expect(await read(parts(0.1, 0.05))).toEqual({ meanTemperature: 10, annualRain: 600 });
   });
 
-  it("is null without a climate run, and fails when the file or the zones cannot be read", async () => {
+  it("is null without a climate run, and fails when the zones cannot be read", async () => {
     const speck = shape(box(10, 10, 10.5, 10.5));
     const read = (db: any, realmId: string, recorded: object = settings) =>
       countryClimate(db, realmId, recorded, speck, [10.25, 10.25]);
     expect(await read(zonesDb(), "c_none", {})).toBeNull();
-    await expect(read(zonesDb(), "c_none")).rejects.toThrow("climate file");
 
     await saveLand("c_failed", [{ lng: 10.25, lat: 10.25, temp: 20, rain: 100 }]);
     const db = zonesDb();
@@ -560,6 +559,24 @@ describe("a country's climate", () => {
       throw new Error("database down");
     };
     await expect(read(db, "c_failed")).rejects.toThrow("database down");
+  });
+
+  it("is null for a missing or damaged climate file, and says so once", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const speck = shape(box(10, 10, 10.5, 10.5));
+    const read = (realmId: string) =>
+      countryClimate(zonesDb(), realmId, settings, speck, [10.25, 10.25]);
+
+    expect(await read("c_gone")).toBeNull();
+    expect(await read("c_gone")).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    await saveLand("c_cut", [{ lng: 10.25, lat: 10.25, temp: 20, rain: 100 }]);
+    truncateSync(path.join(dir, "c_cut", "_climate", `${VERSION}.bin`), 100);
+    expect(await read("c_cut")).toBeNull();
+    expect(await read("c_cut")).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });
 

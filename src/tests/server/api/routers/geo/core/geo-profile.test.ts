@@ -188,6 +188,13 @@ describe("getCountryGeoProfile", () => {
     ]);
   });
 
+  it("caches an answer with no climate to read, as for a lost climate file", async () => {
+    const db = fakeDb(country(EURTH, [0, 49, 1, 51]));
+    await profileOf(db);
+    await profileOf(db);
+    expect(climate).toHaveBeenCalledTimes(1);
+  });
+
   it("still loads when the climate can't be read, and does not cache that answer", async () => {
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
     const db = fakeDb(country(EURTH, [0, 49, 1, 51]));

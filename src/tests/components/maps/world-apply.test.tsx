@@ -144,6 +144,20 @@ describe("the apply region", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives no advice to run the climate alone after a failed relief step", async () => {
+    renderRegion();
+    await reachReview();
+    await pressApply();
+    act(() =>
+      setJob(
+        "j_apply",
+        applied({ status: "failed", error: "disk full" }, { status: "failed", error: "disk full" })
+      )
+    );
+    await screen.findByText("The world is applied");
+    expect(screen.queryByText(/run the Climate step/)).not.toBeInTheDocument();
+  });
+
   it("keeps a draft that changed while the world was being applied", async () => {
     const view = renderRegion();
     await reachReview();

@@ -28,6 +28,7 @@ jest.mock("~/lib/maps/geo-validation", () => ({
 
 import {
   getCountryGeoBundle,
+  getTerrainForArea,
   rebaseNationalFromGeography,
   syncCountryGeometryFromMapLayer,
   syncGeographicDemographics,
@@ -519,6 +520,37 @@ describe("upsertCity", () => {
     );
     await upsertCity(db, "k1", { name: "Port", coordinates: [1, 2] });
     expect(db.city.create.mock.calls[0][0].data.elevation).toBe(150);
+  });
+
+  it("reads an area's terrain from the found rows, largest first, in the area's realm", async () => {
+    const band = (zoneName: string, intersectArea: number) => ({
+      zoneId: zoneName.toLowerCase(),
+      zoneName,
+      elevationMin: 0,
+      elevationMax: 100,
+      color: "#000000",
+      intersectArea,
+    });
+    const area = { type: "Point" as const, coordinates: [1, 2] };
+    const $queryRawUnsafe = jest.fn(async (sql: string, ..._params: string[]) =>
+      sql.includes("'altitudes'")
+        ? [band("Hills", 3), band("Lowland", 1)]
+        : [{ climateName: "Humid", totalArea: 4 }]
+    );
+
+    const found = await getTerrainForArea({ $queryRawUnsafe } as never, area, "r_1");
+
+    expect(found.elevationZones.map((z) => [z.zoneName, z.percentArea])).toEqual([
+      ["Hills", 75],
+      ["Lowland", 25],
+    ]);
+    expect(found).toMatchObject({ dominantElevation: "Hills", dominantClimate: "Humid" });
+    for (const [sql, ...params] of $queryRawUnsafe.mock.calls) {
+      expect(sql).toMatch(/FROM found/);
+      expect(sql).toMatch(/ORDER BY "(intersectArea|totalArea)" DESC/);
+      expect(params).toEqual([JSON.stringify(area), "r_1"]);
+    }
+    expect($queryRawUnsafe).toHaveBeenCalledTimes(2);
   });
 
   it("refuses another nation's region for a city or a peak, writing nothing", async () => {

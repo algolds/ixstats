@@ -217,11 +217,15 @@ function countryPixels(grid: ClimateGrid, geometry: Geometry, centroid: Position
   return [];
 }
 
+/** The climate files already reported as unreadable, one warning each. */
+const lostFiles = new Set<string>();
+
 /**
  * A country's mean temperature and yearly rain from the realm's stored months, each land pixel bent to the zone drawn
  * there and weighted by its area (the cosine of its latitude). No height correction: a pixel's months are already at
- * its own height. Null without a climate run or land to read; throws when a read fails, so that the caller does not
- * keep an answer without a climate.
+ * its own height. Null without a climate run, without land to read, and while the recorded file is missing or damaged
+ * (it stays so until a climate run, which clears the caches). Throws when the database cannot be read, so that the
+ * caller does not keep an answer without a climate.
  */
 export async function countryClimate(
   db: Pick<PrismaClient, "realm" | "mapLayer">,
@@ -233,7 +237,13 @@ export async function countryClimate(
   const version = settings.climate?.version;
   if (!version) return null;
   const grid = await readClimateFile(realmId, version);
-  if (!grid) throw new Error("The realm's climate file could not be read");
+  if (!grid) {
+    const file = `${realmId}/${version}`;
+    if (!lostFiles.has(file))
+      console.warn(`[realm-climate] missing or damaged climate file ${file}`);
+    lostFiles.add(file);
+    return null;
+  }
   const pixels = countryPixels(grid, geometry, centroid);
   if (pixels.length === 0) return null;
   const zones = await realmDrawnZones(db, realmId);

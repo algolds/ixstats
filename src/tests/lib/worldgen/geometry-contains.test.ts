@@ -166,6 +166,29 @@ describe("markPolygons", () => {
     expect(marked(polygon(box(1, 1, 1.00001, 1.00001)))).toEqual([pixel(18, 8)]);
   });
 
+  it("marks a figure eight, whose lobes the fill both paints", () => {
+    const eight: Position[] = [
+      [1, 1],
+      [2, 2],
+      [2, 1],
+      [1, 2],
+      [1, 1],
+    ];
+    expect(marked(polygon(eight))).toEqual([pixel(18, 8)]);
+  });
+
+  it("marks nothing for a line out and back between two points", () => {
+    expect(
+      marked(
+        polygon([
+          [1, 1],
+          [5, 3],
+          [1, 1],
+        ])
+      )
+    ).toEqual([]);
+  });
+
   it("marks the last column for a shape at 180, and the first for one at -180", () => {
     expect(marked(polygon(box(180, 1, 179.99, 1.01)))).toEqual([pixel(35, 8)]);
     expect(marked(polygon(box(-180, 1, -179.99, 1.01)))).toEqual([pixel(0, 8)]);

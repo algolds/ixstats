@@ -9,11 +9,6 @@ import { WORLD_PRESETS } from "~/lib/worldgen/v2/config";
 import { generateWorld } from "~/lib/worldgen/v2/index";
 
 const SEEDS = [17, 34, 51, 68, 85, 102];
-/**
- * Fewer cells than the default 100,000, to run faster. Measured on 2026-12-24 the limits below are met from 20,000 to
- * 100,000 cells; at 60,000 with the most to spare (Ixnay 14.3, Eurth 42.9).
- */
-const CELLS = 60_000;
 
 /** Percent of the classified land in each group, measured on the stored realms on 2026-12-24. */
 const STORED: Record<"ixnay" | "eurth", Record<TrewarthaGroup, number>> = {
@@ -21,12 +16,14 @@ const STORED: Record<"ixnay" | "eurth", Record<TrewarthaGroup, number>> = {
   eurth: { A: 25.2, B: 17.2, C: 13.7, D: 30.7, E: 12.9, F: 0.3, H: 0.0 },
 };
 
-/** Sum over the groups of the gap between the preset's mean mix and the realm's, in points. */
+/**
+ * Sum over the groups of the gap between the preset's mean mix and the realm's, in points. The worlds have the default
+ * size: a smaller mesh grows other continents, and the distance does not settle below it.
+ */
 function distance(preset: keyof typeof STORED): number {
-  const mixes = SEEDS.map((seed) => {
-    const world = generateWorld({ ...WORLD_PRESETS[preset], seed, cellCount: CELLS });
-    return measureWorld(world.layers).climate;
-  });
+  const mixes = SEEDS.map(
+    (seed) => measureWorld(generateWorld({ ...WORLD_PRESETS[preset], seed }).layers).climate
+  );
   return TREWARTHA_GROUPS.reduce((total, group) => {
     const mean = mixes.reduce((sum, mix) => sum + 100 * mix[group], 0) / SEEDS.length;
     return total + Math.abs(mean - STORED[preset][group]);
