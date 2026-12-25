@@ -1,0 +1,45 @@
+/** A place's climate through the year, as the map's "What's here" panel words it. Pure. */
+
+/** Rounded by the server: whole °C, and rain to 10 mm. January first. */
+export interface ClimateReading {
+  temps: number[];
+  rains: number[];
+  meanTemperature: number;
+  annualRain: number;
+}
+
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/** Under this many °C between the coldest and warmest month, the year is one temperature. */
+const SEASONLESS_RANGE = 3;
+/** Wettest and driest months this close (mm) are an even year. */
+const EVEN_RANGE = 10;
+
+export function temperatureSentence({ temps, meanTemperature }: ClimateReading): string {
+  const coldest = Math.min(...temps);
+  const warmest = Math.max(...temps);
+  if (warmest - coldest < SEASONLESS_RANGE) return `about ${meanTemperature} °C all year`;
+  const month = (value: number) => MONTH_NAMES[temps.indexOf(value)];
+  return `about ${meanTemperature} °C, from ${coldest} °C in ${month(coldest)} to ${warmest} °C in ${month(warmest)}`;
+}
+
+export function rainSentence({ rains, annualRain }: ClimateReading): string {
+  if (annualRain < 10) return "under 10 mm a year";
+  const year = `about ${annualRain.toLocaleString("en-US")} mm a year`;
+  const wettest = Math.max(...rains);
+  if (wettest - Math.min(...rains) <= EVEN_RANGE) return `${year}, spread evenly`;
+  return `${year}, wettest in ${MONTH_NAMES[rains.indexOf(wettest)]}`;
+}

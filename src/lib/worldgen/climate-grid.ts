@@ -23,13 +23,43 @@ import type { WorldGraph } from "./v2/types";
 export const CLIMATE_GRID = { width: 720, height: 360, values: 25 } as const;
 /** Per pixel, little-endian int16: 12 temperatures (tenths of °C), 12 rains (mm), the height (m). Height -32768: sea. */
 export type ClimateGrid = Int16Array;
+/** The height that marks a pixel as sea. */
+export const CLIMATE_SEA = -32768;
+/** How far from a sea pixel the land that stands for it is looked for. */
+const NEARBY = 2;
+/** Nearest first, then north to south and west to east. */
+const NEARBY_STEPS = Array.from({ length: (2 * NEARBY + 1) ** 2 }, (_, i) => ({
+  dx: (i % (2 * NEARBY + 1)) - NEARBY,
+  dy: Math.floor(i / (2 * NEARBY + 1)) - NEARBY,
+})).sort((a, b) => a.dx * a.dx + a.dy * a.dy - (b.dx * b.dx + b.dy * b.dy));
+
+/**
+ * The pixels to try for a place in column `x`, row `y`, itself first, out to two away: columns wrap at 180°, and
+ * there is no row past a pole.
+ */
+export function nearbyPixels(x: number, y: number): [x: number, y: number][] {
+  const { width, height } = CLIMATE_GRID;
+  return NEARBY_STEPS.filter(({ dy }) => y + dy >= 0 && y + dy < height).map(({ dx, dy }) => [
+    (x + dx + width) % width,
+    y + dy,
+  ]);
+}
+
+/** The column and row of the pixel holding a place. */
+export function climatePixelAt(lng: number, lat: number): [x: number, y: number] {
+  const { width, height } = CLIMATE_GRID;
+  return [
+    Math.min(width - 1, Math.floor(((lng + 180) / 360) * width)),
+    Math.min(height - 1, Math.floor(((90 - lat) / 180) * height)),
+  ];
+}
+
 /** The zones drawn on the climate grid: per pixel 0 for none, else 1 + the index of its rule. */
 export interface DrawnZones {
   grid: Uint8Array;
   rules: readonly (ZoneRule | null)[];
 }
 
-const SEA = -32768;
 /** The mesh's height for sea, as the generator's climate tests set it. */
 const SEA_FLOOR = -3000;
 /** Tried nearest the model's own first, so that a tie keeps the smaller change. */
@@ -154,14 +184,13 @@ function chooseSettings(
   inputs: ClimateInputs,
   zones: DrawnZones
 ): ClimateSettings {
-  const { width, height } = CLIMATE_GRID;
+  const { width } = CLIMATE_GRID;
   const sample = Array.from({ length: graph.cells.n }, (_, cell) => cell)
     .filter((cell) => graph.cells.isLand[cell])
     .filter((_, i) => i % SAMPLE_STEP === 0)
     .flatMap((cell) => {
       const lat = cellLat(graph, cell);
-      const x = Math.min(width - 1, Math.floor(((cellLng(graph, cell) + 180) / 360) * width));
-      const y = Math.min(height - 1, Math.floor(((90 - lat) / 180) * height));
+      const [x, y] = climatePixelAt(cellLng(graph, cell), lat);
       const rule = zones.rules[zones.grid[y * width + x]! - 1];
       return rule ? [{ cell, rule, southern: lat < 0 }] : [];
     });
@@ -198,7 +227,7 @@ export function buildClimateGrid({
 }): { grid: ClimateGrid; settings: ClimateSettings } {
   const { width, height, values } = CLIMATE_GRID;
   const grid = new Int16Array(width * height * values);
-  for (let at = values - 1; at < grid.length; at += values) grid[at] = SEA;
+  for (let at = values - 1; at < grid.length; at += values) grid[at] = CLIMATE_SEA;
 
   const pixels = landPixels(heights, land);
   const graph = realmMesh(heights, land);

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Skeleton } from "~/components/ui/skeleton";
 import {
   Xmark as X,
@@ -8,13 +9,22 @@ import {
   Cloud,
   WhiteFlag as Flag,
   Map,
+  TemperatureHigh,
+  Rain,
 } from "iconoir-react";
 import type { ClientPointQueryResult } from "~/lib/maps/map-point-query";
 import type { PinPosition } from "~/hooks/useMapPinInfo";
+import { rainSentence, temperatureSentence, type ClimateReading } from "~/lib/maps/climate-readout";
 import { getZoneByColor, isLandBand } from "~/lib/maps/elevation-config";
 import { formatLatLng } from "~/lib/maps/map-view-link";
 import { Button } from "~/components/ui/button";
 import { MapCardFrame } from "./MapCardFrame";
+
+// Loaded on its own, so Recharts stays out of the map's first bundle; the placeholder holds its height
+const ClimateChart = dynamic(() => import("./ClimateChart"), {
+  ssr: false,
+  loading: () => <Skeleton className="mt-1 h-36 w-full rounded-xs" />,
+});
 
 interface PointInfoServerResult {
   coordinates: { lng: number; lat: number };
@@ -37,6 +47,8 @@ interface PointInfoServerResult {
     climateName: string | null;
     color: string | null;
   } | null;
+  /** The point's months from the realm's climate run; absent or null without one, and at sea. */
+  monthlyClimate?: ClimateReading | null;
   country: {
     featureId: string;
     displayName: string;
@@ -67,6 +79,7 @@ function InfoRow({
   value,
   color,
   serverLoading,
+  children,
 }: {
   icon: typeof Mountain;
   label: string;
@@ -74,6 +87,8 @@ function InfoRow({
   color?: string | null;
   /** The server lookup is still pending, so an empty value may yet fill in. */
   serverLoading: boolean;
+  /** Under the value, across the row. */
+  children?: React.ReactNode;
 }) {
   return (
     <div className="flex items-start gap-2 py-2">
@@ -93,6 +108,7 @@ function InfoRow({
             <span className="text-label text-body font-medium">{value ?? "Unknown"}</span>
           </div>
         )}
+        {children}
       </div>
     </div>
   );
@@ -127,6 +143,24 @@ function resolveCountryName(server: ServerResult, props: ClientProps) {
     props?.displayName as string,
     props?.featureId as string
   );
+}
+
+/** The two rows of the year's climate, the chart under the second; none without a reading. */
+function yearRows(reading: ClimateReading | null | undefined) {
+  if (!reading) return [];
+  const temperature = temperatureSentence(reading);
+  const rain = rainSentence(reading);
+  return [
+    { icon: TemperatureHigh, label: "Temperature", value: temperature },
+    {
+      icon: Rain,
+      label: "Rain",
+      value: rain,
+      children: (
+        <ClimateChart reading={reading} label={`Temperature ${temperature}. Rain ${rain}.`} />
+      ),
+    },
+  ];
 }
 
 function resolveClimate(server: ServerResult, props: ClientProps) {
@@ -168,6 +202,7 @@ export default function MapPinInfoPanel({
       color: elevation.color,
     },
     { icon: Cloud, label: "Climate", value: climate.name, color: climate.color },
+    ...yearRows(serverResult?.monthlyClimate),
     { icon: Flag, label: "Country", value: countryName },
     ...(subdivision?.name || isServerLoading
       ? [{ icon: Map, label: subdivision?.type ?? "Subdivision", value: subdivision?.name ?? null }]

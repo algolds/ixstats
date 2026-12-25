@@ -5,9 +5,15 @@ import { realmScopeInput, viewerRealmId } from "~/server/api/trpc/realm-scope";
 import { featureIdToDisplayName } from "~/lib/maps/map-utils";
 import { getZoneByColor, isLandBand } from "~/lib/maps/elevation-config";
 import { climateZoneLabel, climateZoneOf } from "~/lib/maps/climate-zones";
-import { parseRealmMapSettings, type ClimateKey } from "~/lib/maps/realm-map-settings";
+import {
+  parseRealmMapSettings,
+  type ClimateKey,
+  type RealmMapSettings,
+} from "~/lib/maps/realm-map-settings";
 import { normalizeFlagUrl } from "~/lib/flags/normalization";
 import { CLIMATE_COLOR_MAP } from "./shared";
+import { zoneRuleOf } from "~/lib/worldgen/climate-rules";
+import { realmClimateAt } from "~/server/modules/maps/realm-climate";
 import { realmDemElevation } from "~/server/modules/maps/realm-dem";
 
 /**
@@ -75,6 +81,23 @@ function climateInfo(climate: PointLayer | undefined, key: ClimateKey | null) {
     climateName: (props.climateName as string) ?? derivedName ?? null,
     color: fill,
   };
+}
+
+/**
+ * The point's months, bent to the zone found there. Below sea level with nothing drawn there is the sea, which has
+ * none, however near a coast.
+ */
+function monthlyClimateAt(
+  realmId: string,
+  settings: RealmMapSettings,
+  { lng, lat }: { lng: number; lat: number },
+  layers: (PointLayer & { layerType: string })[],
+  height: { metres: number; belowSea: boolean } | null
+) {
+  if (height?.belowSea && layers.length === 0) return null;
+  const zone = layers.find((l) => l.layerType === "climate");
+  const rule = zone ? zoneRuleOf(settings.climateKey, zone.properties) : null;
+  return realmClimateAt(realmId, settings, lng, lat, rule, height?.metres ?? null);
 }
 
 /** The approved subdivision containing the point, or null (also when PostGIS data is not there yet). */
@@ -174,6 +197,8 @@ export const pointQueryProcedures = {
           /** The unrounded height is below sea level (a shallow sea can round to 0 m). */
           elevationBelowSea: height?.belowSea ?? false,
           climate: climateInfo(climate, climateKey),
+          /** Temperature and rain through the year; null at sea and without the realm's climate file. */
+          monthlyClimate: await monthlyClimateAt(realmId, mapSettings, input, layerResults, height),
           country: political
             ? {
                 featureId: political.featureId,
@@ -196,6 +221,7 @@ export const pointQueryProcedures = {
           coordinates: { lng: input.lng, lat: input.lat },
           elevation: null,
           climate: null,
+          monthlyClimate: null,
           country: null,
           subdivision: null,
         };

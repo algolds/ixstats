@@ -1,19 +1,30 @@
 /**
  * A realm's climate run: twelve months of temperature and rain for its land, worked out from its heights, stored in
- * one file and recorded in `settings.map.climate`. It reads the map's layers and writes none of them. Server only.
+ * one file and recorded in `settings.map.climate`. It reads the map's layers and writes none of them; a point's
+ * months are read back from the file and bent to the zone drawn there. Server only.
  */
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import type { ClimateReading } from "~/lib/maps/climate-readout";
 import { DEM_LAYER_ID } from "~/lib/maps/dem";
 import {
   parseRealmMapSettings,
   withRealmMapSettings,
   type RealmMapSettings,
 } from "~/lib/maps/realm-map-settings";
-import { buildClimateGrid, type ClimateGrid } from "~/lib/worldgen/climate-grid";
+import { fitMonths } from "~/lib/worldgen/climate-fit";
+import {
+  buildClimateGrid,
+  CLIMATE_SEA,
+  climatePixelAt,
+  nearbyPixels,
+  type ClimateGrid,
+} from "~/lib/worldgen/climate-grid";
+import type { ZoneRule } from "~/lib/worldgen/climate-rules";
 import { rasterizeLandMask, sampleLandMask, type LandMask } from "~/lib/worldgen/land-mask";
 import type { HeightGrid } from "~/lib/worldgen/relief";
 import type { ClimateSettings } from "~/lib/worldgen/v2/climate-months";
+import { CLIMATE_CONSTANTS } from "~/lib/worldgen/v2/config";
 import { updateRealmSettings } from "~/server/modules/realms/realm-settings";
 import { invalidateRealmMap } from "~/server/shared/map-invalidation";
 import { loadMeasuredLayers } from "./realm-calibration";
@@ -106,4 +117,56 @@ export async function applyRealmClimate(
   );
   await pruneClimateFiles(realmId, [version, previous]);
   await invalidateRealmMap(db, realmId, { physical: false });
+}
+
+export type { ClimateReading };
+
+/** The pixel's own values, or those of the nearest land within two of a sea pixel; null when there is neither. */
+async function landPixelAt(
+  realmId: string,
+  version: string,
+  lng: number,
+  lat: number
+): Promise<Int16Array | null> {
+  for (const [x, y] of nearbyPixels(...climatePixelAt(lng, lat))) {
+    const pixel = await readClimatePixel(realmId, version, x, y);
+    if (!pixel) return null;
+    if (pixel[24] !== CLIMATE_SEA) return pixel;
+  }
+  return null;
+}
+
+const sum = (months: Float64Array): number => months.reduce((all, value) => all + value, 0);
+const toTens = (millimetres: number): number => Math.round(millimetres / 10) * 10;
+
+/**
+ * A point's year from the realm's stored months: moved to the point's height, bent to the zone drawn there, then
+ * rounded. Null at sea, without a climate run and when the file cannot be read.
+ */
+export async function realmClimateAt(
+  realmId: string,
+  settings: RealmMapSettings,
+  lng: number,
+  lat: number,
+  rule: ZoneRule | null,
+  heightMetres: number | null
+): Promise<ClimateReading | null> {
+  const version = settings.climate?.version;
+  if (!version) return null;
+  const pixel = await landPixelAt(realmId, version, lng, lat).catch(() => null);
+  if (!pixel) return null;
+  const drop = heightMetres === null ? 0 : pixel[24]! - Math.max(0, heightMetres);
+  const warmer = (drop / 1000) * CLIMATE_CONSTANTS.lapseRatePerKm;
+  const { temps, rains } = fitMonths(
+    rule,
+    Array.from(pixel.subarray(0, 12), (tenths) => tenths / 10 + warmer),
+    pixel.subarray(12, 24),
+    lat < 0
+  );
+  return {
+    temps: Array.from(temps, (value) => Math.round(value)),
+    rains: Array.from(rains, toTens),
+    meanTemperature: Math.round(sum(temps) / 12),
+    annualRain: toTens(sum(rains)),
+  };
 }
