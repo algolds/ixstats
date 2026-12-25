@@ -9,6 +9,7 @@ jest.mock("~/server/db", () => ({ db: {} }));
 jest.mock("~/server/modules/maps/realm-dem", () => ({ realmDemReader: jest.fn() }));
 jest.mock("~/server/modules/maps/map-change-log", () => ({
   withMapChange: (_db: object, _entry: object, _touches: object[], work: () => unknown) => work(),
+  nationRealmId: jest.fn().mockResolvedValue("r_nation"),
 }));
 jest.mock("~/server/shared/map-invalidation", () => ({ invalidateRealmMap: jest.fn() }));
 jest.mock("~/server/modules/maps/request-notifications", () => ({
@@ -25,7 +26,7 @@ import { realmDemReader } from "~/server/modules/maps/realm-dem";
 
 const reader = realmDemReader as jest.Mock;
 
-function fakeDb() {
+function fakeDb(realmId: string | null = "r_eurth") {
   const db = {
     mapEditRequest: {
       findUnique: jest.fn().mockResolvedValue({
@@ -34,7 +35,7 @@ function fakeDb() {
         editType: "city",
         operation: "create",
         countryId: "c1",
-        realmId: "r_eurth",
+        realmId,
         targetId: null,
         proposedData: { name: "Port", coordinates: [1, 2] },
       }),
@@ -85,5 +86,12 @@ describe("approving a queued new city", () => {
     expect(db.city.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ elevation: null }),
     });
+  });
+
+  it("reads the height on the nation's realm for a request filed before requests named one", async () => {
+    reader.mockClear();
+    reader.mockResolvedValue(async () => ({ metres: 12, approximate: false, belowSea: false }));
+    await approve(fakeDb(null));
+    expect(reader).toHaveBeenCalledWith(expect.anything(), "r_nation");
   });
 });

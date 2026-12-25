@@ -1,0 +1,45 @@
+/** A generated route between cities either side of ±180° takes the short way, in the form a drawn route is stored in. */
+import { generateTransportNetwork, type CityNode } from "~/lib/economy/transport-generator";
+import { samplePolylinePoints } from "~/lib/maps/geo-math";
+
+const city = (id: string, lng: number): CityNode => ({
+  id,
+  name: id,
+  coordinates: [lng, 10],
+  population: 1000,
+  isCapital: id === "a",
+  isCoastal: true,
+});
+
+const lines = (from: number, to: number) =>
+  generateTransportNetwork({ cities: [city("a", from), city("b", to)] }, [
+    "road",
+    "ferry",
+    "shipping_lane",
+  ]).map((route) => route.geometry.coordinates);
+
+describe.each([
+  [179.5, -179.5, 180.5],
+  [-179.5, 179.5, -180.5],
+])("cities at %s and %s", (from, to, unwrappedTo) => {
+  it("joins them by a continuous line, past ±180 as a drawn route is", () => {
+    const routes = lines(from, to);
+    expect(routes).toHaveLength(3);
+    for (const line of routes) {
+      expect(line[0]).toEqual([from, 10]);
+      expect(line.at(-1)).toEqual([unwrappedTo, 10]);
+      line.slice(1).forEach(([lng], i) => expect(Math.abs(lng! - line[i]![0])).toBeLessThan(0.2));
+    }
+  });
+
+  it("is rated along the short way", () => {
+    for (const line of lines(from, to))
+      for (const [lng] of samplePolylinePoints(line, 20))
+        expect(Math.abs(lng)).toBeGreaterThan(179.49);
+  });
+});
+
+it("leaves a route that stays in range as it was", () => {
+  const [line] = lines(10, 11);
+  expect(line!.at(-1)).toEqual([11, 10]);
+});

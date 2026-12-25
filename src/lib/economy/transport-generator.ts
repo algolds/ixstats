@@ -41,12 +41,13 @@ export interface GenerationInput {
 }
 
 import { distanceKm as haversineKm } from "~/lib/maps/geo-math";
+import { unwrapNear } from "~/lib/maps/planet";
 
 // Route line generation
 
 /**
- * Generate a direct great-circle route between two cities,
- * with intermediate points for smooth rendering.
+ * A straight line between two cities, with intermediate points for smooth rendering. It takes the short way: across
+ * ±180° its longitudes run on past it, as a drawn route's do, so the map doesn't draw it round the world.
  */
 function generateDirectRoute(
   from: CityNode,
@@ -54,9 +55,10 @@ function generateDirectRoute(
   pointCount: number = 20
 ): [number, number][] {
   const coords: [number, number][] = [];
+  const toLng = unwrapNear(to.coordinates[0], from.coordinates[0]);
   for (let i = 0; i <= pointCount; i++) {
     const t = i / pointCount;
-    const lng = from.coordinates[0] + (to.coordinates[0] - from.coordinates[0]) * t;
+    const lng = from.coordinates[0] + (toLng - from.coordinates[0]) * t;
     const lat = from.coordinates[1] + (to.coordinates[1] - from.coordinates[1]) * t;
     coords.push([lng, lat]);
   }

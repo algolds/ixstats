@@ -17,7 +17,12 @@ import { realmRadiusKmById } from "~/server/modules/realms/realms.map";
 import { syncMeasuredFactsToCountry } from "~/server/modules/maps/measured-facts";
 import { isDraftRealm } from "~/server/modules/maps/map-draft-guard";
 import { assertRealmEdit } from "~/server/modules/maps/edit-requests";
-import { withMapChange, type LoggedTable, type RowRef } from "~/server/modules/maps/map-change-log";
+import {
+  nationRealmId,
+  withMapChange,
+  type LoggedTable,
+  type RowRef,
+} from "~/server/modules/maps/map-change-log";
 import { planCountryRegions, writeRegionChanges } from "~/server/modules/maps/region-fit";
 import { polygonalAreaSqKm, scaleAreaToRadius } from "~/lib/maps/planet";
 import type { MultiPolygon, Polygon } from "geojson";
@@ -288,7 +293,8 @@ function applySubdivisionEdit(db: PrismaClient, edit: MapEditRequest, p: Propose
 /** A queued new city's height; undefined for any other city edit or one without a place. */
 async function newCityElevation(db: PrismaClient, edit: MapEditRequest, p: Proposed) {
   if (edit.operation !== "create" || !p.coordinates) return undefined;
-  const heightAt = groundReader(db, edit.realmId ?? DEFAULT_REALM_ID);
+  // A request from before realms names none: the nation's realm is the one its city stands on
+  const heightAt = groundReader(db, edit.realmId ?? (await nationRealmId(db, edit.countryId)));
   return heightAt(lngLatOf(p.coordinates as [number, number]));
 }
 
