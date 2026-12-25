@@ -25,6 +25,7 @@ import { fitMonths } from "~/lib/worldgen/climate-fit";
 import type { ZoneRule } from "~/lib/worldgen/climate-rules";
 import {
   applyRealmClimate,
+  climateMisfits,
   countryClimate,
   planRealmClimate,
 } from "~/server/modules/maps/realm-climate";
@@ -526,6 +527,117 @@ describe("a country's climate", () => {
     };
     const warned = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(await read(db, "c_failed")).toBeNull();
+    expect(warned).toHaveBeenCalled();
+    warned.mockRestore();
+  });
+});
+
+describe("the places where a drawn zone looks unlikely", () => {
+  /** A rainforest drawn where the stored months are those of an ice cap: far past the listing's stretch. */
+  const recorded = { climate: { version: VERSION, temperatureOffset: 0, precipitationScale: 1 } };
+  /** 1° patches as [west, south, width in degrees]. */
+  type Patch = readonly [west: number, south: number, across: number];
+  const outline = ([west, south, across]: Patch) => box(west, south, west + across, south + 1);
+
+  /** The patches as stored land, with a rainforest drawn on each. Each test has its own realm: answers are cached. */
+  async function misfitDb(realmId: string, patches: Patch[]): Promise<any> {
+    const { width, height, values } = CLIMATE_GRID;
+    const grid = new Int16Array(width * height * values);
+    for (let at = values - 1; at < grid.length; at += values) grid[at] = CLIMATE_SEA;
+    for (const [west, south, across] of patches) {
+      for (let y = (90 - south - 1) * 2; y < (90 - south) * 2; y++) {
+        for (let dx = 0; dx < across * 2; dx++) {
+          const from = (y * width + (((west + 180) * 2 + dx) % width)) * values;
+          grid.fill(-200, from, from + 12);
+          grid.fill(10, from + 12, from + 24);
+          grid[from + 24] = 0;
+        }
+      }
+    }
+    await saveClimateFile(realmId, VERSION, grid);
+    const db = atlasFakeDb();
+    db.realm.rows.push({ id: realmId, settings: { map: recorded }, physicalVersion: 1 });
+    patches.forEach((patch, i) =>
+      db.mapLayer.rows.push({
+        realmId,
+        layerType: "climate",
+        featureId: `zone_${i}`,
+        geometry: outline(patch),
+        properties: { climateId: "Ar" },
+        isActive: true,
+      })
+    );
+    return db;
+  }
+
+  it("lists two separate patches, the largest first, by approximate area", async () => {
+    const db = await misfitDb("m_two", [
+      [10, 0, 1],
+      [30, 0, 3],
+    ]);
+    const found = await climateMisfits(db, "m_two");
+    expect(found.total).toBe(2);
+    expect(found.places.map((place) => [place.code, place.reason, place.areaKm2])).toEqual([
+      ["Ar", "colder", 37_000],
+      ["Ar", "colder", 12_000],
+    ]);
+    expect(found.places[0]!.lng).toBeGreaterThan(30);
+    expect(found.places[0]!.lng).toBeLessThan(33);
+    expect(new Set(found.places.map((place) => place.id)).size).toBe(2);
+    expect(layerWrites(db)).toEqual([]);
+  });
+
+  it("makes one entry of a patch across 180°, with its point inside it", async () => {
+    const across = await misfitDb("m_seam", [
+      [178, 0, 2],
+      [-180, 0, 1],
+    ]);
+    const found = await climateMisfits(across, "m_seam");
+    expect(found.total).toBe(1);
+    const { lng, lat } = found.places[0]!;
+    expect(Math.abs(lng)).toBeGreaterThan(178);
+    expect(lat).toBeGreaterThan(0);
+    expect(lat).toBeLessThan(1);
+  });
+
+  it("shows at most 50 places and counts them all", async () => {
+    const patches = Array.from({ length: 60 }, (_, i): Patch => [-120 + i * 3, 0, 1]);
+    const found = await climateMisfits(await misfitDb("m_many", patches), "m_many");
+    expect(found.total).toBe(60);
+    expect(found.places).toHaveLength(50);
+  });
+
+  it("changes its answer when a zone is edited", async () => {
+    const db = await misfitDb("m_edit", [[10, 0, 1]]);
+    expect((await climateMisfits(db, "m_edit")).total).toBe(1);
+    db.mapLayer.rows[0].properties = { climateId: "Fi" };
+    db.realm.rows[0].physicalVersion = 2;
+    expect(await climateMisfits(db, "m_edit")).toEqual({ total: 0, places: [] });
+  });
+
+  it("works the list out once for the same map", async () => {
+    const db = await misfitDb("m_cache", [[10, 0, 1]]);
+    const first = await climateMisfits(db, "m_cache");
+    rmSync(path.join(dir, "m_cache"), { recursive: true });
+    expect(await climateMisfits(db, "m_cache")).toEqual(first);
+  });
+
+  it("is empty without a climate run, without its file, and when the zones cannot be read", async () => {
+    const none = { total: 0, places: [] };
+    const db = await misfitDb("m_none", [[10, 0, 1]]);
+    db.realm.rows[0].settings = {};
+    expect(await climateMisfits(db, "m_none")).toEqual(none);
+
+    db.realm.rows[0].settings = { map: recorded };
+    rmSync(path.join(dir, "m_none"), { recursive: true });
+    expect(await climateMisfits(db, "m_none")).toEqual(none);
+
+    const broken = await misfitDb("m_broken", [[10, 0, 1]]);
+    broken.mapLayer.findMany = async () => {
+      throw new Error("database down");
+    };
+    const warned = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await climateMisfits(broken, "m_broken")).toEqual(none);
     expect(warned).toHaveBeenCalled();
     warned.mockRestore();
   });

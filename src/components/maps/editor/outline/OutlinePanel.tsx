@@ -25,6 +25,7 @@ export interface OutlinePanelProps {
   filter: string;
   labelsRealm: string | null;
   notesRealm?: string | null;
+  climateRealm?: string | null;
   onSelectNation: (nation: SelectedCountry) => void;
   onFlyTo: (lng: number, lat: number) => void;
   onSelectLabel: (id: string) => void;
@@ -55,6 +56,7 @@ export function OutlinePanel(props: OutlinePanelProps) {
     filter,
     labelsRealm,
     notesRealm,
+    climateRealm,
     onSelectNation,
     onFlyTo,
     onSelectLabel,
@@ -124,6 +126,7 @@ export function OutlinePanel(props: OutlinePanelProps) {
             filter={filter}
             labelsRealm={labelsRealm}
             notesRealm={notesRealm}
+            climateRealm={climateRealm}
             onSelectNation={onSelectNation}
             onFlyTo={onFlyTo}
             onSelectLabel={onSelectLabel}

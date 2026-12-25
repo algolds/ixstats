@@ -103,6 +103,7 @@ export default function MapEditorOverlay({
   const labelsRealm =
     isWorldMode && display?.canEdit && !display.isIxnay ? display.realmSlug : null;
   const notesRealm = isWorldMode && display?.canEdit ? display.realmSlug : null;
+  const climateRealm = isWorldMode && display?.mapPowers?.map_coastline ? display.realmSlug : null;
   const nationNow = state.mapSelectedCountry?.featureId ?? null;
   const shownLabel =
     labelFocus && labelFocus.nationAt === nationNow && !editor.selectedFeature
@@ -623,6 +624,7 @@ export default function MapEditorOverlay({
               filter={search}
               labelsRealm={labelsRealm}
               notesRealm={notesRealm}
+              climateRealm={climateRealm}
               onSelectNation={(nation) => void selectNation(nation)}
               onFlyTo={flyTo}
               onSelectLabel={(id) => focusLabel({ kind: "label", id })}

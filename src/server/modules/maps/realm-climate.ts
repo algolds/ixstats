@@ -1,13 +1,15 @@
 /**
  * A realm's climate run: twelve months of temperature and rain for its land, worked out from its heights, stored in
  * one file and recorded in `settings.map.climate`. It reads the map's layers and writes none of them; the months of a
- * point or a country are read back from the file and bent to the zones drawn there. Server only.
+ * point or a country are read back from the file and bent to the zones drawn there, and the places where that
+ * bend is large are listed for the map editor. Server only.
  */
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Geometry } from "geojson";
 import type { ClimateReading } from "~/lib/maps/climate-readout";
 import { DEM_LAYER_ID } from "~/lib/maps/dem";
+import { EARTH_RADIUS_KM } from "~/lib/maps/planet";
 import {
   parseRealmMapSettings,
   withRealmMapSettings,
@@ -22,6 +24,7 @@ import {
   nearbyPixels,
   type ClimateGrid,
 } from "~/lib/worldgen/climate-grid";
+import { findMisfits, type ClimateMisfit } from "~/lib/worldgen/climate-misfits";
 import type { ZoneRule } from "~/lib/worldgen/climate-rules";
 import {
   markPolygons,
@@ -260,5 +263,51 @@ export async function countryClimate(
   } catch (error) {
     console.warn(`[realm-climate] no climate for a country of realm ${realmId}:`, error);
     return null;
+  }
+}
+
+/** The most places the editor's list shows. */
+const MISFIT_LIMIT = 50;
+const MISFIT_REALMS = 8;
+
+export interface ClimateMisfits {
+  /** Every place found, not only those listed */
+  total: number;
+  places: ClimateMisfit[];
+}
+
+const misfitCache = new Map<string, { key: string; found: ClimateMisfits }>();
+
+/**
+ * Where the realm's drawn zones look unlikely beside its stored months, the largest places first. Worked out when
+ * asked for, and kept until the climate version, the physical map's version, the climate key or the planet's radius
+ * moves: a new climate run or an edited zone. Empty without a climate run, and whenever a read fails.
+ */
+export async function climateMisfits(db: ClimateDb, realmId: string): Promise<ClimateMisfits> {
+  const none = { total: 0, places: [] };
+  try {
+    const realm = await db.realm.findUnique({
+      where: { id: realmId },
+      select: { settings: true, physicalVersion: true },
+    });
+    const settings = parseRealmMapSettings(realm?.settings as Prisma.JsonValue);
+    const version = settings.climate?.version;
+    if (!version) return none;
+    const radiusKm = settings.radiusKm ?? EARTH_RADIUS_KM;
+    const key = JSON.stringify([version, realm?.physicalVersion, settings.climateKey, radiusKm]);
+    const hit = misfitCache.get(realmId);
+    if (hit?.key === key) return hit.found;
+
+    const grid = await readClimateFile(realmId, version);
+    if (!grid) return none;
+    const all = findMisfits(grid, await realmDrawnZones(db, realmId), radiusKm);
+    const found = { total: all.length, places: all.slice(0, MISFIT_LIMIT) };
+    misfitCache.delete(realmId);
+    if (misfitCache.size >= MISFIT_REALMS) misfitCache.delete(misfitCache.keys().next().value!);
+    misfitCache.set(realmId, { key, found });
+    return found;
+  } catch (error) {
+    console.warn(`[realm-climate] no climate check for realm ${realmId}:`, error);
+    return none;
   }
 }
