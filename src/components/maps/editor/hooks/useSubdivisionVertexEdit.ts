@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Polygon, MultiPolygon } from "geojson";
 import type { EditorMode, EditorFeature } from "~/hooks/useMapEditor";
@@ -60,6 +60,9 @@ interface UseSubdivisionVertexEditProps {
   snapTolerance?: number;
   snapPoint?: (coords: [number, number]) => [number, number];
 }
+
+/** The button whose save is on its way. "Done" is also what a save turns into when Done is pressed meanwhile. */
+export type SavingButton = "save" | "done";
 
 type RegionGeometry = Polygon | MultiPolygon;
 
@@ -141,6 +144,7 @@ function useCascadeVisuals(map: MapLibreMap | null) {
 export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
   const { map, isLoaded, mode, selectedFeature } = props;
   const [isVertexEditing, setIsVertexEditing] = useState(false);
+  const [saving, setSaving] = useState<SavingButton | null>(null);
   // The edit session's mutable state; the map listeners, handlers and effects change it in place.
   const stRef = useRef(createVertexEditState());
 
@@ -250,6 +254,14 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     };
   }, [cancelCascadeFrame]);
 
+  // A save that answers after the unmount finds no edit: the leave warning may be another map's by then.
+  useEffect(() => {
+    const st = stRef.current;
+    return () => {
+      st.edit = null;
+    };
+  }, []);
+
   const clearVertexEditVis = () => {
     if (!map) return;
     for (const id of ["polygon", "vertices", "midpoints"]) {
@@ -277,6 +289,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     st.changedNeighborIds = new Set();
     markDirty(false);
     setIsVertexEditing(false);
+    setSaving(null);
     clearVertexEditVis();
     setRegionLayerFilter(null);
   };
@@ -291,16 +304,19 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     if (!edit || !latest.current.onGeometryUpdate) return;
     const { currentGeometry: shown } = edit;
     const neighbors = changedNeighborsPayload();
-    const saving = { leave };
-    edit.saving = saving;
+    const pending = { leave };
+    edit.saving = pending;
+    setSaving(leave ? "done" : "save");
     const saved = await latest.current.onGeometryUpdate(edit.featureId, geometry, neighbors);
     edit.saving = undefined;
-    if (!saved || st.edit !== edit) return;
+    if (st.edit !== edit) return;
+    setSaving(null);
+    if (!saved) return;
     for (const sent of neighbors) {
       if (st.neighbors.get(sent.id) === sent.geometry) st.changedNeighborIds.delete(sent.id);
     }
     if (edit.currentGeometry === shown) markDirty(false);
-    if (saving.leave) finishVertexEdit();
+    if (pending.leave) finishVertexEdit();
   };
 
   /** "Done": leaves vertex editing, once whatever changed is saved. */
@@ -308,6 +324,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     const { edit, dirty } = stRef.current;
     if (edit?.saving) {
       edit.saving.leave = true;
+      setSaving("done");
       return;
     }
     if (!edit || !dirty || !latest.current.onGeometryUpdate) {
@@ -387,8 +404,8 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     endSession();
   };
 
-  // Enter/exit vertex editing as the tool and selection change.
-  useEffect(() => {
+  // Enter/exit vertex editing as the tool and selection change; no other render may open the region afresh.
+  const followSelection = useEffectEvent(() => {
     const st = stRef.current;
     if (!map || !isLoaded) return;
     if (mode !== "edit-subdivision" || !selectedFeature?.geometry) {
@@ -419,23 +436,18 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
     );
     st.changedNeighborIds = new Set();
 
-    // oxlint-disable-next-line react/set-state-in-effect -- the flag tracks the map session this effect opens
     setIsVertexEditing(true);
+    setSaving(null);
     suppressDirtyRef.current = true;
     updateVertexEditVis();
     suppressDirtyRef.current = false;
     markDirty(false);
     setRegionLayerFilter(selectedFeature.id);
-  }, [
-    map,
-    isLoaded,
-    mode,
-    selectedFeature,
-    updateVertexEditVis,
-    cancelVertexEdit,
-    markDirty,
-    setRegionLayerFilter,
-  ]);
+  });
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the flags track the map session this effect opens
+    followSelection();
+  }, [map, isLoaded, mode, selectedFeature]);
 
   useVertexEditPointer({
     map,
@@ -450,6 +462,7 @@ export function useSubdivisionVertexEdit(props: UseSubdivisionVertexEditProps) {
 
   return {
     isVertexEditing,
+    saving,
     handleSimplifyAndSave,
     handleSave,
     finishVertexEdit,

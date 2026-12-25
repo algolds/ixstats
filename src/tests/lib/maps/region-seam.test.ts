@@ -5,7 +5,7 @@ import {
   useSubdivisionVertexEdit,
   type SaveRegionShape,
 } from "~/components/maps/editor/hooks/useSubdivisionVertexEdit";
-import type { EditorFeature } from "~/hooks/useMapEditor";
+import type { EditorFeature, EditorMode } from "~/hooks/useMapEditor";
 import { polygonal } from "~/hooks/map-editor/history-coercion";
 import { sketchArea } from "~/lib/maps/editor/drawing/sketch";
 import {
@@ -122,18 +122,20 @@ describe("reshaping a region", () => {
     };
     // The same objects on each render, as the editor holds them
     const features = beside ? [region, { ...region, id: "beside", geometry: beside }] : [region];
-    const { result } = renderHook(() =>
-      useSubdivisionVertexEdit({
-        map: fake.map,
-        isLoaded: true,
-        mode: "edit-subdivision",
-        selectedFeature: region,
-        features,
-        countryGeometry: nation,
-        onGeometryUpdate,
-        onDirtyChange,
-        snapEnabled: false,
-      })
+    const { result, unmount, rerender } = renderHook(
+      (mode: EditorMode) =>
+        useSubdivisionVertexEdit({
+          map: fake.map,
+          isLoaded: true,
+          mode,
+          selectedFeature: region,
+          features,
+          countryGeometry: nation,
+          onGeometryUpdate,
+          onDirtyChange,
+          snapEnabled: false,
+        }),
+      { initialProps: "edit-subdivision" }
     );
     const shown = () => {
       const drawn = fake.sources.get("editor-vedit-polygon")!.data as {
@@ -179,7 +181,19 @@ describe("reshaping a region", () => {
     /** Whether the edit has ended: the stored region is shown again. */
     const left = () =>
       jest.mocked(fake.map.setFilter).mock.calls.some(([, filter]) => filter === null);
-    return { shown, grab, send, drag, save, result, onGeometryUpdate, unsaved, left };
+    return {
+      shown,
+      grab,
+      send,
+      drag,
+      save,
+      result,
+      unmount,
+      rerender,
+      onGeometryUpdate,
+      unsaved,
+      left,
+    };
   };
 
   it.each(FORMS)("opens it with its own ground, %s", (_form, region) => {
@@ -230,10 +244,16 @@ describe("reshaping a region", () => {
     }
   );
 
+  /** Answers the next save by hand. */
+  const heldSave = (onGeometryUpdate: ReturnType<typeof pair>["onGeometryUpdate"]) => {
+    let settle = (_saved: boolean) => {};
+    onGeometryUpdate.mockReturnValueOnce(new Promise<boolean>((resolve) => (settle = resolve)));
+    return (saved: boolean) => act(async () => settle(saved));
+  };
+
   it("keeps what is moved while a save is on its way, and sends it before Done leaves", async () => {
     const { drag, press, unsaved, left, onGeometryUpdate } = pair();
-    let answer = (_saved: boolean) => {};
-    onGeometryUpdate.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve)));
+    const answer = heldSave(onGeometryUpdate);
     drag([2, 4], [2, 5]);
     await press("handleSave");
     drag([4, 2], [5, 2]);
@@ -241,11 +261,49 @@ describe("reshaping a region", () => {
     await press("finishVertexEdit");
     expect(onGeometryUpdate).toHaveBeenCalledTimes(1);
 
-    await act(async () => answer(true));
+    await answer(true);
     expect(onGeometryUpdate).toHaveBeenCalledTimes(2);
     expect(extents(onGeometryUpdate.mock.calls[1]![1] as Area)).toEqual([[2, 2, 5, 5]]);
     expect(onGeometryUpdate.mock.calls[1]![2]).toHaveLength(1);
     expect([unsaved(), left()]).toEqual([false, true]);
+  });
+
+  it("leaves the unsaved warning alone when a save answers after the map is gone", async () => {
+    const { drag, press, unmount, unsaved, onGeometryUpdate } = pair();
+    const answer = heldSave(onGeometryUpdate);
+    drag([4, 2], [5, 2]);
+    await press("handleSave");
+    unmount();
+    await answer(true);
+    // By now the warning may stand for the edit on the map that took this one's place
+    expect(unsaved()).toBe(true);
+  });
+
+  it.each([true, false])(
+    "says which button is saving until the answer (saved: %s)",
+    async (saved) => {
+      const { drag, press, result, onGeometryUpdate } = pair();
+      const answer = heldSave(onGeometryUpdate);
+      expect(result.current.saving).toBeNull();
+      drag([4, 2], [5, 2]);
+      await press("handleSave");
+      expect(result.current.saving).toBe("save");
+      await press("finishVertexEdit");
+      expect(result.current.saving).toBe("done");
+      await answer(saved);
+      expect(result.current.saving).toBeNull();
+      expect(result.current.isVertexEditing).toBe(!saved);
+    }
+  );
+
+  it("can be left while a save never answers, and then no longer says it is saving", async () => {
+    const { drag, press, result, rerender, left, onGeometryUpdate } = pair();
+    heldSave(onGeometryUpdate);
+    drag([4, 2], [5, 2]);
+    await press("handleSave");
+    rerender("view");
+    expect(left()).toBe(true);
+    expect([result.current.isVertexEditing, result.current.saving]).toEqual([false, null]);
   });
 
   it.each([
