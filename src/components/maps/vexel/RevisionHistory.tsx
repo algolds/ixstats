@@ -28,19 +28,17 @@ export default function RevisionHistory({ achievementId }: RevisionHistoryProps)
   };
 
   if (isLoading) {
-    return <div className="text-label-secondary text-footnote py-4">Loading version logs...</div>;
+    return <div className="text-label-secondary text-footnote py-4">Loading…</div>;
   }
 
   if (!revisions || revisions.length === 0) {
-    return (
-      <div className="text-label-secondary text-footnote py-4 italic">No revisions registered.</div>
-    );
+    return <div className="text-label-secondary text-footnote py-4 italic">No versions yet.</div>;
   }
 
   return (
     <div className="space-y-4">
       <h3 className="text-headline text-label">
-        Revisions <span className="text-label-secondary tabular-nums">{revisions.length}</span>
+        Versions <span className="text-label-secondary tabular-nums">{revisions.length}</span>
       </h3>
 
       <div className="max-h-[300px] space-y-3 overflow-y-auto pr-1">

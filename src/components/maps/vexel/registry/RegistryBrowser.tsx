@@ -11,7 +11,7 @@ import { LoadingBlock } from "../LoadingBlock";
 
 const REGISTRY_TABS = [
   { value: "ALL", label: "All" },
-  { value: "COUNTRY", label: "Country" },
+  { value: "COUNTRY", label: "Nation" },
   { value: "DYNASTY", label: "Dynasty" },
   { value: "INSTITUTION", label: "Institution" },
   { value: "CHARACTER", label: "Character" },
@@ -59,7 +59,7 @@ export default function RegistryBrowser() {
         <div className="text-footnote w-full md:w-72">
           <SearchField
             aria-label="Search the registry"
-            placeholder="Search by title or blazon..."
+            placeholder="Search by title or blazon"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onClear={() => setSearch("")}
@@ -71,10 +71,7 @@ export default function RegistryBrowser() {
         <LoadingBlock message="Loading the registry" />
       ) : filteredAchievements.length === 0 ? (
         <Card>
-          <EmptyState
-            title="No coats of arms yet"
-            message="Published designs from the studio appear here."
-          />
+          <EmptyState title="No coats of arms" />
         </Card>
       ) : (
         <div className="space-y-8">
@@ -87,7 +84,7 @@ export default function RegistryBrowser() {
           {totalCount > limit && (
             <div className="flex justify-center pt-4">
               <Button variant="outline" size="sm" onClick={() => setLimit((prev) => prev + 16)}>
-                Load More Registry Items ({totalCount - limit} remaining)
+                Load more
               </Button>
             </div>
           )}

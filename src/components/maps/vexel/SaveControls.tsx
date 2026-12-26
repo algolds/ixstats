@@ -9,16 +9,8 @@ import { notifyFromStore } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import type { HeraldryComposition } from "~/lib/heraldry";
 import ExportDialog from "./ExportDialog";
+import { SUBJECT_TYPES, type SubjectType } from "./subject-types";
 import { useVexelEditor } from "./VexelEditorProvider";
-
-type SubjectType = "COUNTRY" | "CHARACTER" | "INSTITUTION" | "DYNASTY";
-
-const SUBJECT_TYPES: { value: SubjectType; label: string }[] = [
-  { value: "CHARACTER", label: "Character" },
-  { value: "COUNTRY", label: "Country" },
-  { value: "INSTITUTION", label: "Institution" },
-  { value: "DYNASTY", label: "Dynasty" },
-];
 
 function notifyError(title: string, err: { message: string }) {
   notifyFromStore({ title, message: err.message, type: "error", priority: "high" });
@@ -63,7 +55,7 @@ export function useArmsRecord() {
       void utils.heraldry.getAchievement.invalidate({ id: data.id });
       void utils.heraldry.getRegistry.invalidate();
     },
-    onError: (err) => notifyError("Could not save coat of arms", err),
+    onError: (err) => notifyError("Could not save the coat of arms", err),
   });
   const refreshPublishState = () => {
     void utils.heraldry.getAchievement.invalidate({ id: achievementId! });
@@ -77,16 +69,15 @@ export function useArmsRecord() {
     onSuccess: () =>
       notifyFromStore({
         title: "Coat of arms attached",
-        message: "The country's political map layers will refresh with the new arms.",
         type: "success",
         priority: "medium",
       }),
-    onError: (err) => notifyError("Could not attach coat of arms", err),
+    onError: (err) => notifyError("Could not attach the coat of arms", err),
   });
   // Saving renders the design to an image; a design saved before that has none, so render it first.
   const render = api.heraldry.renderAchievementImage.useMutation({
     onSuccess: () => utils.heraldry.getAchievement.invalidate({ id: achievementId! }),
-    onError: (err) => notifyError("Could not render coat of arms", err),
+    onError: (err) => notifyError("Could not draw the coat of arms", err),
   });
 
   const handleSave = () => {
@@ -134,7 +125,6 @@ export function useArmsRecord() {
     isPublished: Boolean(current?.isPublished),
     isSaving: save.isPending,
     isPublishing: publish.isPending || unpublish.isPending,
-    isRendering: render.isPending,
     isAttaching: render.isPending || attach.isPending,
     isExportOpen,
     setIsExportOpen,
@@ -169,14 +159,14 @@ export function ArmsDetailsFields({ record }: { record: ArmsRecord }) {
       {record.subjectType === "COUNTRY" && (
         <div className="flex min-w-48 flex-col gap-1">
           <span id="vexel-subject-country" className="text-subhead text-label-secondary">
-            Country
+            Nation
           </span>
           <OptionSelect
             aria-labelledby="vexel-subject-country"
             value={record.subjectId || ""}
             onValueChange={(v) => record.setSubjectId(v || null)}
             options={[
-              { value: "", label: "Choose a country" },
+              { value: "", label: "Choose a nation" },
               ...record.countries.map((c) => ({ value: c.id, label: c.name })),
             ]}
           />
@@ -199,7 +189,7 @@ export function ArmsActions({ record }: { record: ArmsRecord }) {
           disabled={record.isAttaching}
         >
           <MapPin />
-          {record.isRendering ? "Rendering" : record.isAttaching ? "Attaching" : "Attach to map"}
+          {record.isAttaching ? "Attaching" : "Attach to map"}
         </Button>
       )}
       {record.achievementId && (

@@ -69,7 +69,7 @@ export const DIVISION_SECTIONS_COUNT: Record<Division, number> = {
 };
 
 export const DIVISIONS: { value: Division; label: string }[] = [
-  { value: "plain", label: "Plain (Single Color)" },
+  { value: "plain", label: "Plain" },
   { value: "per-pale", label: "Per Pale (Split Vertically)" },
   { value: "per-fess", label: "Per Fess (Split Horizontally)" },
   { value: "per-bend", label: "Per Bend (Split Diagonally)" },
@@ -140,13 +140,13 @@ export const ATTITUDES: { value: Attitude; label: string }[] = [
 ];
 
 export const SHIELD_SHAPES: { value: ShieldShape; label: string }[] = [
-  { value: "heater", label: "Heater (Classical)" },
-  { value: "kite", label: "Kite (Norman)" },
-  { value: "round", label: "Round (Roundel)" },
+  { value: "heater", label: "Heater" },
+  { value: "kite", label: "Kite" },
+  { value: "round", label: "Round" },
   { value: "lozenge", label: "Lozenge (Diamond)" },
   { value: "oval", label: "Oval" },
-  { value: "renaissance", label: "Renaissance (Ornate)" },
-  { value: "pointed", label: "Pointed (Spanish)" },
+  { value: "renaissance", label: "Renaissance" },
+  { value: "pointed", label: "Pointed" },
 ];
 
 export const HELM_TYPES: { value: HelmType; label: string }[] = [

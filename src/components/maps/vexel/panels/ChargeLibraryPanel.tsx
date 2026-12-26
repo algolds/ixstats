@@ -117,11 +117,7 @@ export default function ChargeLibraryPanel({ onOpenCommons }: ChargeLibraryPanel
             ))}
           </div>
         ) : imported.length === 0 ? (
-          <EmptyState
-            compact
-            title="No imported charges"
-            message="Import charges from Wikimedia Commons to use them here."
-          />
+          <EmptyState compact title="No imported charges" />
         ) : (
           <div className={TILE_GRID}>
             {imported.map((item) => (

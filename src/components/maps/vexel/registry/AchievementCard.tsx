@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import ShieldRenderer from "../renderer/ShieldRenderer";
+import { subjectTypeLabel } from "../subject-types";
 import type { HeraldryComposition } from "~/lib/heraldry";
 import { Card } from "~/components/ui/card";
 
@@ -15,7 +16,6 @@ interface AchievementCardProps {
     compositionData: any;
     generatedBlazon: string;
     isPublished: boolean;
-    ownerId: string;
   };
 }
 
@@ -46,20 +46,16 @@ export default function AchievementCard({ achievement }: AchievementCardProps) {
           <div className="flex w-full flex-1 flex-col justify-between space-y-2 text-center">
             <div>
               <span
-                className={`text-caption mb-1 inline-block rounded-full border px-2 py-0.5 capitalize ${getSubjectBadgeColor(
+                className={`text-caption mb-1 inline-block rounded-full border px-2 py-0.5 ${getSubjectBadgeColor(
                   achievement.subjectType
                 )}`}
               >
-                {achievement.subjectType.toLowerCase()}
+                {subjectTypeLabel(achievement.subjectType)}
               </span>
 
               <h4 className="text-label text-caption group-hover:text-tint truncate transition-colors">
                 {achievement.title}
               </h4>
-
-              <p className="text-label-secondary text-footnote mt-0.5 truncate">
-                By: {achievement.ownerId.slice(0, 8)}
-              </p>
             </div>
 
             <p className="border-separator text-label-secondary text-footnote mt-2 line-clamp-2 border-t px-1 pt-2 italic">

@@ -1,20 +1,14 @@
 "use client";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "~/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { Xmark } from "iconoir-react";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { SearchField } from "~/components/ui/search-field";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { OptionSelect } from "~/components/maps/shared/OptionSelect";
 import { useState } from "react";
+import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { CHARGE_CATEGORIES } from "~/lib/heraldry";
 import { LoadingBlock } from "../LoadingBlock";
@@ -74,6 +68,7 @@ export default function CommonsBrowserPanel({
   const [importName, setImportName] = useState("");
   const [importCategory, setImportCategory] = useState("ANIMALS");
 
+  const notify = useNotify();
   const utils = api.useUtils();
   const importMutation = api.heraldry.importCommonsCharge.useMutation({
     onSuccess: () => {
@@ -81,6 +76,7 @@ export default function CommonsBrowserPanel({
       utils.heraldry.getChargeLibrary.invalidate();
       onImportSuccess?.();
     },
+    onError: (err) => notify.error("Could not import the charge", err.message),
   });
 
   const { data: categoryData, isLoading: isCategoryLoading } =
@@ -115,7 +111,7 @@ export default function CommonsBrowserPanel({
       url: img.url,
       sourceUrl: img.descriptionUrl,
       author: img.artist || "Wikimedia Commons",
-      license: img.license || "Public Domain",
+      license: img.license || "Unknown",
     });
   };
 
@@ -123,13 +119,11 @@ export default function CommonsBrowserPanel({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
+        aria-describedby={undefined}
         className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[450px]"
       >
         <SheetHeader className="border-separator border-b px-6 py-3 pr-12 text-left">
           <SheetTitle className="text-body">Wikimedia Commons</SheetTitle>
-          <SheetDescription className="text-footnote">
-            Search and import vector heraldic charges
-          </SheetDescription>
         </SheetHeader>
 
         <div className="border-separator border-b px-4 py-2">
@@ -149,43 +143,31 @@ export default function CommonsBrowserPanel({
 
         <div className="border-separator bg-surface border-b p-4">
           {activeTab === "category" ? (
-            <div className="space-y-1">
-              <span id="commons-category-label" className="text-caption text-label-secondary block">
-                Commons category
-              </span>
-              <OptionSelect
-                aria-labelledby="commons-category-label"
-                value={selectedCategory}
-                onValueChange={setSelectedCategory}
-                options={COMMONS_SUGGESTED_CATEGORIES}
-              />
-            </div>
+            <OptionSelect
+              aria-label="Category"
+              value={selectedCategory}
+              onValueChange={setSelectedCategory}
+              options={COMMONS_SUGGESTED_CATEGORIES}
+            />
           ) : (
-            <div className="space-y-1">
-              <span className="text-caption text-label-secondary block">Search term</span>
-              <SearchField
-                aria-label="Search term"
-                placeholder="e.g. heraldic lion, crown SVG..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onClear={() => setSearch("")}
-              />
-            </div>
+            <SearchField
+              aria-label="Search Commons"
+              placeholder="Search Commons"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onClear={() => setSearch("")}
+            />
           )}
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {isLoading ? (
-            <LoadingBlock
-              message="Loading Wikimedia Commons"
-              count={6}
-              className="lg:grid-cols-3"
-            />
+            <LoadingBlock message="Loading charges" count={6} className="lg:grid-cols-3" />
           ) : svgImages.length === 0 ? (
             <div className="text-label-secondary text-footnote py-20 text-center italic">
               {activeTab === "search" && search.length < 3
-                ? "Type search query to search Wikimedia Commons..."
-                : "No vector SVG files found in this section."}
+                ? "Type at least 3 letters."
+                : "No SVG files here."}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -204,9 +186,6 @@ export default function CommonsBrowserPanel({
                         className="max-h-full max-w-full object-contain brightness-95 transition-[color,background-color,border-color,box-shadow,opacity,scale,translate] group-hover:brightness-100"
                         loading="lazy"
                       />
-                      <Badge variant="success" className="absolute right-1 bottom-1">
-                        SVG
-                      </Badge>
                     </div>
 
                     <div className="text-footnote space-y-0.5">
@@ -214,7 +193,7 @@ export default function CommonsBrowserPanel({
                         {getSanitizedTitle(img.title)}
                       </p>
                       <p className="text-label-secondary truncate">
-                        License: {img.license || "Unknown"}
+                        Licence: {img.license || "Unknown"}
                       </p>
                     </div>
 
@@ -252,9 +231,14 @@ export default function CommonsBrowserPanel({
                             onClick={() => handleConfirmImport(img)}
                             disabled={importMutation.isPending}
                           >
-                            {importMutation.isPending ? "Importing..." : "Confirm"}
+                            {importMutation.isPending ? "Importing" : "Import"}
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => setImportingId(null)}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setImportingId(null)}
+                            aria-label="Cancel"
+                          >
                             <Xmark aria-hidden />
                           </Button>
                         </div>
@@ -266,7 +250,7 @@ export default function CommonsBrowserPanel({
                         className="w-full"
                         onClick={() => handleStartImport(img)}
                       >
-                        Import to library
+                        Import
                       </Button>
                     )}
                   </div>
