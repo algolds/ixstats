@@ -1,7 +1,6 @@
 "use client";
 import { Button } from "~/components/ui/button";
 import React, { useState } from "react";
-import { OpenNewWindow as ExternalLink } from "iconoir-react";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import { ScrubbableCoordinateInput } from "./ScrubbableCoordinateInput";
 import { GeometryActionsBar } from "./GeometryActionsBar";
@@ -21,9 +20,7 @@ import {
 import { FeatureFields } from "../../inspector/FeatureFields";
 import { InspectorHeader } from "../../inspector/InspectorHeader";
 import { resolveRouteBaseSpeed } from "~/lib/economy/travel-time";
-import { createUrl } from "~/lib/utils/url-utils";
-import { parseWikiSource, wikiReaderPath } from "~/lib/wiki-os/config";
-import { api, type RouterOutputs } from "~/trpc/react";
+import { api } from "~/trpc/react";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 
 export interface FeaturePropertyUpdates {
@@ -71,17 +68,10 @@ interface FeatureInspectorProps {
   isMutating?: boolean;
 }
 
-const SPATIAL_TITLES: Partial<Record<EditorFeature["type"], string>> = {
-  river: "Hydrology & Course",
-  lake: "Hydrology & Limnology",
-};
-
 const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 const MIN_SPEED_KMH = 5;
 const MAX_SPEED_KMH = 2000;
-
-type TerrainSample = RouterOutputs["countryGeo"]["sampleTerrainAt"];
 
 function readFields(feature: EditorFeature) {
   const p = feature.properties;
@@ -121,50 +111,6 @@ function useFeatureFields(feature: EditorFeature) {
     setFields(readFields(feature));
   }
   return [fields, setFields] as const;
-}
-
-function LabeledField({ label, id, children }: { label: string; id?: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <span id={id} className="text-label-secondary text-caption">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-function ElevationTerrainCard({ isLoading, sample }: { isLoading: boolean; sample: TerrainSample | undefined }) {
-  return (
-    <div className="border-separator rounded-control space-y-2 border p-2">
-      <div className="flex items-center justify-between">
-        <span className="text-caption text-label-secondary font-medium">Elevation & terrain</span>
-        {isLoading && (
-          <div className="border-separator border-t-primary h-2.5 w-2.5 animate-spin rounded-full border-2" />
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        {[
-          ["Elevation", sample?.height != null ? `${sample.height.toLocaleString()} m` : "–"],
-          ["Terrain zone", sample?.zoneName || "Lowland"],
-        ].map(([label, value]) => (
-          <div key={label} className="border-separator bg-fill-4 rounded-control-sm p-2">
-            <span className="text-label-secondary text-footnote">{label}</span>
-            <p className="text-label text-caption font-semibold tabular-nums">{value}</p>
-          </div>
-        ))}
-      </div>
-
-      {sample?.elevationMin != null && sample?.elevationMax != null && (
-        <ReadoutRow
-          className="border-separator bg-fill-4 rounded-control-sm px-2 py-1"
-          label="Zone range"
-          value={`${sample.elevationMin}m to ${sample.elevationMax}m`}
-        />
-      )}
-    </div>
-  );
 }
 
 export const FeatureInspector = React.memo(function FeatureInspector({
@@ -209,7 +155,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
 
   const coords = feature.coordinates;
   const realm = useMapRealm();
-  const sampleTerrain = api.countryGeo.sampleTerrainAt.useQuery(
+  const { data: terrain } = api.countryGeo.sampleTerrainAt.useQuery(
     { lng: coords?.[0] ?? 0, lat: coords?.[1] ?? 0, realm },
     { enabled: !!coords && Number.isFinite(coords[0]) && Number.isFinite(coords[1]) }
   );
@@ -229,7 +175,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
     <div className="text-footnote space-y-3 select-none">
       <InspectorHeader
         icon={<FeatureIcon className="h-4 w-4" />}
-        title={String(values.name ?? "") || "Untitled Feature"}
+        title={String(values.name ?? "") || "Untitled"}
         kind={feature.type === "subdivision" ? "Region" : capitalise(feature.type)}
         onClose={onClose}
       />
@@ -261,7 +207,7 @@ export const FeatureInspector = React.memo(function FeatureInspector({
         )}
       </InspectorSection>
 
-      <InspectorSection title={SPATIAL_TITLES[type] ?? "Location"}>
+      <InspectorSection title={type === "river" || type === "lake" ? "Measurements" : "Location"}>
         {type === "river" ? (
           <RiverHydrologySection feature={feature} />
         ) : type === "lake" ? (
@@ -277,40 +223,33 @@ export const FeatureInspector = React.memo(function FeatureInspector({
                 disabled={isMutating}
               />
             )}
-            {coords && <ElevationTerrainCard isLoading={sampleTerrain.isLoading} sample={sampleTerrain.data} />}
+            {coords && (
+              <>
+                <ReadoutRow
+                  label="Height"
+                  value={terrain?.height != null ? `${terrain.height.toLocaleString()} m` : "–"}
+                />
+                <ReadoutRow label="Terrain" value={terrain?.zoneName || "–"} />
+              </>
+            )}
           </>
         )}
       </InspectorSection>
 
       {type !== "subdivision" && type !== "route" && (
         <InspectorSection title="Wiki article">
-          <LabeledField label="Article title">
-            <WikiLinkWizard
-              value={fields.wikiPageTitle}
-              wikiSource={fields.wikiPageTitle ? fields.wikiSource : undefined}
-              onChange={(wikiPageTitle, wikiSource) => {
-                const nextSource = wikiPageTitle ? (wikiSource ?? "ixwiki") : undefined;
-                commit(
-                  { wikiPageTitle, wikiSource: nextSource },
-                  { wikiPageTitle: wikiPageTitle || null, wikiSource: nextSource ?? null }
-                );
-              }}
-              currentCoords={coords}
-              placeholder="Search wiki articles…"
-            />
-          </LabeledField>
-
-          {fields.wikiPageTitle && (
-            <a
-              href={createUrl(wikiReaderPath(fields.wikiPageTitle, parseWikiSource(fields.wikiSource)))}
-              target="_blank"
-              rel="noreferrer"
-              className="border-separator bg-fill-4 hover:bg-fill-3 text-label rounded-control text-caption flex items-center justify-center gap-2 border py-2 transition-colors"
-            >
-              <ExternalLink className="h-3.5 w-3.5 opacity-70" />
-              <span>Open in wiki</span>
-            </a>
-          )}
+          <WikiLinkWizard
+            value={fields.wikiPageTitle}
+            wikiSource={fields.wikiPageTitle ? fields.wikiSource : undefined}
+            onChange={(wikiPageTitle, wikiSource) => {
+              const nextSource = wikiPageTitle ? (wikiSource ?? "ixwiki") : undefined;
+              commit(
+                { wikiPageTitle, wikiSource: nextSource },
+                { wikiPageTitle: wikiPageTitle || null, wikiSource: nextSource ?? null }
+              );
+            }}
+            currentCoords={coords}
+          />
         </InspectorSection>
       )}
 

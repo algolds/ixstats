@@ -112,7 +112,7 @@ export async function validatePointContainment(
     if (!result[0]?.is_inside) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `${featureLabel} location must be within your country's borders`,
+        message: `${featureLabel} must be inside your nation's borders`,
       });
     }
   } catch (err) {
@@ -120,7 +120,7 @@ export async function validatePointContainment(
     console.error(`[geo-validation] PostGIS containment query failed:`, err);
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
-      message: "Spatial validation failed. Please try again.",
+      message: "Could not check the position. Try again.",
     });
   }
 }
@@ -161,7 +161,7 @@ export async function validatePolygonContainment(
     if (!result[0]?.is_inside) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `${featureLabel} must be entirely within your country's borders`,
+        message: `${featureLabel} must be entirely inside your nation's borders`,
       });
     }
   } catch (err) {
@@ -169,7 +169,7 @@ export async function validatePolygonContainment(
     console.error(`[geo-validation] PostGIS polygon containment query failed:`, err);
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
-      message: "Spatial validation failed. Please try again.",
+      message: "Could not check the position. Try again.",
     });
   }
 }
@@ -217,7 +217,7 @@ export async function clipAndValidatePolygon(
     if (!clippedGeoJson) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `${featureLabel} must overlap with your country's borders.`,
+        message: `${featureLabel} must overlap your nation's borders`,
       });
     }
 
@@ -226,7 +226,7 @@ export async function clipAndValidatePolygon(
     if (!cleaned) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `${featureLabel} must overlap with your country's borders.`,
+        message: `${featureLabel} must overlap your nation's borders`,
       });
     }
 
@@ -236,7 +236,7 @@ export async function clipAndValidatePolygon(
     console.error(`[geo-validation] PostGIS ST_Intersection query failed:`, err);
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
-      message: "Spatial validation or clipping failed. Please try again.",
+      message: "Could not check the position. Try again.",
     });
   }
 }
@@ -271,7 +271,7 @@ export async function validateGeometryValid(
     console.error(`[geo-validation] ST_IsValid query failed:`, err);
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
-      message: "Geometry validation failed. Please try again.",
+      message: "Could not check the shape. Try again.",
     });
   }
 }
@@ -331,7 +331,7 @@ export async function checkPointCollision(
       const label = table === "city" ? "city" : "point of interest";
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `Too close to existing ${label} "${result[0]!.name}". Features must be at least ~100m apart.`,
+        message: `Less than 100 m from the ${label} "${result[0]!.name}"`,
       });
     }
   } catch (err) {
@@ -391,7 +391,7 @@ export async function checkNameUniqueness(
   };
   const labels = {
     city: "city",
-    subdivision: "subdivision",
+    subdivision: "region",
     poi: "point of interest",
     storyPin: "story pin",
     mapLabel: "map label",
@@ -401,7 +401,7 @@ export async function checkNameUniqueness(
   if (existingName) {
     throw new TRPCError({
       code: "BAD_REQUEST",
-      message: `A ${labels[featureType]} named "${existingName}" already exists in this country.`,
+      message: `A ${labels[featureType]} named "${existingName}" already exists in this nation`,
     });
   }
 }
@@ -469,7 +469,7 @@ export async function snapPointToCountryBorder(
     if (check.distance_meters > maxDistanceMeters) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `Location is too far outside country boundaries (${Math.round(check.distance_meters / 1000)}km outside, max tolerance is ${maxDistanceMeters / 1000}km).`,
+        message: `${Math.round(check.distance_meters / 1000)} km outside the border; at most ${maxDistanceMeters / 1000} km is allowed`,
       });
     }
 

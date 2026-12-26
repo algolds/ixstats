@@ -25,7 +25,7 @@ interface CountryInspectorProps {
 }
 
 /**
- * The player's own nation in the country editor, with nothing selected: what to do next, its regions, linking its
+ * The player's own nation in the country editor, with nothing selected: the common jobs, its regions, linking its
  * places to wiki articles, and its stories. No linking, sovereignty or slot settings: those are the realm's.
  */
 export function CountryInspector({ state, enabled, onPickTool }: CountryInspectorProps) {
@@ -43,14 +43,13 @@ export function CountryInspector({ state, enabled, onPickTool }: CountryInspecto
     <div className="pb-6">
       <InspectorHeader
         title={state.countryInfo?.name ?? "Your nation"}
-        kind="Your nation"
         badge={
           typeof area === "number" ? (
             <span className="tabular-nums">{Math.round(area).toLocaleString()} km²</span>
           ) : undefined
         }
       />
-      <EmptyInspector atRealm={false} enabled={enabled} onPick={onPickTool} />
+      <EmptyInspector enabled={enabled} onPick={onPickTool} />
       <InspectorSection title={`Regions · ${regionCount}`}>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setGeneratorOpen((v) => !v)}>

@@ -79,7 +79,7 @@ function outcomeOf<T extends JobResult>(
   if (job.status === "succeeded") {
     return accepts(job.result)
       ? { result: job.result }
-      : { failure: { stage, reason: "The server finished without a result" } };
+      : { failure: { stage, reason: "The server returned no result" } };
   }
   if (job.status === "failed" || job.status === "cancelled") {
     return { failure: { stage, reason: job.error ?? "The job was cancelled" } };
@@ -89,7 +89,7 @@ function outcomeOf<T extends JobResult>(
 
 function progressOf(job: MapImportJobView | undefined, waiting: string) {
   if (!job) return { progress: 0, message: waiting };
-  const message = job.status === "queued" ? "Waiting for the import runner" : job.stage;
+  const message = job.status === "queued" ? "Waiting to start" : job.stage;
   return { progress: job.progress, message: message ?? waiting };
 }
 

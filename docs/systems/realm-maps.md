@@ -230,7 +230,7 @@ viewer shows it (moved here from [maps.md](maps.md#realm-maps)).
   `canEditRealmMap` / `canImportRealmMap` (`src/server/modules/realms/realms.access.ts`) allow site admins, the
   founder and map officers; Ixnay stays with site admins, and an archived realm is read-only (`realmMapAccess`).
 - **World editor procedures are realm-scoped.** Border edit, split and merge (`geo/editor/borders.ts`), region links
-  (`linkage/assignment.ts`), linkage validation and Auto-Match (`linkage/validation.ts`) and realm labels
+  (`linkage/assignment.ts`), linkage validation and name matching (`linkage/validation.ts`) and realm labels
   (`geo/features/realm-labels.ts`) call `editableMapRealmId` (`src/server/api/trpc/realm-scope.ts`): the edited
   realm (`?realm=`, else the caller's) once the caller may edit it, else `FORBIDDEN`. A map officer renames a region
   but not the nation linked to it, except a generated slot nobody holds, whose nation is renamed with its region
@@ -321,16 +321,16 @@ returns them with the nations' labels (`realmLabel: true`), and the viewer shows
 view included (nations' labels start at zoom 4). `fontStyle` (`italic` for oceans and seas) is stored, but the
 self-hosted glyphs have no oblique face, so labels are drawn upright.
 
-### Auto-Match and nations with several regions
+### Matching shapes to nations, and nations with several regions
 
-- **Auto-Match** (world editor → Links → the wand) reads the edited realm's unlinked regions and nations in id-ordered
+- **Match shapes to nations** (world editor → Links → the wand) reads the edited realm's unlinked regions and nations in id-ordered
   pages (`findAllById`, never the 1,000-row guard) and matches names after normalising case, accents, hyphens,
   underscores, punctuation, a leading "The" and state forms ("Republic of", "Kingdom of"…), against each nation's
   name, wiki page title, `externalSourceKey` and the roster's nation page titles (`src/lib/maps/nation-name-matching.ts`,
   `linkage/matching.ts`). Confidence: same name 100%, same normalised name 95%, same without the state form 85%,
   similar spelling (edit similarity ≥ 0.8) scaled below 80%. `geoEditor.suggestLinkageMatches` is the review list;
   `repairLinkage` `apply_matches` links the picked pairs and `auto_match` alone links matches of at least 85%.
-- **Several regions per nation:** Auto-Match and a claimed nation page (`takeMapRegion`) link every region that names
+- **Several regions per nation:** name matching and a claimed nation page (`takeMapRegion`) link every region that names
   the nation (feature id, display name or source key), and `syncCountryGeometryFromMapLayer` reads all the nation's
   active regions in its own realm and stores their union (`@turf/union`), summed area, joint bounding box and
   area-weighted centre.

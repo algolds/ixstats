@@ -43,7 +43,7 @@ describe("GenerateWorldOverlay", () => {
 
   it("opens on the start step with no Back button", () => {
     render(<GenerateWorldOverlay map={null} onExit={jest.fn()} />);
-    expect(screen.getByRole("heading", { name: "Start from a preset" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Start" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(screen.getByTestId("world-panel")).toHaveTextContent("step start");
   });
@@ -51,7 +51,7 @@ describe("GenerateWorldOverlay", () => {
   it("moves to the tune step on Next", () => {
     render(<GenerateWorldOverlay map={null} onExit={jest.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("heading", { name: "Tune the world" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tune" })).toBeInTheDocument();
     expect(screen.getByTestId("world-panel")).toHaveTextContent("step tune");
     expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
   });

@@ -90,9 +90,9 @@ export function TimelineScrubber({
   const isSinglePoint = Math.abs(maxTime - minTime) < 1;
   const isDraftAtNow = isAtNow && Math.abs(draft - maxTime) < 1;
   const label = useMemo(() => {
-    if (isDraftAtNow) return "Viewing: now";
+    if (isDraftAtNow) return "Now";
     const shownMs = draft !== currentValue ? draft : (value ?? draft);
-    return `Viewing: ${timelineDate(shownMs, clock)}`;
+    return timelineDate(shownMs, clock);
   }, [isDraftAtNow, draft, currentValue, value, clock]);
 
   if (effectivelyHidden) return null;
@@ -128,14 +128,9 @@ export function TimelineScrubber({
       {...stopMapEvents}
       className={`absolute right-4 bottom-12 z-20 w-80 max-w-[calc(100vw-2rem)] ${className ?? ""}`}
     >
-      <FacetMaterial
-        layer="chrome"
-        role="group"
-        aria-label="Historical timeline"
-        className="rounded-card p-4"
-      >
+      <FacetMaterial layer="chrome" role="group" aria-label="Timeline" className="rounded-card p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="text-label text-subhead font-semibold">Historical timeline</h3>
+          <h3 className="text-label text-subhead font-semibold">Timeline</h3>
           <div className="flex items-center gap-1">
             {!isAtNow && (
               <Button type="button" variant="outline" size="xs" onClick={() => onChange(null)}>
@@ -166,41 +161,33 @@ export function TimelineScrubber({
         {isSinglePoint ? (
           <div className="bg-fill-3 rounded-control-sm flex items-center justify-between gap-2 px-3 py-2">
             <span className="text-label text-footnote font-medium">
-              Single snapshot: {timelineDate(minTime, clock)}
+              {timelineDate(minTime, clock)}
             </span>
-            {isAtNow ? (
+            {isAtNow && (
               <Button type="button" variant="outline" size="xs" onClick={() => onChange(minTime)}>
-                View snapshot
-              </Button>
-            ) : (
-              <Button type="button" variant="outline" size="xs" onClick={() => onChange(null)}>
-                Now
+                View
               </Button>
             )}
           </div>
         ) : (
-          <Slider
-            min={minTime}
-            max={maxTime}
-            step={Math.max(1, Math.floor((maxTime - minTime) / 1000))}
-            value={[draft]}
-            onValueChange={(v) => setDraft(v[0] ?? maxTime)}
-            aria-label="Historical timeline scrubber"
-          />
+          <>
+            <Slider
+              min={minTime}
+              max={maxTime}
+              step={Math.max(1, Math.floor((maxTime - minTime) / 1000))}
+              value={[draft]}
+              onValueChange={(v) => setDraft(v[0] ?? maxTime)}
+              aria-label="Date"
+            />
+            <div className="text-label-secondary text-footnote mt-2 flex items-center justify-between">
+              <span>{timelineDate(minTime, clock)}</span>
+              <span className="mx-2 truncate" title={label}>
+                {label}
+              </span>
+              <span>{timelineDate(maxTime, clock)}</span>
+            </div>
+          </>
         )}
-
-        <div className="text-label-secondary text-footnote mt-2 flex items-center justify-between">
-          <span>{timelineDate(minTime, clock)}</span>
-          <span className="mx-2 truncate" title={label}>
-            {label}
-          </span>
-          <span>{timelineDate(maxTime, clock)}</span>
-        </div>
-
-        <p className="text-label-secondary text-footnote mt-2 leading-snug">
-          Shows the political layer as of the selected date. Snapshots reflect editor history;
-          countries without edits show their current border at every date.
-        </p>
       </FacetMaterial>
     </div>
   );

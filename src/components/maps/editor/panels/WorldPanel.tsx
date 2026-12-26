@@ -30,7 +30,7 @@ import { sketchArea, type Pt } from "~/lib/maps/editor/drawing/sketch";
 import { WorldAdvancedSection } from "./WorldAdvancedSection";
 import { WorldApplyRegion, type WorldLock } from "./WorldApplyRegion";
 import { WorldBasicControls } from "./WorldBasicControls";
-import { WorldLockUnknownNotice, WorldLockedNotice } from "./WorldLockedNotice";
+import { WorldLockedNotice } from "./WorldLockedNotice";
 import { WorldSourceSection, type RealmMapState } from "./WorldSourceSection";
 import { WorldProgress, WorldStats } from "./WorldStatsSection";
 
@@ -51,11 +51,11 @@ type Display = NonNullable<ReturnType<typeof useRealmMapDisplay>>;
 const NO_POINTS: Pt[] = [];
 
 const PHYSICAL_LAYER_CHOICES: readonly { id: PhysicalLayer; label: string }[] = [
-  { id: "altitudes", label: "Elevation bands & relief" },
-  { id: "climate", label: "Climate zones" },
+  { id: "altitudes", label: "Elevation and relief" },
+  { id: "climate", label: "Climate" },
   { id: "rivers", label: "Rivers" },
   { id: "lakes", label: "Lakes" },
-  { id: "icecaps", label: "Icecaps" },
+  { id: "icecaps", label: "Ice caps" },
 ];
 
 /** Decodes a black-and-white landmask image into coarse equirectangular land polygons (white = land). */
@@ -65,7 +65,7 @@ async function decodeMaskPngToFeatures(file: File): Promise<Feature<Polygon>[]> 
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Could not read landmask image"));
+      el.onerror = () => reject(new Error("Could not read the image"));
       el.src = url;
     });
     const w = 128;
@@ -126,7 +126,7 @@ async function decodeMaskPngToFeatures(file: File): Promise<Feature<Polygon>[]> 
 export function WorldPanel(props: WorldPanelProps) {
   const display = useRealmMapDisplay();
   if (!display) {
-    return <p className="text-label-secondary text-footnote p-3">Loading the realm.</p>;
+    return <p className="text-label-secondary text-footnote p-3">Loading…</p>;
   }
   return <RealmWorldPanel key={display.realmId} display={display} {...props} />;
 }
@@ -291,21 +291,15 @@ function RealmWorldPanel({
         .then((feats) => {
           if (maskDecodeSeqRef.current !== seq) return;
           if (feats.length === 0) {
-            notify.error(
-              "No land found in image",
-              "Use a black-and-white landmask where white pixels represent land."
-            );
+            notify.error("No land found in the image", "White areas are read as land.");
             return;
           }
           setSketchedContinents(feats);
           setSketchVersion((v) => v + 1);
         })
-        .catch((err) => {
+        .catch(() => {
           if (maskDecodeSeqRef.current !== seq) return;
-          notify.error(
-            "Could not load landmask",
-            err instanceof Error ? err.message : "Could not read landmask image"
-          );
+          notify.error("Could not read the image");
         });
     },
   };
@@ -321,7 +315,6 @@ function RealmWorldPanel({
           realmSlug={display.realmSlug}
         />
       )}
-      {lock.phase === "failed" && <WorldLockUnknownNotice />}
 
       {shows("start") && (
         <WorldSourceSection
@@ -374,7 +367,7 @@ function RealmWorldPanel({
 
           {hasWorld && (
             <Button variant="ghost" size="sm" className="self-start" onClick={recipe.discard}>
-              Discard draft
+              Discard preview
             </Button>
           )}
         </>
@@ -384,9 +377,7 @@ function RealmWorldPanel({
       <div className={shows("apply") ? "space-y-3" : "hidden"}>
         {claimedPhysicalMode && (
           <div className="bg-fill-3/40 border-separator rounded-control space-y-2 border p-2.5">
-            <p className="text-caption text-label font-medium">
-              Regenerate physical layers (claimed nations stay untouched)
-            </p>
+            <p className="text-caption text-label font-medium">Layers to replace</p>
             <div className="grid grid-cols-2 gap-1.5">
               {PHYSICAL_LAYER_CHOICES.map((opt) => (
                 <label
@@ -411,6 +402,7 @@ function RealmWorldPanel({
           stale={recipe.stale || generator.state === "error"}
           mapVersion={loaded.version}
           lock={lock}
+          lockNoted={!!status?.lockReason}
           onDiscardDraft={recipe.discard}
           layers={claimedPhysicalMode ? physicalLayers : undefined}
         />

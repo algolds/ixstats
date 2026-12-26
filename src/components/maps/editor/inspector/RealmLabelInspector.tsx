@@ -96,7 +96,6 @@ function NewLabel({ realm, centre, onDone }: Omit<RealmLabelInspectorProps, "foc
       <InspectorHeader
         icon={<Text className="h-4 w-4" />}
         title="New label"
-        kind="Realm label"
         onClose={() => onDone(null)}
       />
       <div className="space-y-3 p-3">
@@ -107,7 +106,6 @@ function NewLabel({ realm, centre, onDone }: Omit<RealmLabelInspectorProps, "foc
           <Input
             id="new-label-text"
             value={text}
-            placeholder="Mare Nostrum"
             onChange={(e) => setText(e.target.value)}
           />
         </div>
@@ -120,15 +118,12 @@ function NewLabel({ realm, centre, onDone }: Omit<RealmLabelInspectorProps, "foc
           }}
           onRank={setRank}
         />
-        <p className="text-footnote text-label-secondary">
-          It goes at the centre of the map; move the map first to place it.
-        </p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onDone(null)}>
             Cancel
           </Button>
           <Button onClick={add} disabled={!text.trim() || create.isPending}>
-            Add
+            Add at map centre
           </Button>
         </div>
       </div>
@@ -152,7 +147,7 @@ function ExistingLabel({ realm, id, centre, onDone }: Omit<RealmLabelInspectorPr
     return (
       <div>
         {header}
-        <p className="text-footnote text-label-secondary p-3">Loading the label.</p>
+        <p className="text-footnote text-label-secondary p-3">Loading…</p>
       </div>
     );
   }

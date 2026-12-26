@@ -29,7 +29,6 @@ interface TransformBarProps {
   onDraftChange: (next: TransformDraft) => void;
   onUndo: () => void;
   onReset: () => void;
-  onOptions?: () => void;
   onApply: () => void;
   onCancel: () => void;
 }
@@ -80,7 +79,7 @@ function BarNumberField({
 
 /**
  * Top bar for on-map Transform mode: live number fields (synced at 60fps during ghost/handle drags
- * without re-rendering the editor shell), Undo, Reset, Options…, Apply and Cancel.
+ * without re-rendering the editor shell), Undo, Reset, Apply and Cancel.
  */
 export function TransformBar({
   draft,
@@ -92,7 +91,6 @@ export function TransformBar({
   onDraftChange,
   onUndo,
   onReset,
-  onOptions,
   onApply,
   onCancel,
 }: TransformBarProps) {
@@ -124,13 +122,13 @@ export function TransformBar({
     >
       <Badge variant="secondary">Transform</Badge>
       <span className="text-footnote text-label font-medium whitespace-nowrap">
-        {count === 0 ? "Click nations on the map" : `${count} nation${count === 1 ? "" : "s"}`}
+        {count === 0 ? "No nations selected" : `${count} nation${count === 1 ? "" : "s"}`}
       </span>
 
       <div className="flex flex-wrap items-center gap-2">
         <BarNumberField
           label="E/W °"
-          ariaLabel="Move East/West (°)"
+          ariaLabel="East/west (°)"
           step="0.5"
           value={lngValue}
           onChange={(translateLng) => onDraftChange({ ...draft, translateLng })}
@@ -138,7 +136,7 @@ export function TransformBar({
         />
         <BarNumberField
           label="N/S °"
-          ariaLabel="Move North/South (°)"
+          ariaLabel="North/south (°)"
           step="0.5"
           value={latValue}
           onChange={(translateLat) => onDraftChange({ ...draft, translateLat })}
@@ -166,12 +164,12 @@ export function TransformBar({
 
       {outOfBounds && (
         <span role="alert" className="text-caption-1 text-destructive">
-          Borders would cross ±85° latitude.
+          Borders cross ±85° latitude.
         </span>
       )}
       {!outOfBounds && overlapName && !draft.allowOverlap && (
         <span role="alert" className="text-caption-1 text-destructive">
-          Overlaps {overlapName}. Move away or allow overlap in the inspector.
+          Overlaps {overlapName}
         </span>
       )}
 
@@ -182,11 +180,6 @@ export function TransformBar({
         <Button variant="ghost" size="xs" disabled={isIdentity} onClick={onReset}>
           Reset
         </Button>
-        {onOptions && (
-          <Button variant="secondary" size="xs" onClick={onOptions}>
-            Options…
-          </Button>
-        )}
         <Button variant="default" size="xs" disabled={!canApply} onClick={onApply}>
           {isPending ? "Applying…" : "Apply"}
         </Button>

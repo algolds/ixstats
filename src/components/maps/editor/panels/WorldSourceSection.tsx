@@ -3,7 +3,6 @@
 import { useId } from "react";
 import Link from "next/link";
 import { DiceFive, EditPencil, Trash, Upload } from "iconoir-react";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
@@ -92,21 +91,21 @@ export function WorldSourceSection({
         />
         {realmMap === "none" && controls.source !== "sketch" && (
           <p className="text-label-secondary text-caption">
-            This realm has no map to build on yet.{" "}
+            This realm has no map.{" "}
             {realmSlug && (
               <Link className="text-tint underline" href={realmManageHref(realmSlug, "map-import")}>
-                Import one under Map import
+                Import a map
               </Link>
             )}
           </p>
         )}
         {realmMap === "loading" && (
-          <p className="text-label-secondary text-caption">Loading the realm's map.</p>
+          <p className="text-label-secondary text-caption">Loading…</p>
         )}
         {realmMap === "failed" && (
           <div className="space-y-1">
             <p className="text-label-secondary text-caption">
-              The realm's map could not be loaded, so a world can't be built around it.
+              Could not load the realm's map.
             </p>
             <Button type="button" size="xs" variant="outline" onClick={onRetryMap}>
               Try again
@@ -121,33 +120,19 @@ export function WorldSourceSection({
             onValueChange={onPickPreset}
           />
         )}
-        {controls.source === "realm-map" && (
-          <div className="space-y-2">
-            <p className="text-label-secondary text-caption">
-              {hasBorders
-                ? "The land stays as the realm drew it. Climate, rivers, lakes and elevation are generated around it."
-                : "This realm has landmasses with no borders yet. Climate, elevation, hydrology, and optional nation slots will be generated around your continents."}
-            </p>
-            {hasBorders && onKeepBordersChange && (
-              <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
-                <Checkbox
-                  checked={keepBorders}
-                  onCheckedChange={(checked) => onKeepBordersChange(checked === true)}
-                />
-                Keep existing borders
-              </label>
-            )}
-          </div>
+        {controls.source === "realm-map" && hasBorders && onKeepBordersChange && (
+          <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+            <Checkbox
+              checked={keepBorders}
+              onCheckedChange={(checked) => onKeepBordersChange(checked === true)}
+            />
+            Keep existing borders
+          </label>
         )}
         {controls.source === "sketch" && sketch && (
           <div className="bg-fill-3/40 border-separator space-y-2 rounded-control border p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-caption text-label font-medium">Continent shapes</span>
-              <Badge variant="secondary">{sketch.continentCount} sketched</Badge>
-            </div>
-            <p className="text-caption text-label-secondary">
-              Sketch one or more continent polygons directly on the map, or upload a black-and-white
-              landmask PNG (white = land, black = ocean).
+            <p className="text-caption text-label font-medium tabular-nums">
+              Continents ({sketch.continentCount})
             </p>
             {!sketch.drawing ? (
               <div className="flex flex-wrap gap-1.5">
@@ -171,7 +156,7 @@ export function WorldSourceSection({
                     <Button type="button" size="xs" variant="outline" asChild>
                       <label htmlFor={uploadId} className="cursor-pointer">
                         <Upload className="size-3.5" aria-hidden />
-                        Landmask PNG
+                        Upload landmask
                       </label>
                     </Button>
                   </>
@@ -185,8 +170,8 @@ export function WorldSourceSection({
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-caption text-label-secondary">
-                  Click map ({sketch.pointCount} pts)
+                <span className="text-caption text-label-secondary tabular-nums">
+                  {sketch.pointCount} {sketch.pointCount === 1 ? "point" : "points"}
                 </span>
                 <Button
                   type="button"

@@ -9,10 +9,10 @@ it("renders its footer actions outside any paragraph (a div in a p breaks hydrat
       onSelect={jest.fn()}
       footer={
         <div>
-          <button type="button">Match shapes to nations by name</button>
+          <button type="button">Match shapes to nations</button>
         </div>
       }
     />
   );
-  expect(screen.getByRole("button", { name: "Match shapes to nations by name" }).closest("p")).toBeNull();
+  expect(screen.getByRole("button", { name: "Match shapes to nations" }).closest("p")).toBeNull();
 });

@@ -168,7 +168,7 @@ export function useSketchSnapping({
   points: readonly Pt[];
   /** The shape is finished: the land warnings are worked out only then. */
   editing: boolean;
-  /** The Continent creator makes a new continent (not terrain only). */
+  /** The New continent tool makes a new continent (not terrain only). */
   newContinent: boolean;
 }) {
   const { layers } = useDecodedMapLayers({ layers: SNAP_LAYERS, realm, enabled: !!target });
@@ -206,13 +206,13 @@ export function useSketchSnapping({
     target?.tab === "nation" &&
     layers?.background &&
     borderAtSea(points, layers.background)
-      ? "Part of the border is at sea. Apply cuts it at the coast."
+      ? "Partly at sea"
       : checks &&
           target?.tab === "continent" &&
           newContinent &&
           layers?.political &&
           touchesClaimed(points, layers.political)
-        ? "The area touches claimed land. Claimed nations are kept as they are."
+        ? "Overlaps claimed land"
         : null;
 
   return { snap, trace, notice };

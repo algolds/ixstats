@@ -97,7 +97,7 @@ it("names every kind of misfit", () => {
 it("says when the list is cut short", () => {
   answer([place("a", "wetter")], 120);
   render(<ClimateCheck realm="eurth" onFlyTo={jest.fn()} />);
-  expect(screen.getByText("The largest 1 of 120 places.")).toBeTruthy();
+  expect(screen.getByText("Largest 1 of 120")).toBeTruthy();
 });
 
 it("waits for the map version, but asks all the same when it can't be had", () => {

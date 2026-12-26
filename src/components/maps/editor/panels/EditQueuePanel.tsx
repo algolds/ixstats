@@ -61,14 +61,14 @@ export function EditQueuePanel() {
             { value: "rejected", label: "Rejected" },
           ]}
         />
-        <span className="text-label-secondary text-body">
-          {data?.total ?? 0} {statusFilter} edits
-        </span>
+        {!!data?.total && (
+          <span className="text-label-secondary text-body tabular-nums">{data.total}</span>
+        )}
       </div>
 
       {!data?.edits.length ? (
         <div className="border-separator text-label-secondary rounded-row text-body border border-dashed p-8 text-center">
-          No {statusFilter} edit requests
+          No {statusFilter} edits
         </div>
       ) : (
         <div className="space-y-3">
@@ -82,18 +82,12 @@ export function EditQueuePanel() {
                 onClick={() => setExpandedId(expandedId === edit.id ? null : edit.id)}
                 className="flex h-auto w-full items-center justify-between px-4 py-3 text-left font-normal"
               >
-                <div className="flex items-center gap-3">
-                  <OutlineBadge
-                    label={edit.editType.replace("_", " ")}
-                    className={EDIT_TYPE_COLORS[edit.editType]}
-                  />
-                  <div>
-                    <div className="text-label text-body font-medium">
-                      {OPERATION_LABELS[edit.operation] ?? "Delete"} {edit.editType}
-                    </div>
-                    <div className="text-label-secondary text-footnote">
-                      {edit.countryName} &middot; {new Date(edit.createdAt).toLocaleDateString()}
-                    </div>
+                <div>
+                  <div className="text-label text-body font-medium">
+                    {OPERATION_LABELS[edit.operation] ?? "Delete"} {edit.editType.replace("_", " ")}
+                  </div>
+                  <div className="text-label-secondary text-footnote">
+                    {edit.countryName} &middot; {new Date(edit.createdAt).toLocaleDateString()}
                   </div>
                 </div>
                 <OutlineBadge label={edit.status} className={STATUS_COLORS[edit.status]} />
@@ -103,7 +97,7 @@ export function EditQueuePanel() {
                 <div className="border-separator border-t px-4 py-3">
                   <div className="mb-3">
                     <span className="text-caption text-label-secondary mb-1 block font-medium">
-                      Proposed changes
+                      Proposed
                     </span>
                     <JsonViewer
                       data={edit.proposedData as ViewerData}
@@ -115,7 +109,7 @@ export function EditQueuePanel() {
                   {edit.currentData && (
                     <div className="mb-3">
                       <span className="text-caption text-label-secondary mb-1 block font-medium">
-                        Current data
+                        Current
                       </span>
                       <JsonViewer
                         data={edit.currentData as ViewerData}
@@ -127,14 +121,14 @@ export function EditQueuePanel() {
 
                   {edit.reviewNote && (
                     <div className="border-separator text-label rounded-control text-footnote mb-3 border p-3">
-                      <strong>Review note:</strong> {edit.reviewNote}
+                      <strong>Note:</strong> {edit.reviewNote}
                     </div>
                   )}
 
                   {edit.status === "pending" && (
                     <div className="space-y-2">
                       <Textarea
-                        placeholder="Review note (optional)..."
+                        placeholder="Note (optional)"
                         value={reviewNote}
                         onChange={(e) => setReviewNote(e.target.value)}
                         rows={2}
@@ -151,7 +145,7 @@ export function EditQueuePanel() {
                           }
                           disabled={approveMutation.isPending}
                         >
-                          {approveMutation.isPending ? "Applying..." : "Approve & Apply"}
+                          {approveMutation.isPending ? "Approving…" : "Approve"}
                         </Button>
                         <Button
                           variant="destructive"
@@ -164,7 +158,7 @@ export function EditQueuePanel() {
                           }
                           disabled={rejectMutation.isPending}
                         >
-                          {rejectMutation.isPending ? "..." : "Reject"}
+                          {rejectMutation.isPending ? "Rejecting…" : "Reject"}
                         </Button>
                       </div>
                     </div>
@@ -186,10 +180,6 @@ function OutlineBadge({ label, className = "" }: { label: string; className?: st
     </Badge>
   );
 }
-
-const EDIT_TYPE_COLORS: Partial<Record<string, string>> = {
-  border_adjust: "border-destructive/30 text-destructive",
-};
 
 const STATUS_COLORS: Partial<Record<string, string>> = {
   pending: "border-yellow/30 text-yellow",

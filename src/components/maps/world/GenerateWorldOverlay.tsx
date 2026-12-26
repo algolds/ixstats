@@ -17,11 +17,11 @@ interface GenerateWorldOverlayProps {
   onExit: () => void;
 }
 
-const STEPS: readonly { id: WorldPanelStep; label: string; heading: string }[] = [
-  { id: "start", label: "Start", heading: "Start from a preset" },
-  { id: "tune", label: "Tune", heading: "Tune the world" },
-  { id: "preview", label: "Preview", heading: "Preview and check" },
-  { id: "apply", label: "Apply", heading: "Apply it" },
+const STEPS: readonly { id: WorldPanelStep; label: string }[] = [
+  { id: "start", label: "Start" },
+  { id: "tune", label: "Tune" },
+  { id: "preview", label: "Preview" },
+  { id: "apply", label: "Apply" },
 ];
 
 const chrome = "facet-chrome-subtle pointer-events-auto";
@@ -94,7 +94,7 @@ export function GenerateWorldOverlay({ map, onExit }: GenerateWorldOverlayProps)
         className={`${chrome} absolute top-18 bottom-3 left-3 flex w-96 flex-col`}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <h2 className="text-headline px-3 pt-3">{current.heading}</h2>
+          <h2 className="text-headline px-3 pt-3">{current.label}</h2>
           <WorldPanel map={map} step={current.id} />
         </div>
         <div className="flex items-center justify-between gap-2 p-3">

@@ -6,7 +6,6 @@ import { Button } from "~/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -36,7 +35,7 @@ interface DraftPreviewDialogProps {
 }
 
 const SCOPE_OPTIONS = [
-  { value: "off", label: "Off (admins only)" },
+  { value: "off", label: "Admins only" },
   { value: "users", label: "Chosen players" },
   { value: "realm", label: "Whole realm" },
 ] as const;
@@ -65,10 +64,10 @@ function DraftPreviewBody({
     onSuccess: (res) => {
       setScope(res.previewScope);
       setPreviewPath(res.previewPath);
-      notify.success("Preview sharing updated");
+      notify.success("Preview sharing saved");
       onUpdated?.();
     },
-    onError: (err) => notify.error("Could not update preview sharing", err.message),
+    onError: (err) => notify.error("Could not save preview sharing", err.message),
   });
 
   const save = (regenerateToken = false) => {
@@ -97,7 +96,7 @@ function DraftPreviewBody({
       await navigator.clipboard.writeText(fullUrl);
       notify.success("Preview link copied");
     } catch {
-      notify.error("Could not copy link");
+      notify.error("Could not copy the link");
     }
   };
 
@@ -105,13 +104,10 @@ function DraftPreviewBody({
     <>
       <DialogHeader>
         <DialogTitle>Share preview of “{draft.name}”</DialogTitle>
-        <DialogDescription>
-          Preview links open a read-only view of this draft. Players can compare it against the live map, but cannot edit.
-        </DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <span className="text-footnote text-label-secondary block">Who can open the preview</span>
+          <span className="text-footnote text-label-secondary block">Who can open it</span>
           <SegmentedControl
             aria-label="Preview audience"
             fullWidth
@@ -125,7 +121,7 @@ function DraftPreviewBody({
         {scope === "users" && (
           <div className="space-y-1.5">
             <label htmlFor="draft-preview-users" className="text-footnote text-label-secondary block">
-              Allowed player IDs (comma or space separated)
+              Player IDs, separated by commas
             </label>
             <Input
               id="draft-preview-users"
@@ -138,7 +134,7 @@ function DraftPreviewBody({
 
         {previewPath && scope !== "off" && (
           <div className="space-y-1.5">
-            <span className="text-footnote text-label-secondary block">Read-only preview link</span>
+            <span className="text-footnote text-label-secondary block">Read-only link</span>
             <div className="flex items-center gap-2">
               <Input readOnly value={fullUrl ?? previewPath} aria-label="Preview URL" />
               <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
@@ -163,7 +159,7 @@ function DraftPreviewBody({
           Close
         </Button>
         <Button onClick={() => save(false)} disabled={update.isPending}>
-          {update.isPending ? "Saving…" : "Save sharing"}
+          {update.isPending ? "Saving…" : "Save"}
         </Button>
       </DialogFooter>
     </>
@@ -181,7 +177,7 @@ export function DraftPreviewDialog({
   if (!draft) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-lg">
         <DraftPreviewBody
           key={`${draft.id}:${draft.previewScope}:${draft.previewToken ?? ""}`}
           realm={realm}

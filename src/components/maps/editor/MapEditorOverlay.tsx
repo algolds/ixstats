@@ -22,7 +22,7 @@ import { EditorShell, type PhonePanel } from "./shell/EditorShell";
 import { EditorTopBar } from "./shell/EditorTopBar";
 import { OutlineToggles } from "./shell/OutlineToggles";
 import { ToolRail } from "./shell/ToolRail";
-import { EditorDockSlot } from "./shell/EditorDockSlot";
+import { EditorDockSlot, type BrushState } from "./shell/EditorDockSlot";
 import { EditorMoreMenu } from "./shell/EditorMoreMenu";
 import { useToolRail } from "./shell/useToolRail";
 import { useMapUndo } from "./shell/useMapUndo";
@@ -70,10 +70,7 @@ export default function MapEditorOverlay({
   const importInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const display = useRealmMapDisplay();
-  const [brush, setBrush] = useState<{ radius: number; targetId: string | null }>({
-    radius: 20,
-    targetId: null,
-  });
+  const [brush, setBrush] = useState<BrushState>({ radius: 20, targetId: null });
   // A realm label being added or edited, kept with the nation selected then: picking another nation drops it
   const [labelFocus, setLabelFocus] = useState<{
     focus: InspectorFocus;
@@ -339,8 +336,7 @@ export default function MapEditorOverlay({
     if (!collab.activeLock || activeEditorMode === "border_edit") return true;
     return confirmEditorAction({
       title: `${collab.activeLock.displayName} is already reshaping this border`,
-      description:
-        "Editing the same nation at the same time may overwrite each other's border changes. Continue anyway?",
+      description: "You may overwrite each other's changes.",
       confirmLabel: "Edit anyway",
     });
   };
@@ -427,12 +423,9 @@ export default function MapEditorOverlay({
       enabled={rail.enabled}
       onPickTool={guardedPickTool}
       onEditShape={() => void handleEditShape()}
-      onExitShape={() => void leaveShape()}
       onFlyTo={flyTo}
       onReverted={refreshAfterRevert}
       buildingInspector={building.inspectorProps}
-      brush={brush}
-      onBrushChange={setBrush}
       worldOverview={{
         realmName,
         canEdit: !!display?.canEdit,
@@ -453,6 +446,9 @@ export default function MapEditorOverlay({
       isWorldMode={isWorldMode}
       editorMap={editorMap}
       activeSlot={rail.active}
+      brush={brush}
+      onBrushChange={setBrush}
+      onExitShape={() => void leaveShape()}
     />
   );
 

@@ -107,28 +107,28 @@ export function MapStylesTab({
 
   const saveStyle = api.geoEditor.saveMapStyle.useMutation({
     onSuccess: () => {
-      notify.success("Map style saved");
+      notify.success("Style saved");
       setEditing(null);
       setIsNew(false);
       invalidate();
     },
-    onError: (err) => notify.error("Could not save style", err.message),
+    onError: (err) => notify.error("Could not save the style", err.message),
   });
 
   const setDefault = api.geoEditor.setDefaultMapStyle.useMutation({
     onSuccess: () => {
-      notify.success("Default realm style updated", "The /maps view now opens with this style.");
+      notify.success("Default style changed");
       invalidate();
     },
-    onError: (err) => notify.error("Could not update default style", err.message),
+    onError: (err) => notify.error("Could not change the default style", err.message),
   });
 
   const deleteStyle = api.geoEditor.deleteMapStyle.useMutation({
     onSuccess: () => {
-      notify.success("Style removed");
+      notify.success("Style deleted");
       invalidate();
     },
-    onError: (err) => notify.error("Could not remove style", err.message),
+    onError: (err) => notify.error("Could not delete the style", err.message),
   });
 
   const startEdit = (style: RealmMapStyle) => {
@@ -153,7 +153,7 @@ export function MapStylesTab({
     if (!editing) return;
     const trimmedName = editing.name.trim();
     if (!trimmedName) {
-      notify.error("Name required", "Give this map style a name before saving.");
+      notify.error("Name the style first");
       return;
     }
     const taken = new Set(styles.map((s) => s.id));
@@ -170,7 +170,7 @@ export function MapStylesTab({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <p className="text-subheadline text-label font-medium">
-            {isNew ? "New map style" : `Edit ${editing.name}`}
+            {isNew ? "New style" : `Edit ${editing.name}`}
           </p>
           <Button
             variant="ghost"
@@ -190,11 +190,10 @@ export function MapStylesTab({
             <Input
               value={editing.name}
               onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-              placeholder="e.g. Imperial Atlas"
             />
           </label>
           <label className="space-y-1">
-            <span className="text-caption-1 text-label-secondary block">Preset family</span>
+            <span className="text-caption-1 text-label-secondary block">Preset</span>
             <ValueSelect
               value={editing.preset}
               onValueChange={(v) => setEditing({ ...editing, preset: v as MapStylePreset })}
@@ -213,17 +212,17 @@ export function MapStylesTab({
             />
           </label>
           <div className="flex items-center justify-between pt-5">
-            <span className="text-footnote text-label">Show graticule grid</span>
+            <span className="text-footnote text-label">Grid lines</span>
             <Switch
               checked={editing.showGrid}
               onCheckedChange={(checked) => setEditing({ ...editing, showGrid: checked })}
-              aria-label="Show graticule grid"
+              aria-label="Grid lines"
             />
           </div>
         </div>
 
         <div className="space-y-2">
-          <span className="text-caption-1 text-label-secondary block">Palette colours</span>
+          <span className="text-caption-1 text-label-secondary block">Colours</span>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {(
               [
@@ -293,7 +292,7 @@ export function MapStylesTab({
             disabled={saveStyle.isPending}
             onClick={() => handleSave(true)}
           >
-            Save &amp; set as default
+            Save as default
           </Button>
         </div>
       </div>
@@ -302,18 +301,14 @@ export function MapStylesTab({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-caption-1 text-label-secondary">
-          Admins pick one style as the realm&apos;s default view on /maps. Viewers can still switch
-          layers freely.
-        </p>
-        {canEdit && (
+      {canEdit && (
+        <div className="flex justify-end">
           <Button size="xs" variant="secondary" onClick={startCreate}>
             <Plus className="size-3.5" aria-hidden />
             New style
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       <FacetList>
         {styles.map((style) => {
@@ -354,7 +349,7 @@ export function MapStylesTab({
                         onClick={() => setDefault.mutate({ realm, styleId: style.id })}
                       >
                         <Check className="size-3.5" aria-hidden />
-                        Default
+                        Set as default
                       </Button>
                     )}
                     <Button

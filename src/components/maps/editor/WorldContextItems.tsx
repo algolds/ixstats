@@ -25,7 +25,7 @@ import {
   DropdownMenuItem,
 } from "~/components/ui/dropdown-menu";
 import type { ContinentPatchMode } from "~/lib/worldgen/continent-patch";
-import type { SketchRequest } from "./building/building-types";
+import { COASTLINE_LABELS, type SketchRequest } from "./building/building-types";
 
 /** What a right-click can ask the nation inspector to open on the nation it lands on. */
 export type NationAction = "edit-shape" | "link" | "generate" | "recolour" | "delete";
@@ -40,7 +40,7 @@ export interface WorldContextActions {
   onNationAction: (country: SelectedCountry, action: NationAction) => void;
   /** Starts an on-map sketch with its first point at the click */
   onSketch: (req: SketchRequest, first: [number, number]) => void;
-  /** A ready-made area around the click, opened in the Continent creator with a preview */
+  /** A ready-made area around the click, opened in the New continent tool with a preview */
   onQuickArea: (center: [number, number], mode: ContinentPatchMode) => void;
   /** Previews the rivers and lakes the relief drains into around the click */
   onGenerateHydrology: (center: [number, number]) => void;
@@ -111,10 +111,10 @@ export function WorldContextItems({
             <>
               {!country && (
                 <DropdownMenuItem
-                  onSelect={sketch({ tab: "nation", kind: "polygon", label: "New nation border" })}
+                  onSelect={sketch({ tab: "nation", kind: "polygon", label: "New nation" })}
                 >
                   <DesignNib aria-hidden />
-                  New nation border here
+                  New nation
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
@@ -126,7 +126,7 @@ export function WorldContextItems({
                 })}
               >
                 <SeaWaves aria-hidden />
-                Draw river from here
+                Draw river
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={sketch({
@@ -137,11 +137,11 @@ export function WorldContextItems({
                 })}
               >
                 <Droplet aria-hidden />
-                Add lake here
+                Draw lake
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => a.onGenerateHydrology(at)}>
                 <SeaWaves aria-hidden />
-                Generate rivers here
+                Generate rivers
               </DropdownMenuItem>
             </>
           )}
@@ -149,18 +149,18 @@ export function WorldContextItems({
             <>
               <DropdownMenuItem onSelect={() => a.onQuickArea(at, "terrain-only")}>
                 <Triangle aria-hidden />
-                Regenerate terrain around here
+                Regenerate terrain
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={sketch({
                   tab: "coastline",
                   kind: "polygon",
-                  label: "Cut coastline",
+                  label: COASTLINE_LABELS.cut,
                   operation: "cut",
                 })}
               >
                 <Minus aria-hidden />
-                Cut coastline here
+                Cut land
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={a.onRecomputeDrainage}>
                 <Refresh aria-hidden />
@@ -173,43 +173,43 @@ export function WorldContextItems({
 
       {!here.onLand && a.canCoastline && (
         <DropdownMenuGroup>
-          <DropdownMenuGroupLabel>Build in the sea</DropdownMenuGroupLabel>
+          <DropdownMenuGroupLabel>Build here</DropdownMenuGroupLabel>
           <DropdownMenuItem onSelect={() => a.onQuickArea(at, "new-continent")}>
             <Globe aria-hidden />
-            New continent here
+            New continent
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={sketch({
               tab: "continent",
               kind: "polygon",
-              label: "New continent area",
+              label: "New continent",
               mode: "new-continent",
             })}
           >
             <DesignNib aria-hidden />
-            Draw a continent from here…
+            Draw continent
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={sketch({
               tab: "coastline",
               kind: "polygon",
-              label: "New island",
+              label: COASTLINE_LABELS["add-island"],
               operation: "add-island",
             })}
           >
             <SeaAndSun aria-hidden />
-            Add island here
+            Add island
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={sketch({
               tab: "coastline",
               kind: "polygon",
-              label: "Grow coastline",
+              label: COASTLINE_LABELS.grow,
               operation: "grow",
             })}
           >
             <Plus aria-hidden />
-            Grow coastline from here
+            Grow land
           </DropdownMenuItem>
         </DropdownMenuGroup>
       )}

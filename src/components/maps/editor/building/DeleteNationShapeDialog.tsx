@@ -25,9 +25,8 @@ interface DeleteNationShapeDialogProps {
 }
 
 /**
- * Confirmation dialog for deleting a nation's shape:
- * lists every city and place that becomes unlinked, reassures that the nation record stays
- * (under Needs attention), and performs the delete as one revertable History entry.
+ * Confirmation dialog for deleting a nation's shape: counts the regions that go with it, lists every city and place
+ * that becomes unlinked, and deletes as one revertable History entry.
  */
 export function DeleteNationShapeDialog({
   open,
@@ -48,20 +47,15 @@ export function DeleteNationShapeDialog({
   } = api.geoEditor.inspectDeleteNationShape.useQuery({ realm, featureId }, { enabled: open });
 
   const del = api.geoEditor.deleteNationShape.useMutation({
-    onSuccess: (res) => {
+    onSuccess: () => {
       invalidateMapViews(utils, { list: true });
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
-      notify.success(
-        `Deleted shape for “${displayName}”`,
-        res.countryPreserved
-          ? "The nation record stays under Needs attention. Undo (Ctrl+Z) restores everything."
-          : "Undo (Ctrl+Z) restores the shape."
-      );
+      notify.success(`Deleted the shape of “${displayName}”`);
       onOpenChange(false);
       onDeleted();
     },
-    onError: (err) => notify.error("Could not delete nation shape", err.message),
+    onError: (err) => notify.error("Could not delete the shape", err.message),
   });
 
   const unlinkedPlaces = preview
@@ -79,18 +73,18 @@ export function DeleteNationShapeDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <WarningTriangle className="text-destructive size-5 shrink-0" aria-hidden />
-            Delete shape for “{displayName}”?
+            Delete the shape of “{displayName}”?
           </DialogTitle>
           <DialogDescription>
-            The nation&apos;s shape and regions are removed. The nation record itself stays intact (shapeless, listed under Needs attention), and this entire action is one revertable History entry.
+            The nation itself stays. Undo (Ctrl+Z) restores the shape.
           </DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
-          <p className="text-footnote text-label-secondary py-2">Checking regions and places inside…</p>
+          <p className="text-footnote text-label-secondary py-2">Loading…</p>
         ) : isError ? (
           <p role="alert" className="text-footnote text-destructive py-2">
-            Could not inspect affected regions and places: {error?.message ?? "Unknown error"}
+            Could not check the regions and places: {error?.message ?? "Unknown error"}
           </p>
         ) : preview ? (
           <div className="space-y-3 py-1">
@@ -104,16 +98,14 @@ export function DeleteNationShapeDialog({
             </div>
 
             {unlinkedPlaces.length > 0 && (
-              <div className="border-separator bg-fill-4/40 max-h-40 space-y-1 overflow-y-auto rounded-md border p-2.5">
-                <p className="text-caption-1 text-label-secondary font-medium">
-                  Cities and places that will become unlinked:
-                </p>
-                <ul className="text-footnote text-label space-y-0.5">
-                  {unlinkedPlaces.map((label, i) => (
-                    <li key={`${i}:${label}`}>• {label}</li>
-                  ))}
-                </ul>
-              </div>
+              <ul
+                aria-label="Unlinked places"
+                className="border-separator bg-fill-4/40 text-footnote text-label max-h-40 space-y-0.5 overflow-y-auto rounded-md border p-2.5"
+              >
+                {unlinkedPlaces.map((label, i) => (
+                  <li key={`${i}:${label}`}>{label}</li>
+                ))}
+              </ul>
             )}
           </div>
         ) : null}

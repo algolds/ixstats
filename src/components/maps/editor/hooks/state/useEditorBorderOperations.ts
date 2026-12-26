@@ -70,7 +70,7 @@ export function useEditorBorderOperations({
         async () => {
           const result = await borderActions.submitEdit(applyDirectly, saveReason);
           if (!result.applied) {
-            notifyFromStore(notifySuccess("Sent to your realm's map editors for approval"));
+            notifyFromStore(notifySuccess("Sent for approval"));
             borderActions.reset();
           }
         },
@@ -79,8 +79,8 @@ export function useEditorBorderOperations({
           console.error("Save failed:", err);
           notifyFromStore(
             notifyFailure(
-              "Border save failed",
-              err instanceof Error ? err.message : "Unknown error"
+              "Could not save the border",
+              err instanceof Error ? err.message : undefined
             )
           );
         }
@@ -113,7 +113,7 @@ export function useEditorBorderOperations({
         (err) => {
           console.error("Split failed:", err);
           notifyFromStore(
-            notifyFailure("Split failed", err instanceof Error ? err.message : "Could not split border")
+            notifyFailure("Could not split the nation", err instanceof Error ? err.message : undefined)
           );
         }
       ),
@@ -128,7 +128,7 @@ export function useEditorBorderOperations({
         (err) => {
           console.error("Merge failed:", err);
           notifyFromStore(
-            notifyFailure("Merge failed", err instanceof Error ? err.message : "Could not merge borders")
+            notifyFailure("Could not merge the nations", err instanceof Error ? err.message : undefined)
           );
         }
       ),

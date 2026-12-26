@@ -218,7 +218,7 @@ export const geoEditorSyncRouter = createTRPCRouter({
       return {
         realmId,
         realmSlug: realm?.slug ?? realmId,
-        realmName: realm?.name ?? "World Map",
+        realmName: realm?.name ?? "World map",
         factsSource: mismatchReport.factsSource,
         mismatches: mismatchReport.factsSource === "player" ? mismatchReport.mismatches : [],
         allMismatches: mismatchReport.mismatches,

@@ -27,28 +27,17 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
 
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-label text-body font-medium">Topology validation</h3>
-        <p className="text-label-secondary text-footnote mt-1">
-          Checking for gaps, overlaps, and geometry issues.
-        </p>
-      </div>
+      <h3 className="text-label text-body font-medium">Check the shapes</h3>
 
       {importer.importScope === "cities" ? (
-        <div className="border-separator rounded-control text-footnote text-green flex flex-col gap-2 border px-3 py-4">
-          <div className="flex items-center gap-2 font-medium">
-            <CheckCircle className="h-4 w-4" />
-            Ready for city import
-          </div>
-          <p className="text-label-secondary text-footnote mt-1 leading-relaxed">
-            Province topology checks are skipped for cities-only import.{" "}
-            {importer.rawCityPoints.length} cities detected in SVG layers.
-          </p>
+        <div className="border-separator rounded-control text-footnote text-green flex items-center gap-2 border px-3 py-2 font-medium">
+          <CheckCircle className="h-4 w-4" />
+          Cities found: {importer.rawCityPoints.length}
         </div>
       ) : !report ? (
         <div className="bg-fill-3 text-label-secondary rounded-control text-footnote flex items-center gap-2 px-3 py-3">
           <div className="border-tint h-3 w-3 animate-spin rounded-full border-2 border-t-transparent" />
-          Running validation...
+          Checking…
         </div>
       ) : (
         <>
@@ -64,7 +53,7 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
             ) : (
               <AlertTriangle className="h-4 w-4" />
             )}
-            {report.valid ? "Topology is valid" : "Issues detected"}
+            {report.valid ? "No problems found" : "Problems found"}
           </div>
 
           <div className="border-separator rounded-control border p-3">
@@ -85,8 +74,8 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
               />
             </div>
             <div className="text-label-secondary text-footnote mt-1 flex justify-between">
-              <span>Provinces: {report.totalProvincesArea.toLocaleString()} km²</span>
-              <span>Country: {report.countryArea.toLocaleString()} km²</span>
+              <span>Regions: {report.totalProvincesArea.toLocaleString()} km²</span>
+              <span>Nation: {report.countryArea.toLocaleString()} km²</span>
             </div>
           </div>
 
@@ -95,12 +84,12 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
               <div className="flex items-center justify-between">
                 <span className="text-caption text-yellow flex items-center gap-2">
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  {report.gaps.length} Gap{report.gaps.length !== 1 ? "s" : ""}
+                  {report.gaps.length} gap{report.gaps.length !== 1 ? "s" : ""}
                 </span>
                 {report.gaps.some((g) => g.autoFixable) && (
                   <Button variant="ghost" size="xs" onClick={importer.autoFixGaps}>
                     <Wrench className="h-3 w-3" />
-                    Auto-fix small gaps
+                    Fix small gaps
                   </Button>
                 )}
               </div>
@@ -113,7 +102,7 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
                       near {gap.adjacentProvinces.join(", ")}
                     </span>
                   )}
-                  {gap.autoFixable && <span className="text-green ml-1">(auto-fixable)</span>}
+                  {gap.autoFixable && <span className="text-green ml-1">(fixable)</span>}
                 </div>
               ))}
               {report.gaps.length > 5 && (
@@ -129,11 +118,11 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
               <div className="flex items-center justify-between">
                 <span className="text-caption text-red flex items-center gap-2">
                   <XCircle className="h-3.5 w-3.5" />
-                  {report.overlaps.length} Overlap{report.overlaps.length !== 1 ? "s" : ""}
+                  {report.overlaps.length} overlap{report.overlaps.length !== 1 ? "s" : ""}
                 </span>
                 <Button variant="ghost" size="xs" onClick={importer.autoFixOverlaps}>
                   <Wrench className="h-3 w-3" />
-                  Resolve overlaps
+                  Fix overlaps
                 </Button>
               </div>
               {report.overlaps.slice(0, 5).map((overlap, i) => (
@@ -152,7 +141,7 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
             <div className="space-y-2">
               <span className="text-caption text-yellow flex items-center gap-2">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                {report.featureIssues.length} Feature Issue
+                {report.featureIssues.length} shape problem
                 {report.featureIssues.length !== 1 ? "s" : ""}
               </span>
               {report.featureIssues.slice(0, 5).map((issue, i) => (
@@ -165,7 +154,7 @@ export const ValidationStep = memo(function ValidationStep({ importer }: Validat
           )}
 
           <Button variant="outline" size="sm" className="w-full" onClick={importer.runValidation}>
-            Re-validate
+            Check again
           </Button>
         </>
       )}

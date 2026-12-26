@@ -73,13 +73,7 @@ export const UploadStep = memo(function UploadStep({ importer }: UploadStepProps
 
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-label text-body font-medium">Upload province map</h3>
-        <p className="text-label-secondary text-footnote mt-1">
-          Upload an SVG or PNG file containing your province/subdivision boundaries. SVG files from
-          Inkscape work best. Provinces are detected from path groups.
-        </p>
-      </div>
+      <h3 className="text-label text-body font-medium">Upload a map</h3>
 
       <div className="space-y-2">
         <span className="text-caption text-label-secondary block font-medium">Import scope</span>
@@ -90,8 +84,8 @@ export const UploadStep = memo(function UploadStep({ importer }: UploadStepProps
           value={importer.importScope}
           onValueChange={(v) => importer.setImportScope(v as typeof importer.importScope)}
           options={[
-            { value: "both", label: "Provinces & cities" },
-            { value: "provinces", label: "Provinces only" },
+            { value: "both", label: "Regions and cities" },
+            { value: "provinces", label: "Regions only" },
             { value: "cities", label: "Cities only" },
           ]}
         />
@@ -119,16 +113,13 @@ export const UploadStep = memo(function UploadStep({ importer }: UploadStepProps
         {importer.isProcessing ? (
           <>
             <Loader2 className="text-tint mb-3 h-8 w-8 animate-spin" />
-            <p className="text-label text-body font-medium">Processing...</p>
-            <p className="text-label-secondary text-footnote mt-1">
-              Parsing provinces from uploaded file
-            </p>
+            <p className="text-label text-body font-medium">Reading the file…</p>
           </>
         ) : (
           <>
             <Upload className="text-label-secondary mb-3 h-8 w-8" />
             <p className="text-label text-body font-medium">
-              {isDragActive ? "Drop file here" : "Drag & drop or click to upload"}
+              {isDragActive ? "Drop file here" : "Drop or choose a file"}
             </p>
             <div className="text-label-secondary text-footnote mt-2 flex items-center gap-3">
               <span className="flex items-center gap-1">
@@ -137,24 +128,10 @@ export const UploadStep = memo(function UploadStep({ importer }: UploadStepProps
               <span className="flex items-center gap-1">
                 <FileImage className="h-3 w-3" /> PNG
               </span>
-              <span>Max 20MB</span>
+              <span>Max 20 MB</span>
             </div>
           </>
         )}
-      </div>
-
-      {importer.existingSubdivisions.length > 0 && (
-        <div className="border-separator rounded-control text-footnote text-yellow border px-3 py-2">
-          This country has {importer.existingSubdivisions.length} existing subdivision
-          {importer.existingSubdivisions.length !== 1 ? "s" : ""}. You can choose to replace them in
-          the final step.
-        </div>
-      )}
-
-      <div className="text-label-secondary text-footnote">
-        <strong>Tips:</strong> For best results, use an Inkscape SVG where each province is a
-        separate path or group. Name your groups/paths with province names. For PNG files, use
-        distinct fill colors for each province.
       </div>
     </div>
   );

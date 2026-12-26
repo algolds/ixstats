@@ -9,7 +9,6 @@
 
 import { FacetMaterial } from "~/components/ui/facet";
 import React, { useMemo } from "react";
-import { countGeometryVertices } from "~/components/maps/editor/utils/editor-overlay-helpers";
 import { useTransientMapStore } from "~/components/maps/editor/utils/transientStore";
 import type { EditorFeature } from "~/components/maps/editor/types/editor-state";
 
@@ -33,10 +32,6 @@ export const RegionHoverTooltip = React.memo(function RegionHoverTooltip({
   }, [features]);
 
   const feature = hoveredId ? regionsById.get(hoveredId) : undefined;
-  const vertexCount = useMemo(
-    () => (feature?.geometry ? countGeometryVertices(feature.geometry) : null),
-    [feature]
-  );
 
   if (!feature || !screen || (editorMode !== "view" && editorMode !== "paint")) {
     return null;
@@ -75,12 +70,6 @@ export const RegionHoverTooltip = React.memo(function RegionHoverTooltip({
               <span className="text-label font-medium tabular-nums">
                 {Number(feature.properties.population).toLocaleString()}
               </span>
-            </div>
-          )}
-          {vertexCount !== null && (
-            <div className="flex justify-between gap-3">
-              <span>Vertices</span>
-              <span className="text-label font-medium tabular-nums">{vertexCount}</span>
             </div>
           )}
         </div>

@@ -72,7 +72,7 @@ export const GeometryActionsBar = React.memo(function GeometryActionsBar({
         {onCenter && (
           <ActionButton
             icon={<Eye className="text-tint h-3.5 w-3.5" />}
-            label="Center on map"
+            label="Centre on map"
             onClick={onCenter}
             disabled={disabled}
           />
@@ -99,14 +99,14 @@ export const GeometryActionsBar = React.memo(function GeometryActionsBar({
         {isCity && onSnapCoastline && (
           <ActionButton
             icon={<Waves className="text-cyan h-3.5 w-3.5" />}
-            label="Snap coast"
+            label="Snap to coast"
             onClick={onSnapCoastline}
             disabled={disabled}
           />
         )}
 
         {isCity && onSnapBorder && (
-          <ActionButton icon={null} label="Snap to region border" onClick={onSnapBorder} disabled={disabled} />
+          <ActionButton icon={null} label="Snap to border" onClick={onSnapBorder} disabled={disabled} />
         )}
 
         {isCity && onSplitCity && (

@@ -30,9 +30,9 @@ export function LassoOptions({ tool, onTool }: { tool: "freehand" | "rect"; onTo
   );
 }
 
-/** Ruler: the measured distance and Clear; nothing until two points are down. */
+/** Ruler: the measured distance and Clear; nothing until a point is down. */
 export function RulerReadout({ points, onClear }: { points: readonly [number, number][]; onClear: () => void }) {
-  if (points.length < 2) return <span className="text-footnote text-label-secondary">Click the map to measure</span>;
+  if (points.length === 0) return null;
   const km = points.reduce((sum, p, i) => (i > 0 ? sum + haversineDistance(points[i - 1]!, p) : sum), 0);
   return (
     <>
@@ -55,8 +55,8 @@ interface SplitRegionProps {
 export function SplitRegionOptions({ points, onUndoPoint, onCancel, onSplit }: SplitRegionProps) {
   return (
     <>
-      <span className="text-footnote text-label-secondary">
-        {points < 2 ? "Click across the region to draw the cut" : `${points} points`}
+      <span className="text-footnote text-label-secondary tabular-nums">
+        {points} {points === 1 ? "point" : "points"}
       </span>
       <Button variant="ghost" size="sm" onClick={onUndoPoint} disabled={points === 0}>
         Undo point

@@ -83,9 +83,7 @@ export const WikiScannerPanel = memo(function WikiScannerPanel({
             />
           </div>
           <p className="text-label-secondary">
-            {scanning
-              ? `Searching the wiki… ${scanProgress}%`
-              : "Checking linked pages for conflicts…"}
+            {scanning ? `Searching the wiki… ${scanProgress}%` : "Checking for conflicts…"}
           </p>
           {scanning && (
             <div className="space-y-1">
@@ -96,20 +94,13 @@ export const WikiScannerPanel = memo(function WikiScannerPanel({
         </div>
       )}
 
-      {!scanning && !hasScanned && (
-        <p className="text-label-secondary rounded-control-sm border border-dashed px-3 py-4 text-center">
-          Scan to find wiki pages for features that are not linked yet. Searches run three at a
-          time, so large maps take a moment.
-        </p>
-      )}
-
       {hasScanned && (
         <section className="space-y-2">
           <span className="text-caption text-label-secondary block font-medium tabular-nums">
             Suggested links ({withSuggestions.length})
           </span>
           {withSuggestions.length === 0 ? (
-            <p className="text-label-secondary italic">No new matches found.</p>
+            <p className="text-label-secondary italic">No new matches</p>
           ) : (
             <ul className="space-y-1">
               {withSuggestions.map((r) => {
@@ -142,9 +133,9 @@ export const WikiScannerPanel = memo(function WikiScannerPanel({
                       onClick={() => {
                         acceptSuggestion(r.featureId, best.title);
                         setLinked((prev) => new Set(prev).add(r.featureId));
-                        notify.success("Wiki page linked", `${r.featureName} → ${best.title}`);
+                        notify.success(`Linked ${r.featureName} to ${best.title}`);
                       }}
-                      title={`Link "${r.featureName}" to ${best.title}`}
+                      aria-label={`Link ${r.featureName} to ${best.title}`}
                     >
                       <LinkIcon className="h-3 w-3" />
                       Link
@@ -165,12 +156,10 @@ export const WikiScannerPanel = memo(function WikiScannerPanel({
       {hasScanned && !scanningConflicts && (
         <section className="space-y-2">
           <span className="text-caption text-label-secondary block font-medium tabular-nums">
-            Map vs wiki conflicts ({conflicts.length})
+            Conflicts with the wiki ({conflicts.length})
           </span>
           {conflicts.length === 0 ? (
-            <p className="text-label-secondary italic">
-              Linked features agree with their infoboxes.
-            </p>
+            <p className="text-label-secondary italic">No conflicts</p>
           ) : (
             <ul className="space-y-1">
               {conflicts.map((c) => (

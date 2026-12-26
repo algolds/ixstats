@@ -193,7 +193,7 @@ describe("Article", () => {
     mockAnswers.intro = { paragraphs: [], wikiUrl: "/wiki/Urcea" };
     open("article");
 
-    expect(screen.queryByText(/No wiki article/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No article/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Read the article" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Old Town.jpg" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /History/ })).toBeInTheDocument();
@@ -213,7 +213,7 @@ describe("Article", () => {
     Object.assign(mockAnswers, { intro: null, sections: null, images: null });
     open("article");
 
-    expect(screen.getByText("No wiki article for this nation yet.")).toBeInTheDocument();
+    expect(screen.getByText("No article yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Read the article" })).not.toBeInTheDocument();
   });
 
@@ -222,7 +222,7 @@ describe("Article", () => {
     open("article");
 
     expect(screen.getByText(unreachableText("iiwiki"))).toBeInTheDocument();
-    expect(screen.queryByText(/No wiki article/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No article/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     for (const name of ["intro", "sections", "images"]) {
       expect(mockRefetch).toHaveBeenCalledWith(name);

@@ -15,6 +15,8 @@ import { slotEnabled, variantsFor, type SlotContext } from "~/lib/maps/editor/to
 import { createFakeMapLibre } from "~/tests/helpers/fake-maplibre";
 import { buildEditorOverlayState } from "~/tests/helpers/editor-overlay-state";
 
+const mockUpdateRoute = jest.fn(async (_input: object) => ({}));
+
 jest.mock("~/trpc/react", () => ({
   api: {
     geoEditor: {
@@ -44,7 +46,9 @@ jest.mock("~/trpc/react", () => ({
       iiwikiAvailability: { useQuery: () => ({ data: { available: false } }) },
     },
     transport: {
-      updateRoute: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
+      updateRoute: {
+        useMutation: () => ({ mutateAsync: mockUpdateRoute, mutate: jest.fn(), isPending: false }),
+      },
     },
     geoFeatures: {
       updateCity: { useMutation: () => ({ mutate: jest.fn(), isPending: false }) },
@@ -210,6 +214,59 @@ describe("World Editor UI & rendering audit regressions", () => {
       expect.objectContaining({ title: "Siege of Valen" })
     );
     expect(submitEditPOI).not.toHaveBeenCalled();
+  });
+
+  function renderSelected(editor: object) {
+    render(
+      <InspectorPanel
+        state={buildEditorOverlayState({ activeCountryId: "c1", editor })}
+        labelFocus={null}
+        labelsRealm={null}
+        onLabelFocus={jest.fn()}
+        map={null}
+        mapCentre={() => null}
+        enabled={() => true}
+        onPickTool={jest.fn()}
+        onEditShape={jest.fn()}
+        onFlyTo={jest.fn()}
+      />
+    );
+  }
+
+  it.each([
+    ["42", 42],
+    ["", null],
+  ])("saves a lake's depth of %p", (typed, saved) => {
+    const submitEditLake = jest.fn();
+    renderSelected({
+      mode: "edit-lake",
+      selectedFeature: { id: "l1", type: "lake", name: "Mere", properties: { maxDepthM: 10 } },
+      submitEditLake,
+    });
+    const depth = screen.getByLabelText("Max depth (m)");
+    fireEvent.change(depth, { target: { value: typed } });
+    fireEvent.blur(depth);
+    expect(submitEditLake).toHaveBeenCalledWith({ name: undefined, maxDepthM: saved });
+  });
+
+  it("saves a route's speed once, when the field is left", () => {
+    renderSelected({
+      mode: "view",
+      selectedFeature: {
+        id: "r1",
+        type: "route",
+        name: "Coast road",
+        properties: { routeType: "road", speedKmh: 60, lengthKm: 100 },
+      },
+      setSelectedFeature: jest.fn(),
+    });
+    const speed = screen.getByLabelText("Speed (km/h)");
+    fireEvent.change(speed, { target: { value: "8" } });
+    fireEvent.change(speed, { target: { value: "85" } });
+    expect(mockUpdateRoute).not.toHaveBeenCalled();
+    fireEvent.blur(speed);
+    expect(mockUpdateRoute).toHaveBeenCalledTimes(1);
+    expect(mockUpdateRoute).toHaveBeenCalledWith(expect.objectContaining({ id: "r1", speedKmh: 85 }));
   });
 
   it("scopes the World Mode tool rail when no nation is active", () => {

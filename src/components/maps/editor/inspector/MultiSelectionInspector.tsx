@@ -8,9 +8,9 @@ import type { MapEditorInstance } from "../types/editor-state";
 import { InspectorHeader } from "./InspectorHeader";
 
 const COMBINE = [
-  { op: "union", label: "Merge", title: "Merge the selected regions into one" },
-  { op: "subtract", label: "Subtract", title: "Take the later regions out of the first" },
-  { op: "intersect", label: "Keep overlap", title: "Keep only the ground they share" },
+  { op: "union", label: "Merge" },
+  { op: "subtract", label: "Subtract" },
+  { op: "intersect", label: "Keep overlap" },
 ] as const;
 
 interface MultiSelectionInspectorProps {
@@ -28,18 +28,17 @@ export function MultiSelectionInspector({ editor, onDeleteAll, onClear }: MultiS
   const cityCount = selected.filter((f) => f.type === "city").length;
   return (
     <div>
-      <InspectorHeader title={`${selected.length} selected`} kind="Selection" onClose={onClear} />
+      <InspectorHeader title={`${selected.length} selected`} onClose={onClear} />
       <div className="space-y-3 p-3">
         {regionCount > 1 && (
           <section className="space-y-2">
             <h3 className="text-subhead text-label">Combine regions</h3>
             <div className="flex flex-wrap gap-2">
-              {COMBINE.map(({ op, label, title }) => (
+              {COMBINE.map(({ op, label }) => (
                 <Button
                   key={op}
                   variant={op === "union" ? "default" : "outline"}
                   size="sm"
-                  title={title}
                   disabled={editor.isMutating}
                   onClick={() => void editor.pathfinderOperation(op)}
                 >
@@ -79,7 +78,7 @@ export function MultiSelectionInspector({ editor, onDeleteAll, onClear }: MultiS
           </section>
         )}
         <FacetList variant="plain">
-          <FacetListSection variant="plain" header="Selection">
+          <FacetListSection variant="plain" aria-label="Selection">
             {selected.map((f) => (
               <FacetRow
                 key={f.id}

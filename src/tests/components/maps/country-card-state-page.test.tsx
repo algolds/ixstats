@@ -218,13 +218,13 @@ describe("State page", () => {
   it("shows six of a long list, then all of it", () => {
     const provinces = Array.from({ length: 14 }, (_, i) => triangle(`Province ${10 + i}`));
     open(features([], provinces));
-    expect(rows("Provinces")).toHaveLength(6);
+    expect(rows("Regions")).toHaveLength(6);
 
     fireEvent.click(screen.getByRole("button", { name: "Show all 14" }));
-    expect(rows("Provinces")).toHaveLength(14);
+    expect(rows("Regions")).toHaveLength(14);
 
     fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
-    expect(rows("Provinces")).toHaveLength(6);
+    expect(rows("Regions")).toHaveLength(6);
   });
 
   it("offers no Show all for six", () => {
@@ -240,23 +240,23 @@ describe("State page", () => {
   it("says when a nation has nothing on the map", () => {
     open(features([], []));
 
-    expect(screen.getByText("No provinces on the map yet.")).toBeInTheDocument();
-    expect(screen.getByText("No cities on the map yet.")).toBeInTheDocument();
+    expect(screen.getByText("No regions yet.")).toBeInTheDocument();
+    expect(screen.getByText("No cities yet.")).toBeInTheDocument();
   });
 
   it("doesn't call a nation empty while the map's features load", () => {
     open(features([], []), { ...LOADED, loading: true });
 
     expect(
-      screen.getByRole("status", { name: "Loading the provinces and cities" })
+      screen.getByRole("status", { name: "Loading the regions and cities" })
     ).toBeInTheDocument();
-    expect(screen.queryByText("No provinces on the map yet.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No regions yet.")).not.toBeInTheDocument();
   });
 
   it("offers another try when they fail to load, and keeps the facts", () => {
     open(features([], []), { ...LOADED, error: true });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the provinces and cities.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the regions and cities.");
     expect(fact("Leader")).toHaveTextContent("Caelian Agricola");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);

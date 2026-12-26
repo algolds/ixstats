@@ -11,7 +11,6 @@ import { SegmentedControl } from "~/components/ui/segmented-control";
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "~/components/ui/sheet";
@@ -19,10 +18,13 @@ import { ValueSelect } from "~/components/ui/value-select";
 import { useNotify } from "~/hooks/useNotify";
 import { api } from "~/trpc/react";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
+import { PermissionTip } from "../inspector/PermissionTip";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import type { EditorPresenceEntry } from "~/lib/maps/map-update-bus";
 import type { BBox4 } from "~/server/modules/maps/map-merge";
 import type { DraftPreviewScope } from "~/server/modules/maps/map-drafts";
+
+const NEEDS_RESTORE = "Needs restore permission";
 
 export type DraftsSheetTab = "drafts" | "checkpoints" | "compare";
 
@@ -96,10 +98,10 @@ function DraftsTab({
     onSuccess: (created) => {
       setName("");
       void utils.geoEditor.listDrafts.invalidate();
-      notify.success(`Created draft “${created.name}”`, "Opening your private copy.");
+      notify.success(`Created draft “${created.name}”`);
       onOpenDraft(created.draftSlug);
     },
-    onError: (err) => notify.error("Could not create draft", err.message),
+    onError: (err) => notify.error("Could not create the draft", err.message),
   });
 
   const discardingSlugRef = useRef<string | null>(null);
@@ -117,7 +119,7 @@ function DraftsTab({
     },
     onError: (err) => {
       discardingSlugRef.current = null;
-      notify.error("Could not discard draft", err.message);
+      notify.error("Could not discard the draft", err.message);
     },
   });
 
@@ -125,16 +127,13 @@ function DraftsTab({
     const trimmed = name.trim();
     if (!trimmed || create.isPending) return;
     if (activeReshapers.length > 0) {
-      const names = activeReshapers
-        .map((r) => `${r.displayName} (${r.nationName ?? "this map"})`)
-        .join(", ");
       const proceed = await confirmEditorAction({
         title:
           activeReshapers.length === 1
             ? `${activeReshapers[0]!.displayName} is reshaping ${activeReshapers[0]!.nationName ?? "this map"}`
             : `${activeReshapers.length} editors are reshaping borders`,
-        description: `Active border edits by ${names}. Starting a draft while someone is actively reshaping borders can create merge conflicts when you publish. Start the draft anyway?`,
-        confirmLabel: "Start draft anyway",
+        description: "Their edits may conflict with this draft when you publish it.",
+        confirmLabel: "Start draft",
       });
       if (!proceed) return;
     }
@@ -149,8 +148,8 @@ function DraftsTab({
           className="border-separator bg-surface-secondary text-caption-1 text-warning rounded-md border px-3 py-2"
         >
           {activeReshapers.length === 1
-            ? `${activeReshapers[0]!.displayName} is reshaping ${activeReshapers[0]!.nationName ?? "this map"} right now. Starting a draft now may conflict when published.`
-            : `${activeReshapers.map((r) => `${r.displayName} (${r.nationName ?? "a nation"})`).join(", ")} are reshaping right now. Starting a draft now may conflict when published.`}
+            ? `${activeReshapers[0]!.displayName} is reshaping ${activeReshapers[0]!.nationName ?? "this map"}`
+            : `${activeReshapers.map((r) => `${r.displayName} (${r.nationName ?? "a nation"})`).join(", ")} are reshaping borders`}
         </p>
       )}
       <form
@@ -162,7 +161,7 @@ function DraftsTab({
       >
         <Input
           aria-label="New draft name"
-          placeholder="New draft name (e.g. Eastern Continent)"
+          placeholder="Draft name"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -173,11 +172,9 @@ function DraftsTab({
       </form>
 
       {isLoading ? (
-        <p className="text-footnote text-label-secondary">Loading drafts…</p>
+        <p className="text-footnote text-label-secondary">Loading…</p>
       ) : drafts.length === 0 ? (
-        <p className="text-footnote text-label-secondary">
-          No open drafts. Start a draft to prepare big map changes privately before publishing.
-        </p>
+        <p className="text-footnote text-label-secondary">No drafts yet</p>
       ) : (
         <FacetList variant="plain">
           <FacetListSection variant="plain" header={`Open drafts · ${drafts.length}`}>
@@ -226,7 +223,7 @@ function DraftsTab({
                         onClick={async () => {
                           const ok = await confirmEditorAction({
                             title: `Discard draft “${draft.name}”?`,
-                            description: "This deletes the private draft copy. The live map is untouched.",
+                            description: "The draft and its changes are deleted. This can't be undone.",
                             confirmLabel: "Discard draft",
                             destructive: true,
                           });
@@ -272,10 +269,10 @@ function CheckpointsTab({
       void utils.geoEditor.listCheckpoints.invalidate();
       notify.success(
         `Saved checkpoint “${res.checkpoint.name}”`,
-        res.prunedCount > 0 ? "Oldest checkpoint dropped to keep the 10-checkpoint limit." : undefined
+        res.prunedCount > 0 ? "The oldest checkpoint was deleted." : undefined
       );
     },
-    onError: (err) => notify.error("Could not save checkpoint", err.message),
+    onError: (err) => notify.error("Could not save the checkpoint", err.message),
   });
 
   const restore = api.geoEditor.restoreCheckpoint.useMutation({
@@ -283,10 +280,10 @@ function CheckpointsTab({
       invalidateMapViews(utils, { list: true });
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
-      notify.success(`Restored “${res.name}”`, "Recorded as one revertable History entry.");
+      notify.success(`Restored “${res.name}”`);
       onRestored();
     },
-    onError: (err) => notify.error("Could not restore checkpoint", err.message),
+    onError: (err) => notify.error("Could not restore the checkpoint", err.message),
   });
 
   const remove = api.geoEditor.deleteCheckpoint.useMutation({
@@ -294,7 +291,7 @@ function CheckpointsTab({
       void utils.geoEditor.listCheckpoints.invalidate();
       notify.success("Checkpoint deleted");
     },
-    onError: (err) => notify.error("Could not delete checkpoint", err.message),
+    onError: (err) => notify.error("Could not delete the checkpoint", err.message),
   });
 
   const items = data?.items ?? [];
@@ -312,7 +309,7 @@ function CheckpointsTab({
       >
         <Input
           aria-label="Checkpoint name"
-          placeholder="Checkpoint name (e.g. Season 4 baseline)"
+          placeholder="Checkpoint name"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -322,19 +319,17 @@ function CheckpointsTab({
         </Button>
       </form>
 
-      <p className="text-caption-1 text-label-secondary">
-        {items.length} of {maxCount} checkpoints saved. Saving past {maxCount} drops the oldest checkpoint.
-      </p>
+      {items.length >= maxCount && (
+        <p className="text-caption-1 text-label-secondary">Saving deletes the oldest checkpoint.</p>
+      )}
 
       {isLoading ? (
-        <p className="text-footnote text-label-secondary">Loading checkpoints…</p>
+        <p className="text-footnote text-label-secondary">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="text-footnote text-label-secondary">
-          No checkpoints yet. Save one before large map reorganisations.
-        </p>
+        <p className="text-footnote text-label-secondary">No checkpoints yet</p>
       ) : (
         <FacetList variant="plain">
-          <FacetListSection variant="plain" header={`Saved checkpoints · ${items.length}`}>
+          <FacetListSection variant="plain" header={`Checkpoints · ${items.length} of ${maxCount}`}>
             {items.map((cp) => (
               <FacetRow
                 key={cp.id}
@@ -349,50 +344,44 @@ function CheckpointsTab({
                     >
                       Compare
                     </Button>
-                    <Button
-                      variant="secondary"
-                      size="xs"
-                      disabled={restore.isPending || !canRestoreCheckpoint}
-                      title={
-                        canRestoreCheckpoint
-                          ? undefined
-                          : "Only the realm founder or officers with Restore checkpoints can restore"
-                      }
-                      onClick={async () => {
-                        const ok = await confirmEditorAction({
-                          title: `Restore checkpoint “${cp.name}”?`,
-                          description:
-                            "The live realm map returns to this snapshot. Nations linked to a shape since then stay linked. The restore lands as one History entry you can revert.",
-                          confirmLabel: "Restore checkpoint",
-                        });
-                        if (ok) restore.mutate({ realm, checkpointId: cp.id });
-                      }}
-                    >
-                      <Undo className="size-3.5" aria-hidden />
-                      Restore
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete checkpoint ${cp.name}`}
-                      disabled={remove.isPending || !canRestoreCheckpoint}
-                      title={
-                        canRestoreCheckpoint
-                          ? undefined
-                          : "Only the realm founder or officers with Restore checkpoints can delete checkpoints"
-                      }
-                      onClick={async () => {
-                        const ok = await confirmEditorAction({
-                          title: `Delete checkpoint “${cp.name}”?`,
-                          description: "This permanently removes the saved snapshot.",
-                          confirmLabel: "Delete checkpoint",
-                          destructive: true,
-                        });
-                        if (ok) remove.mutate({ realm, checkpointId: cp.id });
-                      }}
-                    >
-                      <Trash className="size-3.5" aria-hidden />
-                    </Button>
+                    <PermissionTip reason={!canRestoreCheckpoint && NEEDS_RESTORE}>
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        disabled={restore.isPending || !canRestoreCheckpoint}
+                        onClick={async () => {
+                          const ok = await confirmEditorAction({
+                            title: `Restore checkpoint “${cp.name}”?`,
+                            description:
+                              "This replaces the live map; nations linked since then stay linked. Undo (Ctrl+Z) restores it.",
+                            confirmLabel: "Restore checkpoint",
+                          });
+                          if (ok) restore.mutate({ realm, checkpointId: cp.id });
+                        }}
+                      >
+                        <Undo className="size-3.5" aria-hidden />
+                        Restore
+                      </Button>
+                    </PermissionTip>
+                    <PermissionTip reason={!canRestoreCheckpoint && NEEDS_RESTORE}>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete checkpoint ${cp.name}`}
+                        disabled={remove.isPending || !canRestoreCheckpoint}
+                        onClick={async () => {
+                          const ok = await confirmEditorAction({
+                            title: `Delete checkpoint “${cp.name}”?`,
+                            description: "This can't be undone.",
+                            confirmLabel: "Delete checkpoint",
+                            destructive: true,
+                          });
+                          if (ok) remove.mutate({ realm, checkpointId: cp.id });
+                        }}
+                      >
+                        <Trash className="size-3.5" aria-hidden />
+                      </Button>
+                    </PermissionTip>
                   </div>
                 }
               />
@@ -494,18 +483,18 @@ function CompareTab({
             <Badge variant="secondary">−{comparison.diff.counts.removed} removed</Badge>
           </div>
           <Button variant="ghost" size="xs" onClick={() => onCompareOverlay(null, null)}>
-            Hide dashed borders
+            Clear
           </Button>
         </div>
       )}
 
       {isLoading ? (
-        <p className="text-footnote text-label-secondary">Comparing borders…</p>
+        <p className="text-footnote text-label-secondary">Comparing…</p>
       ) : comparison && comparison.diff.items.length === 0 ? (
-        <p className="text-footnote text-label-secondary">No differences found between then and today.</p>
+        <p className="text-footnote text-label-secondary">No differences</p>
       ) : comparison ? (
         <FacetList variant="plain">
-          <FacetListSection variant="plain" header={`Differences · ${comparison.diff.items.length}`}>
+          <FacetListSection variant="plain" header="Differences">
             {comparison.diff.items.map((item) => (
               <FacetRow
                 key={item.key}
@@ -524,11 +513,7 @@ function CompareTab({
             ))}
           </FacetListSection>
         </FacetList>
-      ) : (
-        <p className="text-footnote text-label-secondary">
-          Pick a checkpoint or date to overlay its borders dashed over today&apos;s map.
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -636,12 +621,9 @@ export function DraftsCheckpointsSheet({
 }: DraftsCheckpointsSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto" size="wide">
+      <SheetContent aria-describedby={undefined} className="overflow-y-auto" size="wide">
         <SheetHeader>
           <SheetTitle>Drafts &amp; checkpoints</SheetTitle>
-          <SheetDescription>
-            Prepare large map changes privately in drafts, snapshot checkpoints, or compare against past borders.
-          </SheetDescription>
         </SheetHeader>
         {open && (
           <DraftsCheckpointsBody

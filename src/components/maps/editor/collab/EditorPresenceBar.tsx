@@ -73,9 +73,6 @@ export function SoftLockBanner({ locker }: { locker: EditorPresenceEntry | null 
       <span className="text-footnote text-label font-medium">
         {locker.displayName} is reshaping this
       </span>
-      <span className="text-caption-1 text-label-secondary">
-        Edits are soft-locked; coordinate before saving overlapping border changes.
-      </span>
     </FacetMaterial>
   );
 }

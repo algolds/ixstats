@@ -31,7 +31,7 @@ describe("realm labels in the inspector", () => {
   it("adds a new label at the map's centre", () => {
     render(<RealmLabelInspector realm="ostrava" focus={{ kind: "new" }} centre={() => [10, 20]} onDone={jest.fn()} />);
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "Gulf of Ost" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add at map centre" }));
     expect(create).toHaveBeenCalledWith({
       realm: "ostrava",
       text: "Gulf of Ost",

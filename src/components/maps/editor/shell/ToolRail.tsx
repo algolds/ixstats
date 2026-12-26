@@ -75,13 +75,13 @@ interface ToolRailProps {
   active: ToolSlotId | null;
   onSelect: (slot: ToolSlotId) => void;
   enabled: (slot: ToolSlotId) => boolean;
-  /** Shown in the tooltip of a disabled slot, e.g. "Select a nation or region first" */
+  /** Shown in the tooltip of a disabled slot, e.g. "Select a shape first" */
   disabledHint?: (slot: ToolSlotId) => string | undefined;
   /** The slot's current (last used) variant; its icon and name show on the slot */
   variantOf: (slot: ToolSlotId) => ToolVariant;
   /** The variants a slot offers right now; two or more open the flyout */
   variantsOf: (slot: ToolSlotId) => readonly ToolVariantOption[];
-  /** Optional per-variant disable reason (e.g. missing Coastline & Terrain power) */
+  /** Optional per-variant disable reason (e.g. no coastline permission) */
   variantDisabled?: (variant: ToolVariant) => string | undefined;
   onPickVariant: (slot: ToolSlotId, variant: ToolVariant) => void;
 }

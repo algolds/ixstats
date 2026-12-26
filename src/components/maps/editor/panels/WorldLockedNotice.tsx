@@ -21,40 +21,17 @@ export function WorldLockedNotice({
   canReviewClaims,
   realmSlug,
 }: WorldLockedNoticeProps) {
-  if (lockReason === "archived") {
-    return (
-      <Signal tone="warning" title="This realm is archived">
-        Its world can't be changed. You can still make a preview.
-      </Signal>
-    );
-  }
+  if (lockReason === "archived") return <Signal tone="warning" title="This realm is archived" />;
   return (
-    <Signal tone="warning" title="The world is locked">
+    <Signal tone="warning" title="Claims lock this world">
       <p>
-        Claims on this realm's nations: {pendingClaims} pending, {approvedClaims} approved. Using a
-        new world would replace nations players have claimed or asked for. You can still make and
-        tune a preview.
+        {pendingClaims} pending, {approvedClaims} approved
       </p>
-      <p className="mt-1">
-        {canReviewClaims && realmSlug ? (
-          <Link className="text-tint underline" href={realmManageHref(realmSlug, "claims")}>
-            Review the realm's claims
-          </Link>
-        ) : (
-          "The realm's founder and officers with the Claims power review them."
-        )}
-      </p>
-    </Signal>
-  );
-}
-
-/** The claims that lock the world could not be read, so applying stays off until they can. */
-export function WorldLockUnknownNotice() {
-  return (
-    <Signal tone="warning" title="Claims could not be checked">
-      <p>
-        Using a world stays off until the realm's claims can be read. You can still make a preview.
-      </p>
+      {canReviewClaims && realmSlug && (
+        <Link className="text-tint underline" href={realmManageHref(realmSlug, "claims")}>
+          Review claims
+        </Link>
+      )}
     </Signal>
   );
 }

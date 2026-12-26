@@ -28,7 +28,6 @@ import { snapPointToGuides } from "~/components/maps/editor/utils/map-helpers";
 import { DrawingToolbar } from "./toolbars/DrawingToolbar";
 import { VertexEditingToolbar } from "./toolbars/VertexEditingToolbar";
 import { RouteEditingToolbar } from "./toolbars/RouteEditingToolbar";
-import { MapHintPill } from "./toolbars/MapHintPill";
 import { EditorRulers } from "./components/EditorRulers";
 import { EditorZoomControls } from "./components/EditorZoomControls";
 
@@ -357,13 +356,6 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
         editingRouteVertices={editingRouteVertices}
         editingRoute={selectedFeature?.type === "route" ? selectedFeature : null}
       />
-
-      <MapHintPill
-        isVertexEditing={vertexEdit.isVertexEditing}
-        mode={mode}
-        drawVerticesCount={draw.drawVertices.length}
-        polylineCount={routeWaypoints?.length ?? 0}
-      />
     </>
   );
   const dockTarget = portalTarget?.querySelector<HTMLElement>("[data-editor-dock]") ?? null;
@@ -379,7 +371,7 @@ const EditorMap = forwardRef<EditorMapRef, EditorMapProps>(function EditorMap(
         <div className="bg-fill-3 absolute inset-0 flex items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <div className="border-separator border-t-tint h-8 w-8 animate-spin rounded-full border-4" />
-            <p className="text-label-secondary text-body">Loading map editor…</p>
+            <p className="text-label-secondary text-body">Loading…</p>
           </div>
         </div>
       )}

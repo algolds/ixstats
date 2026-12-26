@@ -326,10 +326,7 @@ export function useMapState({
       setEditingCountryId(userCountryId);
       setIsEditing(true);
     } else {
-      notify.info(
-        "You need a country to edit the map",
-        "Create or claim one from MyCountry first."
-      );
+      notify.info("You need a nation to edit the map", "Create or claim one in MyCountry.");
     }
   };
 

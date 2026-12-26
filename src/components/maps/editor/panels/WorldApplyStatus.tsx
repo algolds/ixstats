@@ -46,7 +46,7 @@ export function WorldApplyProgress({
       {progress !== null && <Progress value={progress} aria-label={label} />}
       {error && (
         <p className="text-destructive text-caption" role="alert">
-          The job could not be called off: {error}
+          Could not cancel: {error}
         </p>
       )}
       {onCancel && (
@@ -73,7 +73,6 @@ export function WorldApplyFailed({ failure, blocked, onRetry, onClose }: WorldAp
     <div className="space-y-2">
       <Signal tone="destructive" title={title}>
         <p>{reason}</p>
-        <p className="mt-1">Your preview is kept.</p>
       </Signal>
       {blocked && <p className="text-label-secondary text-caption">{blocked}</p>}
       <div className="flex gap-2">
@@ -101,10 +100,7 @@ export function WorldApplyDone({ applied, realmSlug, onClose }: WorldApplyDonePr
       <Signal tone="success" title="The world is applied">
         <p>{appliedText(applied)}.</p>
         {applied.rejected.length > 0 && (
-          <p className="mt-1">
-            {countOf(applied.rejected.length, "shape")} could not be written and{" "}
-            {applied.rejected.length === 1 ? "was" : "were"} left out.
-          </p>
+          <p className="mt-1">{countOf(applied.rejected.length, "shape")} could not be written.</p>
         )}
         {applied.slots.opened > 0 && (
           <p className="mt-1">

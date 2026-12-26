@@ -4,7 +4,6 @@ import type { IxWorldMapRef, MapLayerData, SelectedCountry } from "../IxWorldMap
 
 export interface TourStep {
   name: string;
-  fallbackBlurb: string;
   camera: {
     center: [number, number];
     zoom: number;
@@ -15,62 +14,19 @@ export interface TourStep {
 
 const step = (
   name: string,
-  fallbackBlurb: string,
   center: [number, number],
   zoom: number,
   pitch: number,
   bearing: number
-): TourStep => ({ name, fallbackBlurb, camera: { center, zoom, pitch, bearing } });
+): TourStep => ({ name, camera: { center, zoom, pitch, bearing } });
 
 const TOUR_STEPS: TourStep[] = [
-  step(
-    "Caphiria",
-    "Sarpedon's preeminent empire, characterized by its classical military heritage and administrative centralization.",
-    [26.3626, -19.6347],
-    4.2,
-    45,
-    15
-  ),
-  step(
-    "Fiannria",
-    "A historic maritime gateway in Levantia, pivotal in regional trade corridors across the Kilikas Sea.",
-    [63.5578, 41.064],
-    4.8,
-    35,
-    -20
-  ),
-  step(
-    "Faneria",
-    "Located on the Gallia Magna coast of Levantia, an industrial powerhouse built on engineering and maritime commerce.",
-    [50.6548, 45.2802],
-    5.0,
-    40,
-    30
-  ),
-  step(
-    "Kiravia",
-    "The expansive northern state of Kiroborea, boasting massive natural resource industries and high technological research hubs.",
-    [-22.2237, 53.5878],
-    4.5,
-    50,
-    45
-  ),
-  step(
-    "Tierrador",
-    "The gateway of South Crona, critical for agricultural exports and raw mineral shipping routes.",
-    [-86.3198, 3.0441],
-    4.4,
-    30,
-    -15
-  ),
-  step(
-    "Daxia",
-    "Audonia's southern trading hub, dominating commerce in the Levantine Ocean and Southeast Asian routes.",
-    [164.8931, -8.881],
-    4.6,
-    45,
-    25
-  ),
+  step("Caphiria", [26.3626, -19.6347], 4.2, 45, 15),
+  step("Fiannria", [63.5578, 41.064], 4.8, 35, -20),
+  step("Faneria", [50.6548, 45.2802], 5.0, 40, 30),
+  step("Kiravia", [-22.2237, 53.5878], 4.5, 50, 45),
+  step("Tierrador", [-86.3198, 3.0441], 4.4, 30, -15),
+  step("Daxia", [164.8931, -8.881], 4.6, 45, 25),
 ];
 
 const WORLD_VIEW = { center: [56.1842, 0] as [number, number], zoom: 1.8, pitch: 0, bearing: 0 };
@@ -238,7 +194,7 @@ export function useMapTour({
         // Intro zoom out is complete, fly to first country
         flyToStepIndex(0);
       } else if (tourState === "flying") {
-        // Step zoom/pan is complete, show info blurb and count down
+        // Step zoom/pan is complete, count down
         setTourState("paused_at_step");
         setProgress(0);
       } else if (tourState === "outro") {

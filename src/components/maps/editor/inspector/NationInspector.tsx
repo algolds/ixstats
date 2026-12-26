@@ -70,7 +70,7 @@ function openColourPicker(el: HTMLInputElement | null) {
 }
 
 const area = (km2: number | null | undefined) =>
-  typeof km2 === "number" ? `${Math.round(km2).toLocaleString()} km²` : null;
+  typeof km2 === "number" ? `${Math.round(km2).toLocaleString()} km²` : undefined;
 
 /** A selected nation: who it is and what you can do with it first, details in sections below. */
 export function NationInspector({
@@ -140,9 +140,9 @@ export function NationInspector({
       void utils.geoEditor.getNationIdentity.invalidate();
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
-      notify.success(`Synced identity for “${res.name}”`);
+      notify.success(`Saved “${res.name}”`);
     },
-    onError: (err) => notify.error("Could not update nation identity", err.message),
+    onError: (err) => notify.error("Could not save the nation", err.message),
   });
   const save = (patch: {
     displayName?: string;
@@ -155,7 +155,7 @@ export function NationInspector({
     <div className="pb-6">
       <InspectorHeader
         title={name}
-        kind={area(featureDetails?.areaSqKm) ?? ""}
+        kind={area(featureDetails?.areaSqKm)}
         badge={<Badge variant={claimed ? "success" : "warning"}>{claimed ? "Claimed" : "Unclaimed"}</Badge>}
         art={
           claimed ? (
@@ -167,10 +167,13 @@ export function NationInspector({
       />
 
       {/* One action and the menu: three buttons do not fit the 320px inspector */}
-      <div className="flex items-center gap-2 p-3">
-        <Button className="min-w-0 flex-1" onClick={onEditShape}>
-          Edit shape
-        </Button>
+      <div className="flex items-center justify-end gap-2 p-3">
+        {/* While the shape is open, the bottom bar has its tools and Exit */}
+        {state.activeEditorMode !== "border_edit" && (
+          <Button className="min-w-0 flex-1" onClick={onEditShape}>
+            Edit shape
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="More nation actions">
@@ -199,7 +202,7 @@ export function NationInspector({
                   className="text-destructive focus:text-destructive"
                   onSelect={() => setDeleteOpen(true)}
                 >
-                  Delete nation shape…
+                  Delete shape…
                 </DropdownMenuItem>
               </>
             )}
@@ -242,15 +245,12 @@ export function NationInspector({
                 </span>
               </div>
             )}
-            <p className="text-caption-1 text-label-tertiary">
-              Claimed nation name and flag can only be changed by the nation owner, realm founder, or a site admin.
-            </p>
           </div>
         ) : (
           <>
             <InlineTextField
               key={`name:${name}`}
-              label={claimed ? "Nation & shape name" : "Shape name"}
+              label={claimed ? "Nation name" : "Shape name"}
               value={name}
               onCommit={(nextName) =>
                 syncIdentityMutation.mutateAsync({
@@ -342,11 +342,6 @@ export function NationInspector({
 
       {claimed && (
         <Section title={`Regions · ${regionCount}`}>
-          <p className="text-footnote text-label-secondary">
-            {regionCount === 0
-              ? "No regions yet. Generate them, import them, or draw one with Draw region."
-              : "Pick a region in the outline to edit it."}
-          </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => setGeneratorOpen(true)}>
               Generate regions

@@ -9,7 +9,6 @@ import { SegmentedControl } from "~/components/ui/segmented-control";
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "~/components/ui/sheet";
@@ -22,6 +21,7 @@ import {
 } from "~/lib/realms/realm-region";
 import type { MapFactsSource } from "~/lib/maps/realm-map-settings";
 import { api, type RouterOutputs } from "~/trpc/react";
+import { PermissionTip } from "../inspector/PermissionTip";
 
 type WikiSummary = RouterOutputs["geoEditor"]["autoSyncWikiLinks"];
 
@@ -35,14 +35,14 @@ interface SyncControlSheetProps {
 }
 
 const TABS = [
-  { value: "facts", label: "Measured facts" },
+  { value: "facts", label: "Nation facts" },
   { value: "wiki", label: "Wiki links" },
-  { value: "export", label: "Export & powers" },
+  { value: "export", label: "Export & permissions" },
 ] as const;
 
 const SOURCE_OPTIONS = [
-  { value: "map", label: "Map is the source" },
-  { value: "player", label: "Players state their own" },
+  { value: "map", label: "Measured from the map" },
+  { value: "player", label: "Stated by players" },
 ] as const;
 
 function SyncControlBody({
@@ -67,38 +67,33 @@ function SyncControlBody({
     onSuccess: (res) => {
       notify.success(
         res.factsSource === "map"
-          ? "Measured facts now drive nations"
-          : "Players state their own facts",
-        res.factsSource === "map"
-          ? "Area, coastline, regions, capital, and largest cities flow from the map."
-          : "Mismatches between stated and measured facts appear under Needs attention."
+          ? "Facts are now measured from the map"
+          : "Facts are now stated by players"
       );
       void utils.geoEditor.realmSyncOverview.invalidate();
     },
-    onError: (err) => notify.error("Could not update facts source", err.message),
+    onError: (err) => notify.error("Could not change the facts source", err.message),
   });
 
   const applyFacts = api.geoEditor.applyMeasuredFacts.useMutation({
     onSuccess: (res) => {
-      notify.success(`Synced measured facts to ${res.updated} nation${res.updated === 1 ? "" : "s"}`);
+      notify.success(`Updated ${res.updated} nation${res.updated === 1 ? "" : "s"}`);
       void utils.geoEditor.realmSyncOverview.invalidate();
     },
-    onError: (err) => notify.error("Could not apply measured facts", err.message),
+    onError: (err) => notify.error("Could not update the facts", err.message),
   });
 
   const syncWiki = api.geoEditor.autoSyncWikiLinks.useMutation({
     onSuccess: (res) => {
       setWikiSummary(res);
-      notify.success(
-        `Wiki link sync complete`,
-        `${res.updated} linked/normalized · ${res.broken} broken across ${res.scanned} features`
-      );
+      notify.success("Wiki links checked");
     },
-    onError: (err) => notify.error("Wiki link sync failed", err.message),
+    onError: (err) => notify.error("Could not check the wiki links", err.message),
   });
 
   const factsSource: MapFactsSource = overview?.factsSource ?? "player";
   const canApplyFacts = Boolean(overview?.isFounder || (factsSource === "map" && overview?.canEdit));
+  const founderOnly = !!overview && !overview.isFounder && "Founder only";
   const mismatches = overview?.allMismatches ?? [];
   const realmSlug = overview?.realmSlug ?? realm ?? "ixnay";
   const exportUrl = withBasePath(
@@ -118,28 +113,24 @@ function SyncControlBody({
       {tab === "facts" && (
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <span className="text-caption-1 text-label-secondary block">Source of geographic facts</span>
-            <SegmentedControl
-              aria-label="Measured facts source"
-              size="sm"
-              options={SOURCE_OPTIONS}
-              value={factsSource}
-              disabled={!overview?.isFounder || setSource.isPending}
-              onValueChange={(next) => {
-                if (overview?.isFounder) setSource.mutate({ realm, factsSource: next });
-              }}
-            />
-            <p className="text-caption-2 text-label-secondary">
-              {factsSource === "map"
-                ? "Measured area, coastline, regions, capital, and largest cities drive country pages and wiki infoboxes."
-                : "Players state their own values; differences from the live map are flagged under Needs attention."}
-              {overview && !overview.isFounder ? " Only the realm founder can switch this setting." : ""}
-            </p>
+            <span className="text-caption-1 text-label-secondary block">Source</span>
+            <PermissionTip reason={founderOnly}>
+              <SegmentedControl
+                aria-label="Facts source"
+                size="sm"
+                options={SOURCE_OPTIONS}
+                value={factsSource}
+                disabled={!overview?.isFounder || setSource.isPending}
+                onValueChange={(next) => {
+                  if (overview?.isFounder) setSource.mutate({ realm, factsSource: next });
+                }}
+              />
+            </PermissionTip>
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-footnote text-label font-medium">
-              Stated vs measured differences ({mismatches.length})
+              Differences ({mismatches.length})
             </span>
             {canApplyFacts && (
               <Button
@@ -149,16 +140,12 @@ function SyncControlBody({
                 onClick={() => applyFacts.mutate({ realm })}
               >
                 <RefreshDouble className="size-3.5" aria-hidden />
-                Push measured facts
+                Use map values
               </Button>
             )}
           </div>
 
-          {mismatches.length === 0 ? (
-            <p className="border-separator bg-surface-secondary text-caption-1 text-label-secondary rounded-md border p-3">
-              All mapped nations match their measured area, capital, and largest city.
-            </p>
-          ) : (
+          {mismatches.length > 0 && (
             <FacetList>
               {mismatches.slice(0, 30).map((m) => (
                 <FacetRow
@@ -174,7 +161,7 @@ function SyncControlBody({
                         disabled={applyFacts.isPending}
                         onClick={() => applyFacts.mutate({ realm, countryId: m.countryId })}
                       >
-                        Sync
+                        Use map value
                       </Button>
                     ) : undefined
                   }
@@ -187,30 +174,25 @@ function SyncControlBody({
 
       {tab === "wiki" && (
         <div className="space-y-4">
-          <p className="text-caption-1 text-label-secondary">
-            Automatically matches nations, cities, places, rivers, and lakes to their WikiOS
-            articles by canonical or disambiguated title and flags broken links.
-            {overview && !overview.isFounder
-              ? " Only the realm founder can apply link changes; officers can preview the audit."
-              : ""}
-          </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="default"
-              disabled={!overview?.isFounder || syncWiki.isPending}
-              onClick={() => syncWiki.mutate({ realm, dryRun: false })}
-            >
-              <RefreshDouble className="size-3.5" aria-hidden />
-              Auto-match wiki links
-            </Button>
+            <PermissionTip reason={founderOnly}>
+              <Button
+                size="sm"
+                variant="default"
+                disabled={!overview?.isFounder || syncWiki.isPending}
+                onClick={() => syncWiki.mutate({ realm, dryRun: false })}
+              >
+                <RefreshDouble className="size-3.5" aria-hidden />
+                Match wiki links
+              </Button>
+            </PermissionTip>
             <Button
               size="sm"
               variant="secondary"
               disabled={!overview?.canEdit || syncWiki.isPending}
               onClick={() => syncWiki.mutate({ realm, dryRun: true })}
             >
-              Preview audit
+              Preview matches
             </Button>
           </div>
           {wikiSummary && (
@@ -276,14 +258,8 @@ function SyncControlBody({
       {tab === "export" && (
         <div className="space-y-4">
           <div className="border-separator bg-surface-secondary space-y-3 rounded-md border p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-footnote text-label font-medium">Whole-map GeoJSON export</p>
-                <p className="text-caption-2 text-label-secondary">
-                  Nations, landmass, regions, cities, places, rivers, lakes, and labels in one
-                  GeoJSON file.
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-footnote text-label font-medium">Whole map (GeoJSON)</p>
               <Button asChild size="xs" variant="default">
                 <a href={exportUrl} download>
                   <Download className="size-3.5" aria-hidden />
@@ -305,7 +281,7 @@ function SyncControlBody({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-footnote text-label font-medium">Your map permissions</span>
+              <span className="text-footnote text-label font-medium">Your permissions</span>
               {overview?.isFounder && <Badge variant="secondary">Founder / Staff</Badge>}
             </div>
             <FacetList>
@@ -355,13 +331,13 @@ export function SyncControlSheet({
 }: SyncControlSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent
+        aria-describedby={undefined}
+        side="right"
+        className="w-full overflow-y-auto sm:max-w-lg"
+      >
         <SheetHeader className="pb-3">
           <SheetTitle>Sync &amp; control</SheetTitle>
-          <SheetDescription>
-            Keep measured facts, wiki article links, whole-map exports, and officer permissions in
-            sync.
-          </SheetDescription>
         </SheetHeader>
         {open && <SyncControlBody key={initialTab} initialTab={initialTab} realm={realm} />}
       </SheetContent>

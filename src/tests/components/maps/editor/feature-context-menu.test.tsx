@@ -29,7 +29,7 @@ describe("FeatureContextMenu", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((i) => i.textContent)
-    ).toEqual(["Edit properties", "Duplicate", "Split city", "Delete", "Open wiki page"]);
+    ).toEqual(["Edit", "Duplicate", "Split city", "Delete", "Open wiki article"]);
     expect(within(menu).getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
       "data-variant",
       "destructive"
@@ -51,9 +51,7 @@ describe("FeatureContextMenu", () => {
 
   it("offers only gap creation for negative space", () => {
     const onCreateFromGap = jest.fn();
-    renderMenu({ feature: { id: "gap", name: "Negative Space", type: "gap" }, onCreateFromGap });
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Create region from gap",
-    ]);
+    renderMenu({ feature: { id: "gap", name: "Gap", type: "gap" }, onCreateFromGap });
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Create region"]);
   });
 });

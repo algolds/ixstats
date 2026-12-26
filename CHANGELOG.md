@@ -41,6 +41,12 @@ capability integer. Each release entry below lists which components advanced and
 - **Across 180°:** pins no longer give the country, climate or height of a shape they aren't in, regions are saved whole, and air routes, generated routes, nation framing and draft changes come out right.
 - **Editor fixes:** the Climate zones switch works again, search results can be clicked, drawing tools start while the map is loading, opening a region to reshape it leaves its shape alone, saving it keeps all of its land, and a save that fails can be tried again.
 - **Display fixes:** climate legend colours match the map, a continent filter keeps its colours, the map's hover label is readable in the dark theme, and the editor outline no longer covers the map on a phone.
+- **Less text:** the map, the world editor, World Studio, map admin and the coat of arms studio lost their help text, repeated titles and invented notes. The welcome is one short page.
+- **Reshaping a border:** the shape tools are in the bottom bar only.
+- **Lakes and routes:** a lake's depth and a route's speed are saved when you change them in the world editor.
+- **World Studio:** its panels are back on screen (they sat below the globe), and a setting shows its preset value and Reset only once you change it.
+- **Needs attention:** items with the same problem share one heading instead of repeating the sentence.
+- **Coat of arms:** the export lists each imported charge with its author and licence, a failed export or import says so, and a charge with no stated licence is marked Unknown instead of public domain.
 
 ### Faster on phones
 
@@ -3856,7 +3862,7 @@ We broke up the monolithic `EditorMap.tsx` (~2,750 lines) into modular custom ho
 - **[DrawingToolbar.tsx](src/components/maps/editor/toolbars/DrawingToolbar.tsx)**: Subdivision drawing states and controls.
 - **[VertexEditingToolbar.tsx](src/components/maps/editor/toolbars/VertexEditingToolbar.tsx)**: Subdivision vertex simplify/save/cancel controls.
 - **[RouteEditingToolbar.tsx](src/components/maps/editor/toolbars/RouteEditingToolbar.tsx)**: Route path save and cancel controls.
-- **[MapHintPill.tsx](src/components/maps/editor/toolbars/MapHintPill.tsx)**: Mode instruction tip pills.
+- **`MapHintPill.tsx`**: Mode instruction tip pills.
 
 ##### 4. Simplified Map Coordinator
 

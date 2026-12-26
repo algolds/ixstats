@@ -35,25 +35,25 @@ export const NameDetectionStep = memo(function NameDetectionStep({
   const { citiesLayerId, capitalLayerId, cityNameLayerId, setLayer } = importer;
   const cityLayerSelects = [
     {
-      title: "Cities layer",
+      title: "Cities",
       ariaLabel: "Cities layer",
-      emptyLabel: "-- Auto-detect --",
+      emptyLabel: "Automatic",
       value: citiesLayerId,
       onChange: (v: string) => setLayer(v, capitalLayerId, cityNameLayerId),
       optionLabel: markerCountLabel,
     },
     {
-      title: "Capitals Layer (Optional)",
+      title: "Capitals (optional)",
       ariaLabel: "Capitals layer",
-      emptyLabel: "-- None --",
+      emptyLabel: "None",
       value: capitalLayerId,
       onChange: (v: string) => setLayer(citiesLayerId, v, cityNameLayerId),
       optionLabel: markerCountLabel,
     },
     {
-      title: "City Names (Optional)",
+      title: "City names (optional)",
       ariaLabel: "City name layer",
-      emptyLabel: "-- None (Auto) --",
+      emptyLabel: "Automatic",
       value: cityNameLayerId,
       onChange: (v: string) => setLayer(citiesLayerId, capitalLayerId, v),
       optionLabel: (layer: CityLayer) =>
@@ -63,21 +63,13 @@ export const NameDetectionStep = memo(function NameDetectionStep({
 
   return (
     <div className="space-y-3">
-      <div>
-        <h3 className="text-label text-body font-medium">
-          Detected Provinces ({importer.rawProvinces.length})
-        </h3>
-        <p className="text-label-secondary text-footnote mt-1">
-          Review auto-detected province names. Edit names, or exclude provinces you don&apos;t want
-          to import.
-        </p>
-      </div>
+      <h3 className="text-label text-body font-medium">Detected regions</h3>
 
       <Table containerClassName="max-h-[400px]" className="text-footnote">
         <TableHeader sticky>
           <TableRow>
             <TableHead>Include</TableHead>
-            <TableHead>Color</TableHead>
+            <TableHead>Colour</TableHead>
             <TableHead>Name</TableHead>
             <TableHead className="text-right">Confidence</TableHead>
           </TableRow>
@@ -107,7 +99,7 @@ export const NameDetectionStep = memo(function NameDetectionStep({
               <TableCell>
                 <Input
                   type="text"
-                  aria-label="Province name"
+                  aria-label="Region name"
                   value={province.name}
                   onChange={(e) => importer.updateProvinceName(province.sourceId, e.target.value)}
                   className="text-footnote hover:bg-fill-4 focus-visible:bg-fill-3 h-7 border-transparent bg-transparent px-1.5 py-0.5 shadow-none"
@@ -134,7 +126,7 @@ export const NameDetectionStep = memo(function NameDetectionStep({
 
       <div className="text-label-secondary text-footnote flex items-center justify-between">
         <span>
-          {importer.includedCount} of {importer.rawProvinces.length} provinces selected
+          {importer.includedCount} of {importer.rawProvinces.length} selected
         </span>
         <div className="flex gap-2">
           {SELECTION_ACTIONS.map(({ label, target }) => (
@@ -157,12 +149,7 @@ export const NameDetectionStep = memo(function NameDetectionStep({
       {importer.hasCities && (
         <Card className="mt-3 space-y-3 p-3">
           <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <span className="text-label text-caption font-semibold">Import cities</span>
-              <p className="text-label-secondary text-footnote">
-                Import city point markers detected in this SVG.
-              </p>
-            </div>
+            <span className="text-label text-caption font-semibold">Import cities</span>
             <Switch
               aria-label="Import cities"
               checked={importer.importCities}
@@ -195,9 +182,9 @@ export const NameDetectionStep = memo(function NameDetectionStep({
 
               {importer.snappedCitiesCount > 0 && (
                 <div className="border-separator rounded-control text-footnote text-yellow border px-3 py-2 leading-relaxed">
-                  <strong>Notice:</strong> {importer.snappedCitiesCount} city dot
-                  {importer.snappedCitiesCount !== 1 ? "s" : ""} detected slightly outside country
-                  boundaries and will be automatically snapped to the border.
+                  {importer.snappedCitiesCount === 1
+                    ? "1 city outside the border will be moved onto it."
+                    : `${importer.snappedCitiesCount} cities outside the border will be moved onto it.`}
                 </div>
               )}
             </div>

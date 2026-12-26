@@ -25,7 +25,7 @@ export function WorldPresetPicker({
   ...label
 }: WorldPresetPickerProps) {
   const { presets } = useWorldPresets(realmSlug);
-  if (!presets) return <p className="text-label-secondary text-caption">Loading the presets.</p>;
+  if (!presets) return <p className="text-label-secondary text-caption">Loading…</p>;
   if (presets.length > MAX_SEGMENTS) {
     return (
       <ValueSelect

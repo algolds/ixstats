@@ -46,9 +46,7 @@ function RealmClimateCheck({ realm, onFlyTo }: ClimateCheckProps) {
       <FacetListSection
         variant="plain"
         aria-label="Climate check"
-        footer={
-          total > places.length ? `The largest ${places.length} of ${total} places.` : undefined
-        }
+        footer={total > places.length ? `Largest ${places.length} of ${total}` : undefined}
       >
         {places.map((place) => (
           <FacetRow

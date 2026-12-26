@@ -34,7 +34,7 @@ interface CountryMapEmbedProps {
   insetRight?: number;
   /** Fly the map to one subdivision (fit its bounds) or one point, once the map is ready. */
   focus?: MapFocus | null;
-  /** Shown instead of the "No map data available" note when the country has no territory yet. */
+  /** Shown instead of the "No map yet" note when the country has no territory yet. */
   emptyFallback?: ReactNode;
 }
 
@@ -110,7 +110,7 @@ export function CountryMapEmbed({
         className={`bg-fill-3 flex flex-col items-center justify-center gap-2 ${height} ${className}`}
       >
         <MapPin className="text-label-secondary h-6 w-6" />
-        <span className="text-label-secondary text-footnote">No map data available</span>
+        <span className="text-label-secondary text-footnote">No map yet</span>
       </div>
     );
   }

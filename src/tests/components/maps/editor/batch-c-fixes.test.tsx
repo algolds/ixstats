@@ -267,7 +267,7 @@ describe("Batch C UI error & input fixes (#16)", () => {
       />
     );
 
-    const west = screen.getByLabelText("West lng") as HTMLInputElement;
+    const west = screen.getByLabelText("West") as HTMLInputElement;
     fireEvent.change(west, { target: { value: "-" } });
     expect(west.value).toBe("-");
     expect(onChange).not.toHaveBeenCalled();
@@ -290,7 +290,7 @@ describe("Batch C UI error & input fixes (#16)", () => {
         onFitToView={() => null}
       />
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(/Inverted bounds/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/West must be less than east/);
   });
 
   it("DeleteNationShapeDialog shows error and disables Delete when inspection fails", () => {
@@ -318,7 +318,7 @@ describe("Batch C UI error & input fixes (#16)", () => {
 
     const { rerender } = render(<HistoryList />);
     expect(screen.getByRole("alert")).toHaveTextContent(/Forbidden/);
-    expect(screen.queryByText(/No saved changes match/)).not.toBeInTheDocument();
+    expect(screen.queryByText("No changes")).not.toBeInTheDocument();
 
     // Now return page 1 with a nextCursor and verify cursor pagination appends page 2
     mockHistoryResult.error = null;

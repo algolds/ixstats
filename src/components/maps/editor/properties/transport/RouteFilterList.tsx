@@ -51,7 +51,7 @@ export const RouteFilterList = memo(function RouteFilterList({
         <Search className="text-label-secondary pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
         <Input
           type="text"
-          placeholder="Filter country routes..."
+          placeholder="Filter routes"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="rounded-control-sm text-footnote h-8 pr-3 pl-8"
@@ -59,12 +59,10 @@ export const RouteFilterList = memo(function RouteFilterList({
       </div>
 
       {isLoading ? (
-        <div className="text-label-secondary text-footnote py-6 text-center">
-          Loading transit network...
-        </div>
+        <div className="text-label-secondary text-footnote py-6 text-center">Loading…</div>
       ) : filteredRoutes.length === 0 ? (
         <div className="border-separator text-label-secondary rounded-control-sm text-footnote border border-dashed py-6 text-center">
-          {searchQuery ? "No routes matching filter" : "No transport routes recorded yet"}
+          {searchQuery ? "No matches" : "No routes yet"}
         </div>
       ) : (
         <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -128,7 +126,7 @@ export const RouteFilterList = memo(function RouteFilterList({
                         e.stopPropagation();
                         onEditRoute(route.id);
                       }}
-                      title="Edit route path"
+                      title="Edit route"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>

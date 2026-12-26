@@ -24,7 +24,6 @@ import { useSelectionHighlight } from "../hooks/useSelectionHighlight";
 import { DrawingToolbar } from "../toolbars/DrawingToolbar";
 import { VertexEditingToolbar } from "../toolbars/VertexEditingToolbar";
 import { RouteEditingToolbar } from "../toolbars/RouteEditingToolbar";
-import { MapHintPill } from "../toolbars/MapHintPill";
 
 const EMPTY_FEATURES: EditorFeature[] = [];
 
@@ -289,12 +288,6 @@ export function InteriorMapBridge({
         drawRouteType={editor.routeType}
         editingRouteVertices={editor.editingRouteVertices}
         editingRoute={editor.selectedFeature?.type === "route" ? editor.selectedFeature : null}
-      />
-      <MapHintPill
-        isVertexEditing={vertexEdit.isVertexEditing}
-        mode={editor.mode}
-        drawVerticesCount={draw.drawVertices.length}
-        polylineCount={activePolyline?.length ?? 0}
       />
     </>,
     dockTarget

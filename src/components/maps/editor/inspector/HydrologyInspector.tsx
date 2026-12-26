@@ -123,17 +123,14 @@ export function HydrologyInspector({ map, center, canRecompute, onDone }: Hydrol
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
       invalidateMapViews(utils, { list: true });
-      notify.success(
-        `Added ${res.rivers} rivers and ${res.lakes} lakes`,
-        "One Revert in History removes them."
-      );
+      notify.success(`Added ${res.rivers} rivers and ${res.lakes} lakes`);
       onDone();
     },
     onError: (e) => notify.error("Could not add the rivers", e.message),
   });
   const recompute = api.geoEditor.recomputeDrainage.useMutation({
     onSuccess: () => void utils.geoEditor.terrainUpdateStatus.invalidate(),
-    onError: (e) => notify.error("Could not start the rebuild", e.message),
+    onError: (e) => notify.error("Could not rebuild the drainage", e.message),
   });
 
   const count = ready ? ready.rivers.length + ready.lakes.length : 0;
@@ -141,17 +138,14 @@ export function HydrologyInspector({ map, center, canRecompute, onDone }: Hydrol
     <div>
       <InspectorHeader
         icon={<SeaWaves className="h-4 w-4" />}
-        title="Rivers from the relief"
-        kind="Generated hydrology"
+        title="Generate rivers"
         onClose={onDone}
       />
       <div className="space-y-3 p-3">
         {data?.status === "missing" && (
           <>
             <p className="text-footnote text-label-secondary">
-              {updating
-                ? "The relief is rebuilding. Rivers and lakes appear here when it finishes."
-                : "Rivers and lakes have not been worked out for this relief yet."}
+              {updating ? "Rebuilding the relief…" : "No drainage yet"}
             </p>
             {canRecompute && !updating && (
               <Button
@@ -160,7 +154,7 @@ export function HydrologyInspector({ map, center, canRecompute, onDone }: Hydrol
                 disabled={recompute.isPending}
                 onClick={() => recompute.mutate({ realm })}
               >
-                Work them out
+                Recompute drainage
               </Button>
             )}
           </>
@@ -176,13 +170,11 @@ export function HydrologyInspector({ map, center, canRecompute, onDone }: Hydrol
               onValueChange={setDensity}
             />
             <p className="text-footnote text-label-secondary tabular-nums">
-              {ready
-                ? `${ready.rivers.length} rivers and ${ready.lakes.length} lakes the realm does not have yet, within ${Math.round((REACH_KM * planetKm) / EARTH_RADIUS_KM).toLocaleString()} km.`
-                : "Reading the drainage…"}
+              {ready ? `${ready.rivers.length} rivers · ${ready.lakes.length} lakes` : "Loading…"}
             </p>
             {updating && (
               <p className="text-caption-1 text-label-tertiary">
-                The relief is rebuilding: these follow the relief before your latest edits.
+                The relief is rebuilding. These follow the old one.
               </p>
             )}
             <div className="flex gap-2">
@@ -198,7 +190,7 @@ export function HydrologyInspector({ map, center, canRecompute, onDone }: Hydrol
                   })
                 }
               >
-                {apply.isPending ? "Adding…" : "Add to the map"}
+                {apply.isPending ? "Adding…" : "Add to map"}
               </Button>
               <Button variant="ghost" onClick={onDone}>
                 Cancel

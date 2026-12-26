@@ -148,9 +148,7 @@ describe("editor outline", () => {
     expect(
       screen.getByText("Shape “Urceopolis” is named differently from Urcea")
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Match shapes to nations by name" })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Match shapes to nations" })).toBeInTheDocument();
   });
 
   it("inside a nation lists its features by section and goes back to all nations", () => {

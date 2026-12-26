@@ -66,7 +66,6 @@ export function presenceNation(state: MapEditorOverlayReturnState, countryId: st
 
 export const DISCARD_SHAPE = {
   title: "Discard the unsaved shape changes?",
-  description: "Save them first to keep them.",
   confirmLabel: "Discard",
   destructive: true,
 } as const;

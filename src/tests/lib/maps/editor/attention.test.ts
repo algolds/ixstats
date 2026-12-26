@@ -1,6 +1,6 @@
 import type { Polygon } from "geojson";
 import type { EditorFeature } from "~/hooks/map-editor/editor-types";
-import { nationAttention, realmAttention, requestAttention } from "~/lib/maps/editor/attention";
+import { attentionGroups, nationAttention, realmAttention, requestAttention } from "~/lib/maps/editor/attention";
 
 const square = (x: number, y: number, size: number): Polygon => ({
   type: "Polygon",
@@ -113,7 +113,7 @@ describe("nation attention", () => {
     const items = nationAttention({ features, outline, gaps: [] });
     const ocean = items.filter((item) => item.kind === "place-in-ocean");
     expect(ocean.map((item) => item.featureId)).toEqual(["c_sea", "poi_sea"]);
-    expect(ocean[0]?.label).toMatch(/outside land/i);
+    expect(attentionGroups(ocean)[0]?.header).toBe("Outside the land or border");
   });
 });
 

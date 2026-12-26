@@ -103,7 +103,7 @@ function VertexList({
   if (vertices.length === 0) {
     return (
       <div className="border-separator text-label-secondary rounded-control-sm text-footnote border border-dashed p-4 text-center">
-        No vertices recorded for this route.
+        No points yet
       </div>
     );
   }
@@ -141,7 +141,7 @@ function VertexList({
                   className="text-label-secondary h-6 w-6"
                   type="button"
                   onClick={() => onFlyToCoords(coord)}
-                  title="Focus on map"
+                  title="Show on map"
                 >
                   <Eye className="h-3 w-3" />
                 </Button>
@@ -153,7 +153,7 @@ function VertexList({
                 type="button"
                 disabled={vertices.length <= 2}
                 onClick={() => onDeleteVertex(idx)}
-                title="Remove vertex"
+                title="Remove point"
               >
                 <Trash2 className="h-3 w-3" />
               </Button>
@@ -184,12 +184,12 @@ function DeleteRouteControl({ onDelete }: { onDelete: () => void }) {
   }
   return (
     <div className="flex items-center gap-1">
-      <span className="text-destructive text-footnote">Confirm?</span>
+      <span className="text-destructive text-footnote">Delete this route?</span>
       <Button variant="destructive" size="xs" type="button" onClick={onDelete}>
-        Yes, Delete
+        Delete
       </Button>
       <Button variant="outline" size="xs" type="button" onClick={() => setConfirming(false)}>
-        No
+        Keep
       </Button>
     </div>
   );
@@ -229,13 +229,13 @@ function RouteMetadataFields({
           type="text"
           value={name}
           onChange={(e) => onChange({ name: e.target.value })}
-          placeholder="Route name"
+          aria-label="Route name"
           className="rounded-control-sm text-footnote h-8 px-2.5"
         />
       </div>
 
       <div className="space-y-1">
-        <span className="text-caption text-label-secondary block">Route subtype</span>
+        <span className="text-caption text-label-secondary block">Route type</span>
         <div className="relative">
           <OptionSelect
             aria-label="Route type"
@@ -266,7 +266,7 @@ function RouteMetadataFields({
         </div>
 
         <div className="space-y-1">
-          <span className="text-caption text-label-secondary block">Design speed (km/h)</span>
+          <span className="text-caption text-label-secondary block">Speed (km/h)</span>
           <Input
             type="number"
             min={5}
@@ -287,7 +287,7 @@ function RouteMetadataFields({
             checked={isInternational}
             onCheckedChange={(c) => onChange({ isInternational: c === true })}
           />
-          <span>International corridor</span>
+          <span>International</span>
         </label>
       </div>
     </div>
@@ -385,7 +385,7 @@ export const RouteNodeInspector = memo(function RouteNodeInspector({
         });
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to save route");
+      setErrorMessage(err instanceof Error ? err.message : "Could not save the route");
     } finally {
       setIsSaving(false);
     }
@@ -417,14 +417,14 @@ export const RouteNodeInspector = memo(function RouteNodeInspector({
     return (
       <div className="text-label-secondary text-footnote flex flex-col items-center justify-center py-12 text-center">
         <Loader2 className="text-tint mb-2 h-5 w-5 animate-spin" />
-        <span>Loading route details...</span>
+        <span>Loading…</span>
       </div>
     );
   }
 
   return (
     <div className="text-label text-footnote space-y-4">
-      <div className="border-separator flex items-center justify-between border-b pb-2">
+      <div className="border-separator border-b pb-2">
         <Button
           variant="ghost"
           size="sm"
@@ -435,9 +435,6 @@ export const RouteNodeInspector = memo(function RouteNodeInspector({
           <ArrowLeft className="h-3 w-3" />
           <span>All routes</span>
         </Button>
-        <span className="text-caption text-label-secondary tabular-nums">
-          {currentVertices.length} nodes
-        </span>
       </div>
 
       <RouteMetadataFields form={form} onChange={patch} baseSpeed={baseSpeed} />
@@ -450,31 +447,21 @@ export const RouteNodeInspector = memo(function RouteNodeInspector({
         />
         <MetricCard
           icon={<Clock className="text-tint h-3.5 w-3.5" />}
-          label="Est. Time"
+          label="Travel time"
           value={travelTime.formattedTime}
         />
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-caption text-label-secondary block font-medium">
-            Path vertices & nodes
-          </span>
-          <span className="text-label-secondary text-footnote tabular-nums">
-            {currentVertices.length} points
-          </span>
-        </div>
+        <span className="text-caption text-label-secondary block font-medium tabular-nums">
+          Points ({currentVertices.length})
+        </span>
 
         <VertexList
           vertices={currentVertices}
           onFlyToCoords={onFlyToCoords}
           onDeleteVertex={handleDeleteVertex}
         />
-
-        <div className="bg-fill-4 text-label-secondary text-footnote rounded-control-sm px-2 py-2 leading-relaxed">
-          Tip: Drag vertex pins on the map to reshape. Click midpoint pins to add nodes. Right-click
-          vertex to delete.
-        </div>
       </div>
 
       {errorMessage && (
@@ -497,7 +484,7 @@ export const RouteNodeInspector = memo(function RouteNodeInspector({
             ) : (
               <Check className="h-3.5 w-3.5" />
             )}
-            <span>Save route path</span>
+            <span>Save route</span>
           </Button>
 
           <Button
@@ -507,7 +494,6 @@ export const RouteNodeInspector = memo(function RouteNodeInspector({
             type="button"
             onClick={handleReverse}
             disabled={currentVertices.length < 2 || isSaving}
-            title="Reverse route direction"
           >
             <Reverse className="h-3.5 w-3.5" />
             <span>Reverse</span>

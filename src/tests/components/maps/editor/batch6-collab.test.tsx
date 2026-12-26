@@ -120,7 +120,7 @@ describe("Batch 6 soft-lock warning before starting a draft", () => {
       />
     );
 
-    expect(screen.getByText(/Ana is reshaping Solaria right now/)).toBeInTheDocument();
+    expect(screen.getByText("Ana is reshaping Solaria")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("New draft name"), {
       target: { value: "Southern Expansion" },
     });

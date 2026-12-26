@@ -15,8 +15,8 @@ interface ScrubbableCoordinateInputProps {
 }
 
 const AXES = {
-  lng: { label: "Lng", name: "longitude", limit: 180 },
-  lat: { label: "Lat", name: "latitude", limit: 90 },
+  lng: { label: "Lng", name: "Longitude", limit: 180 },
+  lat: { label: "Lat", name: "Latitude", limit: 90 },
 } as const;
 type Axis = keyof typeof AXES;
 
@@ -97,16 +97,11 @@ export const ScrubbableCoordinateInput = React.memo(function ScrubbableCoordinat
     }
   };
 
-  const pickerTitle = isPickingLocation
-    ? "Click anywhere on map to reposition (Active)"
-    : "Pick location on map";
+  const pickerTitle = isPickingLocation ? "Stop picking" : "Pick on map";
 
   return (
     <div className="space-y-2">
-      <div className="text-footnote flex items-center justify-between">
-        <span className="text-caption text-label-secondary font-medium">Coordinates</span>
-        <span className="text-label-secondary text-footnote italic">Drag label or type value</span>
-      </div>
+      <span className="text-caption text-label-secondary block font-medium">Coordinates</span>
 
       <div className="flex items-center gap-2">
         {(Object.keys(AXES) as Axis[]).map((axis) => (
@@ -122,12 +117,12 @@ export const ScrubbableCoordinateInput = React.memo(function ScrubbableCoordinat
               className={`text-caption cursor-ew-resize font-medium transition-colors select-none ${
                 activeScrub === axis ? "text-tint" : "text-label-secondary hover:text-label"
               }`}
-              title={`Drag horizontally to scrub ${AXES[axis].name} (Shift for 10x, Alt for 0.1x)`}
             >
               {AXES[axis].label}
             </span>
             <Input
               type="text"
+              aria-label={AXES[axis].name}
               value={texts[axis]}
               onChange={(e) => setTexts((t) => ({ ...t, [axis]: e.target.value }))}
               onBlur={() => handleInputBlur(axis)}

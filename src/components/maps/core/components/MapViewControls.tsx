@@ -31,8 +31,8 @@ function CompassButton({ map }: { map: MapLibreMap }) {
       variant="ghost"
       size="icon-sm"
       onClick={() => map.easeTo({ pitch: 0, bearing: 0, duration: 400 })}
-      title="Level the map, north up"
-      aria-label="Level the map, north up"
+      title="Level the map"
+      aria-label="Level the map"
       className={BUTTON}
     >
       <span ref={needle} className="flex">

@@ -164,7 +164,7 @@ export function useEditorSelectionState({
     async (feature: EditorFeature) => {
       const ok = await confirmEditorAction({
         title: `Delete "${feature.name}"?`,
-        description: "You can bring it back with Undo (Ctrl+Z) while the editor is open.",
+        description: "Undo (Ctrl+Z) restores it.",
         confirmLabel: "Delete",
         destructive: true,
       });

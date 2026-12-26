@@ -13,7 +13,7 @@ import type {
 import {
   FEATURE_FIELDS,
   pickFieldValues,
-  placementBlocker,
+  canAddPlacement,
   type FieldValues,
   type FormKind,
 } from "~/lib/maps/editor/feature-fields";
@@ -79,7 +79,7 @@ function TerrainSummary({ coords }: { coords: [number, number] }) {
     { lng: coords[0], lat: coords[1], realm },
     { staleTime: 5 * 60_000 }
   );
-  if (isFetching) return <p className="text-label-secondary text-footnote">Reading the terrain…</p>;
+  if (isFetching) return <p className="text-label-secondary text-footnote">Loading…</p>;
   const metres = data?.elevationMetres;
   const parts = [
     data?.elevation?.zoneName,
@@ -101,7 +101,7 @@ export function PlacementInspector({
 }) {
   const { form, patch } = placementForm(editor, kind);
   const coords = editor.pendingCoordinates;
-  const blocker = placementBlocker(kind, form, {
+  const canAdd = canAddPlacement(kind, form, {
     coordinates: coords,
     geometry: editor.pendingGeometry,
   });
@@ -114,12 +114,7 @@ export function PlacementInspector({
 
   return (
     <div>
-      <InspectorHeader
-        icon={<Icon className="h-4 w-4" />}
-        title={TITLES[kind]}
-        kind="Not saved yet"
-        onClose={cancel}
-      />
+      <InspectorHeader icon={<Icon className="h-4 w-4" />} title={TITLES[kind]} onClose={cancel} />
       <div className="space-y-3 p-3">
         {coords && <TerrainSummary coords={coords} />}
         <FeatureFields
@@ -156,18 +151,16 @@ export function PlacementInspector({
               })
             }
             currentCoords={coords ?? undefined}
-            placeholder="Search wiki articles…"
           />
         </div>
         {editor.mutationError && (
           <p className="text-destructive text-footnote">{editor.mutationError}</p>
         )}
         <div className="flex items-center justify-end gap-2 pt-1">
-          {blocker && <span className="text-label-secondary text-footnote mr-auto">{blocker}</span>}
           <Button variant="ghost" onClick={cancel}>
             Cancel
           </Button>
-          <Button onClick={() => SUBMIT[kind](editor)} disabled={!!blocker || editor.isMutating}>
+          <Button onClick={() => SUBMIT[kind](editor)} disabled={!canAdd || editor.isMutating}>
             Add
           </Button>
         </div>

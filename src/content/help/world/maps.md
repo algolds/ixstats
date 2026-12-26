@@ -22,15 +22,15 @@ Colour overlays shade every nation by one measure, and only one of them is on at
 
 | Overlay | What it shows |
 | --- | --- |
-| Wealth map | GDP per capita |
+| Wealth | GDP per capita |
 | Population density | Sparse to dense |
 | Economic tier | Nations shaded by economic tier |
 | Economic vitality | Overall economic health |
-| Health map | National health |
+| Health | National health |
 | Trade balance | Surplus to deficit |
-| Canon density | How densely a nation is covered by canon stories |
-| Crisis hotspots | An estimated crisis risk from geography, not a list of live crises |
-| Diplomatic network | Friendly, neutral and hostile relationships |
+| Story activity | How densely a nation is covered by canon stories |
+| Crisis risk | An estimated crisis risk from geography, not a list of live crises |
+| Diplomatic relations | Friendly, neutral and hostile relationships |
 | Transport routes | Rail, highways, roads and shipping |
 
 ## Tools and shortcuts

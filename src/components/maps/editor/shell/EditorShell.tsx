@@ -76,7 +76,7 @@ export function EditorShell({
         <div
           ref={viewportRef}
           data-map-container
-          className="pointer-events-none relative min-w-0 flex-1"
+          className="group/viewport pointer-events-none relative min-w-0 flex-1"
         >
           <div className="pointer-events-none absolute inset-x-0 bottom-20 z-10 flex justify-center px-4 sm:bottom-4">
             <EditorErrorBoundary name="Dock">{dock}</EditorErrorBoundary>

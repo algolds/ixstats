@@ -82,7 +82,7 @@ export function WorldProgress({ view, hasWorld, onGenerate }: WorldProgressProps
     return (
       <div className="space-y-2" role="alert">
         <p className="text-destructive text-footnote">
-          {view.error ?? "The world could not be made."}
+          {view.error ?? "Could not make the world."}
         </p>
         <Button size="sm" variant="outline" onClick={onGenerate}>
           Try again
@@ -92,13 +92,8 @@ export function WorldProgress({ view, hasWorld, onGenerate }: WorldProgressProps
   }
   if (hasWorld) return null;
   return (
-    <div className="space-y-2">
-      <p className="text-label-secondary text-footnote">
-        Preview a generated world on the map, tune it, then use it for this realm.
-      </p>
-      <Button size="sm" onClick={onGenerate}>
-        Generate preview
-      </Button>
-    </div>
+    <Button size="sm" className="self-start" onClick={onGenerate}>
+      Generate preview
+    </Button>
   );
 }

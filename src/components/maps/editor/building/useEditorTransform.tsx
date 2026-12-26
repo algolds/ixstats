@@ -148,7 +148,7 @@ export function useEditorTransform({
       liveChannel.emit(null);
       onMapChanged();
     },
-    onError: (err) => notify.error("Could not transform area", err.message),
+    onError: (err) => notify.error("Could not transform the nations", err.message),
   });
 
   const apply = () => {

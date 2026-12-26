@@ -191,7 +191,7 @@ export function variantDisabledReason(
   ctx: Pick<SlotContext, "canEditCoastline">
 ): string | undefined {
   if (COASTLINE_VARIANTS.has(variant) && ctx.canEditCoastline === false) {
-    return "Requires the Coastline & Terrain power";
+    return "Needs coastline permission";
   }
   return undefined;
 }

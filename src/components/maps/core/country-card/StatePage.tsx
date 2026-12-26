@@ -15,7 +15,7 @@ import type { CardPageProps } from "./pages";
 const RECENT = { staleTime: 10 * 60_000 };
 const PLACES_SHOWN = 6;
 
-/** Provinces or cities, the first few until the viewer asks for all. */
+/** Regions or cities, the first few until the viewer asks for all. */
 function PlaceList({
   title,
   empty,
@@ -56,7 +56,7 @@ function PlaceList({
   );
 }
 
-/** The State page: who governs the nation and from where, and its provinces and cities, which the map shows. */
+/** The State page: who governs the nation and from where, and its regions and cities, which the map shows. */
 export function StatePage({
   nation: { countryId, displayName },
   overlayFeatures,
@@ -99,21 +99,11 @@ export function StatePage({
       <PageState
         loading={overlayLoad.loading}
         error={overlayLoad.error}
-        subject="the provinces and cities"
+        subject="the regions and cities"
         onRetry={overlayLoad.retry}
       >
-        <PlaceList
-          title="Provinces"
-          empty="No provinces on the map yet."
-          places={provinces}
-          onChoose={flyTo}
-        />
-        <PlaceList
-          title="Main cities"
-          empty="No cities on the map yet."
-          places={cities}
-          onChoose={flyTo}
-        />
+        <PlaceList title="Regions" empty="No regions yet." places={provinces} onChoose={flyTo} />
+        <PlaceList title="Main cities" empty="No cities yet." places={cities} onChoose={flyTo} />
       </PageState>
     </div>
   );

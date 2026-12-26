@@ -153,7 +153,6 @@ export function PrintExportTab({
           value={form.template as "poster" | "wiki-banner" | "atlas-page"}
           onValueChange={selectTemplate}
         />
-        <p className="text-caption-2 text-label-tertiary">{spec.description}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -202,7 +201,6 @@ export function PrintExportTab({
           <Input
             value={form.subtitle}
             onChange={(e) => patchForm({ subtitle: e.target.value })}
-            placeholder="Optional subtitle"
           />
         </label>
       </div>
@@ -212,7 +210,6 @@ export function PrintExportTab({
         <Input
           value={form.attribution}
           onChange={(e) => patchForm({ attribution: e.target.value })}
-          placeholder="Attribution text (leave empty to hide)"
         />
       </label>
 
@@ -238,7 +235,7 @@ export function PrintExportTab({
       </div>
 
       <div className="space-y-1.5">
-        <span className="text-caption-1 text-label-secondary block">Server preview</span>
+        <span className="text-caption-1 text-label-secondary block">Preview</span>
         <div className="border-separator bg-surface-secondary overflow-hidden rounded-md border">
           <img
             src={previewUrl}

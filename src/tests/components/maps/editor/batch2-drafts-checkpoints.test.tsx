@@ -200,7 +200,7 @@ describe("DraftsCheckpointsSheet", () => {
     const cpTab = screen.getByRole("tab", { name: "Checkpoints" });
     fireEvent.mouseDown(cpTab);
     fireEvent.click(cpTab);
-    expect(screen.getByText(/1 of 10 checkpoints saved/)).toBeInTheDocument();
+    expect(screen.getByText("Checkpoints · 1 of 10")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
 
     // Clicking Compare on a checkpoint switches to Compare tab and triggers dashed overlay

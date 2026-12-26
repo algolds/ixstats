@@ -315,7 +315,6 @@ describe("TransformBar live number fields", () => {
         onDraftChange={onDraftChange}
         onUndo={jest.fn()}
         onReset={jest.fn()}
-        onOptions={jest.fn()}
         onApply={onApply}
         onCancel={jest.fn()}
       />
@@ -325,8 +324,8 @@ describe("TransformBar live number fields", () => {
 
     // Live drag values flow straight into the inputs
     emit({ translateLng: 4.5, translateLat: -2.25, rotateDeg: 15, scaleFactor: 1.25 });
-    expect(screen.getByLabelText("Move East/West (°)")).toHaveValue(4.5);
-    expect(screen.getByLabelText("Move North/South (°)")).toHaveValue(-2.25);
+    expect(screen.getByLabelText("East/west (°)")).toHaveValue(4.5);
+    expect(screen.getByLabelText("North/south (°)")).toHaveValue(-2.25);
     expect(screen.getByLabelText("Rotate (°)")).toHaveValue(15);
     expect(screen.getByLabelText("Scale (%)")).toHaveValue(125);
 
@@ -353,7 +352,6 @@ describe("TransformBar live number fields", () => {
         onDraftChange={jest.fn()}
         onUndo={jest.fn()}
         onReset={jest.fn()}
-        onOptions={jest.fn()}
         onApply={jest.fn()}
         onCancel={jest.fn()}
       />
@@ -372,7 +370,6 @@ describe("TransformBar live number fields", () => {
         onDraftChange={jest.fn()}
         onUndo={jest.fn()}
         onReset={jest.fn()}
-        onOptions={jest.fn()}
         onApply={jest.fn()}
         onCancel={jest.fn()}
       />

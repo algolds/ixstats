@@ -598,7 +598,7 @@ export async function renderRealmMap(
   ];
 
   const scene: MapRenderScene = {
-    realmName: realm?.name ?? "World Map",
+    realmName: realm?.name ?? "World map",
     radiusKm: settings.radiusKm ?? EARTH_RADIUS_KM,
     layers,
     subdivisions,

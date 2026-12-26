@@ -141,7 +141,7 @@ export function ArticlePage({ nation: { countryId, displayName } }: CardPageProp
           )}
         </div>
       ) : (
-        <p className="text-body text-label-secondary">No wiki article for this nation yet.</p>
+        <p className="text-body text-label-secondary">No article yet.</p>
       )}
     </PageState>
   );

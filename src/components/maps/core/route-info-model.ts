@@ -1,4 +1,4 @@
-/** What the route panel knows of a route: its labels, statuses, base speed and freight note. */
+/** What the route panel knows of a route: its labels, statuses and base speed. */
 import {
   Train,
   Car,
@@ -45,10 +45,12 @@ export function formatSignedSpeed(kmh: number): string {
 }
 
 export const TYPE_META: Record<string, { icon: typeof Train; label: string }> = {
-  rail: { icon: Train, label: "Railway" },
-  high_speed_rail: { icon: Train, label: "High-Speed Rail" },
+  rail: { icon: Train, label: "Rail" },
+  high_speed_rail: { icon: Train, label: "High-speed rail" },
   railway: { icon: Train, label: "Conventional rail" },
-  metro: { icon: Train, label: "Metro system" },
+  freight_rail: { icon: Train, label: "Freight rail" },
+  commuter_rail: { icon: Train, label: "Commuter rail" },
+  metro: { icon: Train, label: "Metro" },
   light_rail: { icon: Train, label: "Light rail" },
   monorail: { icon: Train, label: "Monorail" },
   motorway: { icon: Car, label: "Motorway" },
@@ -63,8 +65,8 @@ export const TYPE_META: Record<string, { icon: typeof Train; label: string }> = 
   pipeline: { icon: Droplets, label: "Pipeline" },
   power_grid: { icon: Flash, label: "Power grid" },
   fiber: { icon: Wifi, label: "Fiber optic" },
-  military_supply: { icon: Shield, label: "Mil. Supply" },
-  military_naval: { icon: Shield, label: "Mil. Naval" },
+  military_supply: { icon: Shield, label: "Military supply" },
+  military_naval: { icon: Shield, label: "Naval route" },
 };
 
 /** Route statuses with their label and the semantic tint of the outline status badge. */
@@ -100,32 +102,4 @@ export function initialEditSpeed(route: RouteData) {
   const fallback =
     typeof stored === "number" ? stored : stored ? Number(stored) : routeBaseSpeed(route);
   return routeSpeedKmh(route) ?? fallback;
-}
-
-const INTERMODAL_NOTES = {
-  maritime: {
-    title: "Deepwater Transshipment Corridor",
-    detail: "Connects maritime sea lanes to on-dock rail & drayage trucking terminals.",
-  },
-  freightRail: {
-    title: "Intermodal Freight Rail Spine",
-    detail: "Heavy-haul container rail linked to seaport terminals & classification yards.",
-  },
-  air: {
-    title: "Air Freight Express Corridor",
-    detail: "High-speed cargo link for courier dispatch & perishable airfreight.",
-  },
-  road: {
-    title: "Arterial Highway Freight Route",
-    detail: "Regional drayage corridor connecting production centers to logistics hubs.",
-  },
-};
-
-export function intermodalNote(route: RouteData, family: string) {
-  if (family === "maritime") return INTERMODAL_NOTES.maritime;
-  if (route.routeType === "freight_rail") return INTERMODAL_NOTES.freightRail;
-  if (family === "air") return INTERMODAL_NOTES.air;
-  const arterial = route.routeType === "motorway" || route.routeType === "trunk";
-  if (family === "road" && (arterial || route.isInternational)) return INTERMODAL_NOTES.road;
-  return null;
 }

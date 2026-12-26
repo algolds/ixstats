@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { FeatureCollection } from "geojson";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
@@ -159,7 +158,7 @@ export function useEditorDrafts({
       void utils.geoEditor.listDrafts.invalidate();
       if (draftContext) navigateToRealm(draftContext.sourceSlug, true);
     },
-    onError: (err) => notify.error("Could not discard draft", err.message),
+    onError: (err) => notify.error("Could not discard the draft", err.message),
   });
 
   const openSheet = (tab: DraftsSheetTab) => {
@@ -226,7 +225,7 @@ export function useEditorDrafts({
               ? async () => {
                   const ok = await confirmEditorAction({
                     title: `Discard draft “${draftContext.name}”?`,
-                    description: "This deletes the private draft copy. The live map is untouched.",
+                    description: "The draft and its changes are deleted. This can't be undone.",
                     confirmLabel: "Discard draft",
                     destructive: true,
                   });
@@ -244,7 +243,6 @@ export function useEditorDrafts({
           aria-label={`Comparing map against ${overlays.compare.label}`}
           className="facet-chrome-subtle border-separator pointer-events-auto flex items-center gap-2 border-b px-3 py-1"
         >
-          <Badge variant="secondary">Dashed overlay</Badge>
           <span className="text-caption-1 text-label truncate">
             Comparing against {overlays.compare.label}
           </span>

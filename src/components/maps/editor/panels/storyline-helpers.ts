@@ -3,7 +3,7 @@ import type { EditorFeature } from "~/hooks/map-editor/editor-types";
 /** Feature types a new storyline event can be placed at. */
 const PLACE_TYPE_LABELS: Partial<Record<EditorFeature["type"], string>> = {
   city: "City",
-  poi: "POI",
+  poi: "Place",
   storyPin: "Story pin",
   peak: "Peak",
 };

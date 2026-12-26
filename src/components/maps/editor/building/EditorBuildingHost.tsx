@@ -27,12 +27,14 @@ import {
   type Pt,
 } from "~/lib/maps/editor/drawing/sketch";
 import {
+  COASTLINE_LABELS,
   INITIAL_BUILDING_DRAFTS,
   INITIAL_CONTINENT_DRAFT,
   INITIAL_TRANSFORM_DRAFT,
   QUICK_AREA_KM,
   type BuildingFormDrafts,
   type BuildingTab,
+  WATER_LABELS,
   type SketchRequest,
 } from "./building-types";
 
@@ -90,12 +92,6 @@ export interface BuildingInspectorControllerProps {
   onDone: () => void;
 }
 
-const WATER_LABELS: Record<"river" | "lake" | "route", string> = {
-  river: "Realm river",
-  lake: "Realm lake",
-  route: "Realm route",
-};
-
 /**
  * Headless controller for world-building tools (`New Nation`, `New Continent`, `Coastline`,
  * `Terrain`, `Transform`, realm `Water & routes`, and `Trace Image`). Arms the live canvas
@@ -145,7 +141,7 @@ export function useEditorBuilding({
   const utils = api.useUtils();
   const recompute = api.geoEditor.recomputeDrainage.useMutation({
     onSuccess: () => void utils.geoEditor.terrainUpdateStatus.invalidate(),
-    onError: (e) => notify.error("Could not start the rebuild", e.message),
+    onError: (e) => notify.error("Could not rebuild the drainage", e.message),
   });
   const recomputeDrainage = () => recompute.mutate({ realm });
 
@@ -247,11 +243,11 @@ export function useEditorBuilding({
     setActiveTool(req.tab);
   };
 
-  /** An editable irregular area around a right-click, for the Continent creator. */
+  /** An editable irregular area around a right-click, for the New continent tool. */
   const startQuickArea = (center: Pt, mode: ContinentPatchMode) => {
     transform.cancel();
     setContinentMode(mode);
-    const label = mode === "new-continent" ? "New continent area" : "Terrain area";
+    const label = mode === "new-continent" ? "New continent" : "Terrain area";
     const km = (QUICK_AREA_KM * planetKm) / EARTH_RADIUS_KM;
     setSketch({
       target: { tab: "continent", kind: "polygon", label, quick: { radiusKm: km, baseKm: km } },
@@ -281,7 +277,7 @@ export function useEditorBuilding({
       return;
     }
     if (tool === "nation") {
-      startSketch({ tab: "nation", kind: "polygon", label: "New nation border" });
+      startSketch({ tab: "nation", kind: "polygon", label: "New nation" });
       return;
     }
     if (tool === "continent") {
@@ -289,14 +285,14 @@ export function useEditorBuilding({
       startSketch({
         tab: "continent",
         kind: "polygon",
-        label: mode === "new-continent" ? "New continent area" : "Terrain area",
+        label: mode === "new-continent" ? "New continent" : "Terrain area",
         mode,
       });
       return;
     }
     if (tool === "coastline") {
       const operation = opts?.coastlineOperation ?? "grow";
-      startSketch({ tab: "coastline", kind: "polygon", label: `Coastline (${operation})`, operation });
+      startSketch({ tab: "coastline", kind: "polygon", label: COASTLINE_LABELS[operation], operation });
       return;
     }
     if (tool === "terrain") {
@@ -360,8 +356,12 @@ export function useEditorBuilding({
         >
           <Badge variant="secondary">Terrain updating</Badge>
           <span className="text-caption-1 text-label-secondary truncate">
-            {terrainStatus.stage ?? "Rebuilding relief in the background"}
-            {terrainStatus.percent !== null ? ` · ${Math.round(terrainStatus.percent)}%` : ""}
+            {[
+              terrainStatus.stage,
+              terrainStatus.percent !== null && `${Math.round(terrainStatus.percent)}%`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </FacetMaterial>
       )}
@@ -426,13 +426,6 @@ export function useEditorBuilding({
   };
 }
 
-const HINTS: Record<SketchPhase, string> = {
-  drawing:
-    "Click or drag to draw. Points snap to coasts, borders and rivers (Alt places freely). Finish on the first point or with Enter.",
-  editing:
-    "Drag points, click a midpoint to add one, drag inside to move, use the box to scale or rotate.",
-};
-
 function SketchBar({
   sketch,
   planetKm,
@@ -470,7 +463,7 @@ function SketchBar({
       <Badge variant="secondary">{phase === "drawing" ? "Drawing" : "Editing"}</Badge>
       <span className="text-footnote text-label font-medium">{target.label}</span>
       <span className="text-caption-1 text-label-secondary tabular-nums">
-        {formatReadout(stats, target.kind) || HINTS[phase]}
+        {formatReadout(stats, target.kind)}
       </span>
       {warning && (
         <span role="alert" className="text-caption-1 text-destructive">

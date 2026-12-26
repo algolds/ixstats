@@ -154,14 +154,14 @@ export function NationChanges({
         </Group>
       )}
 
-      {pending === 0 && (
-        <p className="text-footnote text-label-secondary">Nothing pending for this nation.</p>
+      {pending === 0 && !nation.countryId && (
+        <p className="text-footnote text-label-secondary">Nothing pending</p>
       )}
 
       {nation.countryId && (
         <Group label="Recent">
           {recent.length === 0 && (
-            <li className="text-footnote text-label-secondary">No saved changes yet.</li>
+            <li className="text-footnote text-label-secondary">No changes yet</li>
           )}
           {recent.map((item) => (
             <li
@@ -183,8 +183,7 @@ export function NationChanges({
                   onClick={async () => {
                     const ok = await confirmEditorAction({
                       title: `Revert “${item.summary}”?`,
-                      description:
-                        "The map goes back to how it was before this change. Redo or History can bring it back.",
+                      description: "Redo brings it back.",
                       confirmLabel: "Revert",
                     });
                     if (ok) revert.mutate({ realm, entryId: item.id });

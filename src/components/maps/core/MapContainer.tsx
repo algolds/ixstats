@@ -352,16 +352,6 @@ export function MapContainer({
 
   const { handleOpenMyEditor } = state;
   const notify = useNotify();
-  const handleOpenMyEditorWithUser = () => {
-    if (userCountryId) {
-      handleOpenMyEditor();
-    } else {
-      notify.warning(
-        "You need a country to edit the map",
-        "Create or claim one from MyCountry first."
-      );
-    }
-  };
 
   const homeCenter = realmDisplay?.defaultView?.center ?? mapHomeCenter(ixnay);
   // The realm's elevation model draws the relief on the GPU (hillshade, colour relief, 3D terrain)
@@ -429,7 +419,7 @@ export function MapContainer({
   });
 
   if (error) {
-    return <MapLoadError className={className} message={error.message} onRetry={retryMapLayers} />;
+    return <MapLoadError className={className} onRetry={retryMapLayers} />;
   }
 
   const { countryPanelOpen, featurePanelOpen } = getPanelFlags(
@@ -563,7 +553,7 @@ export function MapContainer({
         isAdmin={isAdmin}
         canEditRealmMap={!!realmDisplay?.canEdit}
         hideEditButtons={hideEditButtons}
-        onEditMap={handleOpenMyEditorWithUser}
+        onEditMap={handleOpenMyEditor}
         onOpenWorldEditor={openWorldEditor}
         radiusKm={realmDisplay?.radiusKm}
         layerTypes={realmDisplay?.isIxnay ? undefined : realmDisplay?.layerTypes}

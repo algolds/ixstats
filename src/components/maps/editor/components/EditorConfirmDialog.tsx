@@ -78,11 +78,11 @@ export function confirmEditorAction(options: EditorConfirmOptions): Promise<bool
 
 /** Asks before a generated network takes the place of a nation's `count` routes: their delete is in no history. */
 export function confirmReplaceRoutes(count: number, types: readonly GeneratableRouteType[]) {
-  const now = count > 0 ? ` (${count} ${count === 1 ? "route" : "routes"} now)` : "";
+  const now = count > 0 ? `${count} ${count === 1 ? "route" : "routes"}` : "every route";
   const made = types.map((type) => (ROUTE_STYLES[type]?.label ?? type).toLowerCase()).join(", ");
   return confirmEditorAction({
     title: "Replace this nation's routes?",
-    description: `All of its routes and hubs are deleted, hand-drawn ones too${now}. A new network between its cities takes their place: ${made}. This can't be undone.`,
+    description: `Deletes ${now} and every hub, hand-drawn ones too, and adds new ones: ${made}. This can't be undone.`,
     confirmLabel: "Replace routes",
     destructive: true,
     focusCancel: true,

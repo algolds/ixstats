@@ -15,5 +15,5 @@ export function invalidateMapViews(utils: ReturnType<typeof api.useUtils>, { lis
 
 export const notifySuccess = (title: string) =>
   ({ title, type: "success", priority: "low" }) as const;
-export const notifyFailure = (title: string, message: string) =>
+export const notifyFailure = (title: string, message?: string) =>
   ({ title, message, type: "error", priority: "high" }) as const;

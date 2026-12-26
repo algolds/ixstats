@@ -18,6 +18,7 @@ import { rainSentence, temperatureSentence, type ClimateReading } from "~/lib/ma
 import { getZoneByColor, isLandBand } from "~/lib/maps/elevation-config";
 import { formatLatLng } from "~/lib/maps/map-view-link";
 import { Button } from "~/components/ui/button";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { MapCardFrame } from "./MapCardFrame";
 
 // Loaded on its own, so Recharts stays out of the map's first bundle; the placeholder holds its height
@@ -180,6 +181,7 @@ export default function MapPinInfoPanel({
   serverError,
   onClose,
 }: MapPinInfoPanelProps) {
+  const isMobile = useIsMobile();
   const elevation = resolveElevation(serverResult, clientResult?.altitude?.properties);
   const climate = resolveClimate(serverResult, clientResult?.climate?.properties);
   const countryName = resolveCountryName(serverResult, clientResult?.political?.properties);
@@ -205,52 +207,44 @@ export default function MapPinInfoPanel({
     },
     { icon: Cloud, label: "Climate", value: climate.name, color: climate.color },
     ...yearRows(serverResult?.monthlyClimate),
-    { icon: Flag, label: "Country", value: countryName },
+    { icon: Flag, label: "Nation", value: countryName },
     ...(subdivision?.name || isServerLoading
-      ? [{ icon: Map, label: subdivision?.type ?? "Subdivision", value: subdivision?.name ?? null }]
+      ? [{ icon: Map, label: subdivision?.type ?? "Region", value: subdivision?.name ?? null }]
       : []),
   ];
 
-  return (
-    <MapCardFrame
-      label="Dropped pin details"
-      onClose={onClose}
-      peekContent={
-        <div className="flex items-center gap-3">
-          <MapPin className="text-blue h-5 w-5 shrink-0" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <h3 className="text-label text-headline truncate">What&apos;s here</h3>
-            <span className="text-label-secondary text-footnote tabular-nums">
-              {formatLatLng(pinPosition.lng, pinPosition.lat)}
-            </span>
-          </div>
-        </div>
-      }
-    >
-      <div className="border-separator flex items-center justify-between border-b px-4 py-2">
-        <div className="flex items-center gap-2">
-          <MapPin className="text-blue h-4 w-4" aria-hidden />
-          <h3 className="text-label text-headline">What's here</h3>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label="Close"
-          className="text-label-secondary h-8 w-8 rounded-full"
-        >
-          <X aria-hidden />
-        </Button>
+  const title = (
+    <div className="flex items-center gap-3">
+      <MapPin className="text-blue h-5 w-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <h3 className="text-label text-headline truncate">What&apos;s here</h3>
+        <span className="text-label-secondary text-footnote tabular-nums">
+          {formatLatLng(pinPosition.lng, pinPosition.lat)}
+        </span>
       </div>
+    </div>
+  );
+
+  return (
+    <MapCardFrame label="What's here" onClose={onClose} peekContent={title}>
+      {/* On phones the sheet's own header has the title and Close */}
+      {!isMobile && (
+        <div className="border-separator flex items-center justify-between border-b px-4 py-2">
+          {title}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label="Close"
+            className="text-label-secondary h-8 w-8 rounded-full"
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+      )}
 
       <div className="min-h-0 overflow-y-auto">
-        <div className="border-separator border-b px-4 py-2">
-          <div className="text-label-secondary text-footnote tabular-nums">
-            {formatLatLng(pinPosition.lng, pinPosition.lat)}
-          </div>
-        </div>
-
         <div className="divide-separator divide-y px-4">
           {rows.map((row) => (
             <InfoRow key={row.label} serverLoading={isServerLoading} {...row} />
@@ -259,23 +253,15 @@ export default function MapPinInfoPanel({
 
         {serverResult?.monthlyClimateFailed && (
           <p className="border-separator text-label-secondary text-footnote border-t px-4 py-2">
-            Temperature and rain could not be read. Try again in a moment.
+            Temperature and rain could not be read.
           </p>
         )}
 
         {serverError && (
           <div className="border-separator border-t px-4 py-2">
-            <span className="text-destructive text-footnote">
-              Live terrain lookup failed; showing cached map layers.
-            </span>
+            <span className="text-destructive text-footnote">Some details could not load.</span>
           </div>
         )}
-
-        <div className="px-4 py-2 text-center">
-          <span className="text-label-secondary text-footnote">
-            Select another place to move the pin
-          </span>
-        </div>
       </div>
     </MapCardFrame>
   );

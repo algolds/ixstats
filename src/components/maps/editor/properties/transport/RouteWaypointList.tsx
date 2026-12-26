@@ -59,12 +59,10 @@ export const RouteWaypointList = memo(function RouteWaypointList({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <span className="text-caption text-label-secondary block font-medium">
-          Route name & properties
-        </span>
+        <span className="text-caption text-label-secondary block font-medium">Route name</span>
         <Input
           type="text"
-          placeholder="e.g. Trans-National Highway 1"
+          aria-label="Route name"
           value={routeName}
           onChange={(e) => setRouteName(e.target.value)}
           className="rounded-control-sm text-footnote h-8 px-2.5"
@@ -88,7 +86,7 @@ export const RouteWaypointList = memo(function RouteWaypointList({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-caption text-label-secondary font-medium tabular-nums">
-              Waypoints ({waypointCount})
+              Points ({waypointCount})
             </span>
             {waypointCount >= 2 && (
               <div className="flex items-center gap-1">
@@ -111,7 +109,6 @@ export const RouteWaypointList = memo(function RouteWaypointList({
                 className="text-label-secondary"
                 type="button"
                 onClick={onUndoWaypoint}
-                title="Undo last waypoint"
               >
                 <Undo2 className="h-3 w-3" /> Undo
               </Button>
@@ -123,7 +120,6 @@ export const RouteWaypointList = memo(function RouteWaypointList({
                 className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 type="button"
                 onClick={onClearWaypoints}
-                title="Clear all waypoints"
               >
                 <Trash2 className="h-3 w-3" /> Clear
               </Button>
@@ -133,7 +129,7 @@ export const RouteWaypointList = memo(function RouteWaypointList({
 
         {waypointCount === 0 ? (
           <div className="border-separator text-label-secondary rounded-control-sm text-footnote border border-dashed p-4 text-center">
-            Click on the map or snap to settlements to place path nodes.
+            No points yet
           </div>
         ) : (
           <Card className="max-h-48 space-y-1 overflow-y-auto p-2">
@@ -172,12 +168,12 @@ export const RouteWaypointList = memo(function RouteWaypointList({
           {isSavingManual ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Saving Transit Corridor...</span>
+              <span>Saving…</span>
             </>
           ) : (
             <>
               <Check className="h-3.5 w-3.5" />
-              <span>Commit Route ({waypointCount} points)</span>
+              <span>Save route</span>
             </>
           )}
         </Button>

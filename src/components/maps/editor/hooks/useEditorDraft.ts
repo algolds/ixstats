@@ -41,7 +41,7 @@ function writeDraft(key: string, draft: EditorDraft | null) {
 
 const DRAFT_LABELS: Partial<Record<EditorDraft["mode"], string>> = {
   "add-city": "a city",
-  "add-poi": "a point of interest",
+  "add-poi": "a place",
   "add-peak": "a peak",
   "add-subdivision": "a region",
   "add-lake": "a lake",
@@ -81,7 +81,7 @@ export function useEditorDraft(
     const what = DRAFT_LABELS[saved.mode] ?? "a feature";
     void confirmEditorAction({
       title: "Restore unsaved work?",
-      description: `You were adding ${what} ${new Date(saved.savedAt).toLocaleString()} and did not save it.`,
+      description: `You were adding ${what} (${new Date(saved.savedAt).toLocaleString()}).`,
       confirmLabel: "Restore",
       cancelLabel: "Discard",
     }).then((ok) => {

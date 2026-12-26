@@ -78,7 +78,7 @@ function scaleLegend(
   };
 }
 
-const WEALTH_LEGEND = scaleLegend("wealth", "GDP per capita", ["Low", "Mid", "High"]);
+const WEALTH_LEGEND = scaleLegend("wealth", "GDP per person", ["Low", "Mid", "High"]);
 
 const POPULATION_LEGEND = scaleLegend("population", "Population density", [
   "Sparse",
@@ -109,7 +109,7 @@ const DIPLOMACY_LEGEND: OverlayLegend = {
 
 const TRANSPORT_LEGEND: OverlayLegend = {
   type: "line-legend",
-  title: "Transport network",
+  title: "Transport routes",
   lines: [
     { color: "#374151", style: "solid", label: "Rail" },
     { color: "#f97316", style: "solid", label: "Highway" },
@@ -119,15 +119,11 @@ const TRANSPORT_LEGEND: OverlayLegend = {
 };
 
 // New overlays reuse the choropleth fill renderer with their own legend titles.
-const ECONOMIC_TIER_LEGEND = scaleLegend("wealth", "Economic tier by GDP per capita", [
-  "Low",
-  "Mid",
-  "High",
-]);
+const ECONOMIC_TIER_LEGEND = scaleLegend("wealth", "Economic tier", ["Low", "Mid", "High"]);
 
 const VITALITY_LEGEND = scaleLegend("wealth", "Economic vitality", ["Low", "Mid", "High"]);
 
-const HEALTH_LEGEND = scaleLegend("neutral", "National health index", ["Low", "Mid", "High"]);
+const HEALTH_LEGEND = scaleLegend("neutral", "Health", ["Low", "Mid", "High"]);
 
 // The server ranks surplus low and deficit high, so the ramp runs from surplus to deficit.
 const TRADE_BALANCE_LEGEND = scaleLegend("neutral", "Trade balance, surplus to deficit", [
@@ -136,11 +132,7 @@ const TRADE_BALANCE_LEGEND = scaleLegend("neutral", "Trade balance, surplus to d
   "Deficit",
 ]);
 
-const CANON_DENSITY_LEGEND = scaleLegend("canon", "Canon density", [
-  "Quiet",
-  "Active",
-  "Story-dense",
-]);
+const CANON_DENSITY_LEGEND = scaleLegend("canon", "Story activity", ["Quiet", "Active", "Busy"]);
 
 // Bridge the unified render context to each component's concrete prop shape so
 // IxWorldMap can render every overlay from one loop without rewriting components.
@@ -204,7 +196,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   // Fill overlays (recolor fill-political; mutually exclusive)
   wealth: {
     id: "wealth",
-    label: "Wealth map",
+    label: "Wealth",
     category: "fill",
     icon: TrendingUp,
     defaultVisible: false,
@@ -224,7 +216,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   crises: {
     id: "crises",
-    label: "Crisis hotspots",
+    label: "Crisis risk",
     category: "fill",
     icon: AlertTriangle,
     defaultVisible: false,
@@ -248,7 +240,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   // Analytics overlays (independent layers; combinable; default-off)
   diplomacy: {
     id: "diplomacy",
-    label: "Diplomatic network",
+    label: "Diplomatic relations",
     category: "analytics",
     icon: Network,
     defaultVisible: false,
@@ -310,7 +302,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   health: {
     id: "health",
-    label: "Health map",
+    label: "Health",
     category: "fill",
     icon: Heart,
     defaultVisible: false,
@@ -330,7 +322,7 @@ const OVERLAY_REGISTRY: Record<string, OverlayPluginDefinition> = {
   },
   canonDensity: {
     id: "canonDensity",
-    label: "Canon density",
+    label: "Story activity",
     category: "fill",
     icon: Flame,
     defaultVisible: false,

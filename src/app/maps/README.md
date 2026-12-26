@@ -18,7 +18,7 @@ For the full system guide (component catalog, procedural worldgen, classificatio
 
 Players edit their own nation in place: the country editor (`MapEditorOverlay`) opens over the map from `/maps`.
 
-This page is a client component (`export const dynamic = "force-dynamic"`). `layout.tsx` sets the metadata (`World Map - IxStates`, the same standalone and embedded).
+This page is a client component (`export const dynamic = "force-dynamic"`). `layout.tsx` sets the metadata (`World map - IxStates`, the same standalone and embedded).
 
 ### URL parameters (deep linking)
 
@@ -65,7 +65,7 @@ The page itself only resolves URL params and renders `<MapContainer>` with `show
 | Area | Contents |
 |------|----------|
 | Top centre | Halo (`MapsHalo`): greeting, search, help & tour, notifications, settings (theme, projection, 3D terrain) |
-| Top left | Toolbar: Layers, Analytics, Labels, Measure, Pin, Edit Map / World Editor (panels close on Esc or a click outside) |
+| Top left | Toolbar: Layers, Analytics, Labels, Measure, Pin, Edit map / Edit the realm map (panels close on Esc or a click outside) |
 | Right (desktop) | Country / feature panel (`w-96`); the timeline pill and credits move left of it while it is open |
 | Right edge | Zoom, Go to my nation, and a compass while the map is turned or tilted (`MapViewControls`) |
 | Bottom (mobile) | Snap bottom sheet — peek → half → full; drag the handle or tap it (it is also a keyboard button), or close it with its button |

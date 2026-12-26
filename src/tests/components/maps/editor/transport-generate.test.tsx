@@ -50,29 +50,27 @@ jest.mock("~/trpc/react", () => {
 
 // A Radix tab opens on mouse down
 const openGenerate = () => fireEvent.mouseDown(screen.getByRole("tab", { name: "Generate" }));
-const generate = () => fireEvent.click(screen.getByRole("button", { name: /Generate Routes/ }));
+const generate = () => fireEvent.click(screen.getByRole("button", { name: /Generate routes/ }));
 
 it("says why nothing was generated, in place of the earlier success", () => {
   render(<TransportPropertyForm countryId="k1" onCancel={() => undefined} />);
   openGenerate();
   generate();
   openGenerate();
-  expect(screen.getByRole("status").textContent).toContain("Routes generated successfully!");
+  expect(screen.getByRole("status").textContent).toContain("Routes generated");
   expect(screen.queryByRole("alert")).toBeNull();
 
   mockOutcome.error = REFUSAL;
   generate();
 
   expect(screen.getByRole("alert").textContent).toBe(REFUSAL);
-  expect(screen.queryByText("Routes generated successfully!")).toBeNull();
+  expect(screen.queryByText("Routes generated")).toBeNull();
 });
 
-it("says that replacing the network removes hand-drawn routes and hubs as well", () => {
+it("leaves the existing routes in place unless asked to replace them", () => {
   render(<TransportPropertyForm countryId="k1" onCancel={() => undefined} />);
   openGenerate();
-  const box = screen.getByRole("checkbox", {
-    name: "Replace all of this nation's routes and hubs, hand-drawn ones too",
-  });
+  const box = screen.getByRole("checkbox", { name: "Replace existing routes" });
   expect(box.getAttribute("aria-checked")).toBe("false");
 });
 
@@ -86,7 +84,7 @@ it("asks before it replaces them, and only then", async () => {
     </>
   );
   openGenerate();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Replace all/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Replace existing routes" }));
   generate();
   const cancel = await screen.findByRole("button", { name: "Cancel" });
   expect(screen.getByRole("alertdialog")).toHaveTextContent(/hand-drawn.*rail, highway/);
@@ -141,5 +139,5 @@ it("announces the success in a box that was there before, on the tab the panel m
   generate();
   expect(screen.getByRole("tab", { name: /Routes/ })).toHaveAttribute("aria-selected", "true");
   expect(screen.getByRole("status")).toBe(box);
-  expect(box).toHaveTextContent("Routes generated successfully!");
+  expect(box).toHaveTextContent("Routes generated");
 });

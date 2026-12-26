@@ -7,7 +7,6 @@ import { Checkbox } from "~/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -17,7 +16,7 @@ import { AUTO_LINK_MIN_CONFIDENCE, type MatchReason } from "~/lib/maps/nation-na
 const REASON_LABELS: Record<MatchReason, string> = {
   exact: "Same name",
   normalized: "Same name, other spelling",
-  "state-form": "Same name without its state form",
+  "state-form": "Same short name",
   similar: "Similar spelling",
 };
 
@@ -63,13 +62,9 @@ export function AutoMatchReviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent aria-describedby={undefined} className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Auto-Match regions to nations</DialogTitle>
-          <DialogDescription>
-            Matched by name, ignoring case, accents, hyphens and state forms like "Republic of", and
-            by the roster's nation pages and source keys. Check each match before linking it.
-          </DialogDescription>
+          <DialogTitle>Match shapes to nations</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
@@ -78,7 +73,7 @@ export function AutoMatchReviewDialog({
           <p className="text-destructive text-footnote">{error.message}</p>
         ) : suggestions.length === 0 ? (
           <p className="text-label-secondary text-footnote">
-            No unlinked region matches a nation{data ? ` (${data.unlinkedRegions} unlinked)` : ""}.
+            No matches{data ? ` (${data.unlinkedRegions} unlinked)` : ""}
           </p>
         ) : (
           <ul

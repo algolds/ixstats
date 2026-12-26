@@ -5,8 +5,6 @@ import { Map, WarningCircle as AlertCircle } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { FacetMaterial } from "~/components/ui/facet";
 import { Skeleton } from "~/components/ui/skeleton";
-import type { Geometry, MultiPolygon, Polygon } from "geojson";
-import { getAllRings } from "~/lib/maps/border-editor";
 
 export function EditorLoadingScreen({ countryName }: { countryName?: string | null }) {
   return (
@@ -20,7 +18,7 @@ export function EditorLoadingScreen({ countryName }: { countryName?: string | nu
       >
         <Map className="text-tint mx-auto h-6 w-6" aria-hidden />
         <div>
-          <h2 className="text-label text-headline">Loading map editor…</h2>
+          <h2 className="text-label text-headline">Loading…</h2>
           {countryName && <p className="text-label-secondary text-footnote mt-1">{countryName}</p>}
         </div>
         <div className="space-y-2" aria-hidden>
@@ -30,12 +28,6 @@ export function EditorLoadingScreen({ countryName }: { countryName?: string | nu
       </FacetMaterial>
     </div>
   );
-}
-
-export function countGeometryVertices(geometry: Geometry | object): number {
-  const geo = geometry as { type?: string; coordinates?: unknown };
-  if (!geo.coordinates || (geo.type !== "Polygon" && geo.type !== "MultiPolygon")) return 0;
-  return getAllRings(geo as Polygon | MultiPolygon).reduce((sum, ring) => sum + ring.length, 0);
 }
 
 interface ErrorBoundaryProps {
@@ -59,9 +51,7 @@ export class EditorErrorBoundary extends Component<ErrorBoundaryProps, { hasErro
       return (
         <div className="flex flex-col items-center justify-center gap-2 p-4 text-center">
           <AlertCircle className="text-destructive h-5 w-5" aria-hidden />
-          <p className="text-label-secondary text-footnote">
-            {this.props.name} encountered an error
-          </p>
+          <p className="text-label-secondary text-footnote">{this.props.name} stopped working</p>
           <Button variant="secondary" size="xs" onClick={() => this.setState({ hasError: false })}>
             Retry
           </Button>

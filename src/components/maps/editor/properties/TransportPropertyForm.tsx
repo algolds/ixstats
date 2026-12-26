@@ -36,14 +36,12 @@ export interface TransportPropertyFormProps {
 function PanelHeader({
   title,
   closeLabel,
-  closeTitle,
   onClose,
   closeClassName,
   iconClassName,
 }: {
   title: string;
   closeLabel: string;
-  closeTitle?: string;
   onClose: () => void;
   closeClassName: string;
   iconClassName: string;
@@ -59,7 +57,6 @@ function PanelHeader({
         variant="ghost"
         size="icon-sm"
         onClick={onClose}
-        title={closeTitle}
         aria-label={closeLabel}
         className={closeClassName}
       >
@@ -105,7 +102,7 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
   const generateRoutes = api.transport.generateRoutes.useMutation({
     onSuccess: () => {
       refetchRoutes(utils);
-      setGenerateNotice("Routes generated successfully!");
+      setGenerateNotice("Routes generated");
       setUserTab("routes");
     },
   });
@@ -131,7 +128,7 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
       const props = (f.properties ?? {}) as Record<string, unknown>;
       return {
         id: String(props.id ?? ""),
-        name: String(props.name || "Unnamed Route"),
+        name: String(props.name || "Unnamed route"),
         type: String(props.routeType || "road"),
         status: String(props.status || "active"),
         lengthKm: typeof props.lengthKm === "number" ? props.lengthKm : undefined,
@@ -151,7 +148,7 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
       setRouteName("");
       setUserTab("routes");
     } catch (err) {
-      setManualError(err instanceof Error ? err.message : "Failed to commit route");
+      setManualError(err instanceof Error ? err.message : "Could not save the route");
     } finally {
       setIsSavingManual(false);
     }
@@ -179,10 +176,9 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
     return (
       <div className="text-label flex h-full flex-col">
         <PanelHeader
-          title="Edit route path"
-          closeLabel="Close edit mode"
+          title="Edit route"
+          closeLabel="Close route"
           onClose={closeEdit}
-          closeTitle="Close edit mode"
           closeClassName="text-label-secondary hover:bg-fill-3 hover:text-label rounded-control-sm size-6"
           iconClassName="h-3.5 w-3.5"
         />
@@ -206,8 +202,8 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
   return (
     <div className="text-label flex h-full flex-col">
       <PanelHeader
-        title="Transport network"
-        closeLabel="Close transport network"
+        title="Routes"
+        closeLabel="Close routes"
         onClose={onCancel}
         closeClassName="text-label-secondary"
         iconClassName="size-3.5"
@@ -215,7 +211,7 @@ export const TransportPropertyForm = React.memo(function TransportPropertyForm({
 
       <div className="border-separator border-b p-2">
         <SegmentedControl
-          aria-label="Transport network"
+          aria-label="Routes"
           asTabs
           fullWidth
           size="sm"

@@ -35,20 +35,15 @@ export const CommitStep = memo(function CommitStep({ importer }: CommitStepProps
 
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-label text-body font-medium">Import summary</h3>
-        <p className="text-label-secondary text-footnote mt-1">
-          Review and confirm the {isCities ? "city" : "province"} import.
-        </p>
-      </div>
+      <h3 className="text-label text-body font-medium">Import summary</h3>
 
       {isCities ? (
         <>
           <SummaryCard
             rows={[
-              { label: "Cities to import", value: importer.alignedCities.length },
+              { label: "Cities", value: importer.alignedCities.length },
               {
-                label: "National capitals",
+                label: "Capitals",
                 value: importer.alignedCities.filter((c) => c.isCapital).length,
               },
             ]}
@@ -61,7 +56,7 @@ export const CommitStep = memo(function CommitStep({ importer }: CommitStepProps
                 className="border-separator flex items-center justify-between border-b px-3 py-2 last:border-0"
               >
                 <span className="text-label text-footnote">
-                  {c.name || `Unnamed City ${index + 1}`}
+                  {c.name || `Unnamed city ${index + 1}`}
                 </span>
                 {c.isCapital && (
                   <span className="bg-tint-fill text-tint text-caption rounded-control-sm px-2 py-0.5 font-semibold">
@@ -76,7 +71,7 @@ export const CommitStep = memo(function CommitStep({ importer }: CommitStepProps
         <>
           <SummaryCard
             rows={[
-              { label: "Provinces to create", value: provinces.length },
+              { label: "Regions", value: provinces.length },
               ...(report
                 ? [
                     { label: "Coverage", value: `${report.coveragePercent}%` },
@@ -124,12 +119,12 @@ export const CommitStep = memo(function CommitStep({ importer }: CommitStepProps
             <div>
               <span className="text-caption text-yellow flex items-center gap-1">
                 <Replace className="h-3 w-3" />
-                Replace existing subdivisions
+                Replace existing regions
               </span>
               <p className="text-label-secondary text-footnote mt-0.5">
-                Delete {importer.existingSubdivisions.length} existing subdivision
-                {importer.existingSubdivisions.length !== 1 ? "s" : ""} before importing. This
-                cannot be undone.
+                Deletes {importer.existingSubdivisions.length}{" "}
+                {importer.existingSubdivisions.length === 1 ? "region" : "regions"}. Undo (Ctrl+Z)
+                restores them.
               </p>
             </div>
           </label>
@@ -139,10 +134,7 @@ export const CommitStep = memo(function CommitStep({ importer }: CommitStepProps
       {!isCities && report && !report.valid && (
         <div className="border-separator rounded-control text-footnote text-yellow flex items-start gap-2 border px-3 py-2">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            Topology issues were detected. You can still import, but provinces may have gaps or
-            overlaps that need manual correction later.
-          </span>
+          <span>Some shape problems are not fixed.</span>
         </div>
       )}
     </div>

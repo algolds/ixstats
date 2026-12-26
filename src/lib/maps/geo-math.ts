@@ -53,8 +53,6 @@ const activeScale: WorldScale = {
 };
 
 const DEG2RAD = Math.PI / 180;
-const KM_PER_MI = 1.60934;
-const SQKM_PER_SQMI = 2.58999;
 
 /**
  * Haversine distance between two [lng, lat] points, in km on the active planet (or an explicit `radiusKm`).
@@ -130,16 +128,6 @@ export function geometryAreaSqKm(geometry: {
 }
 
 /**
- * Compute area in IxEarth sq mi.
- */
-export function geometryAreaSqMi(geometry: {
-  type: string;
-  coordinates: number[][][] | number[][][][];
-}): number {
-  return geometryAreaSqKm(geometry) / SQKM_PER_SQMI;
-}
-
-/**
  * Compute perimeter of a coordinate ring in IxEarth km.
  */
 export function ringPerimeterKm(ring: [number, number][]): number {
@@ -169,13 +157,6 @@ export function polylineLengthKm(points: [number, number][]): number {
 }
 
 /**
- * Compute length in IxEarth miles.
- */
-export function polylineLengthMi(points: [number, number][]): number {
-  return polylineLengthKm(points) / KM_PER_MI;
-}
-
-/**
  * Initial bearing from point A to point B in degrees (0-360).
  * Scale-independent (bearing doesn't change with planet size).
  */
@@ -186,14 +167,6 @@ export function bearing(a: [number, number], b: [number, number]): number {
   const y = Math.sin(dLng) * Math.cos(lat2);
   const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-}
-
-/**
- * Compass direction label from bearing (N, NE, E, SE, S, SW, W, NW).
- */
-export function compassDirection(deg: number): string {
-  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return dirs[Math.round(deg / 45) % 8]!;
 }
 
 /**

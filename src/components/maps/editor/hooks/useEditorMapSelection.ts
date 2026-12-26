@@ -237,7 +237,7 @@ export function useEditorMapSelection({
           ? {
               id: "gap",
               type: "gap",
-              name: "Negative Space",
+              name: "Gap",
               coordinates: [e.lngLat.lng, e.lngLat.lat],
               geometry: hit.feature.geometry,
               properties: {},

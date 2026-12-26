@@ -49,7 +49,7 @@ export const geoEditorOutputRouter = createTRPCRouter({
       return {
         realmId,
         realmSlug: realm?.slug ?? realmId,
-        realmName: realm?.name ?? "World Map",
+        realmName: realm?.name ?? "World map",
         mapVersion: realm?.mapVersion ?? 0,
         defaultStyleId: settings.defaultStyleId ?? null,
         savedStyleIds: (settings.savedStyles ?? []).map((s) => s.id),

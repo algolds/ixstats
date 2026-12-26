@@ -3,25 +3,38 @@
 import { useMemo } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { MultiPolygon, Polygon } from "geojson";
+import { Button } from "~/components/ui/button";
 import type { MapEditorOverlayReturnState } from "../hooks/useMapEditorOverlayState";
 import type { ToolSlotId } from "~/lib/maps/editor/tool-slots";
 import { FloatingDock } from "./FloatingDock";
 import { LassoOptions, RulerReadout, SnapOptions, SplitRegionOptions } from "./ToolOptionsDock";
-import { DraftBar } from "./ShapeDock";
+import { DraftBar, ShapeOptions } from "./ShapeDock";
 
 interface EditorDockSlotProps {
   state: MapEditorOverlayReturnState;
   isWorldMode: boolean;
   editorMap: MapLibreMap | null;
   activeSlot: ToolSlotId | null;
+  /** The territory brush, shared with the map's border layers */
+  brush: BrushState;
+  onBrushChange: (next: BrushState) => void;
+  onExitShape: () => void;
 }
 
-/** Slim floating bottom canvas HUD: quick readouts, Snap/Grid, and the shape draft commit bar. */
+export interface BrushState {
+  radius: number;
+  targetId: string | null;
+}
+
+/** Slim floating bottom canvas HUD: quick readouts, Snap/Grid, the shape tools and the shape draft commit bar. */
 export function EditorDockSlot({
   state,
   isWorldMode,
   editorMap,
   activeSlot,
+  brush,
+  onBrushChange,
+  onExitShape,
 }: EditorDockSlotProps) {
   const { editor, borderState, borderActions, activeEditorMode } = state;
   const inShape = activeEditorMode === "border_edit" && !!borderState.featureId;
@@ -56,12 +69,38 @@ export function EditorDockSlot({
           }}
         />
       )}
+      {editor.mode === "add-route" && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="order-last ml-auto"
+          onClick={() => {
+            editor.resetForm();
+            editor.clearRouteWaypoints();
+            editor.setMode("view");
+          }}
+        >
+          Cancel
+        </Button>
+      )}
       {snaps && (
         <SnapOptions
           enabled={state.snapEnabled}
           onEnabled={state.setSnapEnabled}
           showGrid={state.showGrid}
           onShowGrid={state.setShowGrid}
+        />
+      )}
+      {inShape && (
+        <ShapeOptions
+          state={borderState}
+          actions={borderActions}
+          brushRadius={brush.radius}
+          onBrushRadius={(radius) => onBrushChange({ ...brush, radius })}
+          brushTargetId={brush.targetId}
+          onBrushTarget={(targetId) => onBrushChange({ ...brush, targetId })}
+          sharedEdgesLocked={!isWorldMode}
+          onExit={onExitShape}
         />
       )}
       {inShape && (

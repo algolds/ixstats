@@ -275,7 +275,7 @@ Manage action and makes an archived realm read-only. Officers must own a nation 
 **Map editors:** `canEditRealmMap` / `canImportRealmMap` (`realms.access.ts`) allow site admins, the founder and
 officers holding `map`, in their own realm only; Ixnay's map stays with site admins, and an archived realm's map is
 read-only (`realmMapAccess`, `realms.map-access.ts`). The world editor's procedures (border edit, split and merge,
-region links, linkage validation and Auto-Match, realm labels) resolve the edited realm through `editableMapRealmId`
+region links, linkage validation and name matching, realm labels) resolve the edited realm through `editableMapRealmId`
 (`src/server/api/trpc/realm-scope.ts`) and refuse any other realm with `FORBIDDEN`. Founders and map officers open the
 world editor from **World editor** on `/maps?realm=<slug>`. A map officer renames a region, not the nation linked to
 it. They also create a nation from an unlinked shape in their realm (each one recorded in `AdminAuditLog` for site

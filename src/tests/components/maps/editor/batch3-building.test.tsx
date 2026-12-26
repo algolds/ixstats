@@ -122,7 +122,7 @@ describe("TraceImagePanel", () => {
     fireEvent.keyDown(slider, { key: "ArrowRight" });
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ opacity: 0.51 }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Fit to current view" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fit to view" }));
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ bounds: [-30, -15, 30, 15] })
     );
@@ -179,7 +179,7 @@ describe("BuildingInspector", () => {
     );
 
     fireEvent.change(screen.getByLabelText("Nation shape name"), { target: { value: "Valenholm" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create nation shape" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create nation" }));
     expect(createNationMutate).toHaveBeenCalledWith(
       expect.objectContaining({ realm: "ostrava", name: "Valenholm" })
     );
@@ -206,7 +206,7 @@ describe("BuildingInspector", () => {
 
   it("does not leak another tool's sketch points into this tool", () => {
     render(<Inspector activeTool="coastline" sketchPoints={TRIANGLE} sketchTarget={NATION_SKETCH} />);
-    expect(screen.getByRole("button", { name: "Apply coastline edit" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Apply coastline" })).toBeDisabled();
   });
 
   it("applies when the Apply counter goes up, and never again on a remount", () => {
