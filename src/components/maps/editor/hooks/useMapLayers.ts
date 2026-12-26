@@ -283,7 +283,7 @@ export function useMapLayers({
     };
   }, [map, sharedWorldMap]);
 
-  // Layers panel "Country Border" eye toggle.
+  // Layers panel "Nation border" eye toggle.
   useEffect(() => {
     if (!map || !isLoaded) return;
     const hidden = layerVisibilityRef.current?.border === false;

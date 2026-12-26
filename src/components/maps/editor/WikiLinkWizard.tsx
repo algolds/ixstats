@@ -50,8 +50,6 @@ interface WikiLinkWizardProps {
   onImport?: (fields: WikiImportableFields) => void;
   /** Current map coordinates for conflict detection */
   currentCoords?: [number, number];
-  /** Placeholder text */
-  placeholder?: string;
 }
 
 type Infobox = RouterOutputs["geoWiki"]["parseWikiInfobox"];
@@ -117,14 +115,12 @@ function InfoboxCard({
 
       {isLoading && (
         <div className="text-label-secondary text-footnote flex items-center gap-2 py-2">
-          <Loader2 className="h-3 w-3 animate-spin" /> Parsing infobox...
+          <Loader2 className="h-3 w-3 animate-spin" /> Loading…
         </div>
       )}
 
       {infobox && !infobox.hasInfobox && (
-        <div className="text-label-secondary text-footnote py-1">
-          No infobox found on this page.
-        </div>
+        <div className="text-label-secondary text-footnote py-1">No infobox</div>
       )}
 
       {infobox?.hasInfobox && (
@@ -145,7 +141,7 @@ function InfoboxCard({
           {coordDistance !== null && coordDistance > 50 && (
             <div className="text-footnote text-yellow mt-2 flex items-center gap-2">
               <AlertTriangle className="h-3 w-3 shrink-0" />
-              Wiki coords are {coordDistance.toLocaleString()} km from map position
+              The article is {coordDistance.toLocaleString()} km away
             </div>
           )}
 
@@ -156,7 +152,7 @@ function InfoboxCard({
               className="mt-2 w-full justify-center"
               onClick={onImport}
             >
-              <Check className="h-3 w-3" /> Import fields to form
+              <Check className="h-3 w-3" /> Import fields
             </Button>
           )}
         </>
@@ -167,17 +163,13 @@ function InfoboxCard({
 
 function WikiSearch({
   enabled,
-  placeholder,
   wiki,
   onSelect,
-  onSkip,
 }: {
   enabled: boolean;
-  placeholder: string;
   /** The wiki to search; undefined searches the realm's wikis in order. */
   wiki: WikiSource | undefined;
   onSelect: (title: string, wiki: WikiSource | null) => void;
-  onSkip: () => void;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedQuery = useDebounce(searchQuery, 300);
@@ -201,7 +193,7 @@ function WikiSearch({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={placeholder}
+          placeholder="Search wiki articles…"
           className="border-separator bg-surface text-label rounded-control-sm text-footnote focus:ring-blue/50 w-full border py-2 pr-2 pl-7 outline-none focus:ring-1"
         />
         {searchLoading && (
@@ -234,7 +226,7 @@ function WikiSearch({
 
       {searchError && debouncedQuery.length >= 2 && (
         <div className="text-destructive text-footnote mt-1" role="alert">
-          {wikiReadErrorText(searchError, "The wiki search failed. Try again.")}
+          {wikiReadErrorText(searchError, "Could not search the wiki")}
         </div>
       )}
 
@@ -242,16 +234,8 @@ function WikiSearch({
         searchResults.results.length === 0 &&
         debouncedQuery.length >= 2 &&
         !searchLoading && (
-          <div className="text-label-secondary text-footnote mt-1">
-            No wiki pages found for &ldquo;{debouncedQuery}&rdquo;
-          </div>
+          <div className="text-label-secondary text-footnote mt-1">No articles found</div>
         )}
-
-      {searchQuery.length === 0 && (
-        <Button variant="ghost" size="sm" className="text-label-secondary mt-1" onClick={onSkip}>
-          Skip wiki linking
-        </Button>
-      )}
     </div>
   );
 }
@@ -262,7 +246,6 @@ export function WikiLinkWizard({
   onChange,
   onImport,
   currentCoords,
-  placeholder = "Search wiki pages...",
 }: WikiLinkWizardProps) {
   const [isSearching, setIsSearching] = useState(!value);
   const [showInfobox, setShowInfobox] = useState(false);
@@ -304,18 +287,12 @@ export function WikiLinkWizard({
         )}
         <WikiSearch
           enabled={isSearching}
-          placeholder={placeholder}
           wiki={realmWikis ? choice.source : undefined}
           onSelect={(title, wiki) => {
             onChange(title, wiki);
             setLinkedWiki(wiki);
             setIsSearching(false);
             setShowInfobox(true);
-          }}
-          onSkip={() => {
-            setIsSearching(false);
-            setLinkedWiki(null);
-            onChange(undefined, null);
           }}
         />
       </div>
@@ -338,7 +315,7 @@ export function WikiLinkWizard({
           size="icon"
           className="h-6 w-6"
           onClick={() => setShowInfobox((v) => !v)}
-          title="View infobox data"
+          title="Infobox"
         >
           <Search className="h-3 w-3" />
         </Button>
@@ -363,7 +340,7 @@ export function WikiLinkWizard({
             setIsSearching(true);
             setShowInfobox(false);
           }}
-          title="Unlink wiki page"
+          title="Unlink"
         >
           <Unlink className="h-3 w-3" />
         </Button>
@@ -374,7 +351,7 @@ export function WikiLinkWizard({
           infobox={infobox}
           isLoading={infoboxLoading}
           errorText={
-            infoboxError ? wikiReadErrorText(infoboxError, "That page could not be read.") : null
+            infoboxError ? wikiReadErrorText(infoboxError, "Could not read the article") : null
           }
           coordDistance={coordDistance}
           onImport={

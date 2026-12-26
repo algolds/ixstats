@@ -166,7 +166,7 @@ export function RealmMapImportWizard({ realmId: fixedRealmId, initialJobId = nul
             onValueChange={setChosenRealm}
             options={realms?.map((r) => [r.id, r.name] as const) ?? []}
             className="w-56"
-            placeholder="Choose the realm"
+            placeholder="Choose a realm"
           />
         </div>
       )}
@@ -178,8 +178,7 @@ export function RealmMapImportWizard({ realmId: fixedRealmId, initialJobId = nul
             A political map of {context.data?.realm.name ?? "the realm"}
           </p>
           <p className="text-label-secondary text-footnote max-w-xl">
-            A flat-colour PNG or JPEG (one or more colours per nation, up to 64 megapixels), an SVG
-            with one shape or group per nation, or a GeoJSON FeatureCollection. Up to{" "}
+            PNG or JPEG in flat colours (up to 64 megapixels), SVG or GeoJSON. Up to{" "}
             {MAX_MAP_IMPORT_BYTES / 1024 / 1024} MB.
           </p>
           <Button asChild disabled={!realmId || uploading}>

@@ -335,10 +335,10 @@ The Ship tab's **Apply to a realm** section.
 Every realm has its own map (`MapLayer.realmId`), shown in IxWorld's viewer with the realm's data. Site admins, the
 founder and realm officers with the `map` power edit it (`canEditRealmMap`, `realmMapAccess`; Ixnay stays with site
 admins); `Realm.settings.map` holds its planet radius, default view, base image, attribution and georeferencing; the
-realm's map pipeline builds its art, physical layers, labels and flags; and realm labels, Auto-Match and multi-region
+realm's map pipeline builds its art, physical layers, labels and flags; and realm labels, name matching and multi-region
 nations work per realm. The detailed doc is [realm-maps.md](realm-maps.md): the pipeline runbook (§1 to §7) and
 [editing and viewing a realm's map](realm-maps.md#8-editing-and-viewing-a-realms-map) (§8: who edits, map settings,
-planet radius, viewer, realm labels, Auto-Match, what is not done yet).
+planet radius, viewer, realm labels, name matching, what is not done yet).
 
 ### Flat maps: Plate Carrée (2026-11-08)
 

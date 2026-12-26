@@ -92,17 +92,11 @@ export function RegionNationMapper({
   const hasColours = regions.some((r) => r.colour);
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-label-secondary text-body">
-        Name each region after a nation of the realm, or ignore it (sea, background). Regions named
-        after the same nation are merged into one border. A region named after a nation the realm
-        has no country for yet is imported under that name, and becomes the nation&apos;s when it is
-        claimed.
-      </p>
       {hasColours && (
         <div className="flex flex-wrap items-center gap-3">
           <Button asChild size="sm" variant="outline">
             <label className="cursor-pointer">
-              Load a colour key (CSV or JSON)
+              Load colour key (CSV or JSON)
               <input
                 type="file"
                 accept=".csv,.json,.txt,text/csv,application/json"
@@ -136,24 +130,18 @@ export function RegionNationMapper({
       </ul>
       <div className="text-footnote flex flex-col gap-1">
         <p className="text-label-secondary">
-          {plan.mapped} named ({plan.nations} nations) · {plan.ignored} ignored · {plan.unmapped}{" "}
-          left out
+          {plan.mapped} named ({plan.nations} nations) · {plan.ignored} ignored ·{" "}
+          <span className={plan.unmapped > 0 ? "text-warning-ink" : undefined}>
+            {plan.unmapped} unnamed, not imported
+          </span>
         </p>
-        {plan.unmapped > 0 && (
-          <p className="text-warning-ink">
-            {plan.unmapped} region{plan.unmapped === 1 ? "" : "s"} neither named nor ignored will
-            not be imported.
-          </p>
-        )}
         {plan.merged.length > 0 && (
-          <p className="text-label-secondary">
-            Merged from several regions: {plan.merged.join(", ")}
-          </p>
+          <p className="text-label-secondary">Merged: {plan.merged.join(", ")}</p>
         )}
       </div>
       <div>
         <Button onClick={() => onContinue(plan)} disabled={busy || plan.mapped === 0}>
-          Review the changes
+          Review
         </Button>
       </div>
     </div>
@@ -219,7 +207,7 @@ const RegionRow = memo(function RegionRow({
         {check?.status === "new" && (
           <p className="text-warning-ink text-footnote mt-1 flex flex-wrap items-center gap-1">
             <WarningTriangle className="h-3.5 w-3.5" />
-            Not a nation of the realm yet.
+            Not in this realm yet
             {check.suggestions.map((s) => (
               <button
                 key={s.name}

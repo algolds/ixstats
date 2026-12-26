@@ -12,7 +12,7 @@ export function useGeoJsonTransfer(editor: MapEditorInstance, mapName: string | 
   const exportGeoJSON = useCallback(() => {
     const fc = featuresToGeoJSON(editor.allFeatures);
     if (fc.features.length === 0) {
-      notify.info("Nothing to export", "This map has no features yet.");
+      notify.info("Nothing to export");
       return;
     }
     const blob = new Blob([JSON.stringify(fc, null, 2)], { type: "application/geo+json" });
@@ -23,13 +23,13 @@ export function useGeoJsonTransfer(editor: MapEditorInstance, mapName: string | 
     a.download = `${slug}-features.geojson`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify.success("GeoJSON exported", `${fc.features.length} features`);
+    notify.success(`Exported ${fc.features.length} features`);
   }, [editor.allFeatures, mapName, notify]);
 
   const importGeoJSON = useCallback(
     async (file: File) => {
       if (file.size > MAX_IMPORT_BYTES) {
-        notify.error("File too large", "GeoJSON imports are limited to 20 MB.");
+        notify.error("The file is over 20 MB");
         return;
       }
       try {
@@ -39,23 +39,23 @@ export function useGeoJsonTransfer(editor: MapEditorInstance, mapName: string | 
           notify.warning(
             "Nothing imported",
             result.skipped > 0
-              ? `${result.skipped} features were not points or polygons.`
-              : "The file had no features."
+              ? `${result.skipped} features are not points or polygons.`
+              : "The file has no features."
           );
           return;
         }
         notify.success(
           `Imported ${result.created} feature${result.created === 1 ? "" : "s"}`,
           [
-            result.skipped ? `${result.skipped} skipped (lines/unsupported)` : null,
-            result.failed ? `${result.failed} rejected by the server` : null,
-            "Undo (Ctrl+Z) removes the whole import.",
+            result.skipped ? `${result.skipped} not points or polygons` : null,
+            result.failed ? `${result.failed} failed` : null,
+            "Undo (Ctrl+Z) removes it",
           ]
             .filter(Boolean)
             .join(" · ")
         );
       } catch (e) {
-        notify.error("Import failed", e instanceof Error ? e.message : "Not a valid GeoJSON file");
+        notify.error("Could not import the file", e instanceof Error ? e.message : undefined);
       }
     },
     [editor, notify]

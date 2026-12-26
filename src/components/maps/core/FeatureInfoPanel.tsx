@@ -17,7 +17,6 @@ import type { SelectedFeature } from "./IxWorldMap";
 import { MapCardFrame } from "./MapCardFrame";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { formatPopulation } from "~/lib/utils/format-utils";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Stat } from "~/components/ui/stat";
 import { Card } from "~/components/ui/card";
@@ -31,29 +30,30 @@ interface FeatureInfoPanelProps {
   onOpenStoryModal?: (pinId: string) => void;
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** What sort of place it is: a stored type or category in words. */
+function placeKind({ featureType, cityType, category }: SelectedFeature): string {
+  if (featureType === "capital") return "Capital";
+  const kind =
+    featureType === "city"
+      ? cityType || "City"
+      : category || (featureType === "storyPin" ? "Story pin" : "Place");
+  const words = kind.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const PlaceLine = ({ feature }: { feature: SelectedFeature }) => (
+  <p className="text-label-secondary text-footnote">
+    {placeKind(feature)} · {feature.countryName}
+  </p>
+);
 
 function FeaturePeekContent({ feature }: { feature: SelectedFeature }) {
-  const { featureType } = feature;
-  const typeLabel =
-    featureType === "capital"
-      ? "Capital"
-      : featureType === "storyPin"
-        ? "Story Pin"
-        : featureType === "city"
-          ? feature.cityType || "City"
-          : feature.category || "POI";
-
   return (
     <div className="flex items-center gap-3">
       <MapPin className="text-blue h-5 w-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         <h3 className="text-label text-headline truncate">{feature.name}</h3>
-        <div className="text-label-secondary text-footnote flex gap-2">
-          <span className="capitalize">{typeLabel}</span>
-          <span>•</span>
-          <span>{feature.countryName}</span>
-        </div>
+        <PlaceLine feature={feature} />
       </div>
     </div>
   );
@@ -76,19 +76,13 @@ function FeatureHeaderIcon({ feature }: { feature: SelectedFeature }) {
 
 /** Desktop-only header (mobile uses the sheet's peek header). */
 function FeatureHeader({ feature, onClose }: { feature: SelectedFeature; onClose: () => void }) {
-  const isCity = feature.featureType === "city" || feature.featureType === "capital";
-  const kind = isCity ? (feature.cityType ?? "city") : (feature.category ?? "landmark");
   return (
     <div className="border-separator flex items-center justify-between border-b px-4 py-3">
       <div className="flex items-center gap-2 overflow-hidden">
         <FeatureHeaderIcon feature={feature} />
         <div className="min-w-0">
           <h3 className="text-label text-title-3 truncate">{feature.name}</h3>
-          <p className="text-label-secondary text-footnote">
-            {capitalize(kind)}
-            {" · "}
-            {feature.countryName}
-          </p>
+          <PlaceLine feature={feature} />
         </div>
       </div>
       <Button
@@ -97,7 +91,6 @@ function FeatureHeader({ feature, onClose }: { feature: SelectedFeature; onClose
         size="icon"
         onClick={onClose}
         aria-label="Close"
-        title="Close (Esc)"
         className="text-label-secondary h-8 w-8 shrink-0 rounded-full"
       >
         <X aria-hidden />
@@ -125,11 +118,6 @@ function StoryPinDetails({
           </span>
         </div>
       )}
-      {feature.category && (
-        <Badge variant="outline" className="capitalize">
-          {feature.category}
-        </Badge>
-      )}
       {onOpenStoryModal && feature.id && (
         <Button
           variant="secondary"
@@ -138,7 +126,7 @@ function StoryPinDetails({
           onClick={() => onOpenStoryModal(feature.id)}
         >
           <BookMarked aria-hidden />
-          Read full story
+          Read the story
         </Button>
       )}
     </div>
@@ -211,13 +199,13 @@ export function FeatureInfoPanel({ feature, onClose, onOpenStoryModal }: Feature
           {wikiIntro?.wikiUrl && (
             <WikiLinkButton url={wikiIntro.wikiUrl} externalIcon variant="outline" size="sm">
               <BookOpen aria-hidden />
-              Read on WikiOS
+              Read the article
             </WikiLinkButton>
           )}
           {feature.countrySlug && (
             <Button asChild size="sm" className="bg-tint text-on-tint hover:bg-tint-hover">
               <CountryLink country={{ slug: feature.countrySlug, name: feature.countryName }}>
-                View {feature.countryName}
+                Open {feature.countryName}
                 <ExternalLink aria-hidden />
               </CountryLink>
             </Button>

@@ -58,7 +58,7 @@ export function TraceImagePanel({ trace, onChange, onFitToView }: TraceImagePane
       <div className="flex items-center gap-2">
         <Button variant="secondary" onClick={() => inputRef.current?.click()}>
           <MediaImage className="size-4" aria-hidden />
-          {trace ? "Replace reference image" : "Upload reference image"}
+          {trace ? "Replace image" : "Upload image"}
         </Button>
         {trace && (
           <>
@@ -96,11 +96,7 @@ export function TraceImagePanel({ trace, onChange, onFitToView }: TraceImagePane
         />
       </div>
 
-      {!trace ? (
-        <p className="text-footnote text-label-secondary">
-          Upload a map scan or Photoshop export, align it to the globe, and adjust its opacity while drawing coastlines or borders over it.
-        </p>
-      ) : (
+      {trace && (
         <div className="space-y-4">
           <p className="text-footnote text-label truncate font-medium">{trace.fileName}</p>
 
@@ -125,7 +121,7 @@ export function TraceImagePanel({ trace, onChange, onFitToView }: TraceImagePane
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-footnote text-label-secondary">Globe alignment (degrees)</span>
+              <span className="text-footnote text-label-secondary">Position (degrees)</span>
               <Button
                 variant="ghost"
                 size="xs"
@@ -137,16 +133,16 @@ export function TraceImagePanel({ trace, onChange, onFitToView }: TraceImagePane
                   }
                 }}
               >
-                Fit to current view
+                Fit to view
               </Button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  [0, "West lng"],
-                  [2, "East lng"],
-                  [3, "North lat"],
-                  [1, "South lat"],
+                  [0, "West"],
+                  [2, "East"],
+                  [3, "North"],
+                  [1, "South"],
                 ] as const
               ).map(([idx, label]) => (
                 <label key={label} className="space-y-1">
@@ -164,7 +160,7 @@ export function TraceImagePanel({ trace, onChange, onFitToView }: TraceImagePane
             </div>
             {hasInvertedBounds && (
               <p role="alert" className="text-caption-1 text-destructive">
-                Inverted bounds: West must be less than East, and South less than North.
+                West must be less than east, and south less than north.
               </p>
             )}
           </div>

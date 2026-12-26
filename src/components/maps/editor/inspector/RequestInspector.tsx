@@ -13,6 +13,7 @@ import { frameBox } from "~/lib/maps/editor/frame-box";
 import { api } from "~/trpc/react";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import { InspectorHeader } from "./InspectorHeader";
+import { NEEDS_APPROVAL, PermissionTip } from "./PermissionTip";
 
 const SOURCE = "editor-request-preview";
 type Area = Polygon | MultiPolygon;
@@ -111,10 +112,7 @@ export function RequestInspector({
     onError,
   });
 
-  if (!request)
-    return (
-      <p className="text-footnote text-label-secondary p-4">This request was already reviewed.</p>
-    );
+  if (!request) return <p className="text-footnote text-label-secondary p-4">Already reviewed</p>;
   const busy = approve.isPending || reject.isPending;
   const input = { realm, editId: requestId, reviewNote: note.trim() || undefined };
   return (
@@ -140,7 +138,7 @@ export function RequestInspector({
               if (box) map?.fitBounds(box, { padding: 80 });
             }}
           >
-            Show the requested outline
+            Show on map
           </Button>
         )}
         <div className="space-y-1">
@@ -154,29 +152,20 @@ export function RequestInspector({
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
-        {!canApprove && (
-          <p className="text-caption-1 text-label-secondary">
-            Reviewing player requests requires the Approve border requests permission from the realm
-            founder.
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            disabled={busy || !canApprove}
-            title={!canApprove ? 'Requires "Approve border requests" permission' : undefined}
-            onClick={() => reject.mutate(input)}
-          >
-            Reject
-          </Button>
-          <Button
-            disabled={busy || !canApprove}
-            title={!canApprove ? 'Requires "Approve border requests" permission' : undefined}
-            onClick={() => approve.mutate(input)}
-          >
-            Approve
-          </Button>
-        </div>
+        <PermissionTip reason={!canApprove && NEEDS_APPROVAL} className="w-full">
+          <div className="flex w-full justify-end gap-2">
+            <Button
+              variant="ghost"
+              disabled={busy || !canApprove}
+              onClick={() => reject.mutate(input)}
+            >
+              Reject
+            </Button>
+            <Button disabled={busy || !canApprove} onClick={() => approve.mutate(input)}>
+              Approve
+            </Button>
+          </div>
+        </PermissionTip>
       </div>
     </div>
   );

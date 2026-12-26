@@ -26,47 +26,40 @@ import {
 
 type IconComponent = ComponentType<{ className?: string }>;
 
-const TOOL_META: Record<BuildingTab, { title: string; subtitle: string; icon: IconComponent }> = {
+const TOOL_META: Record<BuildingTab, { title: string; icon: IconComponent }> = {
   nation: {
     title: "New nation",
-    subtitle: "Draw border directly on the map",
     icon: MapIcon,
   },
   continent: {
     title: "New continent",
-    subtitle: "Draw area & preview UPG v2 terrain",
     icon: Globe,
   },
   coastline: {
     title: "Coastline",
-    subtitle: "Grow, cut, or sculpt islands",
     icon: SeaWaves,
   },
   terrain: {
     title: "Terrain",
-    subtitle: "Generate local elevation & relief",
     icon: Triangle,
   },
   transform: {
     title: "Transform",
-    subtitle: "Move, rotate, or scale on the globe",
     icon: ScaleFrameEnlarge,
   },
   water: {
-    title: "Realm water & routes",
-    subtitle: "Draw border-crossing rivers, lakes & routes",
+    title: "Water and routes",
     icon: SeaWaves,
   },
   trace: {
     title: "Trace image",
-    subtitle: "Align a reference scan beneath editor layers",
     icon: MediaImage,
   },
 };
 
 /**
  * Docked right-sidebar inspector for active world-building tools (`New Nation`, `New Continent`,
- * `Coastline`, `Terrain`, `Transform`, `Realm Water & Routes`, and `Trace Image`). Keeps the
+ * `Coastline`, `Terrain`, `Transform`, `Water and routes`, and `Trace image`). Keeps the
  * canvas live simultaneously with zero modal obstruction.
  */
 export function BuildingInspector(props: BuildingInspectorControllerProps) {
@@ -88,22 +81,17 @@ export function BuildingInspector(props: BuildingInspectorControllerProps) {
 
   return (
     <div className="flex flex-col" data-inspector-kind={activeTool === "trace" ? "trace" : "building"}>
-      <div className="border-separator bg-surface sticky top-0 z-10 flex items-start justify-between gap-2 border-b px-4 py-3">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span className="bg-fill-3 text-label mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md">
+      <div className="border-separator bg-surface sticky top-0 z-10 flex items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="bg-fill-3 text-label flex size-7 shrink-0 items-center justify-center rounded-md">
             <Icon className="size-4" aria-hidden />
           </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-callout text-label truncate font-semibold">{meta.title}</h2>
-              {props.sketchTarget?.tab === activeTool && props.sketchPoints.length > 0 && (
-                <Badge variant="secondary" className="tabular-nums">
-                  {props.sketchPoints.length} pts
-                </Badge>
-              )}
-            </div>
-            <p className="text-caption-1 text-label-secondary">{meta.subtitle}</p>
-          </div>
+          <h2 className="text-callout text-label truncate font-semibold">{meta.title}</h2>
+          {props.sketchTarget?.tab === activeTool && props.sketchPoints.length > 0 && (
+            <Badge variant="secondary" className="tabular-nums">
+              {props.sketchPoints.length} {props.sketchPoints.length === 1 ? "point" : "points"}
+            </Badge>
+          )}
         </div>
         <Button
           variant="ghost"

@@ -396,7 +396,7 @@ const IxWorldMap = memo(
 
       handle.ready.catch((err) => {
         console.error("[IxWorldMap] init error:", err);
-        setDebugError(`Load error: ${err instanceof Error ? err.message : String(err)}`);
+        setDebugError(err instanceof Error ? err.message : String(err));
       });
       return handle;
     });
@@ -445,7 +445,7 @@ const IxWorldMap = memo(
             className="bg-surface absolute inset-0 flex items-center justify-center p-4"
           >
             <Card className="max-w-lg p-4">
-              <p className="text-destructive font-semibold">The map engine failed to start</p>
+              <p className="text-destructive font-semibold">The map could not start</p>
               <pre className="text-label text-footnote mt-2 whitespace-pre-wrap">{debugError}</pre>
             </Card>
           </div>
@@ -457,7 +457,7 @@ const IxWorldMap = memo(
           >
             <div className="flex flex-col items-center gap-3">
               <div className="border-separator border-t-blue h-8 w-8 animate-spin rounded-full border-4" />
-              <p className="text-label-secondary text-body">Loading map...</p>
+              <p className="text-label-secondary text-body">Loading…</p>
             </div>
           </div>
         )}

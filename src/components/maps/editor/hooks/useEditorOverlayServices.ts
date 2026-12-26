@@ -202,7 +202,7 @@ export function useRequestDeleteSelection(
     if (ids.size > 0) {
       const ok = await confirmEditorAction({
         title: `Delete ${ids.size} selected feature${ids.size === 1 ? "" : "s"}?`,
-        description: "You can bring them back with Undo (Ctrl+Z) while the editor is open.",
+        description: "Undo (Ctrl+Z) restores them.",
         confirmLabel: "Delete",
         destructive: true,
       });

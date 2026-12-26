@@ -39,7 +39,7 @@ function useSaveDefaultView(
   const utils = api.useUtils();
   const save = api.realms.map.updateSettings.useMutation({
     onSuccess: () => {
-      notify.success("Default view saved", "The realm's map now opens here.");
+      notify.success("Default view saved");
       void utils.realms.map.display.invalidate();
     },
     onError: (error) => notify.error("Could not save the default view", error.message),
@@ -96,7 +96,7 @@ function useAdminActions(state: MapEditorOverlayReturnState): MenuAction[] {
     },
     {
       id: "recalc",
-      label: "Recalculate geo profile",
+      label: "Recalculate geography",
       disabled: recalculateGeo.isPending,
       onSelect: () =>
         run("Could not recalculate", async () =>
@@ -168,28 +168,28 @@ export function useEditorMenuActions(
     if (handlers.onOpenBuildTools) {
       items.push({
         id: "build-map",
-        label: "Build map tools…",
+        label: "New nation…",
         onSelect: handlers.onOpenBuildTools,
       });
     }
     if (handlers.onOpenContinentCreator) {
       items.push({
         id: "continent-creator",
-        label: "Continent creator…",
+        label: "New continent…",
         onSelect: handlers.onOpenContinentCreator,
       });
     }
     if (handlers.onOpenTransform) {
       items.push({
         id: "transform-nations",
-        label: "Transform nations…",
+        label: "Transform…",
         onSelect: handlers.onOpenTransform,
       });
     }
     if (handlers.onOpenTraceImage) {
       items.push({
         id: "trace-image",
-        label: "Trace reference image…",
+        label: "Trace image…",
         onSelect: handlers.onOpenTraceImage,
       });
     }

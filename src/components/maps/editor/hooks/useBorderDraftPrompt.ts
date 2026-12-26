@@ -21,9 +21,9 @@ export function useBorderDraftPrompt(
     if (!pendingDraft || offered.current === pendingDraft) return;
     offered.current = pendingDraft;
     void confirmEditorAction({
-      title: "Unsaved changes found",
-      description: `${name ?? featureId} has border changes from ${new Date(pendingDraft.savedAt).toLocaleString()} that were never saved. Discarding them, or closing this dialog, deletes them.`,
-      confirmLabel: "Restore unsaved changes",
+      title: "Restore unsaved changes?",
+      description: `${name ?? featureId} border, ${new Date(pendingDraft.savedAt).toLocaleString()}. Closing this window discards them.`,
+      confirmLabel: "Restore",
       cancelLabel: "Discard",
     }).then((restore) => (restore ? restoreDraft(pendingDraft) : discardDraft(pendingDraft)));
   }, [pendingDraft, featureId, name, restoreDraft, discardDraft]);

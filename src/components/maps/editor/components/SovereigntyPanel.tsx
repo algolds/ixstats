@@ -39,8 +39,8 @@ interface SovereigntyPanelProps {
 }
 
 const TEXT_FIELDS = [
-  { key: "establishedDate", label: "Established", placeholder: "e.g. 1920" },
-  { key: "description", label: "Description", placeholder: "Optional notes..." },
+  { key: "establishedDate", label: "Established" },
+  { key: "description", label: "Description" },
 ] as const;
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -81,7 +81,7 @@ export const SovereigntyPanel = React.memo(function SovereigntyPanel({
     <div className="text-footnote space-y-4 p-3">
       <div className="flex items-center justify-between">
         <span className="text-label-secondary text-footnote">
-          {filteredRelations.length} Relations
+          {filteredRelations.length} {filteredRelations.length === 1 ? "relation" : "relations"}
         </span>
         {!showSovereigntyForm && (
           <Button
@@ -99,32 +99,32 @@ export const SovereigntyPanel = React.memo(function SovereigntyPanel({
       {showSovereigntyForm && (
         <Card className="space-y-2 p-3">
           <div className="border-separator text-subhead border-b pb-1 font-semibold">
-            {editingSovereigntyId ? "Edit sovereignty" : "New sovereignty relation"}
+            {editingSovereigntyId ? "Edit relation" : "New relation"}
           </div>
           <div className="text-footnote space-y-2">
-            <Field label="Sovereign (Parent)">
+            <Field label="Sovereign">
               <OptionSelect
-                aria-label="Sovereign (parent)"
+                aria-label="Sovereign"
                 disabled={!!editingSovereigntyId}
                 value={sovereigntyForm.sovereignId}
                 onValueChange={(sovereignId) => patch({ sovereignId })}
                 options={[
-                  { value: "", label: "Select parent..." },
+                  { value: "", label: "Choose a nation" },
                   ...countries.map((c) => ({ value: c.id, label: c.name })),
                 ]}
                 size="sm"
                 className="w-full"
               />
             </Field>
-            <Field label="Subject (Dependency)">
+            <Field label="Subject">
               <OptionSelect
-                aria-label="Subject country"
+                aria-label="Subject"
                 size="sm"
                 value={sovereigntyForm.subjectId}
                 onValueChange={(subjectId) => patch({ subjectId })}
                 disabled={!!editingSovereigntyId}
                 options={[
-                  { value: "", label: "Select subject..." },
+                  { value: "", label: "Choose a nation" },
                   ...countries
                     .filter((c) => c.id !== sovereigntyForm.sovereignId)
                     .map((c) => ({ value: c.id, label: c.name })),
@@ -151,11 +151,11 @@ export const SovereigntyPanel = React.memo(function SovereigntyPanel({
                 className="w-full py-2"
               />
             </Field>
-            {TEXT_FIELDS.map(({ key, label, placeholder }) => (
+            {TEXT_FIELDS.map(({ key, label }) => (
               <Field key={key} label={label}>
                 <Input
                   type="text"
-                  placeholder={placeholder}
+                  aria-label={label}
                   value={sovereigntyForm[key]}
                   onChange={(e) => patch({ [key]: e.target.value })}
                   className="text-footnote rounded-control-sm h-7 px-2"
@@ -191,13 +191,13 @@ export const SovereigntyPanel = React.memo(function SovereigntyPanel({
       <div className="flex gap-2">
         <Input
           type="text"
-          placeholder="Search relations..."
+          placeholder="Search relations"
           value={sovereigntySearch}
           onChange={(e) => setSovereigntySearch(e.target.value)}
           className="text-footnote rounded-control-sm h-7 px-2"
         />
         <OptionSelect
-          aria-label="Sovereignty type"
+          aria-label="Relation type"
           value={sovereigntyTypeFilter}
           onValueChange={(v) => setSovereigntyTypeFilter(v)}
           options={[{ value: "all", label: "All types" }, ...SOVEREIGNTY_TYPES]}
@@ -208,9 +208,9 @@ export const SovereigntyPanel = React.memo(function SovereigntyPanel({
 
       <div className="max-h-[200px] space-y-2 overflow-y-auto pr-0.5">
         {relationsLoading ? (
-          <p className="text-label-secondary py-4 text-center italic">Loading relations...</p>
+          <p className="text-label-secondary py-4 text-center italic">Loading…</p>
         ) : filteredRelations.length === 0 ? (
-          <p className="text-label-secondary py-4 text-center italic">No relations found.</p>
+          <p className="text-label-secondary py-4 text-center italic">No relations</p>
         ) : (
           filteredRelations.map((rel) => (
             <div

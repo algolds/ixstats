@@ -60,7 +60,7 @@ export function useEditorGeoDataState({
       void utils.countries.getSelectList.invalidate();
       refetchValidation();
     },
-    onError: (err) => notifyFromStore(notifyFailure("Could not link shape", err.message)),
+    onError: (err) => notifyFromStore(notifyFailure("Could not link the shape", err.message)),
   });
 
   const unlinkMutation = api.geoEditor.unlinkCountryGeometry.useMutation({
@@ -72,10 +72,10 @@ export function useEditorGeoDataState({
       setMapSelectedCountry(null);
       setActiveCountryId(null);
     },
-    onError: (err) => notifyFromStore(notifyFailure("Could not unlink shape", err.message)),
+    onError: (err) => notifyFromStore(notifyFailure("Could not unlink the shape", err.message)),
   });
 
-  const repairLinkageOptions = (title: string) => ({
+  const repairLinkageOptions = (title: string, failure: string) => ({
     onSuccess: () => {
       utils.geoEditor.validateLinkage.invalidate();
       invalidateMapViews(utils, { list: true });
@@ -84,13 +84,13 @@ export function useEditorGeoDataState({
       refetchValidation();
       notifyFromStore(notifySuccess(title));
     },
-    onError: (err: { message: string }) => notifyFromStore(notifyFailure(`${title} failed`, err.message)),
+    onError: (err: { message: string }) => notifyFromStore(notifyFailure(failure, err.message)),
   });
   const syncMutation = api.geoEditor.repairLinkage.useMutation(
-    repairLinkageOptions("Linkages synced")
+    repairLinkageOptions("Links repaired", "Could not repair the links")
   );
   const autoMatchMutation = api.geoEditor.repairLinkage.useMutation(
-    repairLinkageOptions("Auto-matching complete")
+    repairLinkageOptions("Shapes matched", "Could not match the shapes")
   );
 
   const countries: PropertiesPanelCountry[] = (selectList ?? []).map(({ id, name }) => ({
@@ -106,10 +106,9 @@ export function useEditorGeoDataState({
     const label =
       featureList?.find((f) => f.featureId === featureId)?.displayName ||
       mapSelectedCountry?.displayName ||
-      "this map shape";
+      "this shape";
     const ok = await confirmEditorAction({
-      title: "Unlink this shape from its country?",
-      description: `The map shape “${label}” will no longer belong to any country until it is linked again.`,
+      title: `Unlink “${label}” from its nation?`,
       confirmLabel: "Unlink",
       destructive: true,
     });

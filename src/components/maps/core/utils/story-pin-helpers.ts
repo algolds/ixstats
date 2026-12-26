@@ -45,4 +45,4 @@ export function getCategoryIcon(category: string): IconComponent {
   return CATEGORY_ICONS[category] ?? MapPin;
 }
 
-export const IMPORTANCE_LABELS = ["", "Major Event", "Legendary"];
+export const IMPORTANCE_LABELS = ["", "Major event", "Legendary"];

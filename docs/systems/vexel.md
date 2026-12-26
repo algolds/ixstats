@@ -114,7 +114,7 @@ still point at one.
 
 ### Attach to country
 
-The **Attach to map** button shows when the subject type is Country, a country is chosen and the design has been
+The **Attach to map** button shows when the bearer is Nation, a nation is chosen and the design has been
 saved. If the saved design has no image yet, the button calls `renderAchievementImage` first ("Rendering..."), then
 `attachToCountry`. Attach copies the 256 px `thumbnailUrl` (or `largeUrl`) into `Country.coatOfArms`, invalidates the
 `countries.` cache and clears the political map layer cache. It attaches the last saved version, not unsaved edits.

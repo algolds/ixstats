@@ -50,7 +50,6 @@ export function AtlasPanel() {
       <div className="space-y-6">
         <PageHeader
           title="Atlas"
-          subtitle="Every realm's map: layers, relief, linkage, jobs and the edit queue."
           actions={
             <>
               <Button asChild size="sm" variant="outline">

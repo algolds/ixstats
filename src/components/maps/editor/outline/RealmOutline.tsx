@@ -143,7 +143,7 @@ function LinkingActions({ state }: { state: MapEditorOverlayReturnState }) {
         onClick={() => setReviewOpen(true)}
         disabled={autoMatchMutation.isPending}
       >
-        Match shapes to nations by name
+        Match shapes to nations
       </Button>
       <Button
         variant="ghost"
@@ -318,9 +318,7 @@ export function RealmOutline(props: RealmOutlineProps) {
       )}
       {claimed.length + unclaimed.length === 0 && (
         <p className="text-label-secondary text-footnote px-4 py-6">
-          {filter
-            ? "No nations match."
-            : "This map has no shapes yet. Import borders from the menu."}
+          {filter ? "No matches" : "No shapes yet"}
         </p>
       )}
       {labelsRealm && (

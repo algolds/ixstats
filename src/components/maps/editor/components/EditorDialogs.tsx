@@ -85,28 +85,22 @@ export const EditorDialogs = React.memo(function EditorDialogs({
         open={showConfirmSaveModal}
         onOpenChange={(open) => !open && setShowConfirmSaveModal(false)}
       >
-        <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogContent aria-describedby={undefined} className="sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-body flex items-center gap-2">
               <ShieldAlert className="text-yellow h-5 w-5" aria-hidden />
-              {submitForApproval ? "Submit border request" : "Confirm border changes"}
+              {submitForApproval ? "Submit border request" : "Save border"}
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-footnote leading-relaxed">
-              {submitForApproval
-                ? "This border change will be sent to your realm's map editors for review and approval before it appears on the map."
-                : "You are about to save changes to feature border geometry. These changes will be applied directly to the map database."}
-            </AlertDialogDescription>
           </AlertDialogHeader>
 
           <div className="space-y-2">
             <Label htmlFor="border-save-reason" className="text-label-secondary text-footnote">
-              Reason for edit
+              Reason (required)
             </Label>
             <Textarea
               id="border-save-reason"
               value={saveReason}
               onChange={(e) => setSaveReason(e.target.value)}
-              placeholder="e.g. Adjusted Caphiria boundary alignment..."
               className="text-footnote min-h-[80px]"
               required
             />
@@ -116,7 +110,7 @@ export const EditorDialogs = React.memo(function EditorDialogs({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <Button onClick={handleConfirmBorderSave} disabled={!saveReason.trim() || isSubmitting}>
               {isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
-              {submitForApproval ? "Submit for approval" : "Confirm & save"}
+              {submitForApproval ? "Submit for approval" : "Save"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -130,10 +124,10 @@ export const EditorDialogs = React.memo(function EditorDialogs({
           <AlertDialogHeader>
             <AlertDialogTitle className="text-body flex items-center gap-2">
               <AlertCircle className="text-yellow h-5 w-5" aria-hidden />
-              Unsaved changes
+              Leave without saving?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-footnote leading-relaxed">
-              You have unsaved changes in the editor. Exiting now will discard these modifications.
+              Your unsaved changes are lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -145,7 +139,7 @@ export const EditorDialogs = React.memo(function EditorDialogs({
                 onExit();
               }}
             >
-              Discard & leave
+              Leave
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

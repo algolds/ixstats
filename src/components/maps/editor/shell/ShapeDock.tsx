@@ -35,9 +35,16 @@ interface ShapeOptionsProps {
   onBrushTarget: (id: string | null) => void;
   /** Players never move a neighbour's edge: the switch shows off and cannot be turned on */
   sharedEdgesLocked: boolean;
+  /** Leaves shape editing, asking first when there are unsaved changes */
+  onExit: () => void;
 }
 
-/** Settings of the active shape tool: brush, merge picks, shared edges, clean-up, and the draft's undo and redo. */
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/**
+ * The shape tools' one home: brush, cut line, merge picks, shared edges, clean-up, the draft's undo and redo, and
+ * leaving.
+ */
 export function ShapeOptions(props: ShapeOptionsProps) {
   const { state, actions } = props;
   const neighbourOptions = state.neighbors.map((n) => ({ value: n.featureId, label: n.displayName || "Unnamed" }));
@@ -54,6 +61,9 @@ export function ShapeOptions(props: ShapeOptionsProps) {
             value={[props.brushRadius]}
             onValueChange={([v]) => v !== undefined && props.onBrushRadius(v)}
           />
+          <span className="text-footnote text-label-secondary w-12 whitespace-nowrap tabular-nums">
+            {props.brushRadius} km
+          </span>
           <OptionSelect
             aria-label="Take ground from"
             placeholder="Take ground from"
@@ -63,9 +73,24 @@ export function ShapeOptions(props: ShapeOptionsProps) {
           />
         </div>
       )}
+      {state.mode === "split" && (
+        <div className="flex items-center gap-2">
+          <span className="text-footnote text-label-secondary tabular-nums">
+            {plural(state.splitLine.length, "point")}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={state.splitLine.length === 0}
+            onClick={actions.clearSplitLine}
+          >
+            Clear line
+          </Button>
+        </div>
+      )}
       {state.mode === "merge" && (
-        <span className="text-footnote text-label-secondary">
-          Click neighbours to merge · {state.mergeTargets.length} picked
+        <span className="text-footnote text-label-secondary tabular-nums">
+          {plural(state.mergeTargets.length, "neighbour")} picked
         </span>
       )}
       <div className="flex items-center gap-2">
@@ -101,6 +126,9 @@ export function ShapeOptions(props: ShapeOptionsProps) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button variant="ghost" size="sm" aria-label="Exit shape editing" onClick={props.onExit}>
+        Exit
+      </Button>
     </>
   );
 }
@@ -146,7 +174,7 @@ function DraftIssues({ issues, onFix, onZoom }: { issues: ShapeIssue[]; onFix: (
         </Button>
       ))}
       <Button variant="outline" size="xs" onClick={onFix}>
-        Fix automatically
+        Fix
       </Button>
     </div>
   );

@@ -31,7 +31,7 @@ import {
   useLayoutEffect,
   type Ref,
 } from "react";
-import { NavArrowUp as ChevronUp, Xmark } from "iconoir-react";
+import { Xmark } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 
 type SnapPosition = "dismissed" | "peek" | "half" | "full";
@@ -108,7 +108,6 @@ export function SnapBottomSheet({
 }: SnapBottomSheetProps) {
   const [snap, setSnap] = useState<SnapPosition>(initialSnap);
   const [windowHeight, setWindowHeight] = useState(getWindowHeight);
-  const [hintVisible, setHintVisible] = useState(true);
 
   useImperativeHandle(
     controls,
@@ -139,12 +138,6 @@ export function SnapBottomSheet({
     const onResize = () => setWindowHeight(getWindowHeight());
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  // Fade hint text after 3 seconds
-  useEffect(() => {
-    const timer = setTimeout(() => setHintVisible(false), 3000);
-    return () => clearTimeout(timer);
   }, []);
 
   // Close when dismissed (after the 300ms SNAP_TRANSITION slide-out completes)
@@ -337,14 +330,6 @@ export function SnapBottomSheet({
         {peekContent && (
           <div onClick={handlePeekTap} className="shrink-0 px-4 pb-2">
             {peekContent}
-            <div
-              className="text-label-secondary text-footnote mt-1 flex items-center justify-center gap-1 transition-opacity duration-200"
-              style={{ opacity: hintVisible && snap === "peek" ? 0.7 : 0 }}
-              aria-hidden
-            >
-              <ChevronUp className="h-3 w-3" />
-              Swipe up for details
-            </div>
           </div>
         )}
 

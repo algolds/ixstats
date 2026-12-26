@@ -112,7 +112,7 @@ describe("nation inspector", () => {
     mockSyncIdentity.mockClear();
     const state = nationState(false);
     render(<NationInspector state={state} nation={nation} onEditShape={jest.fn()} onFlyTo={jest.fn()} {...reviewProps} />);
-    const field = screen.getByLabelText("Nation & shape name");
+    const field = screen.getByLabelText("Nation name");
     fireEvent.change(field, { target: { value: "Caphiria Magna" } });
     fireEvent.blur(field);
     expect(mockSyncIdentity).toHaveBeenCalledWith({
@@ -180,8 +180,7 @@ describe("nation inspector changes", () => {
 
   it("says when nothing is pending", () => {
     render(<NationInspector state={nationState(false)} nation={nation} onEditShape={jest.fn()} onFlyTo={jest.fn()} {...reviewProps} />);
-    expect(screen.getByText("Nothing pending for this nation.")).toBeInTheDocument();
-    expect(screen.getByText("No saved changes yet.")).toBeInTheDocument();
+    expect(screen.getByText("No changes yet")).toBeInTheDocument();
   });
 });
 
@@ -193,7 +192,7 @@ describe("nation field", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "MyCountry link" }));
     fireEvent.change(screen.getByPlaceholderText("Find a nation"), { target: { value: "Talahar" } });
-    fireEvent.click(screen.getByText("Create nation “Talahar” from this shape"));
+    fireEvent.click(screen.getByText("Create nation “Talahar”"));
     expect(onCreate).toHaveBeenCalledWith("Talahar");
   });
 });
@@ -221,9 +220,9 @@ describe("multi-selection inspector", () => {
 describe("empty inspector", () => {
   it("offers the common jobs whose tools are open", () => {
     const onPick = jest.fn();
-    render(<EmptyInspector atRealm={false} enabled={(slot) => slot !== "water"} onPick={onPick} />);
-    expect(screen.queryByRole("button", { name: "Draw a river" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add a city" }));
+    render(<EmptyInspector enabled={(slot) => slot !== "water"} onPick={onPick} />);
+    expect(screen.queryByRole("button", { name: "Draw river" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add city" }));
     expect(onPick).toHaveBeenCalledWith("place", "city");
   });
 });

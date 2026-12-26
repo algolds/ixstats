@@ -34,7 +34,7 @@ export default function LayerPanel() {
       <CardTitle icon={<Component />}>Layers</CardTitle>
       <FacetList variant="plain">
         <FacetListSection header="Shield">
-          {row("shield", "Shield", labelOf(SHIELD_SHAPES, composition.shield.shape))}
+          {row("shield", "Shape", labelOf(SHIELD_SHAPES, composition.shield.shape))}
           {row("shield.field", "Field", labelOf(DIVISIONS, composition.shield.field.division))}
         </FacetListSection>
 
@@ -61,10 +61,7 @@ export default function LayerPanel() {
           )}
         </FacetListSection>
 
-        <FacetListSection
-          header="Charges"
-          footer={charges.length === 0 ? "None yet. Add one from the charge library." : undefined}
-        >
+        <FacetListSection header="Charges" footer={charges.length === 0 ? "None yet." : undefined}>
           {charges.map((charge, idx) =>
             row(
               `shield.charges[${idx}]`,

@@ -6,7 +6,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { resolveInspectorContext, type InspectorContextInput } from "~/lib/maps/editor/inspector-context";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { BuildingInspector } from "~/components/maps/editor/inspector/BuildingInspector";
-import { ShapeToolInspector } from "~/components/maps/editor/inspector/ShapeToolInspector";
 import { WorldOverviewInspector } from "~/components/maps/editor/inspector/WorldOverviewInspector";
 import { INITIAL_BUILDING_DRAFTS } from "~/components/maps/editor/building/building-types";
 import type { BorderEditorActions, BorderEditorState } from "~/hooks/useBorderEditor";
@@ -122,68 +121,11 @@ describe("BuildingInspector", () => {
     );
 
     expect(screen.getByText("New nation")).toBeInTheDocument();
-    expect(screen.getByText("3 pts")).toBeInTheDocument();
+    expect(screen.getByText("3 points")).toBeInTheDocument();
     expect(screen.getByLabelText("Nation shape name")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Close New nation" }));
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("ShapeToolInspector", () => {
-  const mockBorderState = {
-    featureId: "f1",
-    mode: "brush",
-    isDirty: false,
-    moveSharedEdges: true,
-    neighbors: [{ featureId: "f2", displayName: "Valeria" }],
-    neighborGeometries: {},
-    dirtyNeighbors: {},
-    splitLine: [],
-    mergeTargets: [],
-    geometry: null,
-    originalGeometry: null,
-    selectedVertex: null,
-    traceStart: null,
-    lastSaved: null,
-  } as unknown as BorderEditorState;
-
-  const mockBorderActions = {
-    setMoveSharedEdges: jest.fn(),
-    undo: jest.fn(),
-    redo: jest.fn(),
-    repair: jest.fn(),
-    smooth: jest.fn(),
-    naturalize: jest.fn(),
-    simplify: jest.fn(),
-    clearSplitLine: jest.fn(),
-    toggleMergeTarget: jest.fn(),
-  } as unknown as BorderEditorActions;
-
-  it("shows brush controls and toggles smoothly between Tool options and Nation details", () => {
-    render(
-      <ShapeToolInspector
-        borderState={mockBorderState}
-        borderActions={mockBorderActions}
-        nationName="Caphiria"
-        brushRadius={25}
-        onBrushRadius={jest.fn()}
-        brushTargetId="f2"
-        onBrushTarget={jest.fn()}
-        sharedEdgesLocked={false}
-        onDone={jest.fn()}
-        nationInspector={<div>Nation details pane</div>}
-      />
-    );
-
-    expect(screen.getByText("Brush territory")).toBeInTheDocument();
-    expect(screen.getByText("25 km")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("radio", { name: "Nation details" }));
-    expect(screen.getByText("Nation details pane")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("radio", { name: "Tool options" }));
-    expect(screen.getByText("Geometry clean-up")).toBeInTheDocument();
   });
 });
 
@@ -223,11 +165,7 @@ describe("WorldOverviewInspector", () => {
     expect(onActivateTool).toHaveBeenCalledWith("nation");
 
     expect(screen.getByRole("button", { name: /New continent/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Edit coastline/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Sculpt terrain/i })).toBeDisabled();
-
-    expect(screen.getByText(/Needs attention in the outline/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
-    expect(screen.queryByText(/Needs attention in the outline/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Coastline" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Terrain" })).toBeDisabled();
   });
 });

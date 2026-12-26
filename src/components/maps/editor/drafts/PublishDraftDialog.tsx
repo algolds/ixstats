@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
-import { WarningTriangle } from "iconoir-react";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -86,11 +84,11 @@ export function PublishDraftDialog({
   const publish = api.geoEditor.publishDraft.useMutation({
     onSuccess: (res, vars) => {
       onConflictOverlay(null, null);
-      notify.success(`Published “${res.name}”`, `${res.touchedCount} map changes applied as one History entry.`);
+      notify.success(`Published “${res.name}”`);
       onOpenChange(false);
       onPublished(vars.draftId);
     },
-    onError: (err) => notify.error("Could not publish draft", err.message),
+    onError: (err) => notify.error("Could not publish the draft", err.message),
   });
 
   const conflicts = data?.plan.conflicts ?? [];
@@ -104,30 +102,18 @@ export function PublishDraftDialog({
         <DialogHeader>
           <DialogTitle>Publish “{draftName}”</DialogTitle>
           <DialogDescription>
-            Three-way merge against the live map. Untouched draft changes apply automatically; choose which version wins for any conflicts. The result lands as one revertable History entry.
+            Publishing changes the live map and closes this draft.
           </DialogDescription>
         </DialogHeader>
 
-        {isLoading && <p className="text-footnote text-label-secondary py-4">Checking changes against live map…</p>}
+        {isLoading && <p className="text-footnote text-label-secondary py-4">Checking for conflicts…</p>}
         {error && <p className="text-footnote text-destructive py-4">{error.message}</p>}
 
         {data && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{cleanChanges.length} ready to apply</Badge>
-              {conflicts.length > 0 ? (
-                <Badge variant="destructive" className="gap-1">
-                  <WarningTriangle className="size-3.5" aria-hidden />
-                  {conflicts.length} conflict{conflicts.length === 1 ? "" : "s"}
-                </Badge>
-              ) : (
-                <Badge variant="secondary">No conflicts</Badge>
-              )}
-            </div>
-
             {conflicts.length > 0 && (
               <FacetList variant="plain">
-                <FacetListSection variant="plain" header="Resolve conflicts">
+                <FacetListSection variant="plain" header={`Conflicts · ${conflicts.length}`}>
                   {conflicts.map((conflict) => {
                     const picked = choices[conflict.key];
                     return (
@@ -180,7 +166,7 @@ export function PublishDraftDialog({
                   ))}
                   {cleanChanges.length > 20 && (
                     <li className="text-caption-1 text-label-secondary px-4 py-1">
-                      +{cleanChanges.length - 20} more changes
+                      +{cleanChanges.length - 20} more
                     </li>
                   )}
                 </FacetListSection>
@@ -188,9 +174,7 @@ export function PublishDraftDialog({
             )}
 
             {cleanChanges.length === 0 && conflicts.length === 0 && (
-              <p className="text-footnote text-label-secondary">
-                This draft has no differences from the live map. Publishing will close the draft cleanly.
-              </p>
+              <p className="text-footnote text-label-secondary">No differences from the live map</p>
             )}
           </div>
         )}

@@ -58,10 +58,7 @@ export function MapLoadingScreen({ isReady }: MapLoadingScreenProps) {
               />
             </FacetMaterial>
 
-            <div className="space-y-2">
-              <h2 className="text-label text-title-2 sm:text-title-1">IxWorld</h2>
-              <p className="text-label-secondary text-caption">Initializing the world...</p>
-            </div>
+            <h2 className="text-label text-title-2 sm:text-title-1">IxWorld</h2>
 
             {/* Indeterminate Hairline Shimmer Rail */}
             <div

@@ -2,9 +2,9 @@ import { type Metadata } from "next";
 import { PortalTintSync } from "~/components/providers/PortalTintSync";
 
 export const metadata: Metadata = {
-  title: "World Map - IxStates",
+  title: "World map - IxStates",
   description:
-    "Explore the IxEarth world map. View countries, territories, and geographic features.",
+    "The interactive world map of IxWorld on IxStates: nations, borders, climate, relief and cities.",
 };
 
 export default function MapsLayout({ children }: { children: React.ReactNode }) {

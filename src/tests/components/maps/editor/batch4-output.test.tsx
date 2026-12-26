@@ -120,7 +120,7 @@ describe("Batch 4 WikiOS live embeds & placeholder parsing", () => {
 describe("Batch 4 automatic nation locator & detail maps widget", () => {
   it("switches between locator and detail maps with version-keyed render URLs", () => {
     render(<NationAutoMaps countryId="c-solaria" />);
-    const locatorImg = screen.getByAltText("Automatic nation locator map");
+    const locatorImg = screen.getByAltText("Locator map");
     expect(locatorImg).toHaveAttribute(
       "src",
       expect.stringContaining("/api/map-render/aurelia/nation/c-solaria?kind=locator&format=png&v=12")
@@ -129,7 +129,7 @@ describe("Batch 4 automatic nation locator & detail maps widget", () => {
     const detailTab = screen.getByRole("radio", { name: "Detail map" });
     fireEvent.click(detailTab);
 
-    const detailImg = screen.getByAltText("Automatic nation detail map");
+    const detailImg = screen.getByAltText("Detail map");
     expect(detailImg).toHaveAttribute(
       "src",
       expect.stringContaining("/api/map-render/aurelia/nation/c-solaria?kind=detail&format=png&v=12")
@@ -159,13 +159,13 @@ describe("Batch 4 MapOutputSheet (Styles, Print Export, Embed & URLs)", () => {
     expect(screen.getByText("Regional")).toBeInTheDocument();
 
     // Set Physical as default
-    const defaultButtons = screen.getAllByRole("button", { name: "Default" });
+    const defaultButtons = screen.getAllByRole("button", { name: "Set as default" });
     fireEvent.click(defaultButtons[0]!);
     expect(mockSetDefault).toHaveBeenCalledWith({ realm: "aurelia", styleId: "physical" });
 
     // Create a custom style
     fireEvent.click(screen.getByRole("button", { name: /New style/ }));
-    fireEvent.change(screen.getByPlaceholderText("e.g. Imperial Atlas"), {
+    fireEvent.change(screen.getByLabelText("Style name"), {
       target: { value: "Royal Gazette" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save style" }));

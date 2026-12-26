@@ -20,9 +20,9 @@ interface AlignmentStepProps {
   importer: ReturnType<typeof useProvinceImporter>;
 }
 
-const MODES: { key: AlignmentMode; label: string; icon: typeof Move; desc: string }[] = [
-  { key: "auto-align", label: "Auto-Align", icon: Wand2, desc: "ICP shape matching" },
-  { key: "manual", label: "Manual adjust", icon: Move, desc: "Fine-tune position" },
+const MODES: { key: AlignmentMode; label: string; icon: typeof Move }[] = [
+  { key: "auto-align", label: "Automatic", icon: Wand2 },
+  { key: "manual", label: "Manual", icon: Move },
 ];
 
 type Importer = AlignmentStepProps["importer"];
@@ -30,7 +30,6 @@ type ManualTransform = Importer["manualTransform"];
 
 interface ManualSlider {
   label: string;
-  ariaLabel: string;
   icon: typeof Move;
   min: number;
   max: number;
@@ -47,8 +46,7 @@ const DEGREE_CLASS = "text-label font-data font-medium tabular-nums";
 
 const MANUAL_SLIDERS: ManualSlider[] = [
   {
-    label: "Shift East/West",
-    ariaLabel: "Shift east/west",
+    label: "Shift east/west",
     icon: Move,
     min: -5,
     max: 5,
@@ -61,8 +59,7 @@ const MANUAL_SLIDERS: ManualSlider[] = [
     set: (t, v) => ({ ...t, translate: [v, t.translate[1]] }),
   },
   {
-    label: "Shift North/South",
-    ariaLabel: "Shift north/south",
+    label: "Shift north/south",
     icon: Move,
     min: -5,
     max: 5,
@@ -76,7 +73,6 @@ const MANUAL_SLIDERS: ManualSlider[] = [
   },
   {
     label: "Rotation",
-    ariaLabel: "Rotation",
     icon: RotateCw,
     min: -45,
     max: 45,
@@ -90,7 +86,6 @@ const MANUAL_SLIDERS: ManualSlider[] = [
   },
   {
     label: "Scale",
-    ariaLabel: "Scale",
     icon: ZoomIn,
     min: 0.5,
     max: 2,
@@ -108,17 +103,13 @@ function ManualAdjustControls({ importer }: { importer: Importer }) {
   const transform = importer.manualTransform;
   return (
     <div className="space-y-3">
-      <p className="text-label-secondary text-footnote">
-        Fine-tune position, rotation, and scale. Changes preview as you adjust.
-      </p>
-
       {MANUAL_SLIDERS.map((slider) => (
         <div key={slider.label} className="space-y-2">
           <label className="text-label-secondary text-footnote flex items-center gap-2">
             <slider.icon className="h-3 w-3" /> {slider.label}
           </label>
           <Slider
-            aria-label={slider.ariaLabel}
+            aria-label={slider.label}
             min={slider.min}
             max={slider.max}
             step={slider.step}
@@ -142,7 +133,7 @@ function ManualAdjustControls({ importer }: { importer: Importer }) {
         className="w-full"
         onClick={() => importer.setManualTransform({ translate: [0, 0], rotate: 0, scale: 1 })}
       >
-        Reset manual adjustments
+        Reset
       </Button>
     </div>
   );
@@ -153,19 +144,12 @@ export const AlignmentStep = memo(function AlignmentStep({ importer }: Alignment
 
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-label text-body font-medium">Align to country border</h3>
-        <p className="text-label-secondary text-footnote mt-1">
-          {hasAlignment
-            ? "Initial alignment applied automatically. Fine-tune below if needed."
-            : "Align the imported provinces to your country\u2019s border on the world map."}
-        </p>
-      </div>
+      <h3 className="text-label text-body font-medium">Align to the border</h3>
 
       {hasAlignment && (
         <div className="bg-green/15 rounded-control text-footnote text-green-ink flex items-center gap-2 px-3 py-2">
           <Check className="h-3.5 w-3.5 shrink-0" />
-          Auto-aligned to country border. Use manual adjust for fine-tuning.
+          Aligned
         </div>
       )}
 
@@ -183,54 +167,38 @@ export const AlignmentStep = memo(function AlignmentStep({ importer }: Alignment
       />
 
       {importer.alignmentMode === "auto-align" && (
-        <div className="space-y-3">
-          <p className="text-label-secondary text-footnote">
-            {hasAlignment
-              ? "Re-run auto-alignment to recompute the best fit using ICP shape matching."
-              : "Automatically matches the outer boundary of your provinces to the country border using iterative shape matching (ICP algorithm)."}
-          </p>
-          <Button
-            size="sm"
-            className="w-full justify-center"
-            onClick={importer.applyAutoAlignment}
-            disabled={importer.isProcessing || !importer.countryBorder}
-          >
-            {importer.isProcessing ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Aligning...
-              </>
-            ) : (
-              <>
-                <Wand2 className="h-3.5 w-3.5" />
-                {hasAlignment ? "Re-run Auto-Align" : "Auto-Align"}
-              </>
-            )}
-          </Button>
-        </div>
+        <Button
+          size="sm"
+          className="w-full justify-center"
+          onClick={importer.applyAutoAlignment}
+          disabled={importer.isProcessing || !importer.countryBorder}
+        >
+          {importer.isProcessing ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Aligning…
+            </>
+          ) : (
+            <>
+              <Wand2 className="h-3.5 w-3.5" />
+              {hasAlignment ? "Align again" : "Align"}
+            </>
+          )}
+        </Button>
       )}
 
       {hasAlignment && (
-        <div className="border-tint/40 bg-tint-fill rounded-control space-y-2 border border-dashed p-3">
-          <p className="text-label-secondary text-footnote">
-            Once alignment looks close, snap province edges to the country border:
-          </p>
-          <Button
-            size="sm"
-            className="w-full justify-center"
-            onClick={() => {
-              importer.applySnapping();
-            }}
-            disabled={!importer.countryBorder || importer.isProcessing}
-          >
-            <Magnet className="h-3.5 w-3.5" />
-            Snap to country border
-          </Button>
-          <p className="text-label-secondary text-footnote">
-            Clips provinces to the border, snaps outer vertices, and aligns shared edges. You can
-            re-adjust and snap again.
-          </p>
-        </div>
+        <Button
+          size="sm"
+          className="w-full justify-center"
+          onClick={() => {
+            importer.applySnapping();
+          }}
+          disabled={!importer.countryBorder || importer.isProcessing}
+        >
+          <Magnet className="h-3.5 w-3.5" />
+          Snap to the border
+        </Button>
       )}
 
       {importer.alignmentMode === "manual" && <ManualAdjustControls importer={importer} />}

@@ -22,9 +22,8 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { OptionSelect } from "~/components/maps/shared/OptionSelect";
 import { Skeleton } from "~/components/ui/skeleton";
-import { getRouteFamily } from "~/lib/economy/transport-costs";
-import { calculateRouteTravelTime, KMH_PER_KNOT } from "~/lib/economy/travel-time";
-import { Card } from "~/components/ui/card";
+import { calculateRouteTravelTime } from "~/lib/economy/travel-time";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { useNotify } from "~/hooks/useNotify";
 import { MapCardFrame } from "./MapCardFrame";
 import {
@@ -33,7 +32,6 @@ import {
   TYPE_META,
   formatSignedSpeed,
   initialEditSpeed,
-  intermodalNote,
   routeBaseSpeed,
   routeGeometryPath,
   type RouteData,
@@ -78,7 +76,7 @@ function useRouteEditor(routeId: string, onClose: () => void) {
       setEditing(false);
     },
     onError: (err) => {
-      notify.error("Failed to save route", err.message);
+      notify.error("Could not save the route", err.message);
     },
   });
 
@@ -89,7 +87,7 @@ function useRouteEditor(routeId: string, onClose: () => void) {
       onClose();
     },
     onError: (err) => {
-      notify.error("Failed to delete route", err.message);
+      notify.error("Could not delete the route", err.message);
     },
   });
 
@@ -151,6 +149,13 @@ function StatRow({
   );
 }
 
+const RouteStatusBadge = ({ status }: { status: string }) => {
+  const known = ROUTE_STATUSES[status as RouteStatus];
+  return (
+    <Badge variant={known?.badge ?? "success"}>{known?.label ?? status.replace(/_/g, " ")}</Badge>
+  );
+};
+
 function RouteHeader({
   route,
   editor,
@@ -172,13 +177,10 @@ function RouteHeader({
             onChange={(e) => editor.setName(e.target.value)}
             aria-label="Route name"
             className="text-headline h-(--control-height-sm) px-2"
-            placeholder="Route name"
             autoFocus
           />
         ) : (
-          <h3 className="text-label text-headline truncate">
-            {route.name ?? `${typeMeta.label} Route`}
-          </h3>
+          <h3 className="text-label text-headline truncate">{route.name ?? typeMeta.label}</h3>
         )}
         <div className="mt-0.5 flex items-center gap-2">
           <span className="text-label-secondary text-footnote">{typeMeta.label}</span>
@@ -192,12 +194,7 @@ function RouteHeader({
               options={ROUTE_STATUS_OPTIONS}
             />
           ) : (
-            <Badge
-              variant={ROUTE_STATUSES[route.status as RouteStatus]?.badge ?? "success"}
-              className="capitalize"
-            >
-              {route.status.replace("_", " ")}
-            </Badge>
+            <RouteStatusBadge status={route.status} />
           )}
         </div>
       </div>
@@ -252,34 +249,40 @@ function RouteStats({
         </StatRow>
       )}
 
-      <StatRow icon={Clock} label="Est. Travel Time">
-        <span className="text-label font-semibold tabular-nums">{travelTime.formattedTime}</span>
-      </StatRow>
+      {!travelTime.isInstantaneous && (
+        <StatRow icon={Clock} label="Travel time">
+          <span className="text-label font-semibold tabular-nums">{travelTime.formattedTime}</span>
+        </StatRow>
+      )}
 
-      <StatRow icon={Gauge} label="Speed">
-        {editor.editing ? (
-          <div className="flex items-center gap-1">
-            <Input
-              type="number"
-              min={5}
-              max={2000}
-              aria-label="Speed in km/h"
-              value={editor.speed ?? ""}
-              onChange={(e) => editor.setSpeed(e.target.value ? Number(e.target.value) : undefined)}
-              className="text-footnote h-(--control-height-sm) w-20 px-2 text-right tabular-nums"
-              placeholder={String(baseSpeed)}
-            />
-            <span className="text-label-secondary text-footnote">km/h</span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 tabular-nums">
-            <span className="font-medium">{Math.round(travelTime.effectiveSpeedKmh)} km/h</span>
-            {travelTime.terrainDragFactor < 1 && (
-              <span className="text-footnote text-yellow/80">({Math.round(baseSpeed)} base)</span>
-            )}
-          </div>
-        )}
-      </StatRow>
+      {(editor.editing || !travelTime.isInstantaneous) && (
+        <StatRow icon={Gauge} label="Speed">
+          {editor.editing ? (
+            <div className="flex items-center gap-1">
+              <Input
+                type="number"
+                min={5}
+                max={2000}
+                aria-label="Speed in km/h"
+                value={editor.speed ?? ""}
+                onChange={(e) =>
+                  editor.setSpeed(e.target.value ? Number(e.target.value) : undefined)
+                }
+                className="text-footnote h-(--control-height-sm) w-20 px-2 text-right tabular-nums"
+                placeholder={String(baseSpeed)}
+              />
+              <span className="text-label-secondary text-footnote">km/h</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 tabular-nums">
+              <span className="font-medium">{Math.round(travelTime.effectiveSpeedKmh)} km/h</span>
+              {travelTime.terrainDragFactor < 1 && (
+                <span className="text-footnote text-yellow/80">({Math.round(baseSpeed)} base)</span>
+              )}
+            </div>
+          )}
+        </StatRow>
+      )}
 
       {Boolean(route.builtYear) && (
         <StatRow icon={Calendar} label="Built">
@@ -289,12 +292,12 @@ function RouteStats({
 
       {Boolean(route.isInternational) && (
         <StatRow label="International">
-          <span className="text-tint font-medium">Yes</span>
+          <span className="font-medium">Yes</span>
         </StatRow>
       )}
 
       {route.country && (
-        <StatRow label="Country">
+        <StatRow label="Nation">
           <span className="font-medium">{route.country.name}</span>
         </StatRow>
       )}
@@ -302,46 +305,26 @@ function RouteStats({
   );
 }
 
-/** Sea routes: total time plus the current/wind system with the largest net effect. */
-function SeaTransitDetails({
-  sea,
-  formattedTime,
-}: {
-  sea: NonNullable<TravelTime["sea"]>;
-  formattedTime: string;
-}) {
+/** Sea routes: the current or wind with the largest net effect. */
+function SeaEffect({ sea }: { sea: NonNullable<TravelTime["sea"]> }) {
   const effect = sea.largestEffect;
+  if (!effect) return null;
   return (
-    <div className="border-separator text-footnote space-y-2 border-t px-4 py-3">
-      <h3 className="text-subhead text-label-secondary mb-2">Transit details</h3>
-      <StatRow icon={Clock} label="Total time">
-        <span className="text-label font-semibold tabular-nums">{formattedTime}</span>
-      </StatRow>
-      <StatRow icon={Gauge} label="Avg. speed">
-        <span className="font-medium tabular-nums">
-          {`${sea.averageSpeedKmh.toFixed(1)} km/h (${(sea.averageSpeedKmh / KMH_PER_KNOT).toFixed(1)} kn)`}
+    <div className="border-separator text-footnote flex items-start justify-between gap-2 border-t px-4 py-3">
+      <span className="text-label-secondary flex shrink-0 items-center gap-2 capitalize">
+        <Wind className="h-3 w-3" aria-hidden /> {effect.kind}
+      </span>
+      <span className="min-w-0 text-right">
+        <span className="block truncate font-medium">{effect.name}</span>
+        <span
+          className={`block tabular-nums ${effect.averageChangeKmh >= 0 ? "text-green" : "text-yellow"}`}
+        >
+          {formatSignedSpeed(effect.averageChangeKmh)}
         </span>
-      </StatRow>
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-label-secondary flex shrink-0 items-center gap-2">
-          <Wind className="h-3 w-3" /> Largest effect
+        <span className="text-label-secondary block tabular-nums">
+          over {Math.round(effect.distanceKm).toLocaleString()} km
         </span>
-        {effect ? (
-          <span className="min-w-0 text-right">
-            <span className="block truncate font-medium">{effect.name}</span>
-            <span
-              className={`block tabular-nums ${effect.averageChangeKmh >= 0 ? "text-green" : "text-yellow"}`}
-            >
-              {formatSignedSpeed(effect.averageChangeKmh)}
-            </span>
-            <span className="text-label-secondary block">
-              {effect.kind} · over {Math.round(effect.distanceKm).toLocaleString()} km
-            </span>
-          </span>
-        ) : (
-          <span className="text-label-secondary">None on this path</span>
-        )}
-      </div>
+      </span>
     </div>
   );
 }
@@ -451,19 +434,19 @@ function RouteDetails({
   onEditPath?: () => void;
   onClose: () => void;
 }) {
+  const isMobile = useIsMobile();
   const props = (route.properties as RouteDisplayProperties | null) ?? {};
-  const modalFamily = getRouteFamily(route.routeType);
-  const note = intermodalNote(route, modalFamily);
 
   return (
     <>
-      <RouteHeader route={route} editor={editor} onClose={onClose} />
+      {/* On phones the sheet's own header has the name; the full one is for editing it */}
+      {(!isMobile || editor.editing) && (
+        <RouteHeader route={route} editor={editor} onClose={onClose} />
+      )}
       <div className="min-h-0 overflow-y-auto">
         <RouteStats route={route} travelTime={travelTime} baseSpeed={baseSpeed} editor={editor} />
 
-        {travelTime.sea && (
-          <SeaTransitDetails sea={travelTime.sea} formattedTime={travelTime.formattedTime} />
-        )}
+        {travelTime.sea && <SeaEffect sea={travelTime.sea} />}
 
         {Boolean(props.costBillion || props.maintenanceCost) && (
           <div className="border-separator text-footnote space-y-2 border-t px-4 py-3">
@@ -475,26 +458,14 @@ function RouteDetails({
               </StatRow>
             )}
             {Boolean(props.maintenanceCost) && (
-              <StatRow label="Annual Maint.">
+              <StatRow label="Upkeep">
                 <span className="font-medium tabular-nums">
-                  {Number(props.maintenanceCost).toFixed(3)}B/yr
+                  {Number(props.maintenanceCost).toFixed(3)}B a year
                 </span>
               </StatRow>
             )}
           </div>
         )}
-
-        <div className="border-separator text-footnote space-y-2 border-t px-4 py-2">
-          <StatRow label="Modal network">
-            <span className="text-label font-medium capitalize">{modalFamily} Logistics</span>
-          </StatRow>
-          {note && (
-            <Card variant="well" className="text-footnote px-3 py-2">
-              <span className="text-label font-semibold">{note.title}</span>
-              <p className="text-label-secondary text-footnote mt-0.5">{note.detail}</p>
-            </Card>
-          )}
-        </div>
 
         {Boolean(route.stopsResolved?.length) && (
           <div className="border-separator border-t px-4 py-3">
@@ -535,10 +506,11 @@ function RoutePeek({ route }: { route: RouteData }) {
     <div className="flex items-center gap-3">
       <typeMeta.icon className="text-label-secondary h-5 w-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
-        <h3 className="text-label text-headline truncate">
-          {route.name ?? `${typeMeta.label} Route`}
-        </h3>
-        <span className="text-label-secondary text-footnote">{typeMeta.label}</span>
+        <h3 className="text-label text-headline truncate">{route.name ?? typeMeta.label}</h3>
+        <div className="mt-0.5 flex items-center gap-2">
+          <span className="text-label-secondary text-footnote">{typeMeta.label}</span>
+          <RouteStatusBadge status={route.status} />
+        </div>
       </div>
     </div>
   );
@@ -589,7 +561,7 @@ export function RouteInfoPanel({
       return (
         <div className="p-4">
           <p className="text-label-secondary text-body">
-            {error ? "Could not load route details." : "Route not found."}
+            {error ? "Could not load the route" : "Route not found"}
           </p>
           <Button variant="link" size="xs" onClick={onClose} className="mt-1 px-0">
             Close

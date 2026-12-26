@@ -72,7 +72,7 @@ export function WorldApplyReview({
             <DiffRow
               key={layer}
               label={WORLD_LAYER_LABELS[layer]}
-              value={kept.includes(layer) ? "Kept as it is" : layerChangeText(diff.layers[layer])}
+              value={kept.includes(layer) ? "Kept" : layerChangeText(diff.layers[layer])}
             />
           ))}
           <DiffRow label="Nations" value={slotChangeText(diff.slots)} />
@@ -85,14 +85,14 @@ export function WorldApplyReview({
           ))}
         </ul>
       )}
-      {outdated && (
+      {(blocked || outdated) && (
         <p className="text-label-secondary text-caption" role="status">
-          {mapMoved
-            ? "The realm's map changed after this check. Check it again to use the new map."
-            : "The preview changed after this check, or is being made again. Check it again to use the new one."}
+          {blocked ??
+            (mapMoved
+              ? "The realm's map changed after this check."
+              : "The preview changed after this check.")}
         </p>
       )}
-      {blocked && <p className="text-label-secondary text-caption">{blocked}</p>}
       <div className="flex flex-wrap gap-2">
         {outdated ? (
           <Button size="sm" disabled={blocked !== null} onClick={onCheckAgain}>

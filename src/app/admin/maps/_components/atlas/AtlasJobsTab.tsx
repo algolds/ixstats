@@ -81,11 +81,7 @@ export function AtlasJobsTab() {
       ) : (
         <Card content="feed">
           {rows.length === 0 ? (
-            <EmptyState
-              compact
-              title="No jobs"
-              message="Jobs appear here when a map is imported or built."
-            />
+            <EmptyState compact title="No jobs" />
           ) : (
             <JobsTable jobs={rows} onOpen={setOpenJob} />
           )}
@@ -98,7 +94,7 @@ export function AtlasJobsTab() {
           disabled={jobs.isFetchingNextPage}
           onClick={() => void jobs.fetchNextPage()}
         >
-          {jobs.isFetchingNextPage ? "Loading" : "Load more"}
+          {jobs.isFetchingNextPage ? "Loading…" : "Load more"}
         </Button>
       )}
       <JobDetailSheet jobId={openJob} onClose={() => setOpenJob(null)} onOpenJob={setOpenJob} />

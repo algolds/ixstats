@@ -27,6 +27,7 @@ import type { IxWorldMapRef } from "./IxWorldMap";
 import { MAP_DEFAULTS, type ProjectionMode } from "~/lib/maps/map-config";
 import { isOverlayKeyBlocked } from "~/components/maps/shared/overlay-primitives";
 import { CLEAR_OF_MAP_CARD } from "~/lib/maps/map-card-layout";
+import { isApplePlatform } from "~/lib/platform";
 
 interface MapKeyboardControlsProps {
   mapRef: React.RefObject<IxWorldMapRef | null>;
@@ -52,6 +53,7 @@ const OWN_KEYS_SELECTOR =
 const PAN_AMOUNT = 100; // pixels per press
 
 const SHORTCUTS = [
+  { keys: "Mod K", desc: "Open search" }, // Halo's; Mod: ⌘ on Apple platforms, Ctrl elsewhere
   { keys: "W / ↑", desc: "Pan north" },
   { keys: "A / ←", desc: "Pan west" },
   { keys: "S / ↓", desc: "Pan south" },
@@ -59,11 +61,11 @@ const SHORTCUTS = [
   { keys: "+ / =", desc: "Zoom in" },
   { keys: "- / _", desc: "Zoom out" },
   { keys: "R", desc: "Reset view" },
-  { keys: "M", desc: "Toggle measure" },
-  { keys: "P", desc: "Cycle projection" },
-  { keys: "T", desc: "Toggle 3D terrain" },
-  { keys: "Esc", desc: "Clear / close" },
-  { keys: "?", desc: "Show shortcuts" },
+  { keys: "M", desc: "Measure" },
+  { keys: "P", desc: "Change projection" },
+  { keys: "T", desc: "3D terrain" },
+  { keys: "Esc", desc: "Close" },
+  { keys: "?", desc: "This list" },
 ];
 
 const keyed = <T,>(keys: string[], value: T): [string, T][] => keys.map((k) => [k, value]);
@@ -230,7 +232,7 @@ export function MapKeyboardControls({
               ).map(({ keys, desc }) => (
                 <div key={keys} className="text-footnote flex items-center justify-between">
                   <kbd className="bg-fill-3 text-label text-footnote rounded-control-sm px-2 py-0.5 tabular-nums">
-                    {keys}
+                    {keys.replace("Mod", isApplePlatform() ? "⌘" : "Ctrl")}
                   </kbd>
                   <span className="text-label-secondary">{desc}</span>
                 </div>

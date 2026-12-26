@@ -39,20 +39,14 @@ export const SnapPreviewStep = memo(function SnapPreviewStep({ importer }: SnapP
 
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-label text-body font-medium">Snap & simplify</h3>
-        <p className="text-label-secondary text-footnote mt-1">
-          Snap edges to the country border, simplify vertices to the minimum needed, and align
-          shared borders between neighboring provinces.
-        </p>
-      </div>
+      <h3 className="text-label text-body font-medium">Snap and simplify</h3>
 
       <div className="space-y-2">
         <label className="text-label-secondary text-footnote flex items-center gap-2">
-          <Magnet className="h-3 w-3" /> Border snap tolerance
+          <Magnet className="h-3 w-3" /> Snap distance
         </label>
         <Slider
-          aria-label="Border snap tolerance"
+          aria-label="Snap distance"
           min={0.01}
           max={2}
           step={0.01}
@@ -61,18 +55,18 @@ export const SnapPreviewStep = memo(function SnapPreviewStep({ importer }: SnapP
           className="w-full py-2"
         />
         <div className="text-label-secondary text-footnote flex justify-between">
-          <span>Tight (1km)</span>
+          <span>1 km</span>
           <span className="font-data tabular-nums">{importer.snapTolerance.toFixed(2)}°</span>
-          <span>Loose (220km)</span>
+          <span>220 km</span>
         </div>
       </div>
 
       <div className="space-y-2">
         <label className="text-label-secondary text-footnote flex items-center gap-2">
-          <Minimize2 className="h-3 w-3" /> Vertex reduction
+          <Minimize2 className="h-3 w-3" /> Simplify
         </label>
         <Slider
-          aria-label="Vertex reduction"
+          aria-label="Simplify"
           min={0.001}
           max={0.02}
           step={0.001}
@@ -90,11 +84,11 @@ export const SnapPreviewStep = memo(function SnapPreviewStep({ importer }: SnapP
       {vertexStats.before > 0 && (
         <Card className="text-footnote px-3 py-2">
           <div className="flex items-center justify-between">
-            <span className="text-label-secondary">Original vertices</span>
+            <span className="text-label-secondary">Points before</span>
             <span className="font-medium tabular-nums">{vertexStats.before.toLocaleString()}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-label-secondary">Current vertices</span>
+            <span className="text-label-secondary">Points now</span>
             <span className="font-medium tabular-nums">{vertexStats.after.toLocaleString()}</span>
           </div>
           {vertexStats.reduction > 0 && (
@@ -113,13 +107,8 @@ export const SnapPreviewStep = memo(function SnapPreviewStep({ importer }: SnapP
         disabled={!importer.countryBorder}
       >
         <Magnet className="h-3.5 w-3.5" />
-        Apply snap & simplify
+        Apply
       </Button>
-
-      <div className="text-label-secondary text-footnote">
-        Snapping aligns edges to the country border. Simplification reduces vertices while
-        preserving shape. Neighbor alignment ensures no gaps between adjacent provinces.
-      </div>
     </div>
   );
 });

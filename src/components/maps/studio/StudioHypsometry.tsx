@@ -69,7 +69,7 @@ function HypsometryRows({ shares, onCommit }: HypsometryRowsProps) {
       >
         {empty
           ? "The shares must add up to more than 0."
-          : `Sum ${Number(sum.toFixed(2))}. The shares are scaled to 100% of the land.`}
+          : `Sum ${Number(sum.toFixed(2))}, scaled to 100%`}
       </p>
     </div>
   );
@@ -81,13 +81,12 @@ export function HypsometryField({ spec, params, base, onCommit, onReset }: Studi
   return (
     <StudioFieldFrame
       label={spec.label}
-      range="0 or more per zone"
       preset={shareText(base.hypsometry)}
       changed={!sameValue(params.hypsometry, base.hypsometry)}
       onReset={() => onReset(["hypsometry"])}
     >
       <div className="space-y-1">
-        <span className="text-label text-footnote">{spec.label}, share of land per zone</span>
+        <span className="text-label text-footnote">{spec.label}, share of land</span>
         {/* Keyed by the committed shares, so a reset or another preset replaces what was typed */}
         <HypsometryRows
           key={shareText(params.hypsometry)}

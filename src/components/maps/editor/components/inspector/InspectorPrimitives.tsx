@@ -38,25 +38,6 @@ export function MetricCard({
   );
 }
 
-/** Small tinted tile: label, value, and optional detail lines (children). */
-export function ReadoutTile({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value: React.ReactNode;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="border-separator bg-fill-4 rounded-control-sm min-w-0 space-y-1 p-2">
-      <span className="text-caption text-label-secondary block">{label}</span>
-      <p className="text-label text-caption font-semibold tabular-nums">{value}</p>
-      {children}
-    </div>
-  );
-}
-
 export function ReadoutRow({
   label,
   value,

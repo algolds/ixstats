@@ -22,7 +22,7 @@ interface EmbedUrlsTabProps {
 }
 
 const EMBED_MODES = [
-  { value: "interactive", label: "Interactive embed" },
+  { value: "interactive", label: "Interactive map" },
   { value: "static", label: "Static image" },
 ] as const;
 
@@ -43,13 +43,11 @@ function escapeAttr(value: string): string {
 
 function CopyableSnippet({
   label,
-  helper,
   value,
   openHref,
   onCopy,
 }: {
   label: string;
-  helper: string;
   value: string;
   openHref?: string;
   onCopy: (text: string, title: string) => void;
@@ -57,10 +55,7 @@ function CopyableSnippet({
   return (
     <div className="border-separator bg-surface-secondary space-y-2 rounded-md border p-3">
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-footnote text-label font-medium">{label}</p>
-          <p className="text-caption-2 text-label-secondary">{helper}</p>
-        </div>
+        <p className="text-footnote text-label font-medium">{label}</p>
         <div className="flex items-center gap-1">
           {openHref && (
             <Button asChild size="icon-sm" variant="ghost">
@@ -123,7 +118,7 @@ export function EmbedUrlsTab({
     void navigator.clipboard
       ?.writeText(text)
       .then(() => notify.success(title))
-      .catch(() => notify.error("Could not copy to clipboard"));
+      .catch(() => notify.error("Could not copy"));
   };
 
   const nationLocatorPath = selectedNation
@@ -159,51 +154,37 @@ export function EmbedUrlsTab({
       </div>
 
       <CopyableSnippet
-        label="Permanent image URL"
-        helper="Always serves the latest render. Works on classic ixwiki.com and external wikis."
+        label="Realm map image URL"
         value={permanentUrl}
         openHref={permanentPath}
         onCopy={copyText}
       />
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-caption-1 text-label-secondary">WikiOS live embed</span>
-          <SegmentedControl
-            aria-label="WikiOS embed mode"
-            size="sm"
-            options={EMBED_MODES}
-            value={embedMode}
-            onValueChange={setEmbedMode}
-          />
-        </div>
+        <SegmentedControl
+          aria-label="WikiOS embed mode"
+          size="sm"
+          options={EMBED_MODES}
+          value={embedMode}
+          onValueChange={setEmbedMode}
+        />
         <CopyableSnippet
-          label={embedMode === "interactive" ? "WikiOS interactive embed" : "WikiOS static embed"}
-          helper={
-            embedMode === "interactive"
-              ? "Live zoomable map embedded directly in a WikiOS article."
-              : "Always-current server-rendered map image embedded in a WikiOS article."
-          }
+          label="WikiOS embed code"
           value={wikiEmbedHtml}
           onCopy={copyText}
         />
       </div>
 
       {selectedNation && nationLocatorPath && nationDetailPath && (
-        <div className="space-y-2 pt-1">
-          <p className="text-caption-1 text-label-secondary">
-            Automatic maps for {selectedNation.name} (regenerated on every border change)
-          </p>
+        <div className="space-y-2">
           <CopyableSnippet
-            label="Nation locator URL"
-            helper="Realm overview highlighting this nation."
+            label={`${selectedNation.name} locator map URL`}
             value={`${origin}${nationLocatorPath}`}
             openHref={nationLocatorPath}
             onCopy={copyText}
           />
           <CopyableSnippet
-            label="Nation detail URL"
-            helper="Zoomed view of territory, regions, and cities."
+            label={`${selectedNation.name} detail map URL`}
             value={`${origin}${nationDetailPath}`}
             openHref={nationDetailPath}
             onCopy={copyText}

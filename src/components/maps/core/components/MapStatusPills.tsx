@@ -72,7 +72,7 @@ export function MapStatusPills({
           >
             <Clock className="text-yellow h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="text-label text-footnote font-medium tabular-nums">
-              Historical · Year {historicalYear}
+              Year {historicalYear}
             </span>
             <Button
               type="button"

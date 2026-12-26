@@ -10,7 +10,6 @@ import { ROUTE_STYLES } from "~/lib/maps/map-config";
 import { Checkbox } from "~/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
 
 const GENERATABLE_ROUTE_TYPES = [
   "rail",
@@ -67,20 +66,9 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
 
   return (
     <div className="space-y-4">
-      <Card className="space-y-2 p-3">
-        <div className="text-label text-caption flex items-center gap-2 font-semibold">
-          <NetworkLeft className="text-label-secondary h-3.5 w-3.5" aria-hidden />
-          <span>Procedural network generation</span>
-        </div>
-        <p className="text-label-secondary text-footnote leading-relaxed">
-          Joins your approved cities with direct lines. Each land route is then rated by the terrain
-          it crosses, and rougher ground costs more to build and maintain.
-        </p>
-      </Card>
-
       <div className="space-y-2">
         <span id="route-generator-types" className="text-label-secondary text-caption">
-          Network types to generate
+          Route types
         </span>
         <ToggleGroup
           type="multiple"
@@ -114,9 +102,7 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
 
       <label className="border-separator hover:bg-fill-4 text-footnote rounded-control-sm flex cursor-pointer items-center gap-2 border p-2">
         <Checkbox checked={clearExisting} onCheckedChange={(c) => setClearExisting(c === true)} />
-        <span className="text-label">
-          Replace all of this nation&apos;s routes and hubs, hand-drawn ones too
-        </span>
+        <span className="text-label">Replace existing routes</span>
       </label>
 
       {generateError && (
@@ -145,12 +131,12 @@ export const ProceduralRouteGenerator = memo(function ProceduralRouteGenerator({
         {isGenerating ? (
           <>
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span>Generating routes...</span>
+            <span>Generating…</span>
           </>
         ) : (
           <>
             <NetworkLeft className="h-3.5 w-3.5" aria-hidden />
-            <span>Generate Routes ({selectedTypes.length} types)</span>
+            <span>Generate routes</span>
           </>
         )}
       </Button>

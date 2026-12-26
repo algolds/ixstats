@@ -78,7 +78,7 @@ export function NationOutline({ state, filter, onBack, onHover }: NationOutlineP
               </Button>
               {emptyRegions > 0 && (
                 <Button variant="link" size="xs" onClick={() => void editor.createCentroidCities()}>
-                  Add a city to {emptyRegions} empty regions
+                  Add cities to empty regions ({emptyRegions})
                 </Button>
               )}
             </div>
@@ -108,7 +108,7 @@ export function NationOutline({ state, filter, onBack, onHover }: NationOutlineP
           </OutlineSection>
         ))}
         {editor.featuresLoading && (
-          <p className="text-label-secondary text-footnote px-4 py-6">Loading the nation's map.</p>
+          <p className="text-label-secondary text-footnote px-4 py-6">Loading…</p>
         )}
       </FacetList>
     </div>

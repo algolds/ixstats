@@ -57,8 +57,7 @@ function Unclassified({ world, columns }: { world: number; columns: readonly Rea
   if (parts.every((part) => part.share <= 0)) return null;
   return (
     <p className="text-label-secondary text-caption">
-      Land with no climate group, left out of the bars:{" "}
-      {parts.map((part) => `${part.name} ${percent(part.share)}`).join(", ")}.
+      No climate group: {parts.map((part) => `${part.name} ${percent(part.share)}`).join(", ")}
     </p>
   );
 }
@@ -72,15 +71,12 @@ export function StudioCalibrationTab() {
   return (
     <div className="space-y-4 p-3">
       <div className="space-y-2">
-        <h3 className="text-headline">Calibration</h3>
         <p className="text-label-secondary text-caption">
-          The distance is the mean of five gaps (land share, elevation, climate, nations and
-          coastline) on a scale of 0, the same map, to 100, nothing in common. A fitted world has no
-          nations of its own, so its distance is the mean of four.
+          Distance runs from 0, the same map, to 100, nothing in common.
         </p>
         {realmsState === "failed" && (
           <p role="alert" className="text-destructive text-caption">
-            The realms could not be read, so there is nothing to compare with.
+            Could not load the realms.
           </p>
         )}
         <RealmPickers chosen={chosen} choose={choose} />
@@ -88,18 +84,18 @@ export function StudioCalibrationTab() {
 
       {world.state === "none" && (
         <p role="status" className="text-label-secondary text-footnote">
-          There is no current world to measure.
+          No world yet
         </p>
       )}
       {world.state === "measuring" && (
         <p role="status" className="text-label-secondary text-footnote">
-          Measuring the world.
+          Measuring…
         </p>
       )}
       {world.state === "failed" && (
         <div className="space-y-2">
           <p role="alert" className="text-destructive text-footnote">
-            The world could not be measured: {world.error}
+            Could not measure the world: {world.error}
           </p>
           <Button size="sm" variant="outline" onClick={retry}>
             Try again
@@ -109,24 +105,16 @@ export function StudioCalibrationTab() {
       {world.state === "ready" && (
         <>
           {stale && (
-            <p className="text-label-secondary text-caption">
-              The world is being made again; these figures are for the one before.
-            </p>
-          )}
-          {fitted && (
-            <p className="text-label-secondary text-caption">
-              A world fitted to a realm keeps that realm&apos;s borders, so it has no nations of its
-              own and the distance leaves the nations out.
-            </p>
+            <p className="text-label-secondary text-caption">Figures are for the previous world.</p>
           )}
           <StudioCalibrationTable world={world.measures} columns={columns} skipNations={fitted} />
           <StudioCalibrationBars
-            title="Land by elevation"
+            title="Elevation"
             labels={ZONE_NAMES}
             series={barSeries(world.measures.hypsometry, columns, (m) => m.hypsometry)}
           />
           <StudioCalibrationBars
-            title="Climate of the classified land"
+            title="Climate"
             labels={GROUP_NAMES}
             series={barSeries(
               TREWARTHA_GROUPS.map((g) => world.measures.climate[g]),

@@ -71,13 +71,13 @@ export const FeatureContextMenu = React.memo(function FeatureContextMenu({
   const primaryItems = isGap
     ? items([
         onCreateFromGap && {
-          label: "Create region from gap",
+          label: "Create region",
           icon: Plus,
           onClick: onCreateFromGap,
         },
       ])
     : items([
-        { label: "Edit properties", icon: Pencil, onClick: onEdit },
+        { label: "Edit", icon: Pencil, onClick: onEdit },
         { label: "Duplicate", icon: Copy, onClick: onDuplicate },
         onZoomTo && { label: "Zoom to", icon: ZoomIn, onClick: onZoomTo },
         isCity && onSplitCity && { label: "Split city", icon: Scissors, onClick: onSplitCity },
@@ -89,15 +89,14 @@ export const FeatureContextMenu = React.memo(function FeatureContextMenu({
         onCopyCoords && { label: "Copy coordinates", icon: MapPin, onClick: onCopyCoords },
         isCity &&
           onSnapToBorder && {
-            label: "Snap to nearest border",
+            label: "Snap to border",
             icon: MapPin,
             onClick: onSnapToBorder,
           },
-        isCity &&
-          onSnapToCoast && { label: "Snap to coastline", icon: MapPin, onClick: onSnapToCoast },
+        isCity && onSnapToCoast && { label: "Snap to coast", icon: MapPin, onClick: onSnapToCoast },
         hasWiki &&
-          onOpenWiki && { label: "Open wiki page", icon: ExternalLink, onClick: onOpenWiki },
-        !hasWiki && { label: "Link to wiki", icon: BookOpen, onClick: onEdit },
+          onOpenWiki && { label: "Open wiki article", icon: ExternalLink, onClick: onOpenWiki },
+        !hasWiki && { label: "Link wiki article", icon: BookOpen, onClick: onEdit },
       ]);
 
   const renderItem = (item: MenuItem) => (

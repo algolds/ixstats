@@ -4,7 +4,7 @@ import { api } from "~/trpc/react";
 import { useRealmClock } from "~/hooks/useRealmClock";
 import type { RealmClockReader } from "~/lib/realms/realm-clock";
 
-/** The history range query the scrubber, the historical layers and the welcome notes share (one cache entry). */
+/** The history range query the scrubber and the historical layers share (one cache entry). */
 export function useHistoryRange(realm: string | undefined) {
   return api.geoCore.getHistoryRange.useQuery(
     { realm },

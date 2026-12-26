@@ -26,32 +26,17 @@ export function VertexEditingToolbar({
 
   return (
     <>
-      <span className="text-footnote text-label-secondary hidden md:inline">
-        Drag points · click a midpoint to add one · right-click to remove
-      </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={handleSimplifyAndSave}
-        disabled={isSaving}
-        title="Simplify, fit to the border, and save"
-      >
+      <Button variant="ghost" size="sm" onClick={handleSimplifyAndSave} disabled={isSaving}>
         Simplify and save
       </Button>
       <div className="order-last ml-auto flex gap-2">
         <Button variant="ghost" size="sm" onClick={cancelVertexEdit} disabled={isSaving}>
           Discard
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleSave}
-          disabled={isSaving}
-          title="Save and keep reshaping"
-        >
+        <Button variant="outline" size="sm" onClick={handleSave} disabled={isSaving}>
           {saving === "save" ? "Saving" : "Save"}
         </Button>
-        <Button size="sm" onClick={finishVertexEdit} title="Save and stop reshaping">
+        <Button size="sm" onClick={finishVertexEdit}>
           {saving === "done" ? "Saving" : "Done"}
         </Button>
       </div>

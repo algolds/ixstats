@@ -28,11 +28,11 @@ export function StudioPresetVersions({
       <h4 className="text-footnote font-medium">Versions</h4>
       {versions.isError && (
         <p role="alert" className="text-destructive text-caption">
-          The versions could not be read.
+          Could not load the versions.
         </p>
       )}
       {versions.data?.length === 0 && (
-        <p className="text-label-secondary text-caption">Nothing has been published yet.</p>
+        <p className="text-label-secondary text-caption">None published yet</p>
       )}
       <ul className="space-y-2">
         {versions.data?.map((version) => (
@@ -48,7 +48,7 @@ export function StudioPresetVersions({
               <StudioConfirm
                 label="Restore"
                 title="Restore this version?"
-                description="This starts a new draft from the version and replaces the draft now saved."
+                description="This replaces the saved draft."
                 disabled={locked}
                 onConfirm={() => onRestore(version.versionId)}
               />

@@ -136,10 +136,10 @@ describe("Batch 5 SyncControlSheet", () => {
     expect(screen.getByText("Solaria · area")).toBeInTheDocument();
     expect(screen.getByText(/Map: 25,000 km² · Stated: 10,000 km²/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("radio", { name: "Map is the source" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Measured from the map" }));
     expect(mockUpdateSource).toHaveBeenCalledWith({ realm: "aurelia", factsSource: "map" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Sync" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use map value" }));
     expect(mockApplyFacts).toHaveBeenCalledWith({ realm: "aurelia", countryId: "c1" });
   });
 
@@ -148,8 +148,8 @@ describe("Batch 5 SyncControlSheet", () => {
     render(
       <SyncControlSheet open onOpenChange={jest.fn()} initialTab="wiki" realm="aurelia" />
     );
-    expect(screen.getByRole("button", { name: /Auto-match wiki links/ })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: /Preview audit/ }));
+    expect(screen.getByRole("button", { name: /Match wiki links/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Preview matches/ }));
     expect(mockSyncWiki).toHaveBeenCalledWith({ realm: "aurelia", dryRun: true });
   });
 
@@ -157,7 +157,7 @@ describe("Batch 5 SyncControlSheet", () => {
     render(
       <SyncControlSheet open onOpenChange={jest.fn()} initialTab="wiki" realm="aurelia" />
     );
-    fireEvent.click(screen.getByRole("button", { name: /Auto-match wiki links/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Match wiki links/ }));
     expect(mockSyncWiki).toHaveBeenCalledWith({ realm: "aurelia", dryRun: false });
     expect(screen.getByText("10")).toBeInTheDocument();
     expect(screen.getByText("Broken links")).toBeInTheDocument();

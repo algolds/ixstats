@@ -58,11 +58,6 @@ export function StudioLayersTab() {
           onValueChange={setProjection}
           options={PROJECTIONS}
         />
-        <p className="text-label-secondary text-caption">
-          {projection === "globe"
-            ? "Land near the poles keeps its true shape. The globe turns flat as you zoom in."
-            : "The flat map shows the whole world, poles included, in the projection realm art is drawn in. East and west stretch toward the poles."}
-        </p>
       </section>
 
       <section aria-label="World layers" className="space-y-2">
@@ -95,7 +90,7 @@ export function StudioLayersTab() {
         </ToggleGroup>
         {kind !== null && !image && !error && (
           <p role="status" className="text-label-secondary text-caption">
-            Drawing {DIAGNOSTIC_LABELS[kind].toLowerCase()}.
+            Drawing…
           </p>
         )}
         {image && <StudioLegend legend={image.legend} />}

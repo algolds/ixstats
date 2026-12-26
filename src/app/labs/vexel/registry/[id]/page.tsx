@@ -17,11 +17,11 @@ export default function VexelRegistryDetailPage({ params }: VexelRegistryDetailP
     <div className="px-4 py-4 sm:px-6 sm:py-6">
       <div className="mx-auto max-w-6xl">
         <PageHeader
-          title="Roll of arms"
+          title="Coat of arms"
           back={{ href: "/labs/vexel/registry", label: "Registry" }}
           actions={
             <Button asChild size="sm">
-              <Link href="/labs/vexel">Create your own</Link>
+              <Link href="/labs/vexel">New design</Link>
             </Button>
           }
         />

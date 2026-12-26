@@ -347,6 +347,7 @@ export function useMapFeatureMutations({
           ...scope,
           lakeId: feature.id,
           name: form.name,
+          maxDepthM: form.maxDepthM,
           ...toWikiEditFields(form, overrideForm === undefined),
         })
     );

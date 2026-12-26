@@ -84,12 +84,12 @@ export function useMapContextArea(o: MapContextOptions) {
   const copy = (text: string, done: string) => {
     const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
     if (!clipboard?.writeText) {
-      notify.error("Could not copy", "Clipboard access is unavailable in this browser context.");
+      notify.error("Could not copy");
       return;
     }
     clipboard.writeText(text).then(
       () => notify.success(done),
-      () => notify.error("Could not copy", "The browser blocked clipboard access.")
+      () => notify.error("Could not copy")
     );
   };
 

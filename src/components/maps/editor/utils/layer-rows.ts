@@ -23,16 +23,16 @@ interface LayerDef {
 }
 
 const LAYER_DEFS: LayerDef[] = [
-  { id: "border", name: "Country Border", icon: Globe },
+  { id: "border", name: "Nation border", icon: Globe },
   { id: "climate", name: "Climate zones", icon: CloudSun },
   { id: RELIEF_LAYER_ID, name: "Relief", icon: Relief },
   { id: "regions", name: "Regions", icon: Hexagon, opacity: 0.6 },
   { id: "cities", name: "Cities", icon: MapPin, opacity: 1 },
-  { id: "pois", name: "POIs", icon: Landmark, opacity: 1 },
+  { id: "pois", name: "Places", icon: Landmark, opacity: 1 },
   { id: "stories", name: "Story pins", icon: BookMarked, opacity: 1 },
   { id: "labels", name: "Labels", icon: TypeIcon, opacity: 1 },
   { id: "routes", name: "Routes", icon: Route },
-  { id: "geography", name: "Peaks, Rivers & Lakes", icon: Mountain, opacity: 1 },
+  { id: "geography", name: "Peaks, rivers and lakes", icon: Mountain, opacity: 1 },
 ];
 
 /** Whether the realm has relief, and whether its overlay is shown on the map (`useRealmRelief`). */

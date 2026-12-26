@@ -98,7 +98,7 @@ export async function summarizeWholeRealmExport(
   const realmSlug = realm?.slug ?? realmId;
   return {
     realmSlug,
-    realmName: realm?.name ?? "World Map",
+    realmName: realm?.name ?? "World map",
     mapVersion: realm?.mapVersion ?? 0,
     filename: `${realmSlug}-whole-map.geojson`,
     counts,

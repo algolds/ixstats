@@ -165,9 +165,9 @@ describe("tool slots", () => {
     expect(variantsFor("shape", null, false, false, true).map((v) => v.id)).toEqual(["transform"]);
     expect(variantsFor("shape", "nation", true, false, true).map((v) => v.id)).toContain("transform");
     expect(variantDisabledReason("nation", worldEditor)).toBeUndefined();
-    expect(variantDisabledReason("continent", worldEditor)).toMatch(/Coastline & Terrain/);
-    expect(variantDisabledReason("coastline", worldEditor)).toMatch(/Coastline & Terrain/);
-    expect(variantDisabledReason("terrain", worldEditor)).toMatch(/Coastline & Terrain/);
+    expect(variantDisabledReason("continent", worldEditor)).toMatch(/coastline permission/);
+    expect(variantDisabledReason("coastline", worldEditor)).toMatch(/coastline permission/);
+    expect(variantDisabledReason("terrain", worldEditor)).toMatch(/coastline permission/);
     expect(slotEnabled("build", ctx({ isCountryEditor: true, canBuild: true }))).toBe(false);
   });
 

@@ -23,22 +23,22 @@ const FILTERS: {
 }[] = [
   {
     key: "cultureGroup",
-    label: "Culture influence",
+    label: "Culture",
     options: [
-      { value: "", label: "Standard (None)" },
-      { value: "burgundian", label: "Burgundian (Fleur-de-lis)" },
-      { value: "germanic", label: "Germanic (Eagle)" },
-      { value: "nordic", label: "Nordic (Lion)" },
-      { value: "frankish", label: "Frankish (Fleur-de-lis)" },
+      { value: "", label: "None" },
+      { value: "burgundian", label: "Burgundian" },
+      { value: "germanic", label: "Germanic" },
+      { value: "nordic", label: "Nordic" },
+      { value: "frankish", label: "Frankish" },
     ],
   },
   {
     key: "religion",
-    label: "Religiosity",
+    label: "Religion",
     options: [
       { value: "", label: "None" },
-      { value: "christian", label: "Christian (Motto)" },
-      { value: "islamic", label: "Islamic (Motto)" },
+      { value: "christian", label: "Christian" },
+      { value: "islamic", label: "Islamic" },
     ],
   },
   {
@@ -46,8 +46,8 @@ const FILTERS: {
     label: "Government",
     options: [
       { value: "", label: "None" },
-      { value: "republic", label: "Republic (Round Shield)" },
-      { value: "monarchy", label: "Monarchy (Renaissance Shape)" },
+      { value: "republic", label: "Republic" },
+      { value: "monarchy", label: "Monarchy" },
     ],
   },
 ];
@@ -130,16 +130,16 @@ export default function GalleryMode() {
             onClick={() => void refetch()}
             disabled={isLoading}
           >
-            Roll all
+            New set
           </Button>
         </div>
       </Card>
 
       {isLoading ? (
-        <LoadingBlock message="Generating coats of arms" />
+        <LoadingBlock message="Loading coats of arms" />
       ) : compositions.length === 0 ? (
         <Card>
-          <EmptyState title="Nothing generated" message="Change the filters and roll again." />
+          <EmptyState title="No coats of arms" />
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-4">
@@ -158,9 +158,6 @@ export default function GalleryMode() {
 
                   <div className="flex w-full flex-1 flex-col justify-between text-center">
                     <div>
-                      <span className="text-caption text-label-secondary mb-1 block">
-                        Design {idx + 1}
-                      </span>
                       <p
                         className="text-label-secondary text-footnote line-clamp-2 px-2 italic"
                         title={blazon}
@@ -176,13 +173,14 @@ export default function GalleryMode() {
                         className="flex-1"
                         onClick={() => handleSelectCard(comp)}
                       >
-                        Edit arms
+                        Edit
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => handleReRollSingle(idx)}
-                        title="Re-roll this card"
+                        aria-label="Replace"
+                        title="Replace"
                       >
                         <Refresh aria-hidden />
                       </Button>

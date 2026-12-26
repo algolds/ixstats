@@ -21,11 +21,11 @@ export function StudioArchivedPresets({ locked, onRestore }: StudioArchivedPrese
       <SwitchRow label="Show archived" checked={shown} onCheckedChange={setShown} />
       {shown && query.isError && (
         <p role="alert" className="text-destructive text-caption">
-          The archived presets could not be read.
+          Could not load the archived presets.
         </p>
       )}
       {shown && !query.isError && archived.length === 0 && !query.isLoading && (
-        <p className="text-label-secondary text-caption">No preset is archived.</p>
+        <p className="text-label-secondary text-caption">None archived</p>
       )}
       {archived.length > 0 && (
         <ul aria-label="Archived presets list" className="space-y-1">

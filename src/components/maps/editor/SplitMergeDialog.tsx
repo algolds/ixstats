@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { Cut as Scissors, GitMerge as Merge, WarningTriangle } from "iconoir-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/components/ui/dialog";
+import { Cut as Scissors, GitMerge as Merge } from "iconoir-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 
@@ -52,66 +58,66 @@ export const SplitMergeDialog = React.memo(function SplitMergeDialog(props: Spli
             ) : (
               <Merge className="text-label-secondary h-5 w-5" aria-hidden />
             )}
-            {props.type === "split" ? "Split country" : "Merge countries"}
+            {props.type === "split"
+              ? `Split ${props.featureName}?`
+              : `Merge ${props.featureNames.join(", ")}?`}
           </DialogTitle>
+          <DialogDescription>
+            {props.type === "split"
+              ? "Undo (Ctrl+Z) restores the original."
+              : "Undo (Ctrl+Z) restores the originals."}
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit}>
           {props.type === "split" ? (
             <div className="space-y-3">
-              <p className="text-label-secondary text-body">
-                Splitting <span className="text-label font-medium">{props.featureName}</span> into
-                two new countries.
-              </p>
               <div>
-                <label className="text-label-secondary text-caption mb-1 block">
-                  First country name
+                <label
+                  htmlFor="split-merge-a"
+                  className="text-label-secondary text-caption mb-1 block"
+                >
+                  First nation name
                 </label>
                 <Input
+                  id="split-merge-a"
                   value={nameA}
                   onChange={(e) => setNameA(e.target.value)}
-                  placeholder="e.g., North Housatonic"
                   autoFocus
                 />
               </div>
               <div>
-                <label className="text-label-secondary text-caption mb-1 block">
-                  Second country name
+                <label
+                  htmlFor="split-merge-b"
+                  className="text-label-secondary text-caption mb-1 block"
+                >
+                  Second nation name
                 </label>
                 <Input
+                  id="split-merge-b"
                   value={nameB}
                   onChange={(e) => setNameB(e.target.value)}
-                  placeholder="e.g., South Housatonic"
                 />
               </div>
             </div>
           ) : (
             <div className="space-y-3">
-              <p className="text-label-secondary text-body">
-                Merging{" "}
-                <span className="text-label font-medium">{props.featureNames.join(", ")}</span> into
-                a single country.
-              </p>
               <div>
-                <label className="text-label-secondary text-caption mb-1 block">
-                  New country name
+                <label
+                  htmlFor="split-merge-new"
+                  className="text-label-secondary text-caption mb-1 block"
+                >
+                  Nation name
                 </label>
                 <Input
+                  id="split-merge-new"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g., Greater Housatonic"
                   autoFocus
                 />
               </div>
             </div>
           )}
-
-          <p className="text-footnote text-yellow mt-3 flex items-start gap-2">
-            <WarningTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            {props.type === "split"
-              ? "This permanently replaces the original country with two new ones. It cannot be undone."
-              : "This permanently merges the selected countries into one. It cannot be undone."}
-          </p>
 
           <div className="mt-4 flex justify-end gap-2">
             <Button
@@ -130,7 +136,11 @@ export const SplitMergeDialog = React.memo(function SplitMergeDialog(props: Spli
               }
             >
               {props.isLoading ? (
-                "Processing..."
+                props.type === "split" ? (
+                  "Splitting…"
+                ) : (
+                  "Merging…"
+                )
               ) : props.type === "split" ? (
                 <>
                   <Scissors className="h-4 w-4" />

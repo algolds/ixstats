@@ -13,9 +13,7 @@ import { usePageTitle } from "~/hooks/usePageTitle";
 const WorldStudio = dynamicImport(() => import("~/components/maps/studio/WorldStudio"), {
   ssr: false,
   loading: () => (
-    <p className="text-label-secondary flex h-full items-center justify-center">
-      Loading the Studio.
-    </p>
+    <p className="text-label-secondary flex h-full items-center justify-center">Loading…</p>
   ),
 });
 

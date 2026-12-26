@@ -15,10 +15,9 @@ export function StyleEditorRouter() {
             onClick={() => {
               window.location.href = "/admin/maps";
             }}
-            title="Return to Atlas"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Exit editor</span>
+            <span>Back to Atlas</span>
           </Button>
 
           <div className="bg-surface-secondary h-4 w-px" />

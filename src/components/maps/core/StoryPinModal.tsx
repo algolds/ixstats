@@ -112,11 +112,10 @@ function StoryPinHeader({
   pin: StoryPin;
   heroImage: string | null | undefined;
 }) {
-  const { category, storyline } = pin;
+  const { category } = pin;
   // Category colour is map data (it matches the pin drawn on the map).
   const color = STORY_PIN_COLORS[category];
   const CategoryIcon = getCategoryIcon(category);
-  const hasStoryline = storyline && storyline.pins.length > 1;
 
   return (
     <div className="shrink-0">
@@ -151,18 +150,12 @@ function StoryPinHeader({
             />
           )}
         </div>
-        {hasStoryline && (
-          <p className="text-label-secondary text-footnote mt-1">
-            {storyline.title} · Event {storyline.pins.findIndex((p) => p.id === pin.id) + 1} of{" "}
-            {storyline.pins.length}
-          </p>
-        )}
       </div>
     </div>
   );
 }
 
-function WikiIntroCard({ intro, wikiUrl }: { intro: string; wikiUrl: string | null | undefined }) {
+function WikiIntroCard({ intro }: { intro: string }) {
   return (
     <Card variant="well" className="p-4">
       <h3 className="text-subhead text-label-secondary mb-2 flex items-center gap-2">
@@ -170,11 +163,6 @@ function WikiIntroCard({ intro, wikiUrl }: { intro: string; wikiUrl: string | nu
         From the wiki
       </h3>
       <p className="text-label text-footnote leading-relaxed">{intro}</p>
-      {wikiUrl && (
-        <WikiLinkButton url={wikiUrl} externalIcon variant="link" size="xs" className="mt-1 px-0">
-          Read full article
-        </WikiLinkButton>
-      )}
     </Card>
   );
 }
@@ -238,20 +226,20 @@ function StoryPinFooter({
       {wikiUrl && (
         <WikiLinkButton url={wikiUrl} variant="outline" size="sm">
           <BookOpen aria-hidden />
-          Read on WikiOS
+          Read the article
         </WikiLinkButton>
       )}
       {pin.country.slug && (
         <Button asChild variant="outline" size="sm">
           <CountryLink country={{ slug: pin.country.slug, name: pin.country.name }}>
-            View {pin.country.name}
+            Open {pin.country.name}
             <ExternalLink aria-hidden />
           </CountryLink>
         </Button>
       )}
       <Button size="sm" onClick={onFlyTo} className="bg-tint text-on-tint hover:bg-tint-hover">
         <MapPin aria-hidden />
-        Fly to location
+        Show on map
       </Button>
       {storylineIdx > 0 && (
         <Button variant="secondary" size="sm" onClick={() => onGoToStorylinePin(-1)}>
@@ -319,13 +307,8 @@ export const StoryPinModal = memo(function StoryPinModal({
       <Sheet open onOpenChange={handleOpenChange}>
         <SheetContent size="wide" className="p-8">
           <SheetTitle className="text-title-3">
-            {state.error ? "Could not load story" : "Story pin not found"}
+            {state.error ? "Could not load the story" : "Story pin not found"}
           </SheetTitle>
-          <p className="text-label-secondary text-body mt-2">
-            {state.error
-              ? "There was a problem loading this story pin. Please try again."
-              : "This story pin may have been removed or is unavailable."}
-          </p>
           <Button variant="outline" size="sm" onClick={onClose} className="mt-4">
             Close
           </Button>
@@ -359,9 +342,7 @@ export const StoryPinModal = memo(function StoryPinModal({
               <div className="min-w-0 flex-1 space-y-5">
                 {pin.content && <StoryPinContent pin={pin} />}
 
-                {wikiEnrichment?.intro && (
-                  <WikiIntroCard intro={wikiEnrichment.intro} wikiUrl={wikiUrl} />
-                )}
+                {wikiEnrichment?.intro && <WikiIntroCard intro={wikiEnrichment.intro} />}
 
                 {(photos.length > 0 || wikiImages.length > 0) && (
                   <StoryGallery

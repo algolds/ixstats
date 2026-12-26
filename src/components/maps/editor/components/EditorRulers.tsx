@@ -230,7 +230,7 @@ export const EditorRulers = memo(function EditorRulers({
         className="facet-chrome-subtle pointer-events-auto absolute top-0 right-0 left-[24px] z-20 h-6 cursor-ns-resize border-x-0 border-t-0 shadow-none select-none"
         style={{ width: rulerWidth }}
         onMouseDown={startDrag("h")}
-        aria-label="Longitude ruler: drag down to add a horizontal guide"
+        aria-label="Longitude ruler"
       >
         {ticks.map((t, idx) => (
           <g key={idx}>
@@ -260,7 +260,7 @@ export const EditorRulers = memo(function EditorRulers({
         className="facet-chrome-subtle pointer-events-auto absolute top-[24px] bottom-0 left-0 z-20 w-6 cursor-ew-resize border-y-0 border-l-0 shadow-none select-none"
         style={{ height: rulerHeight }}
         onMouseDown={startDrag("v")}
-        aria-label="Latitude ruler: drag right to add a vertical guide"
+        aria-label="Latitude ruler"
       >
         {yTicks.map((t, idx) => (
           <g key={idx}>
@@ -306,9 +306,7 @@ export const EditorRulers = memo(function EditorRulers({
                 strokeWidth={1.5}
                 strokeDasharray="4,4"
                 onDoubleClick={() => removeGuide(guide.id)}
-              >
-                <title>Double-click to delete guide</title>
-              </line>
+              />
             );
           }
           const y = map.project([center.lng, guide.value]).y - offsetY;
@@ -324,9 +322,7 @@ export const EditorRulers = memo(function EditorRulers({
               strokeWidth={1.5}
               strokeDasharray="4,4"
               onDoubleClick={() => removeGuide(guide.id)}
-            >
-              <title>Double-click to delete guide</title>
-            </line>
+            />
           );
         })}
 

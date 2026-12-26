@@ -26,7 +26,6 @@ import type { NationAction } from "../WorldContextItems";
 import { PlacementInspector } from "./PlacementInspector";
 import { RealmLabelInspector, type LabelFocus } from "./RealmLabelInspector";
 import { RequestInspector } from "./RequestInspector";
-import { ShapeToolInspector } from "./ShapeToolInspector";
 import { WorldOverviewInspector } from "./WorldOverviewInspector";
 
 /** What the inspector was asked to show besides the selection: a realm label, or a player request. */
@@ -90,7 +89,9 @@ async function applyFeatureUpdate(
     peak: () =>
       editor.submitEditPeak({ name, elevation: num(u.elevation) ?? num(u.elevationMeters) }),
     river: () => editor.submitEditRiver({ name }),
-    lake: () => editor.submitEditLake({ name }),
+    lake: () =>
+      // null clears the depth, undefined leaves it
+      editor.submitEditLake({ name, maxDepthM: u.maxDepthM === null ? null : num(u.maxDepthM) }),
   };
   if (feat.type !== "route") return edits[feat.type]?.();
   const stored = feat.properties?.countryId;
@@ -103,6 +104,7 @@ async function applyFeatureUpdate(
     routeType: str(u.routeType),
     status: str(u.status) as RouteStatus | undefined,
     isInternational: bool(u.isInternational),
+    speedKmh: num(u.speedKmh),
   });
   editor.setSelectedFeature({
     ...feat,
@@ -234,19 +236,10 @@ interface InspectorPanelProps {
   enabled: (slot: ToolSlotId) => boolean;
   onPickTool: (slot: ToolSlotId, variant: ToolVariant) => void;
   onEditShape: () => void;
-  onExitShape?: () => void;
   onFlyTo: (lng: number, lat: number) => void;
   onReverted?: () => void;
   /** Active world-building / trace inspector props when a world tool is armed. */
   buildingInspector?: BuildingInspectorControllerProps | null;
-  /** Brush tool state shared with border-shaping layers. */
-  brush?: { radius: number; targetId: string | null };
-  onBrushChange?: (
-    updater: (prev: { radius: number; targetId: string | null }) => {
-      radius: number;
-      targetId: string | null;
-    }
-  ) => void;
   /** World-level overview metadata & quick tool launcher when nothing is selected. */
   worldOverview?: {
     realmName: string;
@@ -313,25 +306,6 @@ export function InspectorPanel(props: InspectorPanelProps) {
       />
     ) : null;
 
-  if (kind === "shape-tool") {
-    return (
-      <ShapeToolInspector
-        borderState={state.borderState}
-        borderActions={state.borderActions}
-        nationName={
-          state.selectedCountryName || state.mapSelectedCountry?.displayName || "Selected nation"
-        }
-        brushRadius={props.brush?.radius ?? 20}
-        onBrushRadius={(radius) => props.onBrushChange?.((prev) => ({ ...prev, radius }))}
-        brushTargetId={props.brush?.targetId ?? null}
-        onBrushTarget={(targetId) => props.onBrushChange?.((prev) => ({ ...prev, targetId }))}
-        sharedEdgesLocked={!state.isWorldMode}
-        onDone={props.onExitShape ?? state.handleExitBorderEdit}
-        nationInspector={nationInspectorNode}
-      />
-    );
-  }
-
   if (kind === "focus") {
     if (focus?.kind === "request" && reqRealm) {
       return (
@@ -381,11 +355,12 @@ export function InspectorPanel(props: InspectorPanelProps) {
     return <SelectedFeature state={state} feature={editor.selectedFeature} />;
   }
 
-  if (kind === "nation" && nationInspectorNode) {
+  // Reshaping keeps the nation's own panel: the shape tools are in the bottom bar
+  if ((kind === "nation" || kind === "shape-tool") && nationInspectorNode) {
     return nationInspectorNode;
   }
 
-  if (kind === "country") {
+  if (kind === "country" || (kind === "shape-tool" && !state.isWorldMode)) {
     return <CountryInspector state={state} enabled={props.enabled} onPickTool={props.onPickTool} />;
   }
 
@@ -406,11 +381,5 @@ export function InspectorPanel(props: InspectorPanelProps) {
     );
   }
 
-  return (
-    <EmptyInspector
-      atRealm={state.isWorldMode && !state.activeCountryId}
-      enabled={props.enabled}
-      onPick={props.onPickTool}
-    />
-  );
+  return <EmptyInspector enabled={props.enabled} onPick={props.onPickTool} />;
 }

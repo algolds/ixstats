@@ -7,13 +7,7 @@ import { Badge } from "~/components/ui/badge";
 import { Progress } from "~/components/ui/progress";
 import { Signal } from "~/components/ui/signal";
 import { Skeleton } from "~/components/ui/skeleton";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "~/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { ConfirmButton } from "./ConfirmButton";
 import { JobActions } from "./JobActions";
 import { STATUS_LABELS, statusTone, summarizeResult } from "./job-labels";
@@ -36,32 +30,23 @@ interface JobDetailProps {
 }
 
 /** Applies a world check that succeeded: the check's result above is the summary of what it will write. */
-function ApplyCheck({
-  jobId,
-  summary,
-  onOpenJob,
-}: {
-  jobId: string;
-  summary: Array<[label: string, value: string]>;
-  onOpenJob: (jobId: string) => void;
-}) {
+function ApplyCheck({ jobId, onOpenJob }: { jobId: string; onOpenJob: (jobId: string) => void }) {
   const notify = useNotify();
   const utils = api.useUtils();
   const apply = api.geoEditor.mapImport.applyWorld.useMutation({
     onSuccess: ({ jobId: applyJobId }) => {
-      notify.success("Apply started", "The world is being written to the realm");
+      notify.success("Apply started");
       void utils.atlas.jobs.invalidate();
       void utils.atlas.realms.invalidate();
       onOpenJob(applyJobId);
     },
     onError: (error) => notify.error("Could not apply the world", error.message),
   });
-  const found = summary.map(([label, value]) => `${label}: ${value}`).join(", ");
   return (
     <ConfirmButton
       label="Apply this check"
       title="Apply this world to the realm?"
-      description={`${found ? `The check found ${found}. ` : ""}Applying writes what the check lists. Every guard runs again first, and the apply is refused if the map has changed since the check.`}
+      description="This writes what the check found. It is refused if the map has changed since."
       confirmLabel="Apply"
       keepLabel="Not now"
       disabled={apply.isPending}
@@ -145,7 +130,7 @@ function JobDetail({ jobId, onClose, onOpenJob }: JobDetailProps) {
               if (retryAs === "world-check") onOpenJob(startedId);
             }}
           />
-          {job.canApply && <ApplyCheck jobId={job.id} summary={result} onOpenJob={onOpenJob} />}
+          {job.canApply && <ApplyCheck jobId={job.id} onOpenJob={onOpenJob} />}
         </div>
         {job.canRetry && <p className="text-label-secondary text-footnote">{job.retryNote}</p>}
         {job.status === "failed" && job.retryBlocked && (
@@ -169,12 +154,9 @@ export function JobDetailSheet({
 }) {
   return (
     <Sheet open={jobId !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent>
+      <SheetContent aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>Job {jobId}</SheetTitle>
-          <SheetDescription>
-            Where the job is, what it produced and what can be done.
-          </SheetDescription>
         </SheetHeader>
         {jobId && <JobDetail jobId={jobId} onClose={onClose} onOpenJob={onOpenJob} />}
       </SheetContent>

@@ -346,17 +346,17 @@ export function validateGeometry(geometry: Polygon | MultiPolygon): {
   const rings = getAllRings(geometry);
 
   if (rings.length === 0) {
-    errors.push("Geometry has no rings");
+    errors.push("The shape is empty");
     return { valid: false, errors };
   }
 
   for (let i = 0; i < rings.length; i++) {
     const ring = rings[i]!;
     if (ring.length < 4) {
-      errors.push(`Ring ${i} has fewer than 4 coordinates (minimum for a valid polygon)`);
+      errors.push(`Outline ${i + 1} needs at least three points`);
     }
     if (!isRingClosed(ring)) {
-      errors.push(`Ring ${i} is not closed (first and last coordinates differ)`);
+      errors.push(`Outline ${i + 1} is not closed`);
     }
   }
 

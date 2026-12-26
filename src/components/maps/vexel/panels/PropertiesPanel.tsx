@@ -271,7 +271,7 @@ function ChargePanel({ index }: { index: number }) {
 
       <div className="space-y-1">
         <label id="vexel-charge-size" className="text-subhead text-label-secondary">
-          Size ({charge.size.toFixed(2)}x)
+          Size ({charge.size.toFixed(2)}×)
         </label>
         <Slider
           aria-labelledby="vexel-charge-size"
@@ -316,8 +316,8 @@ function ChargePanel({ index }: { index: number }) {
 }
 
 const MOTTO_POSITIONS = [
-  { value: "below", label: "Scroll below shield" },
-  { value: "above", label: "Scroll above shield" },
+  { value: "below", label: "Below the shield" },
+  { value: "above", label: "Above the shield" },
 ];
 
 function ExternalsPanel() {
@@ -328,7 +328,7 @@ function ExternalsPanel() {
     <PanelShell title="Helm and motto">
       <div className="flex items-center justify-between">
         <label htmlFor="vexel-include-helm" className="text-subhead text-label-secondary">
-          Include helm
+          Helm
         </label>
         <Switch
           id="vexel-include-helm"
@@ -344,7 +344,7 @@ function ExternalsPanel() {
 
       {ext.helm && (
         <div className="border-separator space-y-1 border-l pl-3">
-          <span className="text-subhead text-label-secondary block">Helm type</span>
+          <span className="text-subhead text-label-secondary block">Type</span>
           <OptionSelect
             aria-label="Helm type"
             value={ext.helm.type}
@@ -357,10 +357,9 @@ function ExternalsPanel() {
       )}
 
       <Section className="space-y-2">
-        <span className="text-subhead text-label block">Motto scroll</span>
         <div className="space-y-1">
           <label htmlFor="vexel-motto-text" className="text-subhead text-label-secondary">
-            Motto text
+            Motto
           </label>
           <Input
             id="vexel-motto-text"
@@ -405,12 +404,7 @@ export default function PropertiesPanel() {
   if (!path) {
     return (
       <LensCard>
-        <EmptyState
-          compact
-          icon={<EditPencil />}
-          title="No layer selected"
-          message="Pick a layer above, or click a part of the shield, to edit it."
-        />
+        <EmptyState compact icon={<EditPencil />} title="No layer selected" />
       </LensCard>
     );
   }

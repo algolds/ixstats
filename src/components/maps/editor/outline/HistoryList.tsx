@@ -197,7 +197,7 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
       </div>
       {onOpenCheckpoints && (
         <Button variant="secondary" size="xs" className="w-full" onClick={onOpenCheckpoints}>
-          Drafts, checkpoints &amp; compare…
+          Drafts &amp; checkpoints
         </Button>
       )}
     </div>
@@ -214,7 +214,7 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
     );
   }
 
-  const empty = isLoading ? "Loading the history." : "No saved changes match. Edits appear here as you make them.";
+  const empty = isLoading ? "Loading…" : "No changes";
   if (items.length === 0) {
     return (
       <>
@@ -257,8 +257,7 @@ export function HistoryList({ nation, onReverted, onOpenCheckpoints }: HistoryLi
                           onClick={async () => {
                             const ok = await confirmEditorAction({
                               title: `Revert “${item.summary}”?`,
-                              description:
-                                "The map goes back to how it was before this change. Redo or History can bring it back.",
+                              description: "Redo (Ctrl+Y) restores it.",
                               confirmLabel: "Revert",
                             });
                             if (ok) revert.mutate({ realm, entryId: item.id });

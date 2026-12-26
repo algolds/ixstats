@@ -5,7 +5,7 @@ import nextDynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "~/components/ui/button";
 import { RadioCard, RadioCardGroup } from "~/components/ui/radio-card";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "~/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 
 const RealmMapImportWizard = nextDynamic(
   () => import("~/app/admin/maps/_components/map-import/RealmMapImportWizard").then((m) => m.RealmMapImportWizard),
@@ -64,23 +64,21 @@ export function ImportSheet({ realmId, nationName, onImportRegions, onImportGeoJ
 
   return (
     <Sheet open={param.open} onOpenChange={(open) => (open ? param.show() : param.hide())}>
-      <SheetContent className="overflow-y-auto" size="wide">
+      <SheetContent aria-describedby={undefined} className="overflow-y-auto" size="wide">
         <SheetHeader>
           <SheetTitle>Import</SheetTitle>
-          <SheetDescription>Nothing is written until you review the changes and apply them.</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 p-4">
           <RadioCardGroup aria-label="What to import" value={kind} onValueChange={(v) => setChosenKind(v as ImportKind)} columns={3}>
-            <RadioCard value="borders" title="The realm's borders" description="From a flat-colour image, an SVG or GeoJSON" disabled={!realmId} />
-            <RadioCard value="regions" title="A nation's regions" description={nationName ? `Into ${nationName}` : "Select a nation first"} disabled={!nationName} />
-            <RadioCard value="geojson" title="Cities and regions" description="From a GeoJSON file, into the selected nation" disabled={!nationName} />
+            <RadioCard value="borders" title="The realm's borders" description="Image, SVG or GeoJSON" disabled={!realmId} />
+            <RadioCard value="regions" title="A nation's regions" description={nationName ? "SVG or PNG" : "Select a nation first"} disabled={!nationName} />
+            <RadioCard value="geojson" title="Cities and regions" description={nationName ? "GeoJSON" : "Select a nation first"} disabled={!nationName} />
           </RadioCardGroup>
           {kind === "borders" && realmId && <RealmMapImportWizard realmId={realmId} initialJobId={param.jobId} />}
-          {kind === "regions" && nationName && (
-            <Button onClick={() => startNationImport(onImportRegions)}>Choose a file for {nationName}</Button>
-          )}
-          {kind === "geojson" && nationName && (
-            <Button onClick={() => startNationImport(onImportGeoJSON)}>Choose a GeoJSON file</Button>
+          {kind !== "borders" && nationName && (
+            <Button onClick={() => startNationImport(kind === "regions" ? onImportRegions : onImportGeoJSON)}>
+              Choose a file for {nationName}
+            </Button>
           )}
         </div>
       </SheetContent>

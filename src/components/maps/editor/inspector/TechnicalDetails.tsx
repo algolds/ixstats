@@ -71,7 +71,7 @@ function PropertiesEditor({ properties, onSave }: { properties: Properties | nul
           Cancel
         </Button>
         <Button size="xs" onClick={() => void save()}>
-          Save properties
+          Save
         </Button>
       </div>
     </div>

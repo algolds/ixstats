@@ -103,9 +103,9 @@ const TOOLTIP_TYPES: Record<string, { fallback: string; prop?: string }> = {
   "overlay-cities-major-circle": { prop: "cityType", fallback: "City" },
   "overlay-cities-medium-circle": { prop: "cityType", fallback: "City" },
   "overlay-cities-minor-circle": { prop: "cityType", fallback: "City" },
-  "overlay-pois-circle": { prop: "category", fallback: "POI" },
+  "overlay-pois-circle": { prop: "category", fallback: "Place" },
   [SUBDIVISION_FILL]: { prop: "type", fallback: "Region" },
-  "story-pins-icon": { fallback: "Story Pin" },
+  "story-pins-icon": { fallback: "Story pin" },
 };
 
 function tooltipHtml(layerId: string, name: string, props: Props): string {

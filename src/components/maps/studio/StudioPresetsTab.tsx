@@ -64,19 +64,6 @@ export function StudioPresetsTab() {
 
   return (
     <div className="space-y-4 p-3">
-      <div className="space-y-1">
-        <h3 className="text-headline">Presets</h3>
-        <p className="text-label-secondary text-caption">
-          A preset holds the rail's parameters and no seed. Choosing one puts its values in the
-          rail.
-        </p>
-      </div>
-      {presetsFallback && (
-        <p role="alert" className="text-destructive text-caption">
-          The saved presets could not be read, so these are the built-in ones and nothing can be
-          saved.
-        </p>
-      )}
       {actions.error && (
         <p role="alert" className="text-destructive text-caption">
           {actions.error}
@@ -92,9 +79,7 @@ export function StudioPresetsTab() {
           role="alert"
           className="border-separator bg-fill-3 rounded-control-sm space-y-2 border p-2.5"
         >
-          <p className="text-label text-caption">
-            Unsaved changes to this preset will be lost if you switch.
-          </p>
+          <p className="text-label text-caption">Switching loses your unsaved changes.</p>
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -106,7 +91,7 @@ export function StudioPresetsTab() {
                 pickPreset(target);
               }}
             >
-              Discard &amp; switch
+              Switch
             </Button>
             <Button
               type="button"
@@ -129,7 +114,7 @@ export function StudioPresetsTab() {
           const from = order.indexOf(moved);
           const [item] = order.splice(from, 1);
           order.splice(from + by, 0, item!);
-          void settle(actions.reorder(order), "Order saved.");
+          void settle(actions.reorder(order), "Order saved");
         }}
       />
       <StudioPresetEditor
@@ -137,27 +122,23 @@ export function StudioPresetsTab() {
         dirty={dirty}
         locked={locked}
         onSaveDraft={() =>
-          void settle(actions.saveDraft(slug, presetParamsOf(params)), "Draft saved.")
+          void settle(actions.saveDraft(slug, presetParamsOf(params)), "Draft saved")
         }
         onSaveNew={(name) =>
-          void settle(
-            actions.create(name, presetParamsOf(params)),
-            `Saved ${name} as a new preset.`,
-            (made) => setWanted(made.slug)
+          void settle(actions.create(name, presetParamsOf(params)), `Saved ${name}`, (made) =>
+            setWanted(made.slug)
           )
         }
-        onPublish={() => void settle(actions.publish(slug), "Published.")}
-        onReset={() =>
-          void settle(actions.resetToFactory(slug), "Draft reset to the factory values.", intoRail)
-        }
-        onRename={(name) => void settle(actions.rename(slug, name), "Renamed.")}
+        onPublish={() => void settle(actions.publish(slug), "Published")}
+        onReset={() => void settle(actions.resetToFactory(slug), "Draft reset", intoRail)}
+        onRename={(name) => void settle(actions.rename(slug, name), "Renamed")}
         onArchive={() =>
-          void settle(actions.archive(slug), "Archived.", () => pickPreset(FALLBACK_PRESET_SLUG))
+          void settle(actions.archive(slug), "Archived", () => pickPreset(FALLBACK_PRESET_SLUG))
         }
       />
       <StudioArchivedPresets
         locked={locked}
-        onRestore={(restored) => void settle(actions.archive(restored, false), "Restored.")}
+        onRestore={(restored) => void settle(actions.archive(restored, false), "Restored")}
       />
       <StudioPresetVersions
         key={slug}
@@ -165,11 +146,7 @@ export function StudioPresetsTab() {
         hasDraft={selected.hasDraft}
         locked={locked}
         onRestore={(versionId) =>
-          void settle(
-            actions.restore(slug, versionId),
-            "Draft restored from that version.",
-            intoRail
-          )
+          void settle(actions.restore(slug, versionId), "Version restored as a draft", intoRail)
         }
       />
     </div>

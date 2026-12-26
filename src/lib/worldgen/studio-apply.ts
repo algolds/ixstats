@@ -24,13 +24,13 @@ type LayerSwitches = Pick<StudioParams, (typeof LAYER_SWITCH)[keyof typeof LAYER
  */
 export function layerUnavailable(layer: PhysicalLayer, params: LayerSwitches): string | null {
   const key = layer in LAYER_SWITCH ? LAYER_SWITCH[layer as keyof typeof LAYER_SWITCH] : null;
-  return key && !params[key] ? "This world was made without it, so there is none to write." : null;
+  return key && !params[key] ? "Not in this world" : null;
 }
 
 interface ApplyChoice {
   sourceKind: "preset" | "fit";
-  /** The realm the world would go to; null until one is chosen */
-  target: { isIxnay: boolean } | null;
+  /** The realm the world would go to */
+  target: { isIxnay: boolean };
   layers: readonly PhysicalLayer[];
 }
 
@@ -39,13 +39,8 @@ interface ApplyChoice {
  * fitted to its own map; any other realm takes the founder's flow, or a layer choice with the fit source.
  */
 export function applyBlock({ sourceKind, target, layers }: ApplyChoice): string | null {
-  if (!target) {
-    return sourceKind === "fit"
-      ? "Choose the realm to fit to in the source section of the rail."
-      : "Choose a realm.";
-  }
   if (target.isIxnay && sourceKind === "preset") {
-    return "Ixnay takes a layer choice from a world fitted to its own map. Set the source to Fit to a realm's map and choose Ixnay.";
+    return "Ixnay takes only a world fitted to its own map.";
   }
   if (target.isIxnay && layers.length === 0) return "Tick at least one layer to write to Ixnay.";
   return null;

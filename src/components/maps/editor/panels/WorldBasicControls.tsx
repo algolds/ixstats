@@ -75,9 +75,6 @@ export function WorldBasicControls({ controls, available, onLive, onCommit }: Co
           onValueChange={(developmentLevel) => onCommit({ developmentLevel })}
           options={LEVELS}
         />
-        <p className="text-label-secondary text-caption">
-          Sets the starting population and income of the nations.
-        </p>
       </div>
     </div>
   );

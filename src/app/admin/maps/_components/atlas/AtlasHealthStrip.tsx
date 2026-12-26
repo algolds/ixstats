@@ -19,10 +19,10 @@ const STORAGE: Array<{ key: keyof Health["storage"]; label: string; tab: AtlasTa
   { key: "imports", label: "Import files", tab: "jobs" },
 ];
 
-const CRON: Array<{ key: keyof Health["cron"]; tab: AtlasTab }> = [
-  { key: "map-tiles", tab: "realms" },
-  { key: "geo-profiles", tab: "realms" },
-  { key: "map-import", tab: "jobs" },
+const CRON: Array<{ key: keyof Health["cron"]; label: string; tab: AtlasTab }> = [
+  { key: "map-tiles", label: "Map tiles", tab: "realms" },
+  { key: "geo-profiles", label: "Nation land profiles", tab: "realms" },
+  { key: "map-import", label: "Map import", tab: "jobs" },
 ];
 
 const CRON_STATUS: Record<string, string> = {
@@ -37,7 +37,7 @@ function sizeText(figure: Figure): string {
 }
 
 function cronText(run: Health["cron"][keyof Health["cron"]]): string {
-  if (!run) return "Never ran";
+  if (!run) return "never ran";
   return `${CRON_STATUS[run.lastStatus] ?? run.lastStatus} ${timeAgo(run.lastRunAt)}`;
 }
 
@@ -73,7 +73,7 @@ export function AtlasHealthStrip({ onOpenTab }: { onOpenTab: (tab: AtlasTab) => 
   if (!data) {
     return (
       <p className="text-label-secondary text-footnote">
-        {error?.message ?? "The health summary could not be read."}
+        {error?.message ?? "Could not load the map health"}
       </p>
     );
   }
@@ -99,10 +99,10 @@ export function AtlasHealthStrip({ onOpenTab }: { onOpenTab: (tab: AtlasTab) => 
         ))}
       </div>
       <ul className="text-footnote text-label-secondary flex flex-wrap gap-x-6 gap-y-1">
-        {CRON.map(({ key, tab }) => (
+        {CRON.map(({ key, label, tab }) => (
           <li key={key}>
             <StripItem tab={tab} onOpen={onOpenTab}>
-              {key}: {cronText(data.cron[key])}
+              {label}: {cronText(data.cron[key])}
             </StripItem>
           </li>
         ))}

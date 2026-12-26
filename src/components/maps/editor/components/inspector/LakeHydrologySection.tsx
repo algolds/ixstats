@@ -1,15 +1,13 @@
 "use client";
 import { Input } from "~/components/ui/input";
 import React, { useMemo, useState } from "react";
-import { Droplet } from "iconoir-react";
 import type { EditorFeature } from "~/hooks/useMapEditor";
-import { geometryAreaSqKm, geometryAreaSqMi, ringPerimeterKm } from "~/lib/maps/geo-math";
+import { geometryAreaSqKm, ringPerimeterKm } from "~/lib/maps/geo-math";
 import { calculateSimpleCentroid } from "~/lib/maps/map-utils";
 import { api } from "~/trpc/react";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import type { Geometry } from "geojson";
-import { Card } from "~/components/ui/card";
-import { MetricCard, ReadoutRow, ReadoutTile } from "./InspectorPrimitives";
+import { ReadoutRow } from "./InspectorPrimitives";
 
 interface LakeHydrologySectionProps {
   feature: EditorFeature;
@@ -21,12 +19,6 @@ interface LakeHydrologySectionProps {
 type PolygonGeometry = { type: string; coordinates: number[][][] | number[][][][] };
 
 type Ring = [number, number][];
-
-const MORPHOLOGIES = [
-  { minSdi: 2.5, label: "Fjord / High Dendritic", tone: "text-yellow" },
-  { minSdi: 1.6, label: "Embayed / Irregular", tone: "text-cyan" },
-  { minSdi: -Infinity, label: "Sub-circular / Compact", tone: "text-green" },
-];
 
 function extractPolygonGeometry(geom: unknown): PolygonGeometry | null {
   const g = geom as { type?: string; coordinates?: unknown } | null | undefined;
@@ -50,25 +42,13 @@ function shorelinePerimeterKm(geom: PolygonGeometry | null): number | null {
   return null;
 }
 
-/** Shoreline Development Index: L / (2 * sqrt(pi * A)). 1.0 is a perfect circle; above 2.0 is dendritic or fjord-like. */
-function shorelineDevelopmentIndex(perimeterKm: number | null, areaKm2: number | null) {
-  if (!perimeterKm || !areaKm2 || areaKm2 <= 0) return null;
-  const circularPerimeter = 2 * Math.sqrt(Math.PI * areaKm2);
-  return circularPerimeter > 0 ? perimeterKm / circularPerimeter : null;
-}
-
 function lakeGeometryStats(polyGeom: PolygonGeometry | null, storedAreaKm2: unknown) {
   const areaKm2 = polyGeom
     ? geometryAreaSqKm(polyGeom)
     : typeof storedAreaKm2 === "number"
       ? storedAreaKm2
       : null;
-  const areaSqMi =
-    areaKm2 == null ? null : polyGeom ? geometryAreaSqMi(polyGeom) : areaKm2 / 2.58999;
-  const perimeterKm = shorelinePerimeterKm(polyGeom);
-  const sdi = shorelineDevelopmentIndex(perimeterKm, areaKm2);
-  const morphology = sdi == null ? null : MORPHOLOGIES.find((m) => sdi >= m.minSdi);
-  return { areaKm2, areaSqMi, perimeterKm, sdi, morphology };
+  return { areaKm2, shorelineKm: shorelinePerimeterKm(polyGeom) };
 }
 
 /** Editable max-depth text buffer that re-syncs when the stored depth changes and commits on blur. */
@@ -117,6 +97,9 @@ function estimateVolumeKm3(areaKm2: number | null, maxDepthM: number | null) {
   return areaKm2 && maxDepthM && maxDepthM > 0 ? areaKm2 * ((maxDepthM * 0.4) / 1000) : null;
 }
 
+const formatRounded = (value: number | null, unit: string) =>
+  value != null ? `${Math.round(value).toLocaleString()} ${unit}` : "–";
+
 function formatVolume(volumeKm3: number | null) {
   if (volumeKm3 == null) return "–";
   return volumeKm3 >= 1 ? `${volumeKm3.toFixed(2)} km³` : `${(volumeKm3 * 1000).toFixed(1)} M m³`;
@@ -129,13 +112,13 @@ export const LakeHydrologySection = React.memo(function LakeHydrologySection({
   const polyGeom = useMemo(() => extractPolygonGeometry(feature.geometry), [feature.geometry]);
 
   const storedAreaKm2 = feature.properties?.areaSqKm;
-  const { areaKm2, areaSqMi, perimeterKm, sdi, morphology } = useMemo(
+  const { areaKm2, shorelineKm } = useMemo(
     () => lakeGeometryStats(polyGeom, storedAreaKm2),
     [polyGeom, storedAreaKm2]
   );
 
   const surfaceSample = useSurfaceSample(polyGeom, feature.coordinates);
-  const surfaceElev = surfaceSample.data?.height ?? null;
+  const surfaceHeight = surfaceSample.data?.height ?? null;
 
   const { depthInput, setDepthInput, handleDepthBlur, parsedDepthM } = useMaxDepthInput(
     feature,
@@ -144,87 +127,27 @@ export const LakeHydrologySection = React.memo(function LakeHydrologySection({
   const volumeKm3 = estimateVolumeKm3(areaKm2, parsedDepthM);
 
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2">
-        <MetricCard
-          label="Surface area"
-          value={areaKm2 != null ? Math.round(areaKm2).toLocaleString() : "–"}
-          unit={areaKm2 != null && "km²"}
-        >
-          {areaSqMi != null && (
-            <span className="text-label-secondary text-footnote mt-0.5 block tabular-nums">
-              ~{Math.round(areaSqMi).toLocaleString()} sq mi
-            </span>
-          )}
-        </MetricCard>
-
-        <MetricCard
-          label="Shoreline perimeter"
-          value={perimeterKm != null ? Math.round(perimeterKm).toLocaleString() : "–"}
-          unit={perimeterKm != null && "km"}
-        >
-          {sdi != null && (
-            <span className="text-label-secondary text-footnote mt-0.5 block tabular-nums">
-              SDI: {sdi.toFixed(2)}
-            </span>
-          )}
-        </MetricCard>
-      </div>
-
-      <Card className="space-y-2 p-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Droplet className="text-blue h-3.5 w-3.5" />
-            <span className="text-caption text-label-secondary font-medium">
-              Limnology & bathymetry
-            </span>
-          </div>
-          {surfaceSample.isLoading && (
-            <div className="border-separator border-t-blue h-2.5 w-2.5 animate-spin rounded-full border-2" />
-          )}
-        </div>
-
-        <div className="text-footnote grid grid-cols-2 gap-2">
-          <ReadoutTile
-            label="Surface elevation"
-            value={surfaceElev != null ? `${surfaceElev.toLocaleString()} m` : "–"}
-          >
-            <span className="text-label-secondary text-footnote block truncate">
-              {surfaceSample.data?.zoneName || "Inland water"}
-            </span>
-          </ReadoutTile>
-
-          <div className="border-separator bg-fill-4 rounded-control-sm min-w-0 space-y-1 p-2">
-            <span className="text-caption text-label-secondary block">Max depth</span>
-            <div className="flex items-center gap-1">
-              <Input
-                type="number"
-                value={depthInput}
-                onChange={(e) => setDepthInput(e.target.value)}
-                onBlur={handleDepthBlur}
-                placeholder="Auto"
-                className="text-footnote rounded-control-sm h-6 w-16 px-2 py-0.5 tabular-nums"
-              />
-              <span className="text-label-secondary text-footnote">m</span>
-            </div>
-            <span className="text-label-secondary text-footnote block tabular-nums">
-              Mean: ~{parsedDepthM ? Math.round(parsedDepthM * 0.4) : "–"} m
-            </span>
-          </div>
-        </div>
-
-        <div className="border-separator bg-fill-4 rounded-control-sm space-y-2 p-2">
-          <ReadoutRow label="Est. water volume" value={formatVolume(volumeKm3)} />
-          {morphology && (
-            <ReadoutRow
-              className="border-separator border-t pt-0.5"
-              label="Shore morphology"
-              value={morphology.label}
-              valueClassName={`font-medium ${morphology.tone}`}
+    <>
+      <ReadoutRow label="Area" value={formatRounded(areaKm2, "km²")} />
+      <ReadoutRow label="Shoreline" value={formatRounded(shorelineKm, "km")} />
+      <ReadoutRow label="Surface height" value={formatRounded(surfaceHeight, "m")} />
+      <ReadoutRow
+        label="Max depth"
+        value={
+          <span className="flex items-center gap-1">
+            <Input
+              type="number"
+              aria-label="Max depth (m)"
+              value={depthInput}
+              onChange={(e) => setDepthInput(e.target.value)}
+              onBlur={handleDepthBlur}
+              className="text-footnote rounded-control-sm h-6 w-16 px-2 py-0.5 text-right tabular-nums"
             />
-          )}
-        </div>
-      </Card>
-    </div>
+            m
+          </span>
+        }
+      />
+      <ReadoutRow label="Volume (estimate)" value={formatVolume(volumeKm3)} />
+    </>
   );
 });

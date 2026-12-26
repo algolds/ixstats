@@ -38,7 +38,7 @@ export function WorldSlotTools({ countryId, countryName, onDeleted }: WorldSlotT
   });
   const remove = api.realms.map.deleteSlot.useMutation({
     onSuccess: () => {
-      notify.success(`${countryName} deleted`, "Its land stays on the map, with no nation.");
+      notify.success(`${countryName} deleted`);
       invalidateMapViews(utils, { list: true });
       void utils.countries.getSelectList.invalidate();
       onDeleted();
@@ -54,7 +54,7 @@ export function WorldSlotTools({ countryId, countryName, onDeleted }: WorldSlotT
   const confirmDelete = async () => {
     const confirmed = await confirmEditorAction({
       title: `Delete ${countryName}?`,
-      description: "The slot is removed. Its land stays on the map as a region with no nation.",
+      description: "Its land stays on the map with no nation.",
       confirmLabel: "Delete slot",
       destructive: true,
     });
@@ -75,34 +75,21 @@ export function WorldSlotTools({ countryId, countryName, onDeleted }: WorldSlotT
           onCheckedChange={(next) => setClaimable.mutate({ realm, countryId, claimable: next })}
         />
       </div>
-      {slot.owned ? (
-        <p className="text-label-secondary text-caption">
-          A player holds this nation.{" "}
-          {locked ? "It can't be reserved or deleted." : "It can be made claimable again."}
-        </p>
+      {deletable ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-destructive w-full"
+          disabled={remove.isPending}
+          onClick={() => void confirmDelete()}
+        >
+          Delete slot
+        </Button>
       ) : (
         <p className="text-label-secondary text-caption">
-          {slot.claimable
-            ? "Players can claim this nation."
-            : "Reserved: players can't claim this nation."}
+          {slot.owned ? "Held by a player" : "Has a claim"}
         </p>
       )}
-      {!slot.owned &&
-        (deletable ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-destructive w-full"
-            disabled={remove.isPending}
-            onClick={() => void confirmDelete()}
-          >
-            Delete slot
-          </Button>
-        ) : (
-          <p className="text-label-secondary text-caption">
-            This nation has a claim. It can't be deleted.
-          </p>
-        ))}
     </Card>
   );
 }

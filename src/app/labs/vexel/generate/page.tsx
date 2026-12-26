@@ -11,11 +11,10 @@ export default function VexelGeneratePage() {
       <div className="mx-auto max-w-6xl">
         <PageHeader
           title="Vexel gallery"
-          subtitle="Random coats of arms, shaped by culture, faith and government."
           actions={
             <>
               <Button asChild variant="outline" size="sm">
-                <Link href="/labs/vexel/registry">Public registry</Link>
+                <Link href="/labs/vexel/registry">Registry</Link>
               </Button>
               <Button asChild size="sm">
                 <Link href="/labs/vexel">Open studio</Link>

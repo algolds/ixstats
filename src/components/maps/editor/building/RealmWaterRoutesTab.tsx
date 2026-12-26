@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { EditPencil, Trash } from "iconoir-react";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { FacetList, FacetListSection, FacetRow } from "~/components/ui/facet-list";
 import { Input } from "~/components/ui/input";
@@ -16,6 +15,7 @@ import { sketchArea, sketchLine } from "~/lib/maps/editor/drawing/sketch";
 import { useAutoApply } from "./useAutoApply";
 import {
   INITIAL_WATER_ROUTE_DRAFT,
+  WATER_LABELS,
   type SketchRequest,
   type WaterRouteDraft,
 } from "./building-types";
@@ -27,9 +27,10 @@ const ROUTE_TYPES: readonly (readonly [string, string])[] = [
   ["rail", "Rail"],
   ["road", "Road"],
   ["shipping_lane", "Shipping lane"],
-  ["air_corridor", "Air corridor"],
+  ["air_corridor", "Air route"],
   ["canal", "Canal"],
 ];
+const ROUTE_TYPE_LABELS = new Map(ROUTE_TYPES);
 
 /** Tab for managing realm-owned border-crossing rivers, lakes, and international routes (realm admins only). */
 export function RealmWaterRoutesTab({
@@ -80,48 +81,48 @@ export function RealmWaterRoutesTab({
       updateDraft({ name: "" });
       onClearSketch();
       refresh();
-      notify.success("Added realm river");
+      notify.success("Added river");
     },
-    onError: (e) => notify.error("Could not add river", e.message),
+    onError: (e) => notify.error("Could not add the river", e.message),
   });
   const addLake = api.geoFeatures.createRealmLake.useMutation({
     onSuccess: () => {
       updateDraft({ name: "" });
       onClearSketch();
       refresh();
-      notify.success("Added realm lake");
+      notify.success("Added lake");
     },
-    onError: (e) => notify.error("Could not add lake", e.message),
+    onError: (e) => notify.error("Could not add the lake", e.message),
   });
   const addRoute = api.geoFeatures.createRealmRoute.useMutation({
     onSuccess: () => {
       updateDraft({ name: "" });
       onClearSketch();
       refresh();
-      notify.success("Added realm route");
+      notify.success("Added route");
     },
-    onError: (e) => notify.error("Could not add route", e.message),
+    onError: (e) => notify.error("Could not add the route", e.message),
   });
   const delRiver = api.geoFeatures.deleteRealmRiver.useMutation({
     onSuccess: () => {
       refresh();
-      notify.success("Deleted realm river");
+      notify.success("Deleted river");
     },
-    onError: (e) => notify.error("Could not delete river", e.message),
+    onError: (e) => notify.error("Could not delete the river", e.message),
   });
   const delLake = api.geoFeatures.deleteRealmLake.useMutation({
     onSuccess: () => {
       refresh();
-      notify.success("Deleted realm lake");
+      notify.success("Deleted lake");
     },
-    onError: (e) => notify.error("Could not delete lake", e.message),
+    onError: (e) => notify.error("Could not delete the lake", e.message),
   });
   const delRoute = api.geoFeatures.deleteRealmRoute.useMutation({
     onSuccess: () => {
       refresh();
-      notify.success("Deleted realm route");
+      notify.success("Deleted route");
     },
-    onError: (e) => notify.error("Could not delete route", e.message),
+    onError: (e) => notify.error("Could not delete the route", e.message),
   });
 
   const area = kind === "lake" ? sketchArea(sketchPoints) : null;
@@ -146,45 +147,37 @@ export function RealmWaterRoutesTab({
 
   return (
     <div className="space-y-4">
-      <p className="text-caption-1 text-label-secondary">
-        Border-crossing rivers, lakes, and international routes owned by the realm (admins only).
-        Players keep their nation&apos;s own features.
-      </p>
-
       <SegmentedControl
-        aria-label="Realm feature type"
+        aria-label="Type"
         fullWidth
         size="sm"
         value={kind}
         onValueChange={(nextKind) => updateDraft({ kind: nextKind })}
         options={[
-          { value: "river", label: "River" },
-          { value: "lake", label: "Lake" },
-          { value: "route", label: "Route" },
+          { value: "river", label: WATER_LABELS.river },
+          { value: "lake", label: WATER_LABELS.lake },
+          { value: "route", label: WATER_LABELS.route },
         ]}
       />
 
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          variant="secondary"
-          onClick={() =>
-            onStartSketch({
-              tab: "water",
-              kind: kind === "lake" ? "polygon" : "line",
-              label: `Realm ${kind}`,
-              waterKind: kind,
-            })
-          }
-        >
-          <EditPencil className="size-4" aria-hidden />
-          {geomReady ? `Redraw (${sketchPoints.length} pts)` : `Draw ${kind} on map`}
-        </Button>
-        {geomReady && <Badge variant="secondary">{sketchPoints.length} pts ready</Badge>}
-      </div>
+      <Button
+        variant="secondary"
+        onClick={() =>
+          onStartSketch({
+            tab: "water",
+            kind: kind === "lake" ? "polygon" : "line",
+            label: WATER_LABELS[kind],
+            waterKind: kind,
+          })
+        }
+      >
+        <EditPencil className="size-4" aria-hidden />
+        {geomReady ? "Redraw" : "Draw"}
+      </Button>
 
       <Input
-        aria-label="Realm feature name"
-        placeholder={kind === "route" ? "Trans-Continental Highway" : `Realm ${kind} name`}
+        aria-label="Name"
+        placeholder={`${WATER_LABELS[kind]} name`}
         value={name}
         onChange={(e) => updateDraft({ name: e.target.value })}
       />
@@ -199,13 +192,13 @@ export function RealmWaterRoutesTab({
       )}
 
       <Button className="w-full" disabled={!geomReady || !name.trim() || busy} onClick={submit}>
-        {busy ? "Saving…" : `Save realm ${kind}`}
+        {busy ? "Adding…" : `Add ${kind}`}
       </Button>
 
       {data && (data.rivers.length > 0 || data.lakes.length > 0 || data.routes.length > 0) && (
         <FacetList variant="plain">
           {data.rivers.length > 0 && (
-            <FacetListSection variant="plain" header={`Realm rivers · ${data.rivers.length}`}>
+            <FacetListSection variant="plain" header={`Rivers · ${data.rivers.length}`}>
               {data.rivers.map((r) => (
                 <FacetRow
                   key={r.id}
@@ -219,8 +212,8 @@ export function RealmWaterRoutesTab({
                       onClick={async () => {
                         if (
                           !(await confirmEditorAction({
-                            title: `Delete realm river “${r.name}”?`,
-                            description: "This can be undone from History.",
+                            title: `Delete river “${r.name}”?`,
+                            description: "Undo (Ctrl+Z) restores it.",
                             confirmLabel: "Delete",
                             destructive: true,
                           }))
@@ -237,7 +230,7 @@ export function RealmWaterRoutesTab({
             </FacetListSection>
           )}
           {data.lakes.length > 0 && (
-            <FacetListSection variant="plain" header={`Realm lakes · ${data.lakes.length}`}>
+            <FacetListSection variant="plain" header={`Lakes · ${data.lakes.length}`}>
               {data.lakes.map((l) => (
                 <FacetRow
                   key={l.id}
@@ -251,8 +244,8 @@ export function RealmWaterRoutesTab({
                       onClick={async () => {
                         if (
                           !(await confirmEditorAction({
-                            title: `Delete realm lake “${l.name}”?`,
-                            description: "This can be undone from History.",
+                            title: `Delete lake “${l.name}”?`,
+                            description: "Undo (Ctrl+Z) restores it.",
                             confirmLabel: "Delete",
                             destructive: true,
                           }))
@@ -269,12 +262,12 @@ export function RealmWaterRoutesTab({
             </FacetListSection>
           )}
           {data.routes.length > 0 && (
-            <FacetListSection variant="plain" header={`Realm routes · ${data.routes.length}`}>
+            <FacetListSection variant="plain" header={`Routes · ${data.routes.length}`}>
               {data.routes.map((r) => (
                 <FacetRow
                   key={r.id}
                   title={r.name ?? r.routeType}
-                  subtitle={`${r.routeType}${r.lengthKm ? ` · ${r.lengthKm.toLocaleString()} km` : ""}`}
+                  subtitle={`${ROUTE_TYPE_LABELS.get(r.routeType) ?? r.routeType}${r.lengthKm ? ` · ${r.lengthKm.toLocaleString()} km` : ""}`}
                   trailing={
                     <Button
                       variant="ghost"
@@ -283,8 +276,8 @@ export function RealmWaterRoutesTab({
                       onClick={async () => {
                         if (
                           !(await confirmEditorAction({
-                            title: `Delete realm route “${r.name ?? r.routeType}”?`,
-                            description: "This can be undone from History.",
+                            title: `Delete route “${r.name ?? r.routeType}”?`,
+                            description: "Undo (Ctrl+Z) restores it.",
                             confirmLabel: "Delete",
                             destructive: true,
                           }))

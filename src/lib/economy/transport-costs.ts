@@ -76,16 +76,3 @@ export function calculateRouteCosts({
     maintenanceCost: Math.round(maintenanceCost * 1000) / 1000,
   };
 }
-
-// Intermodal Transit & Transfer Penalties
-
-type ModalFamily = "rail" | "road" | "maritime" | "air" | "utility" | "military";
-
-export function getRouteFamily(routeType: string): ModalFamily {
-  if (routeType.includes("rail")) return "rail";
-  if (["motorway", "highway", "trunk", "road", "secondary"].includes(routeType)) return "road";
-  if (["shipping_lane", "canal", "ferry"].includes(routeType)) return "maritime";
-  if (routeType === "air_corridor") return "air";
-  if (["pipeline", "power_grid", "fiber"].includes(routeType)) return "utility";
-  return "military";
-}

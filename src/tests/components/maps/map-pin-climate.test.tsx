@@ -38,9 +38,7 @@ describe("MapPinInfoPanel climate through the year", () => {
   it("adds Temperature and Rain after Climate", () => {
     const { container } = renderWith({ monthlyClimate });
     const text = container.textContent ?? "";
-    const places = ["Climate", "Temperature", "Rain", "Country"].map((label) =>
-      text.indexOf(label)
-    );
+    const places = ["Climate", "Temperature", "Rain", "Nation"].map((label) => text.indexOf(label));
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(places[0]).toBeGreaterThanOrEqual(0);
     expect(screen.getByText(TEMPERATURE)).toBeTruthy();

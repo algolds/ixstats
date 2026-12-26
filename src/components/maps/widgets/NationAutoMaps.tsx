@@ -49,9 +49,9 @@ export function NationAutoMaps({ countryId, realmSlug }: NationAutoMapsProps) {
     const full = typeof window !== "undefined" ? `${window.location.origin}${permanentUrl}` : permanentUrl;
     try {
       await navigator.clipboard.writeText(full);
-      notify.success("Permanent map URL copied", "Always serves the latest border render.");
+      notify.success("Map URL copied");
     } catch {
-      notify.error("Could not copy URL");
+      notify.error("Could not copy");
     }
   };
 
@@ -59,7 +59,7 @@ export function NationAutoMaps({ countryId, realmSlug }: NationAutoMapsProps) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl
-          aria-label="Automatic nation map view"
+          aria-label="Map"
           size="sm"
           options={KINDS}
           value={kind}
@@ -92,7 +92,7 @@ export function NationAutoMaps({ countryId, realmSlug }: NationAutoMapsProps) {
         {pngUrl ? (
           <img
             src={pngUrl}
-            alt={kind === "locator" ? "Automatic nation locator map" : "Automatic nation detail map"}
+            alt={kind === "locator" ? "Locator map" : "Detail map"}
             className="block h-auto w-full object-contain"
             loading="lazy"
           />
@@ -101,7 +101,7 @@ export function NationAutoMaps({ countryId, realmSlug }: NationAutoMapsProps) {
             aria-busy={isLoading}
             className="text-caption-1 text-label-tertiary flex h-44 items-center justify-center"
           >
-            Loading nation map…
+            Loading…
           </div>
         )}
       </div>

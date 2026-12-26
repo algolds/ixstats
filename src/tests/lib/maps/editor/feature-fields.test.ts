@@ -2,7 +2,7 @@ import {
   FEATURE_FIELDS,
   formKindForMode,
   pickFieldValues,
-  placementBlocker,
+  canAddPlacement,
   valuesFromProperties,
 } from "~/lib/maps/editor/feature-fields";
 
@@ -42,15 +42,15 @@ describe("feature fields", () => {
     expect(formKindForMode("add-route")).toBeNull();
   });
 
-  it("says what is still missing before a placement can be added", () => {
-    expect(placementBlocker("city", { name: "" }, { coordinates: [1, 2], geometry: null })).toBe("Give it a name");
-    expect(placementBlocker("city", { name: "Aurelia" }, { coordinates: null, geometry: null })).toBe(
-      "Click the map to place it"
-    );
-    expect(placementBlocker("subdivision", { name: "West" }, { coordinates: null, geometry: null })).toBe(
-      "Draw it on the map"
-    );
-    expect(placementBlocker("river", { name: "Tiber" }, { coordinates: null, geometry: { type: "LineString" } })).toBeNull();
+  it("lets a placement be added once it is on the map and has a name", () => {
+    const point = { coordinates: [1, 2], geometry: null };
+    const nowhere = { coordinates: null, geometry: null };
+    const line = { coordinates: null, geometry: { type: "LineString" } };
+    expect(canAddPlacement("city", { name: " " }, point)).toBe(false);
+    expect(canAddPlacement("city", { name: "Aurelia" }, nowhere)).toBe(false);
+    expect(canAddPlacement("subdivision", { name: "West" }, nowhere)).toBe(false);
+    expect(canAddPlacement("city", { name: "Aurelia" }, point)).toBe(true);
+    expect(canAddPlacement("river", { name: "Tiber" }, line)).toBe(true);
   });
 
   it("picks the field values out of an editor form", () => {

@@ -7,13 +7,7 @@ import { Button } from "~/components/ui/button";
 import { FacetList, FacetRow } from "~/components/ui/facet-list";
 import { Input } from "~/components/ui/input";
 import { SegmentedControl } from "~/components/ui/segmented-control";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "~/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { useNotify } from "~/hooks/useNotify";
 import type { MapNote } from "~/lib/maps/map-notes";
 import { api } from "~/trpc/react";
@@ -59,10 +53,10 @@ function MapNotesBody({
   const createNote = api.geoEditor.createMapNote.useMutation({
     onSuccess: () => {
       setText("");
-      notify.success("Map note pinned", "Listed under Needs attention until resolved.");
+      notify.success("Note pinned");
       invalidate();
     },
-    onError: (err) => notify.error("Could not pin note", err.message),
+    onError: (err) => notify.error("Could not pin the note", err.message),
   });
 
   const toggleResolve = api.geoEditor.resolveMapNote.useMutation({
@@ -70,7 +64,7 @@ function MapNotesBody({
       notify.success(note.resolvedAt ? "Note resolved" : "Note reopened");
       invalidate();
     },
-    onError: (err) => notify.error("Could not update note", err.message),
+    onError: (err) => notify.error("Could not update the note", err.message),
   });
 
   const removeNote = api.geoEditor.deleteMapNote.useMutation({
@@ -78,7 +72,7 @@ function MapNotesBody({
       notify.success("Note deleted");
       invalidate();
     },
-    onError: (err) => notify.error("Could not delete note", err.message),
+    onError: (err) => notify.error("Could not delete the note", err.message),
   });
 
   const shown = notes.filter((n) => (filter === "open" ? !n.resolvedAt : !!n.resolvedAt));
@@ -102,7 +96,7 @@ function MapNotesBody({
     <div className="space-y-4">
       <div className="border-separator bg-surface-secondary space-y-2.5 rounded-md border p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-caption-1 text-label font-medium">Pin a new admin note</span>
+          <span className="text-caption-1 text-label font-medium">New admin note</span>
           {selectedNation && (
             <SegmentedControl
               aria-label="Note anchor target"
@@ -123,7 +117,7 @@ function MapNotesBody({
             placeholder={
               pinMode === "nation" && selectedNation
                 ? `Note for ${selectedNation.name}…`
-                : "Note at current map centre…"
+                : "Note at map centre…"
             }
           />
           <Button size="sm" disabled={!text.trim() || createNote.isPending} onClick={submit}>
@@ -143,9 +137,7 @@ function MapNotesBody({
 
       {shown.length === 0 ? (
         <p className="text-caption-1 text-label-secondary py-4 text-center">
-          {filter === "open"
-            ? "No open map notes. Pinned notes appear here and under Needs attention."
-            : "No resolved notes yet."}
+          {filter === "open" ? "No open notes" : "No resolved notes"}
         </p>
       ) : (
         <FacetList>
@@ -214,13 +206,13 @@ export function MapNotesSheet({
 }: MapNotesSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent
+        aria-describedby={undefined}
+        side="right"
+        className="w-full overflow-y-auto sm:max-w-lg"
+      >
         <SheetHeader className="pb-3">
           <SheetTitle>Map notes</SheetTitle>
-          <SheetDescription>
-            Realm-admin-only notes pinned to spots or nations. Open notes stay under Needs attention
-            until resolved.
-          </SheetDescription>
         </SheetHeader>
         {open && (
           <MapNotesBody

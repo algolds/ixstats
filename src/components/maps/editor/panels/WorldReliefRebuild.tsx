@@ -55,7 +55,7 @@ export function WorldReliefRebuild({ realmId, failed, cause }: WorldReliefRebuil
   if (rebuild.state === "built") {
     return (
       <p className="text-label-secondary text-footnote" role="status">
-        The relief was rebuilt.
+        Relief rebuilt
       </p>
     );
   }
@@ -63,11 +63,7 @@ export function WorldReliefRebuild({ realmId, failed, cause }: WorldReliefRebuil
   const building = rebuild.state === "building";
   return (
     <Signal tone="warning" title="The relief was not built">
-      <p>
-        The world is applied, but the shading of its land is missing from the map until the relief
-        is built again.
-        {cause ? ` The build said: ${cause}` : ""}
-      </p>
+      {cause && <p>{cause}</p>}
       {rebuild.state === "failed" && (
         <p className="text-destructive mt-1" role="alert">
           {rebuild.title} {rebuild.reason}
@@ -80,7 +76,7 @@ export function WorldReliefRebuild({ realmId, failed, cause }: WorldReliefRebuil
         disabled={building}
         onClick={() => void run()}
       >
-        {building ? "Building relief" : "Rebuild relief"}
+        {building ? "Building…" : "Rebuild relief"}
       </Button>
     </Signal>
   );

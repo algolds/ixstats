@@ -15,7 +15,6 @@ export type ExportDpi = (typeof EXPORT_DPIS)[number];
 export interface ExportTemplateSpec {
   id: ExportTemplateId;
   label: string;
-  description: string;
   /** Logical SVG canvas width/height in base units (at 96 DPI equivalent) */
   width: number;
   height: number;
@@ -35,7 +34,6 @@ export const EXPORT_TEMPLATE_SPECS: Record<ExportTemplateId, ExportTemplateSpec>
   poster: {
     id: "poster",
     label: "Poster",
-    description: "Large landscape wall map with header, legend, scale bar, compass and inset",
     width: 1600,
     height: 1100,
     pdfWidthPt: 1190, // ~A3/A2 landscape proportion
@@ -45,7 +43,6 @@ export const EXPORT_TEMPLATE_SPECS: Record<ExportTemplateId, ExportTemplateSpec>
   "wiki-banner": {
     id: "wiki-banner",
     label: "Wiki banner",
-    description: "Wide header banner for wiki articles and realm portals",
     width: 1600,
     height: 540,
     pdfWidthPt: 960,
@@ -55,7 +52,6 @@ export const EXPORT_TEMPLATE_SPECS: Record<ExportTemplateId, ExportTemplateSpec>
   "atlas-page": {
     id: "atlas-page",
     label: "Atlas page",
-    description: "Portrait reference plate with neatline frame, cartouche, legend and scale",
     width: 1200,
     height: 1550,
     pdfWidthPt: 595, // A4 portrait
@@ -65,7 +61,6 @@ export const EXPORT_TEMPLATE_SPECS: Record<ExportTemplateId, ExportTemplateSpec>
   locator: {
     id: "locator",
     label: "Nation locator",
-    description: "Realm overview highlighting a single nation",
     width: 640,
     height: 420,
     pdfWidthPt: 480,
@@ -75,7 +70,6 @@ export const EXPORT_TEMPLATE_SPECS: Record<ExportTemplateId, ExportTemplateSpec>
   detail: {
     id: "detail",
     label: "Nation detail",
-    description: "Zoomed territory map with regions, cities and capital",
     width: 900,
     height: 640,
     pdfWidthPt: 675,

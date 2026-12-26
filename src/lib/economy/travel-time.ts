@@ -66,11 +66,6 @@ interface TravelTimeResult {
   sea?: SeaTransitSummary;
 }
 
-interface SpeedPreset {
-  speed: number;
-  label: string;
-}
-
 /**
  * Standard baseline speeds (km/h) by route type.
  */
@@ -104,92 +99,23 @@ const DEFAULT_ROUTE_SPEEDS: Record<string, number> = {
 };
 
 /**
- * Speed preset quick-pills per route type for high-efficiency UI selection.
+ * Usual speeds per route type, in km/h.
  */
-const SPEED_PRESETS_BY_TYPE: Record<string, SpeedPreset[]> = {
-  high_speed_rail: [
-    { speed: 200, label: "200 (Regional)" },
-    { speed: 250, label: "250 (Express)" },
-    { speed: 300, label: "300 (Shinkansen)" },
-    { speed: 350, label: "350 (Maglev/Ultra)" },
-  ],
-  rail: [
-    { speed: 80, label: "80 (Freight)" },
-    { speed: 100, label: "100 (Mixed)" },
-    { speed: 120, label: "120 (Standard)" },
-    { speed: 160, label: "160 (Intercity)" },
-  ],
-  freight_rail: [
-    { speed: 50, label: "50 (Heavy)" },
-    { speed: 70, label: "70 (Bulk)" },
-    { speed: 80, label: "80 (Standard)" },
-    { speed: 100, label: "100 (Express)" },
-  ],
-  commuter_rail: [
-    { speed: 60, label: "60 (Urban)" },
-    { speed: 80, label: "80 (Suburban)" },
-    { speed: 90, label: "90 (Standard)" },
-    { speed: 120, label: "120 (Regional)" },
-  ],
-  motorway: [
-    { speed: 100, label: "100" },
-    { speed: 120, label: "120" },
-    { speed: 130, label: "130 (Standard)" },
-    { speed: 150, label: "150 (Autobahn)" },
-  ],
-  highway: [
-    { speed: 80, label: "80" },
-    { speed: 90, label: "90" },
-    { speed: 100, label: "100 (Standard)" },
-    { speed: 110, label: "110" },
-  ],
-  trunk: [
-    { speed: 60, label: "60" },
-    { speed: 70, label: "70" },
-    { speed: 80, label: "80 (Standard)" },
-    { speed: 90, label: "90" },
-  ],
-  road: [
-    { speed: 40, label: "40 (City)" },
-    { speed: 50, label: "50" },
-    { speed: 60, label: "60 (Standard)" },
-    { speed: 80, label: "80 (Rural)" },
-  ],
-  secondary: [
-    { speed: 30, label: "30 (Winding)" },
-    { speed: 40, label: "40" },
-    { speed: 50, label: "50 (Standard)" },
-    { speed: 60, label: "60" },
-  ],
-  shipping_lane: [
-    { speed: 18, label: "18 (Freighter)" },
-    { speed: 25, label: "25 (Container)" },
-    { speed: 30, label: "30 (Standard)" },
-    { speed: 40, label: "40 (Fast Liner)" },
-  ],
-  canal: [
-    { speed: 10, label: "10 (Barge)" },
-    { speed: 15, label: "15 (Standard)" },
-    { speed: 20, label: "20 (Express)" },
-  ],
-  ferry: [
-    { speed: 25, label: "25 (Vehicle)" },
-    { speed: 35, label: "35 (Passenger)" },
-    { speed: 40, label: "40 (Standard)" },
-    { speed: 55, label: "55 (Hydrofoil)" },
-  ],
-  air_corridor: [
-    { speed: 450, label: "450 (Turboprop)" },
-    { speed: 750, label: "750 (Regional)" },
-    { speed: 850, label: "850 (Jet)" },
-    { speed: 1200, label: "1200 (Supersonic)" },
-  ],
-  pipeline: [
-    { speed: 5, label: "5 (Slurry)" },
-    { speed: 10, label: "10 (Crude)" },
-    { speed: 15, label: "15 (Refined)" },
-    { speed: 25, label: "25 (Gas)" },
-  ],
+const SPEED_PRESETS_BY_TYPE: Record<string, number[]> = {
+  high_speed_rail: [200, 250, 300, 350],
+  rail: [80, 100, 120, 160],
+  freight_rail: [50, 70, 80, 100],
+  commuter_rail: [60, 80, 90, 120],
+  motorway: [100, 120, 130, 150],
+  highway: [80, 90, 100, 110],
+  trunk: [60, 70, 80, 90],
+  road: [40, 50, 60, 80],
+  secondary: [30, 40, 50, 60],
+  shipping_lane: [18, 25, 30, 40],
+  canal: [10, 15, 20],
+  ferry: [25, 35, 40, 55],
+  air_corridor: [450, 750, 850, 1200],
+  pipeline: [5, 10, 15, 25],
 };
 
 /**
@@ -251,9 +177,9 @@ export function resolveRouteBaseSpeed(
 }
 
 /**
- * Returns the speed preset pills for a given route type.
+ * The usual speeds offered for a route type, in km/h.
  */
-export function getSpeedPresets(routeType?: string | null): SpeedPreset[] {
+export function getSpeedPresets(routeType?: string | null): number[] {
   if (!routeType) return [];
   return SPEED_PRESETS_BY_TYPE[routeType] ?? [];
 }

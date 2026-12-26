@@ -20,9 +20,9 @@ const border = (patch: Partial<BorderEditorState> = {}) =>
   }) as BorderEditorState;
 
 const actions = () =>
-  ({ setMoveSharedEdges: jest.fn(), undo: jest.fn(), redo: jest.fn(), repair: jest.fn() }) as unknown as BorderEditorActions;
+  ({ setMoveSharedEdges: jest.fn(), undo: jest.fn(), redo: jest.fn(), repair: jest.fn(), clearSplitLine: jest.fn() }) as unknown as BorderEditorActions;
 
-const options = (state: BorderEditorState, locked: boolean, a = actions()) =>
+const options = (state: BorderEditorState, locked: boolean, a = actions(), onExit = jest.fn()) =>
   render(
     <ShapeOptions
       state={state}
@@ -32,6 +32,7 @@ const options = (state: BorderEditorState, locked: boolean, a = actions()) =>
       brushTargetId={null}
       onBrushTarget={jest.fn()}
       sharedEdgesLocked={locked}
+      onExit={onExit}
     />
   );
 
@@ -57,6 +58,17 @@ describe("shape dock", () => {
     const toggle = screen.getByRole("switch", { name: "Move shared edges" });
     expect(toggle).not.toBeChecked();
     expect(toggle).toBeDisabled();
+  });
+
+  it("clears the cut line and leaves shape editing", () => {
+    const a = actions();
+    const onExit = jest.fn();
+    options(border({ mode: "split", splitLine: [[0, 0], [1, 1]] }), false, a, onExit);
+    expect(screen.getByText("2 points")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear line" }));
+    expect(a.clearSplitLine).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Exit shape editing" }));
+    expect(onExit).toHaveBeenCalled();
   });
 
   it("shows no draft bar until there is something to save", () => {
@@ -90,7 +102,7 @@ describe("shape dock", () => {
       <DraftBar state={overlapping} name="Caphiria" busy={false} onDiscard={jest.fn()} onSave={jest.fn()} {...extra} onFix={onFix} submitForApproval={false} />
     );
     expect(screen.getByRole("button", { name: "Overlaps Urcea" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Fix automatically" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fix" }));
     expect(onFix).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Save anyway" })).toBeInTheDocument();
   });

@@ -1,6 +1,6 @@
 "use client";
 import React, { useMemo } from "react";
-import { Dashboard as Gauge, Clock, PathArrow as Route } from "iconoir-react";
+import { PathArrow as Route } from "iconoir-react";
 import type { EditorFeature } from "~/hooks/useMapEditor";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -10,8 +10,6 @@ import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { ROUTE_STYLES, ROUTE_TYPE_KEYS } from "~/lib/maps/map-config";
 import { calculateRouteTravelTime, getSpeedPresets } from "~/lib/economy/travel-time";
 import { ReadoutRow } from "./InspectorPrimitives";
-import type { Geometry } from "geojson";
-import { routeVertices } from "~/components/maps/editor/utils/map-helpers";
 
 const ROUTE_TYPE_OPTIONS = ROUTE_TYPE_KEYS.map((key) => ({
   value: key,
@@ -25,13 +23,6 @@ const ROUTE_STATUS_OPTIONS = [
   { value: "abandoned", label: "Abandoned" },
 ];
 
-const MAX_LISTED_NODES = 10;
-
-function nodeSuffix(index: number, count: number) {
-  if (index === 0) return "(Start)";
-  return index === count - 1 ? "(End)" : "";
-}
-
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
@@ -41,7 +32,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function TravelTelemetry({
+function TravelFields({
   feature,
   routeType,
   routeSpeed,
@@ -69,143 +60,50 @@ function TravelTelemetry({
   }, [props, routeSpeed, routeType]);
   const presets = getSpeedPresets(routeType);
 
+  if (travelTime.isInstantaneous) return <ReadoutRow label="Travel time" value="Instant" />;
   return (
-    <div className="border-separator rounded-control space-y-2 border p-2">
-      <div className="flex items-center justify-between">
-        <span className="text-caption text-label-secondary flex items-center gap-2 font-medium">
-          <Gauge className="text-tint h-3 w-3" /> Velocity & transit
-        </span>
-        {travelTime.isInstantaneous ? (
-          <span className="bg-tint-fill text-tint text-caption rounded-control-sm px-2 py-0.5">
-            Light speed
-          </span>
-        ) : (
-          <span className="text-label text-caption flex items-center gap-1 font-semibold tabular-nums">
-            <Clock className="text-tint h-3 w-3 opacity-80" />
-            {travelTime.formattedTime ?? "–"}
-          </span>
-        )}
-      </div>
-
-      {!travelTime.isInstantaneous && (
-        <>
-          <div className="space-y-1">
-            <ReadoutRow
-              label="Design speed"
-              value={`${routeSpeed} km/h`}
-              valueClassName="text-label font-medium tabular-nums"
-            />
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                min={5}
-                max={1200}
-                step={5}
-                value={routeSpeed}
-                onChange={(e) => onSpeedChange(parseInt(e.target.value, 10) || 5)}
-                className="text-footnote rounded-control-sm h-7 w-24 px-2 tabular-nums"
-              />
-              <span className="text-label-secondary text-footnote">km/h</span>
-            </div>
-
-            {presets.length > 0 && (
-              <ToggleGroup
-                type="single"
-                disallowEmpty
-                variant="outline"
-                size="sm"
-                aria-label="Speed presets"
-                className="pt-1"
-                value={String(routeSpeed)}
-                onValueChange={(v) => v && onSpeedChange(Number(v))}
-              >
-                {presets.map((preset) => (
-                  <ToggleGroupItem key={preset.speed} value={String(preset.speed)}>
-                    {preset.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-          </div>
-
-          <div className="border-separator text-footnote grid grid-cols-2 gap-2 border-t pt-2">
-            <div>
-              <span className="text-label-secondary block">Effective speed</span>
-              <span className="text-label font-medium tabular-nums">
-                {travelTime.effectiveSpeedKmh} km/h
-              </span>
-              {travelTime.terrainPenaltyPercent > 0 && (
-                <span className="text-caption text-yellow block">
-                  -{travelTime.terrainPenaltyPercent}% terrain drag
-                </span>
-              )}
-            </div>
-            <div>
-              <span className="text-label-secondary block">Dwell overhead</span>
-              <span className="text-label font-medium tabular-nums">
-                {travelTime.dwellTimeMinutes
-                  ? `+${travelTime.dwellTimeMinutes}m stops`
-                  : "Continuous"}
-              </span>
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function PathNodes({
-  feature,
-  onEditRoute,
-}: {
-  feature: EditorFeature;
-  onEditRoute?: (routeId: string) => void;
-}) {
-  const vertices = useMemo(
-    () => routeVertices(feature.geometry as Geometry | undefined),
-    [feature.geometry]
-  );
-  return (
-    <div className="space-y-2 pt-1">
-      <div className="flex items-center justify-between">
-        <span className="text-label-secondary text-caption">Path Nodes ({vertices.length})</span>
-        {onEditRoute && (
-          <Button
-            variant="secondary"
-            size="xs"
-            type="button"
-            onClick={() => onEditRoute(feature.id)}
+    <>
+      <Field label="Speed (km/h)">
+        <Input
+          type="number"
+          aria-label="Speed (km/h)"
+          min={5}
+          max={1200}
+          step={5}
+          key={routeSpeed}
+          defaultValue={routeSpeed}
+          onBlur={(e) => {
+            const speed = parseInt(e.target.value, 10);
+            if (speed && speed !== routeSpeed) onSpeedChange(speed);
+          }}
+          className="text-footnote rounded-control-sm h-7 w-24 px-2 tabular-nums"
+        />
+        {presets.length > 0 && (
+          <ToggleGroup
+            type="single"
+            disallowEmpty
+            variant="outline"
+            size="sm"
+            aria-label="Speed presets"
+            className="pt-1"
+            value={String(routeSpeed)}
+            onValueChange={(v) => v && onSpeedChange(Number(v))}
           >
-            <Route className="h-3 w-3" />
-            <span>Edit path on map</span>
-          </Button>
+            {presets.map((speed) => (
+              <ToggleGroupItem key={speed} value={String(speed)}>
+                {speed}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         )}
-      </div>
-
-      {vertices.length > 0 && (
-        <div className="border-separator rounded-control-sm max-h-28 space-y-1 overflow-y-auto border p-2">
-          {vertices.slice(0, MAX_LISTED_NODES).map((pt, i) => (
-            <div
-              key={i}
-              className="text-label-secondary text-footnote flex items-center justify-between tabular-nums"
-            >
-              <span>
-                #{i + 1} {nodeSuffix(i, vertices.length)}
-              </span>
-              <span className="font-data tabular-nums">
-                {pt[0].toFixed(4)}°, {pt[1].toFixed(4)}°
-              </span>
-            </div>
-          ))}
-          {vertices.length > MAX_LISTED_NODES && (
-            <div className="text-label-secondary text-footnote pt-0.5 text-center">
-              + {vertices.length - MAX_LISTED_NODES} more nodes
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+      </Field>
+      <ReadoutRow label="Travel time" value={travelTime.formattedTime ?? "–"} />
+      <ReadoutRow label="Average speed" value={`${travelTime.effectiveSpeedKmh} km/h`} />
+      <ReadoutRow
+        label="Stops"
+        value={travelTime.dwellTimeMinutes ? `+${travelTime.dwellTimeMinutes} min` : "None"}
+      />
+    </>
   );
 }
 
@@ -237,7 +135,7 @@ export function RouteInspectorSection({
   const lengthKm = feature.properties?.lengthKm;
   return (
     <div className="space-y-2">
-      <Field label="Route sub-type">
+      <Field label="Type">
         <OptionSelect
           aria-label="Route type"
           size="sm"
@@ -247,9 +145,9 @@ export function RouteInspectorSection({
         />
       </Field>
 
-      <Field label="Operational status">
+      <Field label="Status">
         <OptionSelect
-          aria-label="Operational status"
+          aria-label="Status"
           value={routeStatus}
           onValueChange={onStatusChange}
           options={ROUTE_STATUS_OPTIONS}
@@ -263,10 +161,10 @@ export function RouteInspectorSection({
           checked={isInternational}
           onCheckedChange={(c) => onInternationalChange(c === true)}
         />
-        <span className="text-label text-caption">International corridor</span>
+        <span className="text-label text-caption">International</span>
       </label>
 
-      <TravelTelemetry
+      <TravelFields
         feature={feature}
         routeType={routeType}
         routeSpeed={routeSpeed}
@@ -274,14 +172,21 @@ export function RouteInspectorSection({
       />
 
       {typeof lengthKm === "number" && (
-        <ReadoutRow
-          className="border-separator rounded-control border px-3 py-2"
-          label="Route length"
-          value={`${lengthKm.toFixed(1)} km`}
-        />
+        <ReadoutRow label="Length" value={`${lengthKm.toFixed(1)} km`} />
       )}
 
-      <PathNodes feature={feature} onEditRoute={onEditRoute} />
+      {onEditRoute && (
+        <Button
+          variant="secondary"
+          size="sm"
+          type="button"
+          className="w-full"
+          onClick={() => onEditRoute(feature.id)}
+        >
+          <Route className="size-4" aria-hidden />
+          Edit path
+        </Button>
+      )}
     </div>
   );
 }

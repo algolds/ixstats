@@ -26,7 +26,7 @@ interface NationFieldProps {
 }
 
 /**
- * Which nation a shape belongs to, in one searchable field: pick a nation to link it, None to unlink it, or create
+ * Which nation a shape belongs to, in one searchable field: pick a nation to link it, Unlink to clear it, or create
  * a nation named what you typed from this shape.
  */
 export function NationField({
@@ -54,7 +54,7 @@ export function NationField({
           <Button variant="outline" className="w-full justify-between" disabled={busy} aria-label="MyCountry link">
             <span className="flex min-w-0 items-center gap-2 truncate">
               {!value && <WarningTriangle className="text-warning h-4 w-4 shrink-0" aria-hidden />}
-              {value?.name ?? "Not linked to a MyCountry nation"}
+              {value?.name ?? "Not linked"}
             </span>
             <NavArrowDown aria-hidden />
           </Button>
@@ -63,7 +63,7 @@ export function NationField({
           <Command>
             <CommandInput placeholder="Find a nation" value={query} onValueChange={setQuery} />
             <CommandList className="max-h-64 p-1">
-              <CommandEmpty>No nation by that name.</CommandEmpty>
+              <CommandEmpty>No nations found</CommandEmpty>
               {nations.map((n) => (
                 <CommandItem
                   key={n.id}
@@ -78,13 +78,13 @@ export function NationField({
               ))}
               {value && (
                 <CommandItem
-                  value="__none__ None unlink"
+                  value="__none__ Unlink"
                   onSelect={() => {
                     onUnlink();
                     close();
                   }}
                 >
-                  None (unlink)
+                  Unlink
                 </CommandItem>
               )}
               {onCreate && typed && (
@@ -96,7 +96,7 @@ export function NationField({
                   }}
                 >
                   <Plus aria-hidden />
-                  Create nation “{typed}” from this shape
+                  Create nation “{typed}”
                 </CommandItem>
               )}
             </CommandList>

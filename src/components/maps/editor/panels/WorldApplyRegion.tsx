@@ -41,6 +41,8 @@ export interface WorldApplyRegionProps {
   /** The realm's map version now (the layers' version), when it is known: a check of an older map is not applied */
   mapVersion?: number;
   lock: WorldLock;
+  /** The caller already shows why the realm is locked, so the region doesn't repeat it */
+  lockNoted?: boolean;
   /** Drops the draft from the map and the stored recipe: called once the world has been applied */
   onDiscardDraft: () => void;
   /**
@@ -52,20 +54,20 @@ export interface WorldApplyRegionProps {
 
 /** Why the realm can't take a world now (its claims, its status), or null when it can. */
 function lockBlock(lock: WorldLock, hasPhysicalLayerChoice: boolean): string | null {
-  if (lock.phase === "loading") return "Checking the realm's claims.";
-  if (lock.phase === "failed") return "Claims could not be checked, so using a world is off.";
-  if (lock.status.lockReason === "archived") return "This realm is archived.";
+  if (lock.phase === "loading") return "Checking claims…";
+  if (lock.phase === "failed") return "Claims could not be checked";
+  if (lock.status.lockReason === "archived") return "This realm is archived";
   if (lock.status.lockReason === "claims" && !hasPhysicalLayerChoice) {
-    return "Claims on this realm's nations lock its world.";
+    return "Claims lock this world";
   }
   return null;
 }
 
 /** Why the draft can't be used yet, or null when it can. */
 function draftBlock({ result, generating, stale }: WorldApplyRegionProps): string | null {
-  if (generating) return "Wait for the preview to finish.";
-  if (!result) return "Make a preview first.";
-  if (stale) return "The preview no longer matches the controls or the realm's map.";
+  if (generating) return "Wait for the preview";
+  if (!result) return "Make a preview first";
+  if (stale) return "The preview is out of date";
   return null;
 }
 
@@ -105,7 +107,9 @@ export function WorldApplyRegion(props: WorldApplyRegionProps) {
           <Button className="w-full" disabled={blocked !== null} onClick={() => void begin()}>
             Use this world
           </Button>
-          {blocked && <p className="text-label-secondary text-caption">{blocked}</p>}
+          {blocked && !(lockedBy && props.lockNoted) && (
+            <p className="text-label-secondary text-caption">{blocked}</p>
+          )}
         </div>
       )}
       {view.stage === "sending" && (

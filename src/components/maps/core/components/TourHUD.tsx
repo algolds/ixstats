@@ -89,7 +89,7 @@ export function TourHUD({
     { icon: Users, label: "Population", value: formatPopulation(stats?.population) },
     {
       icon: TrendingUp,
-      label: "GDP (total)",
+      label: "GDP",
       value: stats?.totalGdp != null ? formatCurrency(stats.totalGdp) : "–",
     },
   ];
@@ -122,7 +122,7 @@ export function TourHUD({
               <div>
                 <h3 className="text-label text-title-3">{currentStepData.name}</h3>
                 <p className="text-footnote text-label-secondary">
-                  Step {currentStepIndex + 1} of {totalSteps}
+                  Stop {currentStepIndex + 1} of {totalSteps}
                 </p>
               </div>
             </div>
@@ -145,12 +145,14 @@ export function TourHUD({
                 <Skeleton className="h-3 w-2/3" />
               </div>
             ) : (
-              <p className="text-label-secondary text-body leading-relaxed">
-                {condensedIntro || currentStepData.fallbackBlurb}
-              </p>
+              condensedIntro && (
+                <p className="text-label-secondary text-body leading-relaxed">{condensedIntro}</p>
+              )
             )}
 
-            <dl className="border-separator grid grid-cols-3 gap-2 border-t pt-3">
+            <dl className={`grid grid-cols-3 gap-2 ${
+                isWikiLoading || condensedIntro ? "border-separator border-t pt-3" : ""
+              }`}>
               {quickStats.map(({ icon: Icon, label, value }) => (
                 <Card variant="well" key={label} className="space-y-1 p-2 text-center">
                   <dt>

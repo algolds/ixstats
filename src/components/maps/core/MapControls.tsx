@@ -250,8 +250,8 @@ export function MapControls({
       )}
 
       {openPanel === "analytics" && overlayVisibility && onToggleOverlay && (
-        <DropdownPanel label="Analytics overlays">
-          <PanelSection title="Analytics overlays">
+        <DropdownPanel label="Analytics">
+          <PanelSection title="Analytics">
             <OverlayRows
               items={ANALYTICS_OVERLAYS}
               overlayVisibility={overlayVisibility}
@@ -288,10 +288,10 @@ function LayersPanel({
 }: LayersPanelProps) {
   const bases = raster?.layers.filter((l) => l.kind === "base") ?? [];
   return (
-    <DropdownPanel label="Map layers">
+    <DropdownPanel label="Layers">
       {raster && bases.length > 0 && <BaseMapSection raster={raster} bases={bases} />}
 
-      <PanelSection title="Map layers">
+      <PanelSection title="Layers">
         {toggleableLayers(layerTypes).map((layer) => (
           <CheckboxRow
             key={layer}
@@ -509,9 +509,7 @@ function ToggleAllRow({
       ) : (
         <Eye className="text-label-secondary size-3.5" aria-hidden />
       )}
-      <span className="text-label text-caption">
-        {anyFeatureOn ? "Hide all markers" : "Show all markers"}
-      </span>
+      <span className="text-label text-caption">{anyFeatureOn ? "Hide all" : "Show all"}</span>
     </Button>
   );
 }

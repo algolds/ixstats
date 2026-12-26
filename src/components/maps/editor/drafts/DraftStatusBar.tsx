@@ -49,8 +49,8 @@ export function DraftStatusBar({
       <span className="text-footnote text-label truncate font-medium">{draftName}</span>
       <span className="text-caption-1 text-label-secondary hidden sm:inline">
         {canEdit
-          ? `Private copy of ${sourceName}. Players still see the live map.`
-          : `Preview of ${sourceName}`}
+          ? `Private copy of ${sourceName}`
+          : `Draft of ${sourceName}`}
       </span>
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
         <Button
@@ -80,7 +80,7 @@ export function DraftStatusBar({
           </Button>
         )}
         <Button variant="ghost" size="xs" onClick={onOpenLive}>
-          {canEdit ? "Live map" : "View live map"}
+          Open live map
         </Button>
       </div>
     </FacetMaterial>

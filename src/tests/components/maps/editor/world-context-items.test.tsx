@@ -67,9 +67,9 @@ describe("the world editor's right-click items", () => {
       "MyCountry link…",
       "Generate regions…",
       "Recolour…",
-      "Draw river from here",
-      "Add lake here",
-      "Generate rivers here",
+      "Draw river",
+      "Draw lake",
+      "Generate rivers",
     ]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Recolour…" }));
     expect(actions.onNationAction).toHaveBeenCalledWith(caphiria, "recolour");
@@ -77,7 +77,7 @@ describe("the world editor's right-click items", () => {
 
   it("starts a river at the click", () => {
     const { actions } = menu({ onLand: true }, { canEdit: true });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Draw river from here" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Draw river" }));
     expect(actions.onSketch).toHaveBeenCalledWith(
       expect.objectContaining({ tab: "water", kind: "line", waterKind: "river" }),
       [10, 20]
@@ -90,13 +90,8 @@ describe("the world editor's right-click items", () => {
 
   it("offers both continent routes in the sea with the coastline power", () => {
     const { names, actions } = menu({ onLand: false }, { canCoastline: true });
-    expect(names).toEqual([
-      "New continent here",
-      "Draw a continent from here…",
-      "Add island here",
-      "Grow coastline from here",
-    ]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "New continent here" }));
+    expect(names).toEqual(["New continent", "Draw continent", "Add island", "Grow land"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "New continent" }));
     expect(actions.onQuickArea).toHaveBeenCalledWith([10, 20], "new-continent");
   });
 });
@@ -105,7 +100,7 @@ describe("hydrology from the relief", () => {
   it("previews generated rivers at the click for an editor, and rebuilds drainage with the coastline power", () => {
     const { names, actions } = menu({ onLand: true }, { canEdit: true, canCoastline: true });
     expect(names).toContain("Recompute drainage");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Generate rivers here" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Generate rivers" }));
     expect(actions.onGenerateHydrology).toHaveBeenCalledWith([10, 20]);
   });
 

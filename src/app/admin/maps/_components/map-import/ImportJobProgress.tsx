@@ -7,7 +7,7 @@ import { Progress } from "~/components/ui/progress";
 import { isJobActive, type MapImportJobView } from "~/hooks/useMapImportJob";
 
 const STATUS_TEXT: Record<string, string> = {
-  queued: "Waiting for the import runner",
+  queued: "Waiting to start",
   running: "Working",
   succeeded: "Done",
   failed: "Failed",
@@ -33,7 +33,7 @@ export function ImportJobProgress({ job, readError, onRetryRead }: ImportJobProg
   if (!job && readError) {
     return (
       <div className="flex flex-col items-start gap-2" role="alert">
-        <p className="text-destructive text-footnote">The import could not be read: {readError}</p>
+        <p className="text-destructive text-footnote">Could not load the import: {readError}</p>
         {onRetryRead && (
           <Button size="sm" variant="outline" onClick={onRetryRead}>
             Try again
@@ -42,7 +42,7 @@ export function ImportJobProgress({ job, readError, onRetryRead }: ImportJobProg
       </div>
     );
   }
-  if (!job) return <p className="text-label-secondary text-footnote">Loading the import…</p>;
+  if (!job) return <p className="text-label-secondary text-footnote">Loading…</p>;
   const tone =
     job.status === "failed" ? "destructive" : job.status === "succeeded" ? "success" : "tint";
 
@@ -56,12 +56,6 @@ export function ImportJobProgress({ job, readError, onRetryRead }: ImportJobProg
         <span className="text-label-secondary tabular-nums">{job.progress}%</span>
       </div>
       <Progress value={job.progress} tone={tone} aria-label="Import progress" />
-      {job.status === "queued" && (
-        <p className="text-label-secondary text-footnote">
-          The import runs in the background. If the map-import job of the cron runner is on, it
-          starts within a minute.
-        </p>
-      )}
       {job.error && <p className="text-destructive text-footnote">{job.error}</p>}
       {isJobActive(job) && (
         <div>

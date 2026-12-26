@@ -45,11 +45,11 @@ jest.mock("~/trpc/react", () => ({
 import { WikiLinkWizard } from "~/components/maps/editor/WikiLinkWizard";
 
 function Harness() {
-  return <WikiLinkWizard onChange={() => undefined} placeholder="Search wiki to link..." />;
+  return <WikiLinkWizard onChange={() => undefined} />;
 }
 
 const type = (query: string) =>
-  fireEvent.change(screen.getByPlaceholderText("Search wiki to link..."), {
+  fireEvent.change(screen.getByPlaceholderText("Search wiki articles…"), {
     target: { value: query },
   });
 
@@ -88,7 +88,6 @@ describe("WikiLinkWizard wiki source", () => {
             seenChanges.push([next, source]);
             setTitle(next);
           }}
-          placeholder="Search wiki to link..."
         />
       );
     }
@@ -106,26 +105,19 @@ describe("WikiLinkWizard wiki source", () => {
       expect.stringContaining("/wiki/Lucrecia?source=iiwiki")
     );
 
-    fireEvent.click(screen.getByTitle("Unlink wiki page"));
+    fireEvent.click(screen.getByTitle("Unlink"));
     expect(seenChanges.at(-1)).toEqual([undefined, null]);
   });
 
   it("uses a stored wikiSource prop for the open link and infobox lookup", () => {
-    render(
-      <WikiLinkWizard
-        value="Lucrecia"
-        wikiSource="iiwiki"
-        onChange={() => undefined}
-        placeholder="Search wiki to link..."
-      />
-    );
+    render(<WikiLinkWizard value="Lucrecia" wikiSource="iiwiki" onChange={() => undefined} />);
 
     expect(screen.getByTitle("Open on wiki")).toHaveAttribute(
       "href",
       expect.stringContaining("/wiki/Lucrecia?source=iiwiki")
     );
 
-    fireEvent.click(screen.getByTitle("View infobox data"));
+    fireEvent.click(screen.getByTitle("Infobox"));
     expect(mockInfoboxInputs.at(-1)).toMatchObject({ pageTitle: "Lucrecia", wiki: "iiwiki" });
   });
 

@@ -619,7 +619,7 @@ map thumbnail, for the colour to nation step; a complete answer is cached for an
      (feature id, display name, or its source key), and its outline is their union.
    - **Nations that already existed** when you imported, and regions whose names don't match a title
      exactly, are linked in the world editor (site admins, the founder and Map officers):
-     `/maps?realm=eurth` → **World editor** → **Links** tab → **Auto-Match**. It matches names ignoring case,
+     `/maps?realm=eurth` → **World editor** → **Links** tab → **Match shapes to nations**. It matches names ignoring case,
      accents, hyphens, underscores and state forms ("Republic of"), and also checks the roster's nation pages
      and the nations' source keys; it lists each match with its confidence, confident ones ticked, similar
      spellings unticked. **Link selected**, then link any leftovers by hand.

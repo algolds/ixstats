@@ -127,8 +127,7 @@ export function GeorefPanel({ width, height, value, onChange, capitals = [] }: G
       {placement === "points" && (
         <div className="flex flex-col gap-2">
           <p className="text-label-secondary text-footnote">
-            Pixels count from the image&apos;s top-left corner (x right, y down). Use three or more
-            points far apart, not in a line.
+            x and y are pixels from the top left. Use three or more points, far apart.
           </p>
           {points.map((point, index) => (
             <div key={index} className="flex flex-wrap items-end gap-2">
@@ -151,7 +150,7 @@ export function GeorefPanel({ width, height, value, onChange, capitals = [] }: G
           ))}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => addPoint()}>
-              Add a point
+              Add point
             </Button>
             {capitals.length > 0 && (
               <select
@@ -198,11 +197,7 @@ function ExtentPreview({
 }) {
   if (error) return <p className="text-destructive text-footnote">{error}</p>;
   if (!data)
-    return (
-      <p className="text-label-secondary text-footnote">
-        {loading ? "Checking…" : "Fill in the placement to preview it."}
-      </p>
-    );
+    return loading ? <p className="text-label-secondary text-footnote">Checking…</p> : null;
   const { extent } = data;
   const fmt = (v: number, pos: string, neg: string) =>
     `${Math.abs(v).toFixed(2)}°${v >= 0 ? pos : neg}`;

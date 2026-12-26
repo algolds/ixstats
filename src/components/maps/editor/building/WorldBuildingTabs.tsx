@@ -1,8 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CursorPointer, EditPencil } from "iconoir-react";
-import { Badge } from "~/components/ui/badge";
+import { EditPencil } from "iconoir-react";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
@@ -20,45 +19,33 @@ import {
   type TransformDraft,
 } from "~/lib/maps/editor/drawing/transform";
 import { useAutoApply } from "./useAutoApply";
+import { NEEDS_COASTLINE, PermissionTip } from "../inspector/PermissionTip";
 import {
+  COASTLINE_LABELS,
   INITIAL_BUILDING_DRAFTS,
   type NationShapeDraft,
   type SketchRequest,
   type TerrainAreaDraft,
 } from "./building-types";
 
-const COAST_OPS: readonly (readonly [CoastlineOperation, string])[] = [
-  ["grow", "Grow land"],
-  ["cut", "Cut land"],
-  ["add-island", "Add island"],
-  ["remove-island", "Remove island"],
-];
+const COAST_OPS = Object.entries(COASTLINE_LABELS) as [CoastlineOperation, string][];
+/** These take land away, and with it what stands on it. */
+const CLIPPING_OPS: ReadonlySet<CoastlineOperation> = new Set(["cut", "remove-island"]);
 
-function SketchTriggerRow({
-  hasPoly,
-  pointCount,
-  idleLabel,
-  redrawLabel,
-  badgeText,
+function SketchButton({
+  drawn,
   disabled,
   onClick,
 }: {
-  hasPoly: boolean;
-  pointCount: number;
-  idleLabel: string;
-  redrawLabel: string;
-  badgeText: string;
+  drawn: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <Button variant="secondary" disabled={disabled} onClick={onClick}>
-        <EditPencil className="size-4" aria-hidden />
-        {hasPoly ? `${redrawLabel} (${pointCount} points)` : idleLabel}
-      </Button>
-      {hasPoly && <Badge variant="secondary">{badgeText}</Badge>}
-    </div>
+    <Button variant="secondary" disabled={disabled} onClick={onClick}>
+      <EditPencil className="size-4" aria-hidden />
+      {drawn ? "Redraw" : "Draw"}
+    </Button>
   );
 }
 
@@ -99,19 +86,19 @@ export function DrawNationTab({
       invalidateMapViews(utils, { list: true });
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
-      notify.success(`Created nation shape “${res.displayName ?? form.name}”`);
+      notify.success(`Created “${res.displayName ?? form.name}”`);
       setForm(() => INITIAL_BUILDING_DRAFTS.nation);
       onClearSketch();
       onDone();
     },
-    onError: (err) => notify.error("Could not create nation shape", err.message),
+    onError: (err) => notify.error("Could not create the nation", err.message),
   });
 
   const poly = sketchArea(sketchPoints);
   const submit = () => {
     if (!poly) return;
     if (!form.name.trim()) {
-      notify.warning("Enter a nation name", "Give the new nation a name in the inspector before creating it.");
+      notify.warning("Enter a nation name");
       nameInputRef.current?.focus();
       return;
     }
@@ -126,20 +113,16 @@ export function DrawNationTab({
   };
   useAutoApply(autoApply, submit);
   const countryOptions: readonly (readonly [string, string])[] = [
-    ["", "Unclaimed shape (link later)"],
+    ["", "Unclaimed"],
     ...countries.map((c) => [c.id, c.name] as const),
   ];
 
   return (
     <div className="space-y-4">
-      <SketchTriggerRow
-        hasPoly={!!poly}
-        pointCount={sketchPoints.length}
-        idleLabel="Draw border on map"
-        redrawLabel="Redraw"
-        badgeText={`${sketchPoints.length} vertices ready`}
+      <SketchButton
+        drawn={!!poly}
         onClick={() =>
-          onStartSketch({ tab: "nation", kind: "polygon", label: "New nation border" })
+          onStartSketch({ tab: "nation", kind: "polygon", label: "New nation" })
         }
       />
 
@@ -176,7 +159,7 @@ export function DrawNationTab({
           checked={form.snap}
           onCheckedChange={(checked) => setForm((prev) => ({ ...prev, snap: checked === true }))}
         />
-        Snap vertices to neighbour borders and coastline
+        Snap to borders and coast
       </label>
 
       <Button
@@ -184,7 +167,7 @@ export function DrawNationTab({
         disabled={!poly || !form.name.trim() || create.isPending}
         onClick={submit}
       >
-        {create.isPending ? "Creating…" : "Create nation shape"}
+        {create.isPending ? "Creating…" : "Create nation"}
       </Button>
     </div>
   );
@@ -220,15 +203,14 @@ export function CoastlineTab({
       void utils.geoEditor.mapUndoState.invalidate();
       void utils.geoEditor.terrainUpdateStatus.invalidate();
       notify.success(
-        "Coastline updated",
         res.clippedNations > 0
-          ? `Clipped ${res.clippedNations} nations and ${res.clippedRegions} regions. Terrain rebuild queued.`
-          : "Terrain rebuild queued in the background."
+          ? `Coastline updated. Clipped ${res.clippedNations} nations and ${res.clippedRegions} regions.`
+          : "Coastline updated"
       );
       onClearSketch();
       onDone();
     },
-    onError: (err) => notify.error("Could not edit coastline", err.message),
+    onError: (err) => notify.error("Could not edit the coastline", err.message),
   });
 
   const poly = sketchArea(sketchPoints);
@@ -246,36 +228,32 @@ export function CoastlineTab({
         options={COAST_OPS}
       />
 
-      <SketchTriggerRow
-        hasPoly={!!poly}
-        pointCount={sketchPoints.length}
-        idleLabel="Draw coastline area on map"
-        redrawLabel="Redraw"
-        badgeText={`${sketchPoints.length} vertices`}
+      <SketchButton
+        drawn={!!poly}
         disabled={!canEditCoastline}
         onClick={() =>
           onStartSketch({
             tab: "coastline",
             kind: "polygon",
-            label: `Coastline (${operation})`,
+            label: COASTLINE_LABELS[operation],
             operation,
           })
         }
       />
 
-      <p className="text-caption-1 text-label-secondary">
-        {canEditCoastline
-          ? "Cutting land or removing islands clips overlapping nations and regions automatically and queues a background terrain rebuild."
-          : "Coastline and island edits require the Edit coastlines & islands permission from the realm founder."}
-      </p>
+      {CLIPPING_OPS.has(operation) && (
+        <p className="text-caption-1 text-label-secondary">Clips the nations and regions inside.</p>
+      )}
 
-      <Button
-        className="w-full"
-        disabled={!poly || edit.isPending || !canEditCoastline}
-        onClick={submit}
-      >
-        {edit.isPending ? "Applying…" : "Apply coastline edit"}
-      </Button>
+      <PermissionTip reason={!canEditCoastline && NEEDS_COASTLINE}>
+        <Button
+          className="w-full"
+          disabled={!poly || edit.isPending || !canEditCoastline}
+          onClick={submit}
+        >
+          {edit.isPending ? "Applying…" : "Apply coastline"}
+        </Button>
+      </PermissionTip>
     </div>
   );
 }
@@ -286,7 +264,6 @@ export function TransformAreaTab({
   nations,
   draft,
   onDraftChange,
-  onStartTransform,
   onDone,
 }: {
   realm: string | undefined;
@@ -294,7 +271,6 @@ export function TransformAreaTab({
   nations: ReadonlyArray<{ featureId: string; displayName: string }>;
   draft?: TransformDraft;
   onDraftChange?: (next: TransformDraft) => void;
-  onStartTransform?: () => void;
   onDone: () => void;
 }) {
   const notify = useNotify();
@@ -319,7 +295,7 @@ export function TransformAreaTab({
       setForm(() => INITIAL_TRANSFORM_DRAFT);
       onDone();
     },
-    onError: (err) => notify.error("Could not transform area", err.message),
+    onError: (err) => notify.error("Could not transform the nations", err.message),
   });
 
   const toggle = (fid: string) =>
@@ -335,25 +311,6 @@ export function TransformAreaTab({
 
   return (
     <div className="space-y-4">
-      {onStartTransform && (
-        <div className="flex items-center justify-between gap-2">
-          <Button variant="secondary" onClick={onStartTransform}>
-            <CursorPointer className="size-4" aria-hidden />
-            {form.selected.length > 0
-              ? `Edit on map (${form.selected.length} selected)`
-              : "Select & drag on map"}
-          </Button>
-          {form.selected.length > 0 && (
-            <Badge variant="secondary">{form.selected.length} selected</Badge>
-          )}
-        </div>
-      )}
-
-      <p className="text-caption-1 text-label-secondary">
-        Select a group of nations (e.g. a continent) on the map or below. All selected borders and
-        regions transform around one shared pivot so shared borders stay watertight.
-      </p>
-
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <span className="text-caption-1 text-label-secondary">
@@ -365,7 +322,7 @@ export function TransformAreaTab({
               size="xs"
               onClick={() => setForm((prev) => ({ ...prev, selected: [] }))}
             >
-              Clear selection
+              Clear
             </Button>
           )}
         </div>
@@ -387,7 +344,7 @@ export function TransformAreaTab({
 
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
-          <span className="text-caption-1 text-label-secondary block">Move East/West (°)</span>
+          <span className="text-caption-1 text-label-secondary block">East/west (°)</span>
           <Input
             type="number"
             step="0.5"
@@ -396,7 +353,7 @@ export function TransformAreaTab({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-caption-1 text-label-secondary block">Move North/South (°)</span>
+          <span className="text-caption-1 text-label-secondary block">North/south (°)</span>
           <Input
             type="number"
             step="0.5"
@@ -427,24 +384,20 @@ export function TransformAreaTab({
       </div>
 
       <div className="space-y-2">
-        <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
-          <Checkbox
-            checked={canEditCoastline && form.includeLandAndTerrain}
-            disabled={!canEditCoastline}
-            onCheckedChange={(checked) =>
-              setForm((prev) => ({ ...prev, includeLandAndTerrain: checked === true }))
-            }
-          />
-          <span className={!canEditCoastline ? "text-label-secondary" : undefined}>
-            Move underlying land and terrain
-          </span>
-        </label>
-        {!canEditCoastline && (
-          <p className="text-caption-2 text-label-secondary">
-            Moving land and terrain requires the Edit coastlines &amp; islands permission from the
-            realm founder.
-          </p>
-        )}
+        <PermissionTip reason={!canEditCoastline && NEEDS_COASTLINE}>
+          <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
+            <Checkbox
+              checked={canEditCoastline && form.includeLandAndTerrain}
+              disabled={!canEditCoastline}
+              onCheckedChange={(checked) =>
+                setForm((prev) => ({ ...prev, includeLandAndTerrain: checked === true }))
+              }
+            />
+            <span className={!canEditCoastline ? "text-label-secondary" : undefined}>
+              Move land and terrain
+            </span>
+          </label>
+        </PermissionTip>
         <label className="text-footnote text-label flex cursor-pointer items-center gap-2">
           <Checkbox
             checked={form.allowOverlap}
@@ -452,7 +405,7 @@ export function TransformAreaTab({
               setForm((prev) => ({ ...prev, allowOverlap: checked === true }))
             }
           />
-          Allow overlapping neighbour nations
+          Allow overlaps
         </label>
       </div>
 
@@ -520,19 +473,16 @@ export function TerrainAreaTab({
   };
 
   const gen = api.geoEditor.generateTerrainArea.useMutation({
-    onSuccess: (res) => {
+    onSuccess: () => {
       invalidateMapViews(utils, { list: false });
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
       void utils.geoEditor.terrainUpdateStatus.invalidate();
-      notify.success(
-        `Generated ${res.bandCount} terrain bands`,
-        "Blended into surrounding relief; rebuild queued."
-      );
+      notify.success("Terrain generated");
       onClearSketch();
       onDone();
     },
-    onError: (err) => notify.error("Could not generate terrain", err.message),
+    onError: (err) => notify.error("Could not generate the terrain", err.message),
   });
 
   const poly = sketchArea(sketchPoints);
@@ -551,15 +501,11 @@ export function TerrainAreaTab({
 
   return (
     <div className="space-y-4">
-      <SketchTriggerRow
-        hasPoly={!!poly}
-        pointCount={sketchPoints.length}
-        idleLabel="Draw area on map"
-        redrawLabel="Redraw area"
-        badgeText={`${sketchPoints.length} vertices`}
+      <SketchButton
+        drawn={!!poly}
         disabled={!canEditCoastline}
         onClick={() =>
-          onStartSketch({ tab: "terrain", kind: "polygon", label: "Terrain generation area" })
+          onStartSketch({ tab: "terrain", kind: "polygon", label: "Terrain area" })
         }
       />
 
@@ -593,7 +539,7 @@ export function TerrainAreaTab({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-caption-1 text-label-secondary block">Edge blend (m)</span>
+          <span className="text-caption-1 text-label-secondary block">Edge height (m)</span>
           <Input
             type="number"
             min="0"
@@ -604,21 +550,15 @@ export function TerrainAreaTab({
         </label>
       </div>
 
-      {!canEditCoastline && (
-        <p className="text-caption-1 text-label-secondary">
-          Generating local terrain requires the Edit coastlines &amp; islands permission from the
-          realm founder.
-        </p>
-      )}
-
-      <Button
-        className="w-full"
-        disabled={!poly || gen.isPending || !canEditCoastline}
-        title={!canEditCoastline ? 'Requires "Edit coastlines & islands" permission' : undefined}
-        onClick={submit}
-      >
-        {gen.isPending ? "Generating…" : "Generate terrain in area"}
-      </Button>
+      <PermissionTip reason={!canEditCoastline && NEEDS_COASTLINE}>
+        <Button
+          className="w-full"
+          disabled={!poly || gen.isPending || !canEditCoastline}
+          onClick={submit}
+        >
+          {gen.isPending ? "Generating…" : "Generate terrain"}
+        </Button>
+      </PermissionTip>
     </div>
   );
 }

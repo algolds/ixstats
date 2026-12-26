@@ -162,7 +162,7 @@ describe("Plan 473 unified World Mode interior canvas & LayersSection sync", () 
     expect(result.current.enabled("measure")).toBe(true);
     expect(result.current.enabled("region")).toBe(false);
     expect(result.current.enabled("water")).toBe(false);
-    expect(result.current.disabledHint("region")).toMatch(/Claim or link/i);
+    expect(result.current.disabledHint("region")).toMatch(/Link a nation first/);
   });
 
   it("syncs LayersSection visibility and opacity onto sharedWorldMap and restores defaults on unmount", () => {

@@ -11,6 +11,21 @@ export { INITIAL_TRANSFORM_DRAFT, type TransformDraft };
 export type BuildingTab =
   "nation" | "continent" | "coastline" | "transform" | "terrain" | "water" | "trace";
 
+/** What each coastline operation is called, in the panel and in the drawing bar. */
+export const COASTLINE_LABELS: Record<CoastlineOperation, string> = {
+  grow: "Grow land",
+  cut: "Cut land",
+  "add-island": "Add island",
+  "remove-island": "Remove island",
+};
+
+/** What the realm's water and routes are called, in the panel and in the drawing bar. */
+export const WATER_LABELS: Record<WaterRouteDraft["kind"], string> = {
+  river: "River",
+  lake: "Lake",
+  route: "Route",
+};
+
 export interface NationShapeDraft {
   name: string;
   fillColor: string;
@@ -87,9 +102,9 @@ export interface SketchRequest {
   label: string;
   operation?: CoastlineOperation;
   waterKind?: "river" | "lake" | "route";
-  /** The Continent creator's mode for this area */
+  /** The New continent tool's mode for this area */
   mode?: ContinentPatchMode;
-  /** A ready-made area around a right-click, resizable in the Continent creator */
+  /** A ready-made area around a right-click, resizable in the New continent tool */
   quick?: {
     radiusKm: number;
     /** Its starting radius, for the slider's range */

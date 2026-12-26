@@ -9,7 +9,6 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Input } from "~/components/ui/input";
 import { SegmentedControl } from "~/components/ui/segmented-control";
 import { Slider } from "~/components/ui/slider";
-import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { useNotify } from "~/hooks/useNotify";
 import { useWorldGenerator } from "~/hooks/useWorldGenerator";
 import type { ContinentPatchResult } from "~/lib/worldgen/continent-patch";
@@ -18,6 +17,7 @@ import { api } from "~/trpc/react";
 import { invalidateMapViews } from "../hooks/state/geo-invalidation";
 import { EMPTY_FC, upsertGeoJSONLayers, type SourcelessLayer } from "../utils/map-helpers";
 import { sketchArea } from "~/lib/maps/editor/drawing/sketch";
+import { NEEDS_COASTLINE, PermissionTip } from "../inspector/PermissionTip";
 import { useAutoApply } from "./useAutoApply";
 import {
   INITIAL_CONTINENT_DRAFT,
@@ -220,14 +220,17 @@ export function ContinentCreatorTab({
       void utils.geoEditor.terrainUpdateStatus.invalidate();
       setPreview(null);
       clearContinentPreview(map);
-      notify.success(
-        res.mode === "new-continent" ? "Continent created" : "Terrain regenerated",
-        `${res.stats.altitudeBands} canonical elevation bands, ${res.stats.rivers} rivers, ${res.stats.nations} unclaimed nations.`
-      );
+      notify.success(res.mode === "new-continent" ? "Continent created" : "Terrain regenerated");
       onClearSketch();
       onDone();
     },
-    onError: (err) => notify.error("Could not apply continent patch", err.message),
+    onError: (err) =>
+      notify.error(
+        form.mode === "new-continent"
+          ? "Could not create the continent"
+          : "Could not regenerate the terrain",
+        err.message
+      ),
   });
 
   /** Generates the preview in the worker and draws it; ignores stale/unmounted settlements */
@@ -250,7 +253,7 @@ export function ContinentCreatorTab({
         },
       }),
       PREVIEW_TIMEOUT_MS,
-      "Continent preview timed out. Try a smaller area or retry."
+      "It took too long. Try a smaller area."
     ).then(
       (result) => {
         if (!mountedRef.current || previewSeqRef.current !== seq) return;
@@ -258,10 +261,7 @@ export function ContinentCreatorTab({
       },
       (err) => {
         if (!mountedRef.current || previewSeqRef.current !== seq) return;
-        notify.error(
-          "Preview failed",
-          err instanceof Error ? err.message : "Could not generate preview"
-        );
+        notify.error("Could not make the preview", err instanceof Error ? err.message : undefined);
       }
     );
   };
@@ -316,7 +316,7 @@ export function ContinentCreatorTab({
   return (
     <div className="space-y-4">
       <SegmentedControl
-        aria-label="Continent creator mode"
+        aria-label="What to generate"
         size="sm"
         fullWidth
         value={form.mode}
@@ -332,29 +332,20 @@ export function ContinentCreatorTab({
         ]}
       />
 
-      <p className="text-footnote text-label-secondary">
-        {form.mode === "new-continent"
-          ? "Draw an ocean or unclaimed area to sculpt a new UPG v2 continent with canonical elevation, climate, rivers, and optional unclaimed nations. Claimed nations are never touched."
-          : "Draw an area over existing landmass to regenerate canonical 9-zone elevation and hydrology inside that region."}
-      </p>
-
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          variant="secondary"
-          disabled={!canEditCoastline}
-          onClick={() =>
-            onStartSketch({
-              tab: "continent",
-              kind: "polygon",
-              label: form.mode === "new-continent" ? "New continent area" : "Terrain area",
-            })
-          }
-        >
-          <EditPencil className="size-4" aria-hidden />
-          {area ? `Redraw area (${sketchPoints.length} pts)` : "Draw area on map"}
-        </Button>
-        {area && !quick && <Badge variant="secondary">{sketchPoints.length} pts</Badge>}
-      </div>
+      <Button
+        variant="secondary"
+        disabled={!canEditCoastline}
+        onClick={() =>
+          onStartSketch({
+            tab: "continent",
+            kind: "polygon",
+            label: form.mode === "new-continent" ? "New continent" : "Terrain area",
+          })
+        }
+      >
+        <EditPencil className="size-4" aria-hidden />
+        {area ? "Redraw" : "Draw"}
+      </Button>
 
       {quick && onResizeQuick && (
         <div>
@@ -490,7 +481,7 @@ export function ContinentCreatorTab({
               checked={form.includeNations}
               onCheckedChange={(c) => setForm((p) => ({ ...p, includeNations: c === true }))}
             />
-            Nation slots ({form.nationCount})
+            Unclaimed nations
           </label>
         )}
       </div>
@@ -498,10 +489,10 @@ export function ContinentCreatorTab({
       {form.mode === "new-continent" && form.includeNations && (
         <div>
           <span className="text-caption text-label-secondary block tabular-nums">
-            Unclaimed nation slots ({form.nationCount})
+            Nations ({form.nationCount})
           </span>
           <Slider
-            aria-label="Unclaimed nation slots"
+            aria-label="Unclaimed nations"
             min={1}
             max={20}
             step={1}
@@ -514,9 +505,7 @@ export function ContinentCreatorTab({
 
       {preview && (
         <div className="bg-fill-3/40 border-separator text-caption text-label-secondary rounded-control flex flex-wrap gap-2 border p-2 tabular-nums">
-          <span>{preview.stats.altitudeBands} elevation bands</span>
-          <span>·</span>
-          <span>{preview.stats.climateZones} climates</span>
+          <span>{preview.stats.climateZones} climate zones</span>
           <span>·</span>
           <span>{preview.stats.rivers} rivers</span>
           {preview.stats.nations > 0 && (
@@ -525,7 +514,6 @@ export function ContinentCreatorTab({
               <span>{preview.stats.nations} nations</span>
             </>
           )}
-          <span className="ml-auto">{preview.generationMs} ms</span>
         </div>
       )}
 
@@ -539,16 +527,9 @@ export function ContinentCreatorTab({
           <Eye className="size-4" aria-hidden />
           {previewing ? "Previewing…" : "Preview"}
         </Button>
-        {canEditCoastline ? (
-          applyButton
-        ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="flex flex-1">{applyButton}</span>
-            </TooltipTrigger>
-            <TooltipContent>Requires the Coastline &amp; Terrain power</TooltipContent>
-          </Tooltip>
-        )}
+        <PermissionTip reason={!canEditCoastline && NEEDS_COASTLINE} className="flex-1">
+          {applyButton}
+        </PermissionTip>
       </div>
     </div>
   );

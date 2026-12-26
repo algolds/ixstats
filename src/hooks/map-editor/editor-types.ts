@@ -189,7 +189,7 @@ export interface NamedRiverFormData {
 export interface NamedLakeFormData {
   name: string;
   waterType?: string;
-  maxDepthM?: number;
+  maxDepthM?: number | null;
   wikiPageTitle?: string;
   wikiSource?: string;
   geometry?: object;

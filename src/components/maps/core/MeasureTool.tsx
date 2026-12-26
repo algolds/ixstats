@@ -45,7 +45,7 @@ function MeasureReadout({
         {mode === "area" ? formatArea(areaSqKm) : formatDistance(totalDistance)}
       </span>
       <span className="text-label-secondary tabular-nums">
-        {mode === "area" ? `Perimeter ${formatDistance(perimeterKm)}` : `(${pointCount} pts)`}
+        {mode === "area" ? `Perimeter ${formatDistance(perimeterKm)}` : `${pointCount} points`}
       </span>
     </span>
   );
@@ -99,7 +99,7 @@ export const MeasureTool = forwardRef<MeasureToolRef, MeasureToolProps>(function
           onClick={handleToggle}
           aria-pressed={active}
           className={`min-h-11 sm:min-h-0 ${active ? "bg-tint text-on-tint hover:bg-tint-hover" : ""}`}
-          title="Measure distance or area (M)"
+          title="Measure (M)"
         >
           <Ruler aria-hidden />
           Measure

@@ -71,7 +71,7 @@ function ColumnHead({
       )}
       {column.state === "loading" && (
         <span role="status" className="text-label-secondary text-caption block font-normal">
-          Measuring
+          Measuring…
         </span>
       )}
       {(column.state === "unmeasurable" || column.state === "failed") && (

@@ -116,11 +116,12 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
       void utils.geoEditor.mapHistory.invalidate();
       void utils.geoEditor.mapUndoState.invalidate();
       notify.success(
-        `Created ${data.created} subdivisions (${data.skipped} skipped, ${data.totalCells} total cells).`
+        `Added ${data.created} regions`,
+        data.skipped > 0 ? `${data.skipped} left out` : undefined
       );
     },
     onError: (err) => {
-      setError(err.message || "Commit failed");
+      setError(err.message || "Could not add the regions");
     },
   });
 
@@ -130,13 +131,13 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
     try {
       const result = generateProvinces(countryGeometry, count, { seed });
       if (result.length === 0) {
-        setError("Generation produced no cells. Try a different seed or count.");
+        setError("Could not generate regions. Try another seed.");
         setCells(null);
       } else {
         setCells(result);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Generation failed");
+      setError(e instanceof Error ? e.message : "Could not generate regions");
     }
   }, [countryGeometry, count, seed]);
 
@@ -162,7 +163,7 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
   if (!countryGeometry) {
     return (
       <div className="space-y-3 p-3">
-        <p className="text-label-secondary text-footnote">No country geometry loaded.</p>
+        <p className="text-label-secondary text-footnote">This nation has no shape</p>
         <Button variant="ghost" size="sm" className="text-label-secondary" onClick={onClose}>
           Close
         </Button>
@@ -173,7 +174,7 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
   return (
     <div className="space-y-3 p-3">
       <div className="flex items-center justify-between">
-        <span className="text-label text-caption font-semibold">Generate subdivisions</span>
+        <span className="text-label text-caption font-semibold">Generate regions</span>
         <Button
           variant="ghost"
           size="icon"
@@ -190,7 +191,7 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
             Count ({count})
           </span>
           <Slider
-            aria-label="Generate subdivisions"
+            aria-label="Count"
             min={2}
             max={50}
             value={[count]}
@@ -217,7 +218,7 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
             value={names}
             onChange={(e) => setNames(e.target.value)}
             rows={3}
-            placeholder="Province A&#10;Province B&#10;..."
+            aria-label="Names"
             className="text-footnote rounded-control-sm min-h-16 px-2 py-1.5"
           />
         </div>
@@ -241,23 +242,16 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
             <div className="flex items-center justify-between">
               <span className="text-caption text-label-secondary flex items-center gap-1 font-medium tabular-nums">
                 <Grid3X3 className="h-3 w-3" />
-                Preview ({cells.length} cells)
+                Preview ({cells.length})
               </span>
             </div>
             <div className="max-h-40 space-y-0.5 overflow-y-auto">
-              {cells.map((cell, i) => (
-                <div key={i} className="text-label-secondary text-footnote flex justify-between">
-                  <span>
-                    {names
-                      .split("\n")
-                      .map((n) => n.trim())
-                      .filter(Boolean)[i] || `Province ${i + 1}`}
-                  </span>
-                  <span className="text-footnote tabular-nums">
-                    {cell.type === "Polygon"
-                      ? `${cell.coordinates[0].length} pts`
-                      : `${cell.coordinates.length} polys`}
-                  </span>
+              {cells.map((_, i) => (
+                <div key={i} className="text-label-secondary text-footnote">
+                  {names
+                    .split("\n")
+                    .map((n) => n.trim())
+                    .filter(Boolean)[i] || `Province ${i + 1}`}
                 </div>
               ))}
             </div>
@@ -276,7 +270,7 @@ export const ProvinceGeneratorPanel = React.memo(function ProvinceGeneratorPanel
               ) : (
                 <Check className="h-3.5 w-3.5" />
               )}
-              {commitMutation.isPending ? "Committing…" : "Commit"}
+              {commitMutation.isPending ? "Adding…" : "Add regions"}
             </Button>
             <Button
               variant="outline"

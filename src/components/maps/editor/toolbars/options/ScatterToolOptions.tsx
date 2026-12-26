@@ -12,7 +12,6 @@ import { CITY_TYPE_OPTIONS } from "~/lib/maps/editor/option-lists";
 
 interface SliderRowProps {
   label: string;
-  ariaLabel?: string;
   min: number;
   max: number;
   step?: number;
@@ -22,13 +21,10 @@ interface SliderRowProps {
   valueText?: string;
   onApply?: () => void;
   applyVariant?: "secondary";
-  /** Readout under the slider. */
-  note?: string;
 }
 
 function SliderRow({
   label,
-  ariaLabel = label,
   min,
   max,
   step,
@@ -37,14 +33,13 @@ function SliderRow({
   valueText,
   onApply,
   applyVariant,
-  note,
 }: SliderRowProps) {
   return (
     <div className="space-y-1">
       <span className="text-caption text-label-secondary block font-medium">{label}</span>
       <div className="flex items-center gap-2">
         <Slider
-          aria-label={ariaLabel}
+          aria-label={label}
           min={min}
           max={max}
           step={step}
@@ -63,7 +58,6 @@ function SliderRow({
           </Button>
         )}
       </div>
-      {note && <div className="text-label-secondary text-footnote">{note}</div>}
     </div>
   );
 }
@@ -82,7 +76,7 @@ export function CityScatterPopover({
   return (
     <PopoverContent className="w-64 space-y-3 p-3">
       <SliderRow
-        label="Scatter count"
+        label="Count"
         min={1}
         max={50}
         value={count}
@@ -142,7 +136,7 @@ export function TransformGeometryPopover({
         applyVariant="secondary"
       />
       <SliderRow
-        label="Scale factor"
+        label="Scale"
         min={0.1}
         max={3.0}
         step={0.1}
@@ -178,19 +172,18 @@ export function CityTransformationsPopover({
         value={scaleVal}
         onChange={setScaleVal}
         onApply={() => onScalePopulation(scaleVal)}
-        note={`Factor: ${scaleVal.toFixed(1)}x`}
+        valueText={`${scaleVal.toFixed(1)}x`}
       />
 
       {selectedCitiesCount > 1 && (
         <SliderRow
-          label="Rotate Group (Degrees)"
-          ariaLabel="Rotate group (degrees)"
+          label="Rotate (degrees)"
           min={-180}
           max={180}
           value={rotateVal}
           onChange={setRotateVal}
           onApply={() => onRotateCities(rotateVal)}
-          note={`Angle: ${rotateVal}°`}
+          valueText={`${rotateVal}°`}
         />
       )}
     </PopoverContent>

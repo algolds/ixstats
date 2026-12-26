@@ -21,44 +21,55 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "Tools",
     shortcuts: [
-      { keys: "V", description: "Select (click or lasso, picked in the dock)" },
-      { keys: "E", description: "Shape: reshape, split, merge, brush or trace a nation or region" },
-      { keys: "R", description: "Draw a region" },
-      { keys: "C", description: "Place a city, place, peak or label" },
-      { keys: "W", description: "Draw a river, lake or route" },
-      { keys: "U", description: "Measure distance and elevation" },
+      { keys: "V", description: "Select" },
+      { keys: "L", description: "Lasso" },
+      { keys: "Q", description: "Build" },
+      { keys: "S", description: "Coastline" },
+      { keys: "E", description: "Shape" },
+      { keys: "X", description: "Split" },
+      { keys: "M", description: "Merge" },
+      { keys: "B", description: "Brush" },
+      { keys: "T", description: "Trace" },
+      { keys: "R", description: "Draw region" },
+      { keys: "C", description: "Place" },
+      { keys: "P", description: "Add place" },
+      { keys: "K", description: "Add peak" },
+      { keys: "N", description: "Add label" },
+      { keys: "W", description: "Water and routes" },
+      { keys: "I", description: "Draw lake" },
+      { keys: "O", description: "Draw route" },
+      { keys: "U", description: "Measure" },
     ],
   },
   {
     title: "Selection",
     shortcuts: [
-      { keys: "Shift + Click", description: "Add a feature to the selection or take it out" },
-      { keys: "Shift + Drag", description: "Box-select features" },
-      { keys: "Ctrl + A", description: "Select all features" },
-      { keys: "Ctrl + D", description: "Deselect all" },
-      { keys: "Delete / Backspace", description: "Delete selection (asks first)" },
-      { keys: "Ctrl + J", description: "Duplicate selected feature" },
-      { keys: "Arrow keys", description: "Nudge selected point (Shift = 10×)" },
+      { keys: "Shift + Click", description: "Add or remove" },
+      { keys: "Shift + Drag", description: "Select an area" },
+      { keys: "Ctrl + A", description: "Select all" },
+      { keys: "Ctrl + D", description: "Clear the selection" },
+      { keys: "Ctrl + J", description: "Duplicate" },
+      { keys: "Delete / Backspace", description: "Delete" },
+      { keys: "Arrow keys", description: "Move the selected point" },
+      { keys: "Shift + Arrow keys", description: "Move it 10 times further" },
     ],
   },
   {
     title: "Drawing",
     shortcuts: [
-      { keys: "Enter", description: "Finish a route or split a region" },
-      { keys: "Backspace", description: "Remove last vertex while drawing a region or lake" },
-      {
-        keys: "Ctrl + Z",
-        description: "Remove last point while drawing a route, river or split line",
-      },
-      { keys: "Shift + Drag", description: "Lock vertex drag to an axis" },
-      { keys: "Space + Drag", description: "Pan the map in any tool" },
-      { keys: "Escape", description: "Cancel drawing, leave the tool, then ask to leave shape editing" },
+      { keys: "Enter", description: "Finish" },
+      { keys: "Backspace / Ctrl + Z", description: "Remove the last point" },
+      { keys: "Alt + Click", description: "Remove a point" },
+      { keys: "Alt + Drag", description: "Move without snapping" },
+      { keys: "Shift + Drag", description: "Move in a straight line" },
+      { keys: "Space + Drag", description: "Move the map" },
+      { keys: "Escape", description: "Cancel" },
     ],
   },
   {
     title: "Edit",
     shortcuts: [
-      { keys: "Ctrl + Z", description: "Undo your edits from this session, including the latest border save" },
+      { keys: "Ctrl + Z", description: "Undo" },
       { keys: "Ctrl + Shift + Z / Ctrl + Y", description: "Redo" },
       { keys: "Ctrl + S", description: "Save the open form" },
     ],
@@ -66,22 +77,9 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "View",
     shortcuts: [
-      { keys: "G", description: "Show or hide the grid" },
-      { keys: "H", description: "Show gaps and regions without cities" },
-      { keys: "?", description: "Show this sheet" },
-    ],
-  },
-  {
-    title: "Border editor (world editor)",
-    shortcuts: [
-      { keys: "V", description: "Select" },
-      { keys: "P", description: "Edit vertices" },
-      { keys: "X", description: "Split borders" },
-      { keys: "M", description: "Merge borders" },
-      { keys: "T", description: "Trace rivers / coast" },
-      { keys: "B", description: "Territory brush" },
-      { keys: "Ctrl + Z / Ctrl + Shift + Z", description: "Undo / redo border edits" },
-      { keys: "Escape", description: "Leave border editing" },
+      { keys: "G", description: "Grid" },
+      { keys: "H", description: "Gaps and regions without cities" },
+      { keys: "?", description: "This sheet" },
     ],
   },
 ];
@@ -135,14 +133,6 @@ export function KeyboardShortcutSheet({ onClose }: KeyboardShortcutSheetProps) {
               </div>
             </div>
           ))}
-        </div>
-
-        <div className="border-separator text-label-secondary text-footnote border-t px-5 py-3 text-center">
-          Press{" "}
-          <kbd className="border-separator bg-fill-3 text-footnote rounded-control-sm border px-1">
-            Esc
-          </kbd>{" "}
-          to close
         </div>
       </DialogContent>
     </Dialog>

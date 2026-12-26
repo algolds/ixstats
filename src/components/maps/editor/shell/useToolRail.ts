@@ -22,6 +22,7 @@ import { api } from "~/trpc/react";
 import { useMapRealm } from "~/components/maps/core/MapRealmContext";
 import { confirmEditorAction } from "../components/EditorConfirmDialog";
 import { hasUnsavedShapeWork } from "~/lib/maps/editor/draft-guard";
+import { DISCARD_SHAPE } from "../map-editor-overlay-model";
 
 const FIRST_VARIANTS = Object.fromEntries(
   TOOL_SLOTS.map((slot) => [slot.id, slot.variants[0]!.id])
@@ -48,12 +49,7 @@ async function confirmDropDraft(state: MapEditorOverlayReturnState): Promise<boo
     reshapeDirty: state.vertexEditDirty,
   };
   if (!hasUnsavedShapeWork(work)) return true;
-  return confirmEditorAction({
-    title: "Discard the unsaved shape changes?",
-    description: "Save them first to keep them.",
-    confirmLabel: "Discard",
-    destructive: true,
-  });
+  return confirmEditorAction(DISCARD_SHAPE);
 }
 
 /** The rail's active slot and variant, derived from the editor's modes, and what picking a slot or variant does. */
@@ -228,15 +224,15 @@ export function useToolRail(
     enabled: (slot: ToolSlotId) => slotEnabled(slot, ctx),
     variantDisabled: (v: ToolVariant) => variantDisabledReason(v, ctx),
     disabledHint: (slot: ToolSlotId) => {
-      if (isPhone && slot !== "select" && slot !== "place") return "Use a larger screen to edit shapes";
-      if (slot === "build") return "Requires map editor access";
+      if (isPhone && slot !== "select" && slot !== "place") return "Needs a larger screen";
+      if (slot === "build") return "Needs map edit permission";
       if (inDraft && (slot === "region" || slot === "place")) {
-        return "Regions and places are edited on the live map, not in a draft";
+        return "Not available in drafts";
       }
       if (state.isWorldMode && state.isUnclaimed && (slot === "region" || slot === "place")) {
-        return "Claim or link this shape to a nation first";
+        return "Link a nation first";
       }
-      if (slot === "shape") return "Select a nation or region first";
+      if (slot === "shape") return "Select a shape first";
       return slot === "region" || slot === "place" || slot === "water" ? "Select a nation first" : undefined;
     },
     selectSlot: (slot: ToolSlotId) => void pick(slot),

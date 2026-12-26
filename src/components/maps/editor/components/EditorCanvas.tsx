@@ -34,7 +34,7 @@ const MapContainer = dynamic(
     ssr: false,
     loading: () => (
       <div className="bg-fill-3 flex h-full items-center justify-center" role="status">
-        <p className="text-label-secondary text-footnote">Loading map canvas…</p>
+        <p className="text-label-secondary text-footnote">Loading…</p>
       </div>
     ),
   }
@@ -44,7 +44,7 @@ const EditorMap = dynamic(() => import("~/components/maps/editor/EditorMap"), {
   ssr: false,
   loading: () => (
     <div className="bg-fill-3 flex h-full items-center justify-center" role="status">
-      <p className="text-label-secondary text-body">Loading map editor…</p>
+      <p className="text-label-secondary text-body">Loading…</p>
     </div>
   ),
 });
@@ -94,7 +94,7 @@ function BorderEditorLoading({ countryName }: { countryName?: string | null }) {
       >
         <Loader aria-hidden className="text-label-secondary h-5 w-5 animate-spin" />
         <div>
-          <h2 className="text-label text-headline">Loading border editor…</h2>
+          <h2 className="text-label text-headline">Loading…</h2>
           {countryName && (
             <p className="text-label-secondary text-footnote mt-0.5">{countryName}</p>
           )}
@@ -303,7 +303,8 @@ function CanvasOverlays({
       {transportMap &&
         portalTarget &&
         createPortal(
-          <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden sm:block">
+          // Above the bottom bar while a tool fills it: with the shape tools it takes two rows
+          <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden group-has-[[data-editor-dock]:not(:empty)]/viewport:bottom-28 sm:block">
             <RealmMapScale map={transportMap} radiusKm={radiusKm} />
           </div>,
           portalTarget

@@ -93,7 +93,7 @@ export function LayersSection({ state }: { state: MapEditorOverlayReturnState })
       {editor.guides.length > 0 && (
         <div className="px-4 pb-3">
           <Button variant="outline" size="sm" onClick={() => editor.setGuides([])}>
-            Clear {editor.guides.length} ruler guides
+            Clear ruler guides ({editor.guides.length})
           </Button>
         </div>
       )}

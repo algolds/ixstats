@@ -92,15 +92,12 @@ export const formKindForMode = (mode: EditorMode): FormKind | null => PLACEMENT_
 
 const POINT_KINDS: ReadonlySet<FormKind> = new Set(["city", "poi", "peak"]);
 
-/** What still stops Add, in words; null when the placement can be added. */
-export function placementBlocker(
+/** Whether a placement has its point or shape, and a name, so Add can save it. */
+export function canAddPlacement(
   kind: FormKind,
   form: { name?: string },
   pending: { coordinates: readonly number[] | null; geometry: object | null }
-): string | null {
-  const isPoint = POINT_KINDS.has(kind);
-  if (isPoint ? !pending.coordinates : !pending.geometry) {
-    return isPoint ? "Click the map to place it" : "Draw it on the map";
-  }
-  return form.name?.trim() ? null : "Give it a name";
+): boolean {
+  const placed = POINT_KINDS.has(kind) ? pending.coordinates : pending.geometry;
+  return !!placed && !!form.name?.trim();
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "~/trpc/react";
 import ShieldRenderer from "../renderer/ShieldRenderer";
 import RevisionHistory from "../RevisionHistory";
+import { subjectTypeLabel } from "../subject-types";
 import type { HeraldryComposition } from "~/lib/heraldry";
 import { Card } from "~/components/ui/card";
 
@@ -48,7 +49,7 @@ export default function AchievementDetail({ achievementId }: AchievementDetailPr
     return (
       <div className="text-footnote text-tint flex h-96 items-center justify-center gap-3">
         <div className="border-tint h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
-        <span>Consulting the Heraldic rolls...</span>
+        <span>Loading…</span>
       </div>
     );
   }
@@ -56,7 +57,7 @@ export default function AchievementDetail({ achievementId }: AchievementDetailPr
   if (error || !achievement) {
     return (
       <div className="border-destructive/30 text-destructive rounded-row text-footnote border p-12 text-center">
-        Failed to load the coat of arms: {error?.message || "Achievement not found."}
+        Could not load the coat of arms
       </div>
     );
   }
@@ -92,9 +93,7 @@ export default function AchievementDetail({ achievementId }: AchievementDetailPr
 
         <Card className="space-y-3 p-6">
           <div className="flex items-center justify-between">
-            <span className="text-caption text-label-secondary block">
-              Official blazon (heraldic description)
-            </span>
+            <span className="text-caption text-label-secondary block">Blazon</span>
             <Button variant="outline" size="xs" onClick={handleCopyBlazon}>
               {copied ? "Copied" : "Copy"}
             </Button>
@@ -108,27 +107,21 @@ export default function AchievementDetail({ achievementId }: AchievementDetailPr
       <div className="space-y-6">
         <Card className="flex flex-col gap-4 p-5">
           <div className="border-separator border-b pb-3">
-            <span className="text-caption text-label-secondary mb-0.5 block">Title</span>
             <h2 className="text-label text-title-3">{achievement.title}</h2>
           </div>
 
           <div>
-            <span className="text-caption text-label-secondary mb-0.5 block">Registered owner</span>
-            <span className="text-label">{achievement.ownerId}</span>
-          </div>
-
-          <div>
-            <span className="text-caption text-label-secondary mb-0.5 block">Subject binding</span>
-            <span className="text-label text-subhead mb-1 block">{achievement.subjectType}</span>
+            <span className="text-caption text-label-secondary mb-0.5 block">Bearer</span>
+            <span className="text-label text-subhead mb-1 block">
+              {subjectTypeLabel(achievement.subjectType)}
+            </span>
             {achievement.subjectType === "COUNTRY" && achievement.subjectId && (
               <CountryNameResolver countryId={achievement.subjectId} />
             )}
           </div>
 
           <div>
-            <span className="text-caption text-label-secondary mb-0.5 block">
-              Registration date
-            </span>
+            <span className="text-caption text-label-secondary mb-0.5 block">Created</span>
             <span className="text-label-secondary">
               {new Date(achievement.createdAt).toLocaleString()}
             </span>

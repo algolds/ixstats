@@ -60,7 +60,8 @@ export function StorylinesPanel({ countryId, features, onFocusFeature }: Storyli
       utils.geoCore.getCountryFeatures.invalidate({ countryId }),
     ]);
   };
-  const onError = (e: { message?: string }) => notify.error("Storyline not saved", e?.message);
+  const onError = (e: { message?: string }) =>
+    notify.error("Could not save the storyline", e?.message);
   const create = api.geoFeatures.createStoryline.useMutation({
     onSuccess: async (res) => {
       setTitle("");
@@ -85,7 +86,7 @@ export function StorylinesPanel({ countryId, features, onFocusFeature }: Storyli
           <div className="flex items-center gap-2">
             <Input
               type="text"
-              placeholder="e.g. The Founding Wars"
+              placeholder="Title"
               value={title}
               maxLength={200}
               onChange={(e) => setTitle(e.target.value)}
@@ -111,12 +112,7 @@ export function StorylinesPanel({ countryId, features, onFocusFeature }: Storyli
           <Skeleton className="h-12 w-full" />
         </div>
       ) : storylines.length === 0 ? (
-        <EmptyState
-          compact
-          icon={<Bookmark />}
-          title="No storylines yet."
-          message="A storyline links story pins in order. The map shows its timeline when a pin in it is opened."
-        />
+        <EmptyState compact icon={<Bookmark />} title="No storylines yet" />
       ) : (
         <ul className="space-y-2">
           {storylines.map((s) => (
@@ -210,11 +206,6 @@ function StorylineCard({
               storylineColor={storyline.color}
               onNavigate={onFocusFeature}
             />
-          ) : null}
-          {count === 1 ? (
-            <p className="text-footnote text-label-secondary">
-              Add one more pin and the timeline appears on the map.
-            </p>
           ) : null}
 
           {count > 0 ? (
@@ -325,11 +316,7 @@ function NewEventForm({
   });
 
   if (places.length === 0) {
-    return (
-      <p className="text-footnote text-label-secondary">
-        Place a city or point of interest first: new events are pinned at one of your places.
-      </p>
-    );
+    return <p className="text-footnote text-label-secondary">No places yet</p>;
   }
   const place = places.find((p) => p.value === placeId);
   const parsedYear = year.trim() === "" ? undefined : Number.parseInt(year, 10);
@@ -366,7 +353,7 @@ function NewEventForm({
         <Field label="IxTime year">
           <Input
             type="number"
-            placeholder="e.g. 1420"
+            aria-label="IxTime year"
             value={year}
             onChange={(e) => setYear(e.target.value)}
             className="text-footnote h-8 px-2.5 tabular-nums"

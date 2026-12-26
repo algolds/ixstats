@@ -25,11 +25,8 @@ export function ImportHistory({ realmId, imports }: { realmId: string; imports: 
   const notify = useNotify();
   const utils = api.useUtils();
   const rollback = api.geoEditor.mapImport.rollback.useMutation({
-    onSuccess: (result) => {
-      notify.success(
-        "Import rolled back",
-        `${result.restored} borders restored, ${result.deleted} removed`
-      );
+    onSuccess: () => {
+      notify.success("Import rolled back");
       void utils.geoEditor.mapImport.context.invalidate({ realmId });
       void utils.geoCore.invalidate();
     },
@@ -39,7 +36,7 @@ export function ImportHistory({ realmId, imports }: { realmId: string; imports: 
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="text-label text-body font-medium">Applied imports</h4>
+      <h4 className="text-label text-body font-medium">Past imports</h4>
       <ul className="divide-separator border-separator rounded-control divide-y border">
         {imports.map((row) => {
           const summary = (row.summary ?? {}) as {

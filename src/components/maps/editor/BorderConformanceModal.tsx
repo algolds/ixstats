@@ -8,7 +8,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from "~/components/ui/dialog";
 import { Card } from "~/components/ui/card";
@@ -30,41 +29,27 @@ export const BorderConformanceModal = memo(function BorderConformanceModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="rounded-card max-w-md">
+      <DialogContent aria-describedby={undefined} className="rounded-card max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="text-yellow h-5 w-5" aria-hidden />
-            Borders adjusted to country shape
-          </DialogTitle>
-          <DialogDescription>
             {clippedNames.length === 1
-              ? "1 subdivision extended beyond the country boundary and was automatically clipped."
-              : `${clippedNames.length} subdivisions extended beyond the country boundary and were automatically clipped.`}
-          </DialogDescription>
+              ? "1 region clipped to the border"
+              : `${clippedNames.length} regions clipped to the border`}
+          </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <p className="text-label-secondary text-footnote">
-            All borders must conform to the country shape. The following subdivisions were adjusted:
-          </p>
-
-          <Card variant="well" padding="none" className="max-h-[200px] overflow-y-auto">
-            {clippedNames.map((name) => (
-              <div
-                key={name}
-                className="border-separator flex items-center gap-2 border-b px-3 py-2 last:border-0"
-              >
-                <MapPin className="text-label-secondary h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="text-label text-body">{name}</span>
-              </div>
-            ))}
-          </Card>
-
-          <p className="text-label-secondary text-footnote">
-            These borders may need manual adjustment for accuracy. You can edit individual
-            subdivisions after import to refine their shapes.
-          </p>
-        </div>
+        <Card variant="well" padding="none" className="max-h-[200px] overflow-y-auto">
+          {clippedNames.map((name) => (
+            <div
+              key={name}
+              className="border-separator flex items-center gap-2 border-b px-3 py-2 last:border-0"
+            >
+              <MapPin className="text-label-secondary h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="text-label text-body">{name}</span>
+            </div>
+          ))}
+        </Card>
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" size="sm" onClick={onClose}>

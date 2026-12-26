@@ -10,12 +10,11 @@ export default function VexelRegistryPage() {
     <div className="px-4 py-4 sm:px-6 sm:py-6">
       <div className="mx-auto max-w-6xl">
         <PageHeader
-          title="Heraldic registry"
-          subtitle="Public coats of arms: sovereign, institutional and personal."
+          title="Vexel registry"
           actions={
             <>
               <Button asChild variant="outline" size="sm">
-                <Link href="/labs/vexel/generate">Generator gallery</Link>
+                <Link href="/labs/vexel/generate">Gallery</Link>
               </Button>
               <Button asChild size="sm">
                 <Link href="/labs/vexel">Open studio</Link>

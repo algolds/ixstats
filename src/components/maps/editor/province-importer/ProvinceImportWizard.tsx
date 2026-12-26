@@ -36,13 +36,13 @@ const STEP_CONFIG: { key: ImportStep; label: string; icon: typeof Upload }[] = [
   { key: "names", label: "Names", icon: Tag },
   { key: "align", label: "Align", icon: Move },
   { key: "snap", label: "Snap", icon: Magnet },
-  { key: "validate", label: "Validate", icon: CheckCircle },
-  { key: "commit", label: "Commit", icon: Save },
+  { key: "validate", label: "Check", icon: CheckCircle },
+  { key: "commit", label: "Import", icon: Save },
 ];
 
 const SCOPE_TITLES: Partial<Record<string, string>> = {
-  cities: "Import Cities",
-  provinces: "Import Provinces",
+  cities: "Import cities",
+  provinces: "Import regions",
 };
 
 type Importer = ProvinceImportWizardProps["importer"];
@@ -64,8 +64,8 @@ function WizardFooter({ importer, onCommit }: { importer: Importer; onCommit: ()
 
       <div className="text-label-secondary text-footnote">
         {isCities
-          ? `${importer.alignedCities.length} city/cities aligned`
-          : `${importer.includedCount} province${importer.includedCount !== 1 ? "s" : ""} selected`}
+          ? `${importer.alignedCities.length} ${importer.alignedCities.length === 1 ? "city" : "cities"}`
+          : `${importer.includedCount} region${importer.includedCount !== 1 ? "s" : ""} selected`}
       </div>
 
       {importer.step !== "commit" ? (
@@ -91,7 +91,7 @@ function WizardFooter({ importer, onCommit }: { importer: Importer; onCommit: ()
             (isCities ? importer.alignedCities.length === 0 : importer.includedCount === 0)
           }
         >
-          {importer.isProcessing ? "Importing..." : isCities ? "Import Cities" : "Import Provinces"}
+          {importer.isProcessing ? "Importing…" : "Import"}
           <Save className="h-3.5 w-3.5" />
         </Button>
       )}
@@ -118,13 +118,14 @@ export const ProvinceImportWizard = memo(function ProvinceImportWizard({
     <div className="flex h-full flex-col">
       <div className="border-separator flex items-center justify-between border-b px-4 py-3">
         <h2 className="text-label text-headline">
-          {SCOPE_TITLES[importer.importScope] ?? "Import Provinces & Cities"}
+          {SCOPE_TITLES[importer.importScope] ?? "Import regions and cities"}
         </h2>
         <Button
           variant="ghost"
           size="icon"
           className="text-label-secondary h-6 w-6"
           onClick={handleClose}
+          aria-label="Close"
         >
           <X className="h-4 w-4" />
         </Button>

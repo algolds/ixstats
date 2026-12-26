@@ -27,9 +27,30 @@ export type AttentionKind =
   | "place-in-ocean"
   | "missing-wiki";
 
+/** What is wrong with every item of a kind, said once above them; the other kinds say it in each label. */
+const ATTENTION_HEADERS: Partial<Record<AttentionKind, string>> = {
+  "shapeless-nation": "No shape on the map",
+  "region-outside": "Over the border",
+  "place-in-ocean": "Outside the land or border",
+  "city-outside-region": "Outside every region",
+  gap: "Ground in no region",
+  "missing-wiki": "No wiki article",
+};
+
+/** The items grouped under their headers, in the order first seen; items without a header share a group. */
+export function attentionGroups(items: readonly AttentionItem[]) {
+  const groups = new Map<string | undefined, AttentionItem[]>();
+  for (const item of items) {
+    const header = ATTENTION_HEADERS[item.kind];
+    groups.set(header, [...(groups.get(header) ?? []), item]);
+  }
+  return [...groups].map(([header, members]) => ({ header, items: members }));
+}
+
 export interface AttentionItem {
   id: string;
   kind: AttentionKind;
+  /** The subject's name, or a sentence for kinds without a header */
   label: string;
   featureId?: string;
   countryId?: string;
@@ -136,7 +157,7 @@ export function realmAttention(
       items.push({
         id: `shapeless:${issue.countryId}`,
         kind: "shapeless-nation",
-        label: `${issue.countryName} has no shape on the map`,
+        label: issue.countryName,
         countryId: issue.countryId,
       });
     } else if (issue.type === "stale_map_link" && issue.featureId) {
@@ -221,7 +242,7 @@ function outsideBorder(regions: readonly Region[], outline: Area): AttentionItem
     .map((r) => ({
       id: `outside:${r.feature.id}`,
       kind: "region-outside" as const,
-      label: `${r.feature.name} reaches over the border`,
+      label: r.feature.name,
       featureId: r.feature.id,
     }));
 }
@@ -237,7 +258,7 @@ function strayCities(
     .map((f) => ({
       id: `stray:${f.id}`,
       kind: "city-outside-region" as const,
-      label: `${f.name} is outside every region`,
+      label: f.name,
       featureId: f.id,
     }));
 }
@@ -253,7 +274,7 @@ function strandedPlaces(features: readonly EditorFeature[], outline: Area): Atte
     .map((f) => ({
       id: `stranded:${f.id}`,
       kind: "place-in-ocean" as const,
-      label: `${f.name} lies outside land/border`,
+      label: f.name,
       featureId: f.id,
       coordinates: f.coordinates,
     }));
@@ -275,10 +296,10 @@ export function nationAttention(input: {
     ...(outline ? outsideBorder(regions, outline) : []),
     ...(outline ? strandedPlaces(input.features, outline) : []),
     ...strayCities(input.features, regions),
-    ...input.gaps.map((g) => ({
+    ...input.gaps.map((g, i) => ({
       id: `gap:${g.id}`,
       kind: "gap" as const,
-      label: "Ground not covered by any region",
+      label: `Gap ${i + 1}`,
       featureId: g.id,
     })),
     ...regions
@@ -286,7 +307,7 @@ export function nationAttention(input: {
       .map((r) => ({
         id: `wiki:${r.feature.id}`,
         kind: "missing-wiki" as const,
-        label: `${r.feature.name} has no wiki article`,
+        label: r.feature.name,
         featureId: r.feature.id,
       })),
   ];

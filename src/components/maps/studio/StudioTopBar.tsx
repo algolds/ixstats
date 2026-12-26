@@ -11,7 +11,7 @@ import { StudioPresetPicker } from "./StudioPresetPicker";
 
 const MAX_SEED = 2 ** 31 - 1;
 
-const SEED_RULE = `A seed is a whole number from 1 to ${MAX_SEED}.`;
+const SEED_RULE = `Whole numbers from 1 to ${MAX_SEED}`;
 
 function SeedField() {
   const { seed, setSeed, reroll } = useStudio();
@@ -69,7 +69,7 @@ function SeedField() {
   );
 }
 
-/** "Draft · 0.4 s from climate", "Generating…", or the error with Retry. */
+/** "Draft · 0.4 s", "Generating…", or the error with Retry. */
 function DraftStatus() {
   const { generator, stale, fit, source, regenerate } = useStudio();
   const { state, result, error, message } = generator;
@@ -85,7 +85,7 @@ function DraftStatus() {
   if (state === "error") {
     return (
       <div role="alert" className="flex items-center gap-2">
-        <p className="text-destructive text-footnote">{error ?? "The world could not be made."}</p>
+        <p className="text-destructive text-footnote">{error ?? "Could not generate the world"}</p>
         <Button type="button" size="xs" variant="outline" onClick={regenerate}>
           Retry
         </Button>
@@ -93,13 +93,13 @@ function DraftStatus() {
     );
   }
   if (source.kind === "fit" && fit.state === "loading") {
-    return <p className="text-label-secondary text-footnote">Waiting for the realm's map</p>;
+    return <p className="text-label-secondary text-footnote">Loading the realm's map…</p>;
   }
   if (result) {
     const seconds = (result.generationMs / 1000).toFixed(1);
     return (
       <p role="status" className="text-label-secondary text-footnote tabular-nums">
-        {stale ? "Out of date" : "Draft"} · {seconds} s from {result.restartedAt}
+        {stale ? "Out of date" : "Draft"} · {seconds} s
       </p>
     );
   }

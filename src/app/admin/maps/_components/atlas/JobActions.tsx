@@ -36,7 +36,7 @@ export function JobActions({ job, onRetried }: JobActionsProps) {
   const cancel = api.atlas.jobs.cancel.useMutation({
     onSuccess: ({ cancelled }) => {
       if (cancelled) notify.success("Job cancelled");
-      else notify.info("Job already finished", "It could not be cancelled any more");
+      else notify.info("Job already finished");
       refresh();
     },
     onError: (error) => notify.error("Could not cancel the job", error.message),
@@ -52,14 +52,11 @@ export function JobActions({ job, onRetried }: JobActionsProps) {
       }
       onRetried?.({ jobId, retryAs });
     },
-    onError: (error) => notify.error("Could not start the job again", error.message),
+    onError: (error) => notify.error("Could not retry the job", error.message),
   });
   const rollback = api.atlas.jobs.rollback.useMutation({
-    onSuccess: (result) => {
-      notify.success(
-        "Import rolled back",
-        `${result.restored} borders restored, ${result.deleted} removed`
-      );
+    onSuccess: () => {
+      notify.success("Import rolled back");
       refresh();
       void utils.geoCore.invalidate();
     },
@@ -72,7 +69,7 @@ export function JobActions({ job, onRetried }: JobActionsProps) {
         <ConfirmButton
           label="Cancel"
           title="Cancel this job?"
-          description="The job stops where it is. Nothing it already wrote is undone."
+          description="What it already wrote stays."
           confirmLabel="Cancel job"
           keepLabel="Keep running"
           disabled={cancel.isPending}

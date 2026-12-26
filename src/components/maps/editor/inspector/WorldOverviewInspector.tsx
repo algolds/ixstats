@@ -12,10 +12,9 @@ import {
 } from "iconoir-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import type { BuildingTab } from "../building/building-types";
 import type { TraceImageState } from "../hooks/useTraceImageOverlay";
-import { AttentionTipBadge } from "./EmptyInspector";
+import { NEEDS_COASTLINE, PermissionTip } from "./PermissionTip";
 
 interface WorldOverviewInspectorProps {
   realmName: string;
@@ -38,11 +37,11 @@ interface QuickToolItem {
 const QUICK_TOOLS: readonly QuickToolItem[] = [
   { tool: "nation", label: "New nation", icon: MapIcon },
   { tool: "continent", label: "New continent", icon: Globe, needsCoastline: true },
-  { tool: "coastline", label: "Edit coastline", icon: SeaWaves, needsCoastline: true },
-  { tool: "terrain", label: "Sculpt terrain", icon: Triangle, needsCoastline: true },
-  { tool: "transform", label: "Transform area", icon: ScaleFrameEnlarge },
-  { tool: "water", label: "Realm water & routes", icon: SeaWaves },
-  { tool: "trace", label: "Trace reference image", icon: MediaImage },
+  { tool: "coastline", label: "Coastline", icon: SeaWaves, needsCoastline: true },
+  { tool: "terrain", label: "Terrain", icon: Triangle, needsCoastline: true },
+  { tool: "transform", label: "Transform", icon: ScaleFrameEnlarge },
+  { tool: "water", label: "Water and routes", icon: SeaWaves },
+  { tool: "trace", label: "Trace image", icon: MediaImage },
 ];
 
 /**
@@ -73,10 +72,6 @@ export function WorldOverviewInspector({
             </Badge>
           )}
         </div>
-        <p className="text-footnote text-label-secondary pt-1">
-          Select a nation on the map or in the outline to edit it, or start a world-building tool
-          below or from the left rail.
-        </p>
       </div>
 
       {trace && (
@@ -89,9 +84,7 @@ export function WorldOverviewInspector({
             <MediaImage className="text-label-secondary size-4 shrink-0" aria-hidden />
             <div className="min-w-0">
               <p className="text-footnote text-label truncate font-medium">{trace.fileName}</p>
-              <p className="text-caption-1 text-label-secondary">
-                Trace image {trace.visible ? "visible" : "hidden"} · click to adjust
-              </p>
+              <p className="text-caption-1 text-label-secondary">Trace image</p>
             </div>
           </button>
           <Button
@@ -117,34 +110,24 @@ export function WorldOverviewInspector({
           <div className="flex flex-col gap-1.5">
             {QUICK_TOOLS.map(({ tool, label, icon: Icon, needsCoastline }) => {
               const disabled = Boolean(needsCoastline && !canEditCoastline);
-              const btn = (
-                <Button
-                  key={tool}
-                  variant="outline"
-                  size="sm"
-                  disabled={disabled}
-                  className="w-full justify-start gap-2.5 text-left"
-                  onClick={() => onActivateTool(tool)}
-                >
-                  <Icon className="text-label-secondary size-4 shrink-0" aria-hidden />
-                  <span className="truncate">{label}</span>
-                </Button>
-              );
-              if (!disabled) return btn;
               return (
-                <Tooltip key={tool}>
-                  <TooltipTrigger asChild>
-                    <span className="block w-full">{btn}</span>
-                  </TooltipTrigger>
-                  <TooltipContent>Requires the Coastline &amp; Terrain power</TooltipContent>
-                </Tooltip>
+                <PermissionTip key={tool} reason={disabled && NEEDS_COASTLINE} className="w-full">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={disabled}
+                    className="w-full justify-start gap-2.5 text-left"
+                    onClick={() => onActivateTool(tool)}
+                  >
+                    <Icon className="text-label-secondary size-4 shrink-0" aria-hidden />
+                    <span className="truncate">{label}</span>
+                  </Button>
+                </PermissionTip>
               );
             })}
           </div>
         </div>
       )}
-
-      <AttentionTipBadge />
     </div>
   );
 }
