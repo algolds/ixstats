@@ -18,34 +18,20 @@ function FitNotice() {
   const { source, fit, realmsState } = useStudio();
   if (source.kind !== "fit") return null;
   if (realmsState === "failed")
-    return <p className="text-destructive text-caption">The realms could not be listed.</p>;
-  if (source.realm === null)
-    return <p className="text-label-secondary text-caption">Choose a realm to fit the world to.</p>;
-  if (fit.state === "loading")
-    return <p className="text-label-secondary text-caption">Loading the realm's map.</p>;
+    return <p className="text-destructive text-caption">Could not load the realms.</p>;
+  if (source.realm === null) return null;
   if (fit.state === "none")
-    return (
-      <p className="text-label-secondary text-caption">
-        This realm has no political layer to build on.
-      </p>
-    );
+    return <p className="text-label-secondary text-caption">This realm has no borders to fit.</p>;
   if (fit.state === "failed")
     return (
       <div className="space-y-1">
-        <p className="text-label-secondary text-caption">
-          The realm's map could not be loaded, so a world can't be built around it.
-        </p>
+        <p className="text-label-secondary text-caption">Could not load the realm's map.</p>
         <Button type="button" size="xs" variant="outline" onClick={fit.retry}>
           Try again
         </Button>
       </div>
     );
-  return (
-    <p className="text-label-secondary text-caption">
-      The land and the borders stay as the realm drew them. Climate, rivers, lakes and elevation are
-      generated around them, except for any the realm already has.
-    </p>
-  );
+  return null;
 }
 
 /** Preset, or fit to a realm's map (any realm with a political layer, Ixnay too). */
@@ -91,7 +77,7 @@ export function StudioSourceSection() {
             size="sm"
             className="w-full"
             value={source.realm ?? undefined}
-            placeholder={realmsState === "loading" ? "Loading the realms" : "Choose a realm"}
+            placeholder={realmsState === "loading" ? "Loading…" : "Choose a realm"}
             options={eligible.map((realm): [string, string] => [realm.slug, realm.name])}
             onValueChange={(realm) => setSource({ kind: "fit", preset: presetSlug, realm })}
           />

@@ -42,17 +42,18 @@ function StudioRailGroupView({
             {group.label}
           </Button>
         </CollapsibleTrigger>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          disabled={!changed}
-          onClick={() => onReset(group.fields)}
-          aria-label={`Reset group ${group.label}`}
-        >
-          <Undo aria-hidden className="size-3" />
-          Reset group
-        </Button>
+        {changed && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => onReset(group.fields)}
+            aria-label={`Reset group ${group.label}`}
+          >
+            <Undo aria-hidden className="size-3" />
+            Reset group
+          </Button>
+        )}
       </div>
       <CollapsibleContent className="space-y-3 pt-2">
         {group.fields.map((key) => (

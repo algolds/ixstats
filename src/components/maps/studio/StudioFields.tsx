@@ -67,7 +67,6 @@ function SliderField({ spec, params, base, fitting, onCommit, onReset }: StudioF
   return (
     <StudioFieldFrame
       label={label}
-      range={`${format(range.min)} to ${format(range.max)}`}
       preset={format(base[key])}
       changed={!sameValue(params[key], base[key])}
       fromMap={off}
@@ -99,7 +98,6 @@ function RangeField({ spec, params, base, fitting, onCommit, onReset }: StudioFi
   return (
     <StudioFieldFrame
       label={label}
-      range={`${format(range.min)} to ${format(range.max)}`}
       preset={`${format(presetLow)} to ${format(presetHigh)}`}
       changed={!sameValue(params[key], base[key])}
       fromMap={off}
@@ -135,7 +133,6 @@ function SwitchField({ spec, params, base, onCommit, onReset }: StudioFieldProps
   return (
     <StudioFieldFrame
       label={label}
-      range="on or off"
       preset={onOff(base[key])}
       changed={params[key] !== base[key]}
       onReset={() => onReset([key])}
@@ -156,7 +153,6 @@ function PolarField({ spec, params, base, fitting, onCommit, onReset }: StudioFi
   return (
     <StudioFieldFrame
       label={spec.label}
-      range="north and south"
       preset={`north ${onOff(base.polarLand.north)}, south ${onOff(base.polarLand.south)}`}
       changed={!sameValue(params.polarLand, base.polarLand)}
       fromMap={off}
@@ -186,7 +182,6 @@ function ChoiceField({ spec, params, base, onCommit, onReset }: StudioFieldProps
   return (
     <StudioFieldFrame
       label={label}
-      range="three levels"
       preset={base[key]}
       changed={params[key] !== base[key]}
       onReset={() => onReset([key])}

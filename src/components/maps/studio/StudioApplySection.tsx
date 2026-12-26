@@ -30,25 +30,20 @@ export function StudioApplySection() {
     })
   ) as Partial<Record<PhysicalLayer, string>>;
   const chosen = fitting ? layers.filter((layer) => !unavailable[layer]) : [];
-  const block = applyBlock({ sourceKind: source.kind, target, layers: chosen });
+  const block = target && applyBlock({ sourceKind: source.kind, target, layers: chosen });
 
   return (
     <section aria-label="Apply to a realm" className="space-y-3">
-      <h4 className="text-headline">Apply to a realm</h4>
+      <h4 className="text-headline">
+        {fitting && target ? `Apply to ${target.name}` : "Apply to a realm"}
+      </h4>
       {fitting ? (
-        <>
-          <p className="text-label-secondary text-caption">
-            {target
-              ? `This world is fitted to ${target.name}, so it can only go to ${target.name}.`
-              : "This world is fitted to a realm's map, so it can only go to that realm."}
-          </p>
-          <StudioLayerChoice
-            value={layers}
-            onChange={setLayers}
-            required={target?.isIxnay === true}
-            unavailable={unavailable}
-          />
-        </>
+        <StudioLayerChoice
+          value={layers}
+          onChange={setLayers}
+          required={target?.isIxnay === true}
+          unavailable={unavailable}
+        />
       ) : (
         <ValueSelect
           aria-label="Realm to apply to"
@@ -62,7 +57,7 @@ export function StudioApplySection() {
       )}
       {realmsState === "failed" && (
         <p role="alert" className="text-destructive text-caption">
-          The realms could not be read.
+          Could not load the realms.
         </p>
       )}
       {block ? (

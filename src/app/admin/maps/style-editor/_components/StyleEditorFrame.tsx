@@ -56,8 +56,8 @@ export function StyleEditorFrame({ height, className }: StyleEditorFrameProps) {
   });
   const save = useMutation({
     mutationFn: () => callStyleStore({ method: "PUT", body: localStorage.getItem(DRAFT_KEY) }),
-    onSuccess: () => notify.success("Map style saved", "Maps use it the next time they load."),
-    onError: (error) => notify.error("The map style was not saved", error.message),
+    onSuccess: () => notify.success("Map style saved"),
+    onError: (error) => notify.error("Could not save the map style", error.message),
   });
   const restore = useMutation({
     mutationFn: () => callStyleStore({ method: "DELETE" }),
@@ -65,7 +65,7 @@ export function StyleEditorFrame({ height, className }: StyleEditorFrameProps) {
       notify.success("Built-in map style restored");
       void live.refetch();
     },
-    onError: (error) => notify.error("The map style was not restored", error.message),
+    onError: (error) => notify.error("Could not restore the map style", error.message),
   });
   const busy = !live.isSuccess || live.isFetching || save.isPending || restore.isPending;
   const style: CSSProperties | undefined = height === undefined ? undefined : { height };
@@ -77,8 +77,7 @@ export function StyleEditorFrame({ height, className }: StyleEditorFrameProps) {
     >
       <div className="border-separator bg-surface flex min-h-12 shrink-0 flex-wrap items-center justify-end gap-2 border-b px-4 py-2">
         <p className="text-footnote text-label-secondary mr-auto">
-          Save puts colours, opacity, sizes and zoom ranges on every map. The map&apos;s own
-          switches decide which layers show, and added or removed layers are not saved.
+          Saving changes every map. Added or removed layers are not saved.
         </p>
         <Button
           variant="ghost"
@@ -101,7 +100,7 @@ export function StyleEditorFrame({ height, className }: StyleEditorFrameProps) {
           Restore built-in
         </Button>
         <Button size="sm" disabled={busy} onClick={() => save.mutate()}>
-          Save to maps
+          Save
         </Button>
       </div>
       <div className="bg-surface relative w-full flex-1">
@@ -112,13 +111,11 @@ export function StyleEditorFrame({ height, className }: StyleEditorFrameProps) {
             src={withBasePath("/admin/maputnik/index.html")}
             sandbox="allow-scripts allow-same-origin"
             className="bg-surface absolute inset-0 h-full w-full border-none"
-            title="Maputnik visual style editor"
+            title="Map style editor"
           />
         ) : (
           <p className="text-body text-label-secondary p-4">
-            {live.error
-              ? `The map style could not be loaded: ${live.error.message}`
-              : "Loading the map style…"}
+            {live.error ? `Could not load the map style: ${live.error.message}` : "Loading…"}
           </p>
         )}
       </div>

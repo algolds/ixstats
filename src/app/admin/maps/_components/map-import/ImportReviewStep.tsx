@@ -25,8 +25,8 @@ const STATUS: Record<string, { label: string; variant: "success" | "info" | "def
 };
 
 const LAND_AREA: Record<string, string> = {
-  fill: "Fills the missing land area",
-  keep: "Keeps the stated land area",
+  fill: "Filled in",
+  keep: "Kept",
   none: "",
 };
 
@@ -73,7 +73,7 @@ export function ImportReviewStep({
         <span className="text-label-secondary text-footnote">
           {mode === "merge"
             ? "Only the imported nations' borders change."
-            : "Every other political region of the realm is retired."}
+            : "Every other region of the realm is retired."}
         </span>
       </div>
       <div className="flex flex-wrap gap-6">
@@ -83,9 +83,7 @@ export function ImportReviewStep({
             checked={fillMissingLandArea}
             onCheckedChange={(v) => setFill(v === true)}
           />
-          <Label htmlFor="import-fill-land">
-            Fill a nation&apos;s land area from its border when it has none
-          </Label>
+          <Label htmlFor="import-fill-land">Fill in missing land areas</Label>
         </div>
         {pixelSpace && (
           <div className="flex items-center gap-2">
@@ -94,14 +92,12 @@ export function ImportReviewStep({
               checked={saveGeoreference}
               onCheckedChange={(v) => setSaveGeoreference(v === true)}
             />
-            <Label htmlFor="import-save-georef">Save this georeference as the realm&apos;s</Label>
+            <Label htmlFor="import-save-georef">Save this placement for the realm</Label>
           </div>
         )}
       </div>
 
-      {preview.isLoading && (
-        <p className="text-label-secondary text-footnote">Working out the changes…</p>
-      )}
+      {preview.isLoading && <p className="text-label-secondary text-footnote">Checking…</p>}
       {preview.error && <p className="text-destructive text-footnote">{preview.error.message}</p>}
       {diff && <DiffDetails diff={diff} />}
 
@@ -113,7 +109,7 @@ export function ImportReviewStep({
           {busy ? "Starting…" : `Apply ${diff?.features.length ?? 0} borders`}
         </Button>
         <Button variant="outline" onClick={onBack} disabled={busy}>
-          Back to the mapping
+          Back
         </Button>
       </div>
     </div>
@@ -134,7 +130,7 @@ function DiffDetails({ diff }: { diff: MapImportDiff }) {
             {diff.removed.length} retired
           </Badge>
         ) : (
-          <Badge>{diff.kept} kept as they are</Badge>
+          <Badge>{diff.kept} kept</Badge>
         )}
         {diff.areaScale !== 1 && (
           <Badge variant="secondary">Areas on the realm&apos;s planet</Badge>
@@ -167,7 +163,7 @@ function DiffDetails({ diff }: { diff: MapImportDiff }) {
                 {LAND_AREA[f.landArea.action]}
               </TableCell>
               <TableCell className="text-label-secondary text-footnote px-3 py-2">
-                {f.countryName ?? "No country yet"}
+                {f.countryName ?? "None yet"}
               </TableCell>
             </TableRow>
           ))}
@@ -185,7 +181,7 @@ function DiffDetails({ diff }: { diff: MapImportDiff }) {
       )}
       {diff.newNames.length > 0 && (
         <p className="text-warning-ink text-footnote">
-          Not nations of the realm yet: {diff.newNames.map((n) => n.nation).join(", ")}
+          Not in this realm yet: {diff.newNames.map((n) => n.nation).join(", ")}
         </p>
       )}
       {diff.unmatched.length > 0 && (

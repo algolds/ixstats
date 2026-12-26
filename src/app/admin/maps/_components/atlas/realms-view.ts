@@ -24,7 +24,7 @@ const FLAG_LABELS: Record<RealmFlag, string> = {
   "missing-layers": "Missing layers",
   relief: "Relief",
   "last-job-failed": "Last job failed",
-  unlinked: "Unlinked features",
+  unlinked: "Unlinked borders",
   "invalid-geometry": "Invalid geometry",
 };
 

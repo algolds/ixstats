@@ -31,8 +31,8 @@ export function StudioLayerChoice({
       <legend className="text-footnote font-medium">Layers to write</legend>
       <p id={hintId} className="text-label-secondary text-caption">
         {required
-          ? "Ticked layers replace Ixnay's current layers of that kind. Land, borders and nations are never written."
-          : "Ticked layers replace the realm's current layers of that kind. With none ticked, only layers the realm does not have yet are added and its own are kept, and a nation is created for each region that has none. Land and borders are never written."}
+          ? "Ticked layers replace Ixnay's own."
+          : "Ticked layers replace the realm's own. With none ticked, missing layers are added, and a nation for each region without one."}
       </p>
       {LAYER_CHOICES.map(({ layer, label }) => (
         <div key={layer}>

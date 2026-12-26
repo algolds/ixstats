@@ -164,7 +164,8 @@ export function StudioWorkspace({
       <div data-app="maps" className="relative h-full min-h-0 w-full overflow-hidden">
         <div
           ref={containerRef}
-          className="absolute inset-0 z-0 h-full w-full"
+          // MapLibre's own unlayered `position: relative` would push the panels below the screen
+          className="absolute! inset-0 z-0 h-full w-full"
           data-testid="studio-map"
         />
         <div className="pointer-events-none relative z-10 flex h-full min-h-0 flex-col">
@@ -176,8 +177,7 @@ export function StudioWorkspace({
               role="status"
               className="facet-chrome-subtle text-label-secondary text-footnote rounded-control-sm pointer-events-auto mx-2 mt-2 px-3 py-1.5"
             >
-              The saved presets could not be read, so the built-in ones stand in. Reload to try
-              again.
+              Could not load the saved presets. These are the built-in ones and can&apos;t be saved.
             </FacetMaterial>
           )}
           <div className="grid min-h-0 flex-1 grid-cols-[20rem_minmax(0,1fr)_22rem] gap-2 p-2">
@@ -185,7 +185,7 @@ export function StudioWorkspace({
             <div className="relative min-h-0">
               {map === null && (
                 <p className="text-label-secondary text-footnote pointer-events-none absolute inset-0 flex items-center justify-center">
-                  Loading the map.
+                  Loading…
                 </p>
               )}
               <EditorZoomControls map={map} className="absolute top-2 right-2 z-10" />

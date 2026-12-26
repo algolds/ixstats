@@ -84,7 +84,7 @@ export function ImportSettings({
 
       {pixelSpace && upload.width && upload.height && (
         <section className="flex flex-col gap-2">
-          <h4 className="text-label text-body font-medium">Where the map lies on the globe</h4>
+          <h4 className="text-label text-body font-medium">Position on the globe</h4>
           <GeorefPanel
             width={upload.width}
             height={upload.height}
@@ -107,9 +107,6 @@ export function ImportSettings({
               value={tolerance}
               onChange={(e) => setTolerance(e.target.value)}
             />
-            <p className="text-label-secondary text-footnote">
-              How far a pixel may be from a map colour and still be it.
-            </p>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="import-min-region">Smallest region (pixels)</Label>
@@ -121,9 +118,6 @@ export function ImportSettings({
               value={minRegion}
               onChange={(e) => setMinRegion(e.target.value)}
             />
-            <p className="text-label-secondary text-footnote">
-              Smaller specks merge into their largest neighbour.
-            </p>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="import-water">Sea colours</Label>
@@ -133,9 +127,6 @@ export function ImportSettings({
               value={water}
               onChange={(e) => setWater(e.target.value)}
             />
-            <p className="text-label-secondary text-footnote">
-              Offered as ignored in the next step.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox
@@ -143,7 +134,7 @@ export function ImportSettings({
               checked={removeBorders}
               onCheckedChange={(v) => setRemoveBorders(v === true)}
             />
-            <Label htmlFor="import-borders">Remove dark border lines so neighbours touch</Label>
+            <Label htmlFor="import-borders">Remove dark border lines</Label>
           </div>
         </section>
       )}
@@ -162,7 +153,7 @@ export function ImportSettings({
 
       {upload.kind === "geojson" && upload.geojson && (
         <div className="flex max-w-sm flex-col gap-1">
-          <Label htmlFor="import-name-property">Property holding the nation&apos;s name</Label>
+          <Label htmlFor="import-name-property">Nation name field</Label>
           <select
             id="import-name-property"
             className="border-separator bg-surface rounded-control text-body border px-2 py-2"
@@ -176,14 +167,14 @@ export function ImportSettings({
             ))}
           </select>
           <p className="text-label-secondary text-footnote">
-            {upload.geojson.features} features, {upload.geojson.polygons} polygons.
+            {upload.geojson.features} features, {upload.geojson.polygons} polygons
           </p>
         </div>
       )}
 
       <div className="flex gap-2">
         <Button onClick={analyse} disabled={busy}>
-          {busy ? "Starting…" : "Analyse the map"}
+          {busy ? "Starting…" : "Analyse"}
         </Button>
         <Button variant="outline" onClick={onReset} disabled={busy}>
           Choose another file

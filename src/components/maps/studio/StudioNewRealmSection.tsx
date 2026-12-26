@@ -26,16 +26,13 @@ function CreatedRealm({ created, onAnother }: { created: Created; onAnother: () 
   return (
     <div className="space-y-3">
       <Signal tone="info" title={`${created.name} is created`}>
-        <p>
-          An unlisted draft realm that you own. Use the world below to put it on the realm. If that
-          fails, the realm stays as it is.
-        </p>
+        <p>The world is not on it yet.</p>
         <p className="mt-1">
           <Link
             className="text-tint underline"
             href={`/admin/maps/realms/${encodeURIComponent(created.slug)}`}
           >
-            Open {created.name} in Atlas
+            Open in Atlas
           </Link>
         </p>
       </Signal>
@@ -64,17 +61,7 @@ export function StudioNewRealmSection() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  if (source.kind !== "preset") {
-    return (
-      <section aria-label="New realm from this world" className="space-y-2">
-        <h4 className="text-headline">New realm from this world</h4>
-        <p className="text-label-secondary text-caption">
-          Set the source to a preset to make a new realm: a world fitted to a map belongs to that
-          realm.
-        </p>
-      </section>
-    );
-  }
+  if (source.kind !== "preset") return null;
 
   const shownSlug = slug ?? slugFromName(name);
   const clock = foundingClockInput(clockDraft);
@@ -88,7 +75,7 @@ export function StudioNewRealmSection() {
       setCreated({ ...made, name: name.trim() });
       void utils.atlas.realms.overview.invalidate();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The realm could not be made.");
+      setError(failure instanceof Error ? failure.message : "Could not create the realm");
     } finally {
       setCreating(false);
     }
@@ -140,7 +127,7 @@ export function StudioNewRealmSection() {
             />
             {shownSlug !== "" && !isRealmSlug(shownSlug) && (
               <p className="text-label-secondary text-caption">
-                Two to 40 lower-case letters, digits or hyphens.
+                2 to 40 lower-case letters, digits or hyphens.
               </p>
             )}
           </div>
@@ -151,7 +138,7 @@ export function StudioNewRealmSection() {
             </p>
           )}
           <Button type="submit" size="sm" disabled={!valid || creating}>
-            {creating ? "Creating the realm" : "Create the realm"}
+            {creating ? "Creating…" : "Create realm"}
           </Button>
         </form>
       )}

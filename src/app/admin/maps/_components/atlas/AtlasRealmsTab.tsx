@@ -36,7 +36,7 @@ const COLUMNS: Array<{ key: SortKey; label: string }> = [
   { key: "name", label: "Realm" },
   { key: "layers", label: "Layers" },
   { key: "relief", label: "Relief" },
-  { key: "linkage", label: "Linkage" },
+  { key: "linkage", label: "Linked borders" },
   { key: "nations", label: "Nations" },
   { key: "claims", label: "Pending claims" },
   { key: "lastJob", label: "Last job" },
@@ -135,7 +135,7 @@ export function AtlasRealmsTab() {
   if (!data) {
     return (
       <p className="text-label-secondary text-body">
-        {error?.message ?? "Realms could not be read."}
+        {error?.message ?? "Could not load the realms"}
       </p>
     );
   }
@@ -175,13 +175,12 @@ export function AtlasRealmsTab() {
       </div>
       {data.partial && (
         <p className="text-label-secondary text-footnote">
-          The relief folders were not all checked in time. Realms marked unknown were left out of
-          the check.
+          Relief marked Unknown was not checked in time.
         </p>
       )}
       <Card content="data">
         {rows.length === 0 ? (
-          <EmptyState compact title="No realms match" message="Change the filters to see more." />
+          <EmptyState compact title="No realms match" />
         ) : (
           <Table>
             <TableHeader>

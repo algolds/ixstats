@@ -43,7 +43,7 @@ export function StudioPresetPicker() {
           <AlertDialogHeader>
             <AlertDialogTitle>Switch to {target?.name ?? "this preset"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will replace the parameters you changed with the preset's own. The seed stays.
+              This replaces the parameters you changed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -53,7 +53,7 @@ export function StudioPresetPicker() {
                 if (asked !== null) pickPreset(asked);
               }}
             >
-              Switch preset
+              Switch
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

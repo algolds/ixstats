@@ -213,7 +213,7 @@ describe("which realm may take a world", () => {
     [
       "Ixnay, from a preset",
       { sourceKind: "preset", target: ixnay, layers: ["altitudes"] },
-      /Fit to a realm's map/,
+      /fitted to its own map/,
     ],
     [
       "Ixnay, fitted, with no layer ticked",

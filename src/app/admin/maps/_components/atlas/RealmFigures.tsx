@@ -21,7 +21,7 @@ export function RealmFigures({ realm, layerCounts, partial }: RealmFiguresProps)
           size="sm"
           label="Layers"
           value={`${layers.present} of ${layers.total}`}
-          hint={layers.missing.length > 0 ? `Missing ${layers.missing.join(", ")}` : "All present"}
+          hint={layers.missing.length > 0 ? `Missing ${layers.missing.join(", ")}` : undefined}
         />
         <Stat
           size="sm"
@@ -29,12 +29,7 @@ export function RealmFigures({ realm, layerCounts, partial }: RealmFiguresProps)
           value={reliefLabel(realm.relief)}
           hint={partial && realm.relief === "unknown" ? "Not checked in time" : undefined}
         />
-        <Stat
-          size="sm"
-          label="Linkage"
-          value={`${linkage.linked} of ${linkage.total}`}
-          hint="Political features linked to a nation"
-        />
+        <Stat size="sm" label="Linked borders" value={`${linkage.linked} of ${linkage.total}`} />
         <Stat
           size="sm"
           label="Nations"

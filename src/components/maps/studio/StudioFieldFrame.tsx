@@ -8,8 +8,6 @@ import { cn } from "~/lib/utils/cn";
 interface StudioFieldFrameProps {
   /** Names the reset button */
   label: string;
-  /** The span the control can take, as text */
-  range: string;
   /** The chosen preset's value, as text */
   preset: string;
   /** The value now is not the preset's */
@@ -20,10 +18,9 @@ interface StudioFieldFrameProps {
   children: ReactNode;
 }
 
-/** What every rail control shares: its range, the preset's value, and a reset to it. */
+/** What every rail control shares: once changed, the preset's value and a reset to it. */
 export function StudioFieldFrame({
   label,
-  range,
   preset,
   changed,
   fromMap = false,
@@ -33,23 +30,26 @@ export function StudioFieldFrame({
   return (
     <div className={cn("space-y-0.5", fromMap && "opacity-60")}>
       {children}
-      <div className="text-label-secondary text-caption flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate">
-          {fromMap ? "Set by the realm's map" : `Range ${range}. Preset ${preset}`}
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          disabled={!changed || fromMap}
-          onClick={onReset}
-          aria-label={`Reset ${label}`}
-          className="shrink-0"
-        >
-          <Undo aria-hidden className="size-3" />
-          Reset
-        </Button>
-      </div>
+      {(fromMap || changed) && (
+        <div className="text-label-secondary text-caption flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate">
+            {fromMap ? "Set by the realm's map" : `Preset ${preset}`}
+          </span>
+          {!fromMap && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onReset}
+              aria-label={`Reset ${label}`}
+              className="shrink-0"
+            >
+              <Undo aria-hidden className="size-3" />
+              Reset
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

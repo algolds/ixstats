@@ -22,10 +22,9 @@ const widthOf = (value: (typeof WIDTHS)[number]): PngWidth =>
 
 /** What a failed render means to the admin: the browser's limit only when the encode failed, else its own reason. */
 function pngErrorText(message: string, size: PngWidth): string {
-  if (isOutrunMessage(message))
-    return "The world changed while the image was being made. Try again.";
+  if (isOutrunMessage(message)) return "The world changed while the image was drawn. Try again.";
   if (isEncodeFailure(message)) return pngFailureText(size);
-  return message || "The image could not be made.";
+  return message || "Could not make the image";
 }
 
 /** Export: the world's layers as one zip of GeoJSON files, or an equirectangular PNG of it. */
@@ -47,7 +46,7 @@ export function StudioExportSection() {
         exportFileName(source.preset, result.seed)
       );
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The files could not be made.");
+      setError(failure instanceof Error ? failure.message : "Could not make the files");
     }
   };
 
@@ -69,24 +68,15 @@ export function StudioExportSection() {
   return (
     <section aria-label="Export" className="space-y-3">
       <h4 className="text-headline">Export</h4>
-      {!result && (
-        <p className="text-label-secondary text-caption">There is no world to export yet.</p>
-      )}
       {result && stale && (
         <p className="text-label-secondary text-caption">
-          The world is out of date; an export is of the world on the map now.
+          The world is out of date. This exports the one on the map.
         </p>
       )}
-      <div className="space-y-2">
-        <p className="text-footnote font-medium">GeoJSON</p>
-        <p className="text-label-secondary text-caption">
-          One zip with a file for each layer of the world.
-        </p>
-        <Button size="sm" variant="outline" disabled={!result} onClick={exportZip}>
-          <Download aria-hidden />
-          Download GeoJSON
-        </Button>
-      </div>
+      <Button size="sm" variant="outline" disabled={!result} onClick={exportZip}>
+        <Download aria-hidden />
+        Download GeoJSON
+      </Button>
       <div className="space-y-2">
         <p className="text-footnote font-medium">Image</p>
         <SegmentedControl
@@ -108,7 +98,7 @@ export function StudioExportSection() {
           onClick={() => void exportPng()}
         >
           <Download aria-hidden />
-          {rendering ? "Drawing the image" : "Download PNG"}
+          {rendering ? "Drawing…" : "Download PNG"}
         </Button>
       </div>
       {error && (

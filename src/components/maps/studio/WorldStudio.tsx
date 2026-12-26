@@ -53,8 +53,8 @@ function StudioLoader({ fit, createWorker }: Required<WorldStudioProps>) {
     [realmsQuery.data]
   );
 
-  if (!user) return <Message>Loading the Studio.</Message>;
-  if (!presets && !presetsQuery.isError) return <Message>Loading the presets.</Message>;
+  if (!user) return <Message>Loading…</Message>;
+  if (!presets && !presetsQuery.isError) return <Message>Loading…</Message>;
   const fallback = !presets;
   return (
     <StudioWorkspace

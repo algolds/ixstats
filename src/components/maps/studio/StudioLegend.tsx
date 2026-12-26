@@ -33,12 +33,11 @@ function Swatches({ stops }: { stops: readonly LegendStop[] }) {
   );
 }
 
-/** What a diagnostic's colours mean, with the ends marked where values past them are drawn at that end's colour. */
+/** What a diagnostic's colours mean: ≤ or ≥ marks an end that also stands for the values past it. */
 export function StudioLegend({ legend }: { legend: DiagnosticLegend }) {
   const first = legend.stops[0];
   const last = legend.stops[legend.stops.length - 1];
   const ramp = legend.scale !== "bands" && legend.stops.length > 1 && first && last;
-  const clipped = legend.clipped.low || legend.clipped.high;
   return (
     <figure aria-label={`${legend.title} legend`} className="space-y-2">
       <figcaption className="text-footnote">
@@ -53,17 +52,18 @@ export function StudioLegend({ legend }: { legend: DiagnosticLegend }) {
             style={{ backgroundImage: gradientOf(legend) }}
           />
           <div className="text-label-secondary text-caption flex justify-between gap-2 tabular-nums">
-            <span>{stopLabel(first)}</span>
-            <span>{stopLabel(last)}</span>
+            <span>
+              {legend.clipped.low && "≤ "}
+              {stopLabel(first)}
+            </span>
+            <span>
+              {legend.clipped.high && "≥ "}
+              {stopLabel(last)}
+            </span>
           </div>
         </>
       ) : (
         <Swatches stops={legend.stops} />
-      )}
-      {clipped && (
-        <p className="text-label-secondary text-caption">
-          Values past the ends are drawn at the colour of that end.
-        </p>
       )}
     </figure>
   );

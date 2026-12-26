@@ -166,7 +166,7 @@ describe("the Presets tab", () => {
   it("saves the rail as the preset's draft without the seed, and publishes only once asked", async () => {
     renderTab(<StudioPresetsTab />, withPreset("badlands"));
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
-    await screen.findByText("Draft saved.");
+    await screen.findByText("Draft saved");
     expect(presetWrites.saveDraft).toHaveBeenCalledTimes(1);
     const { slug, params } = presetWrites.saveDraft.mock.calls[0]![0] as {
       slug: string;
@@ -181,7 +181,7 @@ describe("the Presets tab", () => {
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Publish" })
     );
-    await screen.findByText("Published.");
+    await screen.findByText("Published", { selector: "p" });
     expect(presetWrites.publish).toHaveBeenCalledWith({ slug: "badlands" });
   });
 
@@ -357,7 +357,7 @@ describe("the admin map tools", () => {
     fireEvent.click(within(row("done")).getByRole("button", { name: "Roll back" }));
     expect(atlasCalls).toHaveLength(1);
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
-      "nations or slots it made are removed"
+      "nations and slots it made are removed"
     );
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Roll back" })

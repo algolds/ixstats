@@ -46,18 +46,15 @@ function RealmActions({
     onError: (error) => notify.error("Could not rebuild the relief", error.message),
   });
   const rollback = api.atlas.jobs.rollback.useMutation({
-    onSuccess: (result) => {
-      notify.success(
-        "Import rolled back",
-        `${result.restored} borders restored, ${result.deleted} removed`
-      );
+    onSuccess: () => {
+      notify.success("Import rolled back");
       refresh();
     },
     onError: (error) => notify.error("Could not roll back", error.message),
   });
   const caches = api.atlas.realms.refresh.useMutation({
-    onSuccess: ({ mapVersion }) => {
-      notify.success("Caches refreshed", `The map is now at version ${mapVersion}`);
+    onSuccess: () => {
+      notify.success("Caches refreshed");
       refresh();
     },
     onError: (error) => notify.error("Could not refresh the caches", error.message),
@@ -68,7 +65,7 @@ function RealmActions({
       <ConfirmButton
         label="Rebuild relief"
         title="Rebuild this realm's relief?"
-        description="The shading of the land is built again from the realm's last world, or from its elevation bands. The map keeps its borders."
+        description="The current relief is replaced."
         keepLabel="Not now"
         disabled={rebuild.isPending}
         onConfirm={() => rebuild.mutate({ realmId })}
@@ -109,11 +106,7 @@ function RecentJobs({ slug }: { slug: string }) {
         {!data ? (
           <Skeleton className="h-24 w-full" />
         ) : data.jobs.length === 0 ? (
-          <EmptyState
-            compact
-            title="No jobs yet"
-            message="Imports and builds for this realm appear here."
-          />
+          <EmptyState compact title="No jobs yet" />
         ) : (
           <JobsTable jobs={data.jobs} onOpen={setOpenJob} showRealm={false} />
         )}
@@ -151,13 +144,12 @@ export function AtlasRealmPage({ slug }: { slug: string }) {
     <div className="space-y-6">
       <PageHeader
         title={data?.realm.name ?? slug}
-        subtitle="Map figures, jobs and actions for this realm."
         back={{ href: "/admin/maps", label: "Atlas" }}
         actions={links}
       />
       {isLoading && <Skeleton className="rounded-card h-56 w-full" />}
       {error && (
-        <Signal tone="destructive" title="This realm could not be read">
+        <Signal tone="destructive" title="Could not load the realm">
           {error.message}
         </Signal>
       )}
